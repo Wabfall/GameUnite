@@ -1,6 +1,7 @@
 //! Index of `downloaded_media/<system>/<kind>/…` built once per system.
 
 use gu_core::MediaKind;
+use std::collections::hash_map::Entry;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -48,8 +49,31 @@ fn index_dir(
         if path.is_dir() {
             index_dir(&path, &rel, kind, map);
         } else {
-            map.entry((kind, media_key(&rel, false))).or_insert(path);
+            match map.entry((kind, media_key(&rel, false))) {
+                Entry::Vacant(v) => {
+                    v.insert(path);
+                }
+                Entry::Occupied(mut o) => {
+                    if ext_rank(&path) < ext_rank(o.get()) {
+                        o.insert(path);
+                    }
+                }
+            }
         }
+    }
+}
+
+/// Lower is better: png, then jpg/jpeg, then webp, then anything else (like ES-DE).
+fn ext_rank(p: &Path) -> u8 {
+    match p
+        .extension()
+        .map(|e| e.to_string_lossy().to_lowercase())
+        .as_deref()
+    {
+        Some("png") => 0,
+        Some("jpg" | "jpeg") => 1,
+        Some("webp") => 2,
+        _ => 3,
     }
 }
 
@@ -97,5 +121,17 @@ mod tests {
             "folder games keep their extension"
         );
         assert!(ps3.lookup("Demon's Souls.ps3", false).is_empty());
+    }
+
+    #[test]
+    fn prefers_png_over_jpg() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("snes/covers");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("X.jpg"), "").unwrap();
+        fs::write(dir.join("X.png"), "").unwrap();
+        let m = MediaIndex::build(tmp.path(), "snes").lookup("X.zip", false);
+        assert_eq!(m.len(), 1);
+        assert_eq!(m[0].1.extension().unwrap(), "png");
     }
 }

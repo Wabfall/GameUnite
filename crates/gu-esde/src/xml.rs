@@ -87,6 +87,8 @@ pub fn parse_document(xml: &str) -> Result<Vec<Element>, String> {
                 }
             }
             Ok(Event::Eof) => break,
+            // quick-xml is pinned to 0.37: 0.38 emits `Event::GeneralRef` for entities,
+            // which this arm would silently drop.
             Ok(_) => {}
             Err(e) => return Err(format!("at byte {}: {e}", reader.error_position())),
         }
