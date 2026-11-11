@@ -16,6 +16,8 @@ pub const ESDE_PROCESS: &str = "ES-DE.exe";
 pub struct FlushReport {
     pub games: usize,
     pub files: usize,
+    /// Collection files written or removed.
+    pub collections: usize,
     /// ES-DE is running: nothing written, the queue waits.
     pub waiting: bool,
     pub errors: Vec<String>,
@@ -128,6 +130,99 @@ pub fn flush(lib: &mut Library, src: &Sources, es_running: bool) -> anyhow::Resu
         }
     }
     Ok(report)
+}
+
+#[derive(Debug, Default, PartialEq)]
+pub struct CollectionFlush {
+    pub written: usize,
+    pub removed: usize,
+    /// ES-DE is running: nothing was written.
+    pub waiting: bool,
+    pub errors: Vec<String>,
+}
+
+/// Writes the queued custom collections to ES-DE: removals first (a rename that only changes
+/// the case must not delete the new file on Windows), then files, then
+/// `CollectionSystemsCustom`. Without ES-DE, the queue waits.
+pub fn flush_collections(
+    lib: &mut Library,
+    src: &Sources,
+    es_running: bool,
+) -> anyhow::Result<CollectionFlush> {
+    let dirty = lib.esde_dirty_collections()?;
+    let mut report = CollectionFlush::default();
+    if dirty.items.is_empty() && !dirty.order_changed {
+        return Ok(report);
+    }
+    let Some(loc) = &src.location else {
+        return Ok(report);
+    };
+    if es_running {
+        report.waiting = true;
+        return Ok(report);
+    }
+    let dir = loc.data_dir.join("collections");
+    let mut done: Vec<String> = Vec::new();
+    let mut added: Vec<String> = Vec::new();
+    let mut removed: Vec<String> = Vec::new();
+    for item in dirty.items.iter().filter(|i| i.games.is_none()) {
+        match gu_esde::collections::remove_collection(&dir, &item.name) {
+            Ok(()) => {
+                report.removed += 1;
+                removed.push(item.name.clone());
+                done.push(item.name.clone());
+            }
+            Err(e) => report.errors.push(format!("{}: {e}", item.name)),
+        }
+    }
+    for item in &dirty.items {
+        let Some(games) = &item.games else { continue };
+        match gu_esde::collections::write_collection(&dir, &item.name, games) {
+            Ok(()) => {
+                report.written += 1;
+                if item.new_to_esde {
+                    added.push(item.name.clone());
+                }
+                done.push(item.name.clone());
+            }
+            Err(e) => report.errors.push(format!("{}: {e}", item.name)),
+        }
+    }
+    let file = loc.data_dir.join("settings").join("es_settings.xml");
+    match update_collection_order(&file, &dirty.order, &added, &removed) {
+        Ok(()) if dirty.order_changed => done.push(gu_library::ORDER_ONLY.to_string()),
+        Ok(()) => {}
+        Err(e) => report.errors.push(format!("{}: {e:#}", file.display())),
+    }
+    lib.clear_esde_dirty_collections(&done)?;
+    Ok(report)
+}
+
+/// `CollectionSystemsCustom` of `es_settings.xml`, rewritten only when it changes.
+/// Without the file (ES-DE never started), nothing to do.
+fn update_collection_order(
+    file: &Path,
+    order: &[String],
+    added: &[String],
+    removed: &[String],
+) -> anyhow::Result<()> {
+    if !file.is_file() {
+        return Ok(());
+    }
+    let xml = gu_esde::read_to_string(file)?;
+    let current = gu_esde::settings::parse_settings(&xml)?.custom_collections;
+    let next = gu_esde::settings::custom_collections_order(&current, order, added, removed);
+    if next == current {
+        return Ok(());
+    }
+    let tmp = file.with_extension("xml.tmp-gameunite");
+    std::fs::write(
+        &tmp,
+        gu_esde::settings::with_custom_collections(&xml, &next),
+    )?;
+    std::fs::copy(file, file.with_extension("xml.bak-gameunite"))?;
+    std::fs::rename(&tmp, file)?;
+    Ok(())
 }
 
 #[cfg(test)]
