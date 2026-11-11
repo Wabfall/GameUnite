@@ -20,6 +20,13 @@ async function start(): Promise<void> {
   ui.startHidden = settings?.startHidden ?? false;
   ui.mode = (settings?.mode as typeof ui.mode | undefined) ?? "full";
   ui.saverDelayMin = settings?.screensaverDelayMin ?? 10;
+  const pad = await api.padState().catch(() => null);
+  if (pad?.connected) ui.pad = { kind: pad.kind, name: pad.name };
+  else
+    setTimeout(async () => {
+      const p = await api.padState().catch(() => null);
+      if (p?.connected) ui.pad = { kind: p.kind, name: p.name };
+    }, 1000);
   mount(App, { target: document.getElementById("app")! });
 }
 
