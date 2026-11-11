@@ -154,6 +154,10 @@ pub fn load_sources(settings: &Settings, home: &Path) -> Sources {
         })
         .unwrap_or_default();
 
+    if !rom_root.is_dir() {
+        warnings.push(format!("ROM folder not found: {}", rom_root.display()));
+    }
+
     Sources {
         location,
         esde_settings,

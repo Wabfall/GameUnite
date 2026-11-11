@@ -146,3 +146,21 @@ fn folder_game_launches_through_its_folderlink() {
         r.args
     );
 }
+
+#[test]
+fn warns_when_the_rom_folder_is_missing() {
+    let home = tempfile::tempdir().unwrap();
+    let missing = home.path().join("no-such-roms");
+    let s = Settings {
+        rom_dir: Some(missing.clone()),
+        ..Settings::default()
+    };
+    let src = load_sources(&s, home.path());
+    assert!(
+        src.warnings
+            .iter()
+            .any(|w| w.contains("ROM folder not found") && w.contains("no-such-roms")),
+        "{:?}",
+        src.warnings
+    );
+}
