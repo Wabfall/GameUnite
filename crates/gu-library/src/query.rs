@@ -267,6 +267,15 @@ pub struct CollectionRow {
     pub art_game: Option<GameId>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct GenreCount {
+    pub name: String,
+    #[ts(type = "number")]
+    pub count: i64,
+}
+
 pub(crate) const SUMMARY_SELECT: &str = "SELECT g.id, g.system_id, s.name, g.name, \
     CAST(substr(g.release_date, 1, 4) AS INTEGER), g.genre, g.rating, g.players_max, \
     COALESCE(u.favorite, 0), u.last_played, COALESCE(u.playtime_s, 0), COALESCE(u.play_count, 0), \
@@ -494,6 +503,47 @@ impl Library {
         Ok(self
             .conn
             .query_row(&sql, params_from_iter(params), |r| r.get(0))?)
+    }
+
+    /// Genres of the games of a view (its genre filters ignored), most frequent first.
+    /// A genre text like `Action / Aventure` counts for both.
+    pub fn genres(&self, q: &GameQuery) -> Result<Vec<GenreCount>> {
+        let e = self.effective(q)?;
+        let mut base = e.q.clone();
+        base.genres.clear();
+        base.genre = None;
+        let (join, cond, params) = base.filter_sql(self.restriction, e.custom, e.extra.as_deref());
+        let sql = format!(
+            "SELECT g.genre FROM games g LEFT JOIN game_user u ON u.game_id = g.id{join} \
+             WHERE {cond} AND g.genre IS NOT NULL"
+        );
+        let mut stmt = self.conn.prepare(&sql)?;
+        let texts: Vec<String> = stmt
+            .query_map(params_from_iter(params), |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        let mut counts: std::collections::HashMap<String, GenreCount> = Default::default();
+        for text in texts {
+            for part in text.split(['/', ',', ';']) {
+                let p = part.trim();
+                if p.is_empty() {
+                    continue;
+                }
+                counts
+                    .entry(p.to_lowercase())
+                    .or_insert_with(|| GenreCount {
+                        name: p.to_string(),
+                        count: 0,
+                    })
+                    .count += 1;
+            }
+        }
+        let mut out: Vec<GenreCount> = counts.into_values().collect();
+        out.sort_by(|a, b| {
+            b.count
+                .cmp(&a.count)
+                .then_with(|| crate::sort_name(&a.name).cmp(&crate::sort_name(&b.name)))
+        });
+        Ok(out)
     }
 
     /// The game is shown by the current mode (present, not hidden, allowed for kids…).
@@ -1050,6 +1100,43 @@ mod tests {
         assert!(q.favorites_only && !q.never_played);
         assert_eq!(q.text.as_deref(), Some("mana"));
         assert!(!f.is_empty() && GameFilter::default().is_empty());
+    }
+
+    #[test]
+    fn genres_of_a_view_with_counts() {
+        let lib = lib();
+        let g = lib.genres(&GameQuery::default()).unwrap();
+        assert_eq!(
+            g,
+            vec![
+                GenreCount {
+                    name: "Action".into(),
+                    count: 1
+                },
+                GenreCount {
+                    name: "Aventure".into(),
+                    count: 1
+                },
+            ]
+        );
+        let none = lib
+            .genres(&GameQuery {
+                system: Some("n64".into()),
+                ..GameQuery::default()
+            })
+            .unwrap();
+        assert!(none.is_empty());
+        let still = lib
+            .genres(&GameQuery {
+                genres: vec!["aventure".into()],
+                ..GameQuery::default()
+            })
+            .unwrap();
+        assert_eq!(
+            still.len(),
+            2,
+            "the chosen genres do not narrow the list of genres"
+        );
     }
 
     #[test]

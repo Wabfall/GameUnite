@@ -1,16 +1,18 @@
 //! The GameUnite library: SQLite database, import and queries.
 
+pub mod collections;
 pub mod home;
 pub mod import;
 pub mod query;
 pub mod search;
 pub mod user;
 
+pub use collections::{valid_collection_name, DirtyCollection, DirtyCollections, ORDER_ONLY};
 pub use home::{HomeRow, HomeSpec, RowFilter, RowSpec, Shape};
 pub use import::{ImportBatch, ImportCollection, ImportGame, ImportReport, ImportSystem, SeedUser};
 pub use query::{
-    CollectionRef, CollectionRow, GameDetail, GameFilter, GameQuery, GameSummary, Restriction,
-    SortBy, SystemRow,
+    CollectionRef, CollectionRow, GameDetail, GameFilter, GameQuery, GameSummary, GenreCount,
+    Restriction, SortBy, SystemRow,
 };
 pub use user::{DirtyGame, EsdeDirty, LaunchPrefs, SessionEnd};
 
@@ -140,9 +142,23 @@ pub fn excerpt(text: &str, max: usize) -> String {
     format!("{}…", cut.trim_end_matches([',', ';', ':', '.', ' ']))
 }
 
-/// Lower-case name used for sorting and letter jumps.
+/// Lower-case name without accents, used for sorting and letter jumps.
 pub fn sort_name(name: &str) -> String {
-    name.trim().to_lowercase()
+    name.trim().to_lowercase().chars().map(fold).collect()
+}
+
+fn fold(c: char) -> char {
+    match c {
+        'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' | 'æ' => 'a',
+        'ç' => 'c',
+        'è' | 'é' | 'ê' | 'ë' => 'e',
+        'ì' | 'í' | 'î' | 'ï' => 'i',
+        'ñ' => 'n',
+        'ò' | 'ó' | 'ô' | 'õ' | 'ö' | 'ø' | 'œ' => 'o',
+        'ù' | 'ú' | 'û' | 'ü' => 'u',
+        'ý' | 'ÿ' => 'y',
+        _ => c,
+    }
 }
 
 #[cfg(test)]
@@ -158,6 +174,16 @@ mod tests {
         assert!(e.ends_with('…'), "{e}");
         assert!(e.chars().count() <= 31, "{e}");
         assert!(!e.contains("  "));
+    }
+
+    #[test]
+    fn sort_names_ignore_case_and_accents() {
+        assert_eq!(sort_name("  Écho Night "), "echo night");
+        assert_eq!(sort_name("Pokémon Émeraude"), "pokemon emeraude");
+        assert_eq!(sort_name("Œil"), "oil");
+        let mut v = vec![sort_name("Zelda"), sort_name("Écho"), sort_name("Donkey")];
+        v.sort();
+        assert_eq!(v, vec!["donkey", "echo", "zelda"]);
     }
 
     #[test]
