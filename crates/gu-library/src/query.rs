@@ -359,7 +359,8 @@ impl Library {
         let mut stmt = self.conn.prepare(
             "SELECT c.id, c.name, c.kind, c.group_name, \
              (SELECT COUNT(*) FROM collection_games cg JOIN games g ON g.id = cg.game_id \
-              WHERE cg.collection_id = c.id AND g.hidden = 0) \
+              WHERE cg.collection_id = c.id AND g.hidden = 0 \
+              AND g.system_id IN (SELECT id FROM systems WHERE hidden = 0)) \
              FROM collections c ORDER BY c.sort_order, c.name",
         )?;
         let rows = stmt.query_map([], |r| {

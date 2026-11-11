@@ -39,6 +39,7 @@ impl Library {
         let sql = format!(
             "{SUMMARY_SELECT} JOIN games_fts ON games_fts.rowid = g.id \
              WHERE games_fts MATCH ?1 AND g.hidden = 0 \
+             AND g.system_id IN (SELECT id FROM systems WHERE hidden = 0) \
              ORDER BY bm25(games_fts, 10.0, 2.0, 2.0, 1.0, 1.0) LIMIT ?2"
         );
         let mut stmt = self.conn.prepare(&sql)?;
@@ -51,7 +52,8 @@ impl Library {
     pub fn similar(&self, id: GameId, limit: usize) -> Result<Vec<GameSummary>> {
         let mut stmt = self.conn.prepare(
             "SELECT g.id, g.system_id, COALESCE(g.genre, ''), COALESCE(g.rating, 0), COALESCE(u.favorite, 0) \
-             FROM games g LEFT JOIN game_user u ON u.game_id = g.id WHERE g.hidden = 0",
+             FROM games g LEFT JOIN game_user u ON u.game_id = g.id WHERE g.hidden = 0 \
+             AND g.system_id IN (SELECT id FROM systems WHERE hidden = 0)",
         )?;
         let cands: Vec<Candidate> = stmt
             .query_map([], |r| {
@@ -100,7 +102,7 @@ impl Library {
                 Some((score, c.id))
             })
             .collect();
-        scored.sort_by(|a, b| b.0.total_cmp(&a.0));
+        scored.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
         scored
             .into_iter()
             .take(limit)
@@ -204,6 +206,14 @@ mod tests {
             vec!["Pokémon Rubis", "Golden Sun"],
             "Mario Kart shares nothing"
         );
+    }
+
+    #[test]
+    fn hidden_systems_are_not_searched() {
+        let mut lib = lib();
+        lib.apply_import(&ImportBatch::default(), 2).unwrap();
+        assert!(lib.search("pok", 10).unwrap().is_empty());
+        assert!(lib.collections().unwrap().iter().all(|c| c.game_count == 0));
     }
 
     #[test]
