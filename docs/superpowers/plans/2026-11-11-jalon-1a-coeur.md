@@ -5449,9 +5449,16 @@ pub fn load_sources(settings: &Settings, home: &Path) -> Sources {
     }
 }
 
-fn default_name(rel_path: &str, is_dir: bool) -> String {
-    if is_dir && !rel_path.contains('.') {
-        return rel_path.rsplit('/').next().unwrap_or(rel_path).to_string();
+/// File name without its extension; a folder game keeps its full name unless its
+/// extension is one of the system's (`Demon's Souls.ps3` → `Demon's Souls`,
+/// `Super Mario Bros. U` stays whole).
+fn default_name(rel_path: &str, is_dir: bool, extensions: &[String]) -> String {
+    let file = rel_path.rsplit('/').next().unwrap_or(rel_path);
+    if is_dir {
+        let ext = file.rfind('.').map(|i| file[i..].to_lowercase());
+        if !ext.is_some_and(|e| extensions.contains(&e)) {
+            return file.to_string();
+        }
     }
     Path::new(rel_path)
         .file_stem()
@@ -5459,8 +5466,8 @@ fn default_name(rel_path: &str, is_dir: bool) -> String {
         .unwrap_or_else(|| rel_path.to_string())
 }
 
-fn esde_game(rom: &RomFile, entry: Option<&GamelistEntry>, media: &MediaIndex) -> ImportGame {
-    let mut g = ImportGame::new(&rom.rel_path, default_name(&rom.rel_path, rom.is_dir), "esde");
+fn esde_game(rom: &RomFile, entry: Option<&GamelistEntry>, media: &MediaIndex, extensions: &[String]) -> ImportGame {
+    let mut g = ImportGame::new(&rom.rel_path, default_name(&rom.rel_path, rom.is_dir, extensions), "esde");
     g.is_dir = rom.is_dir;
     g.media = media.lookup(&rom.rel_path, rom.is_dir);
     if let Some(e) = entry {
@@ -5551,7 +5558,7 @@ pub fn build_batch(src: &Sources, pc_games: &[PcGame]) -> (ImportBatch, Vec<Stri
         let media = MediaIndex::build(&src.media_root, &def.name);
         let games: Vec<ImportGame> = scan_system(&dir, &def.extensions, &skip, &folder_games)
             .iter()
-            .map(|rom| esde_game(rom, by_path.get(rom.rel_path.as_str()).copied(), &media))
+            .map(|rom| esde_game(rom, by_path.get(rom.rel_path.as_str()).copied(), &media, &def.extensions))
             .collect();
         if games.is_empty() {
             continue;
