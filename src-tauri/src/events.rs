@@ -24,7 +24,6 @@ pub struct GameStarted {
     pub name: String,
 }
 
-#[allow(dead_code)]
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]

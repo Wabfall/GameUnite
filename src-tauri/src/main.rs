@@ -2,6 +2,7 @@
 
 mod commands;
 mod events;
+mod input;
 mod protocol;
 mod state;
 
@@ -58,6 +59,7 @@ fn main() {
         ])
         .setup(|app| {
             commands::start_import(app.handle().clone());
+            input::start(app.handle().clone());
             Ok(())
         })
         .run(tauri::generate_context!())
