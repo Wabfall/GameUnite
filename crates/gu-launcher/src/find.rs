@@ -1,0 +1,282 @@
+//! Emulator and core search with ES-DE's find rules.
+
+use crate::{HostEnv, LaunchError};
+use gu_esde::find_rules::{FindRules, RuleKind};
+use serde::Serialize;
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Found {
+    pub path: PathBuf,
+    /// Rule that matched, e.g. `staticpath: %ESPATH%\…\retroarch.exe`.
+    pub rule: String,
+}
+
+fn expand(entry: &str, espath: Option<&Path>) -> Option<String> {
+    if entry.contains("%ESPATH%") {
+        Some(entry.replace("%ESPATH%", &espath?.to_string_lossy()))
+    } else {
+        Some(entry.to_string())
+    }
+}
+
+pub fn find_emulator(
+    rules: &FindRules,
+    name: &str,
+    espath: Option<&Path>,
+    env: &dyn HostEnv,
+) -> Result<Found, LaunchError> {
+    let key = name.to_uppercase();
+    let list = rules
+        .emulators
+        .get(&key)
+        .ok_or_else(|| LaunchError::NoRuleForEmulator(key.clone()))?;
+    let mut tried = Vec::new();
+    for rule in list {
+        for entry in &rule.entries {
+            let hit = match rule.kind {
+                RuleKind::WinRegistryPath => {
+                    tried.push(format!("registry App Paths {entry}"));
+                    env.registry_app_path(entry).filter(|p| env.exists(p))
+                }
+                RuleKind::WinRegistryValue => {
+                    tried.push(format!("registry value {entry}"));
+                    env.registry_value(entry)
+                        .map(PathBuf::from)
+                        .filter(|p| env.exists(p))
+                }
+                RuleKind::SystemPath => {
+                    tried.push(format!("PATH {entry}"));
+                    env.which(entry)
+                }
+                RuleKind::StaticPath => {
+                    let Some(p) = expand(entry, espath) else {
+                        tried.push(format!("{entry} (ES-DE folder unknown)"));
+                        continue;
+                    };
+                    tried.push(p.clone());
+                    if p.contains('*') {
+                        env.glob(&p).into_iter().next()
+                    } else {
+                        Some(PathBuf::from(&p)).filter(|p| env.exists(p))
+                    }
+                }
+                RuleKind::CorePath => None,
+            };
+            if let Some(path) = hit {
+                return Ok(Found {
+                    path,
+                    rule: format!("{}: {entry}", rule.kind.as_str()),
+                });
+            }
+        }
+    }
+    Err(LaunchError::EmulatorNotFound { name: key, tried })
+}
+
+/// Full path of `file` in the first `corepath` folder that has it.
+pub fn find_core(
+    rules: &FindRules,
+    name: &str,
+    emulator: &Path,
+    file: &str,
+    espath: Option<&Path>,
+    env: &dyn HostEnv,
+) -> Result<PathBuf, LaunchError> {
+    let key = name.to_uppercase();
+    let list = rules
+        .cores
+        .get(&key)
+        .ok_or_else(|| LaunchError::NoRuleForCore(key.clone()))?;
+    let emudir = emulator
+        .parent()
+        .unwrap_or(Path::new(""))
+        .to_string_lossy()
+        .into_owned();
+    let mut tried = Vec::new();
+    for rule in list.iter().filter(|r| r.kind == RuleKind::CorePath) {
+        for entry in &rule.entries {
+            let Some(dir) = expand(&entry.replace("%EMUPATH%", &emudir), espath) else {
+                continue;
+            };
+            let candidate = Path::new(&dir).join(file);
+            tried.push(candidate.to_string_lossy().into_owned());
+            if env.exists(&candidate) {
+                return Ok(candidate);
+            }
+        }
+    }
+    Err(LaunchError::CoreNotFound {
+        name: key,
+        file: file.to_string(),
+        tried,
+    })
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+    use gu_esde::find_rules::parse_find_rules;
+    use std::collections::{HashMap, HashSet};
+
+    #[derive(Default)]
+    pub struct FakeEnv {
+        pub files: HashSet<PathBuf>,
+        pub app_paths: HashMap<String, PathBuf>,
+        pub values: HashMap<String, String>,
+        pub path_dirs: Vec<PathBuf>,
+    }
+
+    impl FakeEnv {
+        pub fn with_files(files: &[&str]) -> Self {
+            Self {
+                files: files.iter().map(PathBuf::from).collect(),
+                ..Self::default()
+            }
+        }
+    }
+
+    impl HostEnv for FakeEnv {
+        fn registry_app_path(&self, exe: &str) -> Option<PathBuf> {
+            self.app_paths.get(exe).cloned()
+        }
+        fn registry_value(&self, entry: &str) -> Option<String> {
+            self.values.get(entry).cloned()
+        }
+        fn which(&self, exe: &str) -> Option<PathBuf> {
+            self.path_dirs
+                .iter()
+                .map(|d| d.join(exe))
+                .find(|p| self.files.contains(p))
+        }
+        fn exists(&self, path: &Path) -> bool {
+            self.files.contains(path)
+        }
+        fn glob(&self, pattern: &str) -> Vec<PathBuf> {
+            let pat = glob::Pattern::new(pattern).unwrap();
+            let mut v: Vec<_> = self
+                .files
+                .iter()
+                .filter(|f| pat.matches_path(f))
+                .cloned()
+                .collect();
+            v.sort();
+            v
+        }
+    }
+
+    pub const RULES: &str = r#"<ruleList>
+    <emulator name="RETROARCH">
+        <rule type="winregistrypath"><entry>retroarch.exe</entry></rule>
+        <rule type="staticpath"><entry>%ESPATH%\Emulators\RetroArch\retroarch.exe</entry></rule>
+    </emulator>
+    <core name="RETROARCH"><rule type="corepath"><entry>%EMUPATH%\cores</entry></rule></core>
+    <emulator name="PCSX2"><rule type="staticpath"><entry>%ESPATH%\Emulators\PCSX2\pcsx2-qt*.exe</entry></rule></emulator>
+    <emulator name="STEAM"><rule type="winregistryvalue"><entry>SOFTWARE\Valve\Steam\SteamExe</entry></rule></emulator>
+    <emulator name="OS-SHELL"><rule type="systempath"><entry>cmd.exe</entry></rule></emulator>
+</ruleList>"#;
+
+    #[test]
+    fn rules_are_tried_in_order() {
+        let rules = parse_find_rules(RULES).unwrap();
+        let es = Path::new(r"C:\ES");
+        let mut env = FakeEnv::with_files(&[
+            r"C:\ES\Emulators\RetroArch\retroarch.exe",
+            r"C:\RA\retroarch.exe",
+        ]);
+        let f = find_emulator(&rules, "retroarch", Some(es), &env).unwrap();
+        assert_eq!(
+            f.path,
+            Path::new(r"C:\ES\Emulators\RetroArch\retroarch.exe")
+        );
+        assert!(f.rule.starts_with("staticpath"));
+
+        env.app_paths.insert(
+            "retroarch.exe".into(),
+            PathBuf::from(r"C:\RA\retroarch.exe"),
+        );
+        let f = find_emulator(&rules, "RETROARCH", Some(es), &env).unwrap();
+        assert_eq!(
+            f.path,
+            Path::new(r"C:\RA\retroarch.exe"),
+            "registry rule comes first"
+        );
+    }
+
+    #[test]
+    fn glob_registry_value_and_path() {
+        let rules = parse_find_rules(RULES).unwrap();
+        let mut env = FakeEnv::with_files(&[
+            r"C:\ES\Emulators\PCSX2\pcsx2-qt-avx2.exe",
+            r"C:\Steam\steam.exe",
+            r"C:\Windows\System32\cmd.exe",
+        ]);
+        env.values.insert(
+            r"SOFTWARE\Valve\Steam\SteamExe".into(),
+            r"C:\Steam\steam.exe".into(),
+        );
+        env.path_dirs.push(PathBuf::from(r"C:\Windows\System32"));
+        let es = Some(Path::new(r"C:\ES"));
+        assert_eq!(
+            find_emulator(&rules, "PCSX2", es, &env).unwrap().path,
+            Path::new(r"C:\ES\Emulators\PCSX2\pcsx2-qt-avx2.exe")
+        );
+        assert_eq!(
+            find_emulator(&rules, "STEAM", es, &env).unwrap().path,
+            Path::new(r"C:\Steam\steam.exe")
+        );
+        assert_eq!(
+            find_emulator(&rules, "OS-SHELL", es, &env).unwrap().path,
+            Path::new(r"C:\Windows\System32\cmd.exe")
+        );
+    }
+
+    #[test]
+    fn not_found_lists_what_was_tried() {
+        let rules = parse_find_rules(RULES).unwrap();
+        let env = FakeEnv::default();
+        match find_emulator(&rules, "RETROARCH", Some(Path::new(r"C:\ES")), &env) {
+            Err(LaunchError::EmulatorNotFound { tried, .. }) => {
+                assert_eq!(
+                    tried,
+                    vec![
+                        "registry App Paths retroarch.exe".to_string(),
+                        r"C:\ES\Emulators\RetroArch\retroarch.exe".to_string(),
+                    ]
+                );
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        assert!(matches!(
+            find_emulator(&rules, "NOPE", None, &env),
+            Err(LaunchError::NoRuleForEmulator(_))
+        ));
+    }
+
+    #[test]
+    fn finds_core_next_to_emulator() {
+        let rules = parse_find_rules(RULES).unwrap();
+        let env = FakeEnv::with_files(&[r"C:\RA\cores\snes9x_libretro.dll"]);
+        let core = find_core(
+            &rules,
+            "RETROARCH",
+            Path::new(r"C:\RA\retroarch.exe"),
+            "snes9x_libretro.dll",
+            None,
+            &env,
+        )
+        .unwrap();
+        assert_eq!(core, Path::new(r"C:\RA\cores\snes9x_libretro.dll"));
+        assert!(matches!(
+            find_core(
+                &rules,
+                "RETROARCH",
+                Path::new(r"C:\RA\retroarch.exe"),
+                "missing.dll",
+                None,
+                &env
+            ),
+            Err(LaunchError::CoreNotFound { .. })
+        ));
+    }
+}
