@@ -251,3 +251,16 @@ body.ingame * { animation-play-state: paused !important; }
 @media (prefers-reduced-motion: reduce) { .bigletter { animation: none; transform: translate(-50%, -50%); } }
 
 .tile.dim { opacity: .45; }
+
+/* Milestone 3: screensaver */
+.saver { position: fixed; inset: 0; z-index: 50; background: #000; overflow: hidden; cursor: none; }
+.saver-media { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.saver-media.kb { animation: kenburns 8s linear forwards; }
+@keyframes kenburns { from { transform: scale(1.02); } to { transform: scale(1.12) translate(-1%, -1%); } }
+.saver-shade { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(0,0,0,.75), transparent 40%); }
+.saver-info { position: absolute; left: var(--gl); bottom: 6vh; display: flex; flex-direction: column; gap: 10px; max-width: 60vw; }
+.saver-name { font-family: var(--display); font-weight: 800; font-size: clamp(28px, 3vw, 54px); letter-spacing: -.02em; }
+.saver-clock { position: absolute; top: 4vh; right: var(--gr); font-family: var(--display); font-weight: 600; font-size: 24px; color: var(--fg-dim); font-variant-numeric: tabular-nums; }
+.saver-hint { position: absolute; right: var(--gr); bottom: 6vh; display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--fg-dim); }
+.saver-hint b { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 6px; border-radius: 13px; border: 1px solid var(--fg-faint); font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { .saver-media.kb { animation: none; } }

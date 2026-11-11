@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { getCurrentWindow } from "@tauri-apps/api/window";
-  import { events } from "./lib/api";
+  import { api, events } from "./lib/api";
   import type { Nav } from "./lib/bindings/Nav";
   import { codeKeyOf, isCodeKey } from "./lib/code";
   import { FocusEngine } from "./lib/focus/engine";
@@ -10,12 +10,14 @@
   import { failureView, quickExitView } from "./lib/launch";
   import { listOf } from "./lib/listctl";
   import { openQuickMenu } from "./lib/quickmenu";
+  import { Idle, shouldStart } from "./lib/screensaver";
   import { TABS, ui, type Tab } from "./lib/ui.svelte";
   import ChoiceModal from "./components/ChoiceModal.svelte";
   import CodeModal from "./components/CodeModal.svelte";
   import FilterModal from "./components/FilterModal.svelte";
   import Hints from "./components/Hints.svelte";
   import LaunchError from "./components/LaunchError.svelte";
+  import Screensaver from "./components/Screensaver.svelte";
   import SessionEnd from "./components/SessionEnd.svelte";
   import Stage from "./components/Stage.svelte";
   import TextModal from "./components/TextModal.svelte";
@@ -109,6 +111,32 @@
     requestAnimationFrame(attempt);
   };
 
+  const idle = new Idle();
+
+  async function startSaver() {
+    if (ui.saver || ui.session) return;
+    try {
+      const s = await api.screensaver();
+      if (!s.games.length) return;
+      ui.preview = null;
+      ui.saver = { video: s.video, games: s.games, i: 0 };
+      void api.screensaverEvent(true);
+    } catch {
+      // Nothing to show: the interface stays as it is.
+    }
+  }
+
+  /** Any action: the idle time starts over; true when it closed the screensaver. */
+  function wake(): boolean {
+    idle.touch();
+    if (!ui.saver) return false;
+    ui.saver = null;
+    void api.screensaverEvent(false);
+    return true;
+  }
+
+  ui.startSaver = () => void startSaver();
+
   async function back() {
     if (ui.modal) {
       await ui.closeModal();
@@ -150,6 +178,13 @@
   }
 
   function handleNav(n: Nav) {
+    if (ui.saver) {
+      const g = ui.saver.games[ui.saver.i % ui.saver.games.length];
+      wake();
+      if (n === "accept") void ui.launch(g.id, g.name);
+      return;
+    }
+    idle.touch();
     ui.firstGesture();
     if (ui.modal?.kind === "code") {
       if (n === "back") void ui.closeModal();
@@ -208,6 +243,14 @@
 
   function onKey(e: KeyboardEvent) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (ui.saver) {
+      e.preventDefault();
+      const g = ui.saver.games[ui.saver.i % ui.saver.games.length];
+      wake();
+      if (e.key === "Enter") void ui.launch(g.id, g.name);
+      return;
+    }
+    idle.touch();
     if (e.key === "F11") {
       e.preventDefault();
       void toggleFullscreen();
@@ -288,8 +331,12 @@
     }
   }
 
+  let lastPointer = { x: 0, y: 0 };
   function onPointerMove(e: PointerEvent) {
     if (e.pointerType === "touch") return;
+    const moved = Math.hypot(e.clientX - lastPointer.x, e.clientY - lastPointer.y) > 8;
+    lastPointer = { x: e.clientX, y: e.clientY };
+    if (moved && wake()) return;
     const el = (e.target as Element | null)?.closest<HTMLElement>(".fx");
     if (!el || !engine.inRoots(el)) return;
     engine.set(el, true);
@@ -306,6 +353,7 @@
 
   // Capture phase: the focus moves before the button's own action runs.
   function onClickCapture(e: MouseEvent) {
+    wake();
     ui.firstGesture();
     const el = (e.target as Element | null)?.closest<HTMLElement>(".fx");
     if (el && engine.inRoots(el)) engine.set(el, true);
@@ -313,6 +361,7 @@
 
   let lastWheel = 0;
   function onWheel(e: WheelEvent) {
+    if (wake()) return;
     if (!activeView()?.classList.contains("home") || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
     e.preventDefault();
     const now = Date.now();
@@ -322,7 +371,10 @@
   }
 
   let touchY: number | null = null;
-  const onTouchStart = (e: TouchEvent) => (touchY = e.touches[0].clientY);
+  const onTouchStart = (e: TouchEvent) => {
+    wake();
+    touchY = e.touches[0].clientY;
+  };
   function onTouchEnd(e: TouchEvent) {
     if (touchY === null || !activeView()?.classList.contains("home")) return;
     const dy = e.changedTouches[0].clientY - touchY;
@@ -344,6 +396,7 @@
         if (r.added || r.removed) ui.notify(t("import.done", { added: r.added, removed: r.removed }));
       }),
       events.gameStarted((s) => {
+        wake();
         ui.session = { id: s.id, name: s.name };
         ui.inGame = !s.background && ui.pauseInterface;
         s.messages.forEach((m) => ui.notify(m));
@@ -367,10 +420,24 @@
     document.addEventListener("wheel", onWheel, { passive: false });
     document.addEventListener("touchstart", onTouchStart, { passive: true });
     document.addEventListener("touchend", onTouchEnd, { passive: true });
+    const saverTimer = setInterval(() => {
+      if (
+        shouldStart({
+          idleMs: idle.idleMs(),
+          delayMin: ui.saverDelayMin,
+          playing: ui.session !== null,
+          visible: document.visibilityState === "visible",
+          running: ui.saver !== null,
+        })
+      ) {
+        void startSaver();
+      }
+    }, 5000);
     // Started by --launch / --continue: the core shows the window when the game ends.
     if (!ui.startHidden) void getCurrentWindow().show();
     return () => {
       unlisten.forEach((p) => p.then((f) => f()));
+      clearInterval(saverTimer);
       document.removeEventListener("pointermove", onPointerMove);
       document.removeEventListener("click", onClickCapture, true);
       document.removeEventListener("wheel", onWheel);
@@ -435,4 +502,5 @@
     {#if m.kind === "choice"}<ChoiceModal {m} />{:else if m.kind === "text"}<TextModal {m} />{:else if m.kind === "code"}<CodeModal {m} />{:else if m.kind === "filter"}<FilterModal {m} />{:else if m.kind === "launch_error"}<LaunchError view={m.view} />{/if}
   </div>
 {/if}
+{#if ui.saver}<Screensaver />{/if}
 <SessionEnd />
