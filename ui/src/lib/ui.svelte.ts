@@ -2,6 +2,7 @@ import { tick } from "svelte";
 import { api } from "./api";
 import type { Ended } from "./bindings/Ended";
 import type { GameSummary } from "./bindings/GameSummary";
+import type { ModeChange } from "./bindings/ModeChange";
 import type { PadKind } from "./bindings/PadKind";
 import { t } from "./i18n";
 import { emulatorOptions, failureView, isFailure, type ChoiceOption, type LaunchErrorView } from "./launch";
@@ -233,6 +234,79 @@ class Ui {
         }
         await this.closeModal();
       },
+    });
+  }
+
+  /** Mode picker (quick menu). */
+  async changeMode(): Promise<void> {
+    const modes: Mode[] = ["full", "kiosk", "kid"];
+    await this.openModal({
+      kind: "choice",
+      title: t("mode.title"),
+      options: modes.map((m) => ({ id: m, label: t(`mode.${m}`), detail: t(`mode.${m}.detail`), on: m === this.mode })),
+      pick: (m) => this.applyMode(m as Mode, null),
+    });
+  }
+
+  /** Asks the core; the code dialogs follow its answers. */
+  async applyMode(mode: Mode, code: string[] | null): Promise<void> {
+    let r: ModeChange;
+    try {
+      r = await api.setMode(mode, code);
+    } catch (e) {
+      this.notify(this.errorText(e));
+      await this.closeModal();
+      return;
+    }
+    switch (r.result) {
+      case "ok":
+        await this.closeModal();
+        if (mode !== this.mode) {
+          this.mode = mode;
+          this.notify(t(`mode.now.${mode}`));
+          await this.resetViews();
+        }
+        break;
+      case "new_code":
+        await this.chooseCode((c) => this.applyMode(mode, c));
+        break;
+      case "code_required":
+        await this.askCode(t(`mode.active.${this.mode}`), t("code.enter"), (c) => this.applyMode(mode, c));
+        break;
+      case "wrong":
+        await this.askCode(t("code.wrong", { n: r.left }), t("code.enter"), (c) => this.applyMode(mode, c));
+        break;
+      case "locked":
+        await this.closeModal();
+        this.notify(t("code.locked", { s: r.seconds }));
+        break;
+    }
+  }
+
+  /** A new code typed twice, then `done(code)`. */
+  async chooseCode(done: (code: string[]) => void | Promise<void>): Promise<void> {
+    await this.askCode(t("code.new.eyebrow"), t("code.new"), async (first) => {
+      await this.askCode(t("code.new.eyebrow"), t("code.confirm"), async (second) => {
+        if (first.join() === second.join()) {
+          await done(first);
+        } else {
+          this.notify(t("code.mismatch"));
+          await this.closeModal();
+        }
+      });
+    });
+  }
+
+  /** "Change the code…" (Full mode). */
+  async newCode(): Promise<void> {
+    await this.chooseCode(async (code) => {
+      try {
+        await api.setCode(code);
+        this.notify(t("code.saved"));
+      } catch (e) {
+        this.notify(this.errorText(e));
+      }
+      await this.closeModal();
     });
   }
 
