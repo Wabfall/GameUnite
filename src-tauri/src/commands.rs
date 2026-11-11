@@ -1,11 +1,15 @@
 //! Tauri commands: thin wrappers over `AppState`, run off the main thread.
 
-use crate::events::{LibraryChanged, UiSettings};
+use crate::events::{LibraryChanged, ModeChange, ModeView, Screensaver, UiSettings};
 use crate::state::AppState;
 use gu_app::play::LaunchFailure;
 use gu_app::resolve::EmulatorChoice;
+use gu_app::settings::UiMode;
 use gu_events::Event;
-use gu_library::{CollectionRow, GameDetail, GameQuery, GameSummary, HomeRow, SystemRow};
+use gu_library::{
+    CollectionRow, GameDetail, GameFilter, GameQuery, GameSummary, GenreCount, HomeRow, SortBy,
+    SystemRow,
+};
 use tauri::{AppHandle, Emitter, Manager};
 
 type CmdResult<T> = Result<T, String>;
@@ -51,8 +55,106 @@ pub fn systems(app: AppHandle) -> CmdResult<Vec<SystemRow>> {
 }
 
 #[tauri::command(async)]
-pub fn collections(app: AppHandle) -> CmdResult<Vec<CollectionRow>> {
-    app.state::<AppState>().collections().map_err(err)
+pub fn collections(app: AppHandle, include_hidden: bool) -> CmdResult<Vec<CollectionRow>> {
+    app.state::<AppState>()
+        .collections(include_hidden)
+        .map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn genres(app: AppHandle, query: GameQuery) -> CmdResult<Vec<GenreCount>> {
+    app.state::<AppState>().genres(&query).map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn create_collection(app: AppHandle, name: String) -> CmdResult<i64> {
+    app.state::<AppState>()
+        .create_collection(&name)
+        .map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn rename_collection(app: AppHandle, id: i64, name: String) -> CmdResult<()> {
+    app.state::<AppState>()
+        .rename_collection(id, &name)
+        .map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn delete_collection(app: AppHandle, id: i64) -> CmdResult<()> {
+    app.state::<AppState>().delete_collection(id).map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn set_in_collection(app: AppHandle, collection: i64, game: i64, on: bool) -> CmdResult<()> {
+    app.state::<AppState>()
+        .set_in_collection(collection, game, on)
+        .map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn move_collection(app: AppHandle, id: i64, delta: i32) -> CmdResult<()> {
+    app.state::<AppState>()
+        .move_collection(id, delta)
+        .map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn set_collection_group(app: AppHandle, id: i64, group: Option<String>) -> CmdResult<()> {
+    app.state::<AppState>()
+        .set_collection_group(id, group.as_deref())
+        .map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn set_collection_hidden(app: AppHandle, id: i64, hidden: bool) -> CmdResult<()> {
+    app.state::<AppState>()
+        .set_collection_hidden(id, hidden)
+        .map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn collection_groups(app: AppHandle) -> CmdResult<Vec<String>> {
+    app.state::<AppState>().collection_groups().map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn save_filter(
+    app: AppHandle,
+    name: String,
+    filter: GameFilter,
+    sort: SortBy,
+) -> CmdResult<i64> {
+    app.state::<AppState>()
+        .save_filter(&name, &filter, sort)
+        .map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn mode_state(app: AppHandle) -> ModeView {
+    app.state::<AppState>().mode_view()
+}
+
+#[tauri::command(async)]
+pub fn set_mode(app: AppHandle, mode: String, code: Option<Vec<String>>) -> CmdResult<ModeChange> {
+    let mode = UiMode::parse(&mode).ok_or_else(|| format!("unknown mode {mode}"))?;
+    app.state::<AppState>().set_mode(mode, code).map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn set_code(app: AppHandle, code: Vec<String>) -> CmdResult<()> {
+    app.state::<AppState>().set_code(code).map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn screensaver(app: AppHandle) -> CmdResult<Screensaver> {
+    app.state::<AppState>().screensaver().map_err(err)
+}
+
+/// Runs the screensaver scripts; the interface does not wait for them.
+#[tauri::command(async)]
+pub fn screensaver_event(app: AppHandle, start: bool) {
+    app.state::<AppState>().screensaver_event(start);
 }
 
 #[tauri::command(async)]
