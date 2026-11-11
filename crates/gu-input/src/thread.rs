@@ -1,6 +1,6 @@
 //! The gamepad thread: polls gilrs at 60 Hz and reports commands.
 
-use crate::{nav_for, pad_kind, Btn, ExitCombo, Nav, PadKind, Repeater};
+use crate::{nav_for, pad_kind, Btn, ExitCombo, Nav, PadKind, Repeater, SoloButtons};
 use gilrs::{Axis, Button, EventType, Gilrs};
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
@@ -56,6 +56,7 @@ pub fn spawn(
             }
             let mut repeater = Repeater::new();
             let mut combos: HashMap<usize, ExitCombo> = HashMap::new();
+            let mut solos: HashMap<usize, SoloButtons> = HashMap::new();
             loop {
                 while let Some(ev) = gilrs.next_event() {
                     let connected = match ev.event {
@@ -67,6 +68,7 @@ pub fn spawn(
                     if !connected {
                         repeater.forget(usize::from(ev.id));
                         combos.remove(&usize::from(ev.id));
+                        solos.remove(&usize::from(ev.id));
                     }
                     let (kind, name) = (pad_kind(gp.vendor_id(), gp.name()), gp.name().to_string());
                     on_event(InputEvent::PadChanged {
@@ -89,6 +91,7 @@ pub fn spawn(
                     }
                     let mut pressed: Vec<Nav> = BUTTONS
                         .iter()
+                        .filter(|(b, _)| !matches!(b, Button::Select | Button::Start))
                         .filter(|(b, _)| gp.is_pressed(*b))
                         .map(|(_, btn)| nav_for(*btn, kind, nintendo_confirm_east))
                         .collect();
@@ -103,6 +106,14 @@ pub fn spawn(
                         if on && !pressed.contains(&nav) {
                             pressed.push(nav);
                         }
+                    }
+                    let solo = solos.entry(usize::from(id)).or_default();
+                    if let Some(nav) = solo.update(
+                        gp.is_pressed(Button::Select),
+                        gp.is_pressed(Button::Start),
+                        !pressed.is_empty(),
+                    ) {
+                        on_event(InputEvent::Nav(nav));
                     }
                     for nav in repeater.update(usize::from(id), &pressed, now) {
                         on_event(InputEvent::Nav(nav));
