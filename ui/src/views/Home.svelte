@@ -70,6 +70,10 @@
   }
 
   function rowTitle(r: HomeRow): string {
+    if (r.kind === "collection" && r.collectionId !== null) {
+      const c = cols.get(r.collectionId);
+      if (c) return collectionName(c);
+    }
     return r.title ?? t(`home.row.${r.kind}`, { name: r.subject ?? "" });
   }
 
