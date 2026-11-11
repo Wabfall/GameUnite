@@ -8,6 +8,34 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use ts_rs::TS;
 
+/// What the current mode lets the interface see (spec §8, Kid mode).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Restriction {
+    pub kid_only: bool,
+    /// With `kid_only`: games rated for this age or less are allowed too.
+    pub max_age: Option<u8>,
+}
+
+/// Conditions on `g` every listed game meets: present, allowed by the mode and, unless
+/// `include_hidden`, not hidden and on a shown system.
+pub(crate) fn visible_sql(r: Restriction, include_hidden: bool) -> String {
+    let mut s = String::from("g.missing_since IS NULL");
+    if !include_hidden {
+        s.push_str(
+            " AND g.hidden = 0 AND g.system_id IN (SELECT id FROM systems WHERE hidden = 0)",
+        );
+    }
+    if r.kid_only {
+        match r.max_age {
+            Some(age) => s.push_str(&format!(
+                " AND (g.kid_friendly = 1 OR (g.age_rating IS NOT NULL AND g.age_rating <= {age}))"
+            )),
+            None => s.push_str(" AND g.kid_friendly = 1"),
+        }
+    }
+    s
+}
+
 /// What a list or a row needs to show a game. Images are asked by kind to the media protocol.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -103,6 +131,16 @@ pub struct GameQuery {
     /// Unix seconds: games added at or after.
     #[ts(type = "number | null")]
     pub added_since: Option<i64>,
+    /// Any of these, found inside the genre text (case-insensitive for ASCII).
+    pub genres: Vec<String>,
+    /// Any of these systems.
+    pub systems: Vec<String>,
+    /// Full-text search (name, file, developer, publisher, genre, system).
+    pub text: Option<String>,
+    /// Only games with a fanart or a screenshot.
+    pub with_art: bool,
+    /// Only games with a video.
+    pub with_video: bool,
     pub include_hidden: bool,
     pub sort: SortBy,
     pub offset: u32,
@@ -121,6 +159,11 @@ impl Default for GameQuery {
             min_players: None,
             genre: None,
             added_since: None,
+            genres: Vec::new(),
+            systems: Vec::new(),
+            text: None,
+            with_art: false,
+            with_video: false,
             include_hidden: false,
             sort: SortBy::Name,
             offset: 0,
@@ -217,50 +260,83 @@ impl SortBy {
 }
 
 impl GameQuery {
-    /// `(join, where, params)` in placeholder order.
-    fn filter_sql(&self) -> (String, String, Vec<Value>) {
+    /// `(join, where, params)` in placeholder order. `custom`: a custom collection to join;
+    /// `extra`: one more condition from an automatic collection.
+    pub(crate) fn filter_sql(
+        &self,
+        r: Restriction,
+        custom: Option<i64>,
+        extra: Option<&str>,
+    ) -> (String, String, Vec<Value>) {
         let mut join = String::new();
-        let mut conds: Vec<&str> = vec!["1 = 1"];
-        conds.push("g.missing_since IS NULL");
+        let mut conds: Vec<String> = vec![visible_sql(r, self.include_hidden)];
         let mut params = Vec::new();
-        if let Some(c) = self.collection {
+        if let Some(c) = custom {
             join.push_str(
                 " JOIN collection_games cg ON cg.game_id = g.id AND cg.collection_id = ?",
             );
             params.push(Value::Integer(c));
         }
-        if !self.include_hidden {
-            conds.push("g.hidden = 0");
-            conds.push("g.system_id IN (SELECT id FROM systems WHERE hidden = 0)");
+        if let Some(e) = extra {
+            conds.push(e.to_string());
         }
         if let Some(s) = &self.system {
-            conds.push("g.system_id = ?");
+            conds.push("g.system_id = ?".into());
             params.push(Value::Text(s.clone()));
         }
+        if !self.systems.is_empty() {
+            conds.push(format!(
+                "g.system_id IN ({})",
+                vec!["?"; self.systems.len()].join(", ")
+            ));
+            params.extend(self.systems.iter().map(|s| Value::Text(s.clone())));
+        }
         if self.favorites_only {
-            conds.push("COALESCE(u.favorite, 0) = 1");
+            conds.push("COALESCE(u.favorite, 0) = 1".into());
         }
         if self.never_played {
-            conds.push("COALESCE(u.play_count, 0) = 0");
+            conds.push("COALESCE(u.play_count, 0) = 0".into());
         }
         if self.played_only {
-            conds.push("u.last_played IS NOT NULL");
+            conds.push("u.last_played IS NOT NULL".into());
         }
         if let Some(r) = self.min_rating {
-            conds.push("g.rating >= ?");
+            conds.push("g.rating >= ?".into());
             params.push(Value::Real(r as f64));
         }
         if let Some(p) = self.min_players {
-            conds.push("g.players_max >= ?");
+            conds.push("g.players_max >= ?".into());
             params.push(Value::Integer(p as i64));
         }
         if let Some(g) = &self.genre {
-            conds.push("g.genre LIKE ?");
+            conds.push("g.genre LIKE ?".into());
             params.push(Value::Text(format!("%{g}%")));
         }
+        if !self.genres.is_empty() {
+            conds.push(format!(
+                "({})",
+                vec!["g.genre LIKE ?"; self.genres.len()].join(" OR ")
+            ));
+            params.extend(self.genres.iter().map(|g| Value::Text(format!("%{g}%"))));
+        }
         if let Some(t) = self.added_since {
-            conds.push("g.added_at >= ?");
+            conds.push("g.added_at >= ?".into());
             params.push(Value::Integer(t));
+        }
+        if let Some(fts) = self.text.as_deref().and_then(crate::search::fts_query) {
+            conds.push("g.id IN (SELECT rowid FROM games_fts WHERE games_fts MATCH ?)".into());
+            params.push(Value::Text(fts));
+        }
+        if self.with_art {
+            conds.push(
+                "EXISTS (SELECT 1 FROM media m WHERE m.game_id = g.id AND m.kind IN ('fanart', 'screenshot'))"
+                    .into(),
+            );
+        }
+        if self.with_video {
+            conds.push(
+                "EXISTS (SELECT 1 FROM media m WHERE m.game_id = g.id AND m.kind = 'video')".into(),
+            );
         }
         (join, conds.join(" AND "), params)
     }
@@ -268,7 +344,7 @@ impl GameQuery {
 
 impl Library {
     pub fn list_games(&self, q: &GameQuery) -> Result<Vec<GameSummary>> {
-        let (join, cond, mut params) = q.filter_sql();
+        let (join, cond, mut params) = q.filter_sql(self.restriction, q.collection, None);
         let sql = format!(
             "{SUMMARY_SELECT}{join} WHERE {cond} ORDER BY {} LIMIT ? OFFSET ?",
             q.sort.order_sql(q.collection.is_some())
@@ -281,11 +357,20 @@ impl Library {
     }
 
     pub fn count_games(&self, q: &GameQuery) -> Result<i64> {
-        let (join, cond, params) = q.filter_sql();
+        let (join, cond, params) = q.filter_sql(self.restriction, q.collection, None);
         let sql = format!("SELECT COUNT(*) FROM games g LEFT JOIN game_user u ON u.game_id = g.id{join} WHERE {cond}");
         Ok(self
             .conn
             .query_row(&sql, params_from_iter(params), |r| r.get(0))?)
+    }
+
+    /// The game is shown by the current mode (present, not hidden, allowed for kids…).
+    pub fn is_visible(&self, id: GameId) -> Result<bool> {
+        let sql = format!(
+            "SELECT EXISTS (SELECT 1 FROM games g WHERE g.id = ?1 AND {})",
+            visible_sql(self.restriction, false)
+        );
+        Ok(self.conn.query_row(&sql, [id], |r| r.get(0))?)
     }
 
     pub fn summary(&self, id: GameId) -> Result<Option<GameSummary>> {
@@ -391,14 +476,16 @@ impl Library {
     }
 
     pub fn systems(&self) -> Result<Vec<SystemRow>> {
-        let mut stmt = self.conn.prepare(
+        let visible = visible_sql(self.restriction, false);
+        let sql = format!(
             "SELECT s.id, s.name, s.full_name, s.manufacturer, s.year, s.sort_order, s.alt_emulator, \
-             (SELECT COUNT(*) FROM games g WHERE g.system_id = s.id AND g.hidden = 0 AND g.missing_since IS NULL), \
-             (SELECT g.id FROM games g WHERE g.system_id = s.id AND g.hidden = 0 AND g.missing_since IS NULL \
+             (SELECT COUNT(*) FROM games g WHERE g.system_id = s.id AND {visible}), \
+             (SELECT g.id FROM games g WHERE g.system_id = s.id AND {visible} \
               AND EXISTS (SELECT 1 FROM media m WHERE m.game_id = g.id AND m.kind IN ('fanart', 'screenshot')) \
               ORDER BY g.rating IS NULL, g.rating DESC, g.sort_name LIMIT 1) \
-             FROM systems s WHERE s.hidden = 0 ORDER BY s.sort_order",
-        )?;
+             FROM systems s WHERE s.hidden = 0 ORDER BY s.sort_order"
+        );
+        let mut stmt = self.conn.prepare(&sql)?;
         let rows = stmt.query_map([], |r| {
             Ok(SystemRow {
                 id: r.get(0)?,
@@ -582,6 +669,77 @@ mod tests {
             .unwrap();
         assert_eq!(names(&paged), vec!["Mario 64"]);
         assert_eq!(lib.count_games(&GameQuery::default()).unwrap(), 3);
+    }
+
+    #[test]
+    fn kid_restriction_applies_everywhere() {
+        let mut lib = lib();
+        lib.conn
+            .execute_batch(
+                "UPDATE games SET kid_friendly = 1 WHERE path = 'Mario.zip';
+                 UPDATE games SET age_rating = 3 WHERE path = 'Bomberman.zip';",
+            )
+            .unwrap();
+        lib.set_restriction(Restriction {
+            kid_only: true,
+            max_age: None,
+        });
+        assert_eq!(
+            names(&lib.list_games(&GameQuery::default()).unwrap()),
+            vec!["Mario 64"]
+        );
+        assert_eq!(
+            lib.systems()
+                .unwrap()
+                .iter()
+                .map(|s| s.game_count)
+                .sum::<i64>(),
+            1
+        );
+        assert!(lib.search("zelda", 0, 10).unwrap().is_empty());
+        let zelda = lib.game_id("snes", "Zelda.zip").unwrap().unwrap();
+        assert!(!lib.is_visible(zelda).unwrap());
+        assert!(lib.similar(zelda, 10).unwrap().is_empty());
+
+        lib.set_restriction(Restriction {
+            kid_only: true,
+            max_age: Some(7),
+        });
+        assert_eq!(
+            names(&lib.list_games(&GameQuery::default()).unwrap()),
+            vec!["Bomberman", "Mario 64"],
+            "rated 3+, allowed up to 7"
+        );
+
+        lib.set_restriction(Restriction::default());
+        assert_eq!(lib.count_games(&GameQuery::default()).unwrap(), 3);
+        assert!(lib.is_visible(zelda).unwrap());
+    }
+
+    #[test]
+    fn genres_systems_text_and_media_filters() {
+        let lib = lib();
+        let q = |f: &dyn Fn(&mut GameQuery)| {
+            let mut q = GameQuery::default();
+            f(&mut q);
+            names(&lib.list_games(&q).unwrap())
+                .into_iter()
+                .map(String::from)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            q(&|q| q.genres = vec!["aventure".into(), "course".into()]),
+            vec!["Zelda"]
+        );
+        assert_eq!(q(&|q| q.systems = vec!["n64".into()]), vec!["Mario 64"]);
+        assert_eq!(q(&|q| q.text = Some("bomb".into())), vec!["Bomberman"]);
+        assert_eq!(
+            q(&|q| q.text = Some("  ".into())).len(),
+            3,
+            "blank text filters nothing"
+        );
+        assert!(q(&|q| q.with_art = true).is_empty(), "covers only");
+        assert!(q(&|q| q.with_video = true).is_empty());
     }
 
     #[test]

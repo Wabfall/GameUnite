@@ -36,10 +36,10 @@ impl Library {
         let Some(query) = fts_query(text) else {
             return Ok(Vec::new());
         };
+        let visible = crate::query::visible_sql(self.restriction, false);
         let sql = format!(
             "{SUMMARY_SELECT} JOIN games_fts ON games_fts.rowid = g.id \
-             WHERE games_fts MATCH ?1 AND g.hidden = 0 AND g.missing_since IS NULL \
-             AND g.system_id IN (SELECT id FROM systems WHERE hidden = 0) \
+             WHERE games_fts MATCH ?1 AND {visible} \
              ORDER BY bm25(games_fts, 10.0, 4.0, 2.0, 2.0, 1.0, 1.0) LIMIT ?2 OFFSET ?3"
         );
         let mut stmt = self.conn.prepare(&sql)?;
@@ -50,11 +50,12 @@ impl Library {
     /// Score: shared collections × 3, shared genres × 2, rating × 2,
     /// same system + 0.5, favorite + 0.5. Needs at least one shared collection or genre.
     pub fn similar(&self, id: GameId, limit: usize) -> Result<Vec<GameSummary>> {
-        let mut stmt = self.conn.prepare(
+        let visible = crate::query::visible_sql(self.restriction, false);
+        let sql = format!(
             "SELECT g.id, g.system_id, COALESCE(g.genre, ''), COALESCE(g.rating, 0), COALESCE(u.favorite, 0) \
-             FROM games g LEFT JOIN game_user u ON u.game_id = g.id WHERE g.hidden = 0 AND g.missing_since IS NULL \
-             AND g.system_id IN (SELECT id FROM systems WHERE hidden = 0)",
-        )?;
+             FROM games g LEFT JOIN game_user u ON u.game_id = g.id WHERE {visible}"
+        );
+        let mut stmt = self.conn.prepare(&sql)?;
         let cands: Vec<Candidate> = stmt
             .query_map([], |r| {
                 Ok(Candidate {

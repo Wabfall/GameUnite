@@ -101,6 +101,9 @@ impl Library {
     pub fn home_rows(&self, spec: &HomeSpec, now: i64) -> Result<Vec<HomeRow>> {
         let mut out = Vec::new();
         for row in &spec.rows {
+            if self.restriction.kid_only && !row.visible_in_kid_mode {
+                continue;
+            }
             if let Some(r) = self.home_row(row, now)? {
                 if !r.is_empty() {
                     out.push(r);
@@ -480,6 +483,26 @@ mod tests {
             lib.home_rows(&spec, 2000).unwrap().is_empty(),
             "first import"
         );
+    }
+
+    #[test]
+    fn kid_mode_keeps_only_allowed_rows() {
+        let mut lib = lib();
+        lib.conn
+            .execute("UPDATE games SET kid_friendly = 1", [])
+            .unwrap();
+        lib.set_restriction(crate::Restriction {
+            kid_only: true,
+            max_age: None,
+        });
+        let rows = lib
+            .home_rows(
+                &spec(r#"{"rows":[{"type":"systems","visibleInKidMode":true},{"type":"random"}]}"#),
+                2000,
+            )
+            .unwrap();
+        let kinds: Vec<&str> = rows.iter().map(|r| r.kind.as_str()).collect();
+        assert_eq!(kinds, vec!["systems"]);
     }
 
     #[test]

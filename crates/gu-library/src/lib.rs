@@ -9,7 +9,8 @@ pub mod user;
 pub use home::{HomeRow, HomeSpec, RowFilter, RowSpec, Shape};
 pub use import::{ImportBatch, ImportCollection, ImportGame, ImportReport, ImportSystem, SeedUser};
 pub use query::{
-    CollectionRef, CollectionRow, GameDetail, GameQuery, GameSummary, SortBy, SystemRow,
+    CollectionRef, CollectionRow, GameDetail, GameQuery, GameSummary, Restriction, SortBy,
+    SystemRow,
 };
 pub use user::{DirtyGame, EsdeDirty, LaunchPrefs, SessionEnd};
 
@@ -22,6 +23,9 @@ pub enum LibraryError {
     Sqlite(#[from] rusqlite::Error),
     #[error("the database was made by a newer GameUnite (schema {0})")]
     TooNew(i64),
+    /// A refused edit; the text is a code the interface translates (`error.<code>`).
+    #[error("{0}")]
+    Invalid(&'static str),
 }
 
 pub type Result<T> = std::result::Result<T, LibraryError>;
@@ -35,6 +39,7 @@ const MIGRATIONS: &[&str] = &[
 
 pub struct Library {
     pub(crate) conn: Connection,
+    pub(crate) restriction: query::Restriction,
 }
 
 impl Library {
@@ -54,7 +59,10 @@ impl Library {
                 | OpenFlags::SQLITE_OPEN_NO_MUTEX
                 | OpenFlags::SQLITE_OPEN_URI,
         )?;
-        let lib = Self { conn };
+        let lib = Self {
+            conn,
+            restriction: query::Restriction::default(),
+        };
         let v = lib.schema_version()?;
         if v > MIGRATIONS.len() as i64 {
             return Err(LibraryError::TooNew(v));
@@ -70,7 +78,10 @@ impl Library {
         conn.pragma_update_and_check(None, "journal_mode", "WAL", |r| r.get::<_, String>(0))?;
         conn.pragma_update(None, "foreign_keys", true)?;
         conn.pragma_update(None, "synchronous", "NORMAL")?;
-        let mut lib = Self { conn };
+        let mut lib = Self {
+            conn,
+            restriction: query::Restriction::default(),
+        };
         lib.migrate(backup_base.as_deref())?;
         Ok(lib)
     }
@@ -103,6 +114,15 @@ impl Library {
         Ok(self
             .conn
             .pragma_query_value(None, "user_version", |r| r.get(0))?)
+    }
+
+    /// What every query lets through (Kid mode).
+    pub fn set_restriction(&mut self, r: query::Restriction) {
+        self.restriction = r;
+    }
+
+    pub fn restriction(&self) -> query::Restriction {
+        self.restriction
     }
 }
 

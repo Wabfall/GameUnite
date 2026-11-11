@@ -5,4 +5,24 @@ export type GameQuery = { system: string | null, collection: number | null, favo
 /**
  * Unix seconds: games added at or after.
  */
-addedSince: number | null, includeHidden: boolean, sort: SortBy, offset: number, limit: number, };
+addedSince: number | null, 
+/**
+ * Any of these, found inside the genre text (case-insensitive for ASCII).
+ */
+genres: Array<string>, 
+/**
+ * Any of these systems.
+ */
+systems: Array<string>, 
+/**
+ * Full-text search (name, file, developer, publisher, genre, system).
+ */
+text: string | null, 
+/**
+ * Only games with a fanart or a screenshot.
+ */
+withArt: boolean, 
+/**
+ * Only games with a video.
+ */
+withVideo: boolean, includeHidden: boolean, sort: SortBy, offset: number, limit: number, };
