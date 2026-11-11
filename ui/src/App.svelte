@@ -308,12 +308,6 @@
     } else if (k === "Tab") {
       e.preventDefault();
       cycleTab(e.shiftKey ? -1 : 1);
-    } else if (k === "PageUp" || k === "PageDown") {
-      e.preventDefault();
-      listOf(activeView())?.jump(k === "PageUp" ? -1 : 1);
-    } else if (k.toLowerCase() === "r") {
-      e.preventDefault();
-      void ui.surprise(activeView());
     } else if (inSearch && k.length === 1) {
       e.preventDefault();
       ui.query = (ui.query + k.toLowerCase()).slice(0, 40);
@@ -323,6 +317,12 @@
     } else if (k.toLowerCase() === "m") {
       e.preventDefault();
       ui.toggleSound();
+    } else if (k === "PageUp" || k === "PageDown") {
+      e.preventDefault();
+      listOf(activeView())?.jump(k === "PageUp" ? -1 : 1);
+    } else if (k.toLowerCase() === "r") {
+      e.preventDefault();
+      void ui.surprise(activeView());
     } else if (/^[a-z0-9]$/i.test(k) && ui.pages.length === 0) {
       // A letter typed anywhere opens the search (spec §7.1).
       e.preventDefault();
