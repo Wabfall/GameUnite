@@ -29,6 +29,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tempfile = "3"
 thiserror = "2"
+ts-rs = "10"
 winreg = "0.55"
 
 [profile.dev.package."*"]

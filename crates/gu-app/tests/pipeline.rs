@@ -65,14 +65,11 @@ fn imports_the_fixture_and_resolves_commands() {
     assert!(snes[0].favorite);
     assert_eq!(snes[0].year, Some(1990));
     let act = lib.game(snes[0].id).unwrap().unwrap();
-    assert_eq!(
-        act.media.iter().map(|(k, _)| *k).collect::<Vec<_>>(),
-        vec![MediaKind::Cover]
-    );
+    assert_eq!(act.summary.media, vec![MediaKind::Cover]);
     assert_eq!(
         act.collections
             .iter()
-            .map(|(_, n)| n.as_str())
+            .map(|c| c.name.as_str())
             .collect::<Vec<_>>(),
         vec!["Canapé"]
     );
@@ -117,6 +114,10 @@ fn imports_the_fixture_and_resolves_commands() {
     assert_eq!(
         hades_detail.install_dir.as_deref(),
         Some(r"D:\Steam\common\Hades")
+    );
+    assert_eq!(
+        lib.media_path(hades, MediaKind::Cover).unwrap(),
+        Some(PathBuf::from(r"D:\Steam\cache\1145360\library_600x900.jpg"))
     );
 }
 

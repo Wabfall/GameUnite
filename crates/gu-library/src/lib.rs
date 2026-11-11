@@ -5,7 +5,9 @@ pub mod query;
 pub mod search;
 
 pub use import::{ImportBatch, ImportCollection, ImportGame, ImportReport, ImportSystem, SeedUser};
-pub use query::{CollectionRow, GameDetail, GameQuery, GameSummary, SortBy, SystemRow};
+pub use query::{
+    CollectionRef, CollectionRow, GameDetail, GameQuery, GameSummary, SortBy, SystemRow,
+};
 
 use rusqlite::Connection;
 use std::path::{Path, PathBuf};
@@ -34,6 +36,24 @@ impl Library {
         let existed = path.exists();
         let conn = Connection::open(path)?;
         Self::init(conn, existed.then(|| path.to_path_buf()))
+    }
+
+    /// Second connection for readers that must not wait for writers (the media protocol).
+    /// Never migrates: open the read-write library first.
+    pub fn open_read_only(path: &Path) -> Result<Self> {
+        use rusqlite::OpenFlags;
+        let conn = Connection::open_with_flags(
+            path,
+            OpenFlags::SQLITE_OPEN_READ_ONLY
+                | OpenFlags::SQLITE_OPEN_NO_MUTEX
+                | OpenFlags::SQLITE_OPEN_URI,
+        )?;
+        let lib = Self { conn };
+        let v = lib.schema_version()?;
+        if v > MIGRATIONS.len() as i64 {
+            return Err(LibraryError::TooNew(v));
+        }
+        Ok(lib)
     }
 
     pub fn open_in_memory() -> Result<Self> {
@@ -80,6 +100,20 @@ impl Library {
     }
 }
 
+/// Whitespace collapsed, cut at a word before `max` characters, with `…`.
+pub fn excerpt(text: &str, max: usize) -> String {
+    let t = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if t.chars().count() <= max {
+        return t;
+    }
+    let cut: String = t.chars().take(max).collect();
+    let cut = match cut.rfind(' ') {
+        Some(i) if i > cut.len() / 2 => &cut[..i],
+        _ => cut.as_str(),
+    };
+    format!("{}…", cut.trim_end_matches([',', ';', ':', '.', ' ']))
+}
+
 /// Lower-case name used for sorting and letter jumps.
 pub fn sort_name(name: &str) -> String {
     name.trim().to_lowercase()
@@ -88,6 +122,33 @@ pub fn sort_name(name: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn excerpt_cuts_at_a_word() {
+        assert_eq!(excerpt("Court.", 280), "Court.");
+        assert_eq!(excerpt("  deux\n\nlignes  ", 280), "deux lignes");
+        let long = "mot ".repeat(100);
+        let e = excerpt(&long, 30);
+        assert!(e.ends_with('…'), "{e}");
+        assert!(e.chars().count() <= 31, "{e}");
+        assert!(!e.contains("  "));
+    }
+
+    #[test]
+    fn read_only_connection_reads_but_cannot_write() {
+        let tmp = tempfile::tempdir().unwrap();
+        let db = tmp.path().join("gameunite.db");
+        let _rw = Library::open(&db).unwrap();
+        let ro = Library::open_read_only(&db).unwrap();
+        assert_eq!(ro.schema_version().unwrap(), MIGRATIONS.len() as i64);
+        assert!(ro
+            .conn
+            .execute(
+                "INSERT INTO collections (name, kind) VALUES ('x', 'custom')",
+                []
+            )
+            .is_err());
+    }
 
     #[test]
     fn migrating_an_old_database_makes_a_backup() {

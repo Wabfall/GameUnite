@@ -32,7 +32,7 @@ struct Candidate {
 }
 
 impl Library {
-    pub fn search(&self, text: &str, limit: u32) -> Result<Vec<GameSummary>> {
+    pub fn search(&self, text: &str, offset: u32, limit: u32) -> Result<Vec<GameSummary>> {
         let Some(query) = fts_query(text) else {
             return Ok(Vec::new());
         };
@@ -40,10 +40,10 @@ impl Library {
             "{SUMMARY_SELECT} JOIN games_fts ON games_fts.rowid = g.id \
              WHERE games_fts MATCH ?1 AND g.hidden = 0 \
              AND g.system_id IN (SELECT id FROM systems WHERE hidden = 0) \
-             ORDER BY bm25(games_fts, 10.0, 4.0, 2.0, 2.0, 1.0, 1.0) LIMIT ?2"
+             ORDER BY bm25(games_fts, 10.0, 4.0, 2.0, 2.0, 1.0, 1.0) LIMIT ?2 OFFSET ?3"
         );
         let mut stmt = self.conn.prepare(&sql)?;
-        let rows = stmt.query_map(rusqlite::params![query, limit], summary_from_row)?;
+        let rows = stmt.query_map(rusqlite::params![query, limit, offset], summary_from_row)?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
@@ -168,7 +168,7 @@ mod tests {
     fn search_prefix_diacritics_and_fields() {
         let lib = lib();
         let names = |q: &str| {
-            lib.search(q, 10)
+            lib.search(q, 0, 10)
                 .unwrap()
                 .into_iter()
                 .map(|g| g.name)
@@ -189,6 +189,16 @@ mod tests {
             "system name is searchable, words are ANDed"
         );
         assert!(names("  \"* ").is_empty());
+    }
+
+    #[test]
+    fn search_is_paged() {
+        let lib = lib();
+        let all = lib.search("pok", 0, 10).unwrap();
+        assert_eq!(all.len(), 2);
+        let second = lib.search("pok", 1, 10).unwrap();
+        assert_eq!(second.len(), 1);
+        assert_eq!(second[0].id, all[1].id);
     }
 
     #[test]
@@ -221,10 +231,10 @@ mod tests {
             1,
         )
         .unwrap();
-        let found = lib.search("emeraude", 5).unwrap();
+        let found = lib.search("emeraude", 0, 5).unwrap();
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].name, "Pokémon : Emerald Version");
-        assert!(lib.search("emerald", 5).unwrap().len() == 1);
+        assert!(lib.search("emerald", 0, 5).unwrap().len() == 1);
     }
 
     #[test]
@@ -248,7 +258,7 @@ mod tests {
     fn hidden_systems_are_not_searched() {
         let mut lib = lib();
         lib.apply_import(&ImportBatch::default(), 2).unwrap();
-        assert!(lib.search("pok", 10).unwrap().is_empty());
+        assert!(lib.search("pok", 0, 10).unwrap().is_empty());
         assert!(lib.collections().unwrap().iter().all(|c| c.game_count == 0));
     }
 
