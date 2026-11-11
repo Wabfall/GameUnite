@@ -1,0 +1,28 @@
+<script lang="ts">
+  import { locale, t } from "../lib/i18n";
+  import { HEART, SEARCH } from "../lib/icons";
+  import { TABS, ui, type Tab } from "../lib/ui.svelte";
+
+  let { el = $bindable(), gone }: { el?: HTMLElement; gone: boolean } = $props();
+  const icons: Partial<Record<Tab, string>> = { favorites: HEART, search: SEARCH };
+  let now = $state(new Date());
+  $effect(() => {
+    const h = setInterval(() => (now = new Date()), 15000);
+    return () => clearInterval(h);
+  });
+</script>
+
+<header class="top" class:gone bind:this={el}>
+  <nav class="tabs" aria-label="Sections">
+    {#each TABS as tab (tab)}
+      <button class="fx tab" class:on={ui.tab === tab} data-tab={tab} tabindex="-1" onclick={() => ui.switchTab(tab, true)}>
+        {#if icons[tab]}
+          <svg viewBox="0 0 24 24"><path d={icons[tab]} /></svg><span>{t(`tabs.${tab}`)}</span>
+        {:else}
+          {t(`tabs.${tab}`)}
+        {/if}
+      </button>
+    {/each}
+  </nav>
+  <div class="clock">{now.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })}</div>
+</header>
