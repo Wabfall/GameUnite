@@ -149,7 +149,7 @@ impl AppState {
     }
 
     pub fn collections(&self) -> anyhow::Result<Vec<CollectionRow>> {
-        Ok(locked(&self.lib).collections()?)
+        Ok(locked(&self.lib).collections(false)?)
     }
 
     pub fn search(&self, text: &str, offset: u32, limit: u32) -> anyhow::Result<Vec<GameSummary>> {

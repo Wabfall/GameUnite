@@ -175,7 +175,7 @@ impl Library {
             "collections" => {
                 let mut r = HomeRow::new(spec, Shape::Wide);
                 r.collections = self
-                    .collections()?
+                    .collections(false)?
                     .into_iter()
                     .filter(|c| c.game_count > 0)
                     .collect();
@@ -205,7 +205,11 @@ impl Library {
                 let Some(name) = &spec.collection else {
                     return Ok(None);
                 };
-                let Some(col) = self.collections()?.into_iter().find(|c| &c.name == name) else {
+                let Some(col) = self
+                    .collections(true)?
+                    .into_iter()
+                    .find(|c| &c.name == name)
+                else {
                     return Ok(None);
                 };
                 let mut r = HomeRow::new(spec, Shape::Poster);

@@ -9,8 +9,8 @@ pub mod user;
 pub use home::{HomeRow, HomeSpec, RowFilter, RowSpec, Shape};
 pub use import::{ImportBatch, ImportCollection, ImportGame, ImportReport, ImportSystem, SeedUser};
 pub use query::{
-    CollectionRef, CollectionRow, GameDetail, GameQuery, GameSummary, Restriction, SortBy,
-    SystemRow,
+    CollectionRef, CollectionRow, GameDetail, GameFilter, GameQuery, GameSummary, Restriction,
+    SortBy, SystemRow,
 };
 pub use user::{DirtyGame, EsdeDirty, LaunchPrefs, SessionEnd};
 

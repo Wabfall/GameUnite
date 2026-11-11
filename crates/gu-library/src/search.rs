@@ -260,7 +260,11 @@ mod tests {
         let mut lib = lib();
         lib.apply_import(&ImportBatch::default(), 2).unwrap();
         assert!(lib.search("pok", 0, 10).unwrap().is_empty());
-        assert!(lib.collections().unwrap().iter().all(|c| c.game_count == 0));
+        assert!(lib
+            .collections(false)
+            .unwrap()
+            .iter()
+            .all(|c| c.game_count == 0));
     }
 
     #[test]
