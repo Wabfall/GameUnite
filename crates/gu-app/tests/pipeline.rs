@@ -127,3 +127,14 @@ fn imports_folder_game_with_folderlink() {
     assert_eq!(d.path, "Super Mario Bros. U");
     assert_eq!(d.folderlink.as_deref(), Some("code/game.rpx"));
 }
+
+#[test]
+fn folder_game_launches_through_its_folderlink() {
+    let home = tempfile::tempdir().unwrap();
+    let src = load_sources(&settings(), home.path());
+    let (batch, _) = build_batch(&src, &[]);
+    let mut lib = Library::open_in_memory().unwrap();
+    lib.apply_import(&batch, 1).unwrap();
+    let r = resolve_game(&src, &lib, "wiiu", "Super Mario Bros. U", &RealEnv).unwrap();
+    assert!(r.args.ends_with(r#"Super Mario Bros. U\code\game.rpx""#), "{}", r.args);
+}

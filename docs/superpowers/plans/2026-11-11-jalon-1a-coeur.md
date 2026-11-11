@@ -5678,7 +5678,7 @@ git commit -m "feat(app): settings, ES-DE import pipeline and game resolution"
 
 use anyhow::{anyhow, bail, Context};
 use clap::{Parser, Subcommand};
-use gu_app::pipeline::{load_sources, run_import};
+use gu_app::pipeline::{load_sources, run_import, PC_SYSTEM};
 use gu_app::resolve::resolve_game;
 use gu_app::settings::load_settings;
 use gu_core::AppPaths;
@@ -5715,7 +5715,7 @@ enum Cmd {
 fn split_game(arg: &str) -> anyhow::Result<(&str, &str)> {
     if let Some((store, _)) = arg.split_once(':') {
         if ["steam", "epic", "ubisoft"].contains(&store) {
-            return Ok(("pc", arg));
+            return Ok((PC_SYSTEM, arg));
         }
     }
     arg.split_once('/').ok_or_else(|| anyhow!("expected <system>/<file>, got {arg}"))
@@ -5749,7 +5749,7 @@ fn main() -> anyhow::Result<()> {
             let lib = Library::open(&paths.db_path())?;
             let src = load_sources(&settings, &home);
             let mut failures = 0;
-            for s in lib.systems()?.iter().filter(|s| s.info.id != "pc") {
+            for s in lib.systems()?.iter().filter(|s| s.info.id != PC_SYSTEM) {
                 let q = GameQuery { system: Some(s.info.id.clone()), limit: 1, ..GameQuery::default() };
                 let Some(first) = lib.list_games(&q)?.into_iter().next() else { continue };
                 let detail = lib.game(first.id)?.context("game vanished")?;
@@ -5773,8 +5773,8 @@ fn main() -> anyhow::Result<()> {
         Cmd::Launch { game } => {
             let (system, path) = split_game(&game)?;
             let lib = Library::open(&paths.db_path())?;
-            if system == "pc" {
-                let id = lib.game_id("pc", path)?.ok_or_else(|| anyhow!("{path} is not in the library"))?;
+            if system == PC_SYSTEM {
+                let id = lib.game_id(PC_SYSTEM, path)?.ok_or_else(|| anyhow!("{path} is not in the library"))?;
                 let uri = lib.game(id)?.and_then(|d| d.launch_uri).context("no launch URI")?;
                 open_uri(&uri)?;
                 println!("opened {uri}");
