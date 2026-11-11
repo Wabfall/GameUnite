@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<alternativeEmulator>
+	<label>RPCS3 Directory (Standalone)</label>
+</alternativeEmulator>
+<gameList>
+	<game>
+		<path>./Demon's Souls.ps3</path>
+		<name>Demon's Souls</name>
+	</game>
+</gameList>

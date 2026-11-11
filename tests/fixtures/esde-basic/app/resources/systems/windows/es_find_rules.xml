@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<ruleList>
+    <emulator name="OS-SHELL">
+        <rule type="systempath"><entry>cmd.exe</entry></rule>
+    </emulator>
+    <emulator name="RETROARCH">
+        <rule type="staticpath">
+            <entry>%ESPATH%\Emulators\RetroArch\retroarch.exe</entry>
+        </rule>
+    </emulator>
+    <core name="RETROARCH">
+        <rule type="corepath"><entry>%EMUPATH%\cores</entry></rule>
+    </core>
+    <emulator name="RPCS3">
+        <rule type="staticpath"><entry>%ESPATH%\Emulators\RPCS3\rpcs3.exe</entry></rule>
+    </emulator>
+</ruleList>
