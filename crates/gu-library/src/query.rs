@@ -41,6 +41,7 @@ pub struct GameDetail {
     pub launch_uri: Option<String>,
     pub alt_emulator: Option<String>,
     pub folderlink: Option<String>,
+    pub install_dir: Option<String>,
     pub media: Vec<(MediaKind, PathBuf)>,
     pub collections: Vec<(i64, String)>,
 }
@@ -254,7 +255,7 @@ impl Library {
         };
         let mut detail = self.conn.query_row(
             "SELECT path, is_dir, description, release_date, developer, publisher, players_min, launch_uri, \
-             alt_emulator, folderlink FROM games WHERE id = ?1",
+             alt_emulator, folderlink, install_dir FROM games WHERE id = ?1",
             [id],
             |r| {
                 Ok(GameDetail {
@@ -269,6 +270,7 @@ impl Library {
                     launch_uri: r.get(7)?,
                     alt_emulator: r.get(8)?,
                     folderlink: r.get(9)?,
+                    install_dir: r.get(10)?,
                     media: Vec::new(),
                     collections: Vec::new(),
                 })

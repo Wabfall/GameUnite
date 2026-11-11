@@ -26,6 +26,8 @@ pub struct ImportGame {
     pub launch_uri: Option<String>,
     pub alt_emulator: Option<String>,
     pub folderlink: Option<String>,
+    /// Install folder of a PC store game (process monitoring, milestone 2).
+    pub install_dir: Option<PathBuf>,
     pub media: Vec<(MediaKind, PathBuf)>,
     pub seed_user: Option<SeedUser>,
 }
@@ -40,6 +42,7 @@ impl ImportGame {
             launch_uri: None,
             alt_emulator: None,
             folderlink: None,
+            install_dir: None,
             media: Vec::new(),
             seed_user: None,
         }
@@ -91,6 +94,10 @@ const META_FIELDS: [&str; 11] = [
     "hidden",
 ];
 
+fn dir_text(p: &Option<PathBuf>) -> Option<String> {
+    p.as_ref().map(|p| p.to_string_lossy().into_owned())
+}
+
 fn update_sql() -> String {
     let locked =
         |f: &str| format!("EXISTS (SELECT 1 FROM game_locks WHERE game_id = ?1 AND field = '{f}')");
@@ -101,7 +108,7 @@ fn update_sql() -> String {
         .collect();
     format!(
         "UPDATE games SET {}, sort_name = CASE WHEN {} THEN sort_name ELSE ?13 END, \
-         is_dir = ?14, source = ?15, launch_uri = ?16, alt_emulator = ?17, folderlink = ?18, updated_at = ?19 \
+         is_dir = ?14, source = ?15, launch_uri = ?16, alt_emulator = ?17, folderlink = ?18, install_dir = ?20, updated_at = ?19 \
          WHERE id = ?1",
         sets.join(", "),
         locked("name")
@@ -110,8 +117,8 @@ fn update_sql() -> String {
 
 const INSERT_SQL: &str = "INSERT INTO games (system_id, path, name, description, release_date, developer, publisher, \
     genre, players_min, players_max, rating, kid_friendly, hidden, sort_name, is_dir, source, launch_uri, \
-    alt_emulator, folderlink, added_at, updated_at) \
-    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?20)";
+    alt_emulator, folderlink, install_dir, added_at, updated_at) \
+    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?21, ?20, ?20)";
 
 impl Library {
     pub fn apply_import(&mut self, batch: &ImportBatch, now: i64) -> Result<ImportReport> {
@@ -236,7 +243,8 @@ fn insert_game(tx: &Transaction, system: &str, g: &ImportGame, now: i64) -> Resu
         g.launch_uri,
         g.alt_emulator,
         g.folderlink,
-        now
+        now,
+        dir_text(&g.install_dir)
     ])?;
     Ok(tx.last_insert_rowid())
 }
@@ -262,7 +270,8 @@ fn update_game(tx: &Transaction, sql: &str, id: i64, g: &ImportGame, now: i64) -
         g.launch_uri,
         g.alt_emulator,
         g.folderlink,
-        now
+        now,
+        dir_text(&g.install_dir)
     ])?;
     Ok(())
 }
@@ -468,6 +477,35 @@ mod tests {
 
     fn count(lib: &Library, sql: &str) -> i64 {
         lib.conn.query_row(sql, [], |r| r.get(0)).unwrap()
+    }
+
+    #[test]
+    fn stores_install_dir() {
+        let mut lib = Library::open_in_memory().unwrap();
+        let mut g = ImportGame::new("steam:42", "Hades", "steam");
+        g.install_dir = Some(PathBuf::from(r"D:\SteamLibrary\steamapps\common\Hades"));
+        let batch = ImportBatch {
+            systems: vec![system("pcgames", vec![g])],
+            collections: vec![],
+        };
+        lib.apply_import(&batch, 1).unwrap();
+        let id = lib.game_id("pcgames", "steam:42").unwrap().unwrap();
+        assert_eq!(
+            lib.game(id).unwrap().unwrap().install_dir.as_deref(),
+            Some(r"D:\SteamLibrary\steamapps\common\Hades")
+        );
+        // An update rewrites it.
+        let mut g2 = ImportGame::new("steam:42", "Hades", "steam");
+        g2.install_dir = Some(PathBuf::from(r"E:\Hades"));
+        let batch = ImportBatch {
+            systems: vec![system("pcgames", vec![g2])],
+            collections: vec![],
+        };
+        lib.apply_import(&batch, 2).unwrap();
+        assert_eq!(
+            lib.game(id).unwrap().unwrap().install_dir.as_deref(),
+            Some(r"E:\Hades")
+        );
     }
 
     #[test]

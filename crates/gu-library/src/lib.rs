@@ -20,7 +20,10 @@ pub enum LibraryError {
 
 pub type Result<T> = std::result::Result<T, LibraryError>;
 
-const MIGRATIONS: &[&str] = &[include_str!("../migrations/0001_init.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("../migrations/0001_init.sql"),
+    include_str!("../migrations/0002_install_dir.sql"),
+];
 
 pub struct Library {
     pub(crate) conn: Connection,
@@ -87,15 +90,39 @@ mod tests {
     use super::*;
 
     #[test]
+    fn migrating_an_old_database_makes_a_backup() {
+        let tmp = tempfile::tempdir().unwrap();
+        let db = tmp.path().join("gameunite.db");
+        {
+            let conn = rusqlite::Connection::open(&db).unwrap();
+            conn.execute_batch(MIGRATIONS[0]).unwrap();
+            conn.pragma_update(None, "user_version", 1).unwrap();
+        }
+        let lib = Library::open(&db).unwrap();
+        assert_eq!(lib.schema_version().unwrap(), 2);
+        let backups = std::fs::read_dir(tmp.path())
+            .unwrap()
+            .filter(|e| {
+                e.as_ref()
+                    .unwrap()
+                    .file_name()
+                    .to_string_lossy()
+                    .contains(".bak-")
+            })
+            .count();
+        assert_eq!(backups, 1);
+    }
+
+    #[test]
     fn creates_schema_and_reopens() {
         let tmp = tempfile::tempdir().unwrap();
         let db = tmp.path().join("gameunite.db");
         {
             let lib = Library::open(&db).unwrap();
-            assert_eq!(lib.schema_version().unwrap(), 1);
+            assert_eq!(lib.schema_version().unwrap(), MIGRATIONS.len() as i64);
         }
         let lib = Library::open(&db).unwrap();
-        assert_eq!(lib.schema_version().unwrap(), 1);
+        assert_eq!(lib.schema_version().unwrap(), MIGRATIONS.len() as i64);
         let backups = std::fs::read_dir(tmp.path())
             .unwrap()
             .filter(|e| {
