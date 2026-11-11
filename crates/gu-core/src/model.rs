@@ -105,7 +105,10 @@ pub struct GameMeta {
 
 impl GameMeta {
     pub fn named(name: impl Into<String>) -> Self {
-        Self { name: name.into(), ..Self::default() }
+        Self {
+            name: name.into(),
+            ..Self::default()
+        }
     }
 }
 
