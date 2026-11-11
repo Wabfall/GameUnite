@@ -36,7 +36,11 @@ fn imports_the_fixture_and_resolves_commands() {
     let (batch, warnings) = build_batch(&src, &pc);
     assert!(warnings.is_empty(), "{warnings:?}");
     let ids: Vec<_> = batch.systems.iter().map(|s| s.info.id.as_str()).collect();
-    assert_eq!(ids, vec!["snes", "ps3", "wiiu", PC_SYSTEM], "n64 has no game");
+    assert_eq!(
+        ids,
+        vec!["snes", "ps3", "wiiu", PC_SYSTEM],
+        "n64 has no game"
+    );
 
     let mut lib = Library::open_in_memory().unwrap();
     let report = lib.apply_import(&batch, 1).unwrap();
@@ -136,5 +140,9 @@ fn folder_game_launches_through_its_folderlink() {
     let mut lib = Library::open_in_memory().unwrap();
     lib.apply_import(&batch, 1).unwrap();
     let r = resolve_game(&src, &lib, "wiiu", "Super Mario Bros. U", &RealEnv).unwrap();
-    assert!(r.args.ends_with(r#"Super Mario Bros. U\code\game.rpx""#), "{}", r.args);
+    assert!(
+        r.args.ends_with(r#"Super Mario Bros. U\code\game.rpx""#),
+        "{}",
+        r.args
+    );
 }

@@ -21,7 +21,12 @@ pub fn resolve_game(
     let cmd = choose_command(def, sys_alt.as_deref(), game_alt.as_deref())?;
     let dir = system_dir(def, &src.rom_root);
     // A folder game with a <folderlink> is launched through that file, as in ES-DE.
-    let game_path = match lib.game_id(system, path)?.map(|id| lib.game(id)).transpose()?.flatten() {
+    let game_path = match lib
+        .game_id(system, path)?
+        .map(|id| lib.game(id))
+        .transpose()?
+        .flatten()
+    {
         Some(d) if d.folderlink.is_some() => format!("{path}/{}", d.folderlink.unwrap_or_default()),
         _ => path.to_string(),
     };

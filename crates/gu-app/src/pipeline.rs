@@ -252,7 +252,9 @@ pub fn build_batch(src: &Sources, pc_games: &[PcGame]) -> (ImportBatch, Vec<Stri
     let mut systems = Vec::new();
     for (order, def) in src.systems.iter().enumerate() {
         if def.name == PC_SYSTEM {
-            warnings.push(format!("ES-DE system {PC_SYSTEM} skipped: the id is reserved for PC store games"));
+            warnings.push(format!(
+                "ES-DE system {PC_SYSTEM} skipped: the id is reserved for PC store games"
+            ));
             continue;
         }
         let dir = system_dir(def, &src.rom_root);
@@ -287,11 +289,11 @@ pub fn build_batch(src: &Sources, pc_games: &[PcGame]) -> (ImportBatch, Vec<Stri
             .filter(|e| e.is_folder && !e.hidden && e.folderlink.is_some())
             .map(|e| e.path.to_lowercase())
             .collect();
-        let by_path: HashMap<&str, &GamelistEntry> = gamelist
+        let by_path: HashMap<String, &GamelistEntry> = gamelist
             .entries
             .iter()
             .filter(|e| !e.is_folder || e.folderlink.is_some())
-            .map(|e| (e.path.as_str(), e))
+            .map(|e| (e.path.to_lowercase(), e))
             .collect();
         let media = MediaIndex::build(&src.media_root, &def.name);
         let games: Vec<ImportGame> = scan_system(&dir, &def.extensions, &skip, &folder_games)
@@ -299,7 +301,7 @@ pub fn build_batch(src: &Sources, pc_games: &[PcGame]) -> (ImportBatch, Vec<Stri
             .map(|rom| {
                 esde_game(
                     rom,
-                    by_path.get(rom.rel_path.as_str()).copied(),
+                    by_path.get(&rom.rel_path.to_lowercase()).copied(),
                     &media,
                     &def.extensions,
                 )
@@ -372,4 +374,45 @@ pub fn run_import(
     let mut lib = Library::open(&paths.db_path())?;
     let report = lib.apply_import(&batch, chrono::Utc::now().timestamp())?;
     Ok((report, warnings))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn gamelist_paths_match_case_insensitively() {
+        let tmp = tempfile::tempdir().unwrap();
+        let data = tmp.path().join("data");
+        std::fs::create_dir_all(data.join("gamelists/snes")).unwrap();
+        std::fs::create_dir_all(tmp.path().join("roms/snes")).unwrap();
+        std::fs::write(tmp.path().join("roms/snes/ActRaiser.zip"), "").unwrap();
+        std::fs::write(
+            data.join("gamelists/snes/gamelist.xml"),
+            "<gameList><game><path>./ACTRAISER.zip</path><name>Act Raiser</name></game></gameList>",
+        )
+        .unwrap();
+        let src = Sources {
+            location: Some(EsdeLocation {
+                data_dir: data,
+                install_dir: None,
+            }),
+            esde_settings: EsdeSettings::default(),
+            rom_root: tmp.path().join("roms"),
+            media_root: tmp.path().join("media"),
+            systems: vec![SystemDef {
+                name: "snes".into(),
+                full_name: "SNES".into(),
+                path: "%ROMPATH%/snes".into(),
+                extensions: vec![".zip".into()],
+                commands: Vec::new(),
+                platforms: vec!["snes".into()],
+            }],
+            rules: FindRules::default(),
+            warnings: Vec::new(),
+        };
+        let (batch, w) = build_batch(&src, &[]);
+        assert!(w.is_empty(), "{w:?}");
+        assert_eq!(batch.systems[0].games[0].meta.name, "Act Raiser");
+    }
 }
