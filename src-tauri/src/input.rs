@@ -6,6 +6,20 @@ use crate::state::AppState;
 use gu_input::InputEvent;
 use tauri::{AppHandle, Emitter, Manager};
 
+#[cfg(windows)]
+fn focused(app: &AppHandle) -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+    let Some(w) = app.get_webview_window("main") else {
+        return false;
+    };
+    let Ok(hwnd) = w.hwnd() else {
+        return false;
+    };
+    // The gamepad thread is not the UI thread: Tauri's is_focused() can miss the foreground.
+    unsafe { GetForegroundWindow() == hwnd }
+}
+
+#[cfg(not(windows))]
 fn focused(app: &AppHandle) -> bool {
     app.get_webview_window("main")
         .and_then(|w| w.is_focused().ok())
@@ -33,14 +47,13 @@ pub fn start(app: AppHandle) {
             connected,
         } => {
             tracing::info!("gamepad {name} ({kind:?}) connected: {connected}");
-            let _ = handle.emit(
-                "pad_changed",
-                PadChanged {
-                    kind,
-                    name,
-                    connected,
-                },
-            );
+            let payload = PadChanged {
+                kind,
+                name,
+                connected,
+            };
+            handle.state::<AppState>().set_pad(payload.clone());
+            let _ = handle.emit("pad_changed", payload);
         }
     });
     if let Err(e) = started {

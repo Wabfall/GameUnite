@@ -70,6 +70,7 @@ fn main() {
         .register_asynchronous_uri_scheme_protocol("gu", protocol::handler)
         .invoke_handler(tauri::generate_handler![
             commands::ui_settings,
+            commands::pad_state,
             commands::home_rows,
             commands::list_games,
             commands::count_games,

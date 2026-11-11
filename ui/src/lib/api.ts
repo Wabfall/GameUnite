@@ -23,6 +23,7 @@ import type { UiSettings } from "./bindings/UiSettings";
 
 export const api = {
   uiSettings: () => invoke<UiSettings>("ui_settings"),
+  padState: () => invoke<PadChanged | null>("pad_state"),
   homeRows: () => invoke<HomeRow[]>("home_rows"),
   listGames: (query: Partial<GameQuery>) => invoke<GameSummary[]>("list_games", { query }),
   countGames: (query: Partial<GameQuery>) => invoke<number>("count_games", { query }),

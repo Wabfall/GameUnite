@@ -1,6 +1,6 @@
 //! Everything the commands, the media protocol and the game thread share.
 
-use crate::events::{ModeChange, ModeView, Screensaver, UiSettings};
+use crate::events::{ModeChange, ModeView, PadChanged, Screensaver, UiSettings};
 use anyhow::Context;
 use gu_app::cli::{launch_target, CliCommand};
 use gu_app::esde_sync::{self, FlushReport, ESDE_PROCESS};
@@ -52,6 +52,7 @@ pub struct AppState {
     startup: Mutex<Option<CliCommand>>,
     start_hidden: AtomicBool,
     gate: Mutex<CodeGate>,
+    pad: Mutex<Option<PadChanged>>,
 }
 
 fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -80,6 +81,7 @@ impl AppState {
             startup: Mutex::new(None),
             start_hidden: AtomicBool::new(false),
             gate: Mutex::new(CodeGate::default()),
+            pad: Mutex::new(None),
         })
     }
 
@@ -496,6 +498,15 @@ impl AppState {
 
     pub fn set_esde_waker(&self, tx: mpsc::Sender<()>) {
         *locked(&self.esde_waker) = Some(tx);
+    }
+
+    /// The last gamepad seen, so an interface opened after the pad still knows it.
+    pub fn set_pad(&self, pad: PadChanged) {
+        *locked(&self.pad) = Some(pad);
+    }
+
+    pub fn pad_state(&self) -> Option<PadChanged> {
+        locked(&self.pad).clone()
     }
 
     pub fn wake_esde_writer(&self) {

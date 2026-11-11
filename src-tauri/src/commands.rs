@@ -1,6 +1,6 @@
 //! Tauri commands: thin wrappers over `AppState`, run off the main thread.
 
-use crate::events::{LibraryChanged, ModeChange, ModeView, Screensaver, UiSettings};
+use crate::events::{LibraryChanged, ModeChange, ModeView, PadChanged, Screensaver, UiSettings};
 use crate::state::AppState;
 use gu_app::play::LaunchFailure;
 use gu_app::resolve::EmulatorChoice;
@@ -22,6 +22,11 @@ fn err(e: anyhow::Error) -> String {
 #[tauri::command(async)]
 pub fn ui_settings(app: AppHandle) -> UiSettings {
     app.state::<AppState>().ui_settings()
+}
+
+#[tauri::command(async)]
+pub fn pad_state(app: AppHandle) -> Option<PadChanged> {
+    app.state::<AppState>().pad_state()
 }
 
 #[tauri::command(async)]
