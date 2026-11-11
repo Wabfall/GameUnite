@@ -10,12 +10,14 @@ use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
 static RE_EMU: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"%EMULATOR_([A-Za-z0-9_\-]+)%").unwrap());
+    LazyLock::new(|| Regex::new(r"%EMULATOR_([A-Za-z0-9_\-!]+)%").unwrap());
 static RE_CORE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r#"%CORE_([A-Za-z0-9_\-]+)%[\\/]([^\s"]+)"#).unwrap());
+    LazyLock::new(|| Regex::new(r#"%CORE_([A-Za-z0-9_\-!]+)%[\\/]([^\s"]+)"#).unwrap());
 static RE_START: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#"%STARTDIR%=("[^"]*"|\S+)"#).unwrap());
-static RE_VAR: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"%[A-Za-z0-9_\-]+%").unwrap());
+static RE_INJECT: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r#"%INJECT%=("[^"]*"|\S+)"#).unwrap());
+static RE_VAR: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"%[A-Za-z0-9_\-!]+%").unwrap());
 
 const KNOWN: [&str; 9] = [
     "%ROM%",
@@ -28,7 +30,9 @@ const KNOWN: [&str; 9] = [
     "%EMUDIR%",
     "%ESPATH%",
 ];
-const UNSUPPORTED: [&str; 3] = ["%INJECT%", "%RPCS3_GAMEID%", "%GAMEENTRYDIR%"];
+const UNSUPPORTED: [&str; 2] = ["%RPCS3_GAMEID%", "%GAMEENTRYDIR%"];
+/// Stands for the `%INJECT%` token until paths are substituted (injected text may contain `%`).
+const INJECT_MARK: &str = "\u{1}INJECT\u{1}";
 
 pub struct LaunchContext<'a> {
     /// `%ROMPATH%`
@@ -87,17 +91,6 @@ fn quote(s: &str) -> String {
     format!("\"{s}\"")
 }
 
-fn escape_specials(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for c in s.chars() {
-        if "&()^=;,".contains(c) {
-            out.push('^');
-        }
-        out.push(c);
-    }
-    out
-}
-
 fn take_flag(t: &mut String, flag: &str) -> bool {
     let found = t.contains(flag);
     if found {
@@ -151,6 +144,13 @@ pub fn resolve(
         return Err(LaunchError::Unsupported(u.to_string()));
     }
 
+    let mut inject_raw = None;
+    if let Some(c) = RE_INJECT.captures(&t) {
+        let whole = c[0].to_string();
+        inject_raw = Some(c[1].trim_matches('"').to_string());
+        t = t.replacen(&whole, INJECT_MARK, 1);
+    }
+
     let mut start_raw = None;
     if let Some(c) = RE_START.captures(&t) {
         let whole = c[0].to_string();
@@ -191,10 +191,12 @@ pub fn resolve(
 
     let rom = ctx.system_dir.join(ctx.game_path);
     let rom_s = win(&rom);
+    // With `%ESCAPESPECIALS%` the command goes through `cmd /C`, which strips the outer
+    // pair of quotes: the path is quoted twice and left unescaped.
     let rom_cmd = if escape {
-        escape_specials(&rom_s)
+        format!("\"\"{rom_s}\"\"")
     } else {
-        rom_s.clone()
+        quote(&rom_s)
     };
     let game_dir = rom.parent().map(win).unwrap_or_default();
     let base = rom
@@ -226,10 +228,23 @@ pub fn resolve(
             .replace("%BASENAME%", &base)
             .replace("%FILENAME%", &file)
             .replace("%ROMRAW%", &rom_s)
-            .replace("%ROM%", &quote(&rom_cmd)))
+            .replace("%ROM%", &rom_cmd))
     };
 
-    let command_line = collapse_spaces(&subst(&t)?);
+    let mut line = subst(&t)?;
+    if line.contains(INJECT_MARK) {
+        let injected = match &inject_raw {
+            Some(raw) => {
+                let name = subst(raw)?;
+                std::fs::read_to_string(rom.parent().unwrap_or(Path::new("")).join(name.trim()))
+                    .map(|c| c.split_whitespace().collect::<Vec<_>>().join(" "))
+                    .unwrap_or_default()
+            }
+            None => String::new(),
+        };
+        line = line.replace(INJECT_MARK, &injected);
+    }
+    let command_line = collapse_spaces(&line);
     let (program, args) = split_program(&command_line)?;
     let start_dir = match start_raw {
         Some(raw) => Some(PathBuf::from(subst(&raw)?.trim_matches('"'))),
@@ -309,7 +324,7 @@ mod tests {
         assert_eq!(r.program, Path::new(r"C:\Windows\System32\cmd.exe"));
         assert_eq!(
             r.args,
-            r#"/C "D:\roms\snes\Tom ^& Jerry.lnk" Tom & Jerry Tom & Jerry.lnk D:\roms\snes\Tom & Jerry.lnk"#
+            r#"/C ""D:\roms\snes\Tom & Jerry.lnk"" Tom & Jerry Tom & Jerry.lnk D:\roms\snes\Tom & Jerry.lnk"#
         );
         assert_eq!(r.start_dir, Some(PathBuf::from(r"D:\roms\snes")));
     }
@@ -321,10 +336,16 @@ mod tests {
         assert!(
             matches!(resolve("%EMULATOR_RETROARCH% %FOO%", &ctx(&rules, "a.zip"), &e), Err(LaunchError::UnknownVariable(v)) if v == "%FOO%")
         );
-        assert!(matches!(
-            resolve("%EMULATOR_RETROARCH% %INJECT%=x", &ctx(&rules, "a.zip"), &e),
-            Err(LaunchError::Unsupported(_))
-        ));
+        for v in ["%RPCS3_GAMEID%", "%GAMEENTRYDIR%"] {
+            assert!(matches!(
+                resolve(
+                    &format!("%EMULATOR_RETROARCH% {v}"),
+                    &ctx(&rules, "a.zip"),
+                    &e
+                ),
+                Err(LaunchError::Unsupported(_))
+            ));
+        }
         assert!(matches!(
             resolve("%EMULATOR_NOPE% %ROM%", &ctx(&rules, "a.zip"), &e),
             Err(LaunchError::NoRuleForEmulator(_))
@@ -402,5 +423,41 @@ mod tests {
             choose_command(&empty, None, None),
             Err(LaunchError::NoCommand(_))
         ));
+    }
+
+    #[test]
+    fn inject_reads_the_commands_file_next_to_the_game() {
+        let rules = parse_find_rules(RULES).unwrap();
+        let tmp = tempfile::tempdir().unwrap();
+        let sys = tmp.path().join("xbox360");
+        std::fs::create_dir_all(&sys).unwrap();
+        std::fs::write(sys.join("Halo 3.commands"), "  --a=1\r\n--b  \n").unwrap();
+        let c = LaunchContext {
+            rom_root: tmp.path(),
+            system_dir: &sys,
+            game_path: "Halo 3.iso",
+            espath: Some(Path::new(r"C:\ES")),
+            rules: &rules,
+        };
+        let t = "%EMULATOR_RETROARCH% %INJECT%=%BASENAME%.commands %ROM%";
+        let r = resolve(t, &c, &env()).unwrap();
+        assert!(r.args.starts_with("--a=1 --b \""), "{}", r.args);
+        let c2 = LaunchContext {
+            game_path: "Other.iso",
+            ..c
+        };
+        let r = resolve(t, &c2, &env()).unwrap();
+        assert!(r.args.starts_with('"'), "token dropped: {}", r.args);
+    }
+
+    #[test]
+    fn bang_in_names_is_accepted() {
+        let rules = parse_find_rules(
+            r#"<ruleList><emulator name="PLAY!"><rule type="staticpath"><entry>C:\P\play.exe</entry></rule></emulator></ruleList>"#,
+        )
+        .unwrap();
+        let e = FakeEnv::with_files(&[r"C:\P\play.exe"]);
+        let r = resolve("%EMULATOR_PLAY!% %ROM%", &ctx(&rules, "a.zip"), &e).unwrap();
+        assert_eq!(r.program, Path::new(r"C:\P\play.exe"));
     }
 }

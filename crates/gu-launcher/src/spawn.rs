@@ -80,4 +80,39 @@ mod tests {
         let code = spawn(&cmd("/C exit 7")).unwrap().wait().unwrap().code();
         assert_eq!(code, Some(7));
     }
+
+    #[test]
+    fn escaped_rom_path_with_specials_launches() {
+        use crate::command::{resolve, LaunchContext};
+        use crate::find::tests::FakeEnv;
+        use gu_esde::find_rules::parse_find_rules;
+        let tmp = tempfile::tempdir().unwrap();
+        for name in ["Tom & Jerry (2).bat", "100%Fun%.bat"] {
+            let marker = tmp.path().join("marker.txt");
+            let _ = std::fs::remove_file(&marker);
+            std::fs::write(
+                tmp.path().join(name),
+                format!("@echo ok> \"{}\"\r\n", marker.display()),
+            )
+            .unwrap();
+            let rules = parse_find_rules("<ruleList/>").unwrap();
+            let ctx = LaunchContext {
+                rom_root: tmp.path(),
+                system_dir: tmp.path(),
+                game_path: name,
+                espath: None,
+                rules: &rules,
+            };
+            let mut r = resolve(
+                "%HIDEWINDOW% %ESCAPESPECIALS% cmd.exe /C %ROM%",
+                &ctx,
+                &FakeEnv::default(),
+            )
+            .unwrap();
+            r.program = PathBuf::from(r"C:\Windows\System32\cmd.exe");
+            let status = spawn(&r).unwrap().wait().unwrap();
+            assert!(status.success(), "{name}: {}", r.command_line);
+            assert!(marker.is_file(), "{name} did not run: {}", r.command_line);
+        }
+    }
 }
