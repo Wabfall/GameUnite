@@ -1,13 +1,13 @@
 {
   "rows": [
-    { "type": "continue", "shape": "wide", "limit": 12 },
-    { "type": "favorites", "shape": "poster", "limit": 18 },
+    { "type": "continue", "shape": "wide", "limit": 12, "visibleInKidMode": true },
+    { "type": "favorites", "shape": "poster", "limit": 18, "visibleInKidMode": true },
     { "type": "because_you_played", "basedOn": 1, "shape": "poster", "excludePlayed": true },
-    { "type": "systems" },
-    { "type": "top_rated", "shape": "wide", "perSystemMax": 2, "limit": 16 },
-    { "type": "collections" },
+    { "type": "systems", "visibleInKidMode": true },
+    { "type": "top_rated", "shape": "wide", "perSystemMax": 2, "limit": 16, "visibleInKidMode": true },
+    { "type": "collections", "visibleInKidMode": true },
     { "type": "never_played", "minRating": 0.8, "shape": "wide", "limit": 16 },
     { "type": "recently_added", "days": 14, "limit": 30 },
-    { "type": "random", "limit": 12, "reshuffle": "startup" }
+    { "type": "random", "limit": 12, "reshuffle": "startup", "visibleInKidMode": true }
   ]
 }

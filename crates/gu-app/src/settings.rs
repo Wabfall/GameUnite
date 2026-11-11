@@ -18,6 +18,9 @@ pub struct Settings {
     pub esde: EsdeCompat,
     pub launch: LaunchSettings,
     pub events: EventSettings,
+    pub interface: InterfaceSettings,
+    pub kid: KidSettings,
+    pub screensaver: ScreensaverSettings,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -135,6 +138,76 @@ impl Default for EventSettings {
     }
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum UiMode {
+    #[default]
+    Full,
+    Kiosk,
+    Kid,
+}
+
+impl UiMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            UiMode::Full => "full",
+            UiMode::Kiosk => "kiosk",
+            UiMode::Kid => "kid",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        [UiMode::Full, UiMode::Kiosk, UiMode::Kid]
+            .into_iter()
+            .find(|m| m.as_str() == s)
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct InterfaceSettings {
+    pub mode: UiMode,
+    /// Four of `up`, `down`, `left`, `right`, `accept`, `favorite`, `sound`, `tab_prev`, `tab_next`.
+    pub code: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct KidSettings {
+    /// Games rated for this age or less are allowed too (when the scraper filled the rating).
+    pub max_age: Option<u8>,
+    /// Collections shown in Kid mode, by name; empty: all.
+    pub collections: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ScreensaverKind {
+    #[default]
+    Video,
+    Slideshow,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ScreensaverSettings {
+    /// Minutes without any action; 0: never.
+    pub delay_min: u32,
+    pub kind: ScreensaverKind,
+    /// `all`, `favorites` or `collection:<name>`.
+    pub source: String,
+}
+
+impl Default for ScreensaverSettings {
+    fn default() -> Self {
+        Self {
+            delay_min: 10,
+            kind: ScreensaverKind::Video,
+            source: "all".into(),
+        }
+    }
+}
+
 pub fn load_settings(path: &Path) -> anyhow::Result<Settings> {
     match std::fs::read_to_string(path) {
         Ok(s) => Ok(serde_json::from_str(&s)?),
@@ -193,6 +266,34 @@ mod tests {
         let s: Settings = serde_json::from_str("{}").unwrap();
         assert_eq!(s.library.purge_missing_after_days, 30);
         assert!(s.esde.write_back);
+    }
+
+    #[test]
+    fn modes_kid_and_screensaver_defaults() {
+        let s: Settings = serde_json::from_str("{}").unwrap();
+        assert_eq!(s.interface.mode, UiMode::Full);
+        assert!(s.interface.code.is_empty());
+        assert_eq!(s.kid, KidSettings::default());
+        assert_eq!(
+            (
+                s.screensaver.delay_min,
+                s.screensaver.kind,
+                s.screensaver.source.as_str()
+            ),
+            (10, ScreensaverKind::Video, "all")
+        );
+        let s: Settings = serde_json::from_str(
+            r#"{"interface":{"mode":"kid","code":["up","up","down","accept"]},
+                "kid":{"maxAge":7},"screensaver":{"kind":"slideshow","source":"favorites"}}"#,
+        )
+        .unwrap();
+        assert_eq!(s.interface.mode, UiMode::Kid);
+        assert_eq!(s.kid.max_age, Some(7));
+        assert_eq!(s.screensaver.delay_min, 10);
+        assert_eq!(s.screensaver.kind, ScreensaverKind::Slideshow);
+        assert_eq!(UiMode::parse("kiosk"), Some(UiMode::Kiosk));
+        assert_eq!(UiMode::Kid.as_str(), "kid");
+        assert_eq!(UiMode::parse("x"), None);
     }
 
     #[test]
