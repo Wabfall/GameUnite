@@ -1,9 +1,11 @@
 //! The GameUnite library: SQLite database, import and queries.
 
+pub mod home;
 pub mod import;
 pub mod query;
 pub mod search;
 
+pub use home::{HomeRow, HomeSpec, RowFilter, RowSpec, Shape};
 pub use import::{ImportBatch, ImportCollection, ImportGame, ImportReport, ImportSystem, SeedUser};
 pub use query::{
     CollectionRef, CollectionRow, GameDetail, GameQuery, GameSummary, SortBy, SystemRow,
