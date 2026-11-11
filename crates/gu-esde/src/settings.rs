@@ -14,7 +14,9 @@ pub struct EsdeSettings {
 pub fn parse_settings(xml: &str) -> Result<EsdeSettings, EsdeError> {
     let mut out = EsdeSettings::default();
     for e in parse_document(xml).map_err(EsdeError::Xml)? {
-        let (Some(name), Some(value)) = (e.attr("name"), e.attr("value")) else { continue };
+        let (Some(name), Some(value)) = (e.attr("name"), e.attr("value")) else {
+            continue;
+        };
         let value = value.trim();
         if value.is_empty() {
             continue;

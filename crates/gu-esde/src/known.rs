@@ -11,7 +11,11 @@ pub struct KnownSystem {
 }
 
 const fn k(name: &'static str, manufacturer: &'static str, year: u16) -> KnownSystem {
-    KnownSystem { name, manufacturer, year: Some(year) }
+    KnownSystem {
+        name,
+        manufacturer,
+        year: Some(year),
+    }
 }
 
 pub fn known(id: &str) -> Option<KnownSystem> {
@@ -48,8 +52,16 @@ pub fn known(id: &str) -> Option<KnownSystem> {
         "pcengine" => k("PC Engine", "NEC", 1987),
         "pcenginecd" => k("PC Engine CD", "NEC", 1988),
         "neogeo" => k("Neo Geo", "SNK", 1990),
-        "arcade" | "mame" | "fbneo" => KnownSystem { name: "Arcade", manufacturer: "Arcade", year: None },
-        "windows" => KnownSystem { name: "Windows", manufacturer: "PC", year: None },
+        "arcade" | "mame" | "fbneo" => KnownSystem {
+            name: "Arcade",
+            manufacturer: "Arcade",
+            year: None,
+        },
+        "windows" => KnownSystem {
+            name: "Windows",
+            manufacturer: "PC",
+            year: None,
+        },
         _ => return None,
     })
 }
@@ -58,7 +70,9 @@ pub fn system_info(def: &SystemDef, rom_dir: PathBuf, sort_order: i64) -> System
     let known = known(&def.name);
     SystemInfo {
         id: def.name.clone(),
-        name: known.as_ref().map_or_else(|| def.full_name.clone(), |k| k.name.to_string()),
+        name: known
+            .as_ref()
+            .map_or_else(|| def.full_name.clone(), |k| k.name.to_string()),
         full_name: def.full_name.clone(),
         manufacturer: known.as_ref().map(|k| k.manufacturer.to_string()),
         year: known.as_ref().and_then(|k| k.year),

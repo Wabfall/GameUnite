@@ -34,7 +34,9 @@ pub fn default_candidates(home: &Path) -> (Vec<PathBuf>, Vec<PathBuf>) {
 pub fn detect(data_candidates: &[PathBuf], install_candidates: &[PathBuf]) -> Option<EsdeLocation> {
     let data_dir = data_candidates
         .iter()
-        .find(|d| d.join("settings").join("es_settings.xml").is_file() || d.join("gamelists").is_dir())?
+        .find(|d| {
+            d.join("settings").join("es_settings.xml").is_file() || d.join("gamelists").is_dir()
+        })?
         .clone();
     let has_exe = |d: &Path| d.join("ES-DE.exe").is_file();
     let install_dir = data_dir
@@ -42,7 +44,10 @@ pub fn detect(data_candidates: &[PathBuf], install_candidates: &[PathBuf]) -> Op
         .filter(|p| has_exe(p))
         .map(Path::to_path_buf)
         .or_else(|| install_candidates.iter().find(|d| has_exe(d)).cloned());
-    Some(EsdeLocation { data_dir, install_dir })
+    Some(EsdeLocation {
+        data_dir,
+        install_dir,
+    })
 }
 
 #[cfg(test)]
@@ -63,7 +68,10 @@ mod tests {
         let loc = detect(&[missing.clone(), data.clone()], &[missing, app.clone()]).unwrap();
         assert_eq!(loc.data_dir, data);
         assert_eq!(loc.install_dir, Some(app.clone()));
-        assert_eq!(loc.systems_dir(), Some(app.join("resources/systems/windows")));
+        assert_eq!(
+            loc.systems_dir(),
+            Some(app.join("resources/systems/windows"))
+        );
     }
 
     #[test]

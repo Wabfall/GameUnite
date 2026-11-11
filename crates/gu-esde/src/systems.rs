@@ -27,7 +27,10 @@ pub fn parse_systems(xml: &str) -> Result<Vec<SystemDef>, EsdeError> {
         .iter()
         .find(|e| e.name == "systemList")
         .ok_or_else(|| EsdeError::Xml("missing <systemList>".into()))?;
-    Ok(list.children_named("system").filter_map(parse_system).collect())
+    Ok(list
+        .children_named("system")
+        .filter_map(parse_system)
+        .collect())
 }
 
 fn parse_system(e: &Element) -> Option<SystemDef> {
@@ -35,7 +38,11 @@ fn parse_system(e: &Element) -> Option<SystemDef> {
     let path = e.child_text("path")?;
     let full_name = e.child_text("fullname").unwrap_or_else(|| name.clone());
     let mut extensions: Vec<String> = Vec::new();
-    for ext in e.child_text("extension").unwrap_or_default().split_whitespace() {
+    for ext in e
+        .child_text("extension")
+        .unwrap_or_default()
+        .split_whitespace()
+    {
         let ext = ext.to_lowercase();
         if !extensions.contains(&ext) {
             extensions.push(ext);
@@ -58,7 +65,14 @@ fn parse_system(e: &Element) -> Option<SystemDef> {
                 .collect()
         })
         .unwrap_or_default();
-    Some(SystemDef { name, full_name, path, extensions, commands, platforms })
+    Some(SystemDef {
+        name,
+        full_name,
+        path,
+        extensions,
+        commands,
+        platforms,
+    })
 }
 
 /// Custom systems replace bundled ones with the same name, as in ES-DE.

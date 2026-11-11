@@ -54,7 +54,9 @@ pub fn parse_gamelist(xml: &str) -> Result<Gamelist, EsdeError> {
             "folder" => true,
             _ => continue,
         };
-        let Some(path) = e.child_text("path") else { continue };
+        let Some(path) = e.child_text("path") else {
+            continue;
+        };
         entries.push(GamelistEntry {
             path: normalize_rel_path(&path),
             is_folder,
@@ -79,7 +81,10 @@ pub fn parse_gamelist(xml: &str) -> Result<Gamelist, EsdeError> {
             folderlink: e.child_text("folderlink"),
         });
     }
-    Ok(Gamelist { alternative_emulator, entries })
+    Ok(Gamelist {
+        alternative_emulator,
+        entries,
+    })
 }
 
 fn flag(e: &Element, name: &str) -> bool {

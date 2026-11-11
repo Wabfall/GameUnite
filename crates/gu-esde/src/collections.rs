@@ -19,17 +19,25 @@ pub fn parse_collection(name: &str, text: &str) -> CustomCollection {
             (!system.is_empty() && !path.is_empty()).then(|| (system.to_string(), path.to_string()))
         })
         .collect();
-    CustomCollection { name: name.to_string(), games }
+    CustomCollection {
+        name: name.to_string(),
+        games,
+    }
 }
 
 /// All custom collections of a `collections` folder, plus warnings for unreadable files.
 pub fn read_collections(dir: &Path) -> (Vec<CustomCollection>, Vec<String>) {
     let mut cols = Vec::new();
     let mut warnings = Vec::new();
-    let Ok(rd) = std::fs::read_dir(dir) else { return (cols, warnings) };
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return (cols, warnings);
+    };
     for entry in rd.flatten() {
         let file = entry.file_name().to_string_lossy().into_owned();
-        let Some(name) = file.strip_prefix("custom-").and_then(|n| n.strip_suffix(".cfg")) else {
+        let Some(name) = file
+            .strip_prefix("custom-")
+            .and_then(|n| n.strip_suffix(".cfg"))
+        else {
             continue;
         };
         match crate::read_to_string(&entry.path()) {

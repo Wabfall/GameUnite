@@ -28,11 +28,22 @@ impl MediaIndex {
     }
 }
 
-fn index_dir(dir: &Path, prefix: &str, kind: MediaKind, map: &mut HashMap<(MediaKind, String), PathBuf>) {
-    let Ok(rd) = std::fs::read_dir(dir) else { return };
+fn index_dir(
+    dir: &Path,
+    prefix: &str,
+    kind: MediaKind,
+    map: &mut HashMap<(MediaKind, String), PathBuf>,
+) {
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return;
+    };
     for entry in rd.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
-        let rel = if prefix.is_empty() { name } else { format!("{prefix}/{name}") };
+        let rel = if prefix.is_empty() {
+            name
+        } else {
+            format!("{prefix}/{name}")
+        };
         let path = entry.path();
         if path.is_dir() {
             index_dir(&path, &rel, kind, map);
@@ -74,10 +85,17 @@ mod tests {
         }
         let snes = MediaIndex::build(root, "snes");
         let m = snes.lookup("ActRaiser (France).zip", false);
-        assert_eq!(m.iter().map(|(k, _)| *k).collect::<Vec<_>>(), vec![MediaKind::Cover, MediaKind::Video]);
+        assert_eq!(
+            m.iter().map(|(k, _)| *k).collect::<Vec<_>>(),
+            vec![MediaKind::Cover, MediaKind::Video]
+        );
         assert_eq!(snes.lookup("sub/a.zip", false).len(), 1, "case-insensitive");
         let ps3 = MediaIndex::build(root, "ps3");
-        assert_eq!(ps3.lookup("Demon's Souls.ps3", true).len(), 1, "folder games keep their extension");
+        assert_eq!(
+            ps3.lookup("Demon's Souls.ps3", true).len(),
+            1,
+            "folder games keep their extension"
+        );
         assert!(ps3.lookup("Demon's Souls.ps3", false).is_empty());
     }
 }

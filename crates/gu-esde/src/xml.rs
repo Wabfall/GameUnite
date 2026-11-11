@@ -18,7 +18,10 @@ pub struct Element {
 
 impl Element {
     pub fn attr(&self, key: &str) -> Option<&str> {
-        self.attrs.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str())
+        self.attrs
+            .iter()
+            .find(|(k, _)| k == key)
+            .map(|(_, v)| v.as_str())
     }
 
     pub fn elements(&self) -> impl Iterator<Item = &Element> {
@@ -134,8 +137,14 @@ line 2</desc></game>
         let games: Vec<_> = doc[0].children_named("game").collect();
         assert_eq!(games.len(), 2);
         assert_eq!(games[0].attr("id"), Some("1"));
-        assert_eq!(games[0].child_text("name").as_deref(), Some("Batman & Robin"));
-        assert_eq!(games[1].child_text("desc").as_deref(), Some("line 1\nline 2"));
+        assert_eq!(
+            games[0].child_text("name").as_deref(),
+            Some("Batman & Robin")
+        );
+        assert_eq!(
+            games[1].child_text("desc").as_deref(),
+            Some("line 1\nline 2")
+        );
         assert_eq!(games[1].child_text("name"), None);
     }
 

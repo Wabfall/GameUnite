@@ -122,7 +122,11 @@ mod tests {
         assert_eq!(ra[0].kind, RuleKind::WinRegistryPath);
         assert_eq!(ra[1].entries.len(), 2);
         assert_eq!(r.cores["RETROARCH"][0].kind, RuleKind::CorePath);
-        assert_eq!(r.emulators["OS-SHELL"].len(), 1, "names are upper-cased, unknown kinds skipped");
+        assert_eq!(
+            r.emulators["OS-SHELL"].len(),
+            1,
+            "names are upper-cased, unknown kinds skipped"
+        );
     }
 
     #[test]
@@ -134,7 +138,10 @@ mod tests {
         .unwrap();
         let merged = base.merge(custom);
         assert_eq!(merged.emulators["RETROARCH"].len(), 1);
-        assert_eq!(merged.emulators["RETROARCH"][0].entries[0], r"C:\RA\retroarch.exe");
+        assert_eq!(
+            merged.emulators["RETROARCH"][0].entries[0],
+            r"C:\RA\retroarch.exe"
+        );
         assert!(merged.emulators.contains_key("OS-SHELL"));
         assert!(merged.cores.contains_key("RETROARCH"));
     }

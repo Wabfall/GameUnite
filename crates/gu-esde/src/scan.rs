@@ -12,7 +12,11 @@ pub struct RomFile {
 }
 
 /// `skip_folders`: lower-case relative paths of folders marked hidden in the gamelist.
-pub fn scan_system(dir: &Path, extensions: &[String], skip_folders: &HashSet<String>) -> Vec<RomFile> {
+pub fn scan_system(
+    dir: &Path,
+    extensions: &[String],
+    skip_folders: &HashSet<String>,
+) -> Vec<RomFile> {
     let mut out = Vec::new();
     walk(dir, "", extensions, skip_folders, &mut out);
     out.sort_by(|a, b| a.rel_path.cmp(&b.rel_path));
@@ -20,23 +24,35 @@ pub fn scan_system(dir: &Path, extensions: &[String], skip_folders: &HashSet<Str
 }
 
 fn walk(dir: &Path, prefix: &str, exts: &[String], skip: &HashSet<String>, out: &mut Vec<RomFile>) {
-    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return;
+    };
     for entry in rd.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
         if name.starts_with('.') {
             continue;
         }
-        let rel = if prefix.is_empty() { name.clone() } else { format!("{prefix}/{name}") };
+        let rel = if prefix.is_empty() {
+            name.clone()
+        } else {
+            format!("{prefix}/{name}")
+        };
         let path = entry.path();
         let matches = has_extension(&name, exts);
         if path.is_dir() {
             if matches {
-                out.push(RomFile { rel_path: rel, is_dir: true });
+                out.push(RomFile {
+                    rel_path: rel,
+                    is_dir: true,
+                });
             } else if !skip.contains(&rel.to_lowercase()) {
                 walk(&path, &rel, exts, skip, out);
             }
         } else if matches {
-            out.push(RomFile { rel_path: rel, is_dir: false });
+            out.push(RomFile {
+                rel_path: rel,
+                is_dir: false,
+            });
         }
     }
 }
@@ -70,7 +86,13 @@ mod tests {
         let exts = vec![".zip".to_string(), ".ps3".to_string()];
         let skip: HashSet<String> = ["_hidden".to_string()].into();
         let roms = scan_system(d, &exts, &skip);
-        let paths: Vec<_> = roms.iter().map(|r| (r.rel_path.as_str(), r.is_dir)).collect();
-        assert_eq!(paths, vec![("B.ZIP", false), ("Game.ps3", true), ("sub/A.zip", false)]);
+        let paths: Vec<_> = roms
+            .iter()
+            .map(|r| (r.rel_path.as_str(), r.is_dir))
+            .collect();
+        assert_eq!(
+            paths,
+            vec![("B.ZIP", false), ("Game.ps3", true), ("sub/A.zip", false)]
+        );
     }
 }
