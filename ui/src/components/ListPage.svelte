@@ -1,72 +1,200 @@
 <script lang="ts">
-  import { tick, type Snippet } from "svelte";
+  import { tick, untrack, type Snippet } from "svelte";
+  import { api } from "../lib/api";
+  import type { GameFilter } from "../lib/bindings/GameFilter";
+  import type { GameQuery } from "../lib/bindings/GameQuery";
   import type { GameSummary } from "../lib/bindings/GameSummary";
-  import { locale, t } from "../lib/i18n";
+  import type { SortBy } from "../lib/bindings/SortBy";
+  import {
+    describeFilter,
+    emptyFilter,
+    mergeQuery,
+    nextSort,
+    PRESETS,
+    presetOf,
+    sortLabel,
+    withPreset,
+  } from "../lib/filters";
+  import { plural, t } from "../lib/i18n";
+  import { jumpFrom, letterMarks, markAt } from "../lib/letters";
+  import { registerList, unregisterList, type ListCtl } from "../lib/listctl";
   import { art } from "../lib/media";
   import { ui } from "../lib/ui.svelte";
+  import LetterJump from "./LetterJump.svelte";
   import Poster from "./Poster.svelte";
 
   let {
-    load,
+    base,
+    sorts,
+    defaultSort,
     bySystem = false,
     head,
-  }: { load: () => Promise<GameSummary[]>; bySystem?: boolean; head: Snippet<[GameSummary[]]> } = $props();
+  }: {
+    /** What the page is: a system, a collection, the favorites. */
+    base: Partial<GameQuery>;
+    sorts: SortBy[];
+    defaultSort: SortBy;
+    /** Favorites: one chip per system instead of the filter presets. */
+    bySystem?: boolean;
+    /** `(games shown, games of the page)` */
+    head: Snippet<[GameSummary[], number]>;
+  } = $props();
 
   const CHUNK = 120;
-  let all = $state<GameSummary[]>([]);
+  const MAX = 10000;
+  let list = $state<GameSummary[]>([]);
   let status = $state<"loading" | "ready" | "failed">("loading");
-  let filter = $state("all");
+  let filter = $state<GameFilter>(emptyFilter());
+  let sort = $state<SortBy>(untrack(() => defaultSort));
   let shown = $state(CHUNK);
+  let counts = $state<Record<string, number>>({});
+  let systemChips = $state<{ id: string; name: string; n: number }[]>([]);
   let root = $state<HTMLElement>();
+  let focusIndex = $state(0);
+  let big = $state<string | null>(null);
+  let bigTimer: ReturnType<typeof setTimeout> | undefined;
+  let loading: Promise<void> = Promise.resolve();
 
-  async function fetchAll() {
+  const presets = $derived(bySystem ? PRESETS.slice(0, 1) : PRESETS);
+  const preset = $derived(presetOf(filter));
+  const custom = $derived(preset === null);
+  const marks = $derived(sort === "name" ? letterMarks(list.map((g) => g.name)) : []);
+  const current = $derived(markAt(marks, focusIndex)?.letter ?? null);
+  const sysNames = $derived(new Map(list.map((g) => [g.systemId, g.systemName] as const)));
+  const total = $derived(counts.all ?? list.length);
+
+  let seq = 0;
+  async function fetchList(): Promise<void> {
+    const q = {
+      ...mergeQuery($state.snapshot(base) as Partial<GameQuery>, $state.snapshot(filter) as GameFilter),
+      sort,
+      limit: MAX,
+    };
+    const mine = ++seq;
     status = "loading";
     try {
-      all = await load();
+      const r = await api.listGames(q);
+      if (mine !== seq) return;
+      list = r;
+      shown = CHUNK;
       status = "ready";
     } catch {
-      status = "failed";
+      if (mine === seq) status = "failed";
     }
     await tick();
     ui.focusFirstIfNone();
   }
+
+  async function fetchCounts(): Promise<void> {
+    const b = $state.snapshot(base) as Partial<GameQuery>;
+    const entries = await Promise.all(
+      presets.map(
+        async (p) => [p.id, await api.countGames(mergeQuery(b, withPreset(p.filter))).catch(() => 0)] as const,
+      ),
+    );
+    counts = Object.fromEntries(entries);
+    if (!bySystem) return;
+    const all = await api.listGames({ ...b, limit: MAX }).catch(() => [] as GameSummary[]);
+    const m = new Map<string, { name: string; n: number }>();
+    for (const g of all) m.set(g.systemId, { name: g.systemName, n: (m.get(g.systemId)?.n ?? 0) + 1 });
+    systemChips = [...m].sort((a, b) => b[1].n - a[1].n).map(([id, c]) => ({ id, ...c }));
+  }
+
+  // A collection page also follows collection edits (a game removed from it…).
   $effect(() => {
-    void fetchAll();
+    void [base, filter, sort, ui.libraryVersion, base.collection !== undefined ? ui.collectionsVersion : 0];
+    untrack(() => (loading = fetchList()));
+  });
+  $effect(() => {
+    void [base, ui.libraryVersion, base.collection !== undefined ? ui.collectionsVersion : 0];
+    untrack(() => void fetchCounts());
   });
 
-  const rating = (g: GameSummary) => g.rating ?? 0;
-  const byRating = (a: GameSummary, b: GameSummary) => rating(b) - rating(a);
-  const SORTS: Record<string, { label: string; f: (l: GameSummary[]) => GameSummary[] }> = {
-    all: { label: "filter.all", f: (l) => [...l].sort((a, b) => Number(ui.isFav(b)) - Number(ui.isFav(a)) || byRating(a, b)) },
-    fav: { label: "filter.favorites", f: (l) => l.filter((g) => ui.isFav(g)).sort(byRating) },
-    top: { label: "filter.top", f: (l) => l.filter((g) => rating(g) >= 0.8).sort(byRating) },
-    recent: { label: "filter.recent", f: (l) => [...l].sort((a, b) => (b.year ?? 0) - (a.year ?? 0)) },
-    az: { label: "filter.az", f: (l) => [...l].sort((a, b) => a.name.localeCompare(b.name, locale())) },
-    never: { label: "filter.never", f: (l) => l.filter((g) => !g.lastPlayed && !g.playCount).sort(byRating) },
+  function setFilter(f: GameFilter): void {
+    filter = f;
+  }
+
+  function setSort(s: SortBy): void {
+    sort = s;
+  }
+
+  function surprise(): void {
+    if (!list.length) return;
+    const g = list[Math.floor(Math.random() * list.length)];
+    void ui.open({ kind: "game", id: g.id });
+  }
+
+  function flash(letter: string): void {
+    big = letter;
+    clearTimeout(bigTimer);
+    bigTimer = setTimeout(() => (big = null), 800);
+  }
+
+  async function goTo(index: number): Promise<void> {
+    shown = Math.max(shown, (Math.floor(index / CHUNK) + 1) * CHUNK);
+    await tick();
+    const el = root?.querySelector<HTMLElement>(`.grid [data-i="${index}"]`);
+    if (el) ui.focusEl(el);
+    const m = markAt(marks, index);
+    if (m) flash(m.letter);
+  }
+
+  function jump(dir: -1 | 1): void {
+    if (sort !== "name") {
+      ui.notify(t("letters.need_name"));
+      return;
+    }
+    const target = jumpFrom(marks, focusIndex, dir);
+    if (target !== null) void goTo(target);
+  }
+
+  async function byName(): Promise<string[]> {
+    if (sort !== "name") {
+      sort = "name";
+      await tick();
+      await loading;
+    }
+    return marks.map((m) => m.letter);
+  }
+
+  async function jumpTo(letter: string): Promise<void> {
+    await byName();
+    const m = marks.find((x) => x.letter === letter);
+    if (m) await goTo(m.index);
+  }
+
+  const ctl: ListCtl = {
+    get base() {
+      return base;
+    },
+    get filter() {
+      return filter;
+    },
+    get sort() {
+      return sort;
+    },
+    get sorts() {
+      return sorts;
+    },
+    get count() {
+      return list.length;
+    },
+    setFilter,
+    setSort,
+    surprise,
+    jump,
+    byName,
+    jumpTo,
   };
 
-  const chips = $derived.by(() => {
-    if (bySystem) {
-      const counts = new Map<string, { name: string; n: number }>();
-      for (const g of all) counts.set(g.systemId, { name: g.systemName, n: (counts.get(g.systemId)?.n ?? 0) + 1 });
-      return [
-        { id: "all", label: t("filter.all"), n: all.length },
-        ...[...counts].sort((a, b) => b[1].n - a[1].n).map(([id, c]) => ({ id, label: c.name, n: c.n })),
-      ];
-    }
-    return Object.entries(SORTS)
-      .map(([id, s]) => ({ id, label: t(s.label), n: s.f(all).length }))
-      .filter((c) => c.n > 0 || c.id === "all");
+  const openFilters = () => void ui.openModal({ kind: "filter", ctl });
+
+  $effect(() => {
+    const view = root?.closest(".view");
+    if (!view) return;
+    registerList(view, ctl);
+    return () => unregisterList(view);
   });
-
-  const list = $derived(
-    bySystem ? (filter === "all" ? all : all.filter((g) => g.systemId === filter)) : (SORTS[filter] ?? SORTS.all).f(all),
-  );
-
-  function setFilter(id: string) {
-    filter = id;
-    shown = CHUNK;
-  }
 
   function more() {
     if (shown < list.length) shown += CHUNK;
@@ -82,9 +210,13 @@
     if (!el) return;
     const onFocus = (e: Event) => {
       const d = (e.target as HTMLElement).dataset;
-      if (d.i && Number(d.i) > shown - 30) more();
+      ui.letters = sort === "name";
+      if (d.i) {
+        focusIndex = Number(d.i);
+        if (focusIndex > shown - 30) more();
+      }
       if (d.g) {
-        const g = all.find((x) => x.id === Number(d.g));
+        const g = list.find((x) => x.id === Number(d.g));
         const a = g ? art(g, "backdrop") : null;
         if (a) ui.backdrop = { url: a.url, soft: true };
       }
@@ -96,27 +228,49 @@
 
 <div class="scroller" bind:this={root} onscroll={onScroll}>
   <div class="inner">
-    <header class="p-head">{@render head(all)}</header>
-    {#if status === "ready" && all.length}
-      <div class="chips">
-        {#each chips as c (c.id)}
-          <button class="fx chipb" class:on={filter === c.id} data-filter={c.id} tabindex="-1" onclick={() => setFilter(c.id)}>
-            {c.label} <small>{c.n}</small>
-          </button>
-        {/each}
+    <header class="p-head">
+      {@render head(list, total)}
+      <div class="meta">
+        <span>{t("sort.label", { sort: sortLabel(sort) })}</span>
+        {#if custom}<span class="dot">{t("filter.label", { desc: describeFilter(filter, (id) => sysNames.get(id) ?? id) })}</span>{/if}
+        {#if preset !== "all" && status === "ready"}<span class="dot">{plural("meta.games", list.length)}</span>{/if}
       </div>
-    {/if}
+    </header>
+    <div class="chips">
+      {#each presets as p (p.id)}
+        {#if p.id === "all" || (counts[p.id] ?? 0) > 0}
+          <button class="fx chipb" class:on={preset === p.id} tabindex="-1" onclick={() => setFilter(withPreset(p.filter))}>
+            {t(p.label)} <small>{counts[p.id] ?? ""}</small>
+          </button>
+        {/if}
+      {/each}
+      {#each systemChips as s (s.id)}
+        <button class="fx chipb" class:on={preset === `sys:${s.id}`} tabindex="-1" onclick={() => setFilter(withPreset({ systems: [s.id] }))}>
+          {s.name} <small>{s.n}</small>
+        </button>
+      {/each}
+      {#if custom}
+        <button class="fx chipb on" tabindex="-1" onclick={openFilters}>{t("filter.custom")} <small>{list.length}</small></button>
+      {/if}
+      <button class="fx chipb" tabindex="-1" onclick={() => setSort(nextSort(sorts, sort))}>{t("sort.label", { sort: sortLabel(sort) })}</button>
+      <button class="fx chipb" tabindex="-1" onclick={openFilters}>{t("filter.more")}</button>
+      <button class="fx chipb" tabindex="-1" onclick={surprise}>⚄ {t("surprise")}</button>
+    </div>
     {#if status === "failed"}
       <div class="empty">
         {t("error.load")}
-        <button class="fx chipb" tabindex="-1" onclick={fetchAll}>{t("error.retry")}</button>
+        <button class="fx chipb" tabindex="-1" onclick={() => (loading = fetchList())}>{t("error.retry")}</button>
       </div>
     {:else if status === "ready" && list.length}
       <div class="grid posters">
         {#each list.slice(0, shown) as g, i (g.id)}<Poster {g} index={i} />{/each}
       </div>
     {:else if status === "ready"}
-      <div class="empty">{t("page.empty")}</div>
+      <div class="empty">
+        {t(custom ? "page.empty.filter" : "page.empty")}
+        {#if custom}<button class="fx chipb" tabindex="-1" onclick={() => setFilter(emptyFilter())}>{t("filter.clear")}</button>{/if}
+      </div>
     {/if}
   </div>
+  <LetterJump {marks} {current} {big} />
 </div>

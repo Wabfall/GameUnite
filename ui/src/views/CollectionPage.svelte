@@ -1,6 +1,8 @@
 <script lang="ts">
   import { api } from "../lib/api";
   import type { CollectionRow } from "../lib/bindings/CollectionRow";
+  import { collectionName } from "../lib/collections";
+  import { SORTS } from "../lib/filters";
   import { gamesCount } from "../lib/format";
   import { plural } from "../lib/i18n";
   import { mediaUrl } from "../lib/media";
@@ -12,21 +14,20 @@
 
   $effect(() => {
     const want = id;
-    void api.collections().then((list) => {
+    void ui.collectionsVersion;
+    void api.collections(true).then((list) => {
       col = list.find((c) => c.id === want) ?? null;
       if (col && col.artGame !== null) ui.backdrop = { url: mediaUrl(col.artGame, "art", "backdrop"), soft: false };
     });
   });
-
-  const load = () => api.listGames({ collection: id, sort: "position", limit: 5000 });
 </script>
 
-<ListPage {load}>
-  {#snippet head(all)}
-    <h1>{col?.name ?? ""}</h1>
+<ListPage base={{ collection: id }} sorts={["position", ...SORTS]} defaultSort="position">
+  {#snippet head(list, total)}
+    <h1>{col ? collectionName(col) : ""}</h1>
     <div class="meta">
-      <span>{gamesCount(all.length)}</span>
-      <span class="dot">{plural("meta.systems", new Set(all.map((g) => g.systemId)).size)}</span>
+      <span>{gamesCount(total)}</span>
+      <span class="dot">{plural("meta.systems", new Set(list.map((g) => g.systemId)).size)}</span>
     </div>
   {/snippet}
 </ListPage>

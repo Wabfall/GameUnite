@@ -8,9 +8,11 @@
   import type { Dir } from "./lib/focus/spatial";
   import { t } from "./lib/i18n";
   import { failureView, quickExitView } from "./lib/launch";
+  import { listOf } from "./lib/listctl";
   import { TABS, ui, type Tab } from "./lib/ui.svelte";
   import ChoiceModal from "./components/ChoiceModal.svelte";
   import CodeModal from "./components/CodeModal.svelte";
+  import FilterModal from "./components/FilterModal.svelte";
   import Hints from "./components/Hints.svelte";
   import LaunchError from "./components/LaunchError.svelte";
   import SessionEnd from "./components/SessionEnd.svelte";
@@ -44,6 +46,7 @@
       const d = el.dataset;
       ui.focus = { game: d.g ? Number(d.g) : undefined, key: d.key !== undefined, hasVideo: d.video === "1" };
       if (d.tab && d.tab !== ui.tab) void ui.switchTab(d.tab as Tab);
+      ui.letters = false;
       el.dispatchEvent(new CustomEvent("gu-focus", { bubbles: true, detail: { pointer } }));
     },
     // Home: the row above is hidden (scrolled past) but stays reachable going up.
@@ -165,8 +168,17 @@
       case "tab_next":
         cycleTab(1);
         break;
+      case "page_prev":
+        listOf(activeView())?.jump(-1);
+        break;
+      case "page_next":
+        listOf(activeView())?.jump(1);
+        break;
+      case "select":
+        void ui.surprise(activeView());
+        break;
       default:
-        break; // page_prev, page_next, menu, select: milestone 3
+        break; // menu: task 15
     }
   }
 
@@ -231,6 +243,12 @@
     } else if (k === "Tab") {
       e.preventDefault();
       cycleTab(e.shiftKey ? -1 : 1);
+    } else if (k === "PageUp" || k === "PageDown") {
+      e.preventDefault();
+      listOf(activeView())?.jump(k === "PageUp" ? -1 : 1);
+    } else if (k.toLowerCase() === "r") {
+      e.preventDefault();
+      void ui.surprise(activeView());
     } else if (inSearch && k.length === 1) {
       e.preventDefault();
       ui.query = (ui.query + k.toLowerCase()).slice(0, 40);
@@ -392,7 +410,7 @@
 {#if ui.modal}
   {@const m = ui.modal}
   <div id="modal" class="modal-wrap">
-    {#if m.kind === "choice"}<ChoiceModal {m} />{:else if m.kind === "text"}<TextModal {m} />{:else if m.kind === "code"}<CodeModal {m} />{:else if m.kind === "launch_error"}<LaunchError view={m.view} />{/if}
+    {#if m.kind === "choice"}<ChoiceModal {m} />{:else if m.kind === "text"}<TextModal {m} />{:else if m.kind === "code"}<CodeModal {m} />{:else if m.kind === "filter"}<FilterModal {m} />{:else if m.kind === "launch_error"}<LaunchError view={m.view} />{/if}
   </div>
 {/if}
 <SessionEnd />
