@@ -1,0 +1,123 @@
+import { best, type Dir } from "./spatial";
+
+export interface EngineHooks {
+  /** Containers of the focusable elements; the last one is the active view. */
+  roots(): HTMLElement[];
+  onFocus(el: HTMLElement, pointer: boolean): void;
+  /** More candidates for a move (home: the row above, hidden while scrolled past). */
+  extra?(dir: Dir, from: HTMLElement): HTMLElement[];
+  /** Vertical placement handled by the view (home rows); true when done. */
+  align?(el: HTMLElement): boolean;
+}
+
+export class FocusEngine {
+  cur: HTMLElement | null = null;
+  private laneMemory = new WeakMap<Element, HTMLElement>();
+  private viewMemory = new WeakMap<Element, HTMLElement>();
+
+  constructor(private hooks: EngineHooks) {}
+
+  activeView(): HTMLElement | null {
+    const r = this.hooks.roots();
+    return r[r.length - 1] ?? null;
+  }
+
+  inRoots(el: Element): boolean {
+    return this.hooks.roots().some((r) => r.contains(el));
+  }
+
+  private candidates(): HTMLElement[] {
+    return this.hooks
+      .roots()
+      .flatMap((r) => [...r.querySelectorAll<HTMLElement>(".fx")])
+      .filter((e) => e !== this.cur && e.getClientRects().length > 0 && !e.closest(".row.above, [hidden]"));
+  }
+
+  set(el: HTMLElement | null, pointer = false): void {
+    if (!el || el === this.cur) return;
+    if (this.cur) {
+      this.cur.classList.remove("f");
+      this.cur.style.removeProperty("--rx");
+      this.cur.style.removeProperty("--ry");
+    }
+    this.cur = el;
+    el.classList.add("f");
+    const view = el.closest(".view");
+    if (view) this.viewMemory.set(view, el);
+    const lane = el.closest(".lane");
+    if (lane) this.laneMemory.set(lane, el);
+    if (!pointer) this.reveal(el);
+    this.hooks.onFocus(el, pointer);
+  }
+
+  /** The element last focused in the view, else its first focusable. */
+  focusFirst(view: Element | null = this.activeView()): void {
+    if (!view) return;
+    const mem = this.viewMemory.get(view);
+    this.set(mem && mem.isConnected && view.contains(mem) ? mem : view.querySelector<HTMLElement>(".fx"));
+  }
+
+  move(dir: Dir): void {
+    const cur = this.cur;
+    if (!cur || !cur.isConnected || cur.closest("[hidden]")) {
+      this.cur = null;
+      this.focusFirst();
+      return;
+    }
+    let list = this.candidates();
+    if (this.hooks.extra) list = list.concat(this.hooks.extra(dir, cur).filter((e) => e !== cur));
+    const target = best(
+      cur.getBoundingClientRect(),
+      list.map((item) => ({ item, box: item.getBoundingClientRect() })),
+      dir,
+    );
+    if (!target) return;
+    let next = target;
+    if (dir === "down" && cur.closest(".top")) {
+      const v = this.activeView();
+      const mem = v ? this.viewMemory.get(v) : undefined;
+      if (mem && mem.isConnected && v!.contains(mem)) next = mem;
+    }
+    const lane = next.closest(".lane");
+    if ((dir === "up" || dir === "down") && lane && lane !== cur.closest(".lane")) {
+      const mem = this.laneMemory.get(lane);
+      if (mem && lane.contains(mem)) next = mem;
+    }
+    this.set(next);
+  }
+
+  activate(): void {
+    this.cur?.click();
+  }
+
+  reveal(el: HTMLElement): void {
+    const lane = el.closest<HTMLElement>(".lane");
+    if (lane) {
+      const lr = lane.getBoundingClientRect();
+      const er = el.getBoundingClientRect();
+      const pad = parseFloat(getComputedStyle(lane).paddingLeft) || 0;
+      if (er.left < lr.left + pad * 0.8 || er.right > lr.right - pad * 0.8) {
+        lane.scrollTo({
+          left: Math.max(0, lane.scrollLeft + er.left - lr.left - pad - lr.width * 0.12),
+          behavior: "smooth",
+        });
+      }
+    }
+    if (this.hooks.align?.(el)) return;
+    const scroller =
+      el.closest<HTMLElement>(".scroller") ?? this.activeView()?.querySelector<HTMLElement>(".scroller") ?? null;
+    if (!scroller) return;
+    if (el.closest(".top") || el.closest(".g-top")) {
+      scroller.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    const sr = scroller.getBoundingClientRect();
+    const er = el.getBoundingClientRect();
+    if (er.top < sr.top + 120 || er.bottom > sr.bottom - 70) {
+      scroller.scrollTo({
+        top: Math.max(0, scroller.scrollTop + er.top - sr.top - sr.height * 0.36),
+        behavior: "smooth",
+      });
+    }
+  }
+}
