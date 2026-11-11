@@ -10,6 +10,24 @@ pub struct Settings {
     pub esde_install_dir: Option<PathBuf>,
     pub rom_dir: Option<PathBuf>,
     pub pc_games: PcGamesSettings,
+    /// `fr` or `en`; `None` follows the system language.
+    pub language: Option<String>,
+    pub input: InputSettings,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct InputSettings {
+    /// Nintendo pads: the right button (A) confirms and the bottom one (B) goes back.
+    pub nintendo_confirm_east: bool,
+}
+
+impl Default for InputSettings {
+    fn default() -> Self {
+        Self {
+            nintendo_confirm_east: true,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -54,6 +72,18 @@ pub fn save_settings(path: &Path, settings: &Settings) -> anyhow::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn interface_settings_defaults() {
+        let s: Settings = serde_json::from_str("{}").unwrap();
+        assert_eq!(s.language, None);
+        assert!(s.input.nintendo_confirm_east);
+        let s: Settings =
+            serde_json::from_str(r#"{"language":"en","input":{"nintendoConfirmEast":false}}"#)
+                .unwrap();
+        assert_eq!(s.language.as_deref(), Some("en"));
+        assert!(!s.input.nintendo_confirm_east);
+    }
 
     #[test]
     fn missing_file_gives_defaults_and_round_trips() {
