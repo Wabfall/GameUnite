@@ -340,7 +340,7 @@ Chaque jalon a son plan d'implémentation (`docs/superpowers/plans/`), se termin
 4. **Gestion** — éditeur de fiche et verrous, masquer, `gu-scraper` (trois sources, quota, reprise), manuels PDF.
 5. **Personnalisation et diffusion** — éditeur d'accueil, thèmes (duplication, réglages), densité et overscan, remappage, démarrage avec Windows, installateur (MSI/NSIS de Tauri), mise à jour (`tauri-plugin-updater`, désactivée tant que le dépôt est privé).
 
-Découpage du jalon 1 : **1a** (cœur Rust et `gameunite-cli`, plan `2026-11-11-jalon-1a-coeur.md`) puis **1b** (interface Tauri, plan suivant). La lecture des émulateurs alternatifs d'ES-DE est avancée en 1a.
+Découpage du jalon 1 : **1a** (cœur Rust et `gameunite-cli`, plan `2026-11-11-jalon-1a-coeur.md`) puis **1b** (interface Tauri, plan `2026-11-11-jalon-1b-interface.md`). La lecture des émulateurs alternatifs d'ES-DE est avancée en 1a.
 
 Après la v1 : macOS et Linux/Steam Deck (v2), Android avec lancement par intents (v3, en reprenant les commandes Android d'ES-DE).
 
@@ -391,10 +391,22 @@ GameUnite/
 - Les entrées Epic et Steam dont le dossier d'installation est absent sont ignorées.
 - `load_sources` avertit quand le dossier des ROMs n'existe pas.
 
-### À trancher ou faire avant le jalon 1b et le jalon 2 (revue finale du 1a)
+### À faire avant le jalon 2 (revue finale du 1a)
 
 - Un jeu absent d'un import est supprimé avec ses données (`ON DELETE CASCADE` sur `game_user`, `play_sessions`) : sans gravité tant qu'elles viennent d'ES-DE, mais à remplacer par une suppression douce (`missing_since`, purge après N jours) avant que GameUnite écrive ses propres sessions (jalon 2). Le pool du PC change souvent (`roms-pool.ps1 remove`).
-- Jeux de boutiques : `install_dir` n'est pas encore stocké (nécessaire à la surveillance du jalon 2) et aucune image n'est importée (`appcache/librarycache/<appid>/` de Steam, à faire pour la grille du 1b).
-- Doublons entre le système ES-DE `windows` (`.bat` qui lancent `steam://rungameid`) et `pcgames` : choisir un comportement par défaut avant le 1b (masquer `windows` quand `pcgames` est actif, ou rapprocher par appid).
 - Choix d'émulateur fait dans GameUnite (`emulator_override`, section 6.1) : prévu au jalon 2, pas encore pris en compte.
-- Pour le 1b : `Deserialize` et `specta::Type` sur les types échangés, petites structures au lieu de tuples (`media`, `collections`), médias servis par identifiant de jeu (`gu://media/<id>/<kind>`) et non par chemin, `Mutex<Library>` + connexion en lecture seule pour le protocole, extrait de description et nom de console dans les résumés, pagination de la recherche, groupes de collections.
+
+## 18. Décisions prises pendant le jalon 1b
+
+- Types TypeScript générés par `ts-rs` (et non `specta`, encore en release candidate) dans `ui/src/lib/bindings/`, versionnés ; la CI vérifie qu'ils sont à jour. Appels écrits à la main dans `ui/src/lib/api.ts`.
+- Plus aucun chemin de fichier dans les résumés : `media` liste les types présents, l'interface demande `gu://localhost/<id>/<kind>[?s=poster|wide|backdrop]` (`http://gu.localhost/…` sous WebView2) ; `art` = première image parmi illustration, capture, écran titre, jaquette. Seconde connexion SQLite en lecture seule pour le protocole.
+- `games.install_dir` (migration 0002) et images Steam lues dans `appcache/librarycache/<appid>/`.
+- Doublons `windows` / `pcgames` : réglage `pcGames.hideEsdeDuplicates` (vrai par défaut), rapprochement par `steam://rungameid/<appid>` dans le `.bat`, sinon par nom normalisé.
+- Accueil par défaut générique (aucune collection nommée) ; la rangée `recently_added` est omise quand tous les jeux sont « nouveaux » (premier import).
+- Import à chaque démarrage, en arrière-plan ; événement `library_changed`.
+- Grilles : rendu par tranches de 120 vignettes et images en `loading="lazy"` au lieu d'une virtualisation complète.
+- Thème Salon = `ui/src/styles/salon.css` (CSS du prototype) ; format `themes/` au jalon 5. Polices Inter et Inter Tight embarquées (`@fontsource`).
+- WebView2 lancé avec `--autoplay-policy=no-user-gesture-required` : les actions de manette (lues par le cœur) ne comptent pas comme gestes pour la WebView. Le son reste coupé jusqu'à la première action.
+- Manettes : `gu-input` émet `nav` seulement quand la fenêtre a le focus ; Select, LT/RT et Menu sont émis mais sans action avant le jalon 3.
+- Réglages ajoutés : `language`, `input.nintendoConfirmEast` (vrai par défaut), `pcGames.hideEsdeDuplicates`.
+
