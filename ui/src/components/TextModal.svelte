@@ -1,0 +1,26 @@
+<script lang="ts">
+  import { t } from "../lib/i18n";
+  import { ui, type Modal } from "../lib/ui.svelte";
+  import OnScreenKeyboard from "./OnScreenKeyboard.svelte";
+
+  let { m }: { m: Extract<Modal, { kind: "text" }> } = $props();
+  let busy = false;
+
+  async function ok() {
+    if (busy || !ui.text.trim()) return;
+    busy = true;
+    try {
+      await m.ok(ui.text.trim());
+    } finally {
+      busy = false;
+    }
+  }
+</script>
+
+<div class="panel text-modal" role="dialog" aria-label={m.title}>
+  <h2>{m.title}</h2>
+  <div class="query">
+    {#if ui.text}{ui.text}{:else}<span class="ph">{t("text.placeholder")}</span>{/if}<span class="caret"></span>
+  </div>
+  <OnScreenKeyboard value={ui.text} onchange={(v) => (ui.text = v)} max={60} shift {ok} />
+</div>

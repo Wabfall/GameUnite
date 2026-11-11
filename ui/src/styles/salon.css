@@ -229,3 +229,13 @@ body { margin: 0; }
 .session-end b { display: block; font-size: 15px; }
 .session-end span { font-size: 13px; color: var(--fg-faint); }
 body.ingame * { animation-play-state: paused !important; }
+
+/* Milestone 3: text and code dialogs */
+.panel .eyebrow.soft { color: var(--fg-dim); }
+.text-modal { width: min(940px, 100%); }
+.key.on { background: var(--glass-hi); }
+.key.ok { background: var(--glass-hi); }
+.code-modal { align-items: center; text-align: center; }
+.code-modal .slots { display: flex; gap: 14px; }
+.code-modal .slot { width: 64px; height: 64px; border-radius: 14px; display: grid; place-items: center; background: var(--glass-hi); font-family: var(--display); font-weight: 800; font-size: 24px; }
+.code-modal .slot.on { background: var(--fg); color: var(--ink); }

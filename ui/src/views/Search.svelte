@@ -6,10 +6,10 @@
   import { plural, t } from "../lib/i18n";
   import { ui } from "../lib/ui.svelte";
   import CollectionTile from "../components/CollectionTile.svelte";
+  import OnScreenKeyboard from "../components/OnScreenKeyboard.svelte";
   import Poster from "../components/Poster.svelte";
   import SystemTile from "../components/SystemTile.svelte";
 
-  const KEYS = [..."abcdefghijklmnopqrstuvwxyz0123456789"];
   const LIMIT = 60;
   let results = $state<GameSummary[]>([]);
   let systems = $state<SystemRow[]>([]);
@@ -49,12 +49,6 @@
       ...[...systems].sort((a, b) => b.gameCount - a.gameCount).slice(0, 4).map((s) => s.name),
     ]),
   ]);
-
-  function type(k: string) {
-    if (k === "⌫") ui.query = ui.query.slice(0, -1);
-    else if (k === "clear") ui.query = "";
-    else ui.query = (ui.query + k).slice(0, 40);
-  }
 </script>
 
 <div class="scroller">
@@ -62,14 +56,7 @@
     <div class="query">
       {#if ui.query}{ui.query}{:else}<span class="ph">{t("search.placeholder")}</span>{/if}<span class="caret"></span>
     </div>
-    <div class="kbd">
-      {#each KEYS as k (k)}
-        <button class="fx key" data-key={k} tabindex="-1" onclick={() => type(k)}>{k.toUpperCase()}</button>
-      {/each}
-      <button class="fx key w4" data-key=" " tabindex="-1" onclick={() => type(" ")}>{t("search.space")}</button>
-      <button class="fx key w3" data-key="⌫" tabindex="-1" onclick={() => type("⌫")}>{t("search.delete")}</button>
-      <button class="fx key w3" data-key="clear" tabindex="-1" onclick={() => type("clear")}>{t("search.clear")}</button>
-    </div>
+    <OnScreenKeyboard value={ui.query} onchange={(v) => (ui.query = v)} />
     {#if !ui.query.trim()}
       <section class="sect">
         <h2>{t("search.suggestions")}</h2>

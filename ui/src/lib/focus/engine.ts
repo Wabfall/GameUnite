@@ -91,6 +91,10 @@ export class FocusEngine {
   }
 
   reveal(el: HTMLElement): void {
+    if (el.closest("#modal")) {
+      el.scrollIntoView?.({ block: "nearest" });
+      return;
+    }
     const lane = el.closest<HTMLElement>(".lane");
     if (lane) {
       const lr = lane.getBoundingClientRect();

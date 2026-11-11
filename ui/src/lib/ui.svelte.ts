@@ -1,9 +1,12 @@
 import { tick } from "svelte";
 import { api } from "./api";
 import type { Ended } from "./bindings/Ended";
+import type { GameSummary } from "./bindings/GameSummary";
 import type { PadKind } from "./bindings/PadKind";
 import { t } from "./i18n";
-import { failureView, isFailure, type ChoiceOption, type LaunchErrorView } from "./launch";
+import { emulatorOptions, failureView, isFailure, type ChoiceOption, type LaunchErrorView } from "./launch";
+import { listOf, type ListCtl } from "./listctl";
+import type { Mode } from "./menu";
 
 export type Tab = "home" | "systems" | "collections" | "favorites" | "search";
 export const TABS: Tab[] = ["home", "systems", "collections", "favorites", "search"];
@@ -15,8 +18,18 @@ export type NewPage =
 export type Page = NewPage & { key: number };
 
 export type Modal =
-  | { kind: "choice"; title: string; options: ChoiceOption[]; pick: (id: string) => void | Promise<void> }
-  | { kind: "launch_error"; view: LaunchErrorView };
+  | {
+      kind: "choice";
+      title: string;
+      options: ChoiceOption[];
+      pick: (id: string) => void | Promise<void>;
+      /** Option to focus when the dialog opens (a list redrawn after a toggle). */
+      keep?: string;
+    }
+  | { kind: "launch_error"; view: LaunchErrorView }
+  | { kind: "text"; title: string; ok: (value: string) => void | Promise<void> }
+  | { kind: "filter"; ctl: ListCtl }
+  | { kind: "code"; eyebrow: string; title: string; done: (code: string[]) => void | Promise<void> };
 
 let nextKey = 1;
 
@@ -49,6 +62,22 @@ class Ui {
   ended = $state<Ended | null>(null);
   pauseInterface = true;
   startHidden = false;
+  mode = $state<Mode>("full");
+  /** Text typed in the text dialog. */
+  text = $state("");
+  /** Keys typed in the code dialog. */
+  code = $state<string[]>([]);
+  /** Collections changed (created, renamed, filled…): the views listing them reload. */
+  collectionsVersion = $state(0);
+  showHiddenCollections = $state(false);
+  /** The focused list is sorted by name: LT / RT jump between letters. */
+  letters = $state(false);
+  saver = $state<{ video: boolean; games: GameSummary[]; i: number } | null>(null);
+  saverDelayMin = 10;
+  /** Set by App: gives the focus to an element. */
+  focusEl: (el: HTMLElement) => void = () => {};
+  /** Set by App: starts the screensaver now. */
+  startSaver: () => void = () => {};
 
   private soundChosen = false;
   /** Set by App: moves the focus once the DOM has changed. */
@@ -116,6 +145,95 @@ class Ui {
     } catch (e) {
       this.notify(String(e));
     }
+  }
+
+  async askText(title: string, value: string, ok: (v: string) => void | Promise<void>): Promise<void> {
+    this.text = value;
+    await this.openModal({ kind: "text", title, ok });
+  }
+
+  async askCode(eyebrow: string, title: string, done: (code: string[]) => void | Promise<void>): Promise<void> {
+    this.code = [];
+    await this.openModal({ kind: "code", eyebrow, title, done });
+  }
+
+  /** A key of the code dialog; the fourth hands the code over. */
+  async codeKey(k: string): Promise<void> {
+    const m = this.modal;
+    if (m?.kind !== "code" || this.code.length >= 4) return;
+    this.code = [...this.code, k];
+    if (this.code.length < 4) return;
+    const code = this.code;
+    await new Promise((r) => setTimeout(r, 150));
+    await m.done(code);
+  }
+
+  /** Yes or no; B closes the dialog and nothing happens. */
+  confirm(title: string, yes: string): Promise<boolean> {
+    return new Promise((resolve) => {
+      void this.openModal({
+        kind: "choice",
+        title,
+        options: [
+          { id: "no", label: t("common.cancel") },
+          { id: "yes", label: yes },
+        ],
+        pick: async (id) => {
+          await this.closeModal();
+          resolve(id === "yes");
+        },
+      });
+    });
+  }
+
+  /** A refusal code from the core (`name_taken`…) in words; any other error as it is. */
+  errorText(e: unknown): string {
+    const s = String(e);
+    const text = t(`error.${s}`);
+    return text === `error.${s}` ? s : text;
+  }
+
+  /** After a mode change: every view is built again from the home. */
+  async resetViews(): Promise<void> {
+    this.pages = [];
+    this.visited = ["home"];
+    this.tab = "home";
+    this.libraryVersion++;
+    this.collectionsVersion++;
+    await tick();
+    this.afterChange("tab", true);
+  }
+
+  /** In a list: a game shown at random; elsewhere: any game of the catalogue. */
+  async surprise(view: Element | null): Promise<void> {
+    const ctl = listOf(view);
+    if (ctl) return ctl.surprise();
+    try {
+      const [g] = await api.listGames({ sort: "random", limit: 1 });
+      if (g) await this.open({ kind: "game", id: g.id });
+    } catch (e) {
+      this.notify(String(e));
+    }
+  }
+
+  /** Emulator of a game (game page, quick menu). */
+  async pickEmulator(id: number, name: string, after?: () => void | Promise<void>): Promise<void> {
+    const choice = await api.emulatorChoice(id).catch(() => null);
+    if (!choice) return;
+    await this.openModal({
+      kind: "choice",
+      title: t("choice.emulator.title", { name }),
+      options: emulatorOptions(choice),
+      pick: async (label) => {
+        try {
+          await api.setGameEmulator(id, label || null);
+          await after?.();
+        } catch (e) {
+          this.notify(this.errorText(e));
+        }
+        await this.closeModal();
+      },
+    });
   }
 
   /** First user action: preview sound becomes allowed (spec §7.4). */

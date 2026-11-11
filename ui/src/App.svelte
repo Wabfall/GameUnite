@@ -3,16 +3,19 @@
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { events } from "./lib/api";
   import type { Nav } from "./lib/bindings/Nav";
+  import { codeKeyOf, isCodeKey } from "./lib/code";
   import { FocusEngine } from "./lib/focus/engine";
   import type { Dir } from "./lib/focus/spatial";
   import { t } from "./lib/i18n";
   import { failureView, quickExitView } from "./lib/launch";
   import { TABS, ui, type Tab } from "./lib/ui.svelte";
   import ChoiceModal from "./components/ChoiceModal.svelte";
+  import CodeModal from "./components/CodeModal.svelte";
   import Hints from "./components/Hints.svelte";
   import LaunchError from "./components/LaunchError.svelte";
   import SessionEnd from "./components/SessionEnd.svelte";
   import Stage from "./components/Stage.svelte";
+  import TextModal from "./components/TextModal.svelte";
   import Toast from "./components/Toast.svelte";
   import TopBar from "./components/TopBar.svelte";
   import CollectionPage from "./views/CollectionPage.svelte";
@@ -62,10 +65,17 @@
   });
 
   let beforeModal: HTMLElement | null = null;
+  ui.focusEl = (el) => engine.set(el);
   ui.afterChange = (what, focusContent) => {
     if (what === "modal") {
-      beforeModal = engine.cur;
-      engine.focusFirst();
+      if (!engine.cur?.closest("#modal")) beforeModal = engine.cur;
+      const m = ui.modal;
+      const keep =
+        m?.kind === "choice" && m.keep !== undefined
+          ? document.querySelector<HTMLElement>(`#modal [data-opt="${CSS.escape(m.keep)}"]`)
+          : null;
+      if (keep) engine.set(keep);
+      else engine.focusFirst();
       return;
     }
     if (what === "unmodal") {
@@ -124,6 +134,11 @@
 
   function handleNav(n: Nav) {
     ui.firstGesture();
+    if (ui.modal?.kind === "code") {
+      if (n === "back") void ui.closeModal();
+      else if (isCodeKey(n)) void ui.codeKey(n);
+      return;
+    }
     if (ui.modal && !["up", "down", "left", "right", "accept", "back"].includes(n)) return;
     switch (n) {
       case "up":
@@ -170,6 +185,21 @@
       return;
     }
     ui.firstGesture();
+    if (ui.modal?.kind === "code") {
+      e.preventDefault();
+      if (e.key === "Escape" || e.key === "Backspace") void ui.closeModal();
+      else {
+        const k = codeKeyOf(e.key, e.shiftKey);
+        if (k) void ui.codeKey(k);
+      }
+      return;
+    }
+    if (ui.modal?.kind === "text" && !DIRS[e.key] && e.key !== "Enter" && e.key !== "Escape") {
+      e.preventDefault();
+      if (e.key === "Backspace") ui.text = ui.text.slice(0, -1);
+      else if (e.key.length === 1) ui.text = (ui.text + e.key).slice(0, 60);
+      return;
+    }
     if (ui.modal) {
       if (DIRS[e.key]) {
         e.preventDefault();
@@ -362,7 +392,7 @@
 {#if ui.modal}
   {@const m = ui.modal}
   <div id="modal" class="modal-wrap">
-    {#if m.kind === "choice"}<ChoiceModal {m} />{:else}<LaunchError view={m.view} />{/if}
+    {#if m.kind === "choice"}<ChoiceModal {m} />{:else if m.kind === "text"}<TextModal {m} />{:else if m.kind === "code"}<CodeModal {m} />{:else if m.kind === "launch_error"}<LaunchError view={m.view} />{/if}
   </div>
 {/if}
 <SessionEnd />
