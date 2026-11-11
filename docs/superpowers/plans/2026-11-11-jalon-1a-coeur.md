@@ -1687,6 +1687,8 @@ mod tests {
 
 - [ ] **Step 2: Code de `scan.rs`**
 
+> Réalisé avec un quatrième paramètre `folder_games: &HashSet<String>` (dossiers `<folder>` du gamelist ayant un `<folderlink>`, émis comme jeux en dossier sans y descendre) : voir le commit `fix(esde): emit gamelist folder games that have a folderlink`. Le code ci-dessous est la version de départ.
+
 ```rust
 //! Walking a system's ROM folder like ES-DE.
 
