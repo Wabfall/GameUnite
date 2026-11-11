@@ -19,6 +19,9 @@ use gu_pcgames::{PcGame, PcSources};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
+/// System id of the store games (Steam, Epic, Ubisoft); not `pc`, which is ES-DE's DOS system.
+pub const PC_SYSTEM: &str = "pcgames";
+
 /// Everything read from ES-DE before scanning ROM folders.
 pub struct Sources {
     pub location: Option<EsdeLocation>,
@@ -221,7 +224,7 @@ fn esde_game(
 fn pc_system(games: &[PcGame], order: usize) -> ImportSystem {
     ImportSystem {
         info: SystemInfo {
-            id: "pc".into(),
+            id: PC_SYSTEM.into(),
             name: "PC".into(),
             full_name: "PC (Windows)".into(),
             manufacturer: Some("PC".into()),
@@ -248,6 +251,10 @@ pub fn build_batch(src: &Sources, pc_games: &[PcGame]) -> (ImportBatch, Vec<Stri
     let mut warnings = Vec::new();
     let mut systems = Vec::new();
     for (order, def) in src.systems.iter().enumerate() {
+        if def.name == PC_SYSTEM {
+            warnings.push(format!("ES-DE system {PC_SYSTEM} skipped: the id is reserved for PC store games"));
+            continue;
+        }
         let dir = system_dir(def, &src.rom_root);
         if !dir.is_dir() {
             continue;

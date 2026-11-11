@@ -1,4 +1,4 @@
-use gu_app::pipeline::{build_batch, load_sources};
+use gu_app::pipeline::{build_batch, load_sources, PC_SYSTEM};
 use gu_app::resolve::resolve_game;
 use gu_app::settings::Settings;
 use gu_core::MediaKind;
@@ -36,7 +36,7 @@ fn imports_the_fixture_and_resolves_commands() {
     let (batch, warnings) = build_batch(&src, &pc);
     assert!(warnings.is_empty(), "{warnings:?}");
     let ids: Vec<_> = batch.systems.iter().map(|s| s.info.id.as_str()).collect();
-    assert_eq!(ids, vec!["snes", "ps3", "wiiu", "pc"], "n64 has no game");
+    assert_eq!(ids, vec!["snes", "ps3", "wiiu", PC_SYSTEM], "n64 has no game");
 
     let mut lib = Library::open_in_memory().unwrap();
     let report = lib.apply_import(&batch, 1).unwrap();
@@ -100,7 +100,7 @@ fn imports_the_fixture_and_resolves_commands() {
     );
     assert!(r.args.starts_with("--no-gui \""), "{}", r.args);
 
-    let hades = lib.game_id("pc", "steam:1145360").unwrap().unwrap();
+    let hades = lib.game_id(PC_SYSTEM, "steam:1145360").unwrap().unwrap();
     assert_eq!(
         lib.game(hades).unwrap().unwrap().launch_uri.as_deref(),
         Some("steam://rungameid/1145360")
