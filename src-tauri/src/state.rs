@@ -17,7 +17,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, RwLock};
 
 /// What the media protocol asks for.
-#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Want {
     Kind(MediaKind),
@@ -36,9 +35,7 @@ pub struct AppState {
     home: PathBuf,
     settings: RwLock<Settings>,
     lib: Mutex<Library>,
-    #[allow(dead_code)]
     media_lib: Mutex<Library>,
-    #[allow(dead_code)]
     pub thumbs: ThumbCache,
     sources: Mutex<Option<Arc<Sources>>>,
     pub(crate) importing: AtomicBool,
@@ -147,7 +144,6 @@ impl AppState {
     }
 
     /// File behind a media request, read through the read-only connection.
-    #[allow(dead_code)]
     pub fn media_file(&self, id: GameId, want: Want) -> anyhow::Result<Option<PathBuf>> {
         let lib = locked(&self.media_lib);
         let kinds: &[MediaKind] = match want {
@@ -319,5 +315,30 @@ mod tests {
         let u = s.ui_settings();
         assert_eq!(u.language, None);
         assert!(u.nintendo_confirm_east);
+    }
+
+    #[test]
+    fn media_protocol_end_to_end() {
+        use crate::protocol::respond;
+        use tauri::http::{Request, StatusCode};
+        let (_tmp, s) = state();
+        let id = actraiser(&s);
+        let get = |uri: String| respond(&s, &Request::builder().uri(uri).body(Vec::new()).unwrap());
+        let orig = get(format!("gu://localhost/{id}/cover"));
+        assert_eq!(orig.status(), StatusCode::OK);
+        assert_eq!(orig.headers()["content-type"], "image/png");
+        assert_eq!(
+            get(format!("gu://localhost/{id}/cover?s=poster")).status(),
+            StatusCode::NOT_FOUND,
+            "unreadable image"
+        );
+        assert_eq!(
+            get(format!("gu://localhost/{id}/video")).status(),
+            StatusCode::NOT_FOUND
+        );
+        assert_eq!(
+            get("gu://localhost/abc/cover".into()).status(),
+            StatusCode::BAD_REQUEST
+        );
     }
 }

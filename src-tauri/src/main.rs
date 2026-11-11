@@ -2,6 +2,7 @@
 
 mod commands;
 mod events;
+mod protocol;
 mod state;
 
 use gu_core::AppPaths;
@@ -40,6 +41,7 @@ fn main() {
     };
     tauri::Builder::default()
         .manage(state)
+        .register_asynchronous_uri_scheme_protocol("gu", protocol::handler)
         .invoke_handler(tauri::generate_handler![
             commands::ui_settings,
             commands::home_rows,
