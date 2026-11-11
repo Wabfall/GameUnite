@@ -1,0 +1,22 @@
+# Rust
+/target/
+**/target/
+
+# Node / Vite
+node_modules/
+/ui/dist/
+.svelte-kit/
+
+# Tauri
+/src-tauri/gen/schemas/
+
+# Données générées du prototype (jaquettes, vidéos : non versionnées)
+/docs/maquettes/prototype/sortie/
+
+# Éditeurs et système
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.log
+Thumbs.db
+.DS_Store

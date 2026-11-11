@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GameUnite, écrans v1</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Planche des écrans de la v1 : chaque écran est un cadre 16:9 dont tout le contenu est dimensionné en cqw, il garde donc ses proportions à toute largeur. Thème « Salon » (sombre, un seul thème). Les illustrations sont des dégradés neutres, sans jaquette réelle. */
+:root {
+  --ink: #0b0c10;
+  --ink-2: #15171d;
+  --paper: #e9eaee;
+  --glass: rgba(42, 44, 54, .62);
+  --glass-hi: rgba(255, 255, 255, .16);
+  --fg: #f4f5f7;
+  --fg-dim: rgba(244, 245, 247, .64);
+  --fg-faint: rgba(244, 245, 247, .38);
+  --heart: #ff5a6e;
+  --ok: #5ad19a;
+  --warn: #f2b84b;
+  --bad: #ff6b6b;
+  --page: #08090c;
+  --display: "Inter Tight", system-ui, sans-serif;
+  --text: "Inter", system-ui, sans-serif;
+  color-scheme: dark;
+}
+body { background: var(--page); color: var(--fg); font-family: var(--text); -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1280px; margin: 0 auto; padding-block: 40px 80px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 56px; }
+header.doc { display: flex; flex-direction: column; gap: 10px; max-width: 70ch; }
+header.doc h1 { margin: 0; font-family: var(--display); font-weight: 800; font-size: clamp(30px, 4vw, 48px); letter-spacing: -.025em; }
+header.doc p { margin: 0; color: var(--fg-dim); line-height: 1.55; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--fg-faint); }
+.legend b { color: var(--fg-dim); font-weight: 600; }
+
+figure { margin: 0; display: flex; flex-direction: column; gap: 14px; }
+figcaption { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; max-width: 80ch; }
+figcaption h2 { margin: 0; font-family: var(--display); font-weight: 700; font-size: 20px; letter-spacing: -.01em; }
+figcaption h2 small { font-family: var(--text); font-weight: 600; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--fg-faint); margin-left: 10px; }
+figcaption p { margin: 0; color: var(--fg-dim); font-size: 14px; line-height: 1.55; }
+
+/* ---------- cadre d'écran ---------- */
+.screen { container-type: inline-size; position: relative; aspect-ratio: 16 / 9; max-width: 100%; border-radius: 14px; overflow: hidden; background: var(--ink); box-shadow: 0 30px 80px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.06); font-size: 1.1cqw; }
+.screen * { box-sizing: border-box; }
+.bg { position: absolute; inset: 0; }
+.bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(11,12,16,.94), rgba(11,12,16,.55) 36%, rgba(11,12,16,0) 64%), linear-gradient(0deg, var(--ink) 6%, rgba(11,12,16,.8) 40%, rgba(11,12,16,0) 66%); }
+.veil { position: absolute; inset: 0; background: rgba(11,12,16,.78); backdrop-filter: blur(1.6cqw); -webkit-backdrop-filter: blur(1.6cqw); }
+
+/* illustrations neutres */
+.a1 { background: radial-gradient(60% 80% at 75% 30%, #f0a35e, transparent 70%), radial-gradient(70% 90% at 30% 70%, #3b5fa8, transparent 70%), #1d2a4a; }
+.a2 { background: radial-gradient(60% 80% at 70% 40%, #6fd1a9, transparent 70%), radial-gradient(60% 70% at 20% 80%, #284d6e, transparent 70%), #14303a; }
+.a3 { background: radial-gradient(60% 70% at 65% 35%, #e2667a, transparent 70%), radial-gradient(70% 80% at 25% 75%, #5a3a8c, transparent 70%), #2a1636; }
+.a4 { background: radial-gradient(55% 70% at 70% 30%, #f3d36b, transparent 70%), radial-gradient(70% 90% at 20% 80%, #c0503b, transparent 70%), #3a1d14; }
+.a5 { background: radial-gradient(60% 80% at 70% 40%, #8bb4ff, transparent 70%), radial-gradient(60% 80% at 25% 70%, #2f6b52, transparent 70%), #132a2a; }
+.a6 { background: radial-gradient(60% 80% at 60% 35%, #c49bff, transparent 70%), radial-gradient(60% 80% at 20% 80%, #1f3d7a, transparent 70%), #161a3a; }
+.a7 { background: radial-gradient(60% 70% at 70% 40%, #ff9f7a, transparent 70%), radial-gradient(70% 80% at 30% 80%, #7a2c4d, transparent 70%), #2e1220; }
+.a8 { background: radial-gradient(60% 70% at 65% 35%, #9fe0ff, transparent 70%), radial-gradient(70% 80% at 25% 80%, #3c4a5e, transparent 70%), #1a222c; }
+
+/* ---------- éléments communs ---------- */
+.tabs { position: absolute; top: 2.2cqw; left: 50%; transform: translateX(-50%); display: flex; gap: .2cqw; padding: .4cqw; border-radius: 99cqw; background: var(--glass); backdrop-filter: blur(2cqw); -webkit-backdrop-filter: blur(2cqw); }
+.tabs span { padding: .6cqw 1.3cqw; border-radius: 99cqw; font-family: var(--display); font-weight: 600; font-size: 1.05cqw; color: var(--fg-dim); }
+.tabs .on { background: var(--glass-hi); color: var(--fg); }
+.clock { position: absolute; top: 2.75cqw; right: 4cqw; font-family: var(--display); font-weight: 600; font-size: 1.2cqw; color: var(--fg-dim); }
+.hero { position: absolute; left: 4.5cqw; bottom: 21cqw; display: flex; flex-direction: column; gap: .9cqw; max-width: 44cqw; }
+.logo { font-family: var(--display); font-weight: 800; font-size: 4cqw; line-height: .95; letter-spacing: -.03em; text-shadow: 0 .4cqw 2cqw rgba(0,0,0,.5); }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: .4cqw .8cqw; font-size: 1cqw; color: var(--fg-dim); font-weight: 500; }
+.chip { padding: .15cqw .55cqw; border: 1px solid var(--fg-faint); border-radius: .4cqw; font-size: .8cqw; letter-spacing: .06em; text-transform: uppercase; color: var(--fg); }
+.dot::before { content: "·"; margin-right: .8cqw; color: var(--fg-faint); }
+.status { font-size: 1cqw; font-weight: 600; }
+.blurb { font-size: 1.05cqw; line-height: 1.5; color: var(--fg-dim); }
+.row { position: absolute; left: 4.5cqw; right: 0; display: flex; flex-direction: column; gap: 1.1cqw; }
+.row h3 { margin: 0; font-family: var(--display); font-weight: 700; font-size: 1.35cqw; color: var(--fg); }
+.lane { display: flex; gap: 1.4cqw; }
+.tile { position: relative; flex: none; border-radius: .9cqw; box-shadow: 0 .6cqw 1.4cqw rgba(0,0,0,.35); overflow: hidden; }
+.tile.wide { width: 19cqw; aspect-ratio: 16 / 9; }
+.tile.poster { width: 9.2cqw; aspect-ratio: 2 / 3; }
+.tile .tn { position: absolute; left: 7%; bottom: 9%; right: 7%; font-family: var(--display); font-weight: 800; font-size: 1.3cqw; line-height: 1; text-shadow: 0 .2cqw .8cqw rgba(0,0,0,.7); }
+.tile.poster .tn { font-size: .95cqw; }
+.tile::before { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(0,0,0,.6), transparent 60%); }
+.tile.f { transform: scale(1.1); box-shadow: 0 2cqw 3.4cqw rgba(0,0,0,.6), inset 0 0 0 1px rgba(255,255,255,.3); z-index: 2; }
+.tile.f::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 30% 0%, rgba(255,255,255,.32), transparent 55%); }
+.heart { position: absolute; top: .5cqw; right: .5cqw; width: 1.6cqw; height: 1.6cqw; border-radius: 50%; display: grid; place-items: center; background: rgba(11,12,16,.6); color: var(--heart); font-size: .9cqw; z-index: 1; }
+.cap { position: absolute; left: 0; top: calc(100% + .9cqw); white-space: nowrap; font-size: .95cqw; font-weight: 500; }
+.btn { display: inline-flex; align-items: center; gap: .7cqw; padding: .9cqw 1.9cqw; border-radius: .9cqw; background: var(--glass); font-family: var(--display); font-weight: 700; font-size: 1.15cqw; }
+.btn.f { background: var(--fg); color: var(--ink); transform: scale(1.06); box-shadow: 0 .9cqw 2cqw rgba(0,0,0,.45); }
+.pill { display: inline-flex; align-items: center; gap: .6cqw; padding: .65cqw 1.3cqw; border-radius: 99cqw; background: var(--glass); font-weight: 600; font-size: 1cqw; color: var(--fg-dim); }
+.pill small { font-weight: 500; color: var(--fg-faint); font-size: .9cqw; }
+.pill.on { background: var(--glass-hi); color: var(--fg); }
+.pill.f { background: var(--fg); color: var(--ink); }
+.pill.f small { color: rgba(11,12,16,.55); }
+.hints { position: absolute; right: 4cqw; bottom: 1.6cqw; display: flex; gap: 1.4cqw; font-size: .85cqw; color: var(--fg-faint); }
+.hints b { display: inline-grid; place-items: center; min-width: 1.5cqw; height: 1.5cqw; padding: 0 .3cqw; margin-right: .45cqw; border-radius: 1cqw; border: 1px solid var(--fg-faint); font-size: .7cqw; color: var(--fg-dim); }
+.panel { position: absolute; border-radius: 1.4cqw; background: rgba(28,30,38,.92); backdrop-filter: blur(3cqw); -webkit-backdrop-filter: blur(3cqw); box-shadow: 0 3cqw 6cqw rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.07); }
+.eyebrow { font-size: .8cqw; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--fg-faint); }
+.h { margin: 0; font-family: var(--display); font-weight: 800; letter-spacing: -.025em; line-height: 1; }
+
+/* listes de menu et de réglages */
+.menu { display: flex; flex-direction: column; gap: .3cqw; }
+.mi { display: flex; align-items: center; justify-content: space-between; gap: 1cqw; padding: .95cqw 1.3cqw; border-radius: .8cqw; font-weight: 500; font-size: 1.1cqw; color: var(--fg); }
+.mi span:last-child { color: var(--fg-faint); font-size: .95cqw; }
+.mi.f { background: var(--fg); color: var(--ink); }
+.mi.f span:last-child { color: rgba(11,12,16,.55); }
+.mi.on { background: var(--glass-hi); }
+.sep { height: 1px; background: rgba(255,255,255,.08); margin: .5cqw 1.3cqw; }
+.toggle { width: 3.2cqw; height: 1.8cqw; border-radius: 1cqw; background: rgba(255,255,255,.18); position: relative; flex: none; }
+.toggle::after { content: ""; position: absolute; top: .2cqw; left: .2cqw; width: 1.4cqw; height: 1.4cqw; border-radius: 50%; background: var(--fg); }
+.toggle.on { background: var(--ok); }
+.toggle.on::after { left: 1.6cqw; }
+.mi.f .toggle { background: rgba(11,12,16,.25); }
+.mi.f .toggle.on { background: #2f9e6c; }
+.slider { width: 12cqw; height: .5cqw; border-radius: .3cqw; background: rgba(255,255,255,.18); position: relative; }
+.slider i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--fg); }
+.slider i::after { content: ""; position: absolute; right: -.7cqw; top: -.55cqw; width: 1.6cqw; height: 1.6cqw; border-radius: 50%; background: var(--fg); box-shadow: 0 .2cqw .6cqw rgba(0,0,0,.4); }
+.val { color: var(--fg-dim); font-size: 1cqw; font-variant-numeric: tabular-nums; }
+.badge { display: inline-block; padding: .2cqw .6cqw; border-radius: .4cqw; font-size: .75cqw; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; background: rgba(255,255,255,.12); color: var(--fg-dim); }
+.mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+
+@media (max-width: 640px) {
+  .wrap { gap: 40px; }
+  figcaption p { font-size: 13px; }
+}
+</style>
+
+<div class="wrap">
+  <header class="doc">
+    <h1>GameUnite, écrans de la v1</h1>
+    <p>Les écrans que la spec décrit, dans le thème « Salon ». L'accueil, les consoles, les collections, les favoris, la recherche et la fiche existent déjà en prototype interactif ; cette planche montre surtout ce qui s'ajoute en v1 : menu rapide, filtres, saut par lettre, réglages, éditeur d'accueil, écran de veille, modes, éditeur de fiche, scraper, erreurs de lancement et retour de partie. Les illustrations sont des dégradés neutres.</p>
+    <div class="legend"><span><b>Jalon 1</b> bibliothèque et interface</span><span><b>Jalon 2</b> lancement</span><span><b>Jalon 3</b> salon et navigation</span><span><b>Jalon 4</b> gestion</span><span><b>Jalon 5</b> personnalisation</span></div>
+  </header>
+
+  <!-- 1. Accueil -->
+  <figure>
+    <div class="screen">
+      <div class="bg a1"></div>
+      <div class="tabs"><span class="on">Accueil</span><span>Consoles</span><span>Collections</span><span>♥ Favoris</span><span>Recherche</span></div>
+      <div class="clock">21:42</div>
+      <div class="hero">
+        <div class="logo">Aventure<br>Lointaine</div>
+        <div class="meta"><span class="chip">Switch</span><span class="dot">2022</span><span class="dot">Action / Aventure</span><span class="dot">1 joueur</span><span class="dot" style="color:var(--fg)">★ 4,6</span><span class="dot" style="color:var(--heart)">♥ Favori</span></div>
+        <div class="status">Joué il y a 2 h · 13 h 24 de jeu</div>
+        <div class="blurb">L'aperçu vidéo démarre en fondu après 1,3 s sur la vignette ; la description s'efface ensuite pour laisser la place à la vidéo.</div>
+      </div>
+      <div class="row" style="top:31cqw"><h3>Continuer</h3>
+        <div class="lane">
+          <div class="tile wide a1 f"><div class="tn">Aventure Lointaine</div><div class="cap">Joué il y a 2 h · 13 h 24 de jeu</div></div>
+          <div class="tile wide a3"><div class="tn">Course Néon</div></div>
+          <div class="tile wide a5"><div class="tn">Île Paisible</div></div>
+          <div class="tile wide a7"><div class="tn">Duel Arcade</div></div>
+        </div>
+      </div>
+      <div class="row" style="top:46cqw"><h3 style="color:var(--fg-dim)">Tes favoris</h3>
+        <div class="lane">
+          <div class="tile poster a2"><span class="heart">♥</span><div class="tn">Monstres de Poche</div></div>
+          <div class="tile poster a4"></div><div class="tile poster a6"></div><div class="tile poster a8"></div><div class="tile poster a3"></div><div class="tile poster a5"></div><div class="tile poster a1"></div><div class="tile poster a7"></div><div class="tile poster a2"></div>
+        </div>
+      </div>
+      <div class="hints"><span><b>A</b>Ouvrir</span><span><b>Y</b>Favori</span><span><b>X</b>Son</span><span><b>☰</b>Options</span><span><b>LB RB</b>Onglets</span></div>
+    </div>
+    <figcaption><h2>Accueil composable <small>Jalon 1</small></h2>
+      <p>Le prototype validé. Chaque rangée a un type (Continuer, Favoris, « Parce que tu as joué à… », Mieux notés, Jamais lancés, Nouveautés, Au hasard, une collection, une console, un filtre perso) et l'ordre se règle dans l'éditeur d'accueil (écran 6). Le fond, la présentation et la vidéo suivent toujours ce qui a le focus.</p></figcaption>
+  </figure>
+
+  <!-- 2. Fiche -->
+  <figure>
+    <div class="screen">
+      <div class="bg a6"></div>
+      <div class="hero" style="bottom:auto; top:9cqw; max-width:52cqw">
+        <div class="logo">Âmes du Démon</div>
+        <div class="meta"><span class="chip">PlayStation 3</span><span class="dot">2009</span><span class="dot">RPG / Action</span><span class="dot">1 joueur</span><span class="dot" style="color:var(--fg)">★ 4,4</span></div>
+        <div class="status">Joué il y a 3 jours · 8 h 05 de jeu · lancé 6 fois</div>
+        <div style="display:flex; gap:1cqw; margin-top:.6cqw; flex-wrap:wrap">
+          <span class="btn f">▶ Continuer</span><span class="btn">Nouvelle partie</span><span class="btn">♥ Dans tes favoris</span><span class="btn">Manuel</span>
+        </div>
+        <div style="display:flex; gap:.8cqw; margin-top:.4cqw"><span class="pill">Émulateur : <b style="color:var(--fg)">RPCS3 (par défaut)</b> ▸</span><span class="pill">Disque 1 / 2 ▸</span></div>
+        <div class="blurb" style="margin-top:.4cqw">Description sur cinq lignes au plus, puis développeur, éditeur, sortie, joueurs, temps de jeu et nombre de lancements dans la colonne de droite.</div>
+      </div>
+      <div style="position:absolute; right:4.5cqw; top:9cqw; width:14cqw; display:flex; flex-direction:column; gap:1.2cqw">
+        <div class="tile a6" style="width:100%; aspect-ratio:2/3"></div>
+        <div class="eyebrow">Développeur</div><div style="margin-top:-.9cqw; font-size:1cqw">Studio Exemple</div>
+        <div class="eyebrow">Temps de jeu</div><div style="margin-top:-.9cqw; font-size:1cqw">8 h 05</div>
+      </div>
+      <div class="row" style="top:43cqw"><h3>Dans le même esprit</h3>
+        <div class="lane"><div class="tile poster a3"></div><div class="tile poster a8"></div><div class="tile poster a2"></div><div class="tile poster a4"></div><div class="tile poster a7"></div><div class="tile poster a1"></div><div class="tile poster a5"></div></div>
+      </div>
+      <div class="hints"><span><b>A</b>Choisir</span><span><b>B</b>Retour</span><span><b>Y</b>Favori</span><span><b>X</b>Son</span></div>
+    </div>
+    <figcaption><h2>Fiche de jeu <small>Jalons 1, 2 et 4</small></h2>
+      <p>Continuer ou Jouer, Nouvelle partie (si le jeu a déjà été lancé), Favori, Manuel (si un PDF existe). Le sélecteur d'émulateur liste les alternatives de la console, comme ES-DE ; le choix est enregistré pour ce jeu. Les jeux multi-disques montrent un sélecteur de disque.</p></figcaption>
+  </figure>
+
+  <!-- 3. Liste filtrée + saut par lettre -->
+  <figure>
+    <div class="screen">
+      <div class="bg a5"></div><div class="veil"></div>
+      <div style="position:absolute; left:4.5cqw; top:6cqw; display:flex; flex-direction:column; gap:1.3cqw; right:4.5cqw">
+        <div class="eyebrow">Console</div>
+        <div class="h" style="font-size:4cqw">Super Nintendo</div>
+        <div class="meta"><span>Nintendo</span><span class="dot">1990</span><span class="dot">330 jeux</span><span class="dot">Tri : de A à Z</span><span class="dot">Filtre : 2 joueurs et plus, ★ 4 et plus · 41 jeux</span></div>
+        <div style="display:flex; gap:.8cqw; flex-wrap:wrap"><span class="pill">Tous <small>330</small></span><span class="pill">Favoris <small>24</small></span><span class="pill on">Filtre perso <small>41</small></span><span class="pill">Jamais lancés <small>288</small></span><span class="pill f">⚄ Surprends-moi</span></div>
+        <div class="lane" style="flex-wrap:wrap; gap:3cqw 1.4cqw; margin-top:1cqw">
+          <div class="tile poster a1"></div><div class="tile poster a2"></div><div class="tile poster a3 f"><div class="tn">Monde Mystère</div></div><div class="tile poster a4"></div><div class="tile poster a5"></div><div class="tile poster a6"></div><div class="tile poster a7"></div><div class="tile poster a8"></div>
+        </div>
+      </div>
+      <div style="position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:13cqw; height:13cqw; border-radius:2cqw; display:grid; place-items:center; background:rgba(28,30,38,.9); font-family:var(--display); font-weight:800; font-size:8cqw; box-shadow:0 3cqw 6cqw rgba(0,0,0,.6)">M</div>
+      <div style="position:absolute; right:1.6cqw; top:14cqw; bottom:8cqw; display:flex; flex-direction:column; justify-content:space-between; font-size:.75cqw; color:var(--fg-faint); font-weight:600; text-align:center">
+        <span>#</span><span>A</span><span>C</span><span>D</span><span>F</span><span>K</span><span style="color:var(--ink); background:var(--fg); border-radius:.4cqw; padding:.1cqw .3cqw">M</span><span>P</span><span>S</span><span>T</span><span>Z</span>
+      </div>
+      <div class="hints"><span><b>LT RT</b>Lettre précédente / suivante</span><span><b>☰</b>Filtrer et trier</span><span><b>⧉</b>Surprends-moi</span></div>
+    </div>
+    <figcaption><h2>Liste, filtres, saut par lettre, Surprends-moi <small>Jalon 3</small></h2>
+      <p>Les gâchettes sautent à la lettre précédente ou suivante (la lettre s'affiche en grand, la réglette à droite situe la position). « Surprends-moi » tire un jeu dans la liste affichée, filtres compris ; Select le fait de n'importe où. Les filtres combinent genre, joueurs, note, console, favoris, jamais lancés et une recherche texte, et s'enregistrent en filtre perso réutilisable comme rangée d'accueil.</p></figcaption>
+  </figure>
+
+  <!-- 4. Menu rapide -->
+  <figure>
+    <div class="screen">
+      <div class="bg a4"></div>
+      <div class="hero"><div class="logo">Course Néon</div><div class="meta"><span class="chip">Dreamcast</span><span class="dot">2000</span><span class="dot">Course</span></div></div>
+      <div class="veil" style="background:rgba(11,12,16,.55)"></div>
+      <div class="panel" style="right:4cqw; top:4cqw; bottom:4cqw; width:30cqw; padding:2cqw 1.2cqw; display:flex; flex-direction:column; gap:1.2cqw">
+        <div style="padding:0 1.3cqw"><div class="eyebrow">Options</div><div class="h" style="font-size:2cqw; margin-top:.6cqw">Course Néon</div></div>
+        <div class="menu">
+          <div class="mi f"><span>⚄ Surprends-moi</span><span>Select</span></div>
+          <div class="mi"><span>Filtrer et trier…</span><span>De A à Z</span></div>
+          <div class="mi"><span>Aller à la lettre…</span><span>LT RT</span></div>
+          <div class="sep"></div>
+          <div class="mi"><span>Ajouter à une collection…</span><span>2 collections</span></div>
+          <div class="mi"><span>Changer d'émulateur…</span><span>Flycast</span></div>
+          <div class="mi"><span>Modifier la fiche…</span><span></span></div>
+          <div class="mi"><span>Récupérer les infos (scraper)</span><span></span></div>
+          <div class="mi"><span>Masquer ce jeu</span><span></span></div>
+          <div class="sep"></div>
+          <div class="mi"><span>Réglages</span><span></span></div>
+          <div class="mi"><span>Quitter GameUnite</span><span></span></div>
+        </div>
+      </div>
+      <div class="hints"><span><b>A</b>Choisir</span><span><b>B</b>Fermer</span></div>
+    </div>
+    <figcaption><h2>Menu rapide (bouton Menu) <small>Jalons 3 et 4</small></h2>
+      <p>Le menu contextuel d'ES-DE, à la manette : il porte sur ce qui a le focus. En mode Kiosque ou Enfant, seules les entrées sans effet sur la bibliothèque restent (Surprends-moi, filtres, lettre, Quitter).</p></figcaption>
+  </figure>
+
+  <!-- 5. Réglages -->
+  <figure>
+    <div class="screen">
+      <div class="bg a8"></div><div class="veil"></div>
+      <div style="position:absolute; left:4.5cqw; top:5cqw" class="h"><span style="font-size:3.4cqw">Réglages</span></div>
+      <div style="position:absolute; left:4.5cqw; top:11cqw; width:22cqw" class="menu">
+        <div class="mi"><span>Interface</span><span></span></div>
+        <div class="mi"><span>Accueil</span><span></span></div>
+        <div class="mi"><span>Thème</span><span></span></div>
+        <div class="mi"><span>Commandes</span><span></span></div>
+        <div class="mi on"><span>Lancement</span><span>›</span></div>
+        <div class="mi"><span>Bibliothèque</span><span></span></div>
+        <div class="mi"><span>Scraper</span><span></span></div>
+        <div class="mi"><span>Écran de veille</span><span></span></div>
+        <div class="mi"><span>Modes et contrôle parental</span><span></span></div>
+        <div class="mi"><span>Événements (scripts)</span><span></span></div>
+        <div class="mi"><span>À propos</span><span></span></div>
+      </div>
+      <div class="panel" style="left:29cqw; right:4.5cqw; top:11cqw; bottom:6cqw; padding:1.6cqw 1.2cqw">
+        <div class="menu">
+          <div class="mi f"><span>Combo pour quitter un jeu</span><span>Select + Start deux fois</span></div>
+          <div class="mi"><span>Délai avant arrêt forcé</span><span><span class="val">6 s</span></span></div>
+          <div class="mi"><span>Émulateurs qui gèrent eux-mêmes la sortie</span><span>RetroArch</span></div>
+          <div class="mi"><span>Mettre l'interface en pause pendant une partie</span><span class="toggle on"></span></div>
+          <div class="mi"><span>Revenir au premier plan à la fin d'une partie</span><span class="toggle on"></span></div>
+          <div class="mi"><span>Compter le temps de jeu</span><span class="toggle on"></span></div>
+          <div class="mi"><span>Rester compatible ES-DE (réécrire les gamelists)</span><span class="toggle on"></span></div>
+          <div class="sep"></div>
+          <div class="mi"><span>Émulateurs par console</span><span>30 consoles ›</span></div>
+          <div class="mi"><span>Dossiers d'émulateurs supplémentaires</span><span>2 dossiers ›</span></div>
+        </div>
+      </div>
+      <div class="hints"><span><b>A</b>Modifier</span><span><b>B</b>Retour</span><span><b>LB RB</b>Rubrique</span></div>
+    </div>
+    <figcaption><h2>Réglages, rubrique Lancement <small>Jalons 2 et 5</small></h2>
+      <p>Tout se règle à la manette ; chaque réglage est aussi une clé du fichier <span class="mono">settings.json</span>, pour le versionner ou le copier d'un poste à l'autre. Les rubriques correspondent à la section « Réglages » de la spec.</p></figcaption>
+  </figure>
+
+  <!-- 6. Éditeur d'accueil -->
+  <figure>
+    <div class="screen">
+      <div class="bg a2"></div><div class="veil"></div>
+      <div style="position:absolute; left:4.5cqw; top:5cqw; display:flex; flex-direction:column; gap:.8cqw"><div class="eyebrow">Réglages › Accueil</div><div class="h" style="font-size:3.4cqw">Rangées de l'accueil</div></div>
+      <div class="panel" style="left:4.5cqw; top:13cqw; bottom:6cqw; width:46cqw; padding:1.4cqw 1.2cqw">
+        <div class="menu">
+          <div class="mi"><span>≡ Continuer</span><span><span class="badge">Continuer</span> · large</span></div>
+          <div class="mi"><span>≡ Tes favoris</span><span><span class="badge">Favoris</span> · jaquettes</span></div>
+          <div class="mi f"><span>⇅ Parce que tu as joué à…</span><span>Déplacer avec ↑ ↓</span></div>
+          <div class="mi"><span>≡ Consoles</span><span><span class="badge">Consoles</span></span></div>
+          <div class="mi"><span>≡ RPG Nintendo bien notés</span><span><span class="badge">Filtre perso</span></span></div>
+          <div class="mi"><span>≡ À plusieurs sur le canapé</span><span><span class="badge">Collection</span> · large</span></div>
+          <div class="mi"><span>≡ Au hasard</span><span><span class="badge">Au hasard</span> · 12 jeux</span></div>
+          <div class="sep"></div>
+          <div class="mi"><span>＋ Ajouter une rangée</span><span></span></div>
+          <div class="mi"><span>Revenir à l'accueil par défaut</span><span></span></div>
+        </div>
+      </div>
+      <div class="panel" style="left:53cqw; right:4.5cqw; top:13cqw; bottom:6cqw; padding:1.8cqw">
+        <div class="eyebrow">Rangée sélectionnée</div>
+        <div class="h" style="font-size:1.8cqw; margin-top:.8cqw">Parce que tu as joué à…</div>
+        <div class="menu" style="margin-top:1.4cqw">
+          <div class="mi"><span>Basée sur</span><span>Les 2 derniers jeux joués</span></div>
+          <div class="mi"><span>Forme des vignettes</span><span>Jaquettes</span></div>
+          <div class="mi"><span>Nombre de jeux</span><span>16</span></div>
+          <div class="mi"><span>Exclure les jeux déjà lancés</span><span class="toggle on"></span></div>
+          <div class="mi"><span>Visible en mode Enfant</span><span class="toggle"></span></div>
+        </div>
+      </div>
+      <div class="hints"><span><b>A</b>Saisir / poser</span><span><b>Y</b>Supprimer</span><span><b>B</b>Retour</span></div>
+    </div>
+    <figcaption><h2>Éditeur d'accueil <small>Jalon 5</small></h2>
+      <p>Les rangées se déplacent, s'ajoutent et se règlent une par une ; l'accueil se met à jour derrière le panneau. Le résultat est écrit dans <span class="mono">home.json</span>, que l'on peut aussi modifier à la main.</p></figcaption>
+  </figure>
+
+  <!-- 7. Écran de veille -->
+  <figure>
+    <div class="screen">
+      <div class="bg a7" style="filter:saturate(1.1)"></div>
+      <div style="position:absolute; inset:0; background:linear-gradient(0deg, rgba(0,0,0,.75), transparent 40%)"></div>
+      <div style="position:absolute; left:4.5cqw; bottom:4.5cqw; display:flex; flex-direction:column; gap:.8cqw">
+        <div class="logo" style="font-size:3cqw">Duel Arcade</div>
+        <div class="meta"><span class="chip">Neo Geo</span><span class="dot">1994</span><span class="dot">Combat</span></div>
+      </div>
+      <div style="position:absolute; right:4.5cqw; bottom:4.5cqw; font-size:1cqw; color:var(--fg-dim)"><b style="display:inline-grid; place-items:center; width:1.8cqw; height:1.8cqw; border-radius:50%; border:1px solid var(--fg-faint); margin-right:.5cqw">A</b>Jouer · n'importe quel bouton pour revenir</div>
+      <div style="position:absolute; top:3cqw; right:4.5cqw; font-family:var(--display); font-weight:600; font-size:1.6cqw; color:var(--fg-dim)">21:58</div>
+    </div>
+    <figcaption><h2>Écran de veille <small>Jalon 3</small></h2>
+      <p>Après N minutes sans action (10 par défaut, jamais pendant une partie) : vidéos de jeux au hasard ou diaporama des illustrations, avec nom, console et heure. Comme dans ES-DE, A lance le jeu affiché. La source se règle : tout le catalogue, les favoris ou une collection.</p></figcaption>
+  </figure>
+
+  <!-- 8. Modes et code -->
+  <figure>
+    <div class="screen">
+      <div class="bg a3"></div><div class="veil"></div>
+      <div class="panel" style="left:50%; top:50%; transform:translate(-50%,-50%); width:46cqw; padding:3cqw; display:flex; flex-direction:column; gap:1.6cqw; align-items:center; text-align:center">
+        <div class="eyebrow">Mode Enfant actif</div>
+        <div class="h" style="font-size:2.6cqw">Saisis le code pour changer de mode</div>
+        <div style="display:flex; gap:1.2cqw; margin-top:.6cqw">
+          <span style="width:4.6cqw; height:4.6cqw; border-radius:1cqw; display:grid; place-items:center; background:var(--fg); color:var(--ink); font-family:var(--display); font-weight:800; font-size:1.8cqw">↑</span>
+          <span style="width:4.6cqw; height:4.6cqw; border-radius:1cqw; display:grid; place-items:center; background:var(--fg); color:var(--ink); font-family:var(--display); font-weight:800; font-size:1.8cqw">A</span>
+          <span style="width:4.6cqw; height:4.6cqw; border-radius:1cqw; display:grid; place-items:center; background:var(--glass-hi)"></span>
+          <span style="width:4.6cqw; height:4.6cqw; border-radius:1cqw; display:grid; place-items:center; background:var(--glass-hi)"></span>
+        </div>
+        <div style="font-size:1cqw; color:var(--fg-dim); line-height:1.5">Le code est une suite de 4 boutons ou directions de la manette. Trois erreurs bloquent la saisie 30 secondes.</div>
+        <div style="display:flex; gap:.8cqw"><span class="pill on">Complet</span><span class="pill">Kiosque</span><span class="pill f">Enfant</span></div>
+      </div>
+    </div>
+    <figcaption><h2>Modes Complet, Kiosque, Enfant <small>Jalon 3</small></h2>
+      <p>Kiosque : on joue et on parcourt, mais ni réglages, ni édition, ni masquage. Enfant : en plus, seuls les jeux marqués « adapté aux enfants » (case dans la fiche, ou règle sur la classification d'âge quand le scraper l'a) et les rangées autorisées s'affichent. Sortir d'un mode demande le code.</p></figcaption>
+  </figure>
+
+  <!-- 9. Éditeur de fiche -->
+  <figure>
+    <div class="screen">
+      <div class="bg a5"></div><div class="veil"></div>
+      <div style="position:absolute; left:4.5cqw; top:5cqw; display:flex; flex-direction:column; gap:.8cqw"><div class="eyebrow">Modifier la fiche</div><div class="h" style="font-size:3.2cqw">Île Paisible</div></div>
+      <div class="panel" style="left:4.5cqw; top:12.5cqw; bottom:6cqw; width:50cqw; padding:1.4cqw 1.2cqw">
+        <div class="menu">
+          <div class="mi"><span>Nom</span><span>Île Paisible</span></div>
+          <div class="mi f"><span>Genre</span><span>Simulation de vie ✎</span></div>
+          <div class="mi"><span>Joueurs</span><span>1 à 4</span></div>
+          <div class="mi"><span>Note</span><span>★★★★☆</span></div>
+          <div class="mi"><span>Date de sortie</span><span>20/03/2020</span></div>
+          <div class="mi"><span>Développeur / éditeur</span><span>Studio Exemple</span></div>
+          <div class="mi"><span>Description</span><span>212 mots ›</span></div>
+          <div class="mi"><span>Adapté aux enfants</span><span class="toggle on"></span></div>
+          <div class="mi"><span>Masqué</span><span class="toggle"></span></div>
+        </div>
+      </div>
+      <div class="panel" style="left:57cqw; right:4.5cqw; top:12.5cqw; bottom:6cqw; padding:1.8cqw; display:flex; flex-direction:column; gap:1.2cqw">
+        <div class="eyebrow">Images</div>
+        <div style="display:flex; gap:1.2cqw"><div class="tile poster a5"></div><div class="tile wide a5" style="width:16cqw"></div></div>
+        <div class="menu"><div class="mi"><span>Changer la jaquette…</span><span>3 choix</span></div><div class="mi"><span>Récupérer depuis le scraper</span><span></span></div></div>
+        <div style="font-size:.9cqw; color:var(--fg-faint); line-height:1.5">Un champ modifié à la main est verrouillé : le scraper ne l'écrase plus.</div>
+      </div>
+      <div class="hints"><span><b>A</b>Modifier</span><span><b>X</b>Rétablir</span><span><b>B</b>Enregistrer et fermer</span></div>
+    </div>
+    <figcaption><h2>Éditeur de fiche <small>Jalon 4</small></h2>
+      <p>Texte saisi au clavier physique ou au clavier à l'écran de la Recherche ; listes (genre, joueurs) choisies dans les valeurs existantes. Les modifications vont dans la base de GameUnite et, si la compatibilité ES-DE est active, dans le <span class="mono">gamelist.xml</span>.</p></figcaption>
+  </figure>
+
+  <!-- 10. Scraper -->
+  <figure>
+    <div class="screen">
+      <div class="bg a6"></div><div class="veil"></div>
+      <div style="position:absolute; left:4.5cqw; top:5cqw; display:flex; flex-direction:column; gap:.8cqw"><div class="eyebrow">Scraper</div><div class="h" style="font-size:3.2cqw">Récupération en cours</div></div>
+      <div class="panel" style="left:4.5cqw; top:12.5cqw; width:36cqw; padding:2cqw; display:flex; flex-direction:column; gap:1.6cqw">
+        <div><div class="meta" style="justify-content:space-between"><span style="color:var(--fg)">Super Nintendo</span><span>128 / 330</span></div><div class="slider" style="width:100%; margin-top:.8cqw"><i style="width:39%"></i></div></div>
+        <div><div class="meta" style="justify-content:space-between"><span style="color:var(--fg)">Quota ScreenScraper du jour</span><span>4 312 / 10 000</span></div><div class="slider" style="width:100%; margin-top:.8cqw"><i style="width:43%; background:var(--warn)"></i></div></div>
+        <div class="menu">
+          <div class="mi"><span>Sources</span><span>ScreenScraper › LaunchBox › libretro</span></div>
+          <div class="mi"><span>Langue et région</span><span>Français, Europe, puis USA</span></div>
+          <div class="mi"><span>Ne remplir que les champs vides</span><span class="toggle on"></span></div>
+        </div>
+        <div style="display:flex; gap:1cqw"><span class="btn f">Mettre en pause</span><span class="btn">Arrière-plan</span></div>
+      </div>
+      <div class="panel" style="left:43cqw; right:4.5cqw; top:12.5cqw; bottom:6cqw; padding:1.6cqw 1.2cqw">
+        <div class="eyebrow" style="padding:0 1.3cqw">Derniers jeux</div>
+        <div class="menu" style="margin-top:1cqw">
+          <div class="mi"><span>Monde Mystère</span><span style="color:var(--ok)">✓ fiche, jaquette, vidéo</span></div>
+          <div class="mi"><span>Course Néon</span><span style="color:var(--ok)">✓ fiche, jaquette</span></div>
+          <div class="mi"><span>Pilote Stellaire (Traduction FR)</span><span style="color:var(--warn)">≈ trouvé par le nom</span></div>
+          <div class="mi"><span>Démo Homebrew</span><span style="color:var(--bad)">✕ introuvable · réessai dans 30 j</span></div>
+          <div class="mi"><span>Arène Mécanique</span><span style="color:var(--ok)">✓ fiche, jaquette, logo</span></div>
+          <div class="mi"><span>Duel Arcade</span><span style="color:var(--fg-faint)">— déjà complet</span></div>
+        </div>
+      </div>
+      <div class="hints"><span><b>A</b>Choisir</span><span><b>B</b>Retour (continue en fond)</span></div>
+    </div>
+    <figcaption><h2>Scraper <small>Jalon 4</small></h2>
+      <p>Par jeu (menu rapide), par console ou pour tout le catalogue. Le quota est suivi ; à court de quota, le travail s'arrête et reprend le lendemain là où il s'était arrêté, sans marquer de faux « introuvable ». Chaque résultat dit ce qui a été trouvé et comment (somme de contrôle, nom, identifiant interne).</p></figcaption>
+  </figure>
+
+  <!-- 11. Erreur de lancement -->
+  <figure>
+    <div class="screen">
+      <div class="bg a4"></div><div class="veil"></div>
+      <div class="panel" style="left:50%; top:50%; transform:translate(-50%,-50%); width:58cqw; padding:2.6cqw; display:flex; flex-direction:column; gap:1.4cqw">
+        <div class="eyebrow" style="color:var(--bad)">Le jeu s'est fermé au bout de 1 s</div>
+        <div class="h" style="font-size:2.4cqw">Diamant Lumineux n'a pas démarré</div>
+        <div style="font-size:1.05cqw; color:var(--fg-dim); line-height:1.55">L'émulateur Eden a quitté avec le code <span class="mono" style="color:var(--fg)">0xC0000005</span>. Dernières lignes de son journal :</div>
+        <div class="mono" style="font-size:.85cqw; line-height:1.6; padding:1.2cqw 1.4cqw; border-radius:.8cqw; background:rgba(0,0,0,.45); color:var(--fg-dim)">[Render.Vulkan] Device loss detected<br>[Core] Emulation stopped: GPU driver error<br>[Frontend] Shutting down</div>
+        <div style="display:flex; gap:1cqw; flex-wrap:wrap"><span class="btn f">Essayer avec Ryujinx</span><span class="btn">Relancer</span><span class="btn">Ouvrir le journal</span><span class="btn">Fermer</span></div>
+      </div>
+    </div>
+    <figcaption><h2>Erreur de lancement <small>Jalon 2</small></h2>
+      <p>Un émulateur introuvable est signalé avant le lancement, avec les chemins essayés. Une fermeture en moins de 3 secondes affiche le code de sortie, la fin du journal de l'émulateur quand on sait où il est, et propose l'émulateur alternatif de la console.</p></figcaption>
+  </figure>
+
+  <!-- 12. Retour de partie -->
+  <figure>
+    <div class="screen">
+      <div class="bg a2"></div>
+      <div class="tabs"><span class="on">Accueil</span><span>Consoles</span><span>Collections</span><span>♥ Favoris</span><span>Recherche</span></div>
+      <div class="hero"><div class="logo">Monstres<br>de Poche</div><div class="meta"><span class="chip">Nintendo DS</span><span class="dot">2009</span><span class="dot">RPG</span></div><div class="status">Joué à l'instant · 41 h 10 de jeu</div></div>
+      <div class="panel" style="left:50%; top:2.4cqw; transform:translateX(-50%); padding:1cqw 1.8cqw; display:flex; align-items:center; gap:1.2cqw; border-radius:1.2cqw">
+        <div class="tile poster a2" style="width:2.6cqw"></div>
+        <div style="font-size:1cqw; line-height:1.45"><b>Session terminée · 1 h 12</b><br><span style="color:var(--fg-faint)">Total 41 h 10 · sauvegarde synchronisée</span></div>
+      </div>
+      <div class="row" style="top:31cqw"><h3>Continuer</h3>
+        <div class="lane"><div class="tile wide a2 f"><div class="tn">Monstres de Poche</div><div class="cap">Joué à l'instant · 41 h 10 de jeu</div></div><div class="tile wide a1"></div><div class="tile wide a3"></div><div class="tile wide a5"></div></div>
+      </div>
+    </div>
+    <figcaption><h2>Retour de partie <small>Jalon 2</small></h2>
+      <p>À la fin d'une partie (combo de sortie ou fermeture de l'émulateur), GameUnite revient au premier plan, sur le jeu qui vient d'être joué et désormais en tête de « Continuer ». La ligne « sauvegarde synchronisée » vient d'un script d'événement (ici, Syncthing) : GameUnite affiche le message qu'un script de fin de jeu lui renvoie, sans rien savoir de Syncthing.</p></figcaption>
+  </figure>
+</div>
