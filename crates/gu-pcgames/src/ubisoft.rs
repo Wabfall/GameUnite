@@ -1,0 +1,1 @@
+//! Ubisoft Connect installs.
