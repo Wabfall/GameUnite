@@ -12,18 +12,28 @@ pub struct RomFile {
 }
 
 /// `skip_folders`: lower-case relative paths of folders marked hidden in the gamelist.
+/// `folder_games`: lower-case relative paths of non-hidden gamelist `<folder>` entries that have a
+/// `<folderlink>`; they are games, emitted as directories and not descended into.
 pub fn scan_system(
     dir: &Path,
     extensions: &[String],
     skip_folders: &HashSet<String>,
+    folder_games: &HashSet<String>,
 ) -> Vec<RomFile> {
     let mut out = Vec::new();
-    walk(dir, "", extensions, skip_folders, &mut out);
+    walk(dir, "", extensions, skip_folders, folder_games, &mut out);
     out.sort_by(|a, b| a.rel_path.cmp(&b.rel_path));
     out
 }
 
-fn walk(dir: &Path, prefix: &str, exts: &[String], skip: &HashSet<String>, out: &mut Vec<RomFile>) {
+fn walk(
+    dir: &Path,
+    prefix: &str,
+    exts: &[String],
+    skip: &HashSet<String>,
+    folder_games: &HashSet<String>,
+    out: &mut Vec<RomFile>,
+) {
     let Ok(rd) = std::fs::read_dir(dir) else {
         return;
     };
@@ -46,7 +56,14 @@ fn walk(dir: &Path, prefix: &str, exts: &[String], skip: &HashSet<String>, out: 
                     is_dir: true,
                 });
             } else if !skip.contains(&rel.to_lowercase()) {
-                walk(&path, &rel, exts, skip, out);
+                if folder_games.contains(&rel.to_lowercase()) {
+                    out.push(RomFile {
+                        rel_path: rel,
+                        is_dir: true,
+                    });
+                } else {
+                    walk(&path, &rel, exts, skip, folder_games, out);
+                }
             }
         } else if matches {
             out.push(RomFile {
@@ -85,7 +102,7 @@ mod tests {
 
         let exts = vec![".zip".to_string(), ".ps3".to_string()];
         let skip: HashSet<String> = ["_hidden".to_string()].into();
-        let roms = scan_system(d, &exts, &skip);
+        let roms = scan_system(d, &exts, &skip, &HashSet::new());
         let paths: Vec<_> = roms
             .iter()
             .map(|r| (r.rel_path.as_str(), r.is_dir))
@@ -94,5 +111,25 @@ mod tests {
             paths,
             vec![("B.ZIP", false), ("Game.ps3", true), ("sub/A.zip", false)]
         );
+    }
+
+    #[test]
+    fn folder_games_are_emitted_and_not_descended() {
+        let tmp = tempfile::tempdir().unwrap();
+        let d = tmp.path();
+        fs::create_dir_all(d.join("Mario Party 10/code")).unwrap();
+        fs::write(d.join("Mario Party 10/code/x.rpx"), "").unwrap();
+        let exts = vec![".rpx".to_string()];
+        let folders: HashSet<String> = ["mario party 10".to_string()].into();
+        let roms = scan_system(d, &exts, &HashSet::new(), &folders);
+        assert_eq!(
+            roms,
+            vec![RomFile {
+                rel_path: "Mario Party 10".into(),
+                is_dir: true
+            }]
+        );
+        let skip = folders.clone();
+        assert!(scan_system(d, &exts, &skip, &folders).is_empty());
     }
 }

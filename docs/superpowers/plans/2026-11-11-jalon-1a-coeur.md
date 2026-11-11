@@ -5449,7 +5449,10 @@ pub fn load_sources(settings: &Settings, home: &Path) -> Sources {
     }
 }
 
-fn default_name(rel_path: &str) -> String {
+fn default_name(rel_path: &str, is_dir: bool) -> String {
+    if is_dir && !rel_path.contains('.') {
+        return rel_path.rsplit('/').next().unwrap_or(rel_path).to_string();
+    }
     Path::new(rel_path)
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())
@@ -5457,7 +5460,7 @@ fn default_name(rel_path: &str) -> String {
 }
 
 fn esde_game(rom: &RomFile, entry: Option<&GamelistEntry>, media: &MediaIndex) -> ImportGame {
-    let mut g = ImportGame::new(&rom.rel_path, default_name(&rom.rel_path), "esde");
+    let mut g = ImportGame::new(&rom.rel_path, default_name(&rom.rel_path, rom.is_dir), "esde");
     g.is_dir = rom.is_dir;
     g.media = media.lookup(&rom.rel_path, rom.is_dir);
     if let Some(e) = entry {
@@ -5531,14 +5534,22 @@ pub fn build_batch(src: &Sources, pc_games: &[PcGame]) -> (ImportBatch, Vec<Stri
             .filter(|e| e.is_folder && e.hidden)
             .map(|e| e.path.to_lowercase())
             .collect();
+        // Folder games without a system extension (Wii U `code/*.rpx`, Xbox 360 GOD):
+        // ES-DE keeps them as <folder> entries with a <folderlink>.
+        let folder_games: HashSet<String> = gamelist
+            .entries
+            .iter()
+            .filter(|e| e.is_folder && !e.hidden && e.folderlink.is_some())
+            .map(|e| e.path.to_lowercase())
+            .collect();
         let by_path: HashMap<&str, &GamelistEntry> = gamelist
             .entries
             .iter()
-            .filter(|e| !e.is_folder)
+            .filter(|e| !e.is_folder || e.folderlink.is_some())
             .map(|e| (e.path.as_str(), e))
             .collect();
         let media = MediaIndex::build(&src.media_root, &def.name);
-        let games: Vec<ImportGame> = scan_system(&dir, &def.extensions, &skip)
+        let games: Vec<ImportGame> = scan_system(&dir, &def.extensions, &skip, &folder_games)
             .iter()
             .map(|rom| esde_game(rom, by_path.get(rom.rel_path.as_str()).copied(), &media))
             .collect();

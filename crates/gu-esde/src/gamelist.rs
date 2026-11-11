@@ -193,4 +193,16 @@ mod tests {
         assert_eq!(parse_players("?"), None);
         assert_eq!(parse_players("0"), None);
     }
+
+    #[test]
+    fn folder_with_folderlink() {
+        let gl = parse_gamelist(
+            "<gameList><folder><path>./Mario Party 10</path><name>MP10</name><folderlink>code/x.rpx</folderlink></folder></gameList>",
+        )
+        .unwrap();
+        let f = &gl.entries[0];
+        assert!(f.is_folder);
+        assert_eq!(f.folderlink.as_deref(), Some("code/x.rpx"));
+        assert!(!f.hidden);
+    }
 }
