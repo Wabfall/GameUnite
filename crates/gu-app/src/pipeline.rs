@@ -1,0 +1,368 @@
+//! From ES-DE and PC stores to an import batch.
+
+use crate::settings::Settings;
+use gu_core::{AppPaths, GameMeta, SystemInfo};
+use gu_esde::collections::read_collections;
+use gu_esde::detect::{default_candidates, detect, EsdeLocation};
+use gu_esde::find_rules::{parse_find_rules, FindRules};
+use gu_esde::gamelist::{parse_gamelist, GamelistEntry};
+use gu_esde::known::system_info;
+use gu_esde::media::MediaIndex;
+use gu_esde::scan::{scan_system, RomFile};
+use gu_esde::settings::{parse_settings, EsdeSettings};
+use gu_esde::systems::{merge_systems, parse_systems, SystemDef};
+use gu_esde::{read_to_string, EsdeError};
+use gu_library::{
+    ImportBatch, ImportCollection, ImportGame, ImportReport, ImportSystem, Library, SeedUser,
+};
+use gu_pcgames::{PcGame, PcSources};
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+
+/// Everything read from ES-DE before scanning ROM folders.
+pub struct Sources {
+    pub location: Option<EsdeLocation>,
+    pub esde_settings: EsdeSettings,
+    pub rom_root: PathBuf,
+    pub media_root: PathBuf,
+    pub systems: Vec<SystemDef>,
+    pub rules: FindRules,
+    pub warnings: Vec<String>,
+}
+
+impl Sources {
+    pub fn espath(&self) -> Option<&Path> {
+        self.location
+            .as_ref()
+            .and_then(|l| l.install_dir.as_deref())
+    }
+}
+
+fn read_xml<T>(
+    path: &Path,
+    parse: fn(&str) -> Result<T, EsdeError>,
+    warnings: &mut Vec<String>,
+) -> Option<T> {
+    if !path.is_file() {
+        return None;
+    }
+    match read_to_string(path).and_then(|s| parse(&s)) {
+        Ok(v) => Some(v),
+        Err(e) => {
+            warnings.push(format!("{}: {e}", path.display()));
+            None
+        }
+    }
+}
+
+/// `%ESPATH%`, `%HOME%` and a leading `~`, as in ES-DE settings.
+pub fn expand_path(raw: &str, espath: Option<&Path>, home: &Path) -> PathBuf {
+    let mut s = raw.to_string();
+    if let Some(e) = espath {
+        s = s.replace("%ESPATH%", &e.to_string_lossy());
+    }
+    s = s.replace("%HOME%", &home.to_string_lossy());
+    if let Some(rest) = s.strip_prefix('~') {
+        return home.join(rest.trim_start_matches(['/', '\\']));
+    }
+    PathBuf::from(s)
+}
+
+pub fn system_dir(def: &SystemDef, rom_root: &Path) -> PathBuf {
+    PathBuf::from(def.path.replace("%ROMPATH%", &rom_root.to_string_lossy()))
+}
+
+pub fn load_sources(settings: &Settings, home: &Path) -> Sources {
+    let (mut data_c, mut inst_c) = default_candidates(home);
+    if let Some(d) = &settings.esde_data_dir {
+        data_c.insert(0, d.clone());
+    }
+    if let Some(d) = &settings.esde_install_dir {
+        inst_c.insert(0, d.clone());
+    }
+    let location = detect(&data_c, &inst_c);
+    let mut warnings = Vec::new();
+    let espath = location.as_ref().and_then(|l| l.install_dir.clone());
+    let data_dir = location.as_ref().map(|l| l.data_dir.clone());
+
+    let esde_settings = data_dir
+        .as_ref()
+        .and_then(|d| {
+            read_xml(
+                &d.join("settings/es_settings.xml"),
+                parse_settings,
+                &mut warnings,
+            )
+        })
+        .unwrap_or_default();
+    let rom_root = settings
+        .rom_dir
+        .clone()
+        .or_else(|| {
+            esde_settings
+                .rom_directory
+                .as_deref()
+                .map(|r| expand_path(r, espath.as_deref(), home))
+        })
+        .unwrap_or_else(|| home.join("ROMs"));
+    let media_root = esde_settings
+        .media_directory
+        .as_deref()
+        .map(|m| expand_path(m, espath.as_deref(), home))
+        .or_else(|| data_dir.as_ref().map(|d| d.join("downloaded_media")))
+        .unwrap_or_else(|| home.join("ES-DE/downloaded_media"));
+
+    let bundled = location.as_ref().and_then(EsdeLocation::systems_dir);
+    if location.is_some() && bundled.is_none() {
+        warnings.push("ES-DE install folder not found: only custom systems are used".into());
+    }
+    let base_systems = bundled
+        .as_ref()
+        .and_then(|d| read_xml(&d.join("es_systems.xml"), parse_systems, &mut warnings))
+        .unwrap_or_default();
+    let custom_systems = data_dir
+        .as_ref()
+        .and_then(|d| {
+            read_xml(
+                &d.join("custom_systems/es_systems.xml"),
+                parse_systems,
+                &mut warnings,
+            )
+        })
+        .unwrap_or_default();
+    let base_rules = bundled
+        .as_ref()
+        .and_then(|d| {
+            read_xml(
+                &d.join("es_find_rules.xml"),
+                parse_find_rules,
+                &mut warnings,
+            )
+        })
+        .unwrap_or_default();
+    let custom_rules = data_dir
+        .as_ref()
+        .and_then(|d| {
+            read_xml(
+                &d.join("custom_systems/es_find_rules.xml"),
+                parse_find_rules,
+                &mut warnings,
+            )
+        })
+        .unwrap_or_default();
+
+    Sources {
+        location,
+        esde_settings,
+        rom_root,
+        media_root,
+        systems: merge_systems(base_systems, custom_systems),
+        rules: base_rules.merge(custom_rules),
+        warnings,
+    }
+}
+
+/// File name without its extension; a folder game keeps its full name unless its
+/// extension is one of the system's (`Demon's Souls.ps3` → `Demon's Souls`,
+/// `Super Mario Bros. U` stays whole).
+fn default_name(rel_path: &str, is_dir: bool, extensions: &[String]) -> String {
+    let file = rel_path.rsplit('/').next().unwrap_or(rel_path);
+    if is_dir {
+        let ext = file.rfind('.').map(|i| file[i..].to_lowercase());
+        if !ext.is_some_and(|e| extensions.contains(&e)) {
+            return file.to_string();
+        }
+    }
+    Path::new(rel_path)
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| rel_path.to_string())
+}
+
+fn esde_game(
+    rom: &RomFile,
+    entry: Option<&GamelistEntry>,
+    media: &MediaIndex,
+    extensions: &[String],
+) -> ImportGame {
+    let mut g = ImportGame::new(
+        &rom.rel_path,
+        default_name(&rom.rel_path, rom.is_dir, extensions),
+        "esde",
+    );
+    g.is_dir = rom.is_dir;
+    g.media = media.lookup(&rom.rel_path, rom.is_dir);
+    if let Some(e) = entry {
+        g.meta = GameMeta {
+            name: e.name.clone().unwrap_or(g.meta.name),
+            description: e.description.clone(),
+            release_date: e.release_date.clone(),
+            developer: e.developer.clone(),
+            publisher: e.publisher.clone(),
+            genre: e.genre.clone(),
+            players_min: e.players.map(|p| p.0),
+            players_max: e.players.map(|p| p.1),
+            rating: e.rating,
+            kid_friendly: e.kidgame,
+            hidden: e.hidden,
+        };
+        g.alt_emulator = e.altemulator.clone();
+        g.folderlink = e.folderlink.clone();
+        g.seed_user = Some(SeedUser {
+            favorite: e.favorite,
+            play_count: e.playcount,
+            playtime_s: e.playtime_s,
+            last_played: e.lastplayed,
+        });
+    }
+    g
+}
+
+fn pc_system(games: &[PcGame], order: usize) -> ImportSystem {
+    ImportSystem {
+        info: SystemInfo {
+            id: "pc".into(),
+            name: "PC".into(),
+            full_name: "PC (Windows)".into(),
+            manufacturer: Some("PC".into()),
+            year: None,
+            rom_dir: PathBuf::new(),
+            extensions: Vec::new(),
+            platform_ids: vec!["pc".into()],
+            sort_order: order as i64,
+            hidden: false,
+        },
+        alt_emulator: None,
+        games: games
+            .iter()
+            .map(|p| {
+                let mut g = ImportGame::new(p.key(), p.name.clone(), p.store.prefix());
+                g.launch_uri = Some(p.launch_uri.clone());
+                g
+            })
+            .collect(),
+    }
+}
+
+pub fn build_batch(src: &Sources, pc_games: &[PcGame]) -> (ImportBatch, Vec<String>) {
+    let mut warnings = Vec::new();
+    let mut systems = Vec::new();
+    for (order, def) in src.systems.iter().enumerate() {
+        let dir = system_dir(def, &src.rom_root);
+        if !dir.is_dir() {
+            continue;
+        }
+        let gamelist = src
+            .location
+            .as_ref()
+            .and_then(|l| {
+                read_xml(
+                    &l.data_dir
+                        .join("gamelists")
+                        .join(&def.name)
+                        .join("gamelist.xml"),
+                    parse_gamelist,
+                    &mut warnings,
+                )
+            })
+            .unwrap_or_default();
+        let skip: HashSet<String> = gamelist
+            .entries
+            .iter()
+            .filter(|e| e.is_folder && e.hidden)
+            .map(|e| e.path.to_lowercase())
+            .collect();
+        // Folder games without a system extension (Wii U `code/*.rpx`, Xbox 360 GOD):
+        // ES-DE keeps them as <folder> entries with a <folderlink>.
+        let folder_games: HashSet<String> = gamelist
+            .entries
+            .iter()
+            .filter(|e| e.is_folder && !e.hidden && e.folderlink.is_some())
+            .map(|e| e.path.to_lowercase())
+            .collect();
+        let by_path: HashMap<&str, &GamelistEntry> = gamelist
+            .entries
+            .iter()
+            .filter(|e| !e.is_folder || e.folderlink.is_some())
+            .map(|e| (e.path.as_str(), e))
+            .collect();
+        let media = MediaIndex::build(&src.media_root, &def.name);
+        let games: Vec<ImportGame> = scan_system(&dir, &def.extensions, &skip, &folder_games)
+            .iter()
+            .map(|rom| {
+                esde_game(
+                    rom,
+                    by_path.get(rom.rel_path.as_str()).copied(),
+                    &media,
+                    &def.extensions,
+                )
+            })
+            .collect();
+        if games.is_empty() {
+            continue;
+        }
+        systems.push(ImportSystem {
+            info: system_info(def, dir, order as i64),
+            alt_emulator: gamelist.alternative_emulator.clone(),
+            games,
+        });
+    }
+    if !pc_games.is_empty() {
+        systems.push(pc_system(pc_games, src.systems.len()));
+    }
+
+    let mut collections = Vec::new();
+    if let Some(l) = &src.location {
+        let (mut cols, w) = read_collections(&l.data_dir.join("collections"));
+        warnings.extend(w);
+        let order = &src.esde_settings.custom_collections;
+        cols.sort_by_key(|c| {
+            (
+                order
+                    .iter()
+                    .position(|n| *n == c.name)
+                    .unwrap_or(usize::MAX),
+                c.name.clone(),
+            )
+        });
+        collections = cols
+            .into_iter()
+            .map(|c| ImportCollection {
+                name: c.name,
+                games: c.games,
+            })
+            .collect();
+    }
+    (
+        ImportBatch {
+            systems,
+            collections,
+        },
+        warnings,
+    )
+}
+
+/// Full import: ES-DE + PC stores into the database at `paths`.
+pub fn run_import(
+    paths: &AppPaths,
+    settings: &Settings,
+    home: &Path,
+) -> anyhow::Result<(ImportReport, Vec<String>)> {
+    let src = load_sources(settings, home);
+    let pc_settings = &settings.pc_games;
+    let pc: Vec<PcGame> = gu_pcgames::detect_all(PcSources {
+        steam: pc_settings.steam,
+        epic: pc_settings.epic,
+        ubisoft: pc_settings.ubisoft,
+    })
+    .into_iter()
+    .filter(|g| !pc_settings.exclude.contains(&g.key()))
+    .collect();
+    let (batch, more) = build_batch(&src, &pc);
+    let mut warnings = src.warnings.clone();
+    warnings.extend(more);
+    paths.ensure_dirs()?;
+    let mut lib = Library::open(&paths.db_path())?;
+    let report = lib.apply_import(&batch, chrono::Utc::now().timestamp())?;
+    Ok((report, warnings))
+}
