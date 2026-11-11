@@ -387,14 +387,54 @@ fn sync_collections(tx: &Transaction, cols: &[ImportCollection]) -> Result<()> {
     Ok(())
 }
 
+/// Last path component without its extension; empty for store games (`steam:123`).
+fn file_stem(path: &str) -> String {
+    if path.contains(':') {
+        return String::new();
+    }
+    let last = path.rsplit('/').next().unwrap_or(path);
+    match last.rfind('.') {
+        Some(i) if i > 0 => last[..i].to_string(),
+        _ => last.to_string(),
+    }
+}
+
 fn rebuild_fts(tx: &Transaction) -> Result<()> {
-    tx.execute_batch(
-        "DELETE FROM games_fts;
-         INSERT INTO games_fts (rowid, name, developer, publisher, genre, system)
-         SELECT g.id, g.name, COALESCE(g.developer, ''), COALESCE(g.publisher, ''), COALESCE(g.genre, ''),
-                s.name || ' ' || s.full_name
-         FROM games g JOIN systems s ON s.id = g.system_id;",
+    tx.execute_batch("DELETE FROM games_fts;")?;
+    let rows: Vec<(i64, String, String, String, String, String, String)> = {
+        let mut stmt = tx.prepare(
+            "SELECT g.id, g.name, g.path, COALESCE(g.developer, ''), COALESCE(g.publisher, ''), \
+             COALESCE(g.genre, ''), s.name || ' ' || s.full_name \
+             FROM games g JOIN systems s ON s.id = g.system_id",
+        )?;
+        let it = stmt.query_map([], |r| {
+            Ok((
+                r.get(0)?,
+                r.get(1)?,
+                r.get(2)?,
+                r.get(3)?,
+                r.get(4)?,
+                r.get(5)?,
+                r.get(6)?,
+            ))
+        })?;
+        it.collect::<rusqlite::Result<_>>()?
+    };
+    let mut ins = tx.prepare_cached(
+        "INSERT INTO games_fts (rowid, name, file, developer, publisher, genre, system) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
     )?;
+    for (id, name, path, dev, publ, genre, system) in rows {
+        ins.execute(rusqlite::params![
+            id,
+            name,
+            file_stem(&path),
+            dev,
+            publ,
+            genre,
+            system
+        ])?;
+    }
     Ok(())
 }
 

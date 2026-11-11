@@ -40,7 +40,7 @@ impl Library {
             "{SUMMARY_SELECT} JOIN games_fts ON games_fts.rowid = g.id \
              WHERE games_fts MATCH ?1 AND g.hidden = 0 \
              AND g.system_id IN (SELECT id FROM systems WHERE hidden = 0) \
-             ORDER BY bm25(games_fts, 10.0, 2.0, 2.0, 1.0, 1.0) LIMIT ?2"
+             ORDER BY bm25(games_fts, 10.0, 4.0, 2.0, 2.0, 1.0, 1.0) LIMIT ?2"
         );
         let mut stmt = self.conn.prepare(&sql)?;
         let rows = stmt.query_map(rusqlite::params![query, limit], summary_from_row)?;
@@ -189,6 +189,42 @@ mod tests {
             "system name is searchable, words are ANDed"
         );
         assert!(names("  \"* ").is_empty());
+    }
+
+    #[test]
+    fn search_matches_file_names() {
+        let mut lib = Library::open_in_memory().unwrap();
+        lib.apply_import(
+            &ImportBatch {
+                systems: vec![ImportSystem {
+                    info: SystemInfo {
+                        id: "gba".into(),
+                        name: "Game Boy Advance".into(),
+                        full_name: "Nintendo Game Boy Advance".into(),
+                        manufacturer: None,
+                        year: None,
+                        rom_dir: PathBuf::new(),
+                        extensions: vec![],
+                        platform_ids: vec![],
+                        sort_order: 0,
+                        hidden: false,
+                    },
+                    alt_emulator: None,
+                    games: vec![ImportGame::new(
+                        "sub/Pokemon - Version Emeraude (France).gba",
+                        "Pokémon : Emerald Version",
+                        "esde",
+                    )],
+                }],
+                collections: vec![],
+            },
+            1,
+        )
+        .unwrap();
+        let found = lib.search("emeraude", 5).unwrap();
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].name, "Pokémon : Emerald Version");
+        assert!(lib.search("emerald", 5).unwrap().len() == 1);
     }
 
     #[test]

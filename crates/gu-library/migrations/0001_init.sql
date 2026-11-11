@@ -108,6 +108,6 @@ CREATE TABLE scrape_state (
 );
 
 CREATE VIRTUAL TABLE games_fts USING fts5(
-    name, developer, publisher, genre, system,
+    name, file, developer, publisher, genre, system,
     tokenize = 'unicode61 remove_diacritics 2'
 );
