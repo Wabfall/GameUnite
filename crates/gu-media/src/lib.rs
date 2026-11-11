@@ -1,9 +1,13 @@
-//! Reduced images (WebP) cached on disk.
+//! Reduced images (JPEG, or lossless WebP when they have transparency) cached on disk.
 
+use image::codecs::jpeg::JpegEncoder;
 use image::imageops::FilterType;
 use image::{DynamicImage, ImageFormat};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::UNIX_EPOCH;
+
+static TMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ThumbSize {
@@ -57,8 +61,9 @@ impl ThumbCache {
         Self { dir }
     }
 
-    /// Cache file for a source: changes when the source's size or date changes.
-    pub fn cache_path(&self, src: &Path, size: ThumbSize) -> Result<PathBuf, MediaError> {
+    /// Cache file name without extension: changes when the source's size or date changes.
+    /// The extension (`jpg` or `webp`) depends on whether the image has transparency.
+    fn cache_stem(&self, src: &Path, size: ThumbSize) -> Result<PathBuf, MediaError> {
         let meta = std::fs::metadata(src).map_err(io(src))?;
         let mtime = meta
             .modified()
@@ -72,16 +77,16 @@ impl ThumbCache {
         h.update(&size.width().to_le_bytes());
         let hex = h.finalize().to_hex();
         let hex = hex.as_str();
-        Ok(self
-            .dir
-            .join(&hex[..2])
-            .join(format!("{}.webp", &hex[..32])))
+        Ok(self.dir.join(&hex[..2]).join(&hex[..32]))
     }
 
     pub fn thumbnail(&self, src: &Path, size: ThumbSize) -> Result<PathBuf, MediaError> {
-        let out = self.cache_path(src, size)?;
-        if out.is_file() {
-            return Ok(out);
+        let stem = self.cache_stem(src, size)?;
+        for ext in ["jpg", "webp"] {
+            let cached = stem.with_extension(ext);
+            if cached.is_file() {
+                return Ok(cached);
+            }
         }
         let img = image::open(src).map_err(|source| MediaError::Image {
             path: src.to_path_buf(),
@@ -93,16 +98,47 @@ impl ThumbCache {
         } else {
             img
         };
+        let opaque = !img.color().has_alpha();
+        let out = stem.with_extension(if opaque { "jpg" } else { "webp" });
         let parent = out.parent().expect("cache path has a parent");
         std::fs::create_dir_all(parent).map_err(io(parent))?;
-        let tmp = out.with_extension("tmp");
-        DynamicImage::ImageRgba8(img.to_rgba8())
-            .save_with_format(&tmp, ImageFormat::WebP)
-            .map_err(|source| MediaError::Image {
-                path: src.to_path_buf(),
-                source,
-            })?;
-        std::fs::rename(&tmp, &out).map_err(io(&out))?;
+        let tmp = out.with_extension(format!(
+            "{}.{}.tmp",
+            std::process::id(),
+            TMP_COUNTER.fetch_add(1, Ordering::Relaxed)
+        ));
+        let encoded = if opaque {
+            std::fs::File::create(&tmp).map_err(io(&tmp)).and_then(|f| {
+                let rgb = img.to_rgb8();
+                JpegEncoder::new_with_quality(std::io::BufWriter::new(f), 85)
+                    .encode_image(&rgb)
+                    .map_err(|source| MediaError::Image {
+                        path: src.to_path_buf(),
+                        source,
+                    })
+            })
+        } else {
+            DynamicImage::ImageRgba8(img.to_rgba8())
+                .save_with_format(&tmp, ImageFormat::WebP)
+                .map_err(|source| MediaError::Image {
+                    path: src.to_path_buf(),
+                    source,
+                })
+        };
+        if let Err(e) = encoded {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(e);
+        }
+        if let Err(e) = std::fs::rename(&tmp, &out) {
+            let _ = std::fs::remove_file(&tmp);
+            // A concurrent worker may have produced the same file.
+            if !out.is_file() {
+                return Err(MediaError::Io {
+                    path: out,
+                    source: e,
+                });
+            }
+        }
         Ok(out)
     }
 }
@@ -110,7 +146,7 @@ impl ThumbCache {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use image::{ImageBuffer, Rgb};
+    use image::{ImageBuffer, Rgb, Rgba};
 
     fn png(dir: &Path, name: &str, w: u32, h: u32) -> PathBuf {
         let p = dir.join(name);
@@ -161,5 +197,43 @@ mod tests {
             cache.thumbnail(&tmp.path().join("none.png"), ThumbSize::Poster),
             Err(MediaError::Io { .. })
         ));
+    }
+
+    /// Photo-like image: smooth gradients plus light noise.
+    fn noisy_rgb(dir: &Path, name: &str, w: u32, h: u32) -> PathBuf {
+        let p = dir.join(name);
+        let mut seed = 12345u32;
+        ImageBuffer::from_fn(w, h, |x, y| {
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            let n = (seed >> 28) as u8;
+            Rgb([
+                ((x * 255 / w) as u8).saturating_add(n),
+                ((y * 255 / h) as u8).saturating_add(n),
+                (((x + y) * 255 / (w + h)) as u8).saturating_add(n),
+            ])
+        })
+        .save(&p)
+        .unwrap();
+        p
+    }
+
+    #[test]
+    fn opaque_is_jpeg_and_small_transparent_is_webp() {
+        let tmp = tempfile::tempdir().unwrap();
+        let cache = ThumbCache::new(tmp.path().join("t"));
+        let rgb = png(tmp.path(), "rgb.png", 400, 300);
+        let out = cache.thumbnail(&rgb, ThumbSize::Poster).unwrap();
+        assert_eq!(out.extension().unwrap(), "jpg");
+        let rgba = tmp.path().join("rgba.png");
+        ImageBuffer::from_pixel(400, 300, Rgba([200u8, 30, 30, 128]))
+            .save(&rgba)
+            .unwrap();
+        let out = cache.thumbnail(&rgba, ThumbSize::Poster).unwrap();
+        assert_eq!(out.extension().unwrap(), "webp");
+        assert_eq!(cache.thumbnail(&rgba, ThumbSize::Poster).unwrap(), out);
+        let big = noisy_rgb(tmp.path(), "noisy.png", 1000, 1000);
+        let out = cache.thumbnail(&big, ThumbSize::Backdrop).unwrap();
+        assert_eq!(image::image_dimensions(&out).unwrap(), (1000, 1000));
+        assert!(std::fs::metadata(&out).unwrap().len() < 300_000);
     }
 }
