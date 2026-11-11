@@ -20,6 +20,8 @@ pub struct PcGamesSettings {
     pub ubisoft: bool,
     /// Keys like `steam:1145360`.
     pub exclude: Vec<String>,
+    /// Skip ES-DE `windows` entries that launch a detected store game.
+    pub hide_esde_duplicates: bool,
 }
 
 impl Default for PcGamesSettings {
@@ -29,6 +31,7 @@ impl Default for PcGamesSettings {
             epic: true,
             ubisoft: true,
             exclude: Vec::new(),
+            hide_esde_duplicates: true,
         }
     }
 }
@@ -71,5 +74,6 @@ mod tests {
     fn partial_file_keeps_defaults() {
         let s: Settings = serde_json::from_str(r#"{"pcGames":{"epic":false}}"#).unwrap();
         assert!(s.pc_games.steam && !s.pc_games.epic);
+        assert!(s.pc_games.hide_esde_duplicates);
     }
 }

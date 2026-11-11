@@ -37,7 +37,7 @@ fn imports_the_fixture_and_resolves_commands() {
             PathBuf::from(r"D:\Steam\cache\1145360\library_600x900.jpg"),
         )],
     }];
-    let (batch, warnings) = build_batch(&src, &pc);
+    let (batch, warnings) = build_batch(&src, &pc, true);
     assert!(warnings.is_empty(), "{warnings:?}");
     let ids: Vec<_> = batch.systems.iter().map(|s| s.info.id.as_str()).collect();
     assert_eq!(
@@ -124,7 +124,7 @@ fn imports_the_fixture_and_resolves_commands() {
 fn imports_folder_game_with_folderlink() {
     let home = tempfile::tempdir().unwrap();
     let src = load_sources(&settings(), home.path());
-    let (batch, _) = build_batch(&src, &[]);
+    let (batch, _) = build_batch(&src, &[], true);
     let mut lib = Library::open_in_memory().unwrap();
     lib.apply_import(&batch, 1).unwrap();
     let wiiu = lib
@@ -145,7 +145,7 @@ fn imports_folder_game_with_folderlink() {
 fn folder_game_launches_through_its_folderlink() {
     let home = tempfile::tempdir().unwrap();
     let src = load_sources(&settings(), home.path());
-    let (batch, _) = build_batch(&src, &[]);
+    let (batch, _) = build_batch(&src, &[], true);
     let mut lib = Library::open_in_memory().unwrap();
     lib.apply_import(&batch, 1).unwrap();
     let r = resolve_game(&src, &lib, "wiiu", "Super Mario Bros. U", &RealEnv).unwrap();
