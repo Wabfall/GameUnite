@@ -1,0 +1,4 @@
+<?xml version="1.0"?>
+<string name="CollectionSystemsCustom" value="Canapé" />
+<string name="MediaDirectory" value="" />
+<string name="ROMDirectory" value="%ESPATH%\..\roms" />

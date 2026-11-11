@@ -108,8 +108,8 @@ Tout ce qui est propre à Windows (registre, premier plan des fenêtres, `WM_CLO
 
 ### 5.2 Schéma SQLite (v1)
 
-- `systems(id, name, full_name, manufacturer, year, rom_dir, extensions, platform_ids, sort_order, hidden)`
-- `games(id, system_id, path, name, sort_name, description, release_date, developer, publisher, genre, players_min, players_max, rating, age_rating, kid_friendly, hidden, source, added_at, updated_at)` ; `age_rating` = âge minimal (PEGI ou équivalent), rempli par le scraper quand la source le donne ; index sur `system_id`, `sort_name`, `rating`
+- `systems(id, name, full_name, manufacturer, year, rom_dir, extensions, platform_ids, sort_order, hidden, alt_emulator)`
+- `games(id, system_id, path, name, sort_name, description, release_date, developer, publisher, genre, players_min, players_max, rating, age_rating, kid_friendly, hidden, source, added_at, updated_at, is_dir, launch_uri, alt_emulator, folderlink)` ; `age_rating` = âge minimal (PEGI ou équivalent), rempli par le scraper quand la source le donne ; index sur `system_id`, `sort_name`, `rating`
 - `game_user(game_id, favorite, play_count, playtime_s, last_played, emulator_override, disc_choice)` : données de l'utilisateur, jamais écrasées par un import
 - `game_locks(game_id, field)` : champs modifiés à la main, que l'import et le scraper n'écrasent plus
 - `media(game_id, kind, path, width, height, mtime)` ; `kind` ∈ cover, back, fanart, screenshot, titlescreen, marquee (logo), 3dbox, physical, video, manual, miximage
@@ -147,7 +147,7 @@ Favori, masqué, adapté aux enfants, nombre de parties, dernière partie, temps
 - Epic : manifestes `%ProgramData%\Epic\EpicGamesLauncher\Data\Manifests\*.item`.
 - Ubisoft Connect : `HKLM\SOFTWARE\WOW6432Node\Ubisoft\Launcher\Installs\<id>`.
 - Fiches : boutique Steam en français (`appdetails`), mises en cache ; Epic et Ubisoft par le scraper (LaunchBox).
-- Les jeux PC forment un système « PC » ; une option permet d'en exclure (liste « pas jouable à la manette », réglable).
+- Les jeux PC forment un système d'identifiant `pcgames` (nom « PC » ; `pc` est le système DOS d'ES-DE) ; une option permet d'en exclure (liste « pas jouable à la manette », réglable).
 
 ## 6. Lancement
 
@@ -155,7 +155,7 @@ Favori, masqué, adapté aux enfants, nombre de parties, dernière partie, temps
 
 Reprise du comportement d'ES-DE :
 - le système fournit une ou plusieurs `<command label="…">` ; la première est celle par défaut ; `<alternativeEmulator>` du gamelist change le défaut du système, `<altemulator>` celui d'un jeu, et le choix fait dans GameUnite (`emulator_override`) passe avant tout ;
-- `%EMULATOR_<NOM>%` est cherché avec les règles `es_find_rules.xml` : `winregistrypath`, `winregistryvalue`, `systempath`, `staticpath` (avec `%ESPATH%`), dans cet ordre de règles ; `%CORE_<NOM>%` par la règle `core` ;
+- `%EMULATOR_<NOM>%` est cherché avec les règles `es_find_rules.xml` : `winregistrypath`, `winregistryvalue`, `systempath`, `staticpath` (avec `%ESPATH%`), dans cet ordre de règles ; `%CORE_<NOM>%<fichier>` par la règle `corepath` (`%EMUPATH%` = dossier de l'émulateur) ;
 - variables prises en charge : `%ROM%`, `%ROMRAW%`, `%ROMPATH%`, `%BASENAME%`, `%FILENAME%`, `%ESPATH%`, `%EMUDIR%`, `%GAMEDIR%`, `%STARTDIR%`, `%RUNINBACKGROUND%`, `%HIDEWINDOW%`, `%INJECT%`, `%ESCAPESPECIALS%` ; une variable inconnue est une erreur explicite (pas de lancement silencieusement faux) ;
 - jeux en dossier : `<folderlink>` du gamelist, sinon règles d'ES-DE (dossier `.ps3`, `.wua`…) ;
 - multi-disques : le `.m3u` est le jeu ; les disques du `.m3u` sont masqués de la liste ;
@@ -230,7 +230,7 @@ Sur l'accueil, la vidéo du jeu qui a le focus démarre après 1,3 s, en fondu a
 
 ### 7.5 Performances
 
-- Vignettes réduites à la volée par le cœur (WebP 240 px pour les jaquettes, 560 px pour les vignettes larges, 1 280 px pour les fonds) et mises en cache ; l'interface ne reçoit jamais d'image d'origine de plusieurs Mo sauf en fond de fiche.
+- Vignettes réduites à la volée par le cœur (240 px pour les jaquettes, 560 px pour les vignettes larges, 1 280 px pour les fonds ; JPEG q85 pour les images opaques, WebP sans perte quand il y a de la transparence) et mises en cache ; l'interface ne reçoit jamais d'image d'origine de plusieurs Mo sauf en fond de fiche.
 - Grilles et rangées virtualisées au-delà de 60 éléments.
 - Une seule vidéo à la fois ; décodage matériel de WebView2.
 - Données de liste paginées par le cœur ; recherche par FTS5.
@@ -340,6 +340,8 @@ Chaque jalon a son plan d'implémentation (`docs/superpowers/plans/`), se termin
 4. **Gestion** — éditeur de fiche et verrous, masquer, `gu-scraper` (trois sources, quota, reprise), manuels PDF.
 5. **Personnalisation et diffusion** — éditeur d'accueil, thèmes (duplication, réglages), densité et overscan, remappage, démarrage avec Windows, installateur (MSI/NSIS de Tauri), mise à jour (`tauri-plugin-updater`, désactivée tant que le dépôt est privé).
 
+Découpage du jalon 1 : **1a** (cœur Rust et `gameunite-cli`, plan `2026-11-11-jalon-1a-coeur.md`) puis **1b** (interface Tauri, plan suivant). La lecture des émulateurs alternatifs d'ES-DE est avancée en 1a.
+
 Après la v1 : macOS et Linux/Steam Deck (v2), Android avec lancement par intents (v3, en reprenant les commandes Android d'ES-DE).
 
 ## 14. Tests
@@ -379,3 +381,20 @@ GameUnite/
 - `pc/mode-jeu.py debut|fin` → scripts `game-start` / `game-end` (ou prep-cmd d'Apollo, inchangées).
 - `pc/es-de-nouveautes.py` → rangée `recently_added`.
 - ES-DE reste installé tant que GameUnite n'a pas tenu une semaine sans lui ; la compatibilité ES-DE permet de revenir en arrière.
+
+## 17. Décisions prises pendant le jalon 1a
+
+- Identifiant du système des jeux de boutiques (Steam, Epic, Ubisoft) : `pcgames` ; `pc` reste le système DOS d'ES-DE.
+- Vignettes : JPEG q85 pour les images opaques, WebP sans perte quand l'image a de la transparence (la section 7.5 prévoyait du WebP partout).
+- Jeux en dossier avec `<folderlink>` (Wii U, Xbox 360 au format GOD) : importés comme des jeux, lancés avec `<chemin>/<folderlink>`.
+- `%INJECT%` est géré dès le 1a (nécessaire à Xenia).
+- Les entrées Epic et Steam dont le dossier d'installation est absent sont ignorées.
+- `load_sources` avertit quand le dossier des ROMs n'existe pas.
+
+### À trancher ou faire avant le jalon 1b et le jalon 2 (revue finale du 1a)
+
+- Un jeu absent d'un import est supprimé avec ses données (`ON DELETE CASCADE` sur `game_user`, `play_sessions`) : sans gravité tant qu'elles viennent d'ES-DE, mais à remplacer par une suppression douce (`missing_since`, purge après N jours) avant que GameUnite écrive ses propres sessions (jalon 2). Le pool du PC change souvent (`roms-pool.ps1 remove`).
+- Jeux de boutiques : `install_dir` n'est pas encore stocké (nécessaire à la surveillance du jalon 2) et aucune image n'est importée (`appcache/librarycache/<appid>/` de Steam, à faire pour la grille du 1b).
+- Doublons entre le système ES-DE `windows` (`.bat` qui lancent `steam://rungameid`) et `pcgames` : choisir un comportement par défaut avant le 1b (masquer `windows` quand `pcgames` est actif, ou rapprocher par appid).
+- Choix d'émulateur fait dans GameUnite (`emulator_override`, section 6.1) : prévu au jalon 2, pas encore pris en compte.
+- Pour le 1b : `Deserialize` et `specta::Type` sur les types échangés, petites structures au lieu de tuples (`media`, `collections`), médias servis par identifiant de jeu (`gu://media/<id>/<kind>`) et non par chemin, `Mutex<Library>` + connexion en lecture seule pour le protocole, extrait de description et nom de console dans les résumés, pagination de la recherche, groupes de collections.

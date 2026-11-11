@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<gameList>
+	<folder>
+		<path>./_hidden</path>
+		<hidden>true</hidden>
+	</folder>
+	<game>
+		<path>./ActRaiser (France).zip</path>
+		<name>ActRaiser</name>
+		<desc>ActRaiser est un jeu de gestion et de plates-formes.</desc>
+		<releasedate>19901216T000000</releasedate>
+		<developer>Quintet</developer>
+		<publisher>Enix</publisher>
+		<genre>Action / Plates-formes</genre>
+		<players>1</players>
+		<rating>0.82</rating>
+		<favorite>true</favorite>
+		<playcount>3</playcount>
+		<lastplayed>20261108T213000</lastplayed>
+	</game>
+</gameList>

@@ -1687,6 +1687,8 @@ mod tests {
 
 - [ ] **Step 2: Code de `scan.rs`**
 
+> Réalisé avec un quatrième paramètre `folder_games: &HashSet<String>` (dossiers `<folder>` du gamelist ayant un `<folderlink>`, émis comme jeux en dossier sans y descendre) : voir le commit `fix(esde): emit gamelist folder games that have a folderlink`. Le code ci-dessous est la version de départ.
+
 ```rust
 //! Walking a system's ROM folder like ES-DE.
 
@@ -5449,15 +5451,25 @@ pub fn load_sources(settings: &Settings, home: &Path) -> Sources {
     }
 }
 
-fn default_name(rel_path: &str) -> String {
+/// File name without its extension; a folder game keeps its full name unless its
+/// extension is one of the system's (`Demon's Souls.ps3` → `Demon's Souls`,
+/// `Super Mario Bros. U` stays whole).
+fn default_name(rel_path: &str, is_dir: bool, extensions: &[String]) -> String {
+    let file = rel_path.rsplit('/').next().unwrap_or(rel_path);
+    if is_dir {
+        let ext = file.rfind('.').map(|i| file[i..].to_lowercase());
+        if !ext.is_some_and(|e| extensions.contains(&e)) {
+            return file.to_string();
+        }
+    }
     Path::new(rel_path)
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_else(|| rel_path.to_string())
 }
 
-fn esde_game(rom: &RomFile, entry: Option<&GamelistEntry>, media: &MediaIndex) -> ImportGame {
-    let mut g = ImportGame::new(&rom.rel_path, default_name(&rom.rel_path), "esde");
+fn esde_game(rom: &RomFile, entry: Option<&GamelistEntry>, media: &MediaIndex, extensions: &[String]) -> ImportGame {
+    let mut g = ImportGame::new(&rom.rel_path, default_name(&rom.rel_path, rom.is_dir, extensions), "esde");
     g.is_dir = rom.is_dir;
     g.media = media.lookup(&rom.rel_path, rom.is_dir);
     if let Some(e) = entry {
@@ -5531,16 +5543,24 @@ pub fn build_batch(src: &Sources, pc_games: &[PcGame]) -> (ImportBatch, Vec<Stri
             .filter(|e| e.is_folder && e.hidden)
             .map(|e| e.path.to_lowercase())
             .collect();
+        // Folder games without a system extension (Wii U `code/*.rpx`, Xbox 360 GOD):
+        // ES-DE keeps them as <folder> entries with a <folderlink>.
+        let folder_games: HashSet<String> = gamelist
+            .entries
+            .iter()
+            .filter(|e| e.is_folder && !e.hidden && e.folderlink.is_some())
+            .map(|e| e.path.to_lowercase())
+            .collect();
         let by_path: HashMap<&str, &GamelistEntry> = gamelist
             .entries
             .iter()
-            .filter(|e| !e.is_folder)
+            .filter(|e| !e.is_folder || e.folderlink.is_some())
             .map(|e| (e.path.as_str(), e))
             .collect();
         let media = MediaIndex::build(&src.media_root, &def.name);
-        let games: Vec<ImportGame> = scan_system(&dir, &def.extensions, &skip)
+        let games: Vec<ImportGame> = scan_system(&dir, &def.extensions, &skip, &folder_games)
             .iter()
-            .map(|rom| esde_game(rom, by_path.get(rom.rel_path.as_str()).copied(), &media))
+            .map(|rom| esde_game(rom, by_path.get(rom.rel_path.as_str()).copied(), &media, &def.extensions))
             .collect();
         if games.is_empty() {
             continue;
@@ -5658,7 +5678,7 @@ git commit -m "feat(app): settings, ES-DE import pipeline and game resolution"
 
 use anyhow::{anyhow, bail, Context};
 use clap::{Parser, Subcommand};
-use gu_app::pipeline::{load_sources, run_import};
+use gu_app::pipeline::{load_sources, run_import, PC_SYSTEM};
 use gu_app::resolve::resolve_game;
 use gu_app::settings::load_settings;
 use gu_core::AppPaths;
@@ -5695,7 +5715,7 @@ enum Cmd {
 fn split_game(arg: &str) -> anyhow::Result<(&str, &str)> {
     if let Some((store, _)) = arg.split_once(':') {
         if ["steam", "epic", "ubisoft"].contains(&store) {
-            return Ok(("pc", arg));
+            return Ok((PC_SYSTEM, arg));
         }
     }
     arg.split_once('/').ok_or_else(|| anyhow!("expected <system>/<file>, got {arg}"))
@@ -5729,7 +5749,7 @@ fn main() -> anyhow::Result<()> {
             let lib = Library::open(&paths.db_path())?;
             let src = load_sources(&settings, &home);
             let mut failures = 0;
-            for s in lib.systems()?.iter().filter(|s| s.info.id != "pc") {
+            for s in lib.systems()?.iter().filter(|s| s.info.id != PC_SYSTEM) {
                 let q = GameQuery { system: Some(s.info.id.clone()), limit: 1, ..GameQuery::default() };
                 let Some(first) = lib.list_games(&q)?.into_iter().next() else { continue };
                 let detail = lib.game(first.id)?.context("game vanished")?;
@@ -5753,8 +5773,8 @@ fn main() -> anyhow::Result<()> {
         Cmd::Launch { game } => {
             let (system, path) = split_game(&game)?;
             let lib = Library::open(&paths.db_path())?;
-            if system == "pc" {
-                let id = lib.game_id("pc", path)?.ok_or_else(|| anyhow!("{path} is not in the library"))?;
+            if system == PC_SYSTEM {
+                let id = lib.game_id(PC_SYSTEM, path)?.ok_or_else(|| anyhow!("{path} is not in the library"))?;
                 let uri = lib.game(id)?.and_then(|d| d.launch_uri).context("no launch URI")?;
                 open_uri(&uri)?;
                 println!("opened {uri}");

@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<gameList>
+	<folder>
+		<path>./Super Mario Bros. U</path>
+		<name>New Super Mario Bros. U</name>
+		<folderlink>code/game.rpx</folderlink>
+	</folder>
+</gameList>

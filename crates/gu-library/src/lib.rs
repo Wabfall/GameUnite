@@ -1,0 +1,142 @@
+//! The GameUnite library: SQLite database, import and queries.
+
+pub mod import;
+pub mod query;
+pub mod search;
+
+pub use import::{ImportBatch, ImportCollection, ImportGame, ImportReport, ImportSystem, SeedUser};
+pub use query::{CollectionRow, GameDetail, GameQuery, GameSummary, SortBy, SystemRow};
+
+use rusqlite::Connection;
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, thiserror::Error)]
+pub enum LibraryError {
+    #[error(transparent)]
+    Sqlite(#[from] rusqlite::Error),
+    #[error("the database was made by a newer GameUnite (schema {0})")]
+    TooNew(i64),
+}
+
+pub type Result<T> = std::result::Result<T, LibraryError>;
+
+const MIGRATIONS: &[&str] = &[include_str!("../migrations/0001_init.sql")];
+
+pub struct Library {
+    pub(crate) conn: Connection,
+}
+
+impl Library {
+    pub fn open(path: &Path) -> Result<Self> {
+        let existed = path.exists();
+        let conn = Connection::open(path)?;
+        Self::init(conn, existed.then(|| path.to_path_buf()))
+    }
+
+    pub fn open_in_memory() -> Result<Self> {
+        Self::init(Connection::open_in_memory()?, None)
+    }
+
+    fn init(conn: Connection, backup_base: Option<PathBuf>) -> Result<Self> {
+        conn.pragma_update_and_check(None, "journal_mode", "WAL", |r| r.get::<_, String>(0))?;
+        conn.pragma_update(None, "foreign_keys", true)?;
+        conn.pragma_update(None, "synchronous", "NORMAL")?;
+        let mut lib = Self { conn };
+        lib.migrate(backup_base.as_deref())?;
+        Ok(lib)
+    }
+
+    fn migrate(&mut self, backup_base: Option<&Path>) -> Result<()> {
+        let current = self.schema_version()?;
+        let target = MIGRATIONS.len() as i64;
+        if current > target {
+            return Err(LibraryError::TooNew(current));
+        }
+        if current == target {
+            return Ok(());
+        }
+        if let (Some(base), true) = (backup_base, current > 0) {
+            let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
+            let bak = base.with_extension(format!("db.bak-{stamp}"));
+            self.conn
+                .execute("VACUUM INTO ?1", [bak.to_string_lossy().into_owned()])?;
+        }
+        for (i, sql) in MIGRATIONS.iter().enumerate().skip(current as usize) {
+            let tx = self.conn.transaction()?;
+            tx.execute_batch(sql)?;
+            tx.pragma_update(None, "user_version", (i + 1) as i64)?;
+            tx.commit()?;
+        }
+        Ok(())
+    }
+
+    pub fn schema_version(&self) -> Result<i64> {
+        Ok(self
+            .conn
+            .pragma_query_value(None, "user_version", |r| r.get(0))?)
+    }
+}
+
+/// Lower-case name used for sorting and letter jumps.
+pub fn sort_name(name: &str) -> String {
+    name.trim().to_lowercase()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn creates_schema_and_reopens() {
+        let tmp = tempfile::tempdir().unwrap();
+        let db = tmp.path().join("gameunite.db");
+        {
+            let lib = Library::open(&db).unwrap();
+            assert_eq!(lib.schema_version().unwrap(), 1);
+        }
+        let lib = Library::open(&db).unwrap();
+        assert_eq!(lib.schema_version().unwrap(), 1);
+        let backups = std::fs::read_dir(tmp.path())
+            .unwrap()
+            .filter(|e| {
+                e.as_ref()
+                    .unwrap()
+                    .file_name()
+                    .to_string_lossy()
+                    .contains(".bak-")
+            })
+            .count();
+        assert_eq!(backups, 0, "no backup when nothing migrates");
+    }
+
+    #[test]
+    fn refuses_newer_database() {
+        let tmp = tempfile::tempdir().unwrap();
+        let db = tmp.path().join("gameunite.db");
+        drop(Library::open(&db).unwrap());
+        let conn = rusqlite::Connection::open(&db).unwrap();
+        conn.pragma_update(None, "user_version", 99).unwrap();
+        drop(conn);
+        assert!(matches!(Library::open(&db), Err(LibraryError::TooNew(99))));
+    }
+
+    #[test]
+    fn fts5_is_available() {
+        let lib = Library::open_in_memory().unwrap();
+        lib.conn
+            .execute(
+                "INSERT INTO games_fts(rowid, name) VALUES (1, 'Pokémon Émeraude')",
+                [],
+            )
+            .unwrap();
+        let n: i64 = lib
+            .conn
+            .query_row(
+                "SELECT count(*) FROM games_fts WHERE games_fts MATCH 'emer*'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(n, 1, "diacritics are folded");
+    }
+}

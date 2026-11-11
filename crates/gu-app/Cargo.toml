@@ -1,0 +1,27 @@
+[package]
+name = "gu-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "gameunite-cli"
+path = "src/main.rs"
+
+[dependencies]
+gu-core.workspace = true
+gu-esde.workspace = true
+gu-pcgames.workspace = true
+gu-library.workspace = true
+gu-media.workspace = true
+gu-launcher.workspace = true
+anyhow.workspace = true
+chrono.workspace = true
+clap.workspace = true
+dirs.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

@@ -1,0 +1,6 @@
+<?xml version="1.0"?>
+<ruleList>
+    <emulator name="RPCS3">
+        <rule type="staticpath"><entry>%ESPATH%\..\custom-emus\rpcs3.exe</entry></rule>
+    </emulator>
+</ruleList>
