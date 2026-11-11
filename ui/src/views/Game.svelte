@@ -1,11 +1,13 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
   import { api } from "../lib/api";
+  import type { EmulatorChoice } from "../lib/bindings/EmulatorChoice";
   import type { GameDetail } from "../lib/bindings/GameDetail";
   import type { GameSummary } from "../lib/bindings/GameSummary";
   import { duration, formatDate, players } from "../lib/format";
   import { t } from "../lib/i18n";
   import { HEART, PLAY } from "../lib/icons";
+  import { discName, emulatorOptions } from "../lib/launch";
   import { art, has, mediaUrl } from "../lib/media";
   import { PreviewPlayer } from "../lib/preview";
   import { ui } from "../lib/ui.svelte";
@@ -22,6 +24,8 @@
   let player = $state<PreviewPlayer>();
   let bgLoaded = $state(false);
   let coverLoaded = $state(false);
+  let choice = $state<EmulatorChoice | null>(null);
+  let discs = $state<string[]>([]);
 
   const g = $derived(d?.summary);
   const bg = $derived(g ? art(g, "backdrop") : null);
@@ -32,6 +36,7 @@
     try {
       d = await api.game(id);
       sim = await api.similar(id);
+      [choice, discs] = await Promise.all([api.emulatorChoice(id).catch(() => null), api.discs(id).catch(() => [])]);
       if (!d) failed = true;
     } catch {
       failed = true;
@@ -70,8 +75,7 @@
     untrack(() => player)?.setSound(s);
   });
 
-  const facts = $derived.by((): [string, string][] => {
-    if (!d || !g) return [];
+  const facts = $derived.by((): [string, string][] => {    if (!d || !g) return [];
     const list: [string, string][] = [
       [t("fact.developer"), d.developer ?? ""],
       [t("fact.publisher"), d.publisher && d.publisher !== d.developer ? d.publisher : ""],
@@ -82,6 +86,48 @@
     ];
     return list.filter((f) => f[1]);
   });
+
+  async function pickEmulator() {
+    if (!choice || !g) return;
+    const gid = g.id;
+    await ui.openModal({
+      kind: "choice",
+      title: t("choice.emulator.title", { name: g.name }),
+      options: emulatorOptions(choice),
+      pick: async (label) => {
+        try {
+          await api.setGameEmulator(gid, label || null);
+          choice = await api.emulatorChoice(gid);
+        } catch (e) {
+          ui.notify(String(e));
+        }
+        await ui.closeModal();
+      },
+    });
+  }
+
+  async function pickDisc() {
+    if (!d) return;
+    const gid = d.summary.id;
+    const current = d.discChoice;
+    await ui.openModal({
+      kind: "choice",
+      title: t("choice.disc.title"),
+      options: [
+        { id: "", label: discName(null), on: !current },
+        ...discs.map((x) => ({ id: x, label: discName(x), on: x === current })),
+      ],
+      pick: async (disc) => {
+        try {
+          await api.setDisc(gid, disc || null);
+          d = await api.game(gid);
+        } catch (e) {
+          ui.notify(String(e));
+        }
+        await ui.closeModal();
+      },
+    });
+  }
 </script>
 
 <div class="g-bg">
@@ -104,6 +150,16 @@
             <button class="fx btn" class:lovd={fav} data-act="fav" tabindex="-1" onclick={() => ui.toggleFavorite(g.id, g.name)}>
               <svg viewBox="0 0 24 24"><path d={HEART} /></svg><span>{t(fav ? "game.favorite.on" : "game.favorite.add")}</span>
             </button>
+            {#if choice}
+              <button class="fx chipb" data-act="emu" tabindex="-1" onclick={pickEmulator}>
+                {t("game.emulator", { name: choice.current ?? "?" })}
+              </button>
+            {/if}
+            {#if discs.length}
+              <button class="fx chipb" data-act="disc" tabindex="-1" onclick={pickDisc}>
+                {t("game.disc", { name: discName(d.discChoice) })}
+              </button>
+            {/if}
           </div>
           {#if d.description}<p class="desc">{d.description}</p>{/if}
         </div>

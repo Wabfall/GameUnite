@@ -18,15 +18,6 @@ pub struct LibraryChanged {
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub struct GameStarted {
-    #[ts(type = "number")]
-    pub id: i64,
-    pub name: String,
-}
-
-#[derive(Debug, Clone, Serialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct PadChanged {
     pub kind: PadKind,
     pub name: String,
@@ -40,4 +31,7 @@ pub struct UiSettings {
     /// `fr`, `en`, or `null` to follow the system.
     pub language: Option<String>,
     pub nintendo_confirm_east: bool,
+    /// Started by `--launch` / `--continue`: the window shows when the game ends.
+    pub start_hidden: bool,
+    pub pause_interface: bool,
 }

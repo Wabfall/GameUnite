@@ -16,6 +16,8 @@ async function start(): Promise<void> {
   const settings = await api.uiSettings().catch(() => null);
   setLanguage(settings?.language);
   ui.confirmEast = settings?.nintendoConfirmEast ?? true;
+  ui.pauseInterface = settings?.pauseInterface ?? true;
+  ui.startHidden = settings?.startHidden ?? false;
   mount(App, { target: document.getElementById("app")! });
 }
 

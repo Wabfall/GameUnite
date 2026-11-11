@@ -63,6 +63,10 @@ pub struct GameDetail {
     pub alt_emulator: Option<String>,
     pub folderlink: Option<String>,
     pub install_dir: Option<String>,
+    /// Emulator chosen in GameUnite for this game.
+    pub emulator_override: Option<String>,
+    /// Disc chosen for a `.m3u` game.
+    pub disc_choice: Option<String>,
     pub collections: Vec<CollectionRef>,
 }
 
@@ -217,6 +221,7 @@ impl GameQuery {
     fn filter_sql(&self) -> (String, String, Vec<Value>) {
         let mut join = String::new();
         let mut conds: Vec<&str> = vec!["1 = 1"];
+        conds.push("g.missing_since IS NULL");
         let mut params = Vec::new();
         if let Some(c) = self.collection {
             join.push_str(
@@ -307,8 +312,9 @@ impl Library {
             return Ok(None);
         };
         let mut detail = self.conn.query_row(
-            "SELECT path, is_dir, description, release_date, developer, publisher, players_min, launch_uri, \
-             alt_emulator, folderlink, install_dir FROM games WHERE id = ?1",
+            "SELECT g.path, g.is_dir, g.description, g.release_date, g.developer, g.publisher, g.players_min, \
+             g.launch_uri, g.alt_emulator, g.folderlink, g.install_dir, u.emulator_override, u.disc_choice \
+             FROM games g LEFT JOIN game_user u ON u.game_id = g.id WHERE g.id = ?1",
             [id],
             |r| {
                 Ok(GameDetail {
@@ -324,6 +330,8 @@ impl Library {
                     alt_emulator: r.get(8)?,
                     folderlink: r.get(9)?,
                     install_dir: r.get(10)?,
+                    emulator_override: r.get(11)?,
+                    disc_choice: r.get(12)?,
                     collections: Vec::new(),
                 })
             },
@@ -385,8 +393,8 @@ impl Library {
     pub fn systems(&self) -> Result<Vec<SystemRow>> {
         let mut stmt = self.conn.prepare(
             "SELECT s.id, s.name, s.full_name, s.manufacturer, s.year, s.sort_order, s.alt_emulator, \
-             (SELECT COUNT(*) FROM games g WHERE g.system_id = s.id AND g.hidden = 0), \
-             (SELECT g.id FROM games g WHERE g.system_id = s.id AND g.hidden = 0 \
+             (SELECT COUNT(*) FROM games g WHERE g.system_id = s.id AND g.hidden = 0 AND g.missing_since IS NULL), \
+             (SELECT g.id FROM games g WHERE g.system_id = s.id AND g.hidden = 0 AND g.missing_since IS NULL \
               AND EXISTS (SELECT 1 FROM media m WHERE m.game_id = g.id AND m.kind IN ('fanart', 'screenshot')) \
               ORDER BY g.rating IS NULL, g.rating DESC, g.sort_name LIMIT 1) \
              FROM systems s WHERE s.hidden = 0 ORDER BY s.sort_order",
@@ -411,10 +419,10 @@ impl Library {
         let mut stmt = self.conn.prepare(
             "SELECT c.id, c.name, c.kind, c.group_name, \
              (SELECT COUNT(*) FROM collection_games cg JOIN games g ON g.id = cg.game_id \
-              WHERE cg.collection_id = c.id AND g.hidden = 0 \
+              WHERE cg.collection_id = c.id AND g.hidden = 0 AND g.missing_since IS NULL \
               AND g.system_id IN (SELECT id FROM systems WHERE hidden = 0)), \
              (SELECT g.id FROM collection_games cg JOIN games g ON g.id = cg.game_id \
-              WHERE cg.collection_id = c.id AND g.hidden = 0 \
+              WHERE cg.collection_id = c.id AND g.hidden = 0 AND g.missing_since IS NULL \
               AND g.system_id IN (SELECT id FROM systems WHERE hidden = 0) \
               AND EXISTS (SELECT 1 FROM media m WHERE m.game_id = g.id AND m.kind IN ('fanart', 'screenshot')) \
               ORDER BY g.rating IS NULL, g.rating DESC, g.sort_name LIMIT 1) \
@@ -435,12 +443,14 @@ impl Library {
 
     /// Returns the new favorite state.
     pub fn toggle_favorite(&mut self, id: GameId) -> Result<bool> {
-        Ok(self.conn.query_row(
+        let on = self.conn.query_row(
             "INSERT INTO game_user (game_id, favorite) VALUES (?1, 1) \
              ON CONFLICT(game_id) DO UPDATE SET favorite = 1 - favorite RETURNING favorite",
             params![id],
             |r| r.get(0),
-        )?)
+        )?;
+        self.mark_dirty(id, "favorite")?;
+        Ok(on)
     }
 }
 

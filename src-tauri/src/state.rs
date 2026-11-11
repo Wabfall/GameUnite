@@ -1,20 +1,25 @@
-//! Everything the commands and the media protocol share.
+//! Everything the commands, the media protocol and the game thread share.
 
 use crate::events::UiSettings;
-use anyhow::{anyhow, Context};
+use anyhow::Context;
+use gu_app::cli::{launch_target, CliCommand};
+use gu_app::esde_sync::{self, FlushReport, ESDE_PROCESS};
 use gu_app::home::load_home;
-use gu_app::pipeline::{load_sources, run_import, Sources, PC_SYSTEM};
-use gu_app::resolve::resolve_game;
+use gu_app::pipeline::{load_sources, run_import, Sources};
+use gu_app::play::{self, Ended, FailureKind, LaunchFailure, PlayConfig, Running, Started};
+use gu_app::resolve::{self, EmulatorChoice};
 use gu_app::settings::{load_settings, Settings};
 use gu_core::{AppPaths, GameId, MediaKind};
-use gu_launcher::{open_uri, spawn, RealEnv, Resolved};
+use gu_events::{Event, Outcome};
+use gu_launcher::RealEnv;
 use gu_library::{
     CollectionRow, GameDetail, GameQuery, GameSummary, HomeRow, ImportReport, Library, SystemRow,
 };
 use gu_media::ThumbCache;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, RwLock};
+use std::sync::{mpsc, Arc, Mutex, MutexGuard, RwLock};
+use std::time::Duration;
 
 /// What the media protocol asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,10 +29,10 @@ pub enum Want {
     Art,
 }
 
-#[allow(clippy::large_enum_variant)]
-pub enum LaunchPlan {
-    Uri(String),
-    Command(Resolved),
+/// The game being played.
+struct Active {
+    name: String,
+    stop: Arc<AtomicBool>,
 }
 
 pub struct AppState {
@@ -39,6 +44,11 @@ pub struct AppState {
     pub thumbs: ThumbCache,
     sources: Mutex<Option<Arc<Sources>>>,
     pub(crate) importing: AtomicBool,
+    active: Mutex<Option<Active>>,
+    last_log: Mutex<Option<PathBuf>>,
+    esde_waker: Mutex<Option<mpsc::Sender<()>>>,
+    startup: Mutex<Option<CliCommand>>,
+    start_hidden: AtomicBool,
 }
 
 fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -60,6 +70,11 @@ impl AppState {
             media_lib: Mutex::new(media_lib),
             sources: Mutex::new(None),
             importing: AtomicBool::new(false),
+            active: Mutex::new(None),
+            last_log: Mutex::new(None),
+            esde_waker: Mutex::new(None),
+            startup: Mutex::new(None),
+            start_hidden: AtomicBool::new(false),
         })
     }
 
@@ -73,7 +88,7 @@ impl AppState {
         Self::new(paths, home, settings)
     }
 
-    fn settings(&self) -> Settings {
+    pub fn settings(&self) -> Settings {
         self.settings
             .read()
             .unwrap_or_else(|e| e.into_inner())
@@ -100,6 +115,8 @@ impl AppState {
         UiSettings {
             language: s.language,
             nintendo_confirm_east: s.input.nintendo_confirm_east,
+            start_hidden: self.start_hidden.load(Ordering::SeqCst),
+            pause_interface: s.launch.pause_interface,
         }
     }
 
@@ -140,7 +157,9 @@ impl AppState {
     }
 
     pub fn toggle_favorite(&self, id: GameId) -> anyhow::Result<bool> {
-        Ok(locked(&self.lib).toggle_favorite(id)?)
+        let on = locked(&self.lib).toggle_favorite(id)?;
+        self.wake_esde_writer();
+        Ok(on)
     }
 
     /// File behind a media request, read through the read-only connection.
@@ -170,36 +189,158 @@ impl AppState {
             .clone()
     }
 
-    /// Game name and how to start it, without starting anything.
-    pub fn launch_plan(&self, id: GameId) -> anyhow::Result<(String, LaunchPlan)> {
-        let d = self
-            .game(id)?
-            .ok_or_else(|| anyhow!("game {id} is not in the library"))?;
-        let name = d.summary.name.clone();
-        if d.summary.system_id == PC_SYSTEM {
-            let uri = d.launch_uri.context("no launch URI")?;
-            return Ok((name, LaunchPlan::Uri(uri)));
-        }
-        let src = self.sources();
-        let lib = locked(&self.lib);
-        let r = resolve_game(&src, &lib, &d.summary.system_id, &d.path, &RealEnv)?;
-        Ok((name, LaunchPlan::Command(r)))
+    pub fn play_config(&self) -> PlayConfig {
+        PlayConfig::from_settings(&self.settings(), &self.paths)
     }
 
-    /// Starts the game; returns its name.
-    pub fn launch(&self, id: GameId) -> anyhow::Result<String> {
-        let (name, plan) = self.launch_plan(id)?;
-        match plan {
-            LaunchPlan::Uri(uri) => {
-                open_uri(&uri).with_context(|| format!("opening {uri}"))?;
-                tracing::info!("launch {name}: {uri}");
-            }
-            LaunchPlan::Command(r) => {
-                spawn(&r).with_context(|| format!("starting {}", r.program.display()))?;
-                tracing::info!("launch {name}: {}", r.command_line);
-            }
+    /// Prepares and starts a game; one at a time. `emulator`: for this launch only.
+    pub fn begin(
+        &self,
+        id: GameId,
+        emulator: Option<&str>,
+    ) -> Result<(Running, Started), LaunchFailure> {
+        let name = self
+            .game(id)
+            .ok()
+            .flatten()
+            .map(|d| d.summary.name)
+            .unwrap_or_default();
+        // Held while the game-start scripts run: a second launch waits for the slot.
+        let mut active = locked(&self.active);
+        if let Some(a) = active.as_ref() {
+            return Err(LaunchFailure::new(
+                id,
+                &name,
+                FailureKind::AlreadyRunning,
+                a.name.clone(),
+            ));
         }
-        Ok(name)
+        let src = self.sources();
+        let target = {
+            let lib = locked(&self.lib);
+            resolve::prepare(&src, &lib, id, emulator, &RealEnv).map_err(|e| {
+                let mut f = LaunchFailure::from_error(id, &name, &e);
+                f.alternatives = resolve::alternatives(&src, &lib, id, None, &RealEnv);
+                f
+            })?
+        };
+        let (running, started) = play::start(&self.lib, &self.play_config(), target)?;
+        *active = Some(Active {
+            name: started.name.clone(),
+            stop: running.stop_flag(),
+        });
+        Ok((running, started))
+    }
+
+    /// Waits for the game started by `begin`, then frees the slot and wakes the ES-DE writer.
+    pub fn finish(&self, running: Running) -> Ended {
+        let src = self.sources();
+        let cfg = self.play_config();
+        let id = running.id();
+        let ended = running.wait(&self.lib, &cfg, |used| {
+            let lib = locked(&self.lib);
+            resolve::alternatives(&src, &lib, id, used, &RealEnv)
+        });
+        *locked(&self.last_log) = ended.log_path.as_ref().map(PathBuf::from);
+        *locked(&self.active) = None;
+        self.wake_esde_writer();
+        ended
+    }
+
+    /// Exit combo: asks the running game to close. False when no game runs
+    /// (or one is still starting).
+    pub fn request_stop(&self) -> bool {
+        let Ok(active) = self.active.try_lock() else {
+            return false;
+        };
+        match active.as_ref() {
+            Some(a) => {
+                a.stop.store(true, Ordering::SeqCst);
+                true
+            }
+            None => false,
+        }
+    }
+
+    pub fn emulator_choice(&self, id: GameId) -> anyhow::Result<Option<EmulatorChoice>> {
+        let src = self.sources();
+        let lib = locked(&self.lib);
+        resolve::emulator_choice(&src, &lib, id, &RealEnv)
+    }
+
+    pub fn set_game_emulator(&self, id: GameId, label: Option<&str>) -> anyhow::Result<()> {
+        locked(&self.lib).set_game_emulator(id, label)?;
+        self.wake_esde_writer();
+        Ok(())
+    }
+
+    pub fn system_emulator_choice(&self, system: &str) -> anyhow::Result<Option<EmulatorChoice>> {
+        let src = self.sources();
+        let lib = locked(&self.lib);
+        resolve::system_emulator_choice(&src, &lib, system, &RealEnv)
+    }
+
+    pub fn set_system_emulator(&self, system: &str, label: Option<&str>) -> anyhow::Result<()> {
+        locked(&self.lib).set_system_emulator(system, label)?;
+        self.wake_esde_writer();
+        Ok(())
+    }
+
+    pub fn discs(&self, id: GameId) -> anyhow::Result<Vec<String>> {
+        let src = self.sources();
+        let lib = locked(&self.lib);
+        resolve::discs(&src, &lib, id)
+    }
+
+    pub fn set_disc(&self, id: GameId, disc: Option<&str>) -> anyhow::Result<()> {
+        Ok(locked(&self.lib).set_disc_choice(id, disc)?)
+    }
+
+    /// Log of the last game that closed at once (launch error screen).
+    pub fn last_log(&self) -> Option<PathBuf> {
+        locked(&self.last_log).clone()
+    }
+
+    pub fn set_esde_waker(&self, tx: mpsc::Sender<()>) {
+        *locked(&self.esde_waker) = Some(tx);
+    }
+
+    pub fn wake_esde_writer(&self) {
+        if let Some(tx) = locked(&self.esde_waker).as_ref() {
+            let _ = tx.send(());
+        }
+    }
+
+    /// Writes the queue to ES-DE, unless disabled or ES-DE is running.
+    pub fn flush_esde(&self) -> anyhow::Result<FlushReport> {
+        if !self.settings().esde.write_back {
+            return Ok(FlushReport::default());
+        }
+        let src = self.sources();
+        let running = gu_launcher::is_running(ESDE_PROCESS);
+        let mut lib = locked(&self.lib);
+        esde_sync::flush(&mut lib, &src, running)
+    }
+
+    /// Scripts of an event without a game (startup, quit, library-updated).
+    pub fn run_event(&self, ev: Event) -> Outcome {
+        let timeout = Duration::from_secs(self.settings().events.timeout_s);
+        gu_events::run(&self.paths.scripts_dir(), ev, None, &[], timeout)
+    }
+
+    /// The game of `--launch` / `--continue`.
+    pub fn launch_id_for(&self, cmd: &CliCommand) -> anyhow::Result<GameId> {
+        launch_target(&locked(&self.lib), cmd)
+    }
+
+    /// `--launch` / `--continue` given at startup: the window stays hidden until the game ends.
+    pub fn set_startup(&self, cmd: Option<CliCommand>) {
+        self.start_hidden.store(cmd.is_some(), Ordering::SeqCst);
+        *locked(&self.startup) = cmd;
+    }
+
+    pub fn take_startup(&self) -> Option<CliCommand> {
+        locked(&self.startup).take()
     }
 }
 
@@ -293,20 +434,46 @@ mod tests {
         );
     }
 
+    #[cfg(windows)]
     #[test]
-    fn launch_plan_resolves_like_es_de() {
+    fn launching_reports_a_broken_or_missing_emulator() {
         let (_tmp, s) = state();
-        let (name, plan) = s.launch_plan(actraiser(&s)).unwrap();
-        assert_eq!(name, "ActRaiser");
-        match plan {
-            LaunchPlan::Command(r) => assert!(
-                r.program.ends_with(r"Emulators\RetroArch\retroarch.exe"),
-                "{:?}",
-                r.program
-            ),
-            LaunchPlan::Uri(u) => panic!("unexpected URI {u}"),
-        }
-        assert!(s.launch_plan(99_999).is_err());
+        let id = actraiser(&s);
+        // The fixture's retroarch.exe is an empty file: Windows cannot start it.
+        let f = s.begin(id, None).err().unwrap();
+        assert_eq!(f.kind, FailureKind::Failed, "{}", f.message);
+        assert!(f.message.contains("starting"), "{}", f.message);
+        // A command whose emulator has no find rule.
+        s.set_game_emulator(id, Some("Snes9x (Standalone)"))
+            .unwrap();
+        let f = s.begin(id, None).err().unwrap();
+        assert_eq!(f.kind, FailureKind::EmulatorNotFound);
+        assert_eq!(f.alternatives, vec!["Snes9x - Current"]);
+        assert!(!s.request_stop(), "nothing runs");
+    }
+
+    #[test]
+    fn emulator_choices_through_the_state() {
+        let (_tmp, s) = state();
+        let id = actraiser(&s);
+        let c = s.emulator_choice(id).unwrap().unwrap();
+        assert_eq!(c.current.as_deref(), Some("Snes9x - Current"));
+        assert_eq!(
+            s.system_emulator_choice("snes")
+                .unwrap()
+                .unwrap()
+                .options
+                .len(),
+            2
+        );
+        s.set_system_emulator("snes", Some("Snes9x (Standalone)"))
+            .unwrap();
+        assert_eq!(
+            s.emulator_choice(id).unwrap().unwrap().current.as_deref(),
+            Some("Snes9x (Standalone)")
+        );
+        assert!(s.discs(id).unwrap().is_empty());
+        assert!(!s.ui_settings().start_hidden);
     }
 
     #[test]

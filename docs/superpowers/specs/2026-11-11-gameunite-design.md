@@ -393,8 +393,8 @@ GameUnite/
 
 ### À faire avant le jalon 2 (revue finale du 1a)
 
-- Un jeu absent d'un import est supprimé avec ses données (`ON DELETE CASCADE` sur `game_user`, `play_sessions`) : sans gravité tant qu'elles viennent d'ES-DE, mais à remplacer par une suppression douce (`missing_since`, purge après N jours) avant que GameUnite écrive ses propres sessions (jalon 2). Le pool du PC change souvent (`roms-pool.ps1 remove`).
-- Choix d'émulateur fait dans GameUnite (`emulator_override`, section 6.1) : prévu au jalon 2, pas encore pris en compte.
+- Fait au jalon 2 : un jeu absent d'un import est supprimé avec ses données (`ON DELETE CASCADE` sur `game_user`, `play_sessions`) : sans gravité tant qu'elles viennent d'ES-DE, mais à remplacer par une suppression douce (`missing_since`, purge après N jours) avant que GameUnite écrive ses propres sessions (jalon 2). Le pool du PC change souvent (`roms-pool.ps1 remove`).
+- Fait au jalon 2 : choix d'émulateur fait dans GameUnite (`emulator_override`, section 6.1) : prévu au jalon 2, pas encore pris en compte.
 
 ## 18. Décisions prises pendant le jalon 1b
 
@@ -410,3 +410,19 @@ GameUnite/
 - Manettes : `gu-input` émet `nav` seulement quand la fenêtre a le focus ; Select, LT/RT et Menu sont émis mais sans action avant le jalon 3.
 - Réglages ajoutés : `language`, `input.nintendoConfirmEast` (vrai par défaut), `pcGames.hideEsdeDuplicates`.
 
+
+## 19. Décisions prises pendant le jalon 2
+
+- Suppression douce : `games.missing_since` ; un jeu absent est masqué partout et garde ses données, purgé après `library.purgeMissingAfterDays` (30) jours.
+- Choix d'émulateur : jeu (GameUnite) > `<altemulator>` > console (GameUnite, `systems.emulator_override`) > `<alternativeEmulator>` > première commande ; « Par défaut » efface aussi la valeur ES-DE. Choix de la console sur sa page (Réglages au jalon 5). « Essayer avec » ne change rien d'enregistré.
+- `%RPCS3_GAMEID%` laissé tel quel pour RPCS3 ; `%GAMEENTRYDIR%` = dossier de l'entrée pour un jeu en dossier, sinon dossier du fichier.
+- Disques d'un `.m3u` non importés ; `game_user.disc_choice` lance un disque précis.
+- Fiche : « Jouer » seulement ; « Continuer » / « Nouvelle partie » demandent de connaître les sauvegardes d'état de chaque émulateur : reportés.
+- Suivi : objet de tâche Windows sans `KILL_ON_JOB_CLOSE` ; jeux de boutiques suivis par leurs processus sous `install_dir` (3 min pour apparaître) ; scrutation 2 s ; `%RUNINBACKGROUND%` suivi sans pause de l'interface.
+- Sortie : `WM_CLOSE` puis arrêt forcé après 6 s (12 s jeu PC) ; RetroArch exclu par défaut (`launch.selfExitEmulators`).
+- Combo : dans `gu-input`, toutes manettes, fenêtre au premier plan ou non ; activable seulement (remappage au jalon 5).
+- Fermeture en moins de 3 s sans demande : écran d'erreur (code, 12 lignes du journal, alternatives). Table de journaux par défaut + `launch.emulatorLogs`.
+- Premier plan : Alt simulé (`SendInput`) puis `SetForegroundWindow`.
+- Scripts : `gu-events`, `.bat/.cmd` directs, `.ps1` par PowerShell, `.py` par `python` ou `py` ; startup, quit, game-start, game-end, library-updated (écran de veille au jalon 3).
+- Réécriture ES-DE : file par jeu et par groupe de champs (`favorite`, `play`, `emulator`) + par console ; seuls les champs changés par GameUnite sont écrits ; jamais avec `ES-DE.exe` lancé ; collections perso au jalon 3.
+- Ligne de commande : `gu_app::cli` partagé par `gameunite.exe` et `gameunite-cli` ; console parente par `AttachConsole` ; instance unique (`tauri-plugin-single-instance`) ; `--list` donne `launch` et `cover`.

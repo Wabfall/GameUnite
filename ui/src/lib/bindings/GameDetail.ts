@@ -2,4 +2,12 @@
 import type { CollectionRef } from "./CollectionRef";
 import type { GameSummary } from "./GameSummary";
 
-export type GameDetail = { summary: GameSummary, path: string, isDir: boolean, description: string | null, releaseDate: string | null, developer: string | null, publisher: string | null, playersMin: number | null, launchUri: string | null, altEmulator: string | null, folderlink: string | null, installDir: string | null, collections: Array<CollectionRef>, };
+export type GameDetail = { summary: GameSummary, path: string, isDir: boolean, description: string | null, releaseDate: string | null, developer: string | null, publisher: string | null, playersMin: number | null, launchUri: string | null, altEmulator: string | null, folderlink: string | null, installDir: string | null, 
+/**
+ * Emulator chosen in GameUnite for this game.
+ */
+emulatorOverride: string | null, 
+/**
+ * Disc chosen for a `.m3u` game.
+ */
+discChoice: string | null, collections: Array<CollectionRef>, };

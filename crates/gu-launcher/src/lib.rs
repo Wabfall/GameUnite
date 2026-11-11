@@ -3,12 +3,18 @@
 pub mod command;
 pub mod env;
 pub mod find;
+pub mod logs;
+mod platform;
+pub mod process;
 pub mod spawn;
+pub mod watch;
 
 pub use command::{choose_command, resolve, LaunchContext, Resolved};
 pub use env::{HostEnv, RealEnv};
 pub use find::{find_core, find_emulator, Found};
+pub use process::{close_windows, is_running, pids_under, terminate, Tracked};
 pub use spawn::{open_uri, spawn};
+pub use watch::{Status, Watch};
 
 #[derive(Debug, thiserror::Error)]
 pub enum LaunchError {
@@ -30,8 +36,6 @@ pub enum LaunchError {
     NeedsEmulator(&'static str),
     #[error("unknown variable {0} in launch command")]
     UnknownVariable(String),
-    #[error("variable {0} is not supported yet (milestone 2)")]
-    Unsupported(String),
     #[error("%ESPATH% is needed but the ES-DE install folder is unknown")]
     MissingEsPath,
     #[error("empty launch command")]

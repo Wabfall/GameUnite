@@ -115,6 +115,15 @@ pub fn esde_datetime(s: &str) -> Option<i64> {
     Some(dt.and_local_timezone(Local).earliest()?.timestamp())
 }
 
+/// Unix seconds → `20261108T213000`, local time, as ES-DE writes it.
+pub fn format_esde_datetime(ts: i64) -> Option<String> {
+    use chrono::TimeZone;
+    Local
+        .timestamp_opt(ts, 0)
+        .single()
+        .map(|d| d.format("%Y%m%dT%H%M%S").to_string())
+}
+
 /// `1` → (1,1), `1-4` → (1,4), `4` → (1,4), `2+` → (1,2).
 pub fn parse_players(s: &str) -> Option<(u8, u8)> {
     let nums: Vec<u8> = s
@@ -192,6 +201,13 @@ mod tests {
         assert_eq!(parse_players("2+"), Some((1, 2)));
         assert_eq!(parse_players("?"), None);
         assert_eq!(parse_players("0"), None);
+    }
+
+    #[test]
+    fn datetime_round_trip() {
+        let s = format_esde_datetime(1_700_000_000).unwrap();
+        assert_eq!(s.len(), 15);
+        assert_eq!(esde_datetime(&s), Some(1_700_000_000));
     }
 
     #[test]

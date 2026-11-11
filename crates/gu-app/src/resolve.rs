@@ -1,10 +1,144 @@
-//! Resolving a library game to a launch command.
+//! From a library game to what starts it (spec §6.1): command with the chosen emulator,
+//! disc of a playlist, or store URI.
 
-use crate::pipeline::{system_dir, Sources};
-use anyhow::{anyhow, Context};
+use crate::pipeline::{system_dir, Sources, PC_SYSTEM};
+use anyhow::{anyhow, bail, Context};
+use gu_core::GameId;
+use gu_esde::m3u::{is_m3u, m3u_discs};
+use gu_esde::systems::SystemDef;
 use gu_launcher::{choose_command, resolve, HostEnv, LaunchContext, Resolved};
-use gu_library::Library;
+use gu_library::{LaunchPrefs, Library};
+use serde::Serialize;
+use std::path::{Path, PathBuf};
+use ts_rs::TS;
 
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct EmulatorOption {
+    pub label: String,
+    pub available: bool,
+    /// Program found, or why not.
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct EmulatorChoice {
+    pub options: Vec<EmulatorOption>,
+    /// Label used now.
+    pub current: Option<String>,
+    /// GameUnite's own choice at this level (game or system).
+    pub chosen: Option<String>,
+    /// Label used once this level is back to "default".
+    pub fallback: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum Plan {
+    Command(Resolved),
+    Store {
+        uri: String,
+        install_dir: Option<PathBuf>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Target {
+    pub id: GameId,
+    pub name: String,
+    pub system_id: String,
+    pub system_full: String,
+    /// Absolute game path (or the store key), first argument of the event scripts.
+    pub script_path: String,
+    pub plan: Plan,
+}
+
+fn system_def<'a>(src: &'a Sources, system: &str) -> anyhow::Result<&'a SystemDef> {
+    src.systems
+        .iter()
+        .find(|s| s.name == system)
+        .ok_or_else(|| anyhow!("unknown system {system}"))
+}
+
+fn prefs_of(lib: &Library, id: GameId) -> anyhow::Result<LaunchPrefs> {
+    lib.launch_prefs(id)?
+        .ok_or_else(|| anyhow!("game {id} is not in the library"))
+}
+
+/// Path given to the command, and folder of the gamelist entry when it is a folder.
+fn launch_path(p: &LaunchPrefs, dir: &Path) -> (String, Option<PathBuf>) {
+    if let Some(link) = &p.folderlink {
+        return (format!("{}/{link}", p.path), Some(dir.join(&p.path)));
+    }
+    if let Some(disc) = p.disc_choice.as_deref().filter(|_| is_m3u(&p.path)) {
+        if dir.join(disc).is_file() {
+            return (disc.to_string(), None);
+        }
+    }
+    (p.path.clone(), p.is_dir.then(|| dir.join(&p.path)))
+}
+
+/// What starts game `id`. `emulator`: a label for this launch only (launch error screen).
+pub fn prepare(
+    src: &Sources,
+    lib: &Library,
+    id: GameId,
+    emulator: Option<&str>,
+    env: &dyn HostEnv,
+) -> anyhow::Result<Target> {
+    let p = prefs_of(lib, id)?;
+    if p.system_id == PC_SYSTEM {
+        let uri = p.launch_uri.clone().context("no launch URI")?;
+        return Ok(Target {
+            id,
+            name: p.name.clone(),
+            system_id: p.system_id.clone(),
+            system_full: "PC".into(),
+            script_path: p.path.clone(),
+            plan: Plan::Store {
+                uri,
+                install_dir: p.install_dir.as_ref().map(PathBuf::from),
+            },
+        });
+    }
+    let def = system_def(src, &p.system_id)?;
+    let mut prefs = vec![emulator];
+    prefs.extend(p.emulator_prefs());
+    let cmd = choose_command(def, &prefs)?;
+    let dir = system_dir(def, &src.rom_root);
+    let (game_path, entry_dir) = launch_path(&p, &dir);
+    let ctx = LaunchContext {
+        rom_root: &src.rom_root,
+        system_dir: &dir,
+        game_path: &game_path,
+        entry_dir: entry_dir.as_deref(),
+        espath: src.espath(),
+        rules: &src.rules,
+    };
+    let mut r = resolve(&cmd.template, &ctx, env).with_context(|| {
+        format!(
+            "{}/{} with \"{}\"",
+            p.system_id,
+            p.path,
+            cmd.label.as_deref().unwrap_or("default")
+        )
+    })?;
+    r.label = cmd.label.clone();
+    Ok(Target {
+        id,
+        name: p.name.clone(),
+        system_id: p.system_id.clone(),
+        system_full: def.full_name.clone(),
+        script_path: dir.join(&p.path).to_string_lossy().into_owned(),
+        plan: Plan::Command(r),
+    })
+}
+
+/// `<system>/<path>` to its command (ROM games only; `gameunite-cli check-systems`).
 pub fn resolve_game(
     src: &Sources,
     lib: &Library,
@@ -12,37 +146,122 @@ pub fn resolve_game(
     path: &str,
     env: &dyn HostEnv,
 ) -> anyhow::Result<Resolved> {
-    let def = src
-        .systems
-        .iter()
-        .find(|s| s.name == system)
-        .ok_or_else(|| anyhow!("unknown system {system}"))?;
-    let (sys_alt, game_alt) = lib.alt_emulators(system, path)?;
-    let cmd = choose_command(def, sys_alt.as_deref(), game_alt.as_deref())?;
-    let dir = system_dir(def, &src.rom_root);
-    // A folder game with a <folderlink> is launched through that file, as in ES-DE.
-    let game_path = match lib
+    let id = lib
         .game_id(system, path)?
-        .map(|id| lib.game(id))
-        .transpose()?
-        .flatten()
-    {
-        Some(d) if d.folderlink.is_some() => format!("{path}/{}", d.folderlink.unwrap_or_default()),
-        _ => path.to_string(),
-    };
+        .ok_or_else(|| anyhow!("{system}/{path} is not in the library"))?;
+    match prepare(src, lib, id, None, env)?.plan {
+        Plan::Command(r) => Ok(r),
+        Plan::Store { .. } => bail!("{system}/{path} is a store game"),
+    }
+}
+
+fn options(src: &Sources, def: &SystemDef, env: &dyn HostEnv) -> Vec<EmulatorOption> {
+    let dir = system_dir(def, &src.rom_root);
     let ctx = LaunchContext {
         rom_root: &src.rom_root,
         system_dir: &dir,
-        game_path: &game_path,
+        game_path: "game",
+        entry_dir: None,
         espath: src.espath(),
         rules: &src.rules,
     };
-    let mut r = resolve(&cmd.template, &ctx, env).with_context(|| {
-        format!(
-            "{system}/{path} with \"{}\"",
-            cmd.label.as_deref().unwrap_or("default")
-        )
-    })?;
-    r.label = cmd.label.clone();
-    Ok(r)
+    def.commands
+        .iter()
+        .enumerate()
+        .map(|(i, c)| {
+            let label = c.label.clone().unwrap_or_else(|| format!("#{}", i + 1));
+            match resolve(&c.template, &ctx, env) {
+                Ok(r) => EmulatorOption {
+                    label,
+                    available: true,
+                    detail: r.program.display().to_string(),
+                },
+                Err(e) => EmulatorOption {
+                    label,
+                    available: false,
+                    detail: e.to_string(),
+                },
+            }
+        })
+        .collect()
+}
+
+fn label_of(def: &SystemDef, prefs: &[Option<&str>]) -> Option<String> {
+    choose_command(def, prefs)
+        .ok()
+        .and_then(|c| c.label.clone())
+}
+
+/// Emulators for one game; `None` for a store game.
+pub fn emulator_choice(
+    src: &Sources,
+    lib: &Library,
+    id: GameId,
+    env: &dyn HostEnv,
+) -> anyhow::Result<Option<EmulatorChoice>> {
+    let p = prefs_of(lib, id)?;
+    if p.system_id == PC_SYSTEM {
+        return Ok(None);
+    }
+    let def = system_def(src, &p.system_id)?;
+    Ok(Some(EmulatorChoice {
+        options: options(src, def, env),
+        current: label_of(def, &p.emulator_prefs()),
+        chosen: p.game_override.clone(),
+        fallback: label_of(
+            def,
+            &[p.system_override.as_deref(), p.system_alt.as_deref()],
+        ),
+    }))
+}
+
+/// Emulators for a whole system; `None` for PC games.
+pub fn system_emulator_choice(
+    src: &Sources,
+    lib: &Library,
+    system: &str,
+    env: &dyn HostEnv,
+) -> anyhow::Result<Option<EmulatorChoice>> {
+    if system == PC_SYSTEM {
+        return Ok(None);
+    }
+    let def = system_def(src, system)?;
+    let (chosen, alt) = lib.system_emulator(system)?;
+    Ok(Some(EmulatorChoice {
+        options: options(src, def, env),
+        current: label_of(def, &[chosen.as_deref(), alt.as_deref()]),
+        chosen,
+        fallback: label_of(def, &[]),
+    }))
+}
+
+/// Other emulators of the game's system found on this PC (launch error screen).
+pub fn alternatives(
+    src: &Sources,
+    lib: &Library,
+    id: GameId,
+    used: Option<&str>,
+    env: &dyn HostEnv,
+) -> Vec<String> {
+    let Ok(Some(c)) = emulator_choice(src, lib, id, env) else {
+        return Vec::new();
+    };
+    c.options
+        .into_iter()
+        .filter(|o| o.available && Some(o.label.as_str()) != used)
+        .map(|o| o.label)
+        .collect()
+}
+
+/// Discs of a `.m3u` game, relative to the system folder; empty for other games.
+pub fn discs(src: &Sources, lib: &Library, id: GameId) -> anyhow::Result<Vec<String>> {
+    let p = prefs_of(lib, id)?;
+    if p.system_id == PC_SYSTEM || !is_m3u(&p.path) {
+        return Ok(Vec::new());
+    }
+    let dir = system_dir(system_def(src, &p.system_id)?, &src.rom_root);
+    let text = std::fs::read(dir.join(&p.path))
+        .map(|b| String::from_utf8_lossy(&b).into_owned())
+        .unwrap_or_default();
+    Ok(m3u_discs(&text, &p.path))
 }

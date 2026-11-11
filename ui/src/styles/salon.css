@@ -208,3 +208,24 @@ body { margin: 0; }
 .tile.poster .tname { left: 8%; right: 8%; bottom: 8%; font-size: 15px; }
 .home-empty { position: absolute; z-index: 3; left: var(--gl); right: var(--gr); top: 42vh; max-width: 60ch; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; font-size: 17px; line-height: 1.5; color: var(--fg-dim); }
 .home-empty p { margin: 0; }
+/* Milestone 2: dialogs, session panel, paused interface */
+.modal-wrap { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px; background: rgba(11,12,16,.55); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+.panel { width: min(720px, 100%); max-height: calc(100vh - 64px); overflow: auto; padding: 28px; border-radius: 22px; background: rgba(28,30,38,.94); box-shadow: 0 30px 60px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.07); display: flex; flex-direction: column; gap: 16px; }
+.panel h2 { margin: 0; font-family: var(--display); font-weight: 700; font-size: 26px; letter-spacing: -.01em; }
+.panel .eyebrow { font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #ff7a7a; }
+.panel p { margin: 0; color: var(--fg-dim); line-height: 1.55; }
+.panel pre { margin: 0; padding: 14px 16px; border-radius: 12px; background: rgba(0,0,0,.45); color: var(--fg-dim); font-size: 12px; line-height: 1.6; white-space: pre-wrap; word-break: break-all; }
+.panel .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.opts { display: flex; flex-direction: column; gap: 6px; }
+.opt { display: flex; justify-content: space-between; align-items: center; gap: 12px; border: 0; border-radius: 12px; padding: 12px 16px; background: var(--glass); color: var(--fg); font: inherit; font-weight: 600; text-align: left; cursor: pointer; outline: none; transition: background .2s, color .2s; }
+.opt small { color: var(--fg-faint); font-weight: 500; }
+.opt.on::after { content: "✓"; }
+.opt.off { opacity: .45; cursor: default; }
+.opt.f { background: var(--fg); color: var(--ink); }
+.opt.f small { color: rgba(11,12,16,.6); }
+.session-end { position: fixed; z-index: 25; top: 24px; left: 50%; transform: translate(-50%, -20px); opacity: 0; transition: opacity .3s, transform .3s; display: flex; align-items: center; gap: 14px; padding: 12px 22px; border-radius: 18px; background: rgba(28,30,38,.94); box-shadow: 0 20px 40px rgba(0,0,0,.5); pointer-events: none; max-width: calc(100vw - 32px); }
+.session-end.on { opacity: 1; transform: translate(-50%, 0); }
+.session-end img { width: 40px; border-radius: 6px; }
+.session-end b { display: block; font-size: 15px; }
+.session-end span { font-size: 13px; color: var(--fg-faint); }
+body.ingame * { animation-play-state: paused !important; }

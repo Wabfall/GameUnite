@@ -1,0 +1,90 @@
+import type { EmulatorChoice } from "./bindings/EmulatorChoice";
+import type { Ended } from "./bindings/Ended";
+import type { LaunchFailure } from "./bindings/LaunchFailure";
+import { duration } from "./format";
+import { t } from "./i18n";
+
+/** What the launch error screen shows (maquette 11). */
+export type LaunchErrorView = {
+  id: number;
+  name: string;
+  eyebrow: string;
+  title: string;
+  text: string;
+  lines: string[];
+  alternatives: string[];
+  hasLog: boolean;
+};
+
+export type ChoiceOption = { id: string; label: string; detail?: string; disabled?: boolean; on?: boolean };
+
+export function isFailure(e: unknown): e is LaunchFailure {
+  return typeof e === "object" && e !== null && "kind" in e && "message" in e && "id" in e;
+}
+
+/** Windows crash codes (NTSTATUS) read better in hexadecimal: -1073741819 → 0xC0000005. */
+export function exitCode(code: number): string {
+  return code < 0 || code > 0xffff ? "0x" + (code >>> 0).toString(16).toUpperCase().padStart(8, "0") : String(code);
+}
+
+export function failureView(f: LaunchFailure): LaunchErrorView {
+  const text =
+    f.kind === "emulator_not_found"
+      ? t("launch.not_found")
+      : f.kind === "blocked"
+        ? t("launch.blocked", { message: f.message })
+        : f.message;
+  return {
+    id: f.id,
+    name: f.name,
+    eyebrow: "",
+    title: t("launch.failed.title", { name: f.name }),
+    text,
+    lines: f.kind === "emulator_not_found" ? f.tried : [],
+    alternatives: f.alternatives,
+    hasLog: false,
+  };
+}
+
+export function quickExitView(e: Ended): LaunchErrorView {
+  const parts = [
+    e.exitCode === null ? "" : t("launch.quick.code", { code: exitCode(e.exitCode) }),
+    e.logTail.length ? t("launch.quick.log") : "",
+  ];
+  return {
+    id: e.id,
+    name: e.name,
+    eyebrow: t("launch.quick.eyebrow", { n: e.durationS }),
+    title: t("launch.quick.title", { name: e.name }),
+    text: parts.filter(Boolean).join(" "),
+    lines: e.logTail,
+    alternatives: e.alternatives,
+    hasLog: e.logPath !== null,
+  };
+}
+
+/** The two lines of the "session over" panel (maquette 12). */
+export function sessionLines(e: Ended): [string, string] {
+  const second = [e.playtimeS ? t("session.total", { d: duration(e.playtimeS) }) : "", ...e.messages];
+  return [t("session.ended", { d: duration(Math.max(e.durationS, 1)) }), second.filter(Boolean).join(" · ")];
+}
+
+/** Choices of the emulator picker: "default" first, then each command of the system. */
+export function emulatorOptions(c: EmulatorChoice): ChoiceOption[] {
+  return [
+    { id: "", label: t("choice.default", { name: c.fallback ?? "?" }), on: c.chosen === null },
+    ...c.options.map((o) => ({
+      id: o.label,
+      label: o.label,
+      detail: o.available ? undefined : t("choice.unavailable"),
+      disabled: !o.available,
+      on: o.label === c.chosen,
+    })),
+  ];
+}
+
+/** `multi/FF VII (Disc 2).chd` → `FF VII (Disc 2)`; no disc → the whole playlist. */
+export function discName(path: string | null): string {
+  if (!path) return t("game.disc.all");
+  return (path.split("/").pop() ?? path).replace(/\.[^.]+$/, "");
+}

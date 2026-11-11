@@ -21,6 +21,12 @@ pub fn start(app: AppHandle) {
                 let _ = handle.emit("nav", nav);
             }
         }
+        InputEvent::ExitCombo => {
+            let state = handle.state::<AppState>();
+            if state.settings().launch.exit_combo && state.request_stop() {
+                tracing::info!("exit combo: closing the game");
+            }
+        }
         InputEvent::PadChanged {
             kind,
             name,

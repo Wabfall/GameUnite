@@ -120,6 +120,57 @@ fn attach(stack: &mut [Element], roots: &mut Vec<Element>, el: Element) {
     }
 }
 
+/// Writes top-level elements back, like ES-DE (pugixml): declaration, one root per line,
+/// text kept as is (it holds the original indentation), `<x />` for empty elements.
+pub fn write_document(roots: &[Element]) -> String {
+    let mut out = String::from("<?xml version=\"1.0\"?>\n");
+    for r in roots {
+        write_element(r, &mut out);
+        out.push('\n');
+    }
+    out
+}
+
+fn write_element(e: &Element, out: &mut String) {
+    out.push('<');
+    out.push_str(&e.name);
+    for (k, v) in &e.attrs {
+        out.push(' ');
+        out.push_str(k);
+        out.push_str("=\"");
+        out.push_str(&escape(v, true));
+        out.push('"');
+    }
+    if e.children.is_empty() {
+        out.push_str(" />");
+        return;
+    }
+    out.push('>');
+    for n in &e.children {
+        match n {
+            Node::Text(t) => out.push_str(&escape(t, false)),
+            Node::Elem(c) => write_element(c, out),
+        }
+    }
+    out.push_str("</");
+    out.push_str(&e.name);
+    out.push('>');
+}
+
+fn escape(s: &str, attr: bool) -> String {
+    let mut o = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            '&' => o.push_str("&amp;"),
+            '<' => o.push_str("&lt;"),
+            '>' => o.push_str("&gt;"),
+            '"' if attr => o.push_str("&quot;"),
+            c => o.push(c),
+        }
+    }
+    o
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -166,5 +217,11 @@ line 2</desc></game>
     fn rejects_broken_xml() {
         assert!(parse_document("<a><b></a>").is_err());
         assert!(parse_document("<a>").is_err());
+    }
+
+    #[test]
+    fn writing_an_unchanged_document_gives_it_back() {
+        let xml = "<?xml version=\"1.0\"?>\n<gameList>\n\t<game>\n\t\t<path>./A &amp; B.zip</path>\n\t\t<name>Tom &lt;3</name>\n\t\t<image />\n\t\t<sortname>keep me</sortname>\n\t</game>\n</gameList>\n";
+        assert_eq!(write_document(&parse_document(xml).unwrap()), xml);
     }
 }

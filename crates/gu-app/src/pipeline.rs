@@ -7,6 +7,7 @@ use gu_esde::detect::{default_candidates, detect, EsdeLocation};
 use gu_esde::find_rules::{parse_find_rules, FindRules};
 use gu_esde::gamelist::{parse_gamelist, GamelistEntry};
 use gu_esde::known::system_info;
+use gu_esde::m3u::{is_m3u, m3u_discs};
 use gu_esde::media::MediaIndex;
 use gu_esde::scan::{scan_system, RomFile};
 use gu_esde::settings::{parse_settings, EsdeSettings};
@@ -348,8 +349,18 @@ pub fn build_batch(
         let media = MediaIndex::build(&src.media_root, &def.name);
         let dedupe =
             hide_store_duplicates && def.name == ESDE_WINDOWS_SYSTEM && !pc_games.is_empty();
-        let games: Vec<ImportGame> = scan_system(&dir, &def.extensions, &skip, &folder_games)
+        let roms = scan_system(&dir, &def.extensions, &skip, &folder_games);
+        // The `.m3u` is the game: the discs it lists are not (spec §6.1).
+        let discs: HashSet<String> = roms
             .iter()
+            .filter(|r| !r.is_dir && is_m3u(&r.rel_path))
+            .filter_map(|r| std::fs::read(dir.join(&r.rel_path)).ok().map(|b| (r, b)))
+            .flat_map(|(r, b)| m3u_discs(&String::from_utf8_lossy(&b), &r.rel_path))
+            .map(|p| p.to_lowercase())
+            .collect();
+        let games: Vec<ImportGame> = roms
+            .iter()
+            .filter(|rom| !discs.contains(&rom.rel_path.to_lowercase()))
             .map(|rom| {
                 esde_game(
                     rom,
@@ -425,7 +436,10 @@ pub fn run_import(
     warnings.extend(more);
     paths.ensure_dirs()?;
     let mut lib = Library::open(&paths.db_path())?;
-    let report = lib.apply_import(&batch, chrono::Utc::now().timestamp())?;
+    let now = chrono::Utc::now().timestamp();
+    let mut report = lib.apply_import(&batch, now)?;
+    let days = i64::from(settings.library.purge_missing_after_days);
+    report.purged = lib.purge_missing(now - days * 86_400)?;
     Ok((report, warnings))
 }
 
@@ -467,6 +481,52 @@ mod tests {
         let (batch, w) = build_batch(&src, &[], true);
         assert!(w.is_empty(), "{w:?}");
         assert_eq!(batch.systems[0].games[0].meta.name, "Act Raiser");
+    }
+
+    #[test]
+    fn discs_of_a_playlist_are_not_games() {
+        let tmp = tempfile::tempdir().unwrap();
+        let psx = tmp.path().join("roms/psx");
+        std::fs::create_dir_all(psx.join("multi")).unwrap();
+        std::fs::create_dir_all(tmp.path().join("data/gamelists")).unwrap();
+        std::fs::write(
+            psx.join("Final Fantasy VII.m3u"),
+            "multi/Final Fantasy VII (Disc 1).cue\nmulti/Final Fantasy VII (Disc 2).cue\n",
+        )
+        .unwrap();
+        for f in [
+            "multi/Final Fantasy VII (Disc 1).cue",
+            "multi/Final Fantasy VII (Disc 2).cue",
+            "Vagrant Story.cue",
+        ] {
+            std::fs::write(psx.join(f), "").unwrap();
+        }
+        let src = Sources {
+            location: Some(EsdeLocation {
+                data_dir: tmp.path().join("data"),
+                install_dir: None,
+            }),
+            esde_settings: EsdeSettings::default(),
+            rom_root: tmp.path().join("roms"),
+            media_root: tmp.path().join("media"),
+            systems: vec![SystemDef {
+                name: "psx".into(),
+                full_name: "PlayStation".into(),
+                path: "%ROMPATH%/psx".into(),
+                extensions: vec![".cue".into(), ".m3u".into()],
+                commands: Vec::new(),
+                platforms: vec!["psx".into()],
+            }],
+            rules: FindRules::default(),
+            warnings: Vec::new(),
+        };
+        let (batch, _) = build_batch(&src, &[], true);
+        let paths: Vec<_> = batch.systems[0]
+            .games
+            .iter()
+            .map(|g| g.path.as_str())
+            .collect();
+        assert_eq!(paths, vec!["Final Fantasy VII.m3u", "Vagrant Story.cue"]);
     }
 
     fn pc(store: gu_pcgames::Store, id: &str, name: &str) -> PcGame {
