@@ -30,8 +30,12 @@ fn imports_the_fixture_and_resolves_commands() {
         store: Store::Steam,
         id: "1145360".into(),
         name: "Hades".into(),
-        install_dir: None,
+        install_dir: Some(PathBuf::from(r"D:\Steam\common\Hades")),
         launch_uri: "steam://rungameid/1145360".into(),
+        images: vec![(
+            MediaKind::Cover,
+            PathBuf::from(r"D:\Steam\cache\1145360\library_600x900.jpg"),
+        )],
     }];
     let (batch, warnings) = build_batch(&src, &pc);
     assert!(warnings.is_empty(), "{warnings:?}");
@@ -108,6 +112,11 @@ fn imports_the_fixture_and_resolves_commands() {
     assert_eq!(
         lib.game(hades).unwrap().unwrap().launch_uri.as_deref(),
         Some("steam://rungameid/1145360")
+    );
+    let hades_detail = lib.game(hades).unwrap().unwrap();
+    assert_eq!(
+        hades_detail.install_dir.as_deref(),
+        Some(r"D:\Steam\common\Hades")
     );
 }
 

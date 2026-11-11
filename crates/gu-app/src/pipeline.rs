@@ -245,6 +245,8 @@ fn pc_system(games: &[PcGame], order: usize) -> ImportSystem {
             .map(|p| {
                 let mut g = ImportGame::new(p.key(), p.name.clone(), p.store.prefix());
                 g.launch_uri = Some(p.launch_uri.clone());
+                g.install_dir = p.install_dir.clone();
+                g.media = p.images.clone();
                 g
             })
             .collect(),

@@ -2,6 +2,7 @@
 
 use crate::vdf::{self, Vdf};
 use crate::{PcGame, Store};
+use gu_core::MediaKind;
 use std::path::{Path, PathBuf};
 
 /// Runtimes, redistributables and tools that are not games.
@@ -32,6 +33,39 @@ pub fn library_dirs(steam_dir: &Path) -> Vec<PathBuf> {
     dirs
 }
 
+/// Images Steam keeps for its library view: `appcache/librarycache/<appid>/<file>`,
+/// sometimes one folder deeper (`<appid>/<hash>/<file>`).
+pub fn library_images(steam_dir: &Path, appid: &str) -> Vec<(MediaKind, PathBuf)> {
+    const FILES: [(&str, MediaKind); 3] = [
+        ("library_600x900.jpg", MediaKind::Cover),
+        ("library_hero.jpg", MediaKind::Fanart),
+        ("logo.png", MediaKind::Marquee),
+    ];
+    let dir = steam_dir.join("appcache/librarycache").join(appid);
+    if !dir.is_dir() {
+        return Vec::new();
+    }
+    let mut subdirs: Vec<PathBuf> = std::fs::read_dir(&dir)
+        .map(|rd| {
+            rd.flatten()
+                .map(|e| e.path())
+                .filter(|p| p.is_dir())
+                .collect()
+        })
+        .unwrap_or_default();
+    subdirs.sort();
+    FILES
+        .iter()
+        .filter_map(|(file, kind)| {
+            std::iter::once(dir.clone())
+                .chain(subdirs.iter().cloned())
+                .map(|d| d.join(file))
+                .find(|p| p.is_file())
+                .map(|p| (*kind, p))
+        })
+        .collect()
+}
+
 fn same_dir(a: &Path, b: &Path) -> bool {
     let norm = |p: &Path| {
         p.to_string_lossy()
@@ -58,6 +92,8 @@ pub fn steam_games(steam_dir: &Path) -> Vec<PcGame> {
                 continue;
             };
             if !out.iter().any(|g| g.id == game.id) {
+                let mut game = game;
+                game.images = library_images(steam_dir, &game.id);
                 out.push(game);
             }
         }
@@ -94,6 +130,7 @@ fn read_manifest(path: &Path, apps: &Path) -> Option<PcGame> {
         id: appid,
         name,
         install_dir: Some(install_dir),
+        images: Vec::new(),
     })
 }
 
@@ -110,6 +147,25 @@ mod tests {
             ),
         )
         .unwrap();
+    }
+
+    #[test]
+    fn finds_library_images_also_in_subfolders() {
+        let tmp = tempfile::tempdir().unwrap();
+        let cache = tmp.path().join("appcache/librarycache/42");
+        fs::create_dir_all(cache.join("4b6cf07")).unwrap();
+        fs::write(cache.join("library_600x900.jpg"), b"x").unwrap();
+        fs::write(cache.join("4b6cf07/logo.png"), b"x").unwrap();
+        fs::write(cache.join("header.jpg"), b"x").unwrap();
+        let imgs = library_images(tmp.path(), "42");
+        assert_eq!(
+            imgs,
+            vec![
+                (MediaKind::Cover, cache.join("library_600x900.jpg")),
+                (MediaKind::Marquee, cache.join("4b6cf07/logo.png")),
+            ]
+        );
+        assert!(library_images(tmp.path(), "43").is_empty());
     }
 
     #[test]

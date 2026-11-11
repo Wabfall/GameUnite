@@ -441,6 +441,7 @@ dependencies = [
 name = "gu-pcgames"
 version = "0.1.0"
 dependencies = [
+ "gu-core",
  "serde",
  "serde_json",
  "tempfile",
