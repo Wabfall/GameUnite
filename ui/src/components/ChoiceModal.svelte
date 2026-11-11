@@ -11,7 +11,7 @@
       {#if o.disabled}
         <div class="opt off"><span>{o.label}</span>{#if o.detail}<small>{o.detail}</small>{/if}</div>
       {:else}
-        <button class="fx opt" class:on={o.on} tabindex="-1" onclick={() => m.pick(o.id)}>
+        <button class="fx opt" class:on={o.on} data-opt={o.id} tabindex="-1" onclick={() => m.pick(o.id)}>
           <span>{o.label}</span>{#if o.detail}<small>{o.detail}</small>{/if}
         </button>
       {/if}

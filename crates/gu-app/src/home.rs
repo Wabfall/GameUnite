@@ -36,6 +36,23 @@ mod tests {
             spec.rows.iter().all(|r| r.collection.is_none()),
             "no user collection by default"
         );
+        let kid: Vec<&str> = spec
+            .rows
+            .iter()
+            .filter(|r| r.visible_in_kid_mode)
+            .map(|r| r.kind.as_str())
+            .collect();
+        assert_eq!(
+            kid,
+            vec![
+                "continue",
+                "favorites",
+                "systems",
+                "top_rated",
+                "collections",
+                "random"
+            ]
+        );
     }
 
     #[test]

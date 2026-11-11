@@ -1,25 +1,27 @@
 //! Everything the commands, the media protocol and the game thread share.
 
-use crate::events::UiSettings;
+use crate::events::{ModeChange, ModeView, Screensaver, UiSettings};
 use anyhow::Context;
 use gu_app::cli::{launch_target, CliCommand};
 use gu_app::esde_sync::{self, FlushReport, ESDE_PROCESS};
 use gu_app::home::load_home;
+use gu_app::modes::{self, valid_code, CodeCheck, CodeGate};
 use gu_app::pipeline::{load_sources, run_import, Sources};
 use gu_app::play::{self, Ended, FailureKind, LaunchFailure, PlayConfig, Running, Started};
 use gu_app::resolve::{self, EmulatorChoice};
-use gu_app::settings::{load_settings, Settings};
+use gu_app::settings::{load_settings, save_settings, ScreensaverKind, Settings, UiMode};
 use gu_core::{AppPaths, GameId, MediaKind};
 use gu_events::{Event, Outcome};
 use gu_launcher::RealEnv;
 use gu_library::{
-    CollectionRow, GameDetail, GameQuery, GameSummary, HomeRow, ImportReport, Library, SystemRow,
+    CollectionRow, GameDetail, GameFilter, GameQuery, GameSummary, GenreCount, HomeRow,
+    ImportReport, Library, SortBy, SystemRow,
 };
 use gu_media::ThumbCache;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, Mutex, MutexGuard, RwLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// What the media protocol asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,6 +51,7 @@ pub struct AppState {
     esde_waker: Mutex<Option<mpsc::Sender<()>>>,
     startup: Mutex<Option<CliCommand>>,
     start_hidden: AtomicBool,
+    gate: Mutex<CodeGate>,
 }
 
 fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -58,7 +61,8 @@ fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 impl AppState {
     pub fn new(paths: AppPaths, home: PathBuf, settings: Settings) -> anyhow::Result<Self> {
         paths.ensure_dirs()?;
-        let lib = Library::open(&paths.db_path()).context("opening the library")?;
+        let mut lib = Library::open(&paths.db_path()).context("opening the library")?;
+        lib.set_restriction(modes::restriction(&settings));
         let media_lib =
             Library::open_read_only(&paths.db_path()).context("opening the library for media")?;
         Ok(Self {
@@ -75,6 +79,7 @@ impl AppState {
             esde_waker: Mutex::new(None),
             startup: Mutex::new(None),
             start_hidden: AtomicBool::new(false),
+            gate: Mutex::new(CodeGate::default()),
         })
     }
 
@@ -117,6 +122,8 @@ impl AppState {
             nintendo_confirm_east: s.input.nintendo_confirm_east,
             start_hidden: self.start_hidden.load(Ordering::SeqCst),
             pause_interface: s.launch.pause_interface,
+            mode: s.interface.mode.as_str().into(),
+            screensaver_delay_min: s.screensaver.delay_min,
         }
     }
 
@@ -137,7 +144,11 @@ impl AppState {
     }
 
     pub fn game(&self, id: GameId) -> anyhow::Result<Option<GameDetail>> {
-        Ok(locked(&self.lib).game(id)?)
+        let lib = locked(&self.lib);
+        if lib.restriction().kid_only && !lib.is_visible(id)? {
+            return Ok(None);
+        }
+        Ok(lib.game(id)?)
     }
 
     pub fn similar(&self, id: GameId) -> anyhow::Result<Vec<GameSummary>> {
@@ -148,8 +159,13 @@ impl AppState {
         Ok(locked(&self.lib).systems()?)
     }
 
-    pub fn collections(&self) -> anyhow::Result<Vec<CollectionRow>> {
-        Ok(locked(&self.lib).collections()?)
+    pub fn collections(&self, include_hidden: bool) -> anyhow::Result<Vec<CollectionRow>> {
+        let s = self.settings();
+        let mut rows = locked(&self.lib).collections(include_hidden)?;
+        if s.interface.mode == UiMode::Kid && !s.kid.collections.is_empty() {
+            rows.retain(|c| s.kid.collections.contains(&c.name));
+        }
+        Ok(rows)
     }
 
     pub fn search(&self, text: &str, offset: u32, limit: u32) -> anyhow::Result<Vec<GameSummary>> {
@@ -269,6 +285,7 @@ impl AppState {
     }
 
     pub fn set_game_emulator(&self, id: GameId, label: Option<&str>) -> anyhow::Result<()> {
+        self.require_full()?;
         locked(&self.lib).set_game_emulator(id, label)?;
         self.wake_esde_writer();
         Ok(())
@@ -281,6 +298,7 @@ impl AppState {
     }
 
     pub fn set_system_emulator(&self, system: &str, label: Option<&str>) -> anyhow::Result<()> {
+        self.require_full()?;
         locked(&self.lib).set_system_emulator(system, label)?;
         self.wake_esde_writer();
         Ok(())
@@ -293,7 +311,182 @@ impl AppState {
     }
 
     pub fn set_disc(&self, id: GameId, disc: Option<&str>) -> anyhow::Result<()> {
+        self.require_full()?;
         Ok(locked(&self.lib).set_disc_choice(id, disc)?)
+    }
+
+    /// Edits are refused in Kiosk and Kid modes.
+    fn require_full(&self) -> anyhow::Result<()> {
+        if self.settings().interface.mode != UiMode::Full {
+            anyhow::bail!("mode_locked");
+        }
+        Ok(())
+    }
+
+    /// Changes `settings.json` (saved first, then used).
+    fn update_settings(&self, f: impl FnOnce(&mut Settings)) -> anyhow::Result<Settings> {
+        let mut guard = self.settings.write().unwrap_or_else(|e| e.into_inner());
+        let mut next = guard.clone();
+        f(&mut next);
+        save_settings(&self.paths.settings_path(), &next)?;
+        *guard = next.clone();
+        Ok(next)
+    }
+
+    /// A library edit: refused outside Full mode, then the ES-DE writer is woken.
+    fn edit<T>(&self, f: impl FnOnce(&mut Library) -> gu_library::Result<T>) -> anyhow::Result<T> {
+        self.require_full()?;
+        let out = f(&mut locked(&self.lib))?;
+        self.wake_esde_writer();
+        Ok(out)
+    }
+
+    pub fn create_collection(&self, name: &str) -> anyhow::Result<i64> {
+        self.edit(|l| l.create_collection(name))
+    }
+
+    pub fn rename_collection(&self, id: i64, name: &str) -> anyhow::Result<()> {
+        self.edit(|l| l.rename_collection(id, name))
+    }
+
+    pub fn delete_collection(&self, id: i64) -> anyhow::Result<()> {
+        self.edit(|l| l.delete_collection(id))
+    }
+
+    pub fn set_in_collection(&self, id: i64, game: GameId, on: bool) -> anyhow::Result<()> {
+        self.edit(|l| l.set_in_collection(id, game, on))
+    }
+
+    pub fn move_collection(&self, id: i64, delta: i32) -> anyhow::Result<()> {
+        self.edit(|l| l.move_collection(id, delta))
+    }
+
+    pub fn set_collection_group(&self, id: i64, group: Option<&str>) -> anyhow::Result<()> {
+        self.edit(|l| l.set_collection_group(id, group))
+    }
+
+    pub fn set_collection_hidden(&self, id: i64, hidden: bool) -> anyhow::Result<()> {
+        self.edit(|l| l.set_collection_hidden(id, hidden))
+    }
+
+    pub fn save_filter(
+        &self,
+        name: &str,
+        filter: &GameFilter,
+        sort: SortBy,
+    ) -> anyhow::Result<i64> {
+        self.edit(|l| l.save_filter(name, filter, sort))
+    }
+
+    pub fn collection_groups(&self) -> anyhow::Result<Vec<String>> {
+        Ok(locked(&self.lib).collection_groups()?)
+    }
+
+    pub fn genres(&self, q: &GameQuery) -> anyhow::Result<Vec<GenreCount>> {
+        Ok(locked(&self.lib).genres(q)?)
+    }
+
+    pub fn mode_view(&self) -> ModeView {
+        let s = self.settings();
+        ModeView {
+            mode: s.interface.mode.as_str().into(),
+            has_code: !s.interface.code.is_empty(),
+            locked_s: locked(&self.gate).locked_for(Instant::now()).unwrap_or(0),
+        }
+    }
+
+    /// Leaving Kiosk or Kid mode needs the code; entering one without a code sets it.
+    pub fn set_mode(&self, mode: UiMode, code: Option<Vec<String>>) -> anyhow::Result<ModeChange> {
+        let s = self.settings();
+        if s.interface.mode == mode {
+            return Ok(ModeChange::Ok);
+        }
+        if s.interface.mode != UiMode::Full && !s.interface.code.is_empty() {
+            let Some(given) = code.as_deref() else {
+                return Ok(ModeChange::CodeRequired);
+            };
+            match locked(&self.gate).check(&s.interface.code, given, Instant::now()) {
+                CodeCheck::Ok => {}
+                CodeCheck::Wrong { left } => return Ok(ModeChange::Wrong { left }),
+                CodeCheck::Locked { seconds } => return Ok(ModeChange::Locked { seconds }),
+            }
+        }
+        let mut new_code = None;
+        if mode != UiMode::Full && s.interface.code.is_empty() {
+            match code {
+                Some(c) if valid_code(&c) => new_code = Some(c),
+                _ => return Ok(ModeChange::NewCode),
+            }
+        }
+        let next = self.update_settings(|st| {
+            st.interface.mode = mode;
+            if let Some(c) = new_code {
+                st.interface.code = c;
+            }
+        })?;
+        locked(&self.lib).set_restriction(modes::restriction(&next));
+        tracing::info!("mode: {}", mode.as_str());
+        Ok(ModeChange::Ok)
+    }
+
+    /// A new code (Full mode only).
+    pub fn set_code(&self, code: Vec<String>) -> anyhow::Result<()> {
+        self.require_full()?;
+        if !valid_code(&code) {
+            anyhow::bail!("code_invalid");
+        }
+        self.update_settings(|s| s.interface.code = code)?;
+        Ok(())
+    }
+
+    /// 40 games at random from the screensaver's source: with a video when asked (and if
+    /// any), else with an illustration.
+    pub fn screensaver(&self) -> anyhow::Result<Screensaver> {
+        let cfg = self.settings().screensaver;
+        let lib = locked(&self.lib);
+        let mut q = GameQuery {
+            sort: SortBy::Random,
+            limit: 40,
+            ..GameQuery::default()
+        };
+        if cfg.source == "favorites" {
+            q.favorites_only = true;
+        } else if let Some(name) = cfg.source.strip_prefix("collection:") {
+            q.collection = lib
+                .collections(true)?
+                .into_iter()
+                .find(|c| c.name == name)
+                .map(|c| c.id);
+        }
+        if cfg.kind == ScreensaverKind::Video {
+            let games = lib.list_games(&GameQuery {
+                with_video: true,
+                ..q.clone()
+            })?;
+            if !games.is_empty() {
+                return Ok(Screensaver { video: true, games });
+            }
+        }
+        let games = lib.list_games(&GameQuery {
+            with_art: true,
+            ..q
+        })?;
+        Ok(Screensaver {
+            video: false,
+            games,
+        })
+    }
+
+    /// `screensaver-start` / `screensaver-end` scripts.
+    pub fn screensaver_event(&self, start: bool) {
+        let ev = if start {
+            gu_events::Event::ScreensaverStart
+        } else {
+            gu_events::Event::ScreensaverEnd
+        };
+        for t in self.run_event(ev).toasts() {
+            tracing::info!("screensaver script: {t}");
+        }
     }
 
     /// Log of the last game that closed at once (launch error screen).
@@ -319,7 +512,12 @@ impl AppState {
         let src = self.sources();
         let running = gu_launcher::is_running(ESDE_PROCESS);
         let mut lib = locked(&self.lib);
-        esde_sync::flush(&mut lib, &src, running)
+        let mut report = esde_sync::flush(&mut lib, &src, running)?;
+        let c = esde_sync::flush_collections(&mut lib, &src, running)?;
+        report.collections = c.written + c.removed;
+        report.waiting |= c.waiting;
+        report.errors.extend(c.errors);
+        Ok(report)
     }
 
     /// Scripts of an event without a game (startup, quit, library-updated).
@@ -395,7 +593,79 @@ mod tests {
             s.count_games(&GameQuery::default()).unwrap() as usize,
             s.list_games(&GameQuery::default()).unwrap().len()
         );
-        assert_eq!(s.collections().unwrap()[0].name, "Canapé");
+        assert!(s
+            .collections(false)
+            .unwrap()
+            .iter()
+            .any(|c| c.name == "Canapé"));
+    }
+
+    fn keys(v: &[&str]) -> Vec<String> {
+        v.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn kid_mode_hides_games_and_locks_editing() {
+        use gu_app::settings::UiMode;
+        let (_tmp, s) = state();
+        let id = actraiser(&s);
+        let col = s.create_collection("Essai").unwrap();
+        assert!(s.game(id).unwrap().is_some());
+        assert_eq!(s.set_mode(UiMode::Kid, None).unwrap(), ModeChange::NewCode);
+        let code = keys(&["up", "up", "down", "accept"]);
+        assert_eq!(
+            s.set_mode(UiMode::Kid, Some(code.clone())).unwrap(),
+            ModeChange::Ok
+        );
+        assert!(
+            s.game(id).unwrap().is_none(),
+            "ActRaiser is not marked for kids"
+        );
+        assert!(s.search("actraiser", 0, 5).unwrap().is_empty());
+        let e = s.set_in_collection(col, id, true).unwrap_err();
+        assert_eq!(format!("{e:#}"), "mode_locked");
+        assert_eq!(
+            s.set_mode(UiMode::Full, None).unwrap(),
+            ModeChange::CodeRequired
+        );
+        let wrong = keys(&["up", "up", "up", "up"]);
+        assert_eq!(
+            s.set_mode(UiMode::Full, Some(wrong)).unwrap(),
+            ModeChange::Wrong { left: 2 }
+        );
+        assert_eq!(
+            s.set_mode(UiMode::Full, Some(code.clone())).unwrap(),
+            ModeChange::Ok
+        );
+        assert!(s.game(id).unwrap().is_some());
+        assert_eq!(s.mode_view().mode, "full");
+        let saved = load_settings(&s.paths.settings_path()).unwrap();
+        assert_eq!(saved.interface.code, code);
+        assert_eq!(
+            s.set_mode(UiMode::Kiosk, None).unwrap(),
+            ModeChange::Ok,
+            "a code exists: none is asked to leave Full mode"
+        );
+    }
+
+    #[test]
+    fn collections_filters_and_screensaver_through_the_state() {
+        let (_tmp, s) = state();
+        let id = actraiser(&s);
+        let col = s.create_collection("Essai").unwrap();
+        s.set_in_collection(col, id, true).unwrap();
+        let rows = s.collections(false).unwrap();
+        assert_eq!(rows.iter().find(|c| c.id == col).unwrap().game_count, 1);
+        assert!(rows.iter().any(|c| c.name == "auto:all"));
+        assert_eq!(
+            format!("{:#}", s.create_collection("essai").unwrap_err()),
+            "name_taken"
+        );
+        assert!(!s.genres(&GameQuery::default()).unwrap().is_empty());
+        assert!(
+            !s.screensaver().unwrap().video,
+            "no video in the fixture: slideshow"
+        );
     }
 
     #[test]

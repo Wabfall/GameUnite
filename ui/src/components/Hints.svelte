@@ -13,6 +13,11 @@
     const onGamePage = ui.top?.kind === "game";
     if (ui.focus.game !== undefined || onGamePage) out.push([g("favorite"), t("hint.favorite")]);
     if (ui.focus.hasVideo || onGamePage) out.push([g("sound"), t(ui.sound ? "hint.sound.off" : "hint.sound.on")]);
+    if (!ui.modal) {
+      out.push([g("menu"), t("hint.menu")]);
+      if (ui.letters) out.push([g("letters"), t("hint.letters")]);
+      out.push([g("select"), t("hint.surprise")]);
+    }
     if (!ui.pages.length) out.push([g("tabs"), t("hint.tabs")]);
     return out;
   });

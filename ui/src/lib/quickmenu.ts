@@ -1,0 +1,246 @@
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { api } from "./api";
+import type { CollectionRow } from "./bindings/CollectionRow";
+import { collectionName } from "./collections";
+import { sortLabel } from "./filters";
+import { plural, t } from "./i18n";
+import type { ChoiceOption } from "./launch";
+import { listOf, type ListCtl } from "./listctl";
+import { menuEntries, type MenuAction, type MenuCtx } from "./menu";
+import { ui } from "./ui.svelte";
+
+/** What has the focus when Menu is pressed. */
+export type MenuTarget = {
+  game?: { id: number; name: string };
+  /** Collection tile with the focus. */
+  colId?: number;
+  view: HTMLElement | null;
+};
+
+export async function openQuickMenu(target: MenuTarget): Promise<void> {
+  const ctl = listOf(target.view);
+  const [cols, mode, gameDetail] = await Promise.all([
+    api.collections(true).catch(() => [] as CollectionRow[]),
+    api.modeState().catch(() => null),
+    target.game ? api.game(target.game.id).catch(() => null) : Promise.resolve(null),
+  ]);
+  const top = ui.top;
+  const pageCol = top?.kind === "collection" ? cols.find((c) => c.id === top.id) : undefined;
+  const focusedCol = target.colId !== undefined ? cols.find((c) => c.id === target.colId) : undefined;
+  const gameCols = gameDetail?.collections.map((c) => c.id) ?? [];
+  const collection = focusedCol ?? (target.game ? undefined : pageCol);
+  const ctx: MenuCtx = {
+    mode: ui.mode,
+    game: target.game ? { ...target.game, collections: gameCols.length } : undefined,
+    inCollection:
+      target.game && pageCol?.kind === "custom" && gameCols.includes(pageCol.id)
+        ? { id: pageCol.id, name: pageCol.name }
+        : undefined,
+    collection: collection ? { id: collection.id, kind: collection.kind, hidden: collection.hidden } : undefined,
+    list: ctl ? { sort: ctl.sort } : undefined,
+    collectionsTab: ui.pages.length === 0 && ui.tab === "collections",
+    showHidden: ui.showHiddenCollections,
+    hasCode: mode?.hasCode ?? false,
+  };
+  const title = target.game?.name ?? (collection ? collectionName(collection) : t("menu.title"));
+  const options: ChoiceOption[] = menuEntries(ctx).map((id) => ({ id, label: label(id, ctx), detail: hint(id, ctx) }));
+  await ui.openModal({ kind: "choice", title, options, pick: (id) => run(id as MenuAction, ctx, ctl, collection) });
+}
+
+function label(id: MenuAction, c: MenuCtx): string {
+  if (id === "remove_from_collection") return t("menu.remove_from_collection", { name: c.inCollection?.name ?? "" });
+  if (id === "code") return t(c.hasCode ? "menu.code.change" : "menu.code.set");
+  return t(`menu.${id}`);
+}
+
+function hint(id: MenuAction, c: MenuCtx): string | undefined {
+  if (id === "filter" && c.list) return sortLabel(c.list.sort);
+  if (id === "add_to_collection" && c.game?.collections) return plural("meta.collections", c.game.collections);
+  if (id === "mode") return t(`mode.${c.mode}`);
+  return undefined;
+}
+
+/** An edit of collections: views reload, a message says it worked or why not. */
+async function edit(p: Promise<unknown>, ok?: string): Promise<boolean> {
+  try {
+    await p;
+    ui.collectionsVersion++;
+    if (ok) ui.notify(ok);
+    return true;
+  } catch (e) {
+    ui.notify(ui.errorText(e));
+    return false;
+  }
+}
+
+async function run(a: MenuAction, c: MenuCtx, ctl: ListCtl | null, col: CollectionRow | undefined): Promise<void> {
+  switch (a) {
+    case "surprise":
+      await ui.closeModal();
+      if (ctl) ctl.surprise();
+      else await ui.surprise(null);
+      return;
+    case "filter":
+      if (ctl) await ui.openModal({ kind: "filter", ctl });
+      return;
+    case "letter":
+      if (ctl) await pickLetter(ctl);
+      return;
+    case "add_to_collection":
+      if (c.game) await addToCollection(c.game.id, c.game.name);
+      return;
+    case "remove_from_collection":
+      await ui.closeModal();
+      if (c.game && c.inCollection) {
+        await edit(
+          api.setInCollection(c.inCollection.id, c.game.id, false),
+          t("toast.col.removed", { name: c.game.name, col: c.inCollection.name }),
+        );
+      }
+      return;
+    case "emulator":
+      if (c.game) await ui.pickEmulator(c.game.id, c.game.name);
+      return;
+    case "rename":
+      if (col) await rename(col);
+      return;
+    case "delete":
+      if (col) await remove(col);
+      return;
+    case "move_up":
+    case "move_down":
+      await ui.closeModal();
+      if (col) await edit(api.moveCollection(col.id, a === "move_up" ? -1 : 1));
+      return;
+    case "group":
+      if (col) await pickGroup(col);
+      return;
+    case "hide":
+    case "unhide":
+      await ui.closeModal();
+      if (col) {
+        await edit(
+          api.setCollectionHidden(col.id, a === "hide"),
+          t(a === "hide" ? "toast.col.hidden" : "toast.col.shown", { name: collectionName(col) }),
+        );
+      }
+      return;
+    case "show_hidden":
+    case "hide_hidden":
+      await ui.closeModal();
+      ui.showHiddenCollections = a === "show_hidden";
+      return;
+    case "screensaver":
+      await ui.closeModal();
+      ui.startSaver();
+      return;
+    case "mode":
+      await ui.changeMode();
+      return;
+    case "code":
+      await ui.newCode();
+      return;
+    case "quit":
+      await ui.closeModal();
+      await getCurrentWindow().close();
+      return;
+  }
+}
+
+async function pickLetter(ctl: ListCtl): Promise<void> {
+  const letters = await ctl.byName();
+  if (!letters.length) {
+    await ui.closeModal();
+    return;
+  }
+  await ui.openModal({
+    kind: "choice",
+    title: t("menu.letter"),
+    options: letters.map((l) => ({ id: l, label: l })),
+    pick: async (l) => {
+      await ui.closeModal();
+      await ctl.jumpTo(l);
+    },
+  });
+}
+
+/** The custom collections, ticked when they hold the game; A adds or removes it. */
+async function addToCollection(gameId: number, gameName: string): Promise<void> {
+  const show = async (keep?: string): Promise<void> => {
+    const [cols, d] = await Promise.all([api.collections(true).catch(() => [] as CollectionRow[]), api.game(gameId)]);
+    const inIds = new Set(d?.collections.map((c) => c.id) ?? []);
+    await ui.openModal({
+      kind: "choice",
+      title: t("collection.add.title", { name: gameName }),
+      keep,
+      options: [
+        ...cols
+          .filter((c) => c.kind === "custom")
+          .map((c) => ({ id: String(c.id), label: c.name, on: inIds.has(c.id) })),
+        { id: "new", label: t("collection.new") },
+      ],
+      pick: async (id) => {
+        if (id === "new") {
+          await ui.askText(t("collection.new.title"), "", async (name) => {
+            try {
+              const cid = await api.createCollection(name);
+              await api.setInCollection(cid, gameId, true);
+              ui.collectionsVersion++;
+              ui.notify(t("toast.col.added", { name: gameName, col: name }));
+              await show(String(cid));
+            } catch (e) {
+              ui.notify(ui.errorText(e));
+            }
+          });
+          return;
+        }
+        const col = cols.find((c) => c.id === Number(id));
+        const on = !inIds.has(Number(id));
+        const ok = await edit(
+          api.setInCollection(Number(id), gameId, on),
+          t(on ? "toast.col.added" : "toast.col.removed", { name: gameName, col: col?.name ?? "" }),
+        );
+        if (ok) await show(id);
+      },
+    });
+  };
+  await show();
+}
+
+async function rename(col: CollectionRow): Promise<void> {
+  await ui.askText(t("collection.rename.title", { name: collectionName(col) }), col.name, async (name) => {
+    if (await edit(api.renameCollection(col.id, name), t("toast.col.renamed", { name }))) await ui.closeModal();
+  });
+}
+
+async function remove(col: CollectionRow): Promise<void> {
+  const name = collectionName(col);
+  if (!(await ui.confirm(t("collection.delete.confirm", { name }), t("collection.delete.yes")))) return;
+  const ok = await edit(api.deleteCollection(col.id), t("toast.col.deleted", { name }));
+  const top = ui.top;
+  if (ok && top?.kind === "collection" && top.id === col.id) await ui.back();
+}
+
+async function pickGroup(col: CollectionRow): Promise<void> {
+  const groups = await api.collectionGroups().catch(() => [] as string[]);
+  const set = async (g: string | null) => {
+    await ui.closeModal();
+    await edit(api.setCollectionGroup(col.id, g));
+  };
+  await ui.openModal({
+    kind: "choice",
+    title: t("collection.group.title", { name: collectionName(col) }),
+    options: [
+      { id: "", label: t("collection.group.none"), on: !col.groupName },
+      ...groups.map((g) => ({ id: `g:${g}`, label: g, on: col.groupName === g })),
+      { id: "new", label: t("collection.group.new") },
+    ],
+    pick: async (id) => {
+      if (id === "new") {
+        await ui.askText(t("collection.group.new.title"), "", (g) => set(g));
+        return;
+      }
+      await set(id ? id.slice(2) : null);
+    },
+  });
+}

@@ -8,4 +8,12 @@ language: string | null, nintendoConfirmEast: boolean,
 /**
  * Started by `--launch` / `--continue`: the window shows when the game ends.
  */
-startHidden: boolean, pauseInterface: boolean, };
+startHidden: boolean, pauseInterface: boolean, 
+/**
+ * `full`, `kiosk` or `kid`.
+ */
+mode: string, 
+/**
+ * Minutes before the screensaver; 0: never.
+ */
+screensaverDelayMin: number, };

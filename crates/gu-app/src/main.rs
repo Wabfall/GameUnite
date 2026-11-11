@@ -101,7 +101,7 @@ fn main() -> anyhow::Result<()> {
             println!(
                 "{} systems · {total} games · {} collections",
                 systems.len(),
-                lib.collections()?.len()
+                lib.collections(false)?.len()
             );
         }
     }

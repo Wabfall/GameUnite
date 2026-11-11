@@ -229,3 +229,38 @@ body { margin: 0; }
 .session-end b { display: block; font-size: 15px; }
 .session-end span { font-size: 13px; color: var(--fg-faint); }
 body.ingame * { animation-play-state: paused !important; }
+
+/* Milestone 3: text and code dialogs */
+.panel .eyebrow.soft { color: var(--fg-dim); }
+.text-modal { width: min(940px, 100%); }
+.key.on { background: var(--glass-hi); }
+.key.ok { background: var(--glass-hi); }
+.code-modal { align-items: center; text-align: center; }
+.code-modal .slots { display: flex; gap: 14px; }
+.code-modal .slot { width: 64px; height: 64px; border-radius: 14px; display: grid; place-items: center; background: var(--glass-hi); font-family: var(--display); font-weight: 800; font-size: 24px; }
+.code-modal .slot.on { background: var(--fg); color: var(--ink); }
+
+/* Milestone 3: lists, letters, filter panel */
+.ruler { position: fixed; right: 18px; top: 22vh; bottom: 14vh; z-index: 5; display: flex; flex-direction: column; justify-content: space-between; font-size: 11px; font-weight: 600; color: var(--fg-faint); text-align: center; pointer-events: none; }
+.ruler span.on { color: var(--ink); background: var(--fg); border-radius: 5px; padding: 1px 4px; }
+.bigletter { position: fixed; left: 50%; top: 50%; z-index: 20; width: 160px; height: 160px; border-radius: 26px; display: grid; place-items: center; background: rgba(28,30,38,.92); font-family: var(--display); font-weight: 800; font-size: 96px; box-shadow: 0 30px 60px rgba(0,0,0,.6); pointer-events: none; animation: bigletter .8s ease forwards; }
+@keyframes bigletter { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.9); } 15%, 80% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1); } }
+.filter-modal { width: min(940px, 100%); }
+.filter-modal section { display: flex; flex-direction: column; gap: 8px; }
+.filter-modal h3 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--fg-faint); }
+@media (prefers-reduced-motion: reduce) { .bigletter { animation: none; transform: translate(-50%, -50%); } }
+
+.tile.dim { opacity: .45; }
+
+/* Milestone 3: screensaver */
+.saver { position: fixed; inset: 0; z-index: 50; background: #000; overflow: hidden; cursor: none; }
+.saver-media { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.saver-media.kb { animation: kenburns 8s linear forwards; }
+@keyframes kenburns { from { transform: scale(1.02); } to { transform: scale(1.12) translate(-1%, -1%); } }
+.saver-shade { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(0,0,0,.75), transparent 40%); }
+.saver-info { position: absolute; left: var(--gl); bottom: 6vh; display: flex; flex-direction: column; gap: 10px; max-width: 60vw; }
+.saver-name { font-family: var(--display); font-weight: 800; font-size: clamp(28px, 3vw, 54px); letter-spacing: -.02em; }
+.saver-clock { position: absolute; top: 4vh; right: var(--gr); font-family: var(--display); font-weight: 600; font-size: 24px; color: var(--fg-dim); font-variant-numeric: tabular-nums; }
+.saver-hint { position: absolute; right: var(--gr); bottom: 6vh; display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--fg-dim); }
+.saver-hint b { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 6px; border-radius: 13px; border: 1px solid var(--fg-faint); font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { .saver-media.kb { animation: none; } }

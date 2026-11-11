@@ -7,7 +7,7 @@
   import { duration, formatDate, players } from "../lib/format";
   import { t } from "../lib/i18n";
   import { HEART, PLAY } from "../lib/icons";
-  import { discName, emulatorOptions } from "../lib/launch";
+  import { discName } from "../lib/launch";
   import { art, has, mediaUrl } from "../lib/media";
   import { PreviewPlayer } from "../lib/preview";
   import { ui } from "../lib/ui.svelte";
@@ -88,21 +88,10 @@
   });
 
   async function pickEmulator() {
-    if (!choice || !g) return;
+    if (!g) return;
     const gid = g.id;
-    await ui.openModal({
-      kind: "choice",
-      title: t("choice.emulator.title", { name: g.name }),
-      options: emulatorOptions(choice),
-      pick: async (label) => {
-        try {
-          await api.setGameEmulator(gid, label || null);
-          choice = await api.emulatorChoice(gid);
-        } catch (e) {
-          ui.notify(String(e));
-        }
-        await ui.closeModal();
-      },
+    await ui.pickEmulator(gid, g.name, async () => {
+      choice = await api.emulatorChoice(gid);
     });
   }
 

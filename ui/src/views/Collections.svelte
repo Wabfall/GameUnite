@@ -2,6 +2,7 @@
   import { tick } from "svelte";
   import { api } from "../lib/api";
   import type { CollectionRow } from "../lib/bindings/CollectionRow";
+  import { collectionName } from "../lib/collections";
   import { plural, t } from "../lib/i18n";
   import { mediaUrl } from "../lib/media";
   import { ui } from "../lib/ui.svelte";
@@ -13,7 +14,7 @@
 
   async function load() {
     try {
-      cols = (await api.collections()).filter((c) => c.gameCount > 0);
+      cols = (await api.collections(ui.showHiddenCollections)).filter((c) => c.gameCount > 0 || c.kind !== "auto");
       failed = false;
     } catch {
       failed = true;
@@ -23,6 +24,8 @@
   }
   $effect(() => {
     void ui.libraryVersion;
+    void ui.collectionsVersion;
+    void ui.showHiddenCollections;
     void load();
   });
 

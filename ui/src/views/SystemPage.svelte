@@ -3,6 +3,7 @@
   import type { EmulatorChoice } from "../lib/bindings/EmulatorChoice";
   import type { SystemRow } from "../lib/bindings/SystemRow";
   import { gamesCount } from "../lib/format";
+  import { SORTS } from "../lib/filters";
   import { t } from "../lib/i18n";
   import { emulatorOptions } from "../lib/launch";
   import { mediaUrl } from "../lib/media";
@@ -43,17 +44,15 @@
       },
     });
   }
-
-  const load = () => api.listGames({ system: id, sort: "ratingDesc", limit: 5000 });
 </script>
 
-<ListPage {load}>
-  {#snippet head(all)}
+<ListPage base={{ system: id }} sorts={SORTS} defaultSort="name">
+  {#snippet head(_list, total)}
     <h1>{sys?.name ?? id}</h1>
     <div class="meta">
       {#if sys?.manufacturer}<span>{sys.manufacturer}</span>{/if}
       {#if sys?.year}<span class="dot">{sys.year}</span>{/if}
-      <span class="dot">{gamesCount(all.length)}</span>
+      <span class="dot">{gamesCount(total)}</span>
     </div>
     {#if choice}
       <div class="chips">

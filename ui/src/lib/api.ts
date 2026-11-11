@@ -4,13 +4,19 @@ import type { CollectionRow } from "./bindings/CollectionRow";
 import type { EmulatorChoice } from "./bindings/EmulatorChoice";
 import type { Ended } from "./bindings/Ended";
 import type { GameDetail } from "./bindings/GameDetail";
+import type { GameFilter } from "./bindings/GameFilter";
 import type { GameQuery } from "./bindings/GameQuery";
 import type { GameSummary } from "./bindings/GameSummary";
+import type { GenreCount } from "./bindings/GenreCount";
 import type { HomeRow } from "./bindings/HomeRow";
 import type { LaunchFailure } from "./bindings/LaunchFailure";
 import type { LibraryChanged } from "./bindings/LibraryChanged";
+import type { ModeChange } from "./bindings/ModeChange";
+import type { ModeView } from "./bindings/ModeView";
 import type { Nav } from "./bindings/Nav";
 import type { PadChanged } from "./bindings/PadChanged";
+import type { Screensaver } from "./bindings/Screensaver";
+import type { SortBy } from "./bindings/SortBy";
 import type { Started } from "./bindings/Started";
 import type { SystemRow } from "./bindings/SystemRow";
 import type { UiSettings } from "./bindings/UiSettings";
@@ -23,7 +29,23 @@ export const api = {
   game: (id: number) => invoke<GameDetail | null>("game", { id }),
   similar: (id: number) => invoke<GameSummary[]>("similar", { id }),
   systems: () => invoke<SystemRow[]>("systems"),
-  collections: () => invoke<CollectionRow[]>("collections"),
+  collections: (includeHidden = false) => invoke<CollectionRow[]>("collections", { includeHidden }),
+  genres: (query: Partial<GameQuery>) => invoke<GenreCount[]>("genres", { query }),
+  createCollection: (name: string) => invoke<number>("create_collection", { name }),
+  renameCollection: (id: number, name: string) => invoke<void>("rename_collection", { id, name }),
+  deleteCollection: (id: number) => invoke<void>("delete_collection", { id }),
+  setInCollection: (collection: number, game: number, on: boolean) =>
+    invoke<void>("set_in_collection", { collection, game, on }),
+  moveCollection: (id: number, delta: number) => invoke<void>("move_collection", { id, delta }),
+  setCollectionGroup: (id: number, group: string | null) => invoke<void>("set_collection_group", { id, group }),
+  setCollectionHidden: (id: number, hidden: boolean) => invoke<void>("set_collection_hidden", { id, hidden }),
+  collectionGroups: () => invoke<string[]>("collection_groups"),
+  saveFilter: (name: string, filter: GameFilter, sort: SortBy) => invoke<number>("save_filter", { name, filter, sort }),
+  modeState: () => invoke<ModeView>("mode_state"),
+  setMode: (mode: string, code: string[] | null) => invoke<ModeChange>("set_mode", { mode, code }),
+  setCode: (code: string[]) => invoke<void>("set_code", { code }),
+  screensaver: () => invoke<Screensaver>("screensaver"),
+  screensaverEvent: (start: boolean) => invoke<void>("screensaver_event", { start }),
   search: (text: string, offset = 0, limit = 60) => invoke<GameSummary[]>("search", { text, offset, limit }),
   toggleFavorite: (id: number) => invoke<boolean>("toggle_favorite", { id }),
   /** Rejects with a `LaunchFailure`. `emulator`: for this launch only. */

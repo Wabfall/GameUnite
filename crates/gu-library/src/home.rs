@@ -101,6 +101,9 @@ impl Library {
     pub fn home_rows(&self, spec: &HomeSpec, now: i64) -> Result<Vec<HomeRow>> {
         let mut out = Vec::new();
         for row in &spec.rows {
+            if self.restriction.kid_only && !row.visible_in_kid_mode {
+                continue;
+            }
             if let Some(r) = self.home_row(row, now)? {
                 if !r.is_empty() {
                     out.push(r);
@@ -172,7 +175,7 @@ impl Library {
             "collections" => {
                 let mut r = HomeRow::new(spec, Shape::Wide);
                 r.collections = self
-                    .collections()?
+                    .collections(false)?
                     .into_iter()
                     .filter(|c| c.game_count > 0)
                     .collect();
@@ -202,7 +205,11 @@ impl Library {
                 let Some(name) = &spec.collection else {
                     return Ok(None);
                 };
-                let Some(col) = self.collections()?.into_iter().find(|c| &c.name == name) else {
+                let Some(col) = self
+                    .collections(true)?
+                    .into_iter()
+                    .find(|c| &c.name == name)
+                else {
                     return Ok(None);
                 };
                 let mut r = HomeRow::new(spec, Shape::Poster);
@@ -417,7 +424,7 @@ mod tests {
         assert_eq!(rows[1].shape, Shape::Poster);
         assert_eq!(rows[1].total, Some(1));
         assert_eq!(rows[2].systems.len(), 2);
-        assert_eq!(rows[3].collections.len(), 1);
+        assert!(rows[3].collections.iter().any(|c| c.name == "Canapé"));
     }
 
     #[test]
@@ -480,6 +487,26 @@ mod tests {
             lib.home_rows(&spec, 2000).unwrap().is_empty(),
             "first import"
         );
+    }
+
+    #[test]
+    fn kid_mode_keeps_only_allowed_rows() {
+        let mut lib = lib();
+        lib.conn
+            .execute("UPDATE games SET kid_friendly = 1", [])
+            .unwrap();
+        lib.set_restriction(crate::Restriction {
+            kid_only: true,
+            max_age: None,
+        });
+        let rows = lib
+            .home_rows(
+                &spec(r#"{"rows":[{"type":"systems","visibleInKidMode":true},{"type":"random"}]}"#),
+                2000,
+            )
+            .unwrap();
+        let kinds: Vec<&str> = rows.iter().map(|r| r.kind.as_str()).collect();
+        assert_eq!(kinds, vec!["systems"]);
     }
 
     #[test]

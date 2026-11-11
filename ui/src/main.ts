@@ -18,6 +18,8 @@ async function start(): Promise<void> {
   ui.confirmEast = settings?.nintendoConfirmEast ?? true;
   ui.pauseInterface = settings?.pauseInterface ?? true;
   ui.startHidden = settings?.startHidden ?? false;
+  ui.mode = (settings?.mode as typeof ui.mode | undefined) ?? "full";
+  ui.saverDelayMin = settings?.screensaverDelayMin ?? 10;
   mount(App, { target: document.getElementById("app")! });
 }
 

@@ -1,15 +1,13 @@
 <script lang="ts">
-  import { api } from "../lib/api";
+  import { SORTS } from "../lib/filters";
   import { gamesCount } from "../lib/format";
   import { t } from "../lib/i18n";
   import ListPage from "../components/ListPage.svelte";
-
-  const load = () => api.listGames({ favoritesOnly: true, sort: "ratingDesc", limit: 5000 });
 </script>
 
-<ListPage {load} bySystem>
-  {#snippet head(all)}
+<ListPage base={{ favoritesOnly: true }} sorts={SORTS} defaultSort="name" bySystem>
+  {#snippet head(_list, total)}
     <h1>{t("page.favorites")}</h1>
-    <div class="meta"><span>{gamesCount(all.length)}</span></div>
+    <div class="meta"><span>{gamesCount(total)}</span></div>
   {/snippet}
 </ListPage>

@@ -1,18 +1,26 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { getCurrentWindow } from "@tauri-apps/api/window";
-  import { events } from "./lib/api";
+  import { api, events } from "./lib/api";
   import type { Nav } from "./lib/bindings/Nav";
+  import { codeKeyOf, isCodeKey } from "./lib/code";
   import { FocusEngine } from "./lib/focus/engine";
   import type { Dir } from "./lib/focus/spatial";
   import { t } from "./lib/i18n";
   import { failureView, quickExitView } from "./lib/launch";
+  import { listOf } from "./lib/listctl";
+  import { openQuickMenu } from "./lib/quickmenu";
+  import { Idle, shouldStart } from "./lib/screensaver";
   import { TABS, ui, type Tab } from "./lib/ui.svelte";
   import ChoiceModal from "./components/ChoiceModal.svelte";
+  import CodeModal from "./components/CodeModal.svelte";
+  import FilterModal from "./components/FilterModal.svelte";
   import Hints from "./components/Hints.svelte";
   import LaunchError from "./components/LaunchError.svelte";
+  import Screensaver from "./components/Screensaver.svelte";
   import SessionEnd from "./components/SessionEnd.svelte";
   import Stage from "./components/Stage.svelte";
+  import TextModal from "./components/TextModal.svelte";
   import Toast from "./components/Toast.svelte";
   import TopBar from "./components/TopBar.svelte";
   import CollectionPage from "./views/CollectionPage.svelte";
@@ -41,6 +49,7 @@
       const d = el.dataset;
       ui.focus = { game: d.g ? Number(d.g) : undefined, key: d.key !== undefined, hasVideo: d.video === "1" };
       if (d.tab && d.tab !== ui.tab) void ui.switchTab(d.tab as Tab);
+      ui.letters = false;
       el.dispatchEvent(new CustomEvent("gu-focus", { bubbles: true, detail: { pointer } }));
     },
     // Home: the row above is hidden (scrolled past) but stays reachable going up.
@@ -62,10 +71,17 @@
   });
 
   let beforeModal: HTMLElement | null = null;
+  ui.focusEl = (el) => engine.set(el);
   ui.afterChange = (what, focusContent) => {
     if (what === "modal") {
-      beforeModal = engine.cur;
-      engine.focusFirst();
+      if (!engine.cur?.closest("#modal")) beforeModal = engine.cur;
+      const m = ui.modal;
+      const keep =
+        m?.kind === "choice" && m.keep !== undefined
+          ? document.querySelector<HTMLElement>(`#modal [data-opt="${CSS.escape(m.keep)}"]`)
+          : null;
+      if (keep) engine.set(keep);
+      else engine.focusFirst();
       return;
     }
     if (what === "unmodal") {
@@ -95,6 +111,32 @@
     requestAnimationFrame(attempt);
   };
 
+  const idle = new Idle();
+
+  async function startSaver() {
+    if (ui.saver || ui.session) return;
+    try {
+      const s = await api.screensaver();
+      if (!s.games.length) return;
+      ui.preview = null;
+      ui.saver = { video: s.video, games: s.games, i: 0 };
+      void api.screensaverEvent(true);
+    } catch {
+      // Nothing to show: the interface stays as it is.
+    }
+  }
+
+  /** Any action: the idle time starts over; true when it closed the screensaver. */
+  function wake(): boolean {
+    idle.touch();
+    if (!ui.saver) return false;
+    ui.saver = null;
+    void api.screensaverEvent(false);
+    return true;
+  }
+
+  ui.startSaver = () => void startSaver();
+
   async function back() {
     if (ui.modal) {
       await ui.closeModal();
@@ -122,8 +164,33 @@
     if (el?.dataset.g) void ui.toggleFavorite(Number(el.dataset.g), el.dataset.name ?? "");
   }
 
+  /** The quick menu is about the focused game or collection, else the game page shown. */
+  function openMenu() {
+    const cur = engine.cur && engine.inRoots(engine.cur) ? engine.cur : null;
+    const view = activeView();
+    const page = view?.querySelector<HTMLElement>("[data-gpage]") ?? null;
+    const g = cur?.dataset.g ? cur : page;
+    void openQuickMenu({
+      game: g?.dataset.g ? { id: Number(g.dataset.g), name: g.dataset.name ?? "" } : undefined,
+      colId: cur?.dataset.col ? Number(cur.dataset.col) : undefined,
+      view,
+    });
+  }
+
   function handleNav(n: Nav) {
+    if (ui.saver) {
+      const g = ui.saver.games[ui.saver.i % ui.saver.games.length];
+      wake();
+      if (n === "accept") void ui.launch(g.id, g.name);
+      return;
+    }
+    idle.touch();
     ui.firstGesture();
+    if (ui.modal?.kind === "code") {
+      if (n === "back") void ui.closeModal();
+      else if (isCodeKey(n)) void ui.codeKey(n);
+      return;
+    }
     if (ui.modal && !["up", "down", "left", "right", "accept", "back"].includes(n)) return;
     switch (n) {
       case "up":
@@ -150,8 +217,20 @@
       case "tab_next":
         cycleTab(1);
         break;
+      case "page_prev":
+        listOf(activeView())?.jump(-1);
+        break;
+      case "page_next":
+        listOf(activeView())?.jump(1);
+        break;
+      case "select":
+        void ui.surprise(activeView());
+        break;
+      case "menu":
+        openMenu();
+        break;
       default:
-        break; // page_prev, page_next, menu, select: milestone 3
+        break;
     }
   }
 
@@ -164,12 +243,40 @@
 
   function onKey(e: KeyboardEvent) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (ui.saver) {
+      e.preventDefault();
+      const g = ui.saver.games[ui.saver.i % ui.saver.games.length];
+      wake();
+      if (e.key === "Enter") void ui.launch(g.id, g.name);
+      return;
+    }
+    idle.touch();
     if (e.key === "F11") {
       e.preventDefault();
       void toggleFullscreen();
       return;
     }
+    if (e.key === "F10" || e.key === "ContextMenu") {
+      e.preventDefault();
+      if (!ui.modal) openMenu();
+      return;
+    }
     ui.firstGesture();
+    if (ui.modal?.kind === "code") {
+      e.preventDefault();
+      if (e.key === "Escape" || e.key === "Backspace") void ui.closeModal();
+      else {
+        const k = codeKeyOf(e.key, e.shiftKey);
+        if (k) void ui.codeKey(k);
+      }
+      return;
+    }
+    if (ui.modal?.kind === "text" && !DIRS[e.key] && e.key !== "Enter" && e.key !== "Escape") {
+      e.preventDefault();
+      if (e.key === "Backspace") ui.text = ui.text.slice(0, -1);
+      else if (e.key.length === 1) ui.text = (ui.text + e.key).slice(0, 60);
+      return;
+    }
     if (ui.modal) {
       if (DIRS[e.key]) {
         e.preventDefault();
@@ -210,6 +317,12 @@
     } else if (k.toLowerCase() === "m") {
       e.preventDefault();
       ui.toggleSound();
+    } else if (k === "PageUp" || k === "PageDown") {
+      e.preventDefault();
+      listOf(activeView())?.jump(k === "PageUp" ? -1 : 1);
+    } else if (k.toLowerCase() === "r") {
+      e.preventDefault();
+      void ui.surprise(activeView());
     } else if (/^[a-z0-9]$/i.test(k) && ui.pages.length === 0) {
       // A letter typed anywhere opens the search (spec §7.1).
       e.preventDefault();
@@ -218,8 +331,12 @@
     }
   }
 
+  let lastPointer = { x: 0, y: 0 };
   function onPointerMove(e: PointerEvent) {
     if (e.pointerType === "touch") return;
+    const moved = Math.hypot(e.clientX - lastPointer.x, e.clientY - lastPointer.y) > 8;
+    lastPointer = { x: e.clientX, y: e.clientY };
+    if (moved && wake()) return;
     const el = (e.target as Element | null)?.closest<HTMLElement>(".fx");
     if (!el || !engine.inRoots(el)) return;
     engine.set(el, true);
@@ -236,6 +353,7 @@
 
   // Capture phase: the focus moves before the button's own action runs.
   function onClickCapture(e: MouseEvent) {
+    wake();
     ui.firstGesture();
     const el = (e.target as Element | null)?.closest<HTMLElement>(".fx");
     if (el && engine.inRoots(el)) engine.set(el, true);
@@ -243,6 +361,7 @@
 
   let lastWheel = 0;
   function onWheel(e: WheelEvent) {
+    if (wake()) return;
     if (!activeView()?.classList.contains("home") || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
     e.preventDefault();
     const now = Date.now();
@@ -252,7 +371,10 @@
   }
 
   let touchY: number | null = null;
-  const onTouchStart = (e: TouchEvent) => (touchY = e.touches[0].clientY);
+  const onTouchStart = (e: TouchEvent) => {
+    wake();
+    touchY = e.touches[0].clientY;
+  };
   function onTouchEnd(e: TouchEvent) {
     if (touchY === null || !activeView()?.classList.contains("home")) return;
     const dy = e.changedTouches[0].clientY - touchY;
@@ -274,6 +396,7 @@
         if (r.added || r.removed) ui.notify(t("import.done", { added: r.added, removed: r.removed }));
       }),
       events.gameStarted((s) => {
+        wake();
         ui.session = { id: s.id, name: s.name };
         ui.inGame = !s.background && ui.pauseInterface;
         s.messages.forEach((m) => ui.notify(m));
@@ -297,10 +420,24 @@
     document.addEventListener("wheel", onWheel, { passive: false });
     document.addEventListener("touchstart", onTouchStart, { passive: true });
     document.addEventListener("touchend", onTouchEnd, { passive: true });
+    const saverTimer = setInterval(() => {
+      if (
+        shouldStart({
+          idleMs: idle.idleMs(),
+          delayMin: ui.saverDelayMin,
+          playing: ui.session !== null,
+          visible: document.visibilityState === "visible",
+          running: ui.saver !== null,
+        })
+      ) {
+        void startSaver();
+      }
+    }, 5000);
     // Started by --launch / --continue: the core shows the window when the game ends.
     if (!ui.startHidden) void getCurrentWindow().show();
     return () => {
       unlisten.forEach((p) => p.then((f) => f()));
+      clearInterval(saverTimer);
       document.removeEventListener("pointermove", onPointerMove);
       document.removeEventListener("click", onClickCapture, true);
       document.removeEventListener("wheel", onWheel);
@@ -362,7 +499,8 @@
 {#if ui.modal}
   {@const m = ui.modal}
   <div id="modal" class="modal-wrap">
-    {#if m.kind === "choice"}<ChoiceModal {m} />{:else}<LaunchError view={m.view} />{/if}
+    {#if m.kind === "choice"}<ChoiceModal {m} />{:else if m.kind === "text"}<TextModal {m} />{:else if m.kind === "code"}<CodeModal {m} />{:else if m.kind === "filter"}<FilterModal {m} />{:else if m.kind === "launch_error"}<LaunchError view={m.view} />{/if}
   </div>
 {/if}
+{#if ui.saver}<Screensaver />{/if}
 <SessionEnd />

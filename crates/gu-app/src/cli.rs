@@ -108,7 +108,7 @@ pub fn list(lib: &Library, what: &str, limit: u32) -> anyhow::Result<Vec<ListIte
     let games: Vec<GameSummary> = match what.split_once(':') {
         Some(("collection", name)) => {
             let col = lib
-                .collections()?
+                .collections(false)?
                 .into_iter()
                 .find(|c| c.name == name)
                 .ok_or_else(|| anyhow!("no collection {name}"))?;
