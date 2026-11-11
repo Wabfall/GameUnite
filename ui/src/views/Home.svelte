@@ -5,6 +5,7 @@
   import type { GameSummary } from "../lib/bindings/GameSummary";
   import type { HomeRow } from "../lib/bindings/HomeRow";
   import type { SystemRow } from "../lib/bindings/SystemRow";
+  import { collectionName } from "../lib/collections";
   import { ago, duration, gamesCount } from "../lib/format";
   import { t } from "../lib/i18n";
   import { art, has, mediaUrl } from "../lib/media";
@@ -49,6 +50,7 @@
   // On start and after each import.
   $effect(() => {
     void ui.libraryVersion;
+    void ui.collectionsVersion;
     void load();
   });
 
@@ -140,7 +142,7 @@
       {/key}
     {:else if hero?.kind === "collection"}
       {#key hero.c.id}
-        <div class="hero-name">{hero.c.name}</div>
+        <div class="hero-name">{collectionName(hero.c)}</div>
         <div class="meta">
           <span class="chip">{t("meta.collection")}</span>
           <span class="dot">{gamesCount(hero.c.gameCount)}</span>

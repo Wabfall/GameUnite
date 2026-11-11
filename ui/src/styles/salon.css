@@ -249,3 +249,5 @@ body.ingame * { animation-play-state: paused !important; }
 .filter-modal section { display: flex; flex-direction: column; gap: 8px; }
 .filter-modal h3 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--fg-faint); }
 @media (prefers-reduced-motion: reduce) { .bigletter { animation: none; transform: translate(-50%, -50%); } }
+
+.tile.dim { opacity: .45; }

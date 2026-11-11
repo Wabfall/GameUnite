@@ -3,6 +3,7 @@
   import type { CollectionRow } from "../lib/bindings/CollectionRow";
   import type { GameSummary } from "../lib/bindings/GameSummary";
   import type { SystemRow } from "../lib/bindings/SystemRow";
+  import { collectionName } from "../lib/collections";
   import { plural, t } from "../lib/i18n";
   import { ui } from "../lib/ui.svelte";
   import CollectionTile from "../components/CollectionTile.svelte";
@@ -18,6 +19,7 @@
 
   $effect(() => {
     void ui.libraryVersion;
+    void ui.collectionsVersion;
     void api.systems().then((s) => (systems = s.filter((x) => x.gameCount > 0)));
     void api.collections().then((c) => (cols = c.filter((x) => x.gameCount > 0)));
   });
@@ -42,10 +44,10 @@
   const norm = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
   const nq = $derived(norm(ui.query.trim()));
   const sysHits = $derived(nq ? systems.filter((s) => norm(s.name).includes(nq) || norm(s.fullName).includes(nq)) : []);
-  const colHits = $derived(nq ? cols.filter((c) => norm(c.name).includes(nq)) : []);
+  const colHits = $derived(nq ? cols.filter((c) => norm(collectionName(c)).includes(nq)) : []);
   const suggestions = $derived([
     ...new Set([
-      ...[...cols].sort((a, b) => b.gameCount - a.gameCount).slice(0, 8).map((c) => c.name),
+      ...[...cols].sort((a, b) => b.gameCount - a.gameCount).slice(0, 8).map((c) => collectionName(c)),
       ...[...systems].sort((a, b) => b.gameCount - a.gameCount).slice(0, 4).map((s) => s.name),
     ]),
   ]);
