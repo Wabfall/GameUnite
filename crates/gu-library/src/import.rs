@@ -76,8 +76,11 @@ pub struct ImportBatch {
 pub struct ImportReport {
     pub added: usize,
     pub updated: usize,
+    /// Games newly missing from their folder (kept, hidden).
     pub removed: usize,
     pub reattached: usize,
+    /// Games missing for too long, deleted with their data.
+    pub purged: usize,
 }
 
 const META_FIELDS: [&str; 11] = [
@@ -108,7 +111,8 @@ fn update_sql() -> String {
         .collect();
     format!(
         "UPDATE games SET {}, sort_name = CASE WHEN {} THEN sort_name ELSE ?13 END, \
-         is_dir = ?14, source = ?15, launch_uri = ?16, alt_emulator = ?17, folderlink = ?18, install_dir = ?20, updated_at = ?19 \
+         is_dir = ?14, source = ?15, launch_uri = ?16, alt_emulator = ?17, folderlink = ?18, install_dir = ?20, \
+         missing_since = NULL, updated_at = ?19 \
          WHERE id = ?1",
         sets.join(", "),
         locked("name")
@@ -166,17 +170,32 @@ impl Library {
                 if let Some(pos) = new_games.iter().position(|(_, s)| *s == stem) {
                     let (new_id, _) = new_games.remove(pos);
                     reattach(&tx, old_id, new_id)?;
+                    tx.prepare_cached("DELETE FROM games WHERE id = ?1")?
+                        .execute([old_id])?;
                     report.reattached += 1;
+                    report.removed += 1;
+                    continue;
                 }
-                tx.prepare_cached("DELETE FROM games WHERE id = ?1")?
-                    .execute([old_id])?;
-                report.removed += 1;
+                // Kept with its data: the file may come back (ROM pool changes, unplugged drive).
+                report.removed += tx
+                    .prepare_cached(
+                        "UPDATE games SET missing_since = ?2 WHERE id = ?1 AND missing_since IS NULL",
+                    )?
+                    .execute(params![old_id, now])?;
             }
         }
         sync_collections(&tx, &batch.collections)?;
         rebuild_fts(&tx)?;
         tx.commit()?;
         Ok(report)
+    }
+
+    /// Deletes games missing since before `before` (Unix seconds), with their data.
+    pub fn purge_missing(&mut self, before: i64) -> Result<usize> {
+        Ok(self.conn.execute(
+            "DELETE FROM games WHERE missing_since IS NOT NULL AND missing_since < ?1",
+            [before],
+        )?)
     }
 }
 
@@ -414,7 +433,7 @@ fn rebuild_fts(tx: &Transaction) -> Result<()> {
         let mut stmt = tx.prepare(
             "SELECT g.id, g.name, g.path, COALESCE(g.developer, ''), COALESCE(g.publisher, ''), \
              COALESCE(g.genre, ''), s.name || ' ' || s.full_name \
-             FROM games g JOIN systems s ON s.id = g.system_id",
+             FROM games g JOIN systems s ON s.id = g.system_id WHERE g.missing_since IS NULL",
         )?;
         let it = stmt.query_map([], |r| {
             Ok((
@@ -450,7 +469,7 @@ fn rebuild_fts(tx: &Transaction) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Library;
+    use crate::{GameQuery, Library};
 
     fn system(id: &str, games: Vec<ImportGame>) -> ImportSystem {
         ImportSystem {
@@ -526,7 +545,14 @@ mod tests {
         };
         let r = lib.apply_import(&batch, 200).unwrap();
         assert_eq!((r.added, r.updated, r.removed), (0, 1, 1));
-        assert_eq!(count(&lib, "SELECT count(*) FROM games"), 1);
+        assert_eq!(count(&lib, "SELECT count(*) FROM games"), 2, "B is kept");
+        assert_eq!(
+            count(
+                &lib,
+                "SELECT count(*) FROM games WHERE missing_since IS NULL"
+            ),
+            1
+        );
         assert_eq!(count(&lib, "SELECT count(*) FROM media"), 1);
         assert_eq!(
             count(
@@ -757,6 +783,70 @@ mod tests {
         };
         lib.apply_import(&batch, 2).unwrap();
         assert_eq!(count(&lib, "SELECT favorite FROM game_user"), 1);
+    }
+
+    #[test]
+    fn absent_games_are_kept_hidden_then_purged() {
+        let mut lib = Library::open_in_memory().unwrap();
+        let both = ImportBatch {
+            systems: vec![system(
+                "snes",
+                vec![game("Alpha.zip", "Alpha"), game("Bravo.zip", "Bravo")],
+            )],
+            collections: vec![],
+        };
+        lib.apply_import(&both, 100).unwrap();
+        let bravo = lib.game_id("snes", "Bravo.zip").unwrap().unwrap();
+        lib.toggle_favorite(bravo).unwrap();
+
+        let only_alpha = ImportBatch {
+            systems: vec![system("snes", vec![game("Alpha.zip", "Alpha")])],
+            collections: vec![],
+        };
+        let r = lib.apply_import(&only_alpha, 200).unwrap();
+        assert_eq!(r.removed, 1);
+        assert_eq!(
+            lib.list_games(&GameQuery::default()).unwrap().len(),
+            1,
+            "missing games are not listed"
+        );
+        assert_eq!(
+            lib.count_games(&GameQuery {
+                include_hidden: true,
+                ..GameQuery::default()
+            })
+            .unwrap(),
+            1,
+            "not even with hidden games"
+        );
+        assert!(lib.search("bravo", 0, 10).unwrap().is_empty());
+        assert_eq!(lib.systems().unwrap()[0].game_count, 1);
+
+        let r = lib.apply_import(&only_alpha, 300).unwrap();
+        assert_eq!(r.removed, 0, "already missing");
+        assert_eq!(
+            count(
+                &lib,
+                "SELECT missing_since FROM games WHERE path = 'Bravo.zip'"
+            ),
+            200
+        );
+
+        lib.apply_import(&both, 400).unwrap();
+        let favs = lib
+            .list_games(&GameQuery {
+                favorites_only: true,
+                ..GameQuery::default()
+            })
+            .unwrap();
+        assert_eq!(favs.len(), 1, "back with its favorite");
+        assert_eq!(favs[0].id, bravo);
+
+        lib.apply_import(&only_alpha, 500).unwrap();
+        assert_eq!(lib.purge_missing(400).unwrap(), 0, "missing since 500");
+        assert_eq!(lib.purge_missing(501).unwrap(), 1);
+        assert_eq!(count(&lib, "SELECT count(*) FROM games"), 1);
+        assert_eq!(count(&lib, "SELECT count(*) FROM game_user"), 0);
     }
 
     #[test]

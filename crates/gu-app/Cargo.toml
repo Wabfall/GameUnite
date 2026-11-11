@@ -16,12 +16,14 @@ gu-pcgames.workspace = true
 gu-library.workspace = true
 gu-media.workspace = true
 gu-launcher.workspace = true
+gu-events.workspace = true
 anyhow.workspace = true
 chrono.workspace = true
 clap.workspace = true
 dirs.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+ts-rs.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

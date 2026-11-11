@@ -6,8 +6,12 @@
   import { FocusEngine } from "./lib/focus/engine";
   import type { Dir } from "./lib/focus/spatial";
   import { t } from "./lib/i18n";
+  import { failureView, quickExitView } from "./lib/launch";
   import { TABS, ui, type Tab } from "./lib/ui.svelte";
+  import ChoiceModal from "./components/ChoiceModal.svelte";
   import Hints from "./components/Hints.svelte";
+  import LaunchError from "./components/LaunchError.svelte";
+  import SessionEnd from "./components/SessionEnd.svelte";
   import Stage from "./components/Stage.svelte";
   import Toast from "./components/Toast.svelte";
   import TopBar from "./components/TopBar.svelte";
@@ -25,6 +29,8 @@
 
   const engine = new FocusEngine({
     roots: () => {
+      const modal = document.querySelector<HTMLElement>("#modal .panel");
+      if (modal) return [modal];
       const out: HTMLElement[] = [];
       if (ui.pages.length === 0 && topEl) out.push(topEl);
       const v = activeView();
@@ -55,7 +61,20 @@
     },
   });
 
+  let beforeModal: HTMLElement | null = null;
   ui.afterChange = (what, focusContent) => {
+    if (what === "modal") {
+      beforeModal = engine.cur;
+      engine.focusFirst();
+      return;
+    }
+    if (what === "unmodal") {
+      const prev = beforeModal;
+      beforeModal = null;
+      if (prev?.isConnected) engine.set(prev);
+      else engine.focusFirst();
+      return;
+    }
     if (what !== "tab" || focusContent) engine.focusFirst();
   };
   ui.focusFirstIfNone = () => {
@@ -65,8 +84,22 @@
       engine.focusFirst();
     }
   };
+  ui.focusGame = (id) => {
+    if (ui.top?.kind === "game" && ui.top.id === id) return;
+    const t0 = performance.now();
+    const attempt = () => {
+      const el = activeView()?.querySelector<HTMLElement>(`.fx[data-g="${id}"]`);
+      if (el) engine.set(el);
+      else if (performance.now() - t0 < 2500) requestAnimationFrame(attempt);
+    };
+    requestAnimationFrame(attempt);
+  };
 
   async function back() {
+    if (ui.modal) {
+      await ui.closeModal();
+      return;
+    }
     if (await ui.back()) return;
     if (!engine.cur?.closest(".top")) {
       engine.set(topEl?.querySelector<HTMLElement>(`[data-tab="${ui.tab}"]`) ?? null);
@@ -91,6 +124,7 @@
 
   function handleNav(n: Nav) {
     ui.firstGesture();
+    if (ui.modal && !["up", "down", "left", "right", "accept", "back"].includes(n)) return;
     switch (n) {
       case "up":
       case "down":
@@ -136,6 +170,19 @@
       return;
     }
     ui.firstGesture();
+    if (ui.modal) {
+      if (DIRS[e.key]) {
+        e.preventDefault();
+        engine.move(DIRS[e.key]);
+      } else if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        engine.activate();
+      } else if (e.key === "Escape" || e.key === "Backspace") {
+        e.preventDefault();
+        void back();
+      }
+      return;
+    }
     const inSearch = ui.tab === "search" && ui.pages.length === 0;
     const k = e.key;
     if (DIRS[k]) {
@@ -226,19 +273,34 @@
         ui.libraryVersion++;
         if (r.added || r.removed) ui.notify(t("import.done", { added: r.added, removed: r.removed }));
       }),
-      events.gameStarted(() => (ui.inGame = true)),
+      events.gameStarted((s) => {
+        ui.session = { id: s.id, name: s.name };
+        ui.inGame = !s.background && ui.pauseInterface;
+        s.messages.forEach((m) => ui.notify(m));
+      }),
+      events.gameEnded((e) => {
+        ui.session = null;
+        ui.inGame = false;
+        ui.libraryVersion++;
+        if (e.quickExit) {
+          void ui.openModal({ kind: "launch_error", view: quickExitView(e) });
+        } else {
+          ui.ended = e;
+          ui.focusGame(e.id);
+        }
+      }),
+      events.launchFailed((f) => void ui.openModal({ kind: "launch_error", view: failureView(f) })),
+      events.toast((m) => ui.notify(m)),
     ];
-    const onWindowFocus = () => (ui.inGame = false);
-    window.addEventListener("focus", onWindowFocus);
     document.addEventListener("pointermove", onPointerMove);
     document.addEventListener("click", onClickCapture, true);
     document.addEventListener("wheel", onWheel, { passive: false });
     document.addEventListener("touchstart", onTouchStart, { passive: true });
     document.addEventListener("touchend", onTouchEnd, { passive: true });
-    void getCurrentWindow().show();
+    // Started by --launch / --continue: the core shows the window when the game ends.
+    if (!ui.startHidden) void getCurrentWindow().show();
     return () => {
       unlisten.forEach((p) => p.then((f) => f()));
-      window.removeEventListener("focus", onWindowFocus);
       document.removeEventListener("pointermove", onPointerMove);
       document.removeEventListener("click", onClickCapture, true);
       document.removeEventListener("wheel", onWheel);
@@ -250,6 +312,10 @@
   // The home preview stops as soon as the home is not shown.
   $effect(() => {
     if (ui.tab !== "home" || ui.pages.length) ui.preview = null;
+  });
+
+  $effect(() => {
+    document.body.classList.toggle("ingame", ui.inGame);
   });
 
   const veilOn = $derived(ui.pages.length ? ui.top?.kind !== "game" : ui.tab !== "home");
@@ -292,3 +358,11 @@
 
 <Hints />
 <Toast />
+
+{#if ui.modal}
+  {@const m = ui.modal}
+  <div id="modal" class="modal-wrap">
+    {#if m.kind === "choice"}<ChoiceModal {m} />{:else}<LaunchError view={m.view} />{/if}
+  </div>
+{/if}
+<SessionEnd />

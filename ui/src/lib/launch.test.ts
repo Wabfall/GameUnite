@@ -1,0 +1,77 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import type { EmulatorChoice } from "./bindings/EmulatorChoice";
+import type { Ended } from "./bindings/Ended";
+import type { LaunchFailure } from "./bindings/LaunchFailure";
+import { setLanguage } from "./i18n";
+import { discName, emulatorOptions, exitCode, failureView, isFailure, quickExitView, sessionLines } from "./launch";
+
+const ended = (over: Partial<Ended> = {}): Ended => ({
+  id: 7,
+  name: "Diamant",
+  emulator: "Eden",
+  durationS: 1,
+  playtimeS: 148200,
+  exitCode: -1073741819,
+  quickExit: true,
+  logTail: ["Device loss detected"],
+  logPath: "C:\\eden_log.txt",
+  messages: [],
+  alternatives: ["Ryujinx"],
+  ...over,
+});
+
+describe("launch views", () => {
+  beforeEach(() => setLanguage("fr"));
+
+  it("shows Windows crash codes in hexadecimal", () => {
+    expect(exitCode(-1073741819)).toBe("0xC0000005");
+    expect(exitCode(3)).toBe("3");
+  });
+
+  it("recognises launch failures", () => {
+    const f: LaunchFailure = { id: 1, name: "Zelda", kind: "emulator_not_found", message: "x", tried: ["C:\\a.exe"], alternatives: ["B"] };
+    expect(isFailure(f)).toBe(true);
+    expect(isFailure("text")).toBe(false);
+    const v = failureView(f);
+    expect(v.title).toBe("Zelda n'a pas pu démarrer");
+    expect(v.lines).toEqual(["C:\\a.exe"]);
+    expect(v.alternatives).toEqual(["B"]);
+    expect(failureView({ ...f, kind: "blocked", message: "NAS absent" }).text).toBe(
+      "Lancement annulé par un script : NAS absent",
+    );
+  });
+
+  it("describes a quick exit", () => {
+    const v = quickExitView(ended());
+    expect(v.eyebrow).toBe("Le jeu s'est fermé au bout de 1 s");
+    expect(v.text).toBe("Code de sortie 0xC0000005. Dernières lignes de son journal :");
+    expect(v.lines).toEqual(["Device loss detected"]);
+    expect(v.hasLog).toBe(true);
+  });
+
+  it("session lines", () => {
+    expect(sessionLines(ended({ durationS: 4320, playtimeS: 148200, messages: ["sauvegarde synchronisée"] }))).toEqual([
+      "Session terminée · 1 h 12",
+      "Total 41 h · sauvegarde synchronisée",
+    ]);
+  });
+
+  it("emulator options start with the default", () => {
+    const c: EmulatorChoice = {
+      options: [
+        { label: "Eden", available: true, detail: "" },
+        { label: "Ryujinx", available: false, detail: "missing" },
+      ],
+      current: "Eden",
+      chosen: null,
+      fallback: "Eden",
+    };
+    expect(emulatorOptions(c)).toEqual([
+      { id: "", label: "Par défaut (Eden)", on: true },
+      { id: "Eden", label: "Eden", detail: undefined, disabled: false, on: false },
+      { id: "Ryujinx", label: "Ryujinx", detail: "introuvable", disabled: true, on: false },
+    ]);
+    expect(discName("multi/FF VII (Disc 2).chd")).toBe("FF VII (Disc 2)");
+    expect(discName(null)).toBe("Tous (playlist)");
+  });
+});

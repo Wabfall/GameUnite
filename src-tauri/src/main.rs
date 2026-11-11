@@ -1,12 +1,19 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+mod console;
 mod events;
+mod foreground;
 mod input;
 mod protocol;
+mod session;
 mod state;
+mod writer;
 
 use gu_core::AppPaths;
+use gu_events::Event;
+use state::AppState;
+use tauri::{Emitter, Manager};
 use tracing_appender::rolling::{RollingFileAppender, Rotation};
 
 /// Daily log in the log folder, 14 days kept (spec §4.3).
@@ -28,11 +35,24 @@ fn init_logging(dir: &std::path::Path) -> Option<tracing_appender::non_blocking:
 }
 
 fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let cli = match gu_app::cli::parse_flags(&args) {
+        Ok(c) => c,
+        Err(e) => {
+            console::attach();
+            eprintln!("gameunite: {e:#}");
+            std::process::exit(2);
+        }
+    };
     let paths = AppPaths::detect();
     let _ = paths.ensure_dirs();
+    if let Some(cmd) = cli.as_ref().filter(|c| c.is_console()) {
+        console::attach();
+        std::process::exit(console::run(cmd, &paths));
+    }
     let _log = init_logging(&paths.log_dir);
     tracing::info!("GameUnite {} starting", env!("CARGO_PKG_VERSION"));
-    let state = match state::AppState::load(paths) {
+    let state = match AppState::load(paths) {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("cannot start: {e:#}");
@@ -40,7 +60,12 @@ fn main() {
             std::process::exit(1);
         }
     };
-    tauri::Builder::default()
+    state.set_startup(cli);
+    let app = tauri::Builder::default()
+        // First plugin: a second `gameunite` hands its arguments over and exits.
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            session::on_second_instance(app, &argv)
+        }))
         .manage(state)
         .register_asynchronous_uri_scheme_protocol("gu", protocol::handler)
         .invoke_handler(tauri::generate_handler![
@@ -56,12 +81,41 @@ fn main() {
             commands::toggle_favorite,
             commands::launch,
             commands::reimport,
+            commands::emulator_choice,
+            commands::set_game_emulator,
+            commands::system_emulator_choice,
+            commands::set_system_emulator,
+            commands::discs,
+            commands::set_disc,
+            commands::open_log,
         ])
         .setup(|app| {
-            commands::start_import(app.handle().clone());
-            input::start(app.handle().clone());
+            let handle = app.handle().clone();
+            commands::start_import(handle.clone());
+            input::start(handle.clone());
+            writer::start(handle.clone());
+            let h = handle.clone();
+            std::thread::spawn(move || {
+                let out = h.state::<AppState>().run_event(Event::Startup);
+                for t in out.toasts() {
+                    tracing::info!("startup script: {t}");
+                    let _ = h.emit("toast", t);
+                }
+            });
+            if let Some(cmd) = handle.state::<AppState>().take_startup() {
+                std::thread::spawn(move || session::launch_from_cli(&handle, cmd));
+            }
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running GameUnite");
+        .build(tauri::generate_context!())
+        .expect("error while building GameUnite");
+    app.run(|handle, event| {
+        if let tauri::RunEvent::Exit = event {
+            let state = handle.state::<AppState>();
+            state.run_event(Event::Quit);
+            if let Err(e) = state.flush_esde() {
+                tracing::warn!("ES-DE write at exit: {e:#}");
+            }
+        }
+    });
 }

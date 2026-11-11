@@ -19,7 +19,7 @@ static RE_INJECT: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#"%INJECT%=("[^"]*"|\S+)"#).unwrap());
 static RE_VAR: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"%[A-Za-z0-9_\-!]+%").unwrap());
 
-const KNOWN: [&str; 9] = [
+const KNOWN: [&str; 11] = [
     "%ROM%",
     "%ROMRAW%",
     "%ROMPATH%",
@@ -27,10 +27,12 @@ const KNOWN: [&str; 9] = [
     "%FILENAME%",
     "%GAMEDIR%",
     "%GAMEDIRRAW%",
+    "%GAMEENTRYDIR%",
     "%EMUDIR%",
     "%ESPATH%",
+    // Left as is: RPCS3 reads `%RPCS3_GAMEID%:<serial>` itself.
+    "%RPCS3_GAMEID%",
 ];
-const UNSUPPORTED: [&str; 2] = ["%RPCS3_GAMEID%", "%GAMEENTRYDIR%"];
 /// Stands for the `%INJECT%` token until paths are substituted (injected text may contain `%`).
 const INJECT_MARK: &str = "\u{1}INJECT\u{1}";
 
@@ -41,6 +43,8 @@ pub struct LaunchContext<'a> {
     pub system_dir: &'a Path,
     /// Game path relative to `system_dir`, `/` separators.
     pub game_path: &'a str,
+    /// The gamelist entry when it is a folder (folder game, `<folderlink>`): `%GAMEENTRYDIR%`.
+    pub entry_dir: Option<&'a Path>,
     /// `%ESPATH%`, the ES-DE install folder.
     pub espath: Option<&'a Path>,
     pub rules: &'a FindRules,
@@ -61,21 +65,22 @@ pub struct Resolved {
     pub command_line: String,
 }
 
-/// GameUnite choice (milestone 2) > game `<altemulator>` > system `<alternativeEmulator>` > first command.
+/// First label of `prefs` that the system has, else its first command. Callers pass, in order:
+/// GameUnite's game choice, ES-DE's `<altemulator>`, GameUnite's system choice,
+/// ES-DE's `<alternativeEmulator>`.
 pub fn choose_command<'s>(
     sys: &'s SystemDef,
-    system_alt: Option<&str>,
-    game_alt: Option<&str>,
+    prefs: &[Option<&str>],
 ) -> Result<&'s CommandDef, LaunchError> {
     let first = sys
         .commands
         .first()
         .ok_or_else(|| LaunchError::NoCommand(sys.name.clone()))?;
-    for label in [game_alt, system_alt].into_iter().flatten() {
+    for label in prefs.iter().flatten() {
         if let Some(c) = sys
             .commands
             .iter()
-            .find(|c| c.label.as_deref() == Some(label))
+            .find(|c| c.label.as_deref() == Some(*label))
         {
             return Ok(c);
         }
@@ -140,9 +145,6 @@ pub fn resolve(
     let hide_window = take_flag(&mut t, "%HIDEWINDOW%");
     let run_in_background = take_flag(&mut t, "%RUNINBACKGROUND%");
     let escape = take_flag(&mut t, "%ESCAPESPECIALS%");
-    if let Some(u) = UNSUPPORTED.iter().find(|u| t.contains(**u)) {
-        return Err(LaunchError::Unsupported(u.to_string()));
-    }
 
     let mut inject_raw = None;
     if let Some(c) = RE_INJECT.captures(&t) {
@@ -199,6 +201,7 @@ pub fn resolve(
         quote(&rom_s)
     };
     let game_dir = rom.parent().map(win).unwrap_or_default();
+    let entry_dir = ctx.entry_dir.map(win).unwrap_or_else(|| game_dir.clone());
     let base = rom
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())
@@ -224,6 +227,7 @@ pub fn resolve(
         Ok(out
             .replace("%ROMPATH%", &win(ctx.rom_root))
             .replace("%GAMEDIRRAW%", &game_dir)
+            .replace("%GAMEENTRYDIR%", &quote(&entry_dir))
             .replace("%GAMEDIR%", &quote(&game_dir))
             .replace("%BASENAME%", &base)
             .replace("%FILENAME%", &file)
@@ -275,6 +279,7 @@ mod tests {
             rom_root: Path::new(r"D:\roms"),
             system_dir: Path::new(r"D:\roms\snes"),
             game_path: game,
+            entry_dir: None,
             espath: Some(Path::new(r"C:\ES")),
             rules,
         }
@@ -330,22 +335,12 @@ mod tests {
     }
 
     #[test]
-    fn unknown_and_unsupported_variables_fail() {
+    fn unknown_variables_fail() {
         let rules = parse_find_rules(RULES).unwrap();
         let e = env();
         assert!(
             matches!(resolve("%EMULATOR_RETROARCH% %FOO%", &ctx(&rules, "a.zip"), &e), Err(LaunchError::UnknownVariable(v)) if v == "%FOO%")
         );
-        for v in ["%RPCS3_GAMEID%", "%GAMEENTRYDIR%"] {
-            assert!(matches!(
-                resolve(
-                    &format!("%EMULATOR_RETROARCH% {v}"),
-                    &ctx(&rules, "a.zip"),
-                    &e
-                ),
-                Err(LaunchError::Unsupported(_))
-            ));
-        }
         assert!(matches!(
             resolve("%EMULATOR_NOPE% %ROM%", &ctx(&rules, "a.zip"), &e),
             Err(LaunchError::NoRuleForEmulator(_))
@@ -354,6 +349,44 @@ mod tests {
             resolve(r"x.exe %CORE_RETROARCH%\a.dll", &ctx(&rules, "a.zip"), &e),
             Err(LaunchError::NeedsEmulator(_))
         ));
+    }
+
+    #[test]
+    fn rpcs3_game_id_stays_for_rpcs3() {
+        let rules = parse_find_rules(RULES).unwrap();
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::write(tmp.path().join("Demon's Souls.ps3"), "BLUS30443\r\n").unwrap();
+        let c = LaunchContext {
+            rom_root: tmp.path(),
+            system_dir: tmp.path(),
+            game_path: "Demon's Souls.ps3",
+            entry_dir: None,
+            espath: Some(Path::new(r"C:\ES")),
+            rules: &rules,
+        };
+        let r = resolve(
+            "%EMULATOR_RETROARCH% --no-gui %RPCS3_GAMEID%:%INJECT%=%BASENAME%.ps3",
+            &c,
+            &env(),
+        )
+        .unwrap();
+        assert_eq!(r.args, "--no-gui %RPCS3_GAMEID%:BLUS30443");
+    }
+
+    #[test]
+    fn game_entry_dir_is_the_folder_of_a_folder_game() {
+        let rules = parse_find_rules(RULES).unwrap();
+        let t = "%STARTDIR%=%GAMEENTRYDIR% %EMULATOR_RETROARCH% %ROM%";
+        let folder = PathBuf::from(r"D:\roms\snes\Mario Party 10");
+        let c = LaunchContext {
+            game_path: "Mario Party 10/code/x.rpx",
+            entry_dir: Some(&folder),
+            ..ctx(&rules, "")
+        };
+        let r = resolve(t, &c, &env()).unwrap();
+        assert_eq!(r.start_dir, Some(folder.clone()));
+        let r = resolve(t, &ctx(&rules, "sub/a.zip"), &env()).unwrap();
+        assert_eq!(r.start_dir, Some(PathBuf::from(r"D:\roms\snes\sub")));
     }
 
     #[test]
@@ -381,7 +414,7 @@ mod tests {
     }
 
     #[test]
-    fn choose_command_prefers_game_then_system_alternative() {
+    fn choose_command_takes_the_first_known_label() {
         let cmd = |l: &str| CommandDef {
             label: Some(l.into()),
             template: l.into(),
@@ -394,33 +427,27 @@ mod tests {
             commands: vec![cmd("Beetle PSX"), cmd("Beetle PSX HW"), cmd("DuckStation")],
             platforms: vec![],
         };
+        let pick = |prefs: &[Option<&str>]| choose_command(&sys, prefs).unwrap().template.clone();
+        assert_eq!(pick(&[]), "Beetle PSX");
         assert_eq!(
-            choose_command(&sys, None, None).unwrap().template,
-            "Beetle PSX"
-        );
-        assert_eq!(
-            choose_command(&sys, Some("Beetle PSX HW"), None)
-                .unwrap()
-                .template,
+            pick(&[None, None, None, Some("Beetle PSX HW")]),
             "Beetle PSX HW"
         );
         assert_eq!(
-            choose_command(&sys, Some("Beetle PSX HW"), Some("DuckStation"))
-                .unwrap()
-                .template,
+            pick(&[Some("DuckStation"), Some("Beetle PSX HW")]),
             "DuckStation"
         );
         assert_eq!(
-            choose_command(&sys, Some("Gone"), None).unwrap().template,
-            "Beetle PSX",
-            "unknown label falls back"
+            pick(&[Some("Gone"), None, Some("Beetle PSX HW")]),
+            "Beetle PSX HW",
+            "unknown labels are skipped"
         );
         let empty = SystemDef {
             commands: vec![],
-            ..sys
+            ..sys.clone()
         };
         assert!(matches!(
-            choose_command(&empty, None, None),
+            choose_command(&empty, &[]),
             Err(LaunchError::NoCommand(_))
         ));
     }
@@ -436,6 +463,7 @@ mod tests {
             rom_root: tmp.path(),
             system_dir: &sys,
             game_path: "Halo 3.iso",
+            entry_dir: None,
             espath: Some(Path::new(r"C:\ES")),
             rules: &rules,
         };

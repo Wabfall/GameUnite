@@ -1,7 +1,10 @@
 //! Tauri commands: thin wrappers over `AppState`, run off the main thread.
 
-use crate::events::{GameStarted, LibraryChanged, UiSettings};
+use crate::events::{LibraryChanged, UiSettings};
 use crate::state::AppState;
+use gu_app::play::LaunchFailure;
+use gu_app::resolve::EmulatorChoice;
+use gu_events::Event;
 use gu_library::{CollectionRow, GameDetail, GameQuery, GameSummary, HomeRow, SystemRow};
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -70,10 +73,58 @@ pub fn toggle_favorite(app: AppHandle, id: i64) -> CmdResult<bool> {
 }
 
 #[tauri::command(async)]
-pub fn launch(app: AppHandle, id: i64) -> CmdResult<()> {
-    let name = app.state::<AppState>().launch(id).map_err(err)?;
-    let _ = app.emit("game_started", GameStarted { id, name });
-    Ok(())
+pub fn launch(app: AppHandle, id: i64, emulator: Option<String>) -> Result<(), LaunchFailure> {
+    crate::session::launch(&app, id, emulator)
+}
+
+#[tauri::command(async)]
+pub fn emulator_choice(app: AppHandle, id: i64) -> CmdResult<Option<EmulatorChoice>> {
+    app.state::<AppState>().emulator_choice(id).map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn set_game_emulator(app: AppHandle, id: i64, label: Option<String>) -> CmdResult<()> {
+    app.state::<AppState>()
+        .set_game_emulator(id, label.as_deref())
+        .map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn system_emulator_choice(app: AppHandle, system: String) -> CmdResult<Option<EmulatorChoice>> {
+    app.state::<AppState>()
+        .system_emulator_choice(&system)
+        .map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn set_system_emulator(app: AppHandle, system: String, label: Option<String>) -> CmdResult<()> {
+    app.state::<AppState>()
+        .set_system_emulator(&system, label.as_deref())
+        .map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn discs(app: AppHandle, id: i64) -> CmdResult<Vec<String>> {
+    app.state::<AppState>().discs(id).map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn set_disc(app: AppHandle, id: i64, disc: Option<String>) -> CmdResult<()> {
+    app.state::<AppState>()
+        .set_disc(id, disc.as_deref())
+        .map_err(err)
+}
+
+/// Opens the log shown on the launch error screen (only that file).
+#[tauri::command(async)]
+pub fn open_log(app: AppHandle) -> CmdResult<()> {
+    let path = app
+        .state::<AppState>()
+        .last_log()
+        .ok_or_else(|| "no log".to_string())?;
+    gu_launcher::open_uri(&path.to_string_lossy())
+        .map(|_| ())
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command(async)]
@@ -114,6 +165,12 @@ pub fn start_import(app: AppHandle) {
                 }
             }
         };
+        if payload.ok {
+            let scripts = app.state::<AppState>().run_event(Event::LibraryUpdated);
+            for t in scripts.toasts() {
+                let _ = app.emit("toast", t);
+            }
+        }
         let _ = app.emit("library_changed", payload);
     });
 }

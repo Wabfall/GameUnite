@@ -60,6 +60,11 @@ impl AppPaths {
         self.cache_dir.join("thumbs")
     }
 
+    /// Event scripts, `scripts\<event>\*` (spec §6.3).
+    pub fn scripts_dir(&self) -> PathBuf {
+        self.config_dir.join("scripts")
+    }
+
     pub fn ensure_dirs(&self) -> std::io::Result<()> {
         for dir in [&self.config_dir, &self.cache_dir, &self.log_dir] {
             std::fs::create_dir_all(dir)?;
@@ -88,6 +93,10 @@ mod tests {
         assert_eq!(
             p.thumbs_dir(),
             Path::new(r"C:\Apps\GameUnite\data\cache\thumbs")
+        );
+        assert_eq!(
+            p.scripts_dir(),
+            Path::new(r"C:\Apps\GameUnite\data\scripts")
         );
     }
 

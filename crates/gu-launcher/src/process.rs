@@ -1,0 +1,162 @@
+//! A game's processes: job object for emulators, install folder for store games.
+
+use crate::command::Resolved;
+use crate::platform;
+use std::path::Path;
+use std::process::Child;
+
+pub use platform::{close_windows, process_names, processes, terminate};
+
+/// A process with this executable name (`ES-DE.exe`) is running.
+pub fn is_running(exe: &str) -> bool {
+    process_names()
+        .iter()
+        .any(|(_, n)| n.eq_ignore_ascii_case(exe))
+}
+
+/// Processes whose executable is inside `dir` (store games, spec §6.2).
+pub fn pids_under(dir: &Path) -> Vec<u32> {
+    let mut prefix = dir.to_string_lossy().replace('/', "\\").to_lowercase();
+    if !prefix.ends_with('\\') {
+        prefix.push('\\');
+    }
+    processes()
+        .into_iter()
+        .filter(|(_, p)| p.to_string_lossy().to_lowercase().starts_with(&prefix))
+        .map(|(pid, _)| pid)
+        .collect()
+}
+
+/// A started command and every process it creates (job object).
+pub struct Tracked {
+    child: Child,
+    job: Option<platform::Job>,
+}
+
+impl Tracked {
+    /// Starts the command, then puts it in a new job. Without a job (assignment refused),
+    /// only the started process is followed.
+    pub fn spawn(r: &Resolved) -> std::io::Result<Self> {
+        let child = crate::spawn::spawn(r)?;
+        let job = platform::Job::new()
+            .ok()
+            .filter(|j| j.assign(&child).is_ok());
+        Ok(Self { child, job })
+    }
+
+    pub fn pid(&self) -> u32 {
+        self.child.id()
+    }
+
+    /// Exit code of the started process once it has ended.
+    pub fn exit_code(&mut self) -> Option<i32> {
+        match self.child.try_wait() {
+            Ok(Some(s)) => s.code(),
+            _ => None,
+        }
+    }
+
+    fn main_alive(&mut self) -> bool {
+        matches!(self.child.try_wait(), Ok(None))
+    }
+
+    /// Processes of the game still alive.
+    pub fn pids(&mut self) -> Vec<u32> {
+        let mut v = self.job.as_ref().map(|j| j.pids()).unwrap_or_default();
+        if v.is_empty() && self.main_alive() {
+            v.push(self.child.id());
+        }
+        v
+    }
+
+    pub fn running(&mut self) -> bool {
+        !self.pids().is_empty()
+    }
+
+    pub fn kill(&mut self) {
+        if let Some(j) = &self.job {
+            j.terminate();
+        }
+        let _ = self.child.kill();
+    }
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+    use crate::command::Resolved;
+    use std::path::PathBuf;
+    use std::time::{Duration, Instant};
+
+    fn cmd(args: &str) -> Resolved {
+        Resolved {
+            label: None,
+            program: PathBuf::from(r"C:\Windows\System32\cmd.exe"),
+            args: args.into(),
+            start_dir: None,
+            hide_window: true,
+            run_in_background: false,
+            emulator: None,
+            core: None,
+            command_line: String::new(),
+        }
+    }
+
+    fn until(mut f: impl FnMut() -> bool, max: Duration) -> bool {
+        let t = Instant::now();
+        while t.elapsed() < max {
+            if f() {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        false
+    }
+
+    #[test]
+    fn children_keep_the_game_running_after_the_parent_exits() {
+        let mut t = Tracked::spawn(&cmd(r#"/C start "" /B ping -n 3 127.0.0.1"#)).unwrap();
+        assert!(until(|| t.exit_code().is_some(), Duration::from_secs(5)));
+        assert!(t.running(), "ping is still in the job");
+        assert!(until(|| !t.running(), Duration::from_secs(10)));
+        assert_eq!(t.exit_code(), Some(0));
+    }
+
+    #[test]
+    fn kill_ends_the_whole_job() {
+        let mut t = Tracked::spawn(&cmd("/C ping -n 30 127.0.0.1")).unwrap();
+        assert!(t.running());
+        assert!(!t.pids().is_empty());
+        t.kill();
+        assert!(until(|| !t.running(), Duration::from_secs(5)));
+    }
+
+    #[test]
+    fn exit_code_of_a_short_process() {
+        let mut t = Tracked::spawn(&cmd("/C exit 3")).unwrap();
+        assert!(until(|| !t.running(), Duration::from_secs(5)));
+        assert_eq!(t.exit_code(), Some(3));
+    }
+
+    #[test]
+    fn finds_processes_under_a_folder_and_by_name() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("Game Folder");
+        std::fs::create_dir_all(&dir).unwrap();
+        let exe = dir.join("game.exe");
+        std::fs::copy(r"C:\Windows\System32\cmd.exe", &exe).unwrap();
+        let mut child = std::process::Command::new(&exe)
+            .args(["/C", "ping -n 4 127.0.0.1 >nul"])
+            .spawn()
+            .unwrap();
+        assert!(until(
+            || pids_under(tmp.path()).contains(&child.id()),
+            Duration::from_secs(5)
+        ));
+        assert!(is_running("game.exe"));
+        assert_eq!(close_windows(&[child.id()]), 0, "no window");
+        terminate(&[child.id()]);
+        let _ = child.wait();
+        assert!(pids_under(tmp.path()).is_empty());
+    }
+}

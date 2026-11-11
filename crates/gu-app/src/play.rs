@@ -1,0 +1,369 @@
+//! One game session, from the game-start scripts to the game-end scripts (spec §6.2, §6.3).
+//! Used by the interface and by the command line alike; no Tauri here.
+
+use crate::resolve::{Plan, Target};
+use crate::settings::Settings;
+use gu_core::{AppPaths, GameId};
+use gu_events::{Event, GameArgs};
+use gu_launcher::logs::{default_logs, find_log, tail};
+use gu_launcher::{open_uri, LaunchError, Status, Tracked, Watch};
+use gu_library::Library;
+use serde::Serialize;
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::{Duration, Instant};
+use ts_rs::TS;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum FailureKind {
+    EmulatorNotFound,
+    /// A game-start script exited with code 2.
+    Blocked,
+    /// Another game is running; `message` is its name.
+    AlreadyRunning,
+    Failed,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct LaunchFailure {
+    #[ts(type = "number")]
+    pub id: GameId,
+    pub name: String,
+    pub kind: FailureKind,
+    pub message: String,
+    /// Paths tried for a missing emulator or core.
+    pub tried: Vec<String>,
+    /// Other emulators found for this system.
+    pub alternatives: Vec<String>,
+}
+
+impl LaunchFailure {
+    pub fn new(id: GameId, name: &str, kind: FailureKind, message: impl Into<String>) -> Self {
+        Self {
+            id,
+            name: name.to_string(),
+            kind,
+            message: message.into(),
+            tried: Vec::new(),
+            alternatives: Vec::new(),
+        }
+    }
+
+    /// From a resolution error: a missing emulator or core gives the paths tried.
+    pub fn from_error(id: GameId, name: &str, e: &anyhow::Error) -> Self {
+        let mut f = Self::new(id, name, FailureKind::Failed, format!("{e:#}"));
+        match e.downcast_ref::<LaunchError>() {
+            Some(LaunchError::EmulatorNotFound { tried, .. })
+            | Some(LaunchError::CoreNotFound { tried, .. }) => {
+                f.kind = FailureKind::EmulatorNotFound;
+                f.tried = tried.clone();
+            }
+            Some(LaunchError::NoRuleForEmulator(_)) | Some(LaunchError::NoRuleForCore(_)) => {
+                f.kind = FailureKind::EmulatorNotFound;
+            }
+            _ => {}
+        }
+        f
+    }
+}
+
+/// Launch settings, read once per game.
+#[derive(Debug, Clone)]
+pub struct PlayConfig {
+    pub scripts_dir: PathBuf,
+    pub script_timeout: Duration,
+    pub track_playtime: bool,
+    /// Lower-case starts of executable names.
+    pub self_exit: Vec<String>,
+    pub close_grace: Duration,
+    pub pc_close_grace: Duration,
+    pub logs: BTreeMap<String, Vec<String>>,
+    pub quick_exit: Duration,
+    pub appear_timeout: Duration,
+    pub poll: Duration,
+}
+
+impl PlayConfig {
+    pub fn from_settings(s: &Settings, paths: &AppPaths) -> Self {
+        let mut logs = default_logs();
+        logs.extend(s.launch.emulator_logs.clone());
+        Self {
+            scripts_dir: paths.scripts_dir(),
+            script_timeout: Duration::from_secs(s.events.timeout_s),
+            track_playtime: s.launch.track_playtime,
+            self_exit: s
+                .launch
+                .self_exit_emulators
+                .iter()
+                .map(|e| e.to_lowercase())
+                .collect(),
+            close_grace: Duration::from_secs(s.launch.kill_after_s),
+            pc_close_grace: Duration::from_secs(s.launch.pc_kill_after_s),
+            logs,
+            quick_exit: Duration::from_secs(3),
+            appear_timeout: Duration::from_secs(180),
+            poll: Duration::from_secs(2),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Started {
+    #[ts(type = "number")]
+    pub id: GameId,
+    pub name: String,
+    /// Label of the emulator command; `None` for a store game.
+    pub emulator: Option<String>,
+    /// `%RUNINBACKGROUND%`: the interface stays active.
+    pub background: bool,
+    /// Messages of the game-start scripts.
+    pub messages: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Ended {
+    #[ts(type = "number")]
+    pub id: GameId,
+    pub name: String,
+    pub emulator: Option<String>,
+    #[ts(type = "number")]
+    pub duration_s: i64,
+    /// Total play time of the game.
+    #[ts(type = "number")]
+    pub playtime_s: i64,
+    pub exit_code: Option<i32>,
+    /// Closed by itself within 3 s: the launch error screen opens.
+    pub quick_exit: bool,
+    pub log_tail: Vec<String>,
+    pub log_path: Option<String>,
+    /// Messages of the game-end scripts.
+    pub messages: Vec<String>,
+    pub alternatives: Vec<String>,
+}
+
+fn locked(lib: &Mutex<Library>) -> MutexGuard<'_, Library> {
+    lib.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn script_env(t: &Target, label: Option<&str>) -> Vec<(String, String)> {
+    vec![
+        ("GU_GAME_ID".into(), t.id.to_string()),
+        ("GU_SYSTEM".into(), t.system_id.clone()),
+        ("GU_EMULATOR".into(), label.unwrap_or_default().to_string()),
+    ]
+}
+
+fn game_args(t: &Target) -> GameArgs {
+    GameArgs {
+        path: t.script_path.clone(),
+        name: t.name.clone(),
+        system: t.system_id.clone(),
+        system_full: t.system_full.clone(),
+    }
+}
+
+/// A started game, until `wait` returns.
+pub struct Running {
+    target: Target,
+    watch: Option<Watch>,
+    session: i64,
+    started: Instant,
+    emulator: Option<PathBuf>,
+    label: Option<String>,
+    stop: Arc<AtomicBool>,
+}
+
+/// Runs the game-start scripts, starts the game and opens its session.
+pub fn start(
+    lib: &Mutex<Library>,
+    cfg: &PlayConfig,
+    target: Target,
+) -> Result<(Running, Started), LaunchFailure> {
+    let (id, name) = (target.id, target.name.clone());
+    let fail = move |kind, msg: String| LaunchFailure::new(id, &name, kind, msg);
+    let (label, emulator, background) = match &target.plan {
+        Plan::Command(r) => (
+            r.label.clone(),
+            Some(r.program.clone()),
+            r.run_in_background,
+        ),
+        Plan::Store { .. } => (None, None, false),
+    };
+    let pre = gu_events::run(
+        &cfg.scripts_dir,
+        Event::GameStart,
+        Some(&game_args(&target)),
+        &script_env(&target, label.as_deref()),
+        cfg.script_timeout,
+    );
+    if let Some(msg) = pre.blocked.clone() {
+        return Err(fail(FailureKind::Blocked, msg));
+    }
+    let watch = match &target.plan {
+        Plan::Command(r) => Some(Watch::Process(Tracked::spawn(r).map_err(|e| {
+            fail(
+                FailureKind::Failed,
+                format!("starting {}: {e}", r.program.display()),
+            )
+        })?)),
+        Plan::Store { uri, install_dir } => {
+            open_uri(uri).map_err(|e| fail(FailureKind::Failed, format!("opening {uri}: {e}")))?;
+            install_dir
+                .clone()
+                .map(|d| Watch::folder(d, cfg.appear_timeout))
+        }
+    };
+    let now = chrono::Utc::now().timestamp();
+    let session = locked(lib)
+        .session_start(target.id, label.as_deref(), now)
+        .map_err(|e| fail(FailureKind::Failed, e.to_string()))?;
+    let started = Started {
+        id: target.id,
+        name: target.name.clone(),
+        emulator: label.clone(),
+        background,
+        messages: pre.toasts(),
+    };
+    Ok((
+        Running {
+            target,
+            watch,
+            session,
+            started: Instant::now(),
+            emulator,
+            label,
+            stop: Arc::new(AtomicBool::new(false)),
+        },
+        started,
+    ))
+}
+
+impl Running {
+    pub fn id(&self) -> GameId {
+        self.target.id
+    }
+
+    /// Set it (exit combo) to close the game: its windows first, then its processes.
+    pub fn stop_flag(&self) -> Arc<AtomicBool> {
+        self.stop.clone()
+    }
+
+    fn exits_by_itself(&self, cfg: &PlayConfig) -> bool {
+        let Some(exe) = &self.emulator else {
+            return false;
+        };
+        let stem = exe
+            .file_stem()
+            .map(|s| s.to_string_lossy().to_lowercase())
+            .unwrap_or_default();
+        cfg.self_exit.iter().any(|k| stem.starts_with(k.as_str()))
+    }
+
+    /// Waits for the end of the game, records the session and runs the game-end scripts.
+    /// `alternatives(used label)` is called only after a quick exit.
+    pub fn wait(
+        mut self,
+        lib: &Mutex<Library>,
+        cfg: &PlayConfig,
+        alternatives: impl FnOnce(Option<&str>) -> Vec<String>,
+    ) -> Ended {
+        let grace = match self.target.plan {
+            Plan::Store { .. } => cfg.pc_close_grace,
+            Plan::Command(_) => cfg.close_grace,
+        };
+        let self_exit = self.exits_by_itself(cfg);
+        let mut stopping: Option<Instant> = None;
+        let mut killed = false;
+        let mut next_poll = Instant::now();
+        let status = loop {
+            let Some(watch) = self.watch.as_mut() else {
+                break Status::NeverStarted;
+            };
+            if stopping.is_none() && self.stop.swap(false, Ordering::SeqCst) && !self_exit {
+                watch.close();
+                stopping = Some(Instant::now());
+            }
+            if let Some(t) = stopping {
+                if !killed && t.elapsed() >= grace {
+                    watch.kill();
+                    killed = true;
+                }
+            }
+            if Instant::now() >= next_poll {
+                match watch.status() {
+                    Status::Running => {}
+                    s => break s,
+                }
+                next_poll = Instant::now()
+                    + if stopping.is_some() {
+                        Duration::from_millis(200)
+                    } else {
+                        cfg.poll
+                    };
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        };
+        let exit_code = match status {
+            Status::Ended { exit_code } => exit_code,
+            _ => None,
+        };
+        let elapsed = self.started.elapsed();
+        let count = cfg.track_playtime && !matches!(status, Status::NeverStarted);
+        let totals = locked(lib)
+            .session_end(
+                self.session,
+                chrono::Utc::now().timestamp(),
+                exit_code,
+                count,
+            )
+            .ok();
+        let quick = matches!(self.target.plan, Plan::Command(_))
+            && stopping.is_none()
+            && elapsed < cfg.quick_exit;
+        let (log_tail, log_path) = match (&self.emulator, quick) {
+            (Some(exe), true) => match find_log(&cfg.logs, exe) {
+                Some(p) => (tail(&p, 12), Some(p.to_string_lossy().into_owned())),
+                None => (Vec::new(), None),
+            },
+            _ => (Vec::new(), None),
+        };
+        let alternatives = if quick {
+            alternatives(self.label.as_deref())
+        } else {
+            Vec::new()
+        };
+        let duration = totals.map(|t| t.duration_s).unwrap_or(0);
+        let mut env = script_env(&self.target, self.label.as_deref());
+        env.push(("GU_PLAYTIME_S".into(), duration.to_string()));
+        let post = gu_events::run(
+            &cfg.scripts_dir,
+            Event::GameEnd,
+            Some(&game_args(&self.target)),
+            &env,
+            cfg.script_timeout,
+        );
+        Ended {
+            id: self.target.id,
+            name: self.target.name.clone(),
+            emulator: self.label.clone(),
+            duration_s: duration,
+            playtime_s: totals.map(|t| t.playtime_s).unwrap_or(0),
+            exit_code,
+            quick_exit: quick,
+            log_tail,
+            log_path,
+            messages: post.toasts(),
+            alternatives,
+        }
+    }
+}

@@ -4,4 +4,8 @@ export type UiSettings = {
 /**
  * `fr`, `en`, or `null` to follow the system.
  */
-language: string | null, nintendoConfirmEast: boolean, };
+language: string | null, nintendoConfirmEast: boolean, 
+/**
+ * Started by `--launch` / `--continue`: the window shows when the game ends.
+ */
+startHidden: boolean, pauseInterface: boolean, };

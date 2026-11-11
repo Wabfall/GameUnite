@@ -100,6 +100,7 @@ mod tests {
                 rom_root: tmp.path(),
                 system_dir: tmp.path(),
                 game_path: name,
+                entry_dir: None,
                 espath: None,
                 rules: &rules,
             };

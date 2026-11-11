@@ -4,12 +4,14 @@ pub mod home;
 pub mod import;
 pub mod query;
 pub mod search;
+pub mod user;
 
 pub use home::{HomeRow, HomeSpec, RowFilter, RowSpec, Shape};
 pub use import::{ImportBatch, ImportCollection, ImportGame, ImportReport, ImportSystem, SeedUser};
 pub use query::{
     CollectionRef, CollectionRow, GameDetail, GameQuery, GameSummary, SortBy, SystemRow,
 };
+pub use user::{DirtyGame, EsdeDirty, LaunchPrefs, SessionEnd};
 
 use rusqlite::Connection;
 use std::path::{Path, PathBuf};
@@ -27,6 +29,7 @@ pub type Result<T> = std::result::Result<T, LibraryError>;
 const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0001_init.sql"),
     include_str!("../migrations/0002_install_dir.sql"),
+    include_str!("../migrations/0003_launch.sql"),
 ];
 
 pub struct Library {
@@ -162,7 +165,7 @@ mod tests {
             conn.pragma_update(None, "user_version", 1).unwrap();
         }
         let lib = Library::open(&db).unwrap();
-        assert_eq!(lib.schema_version().unwrap(), 2);
+        assert_eq!(lib.schema_version().unwrap(), MIGRATIONS.len() as i64);
         let backups = std::fs::read_dir(tmp.path())
             .unwrap()
             .filter(|e| {

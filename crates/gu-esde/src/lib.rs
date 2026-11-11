@@ -5,10 +5,12 @@ pub mod detect;
 pub mod find_rules;
 pub mod gamelist;
 pub mod known;
+pub mod m3u;
 pub mod media;
 pub mod scan;
 pub mod settings;
 pub mod systems;
+pub mod write;
 pub mod xml;
 
 use std::path::{Path, PathBuf};
