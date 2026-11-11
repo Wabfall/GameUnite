@@ -23,6 +23,7 @@
   });
 </script>
 
+<div class="bottom-shade"></div>
 <div class="pad">{ui.pad ? t("pad.connected", { name: ui.pad.name }) : t("pad.keyboard")}</div>
 <div class="hints">
   {#each items as [key, label] (label)}
