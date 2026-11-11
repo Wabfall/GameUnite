@@ -141,9 +141,11 @@ impl Library {
                 };
                 seen.insert(id);
                 if let Some(seed) = &g.seed_user {
-                    tx.execute(
+                    tx.prepare_cached(
                         "INSERT OR IGNORE INTO game_user (game_id, favorite, play_count, playtime_s, last_played) \
                          VALUES (?1, ?2, ?3, ?4, ?5)",
+                    )?
+                    .execute(
                         params![id, seed.favorite, seed.play_count, seed.playtime_s as i64, seed.last_played],
                     )?;
                 }
@@ -159,7 +161,8 @@ impl Library {
                     reattach(&tx, old_id, new_id)?;
                     report.reattached += 1;
                 }
-                tx.execute("DELETE FROM games WHERE id = ?1", [old_id])?;
+                tx.prepare_cached("DELETE FROM games WHERE id = ?1")?
+                    .execute([old_id])?;
                 report.removed += 1;
             }
         }
@@ -213,65 +216,60 @@ fn existing_games(tx: &Transaction, system: &str) -> Result<HashMap<String, i64>
 
 fn insert_game(tx: &Transaction, system: &str, g: &ImportGame, now: i64) -> Result<i64> {
     let m = &g.meta;
-    tx.execute(
-        INSERT_SQL,
-        params![
-            system,
-            g.path,
-            m.name,
-            m.description,
-            m.release_date,
-            m.developer,
-            m.publisher,
-            m.genre,
-            m.players_min,
-            m.players_max,
-            m.rating,
-            m.kid_friendly,
-            m.hidden,
-            sort_name(&m.name),
-            g.is_dir,
-            g.source,
-            g.launch_uri,
-            g.alt_emulator,
-            g.folderlink,
-            now
-        ],
-    )?;
+    tx.prepare_cached(INSERT_SQL)?.execute(params![
+        system,
+        g.path,
+        m.name,
+        m.description,
+        m.release_date,
+        m.developer,
+        m.publisher,
+        m.genre,
+        m.players_min,
+        m.players_max,
+        m.rating,
+        m.kid_friendly,
+        m.hidden,
+        sort_name(&m.name),
+        g.is_dir,
+        g.source,
+        g.launch_uri,
+        g.alt_emulator,
+        g.folderlink,
+        now
+    ])?;
     Ok(tx.last_insert_rowid())
 }
 
 fn update_game(tx: &Transaction, sql: &str, id: i64, g: &ImportGame, now: i64) -> Result<()> {
     let m = &g.meta;
-    tx.execute(
-        sql,
-        params![
-            id,
-            m.name,
-            m.description,
-            m.release_date,
-            m.developer,
-            m.publisher,
-            m.genre,
-            m.players_min,
-            m.players_max,
-            m.rating,
-            m.kid_friendly,
-            m.hidden,
-            sort_name(&m.name),
-            g.is_dir,
-            g.source,
-            g.launch_uri,
-            g.alt_emulator,
-            g.folderlink,
-            now
-        ],
-    )?;
+    tx.prepare_cached(sql)?.execute(params![
+        id,
+        m.name,
+        m.description,
+        m.release_date,
+        m.developer,
+        m.publisher,
+        m.genre,
+        m.players_min,
+        m.players_max,
+        m.rating,
+        m.kid_friendly,
+        m.hidden,
+        sort_name(&m.name),
+        g.is_dir,
+        g.source,
+        g.launch_uri,
+        g.alt_emulator,
+        g.folderlink,
+        now
+    ])?;
     Ok(())
 }
 
 fn replace_media(tx: &Transaction, id: i64, media: &[(MediaKind, PathBuf)]) -> Result<()> {
-    tx.execute("DELETE FROM media WHERE game_id = ?1", [id])?;
+    tx.prepare_cached("DELETE FROM media WHERE game_id = ?1")?
+        .execute([id])?;
     let mut stmt = tx
         .prepare_cached("INSERT OR REPLACE INTO media (game_id, kind, path) VALUES (?1, ?2, ?3)")?;
     for (kind, path) in media {
@@ -286,7 +284,35 @@ fn replace_media(tx: &Transaction, id: i64, media: &[(MediaKind, PathBuf)]) -> R
 
 /// Moves GameUnite's own data from a vanished game to its renamed file.
 fn reattach(tx: &Transaction, old: i64, new: i64) -> Result<()> {
-    tx.execute("DELETE FROM game_user WHERE game_id = ?1", [new])?;
+    // Locked values survive the rename.
+    let locked: Vec<String> = tx
+        .prepare("SELECT field FROM game_locks WHERE game_id = ?1")?
+        .query_map([old], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    for field in locked {
+        if META_FIELDS.contains(&field.as_str()) {
+            let extra = if field == "name" {
+                ", sort_name = (SELECT sort_name FROM games WHERE id = ?1)"
+            } else {
+                ""
+            };
+            tx.execute(
+                &format!(
+                    "UPDATE games SET {field} = (SELECT {field} FROM games WHERE id = ?1){extra} WHERE id = ?2"
+                ),
+                [old, new],
+            )?;
+        }
+    }
+    tx.execute(
+        "UPDATE games SET added_at = (SELECT added_at FROM games WHERE id = ?1) WHERE id = ?2",
+        [old, new],
+    )?;
+    tx.execute(
+        "DELETE FROM game_user WHERE game_id = ?2 \
+         AND EXISTS (SELECT 1 FROM game_user WHERE game_id = ?1)",
+        [old, new],
+    )?;
     tx.execute(
         "UPDATE game_user SET game_id = ?2 WHERE game_id = ?1",
         [old, new],
@@ -301,6 +327,10 @@ fn reattach(tx: &Transaction, old: i64, new: i64) -> Result<()> {
     )?;
     tx.execute(
         "UPDATE OR IGNORE game_locks SET game_id = ?2 WHERE game_id = ?1",
+        [old, new],
+    )?;
+    tx.execute(
+        "UPDATE OR IGNORE scrape_state SET game_id = ?2 WHERE game_id = ?1",
         [old, new],
     )?;
     Ok(())
@@ -329,12 +359,18 @@ fn sync_collections(tx: &Transaction, cols: &[ImportCollection]) -> Result<()> {
         "INSERT OR IGNORE INTO collection_games (collection_id, game_id, position) VALUES (?1, ?2, ?3)",
     )?;
     for (order, c) in cols.iter().enumerate() {
-        let id: i64 = tx.query_row(
-            "INSERT INTO collections (name, kind, sort_order) VALUES (?1, 'custom', ?2) \
-             ON CONFLICT(name) DO UPDATE SET sort_order = excluded.sort_order RETURNING id",
-            params![c.name, order as i64],
-            |r| r.get(0),
-        )?;
+        let Some(id) = tx
+            .query_row(
+                "INSERT INTO collections (name, kind, sort_order) VALUES (?1, 'custom', ?2) \
+                 ON CONFLICT(name) DO UPDATE SET sort_order = excluded.sort_order \
+                 WHERE collections.kind = 'custom' RETURNING id",
+                params![c.name, order as i64],
+                |r| r.get::<_, i64>(0),
+            )
+            .optional()?
+        else {
+            continue;
+        };
         tx.execute(
             "DELETE FROM collection_games WHERE collection_id = ?1",
             [id],
@@ -588,6 +624,83 @@ mod tests {
         .unwrap();
         assert_eq!(
             count(&lib, "SELECT hidden FROM systems WHERE id = 'nes'"),
+            1
+        );
+    }
+
+    #[test]
+    fn rename_keeps_locked_values_and_dates() {
+        let mut lib = Library::open_in_memory().unwrap();
+        let batch = ImportBatch {
+            systems: vec![system("ps2", vec![game("GoW.iso", "GoW")])],
+            collections: vec![],
+        };
+        lib.apply_import(&batch, 10).unwrap();
+        lib.conn
+            .execute("UPDATE games SET name = 'Mine', sort_name = 'mine'", [])
+            .unwrap();
+        lib.conn
+            .execute("INSERT INTO game_locks SELECT id, 'name' FROM games", [])
+            .unwrap();
+        let batch = ImportBatch {
+            systems: vec![system("ps2", vec![game("GoW.chd", "GoW")])],
+            collections: vec![],
+        };
+        lib.apply_import(&batch, 20).unwrap();
+        let (name, sort, added): (String, String, i64) = lib
+            .conn
+            .query_row("SELECT name, sort_name, added_at FROM games", [], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+            })
+            .unwrap();
+        assert_eq!((name.as_str(), sort.as_str(), added), ("Mine", "mine", 10));
+        assert_eq!(
+            count(&lib, "SELECT count(*) FROM game_locks WHERE field = 'name'"),
+            1
+        );
+    }
+
+    #[test]
+    fn rename_without_old_user_row_keeps_seed() {
+        let mut lib = Library::open_in_memory().unwrap();
+        let batch = ImportBatch {
+            systems: vec![system("ps2", vec![game("GoW.iso", "GoW")])],
+            collections: vec![],
+        };
+        lib.apply_import(&batch, 1).unwrap();
+        let mut g = game("GoW.chd", "GoW");
+        g.seed_user = Some(SeedUser {
+            favorite: true,
+            ..SeedUser::default()
+        });
+        let batch = ImportBatch {
+            systems: vec![system("ps2", vec![g])],
+            collections: vec![],
+        };
+        lib.apply_import(&batch, 2).unwrap();
+        assert_eq!(count(&lib, "SELECT favorite FROM game_user"), 1);
+    }
+
+    #[test]
+    fn import_does_not_take_over_other_collections() {
+        let mut lib = Library::open_in_memory().unwrap();
+        lib.conn
+            .execute(
+                "INSERT INTO collections (name, kind) VALUES ('Auto', 'auto')",
+                [],
+            )
+            .unwrap();
+        let batch = ImportBatch {
+            systems: vec![system("snes", vec![game("A.zip", "A")])],
+            collections: vec![ImportCollection {
+                name: "Auto".into(),
+                games: vec![("snes".into(), "A.zip".into())],
+            }],
+        };
+        lib.apply_import(&batch, 1).unwrap();
+        assert_eq!(count(&lib, "SELECT count(*) FROM collection_games"), 0);
+        assert_eq!(
+            count(&lib, "SELECT count(*) FROM collections WHERE kind = 'auto'"),
             1
         );
     }
