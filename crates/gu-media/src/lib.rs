@@ -1,5 +1,7 @@
 //! Reduced images (JPEG, or lossless WebP when they have transparency) cached on disk.
 
+pub mod range;
+
 use image::codecs::jpeg::JpegEncoder;
 use image::imageops::FilterType;
 use image::{DynamicImage, ImageFormat};
