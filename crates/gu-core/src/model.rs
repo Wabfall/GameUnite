@@ -151,4 +151,11 @@ mod tests {
         assert!(m.description.is_none());
         assert!(!m.hidden);
     }
+
+    #[test]
+    fn serde_names_match_as_str() {
+        for k in MediaKind::ALL {
+            assert_eq!(serde_json::to_string(&k).unwrap(), format!("\"{}\"", k.as_str()));
+        }
+    }
 }
