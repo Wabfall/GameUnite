@@ -45,13 +45,18 @@ pub fn epic_games(manifests_dir: &Path) -> Vec<PcGame> {
         if item.incomplete || !is_game || !is_main {
             continue;
         }
+        // Stale manifests outlive uninstalled or moved games.
+        let install_dir = item.install_location.map(PathBuf::from);
+        if !install_dir.as_ref().is_some_and(|d| d.is_dir()) {
+            continue;
+        }
         out.push(PcGame {
             store: Store::Epic,
             launch_uri: format!(
                 "com.epicgames.launcher://apps/{}?action=launch&silent=true",
                 item.app_name
             ),
-            install_dir: item.install_location.map(PathBuf::from),
+            install_dir,
             name: item.display_name,
             id: item.app_name,
         });
@@ -68,7 +73,25 @@ mod tests {
     fn reads_complete_game_manifests_only() {
         let tmp = tempfile::tempdir().unwrap();
         let d = tmp.path();
-        fs::write(d.join("a.item"), r#"{"DisplayName":"Hades","AppName":"Min","InstallLocation":"D:\\Games\\Hades","AppCategories":["public","games","applications"],"MainGameAppName":""}"#).unwrap();
+        let hades = d.join("Hades");
+        fs::create_dir_all(&hades).unwrap();
+        let loc = |p: &Path| p.to_string_lossy().replace('\\', "\\\\");
+        fs::write(
+            d.join("a.item"),
+            format!(
+                r#"{{"DisplayName":"Hades","AppName":"Min","InstallLocation":"{}","AppCategories":["public","games","applications"],"MainGameAppName":""}}"#,
+                loc(&hades)
+            ),
+        )
+        .unwrap();
+        fs::write(
+            d.join("e.item"),
+            format!(
+                r#"{{"DisplayName":"Gone","AppName":"Gone","InstallLocation":"{}","AppCategories":["games"],"MainGameAppName":""}}"#,
+                loc(&d.join("missing"))
+            ),
+        )
+        .unwrap();
         fs::write(d.join("b.item"), r#"{"DisplayName":"DLC","AppName":"Dlc1","AppCategories":["addons"],"MainGameAppName":"Min"}"#).unwrap();
         fs::write(
             d.join("c.item"),
