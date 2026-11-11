@@ -5,7 +5,8 @@ use std::path::PathBuf;
 pub type GameId = i64;
 
 /// Kinds of media, named like ES-DE's `downloaded_media` folders.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, ts_rs::TS)]
+#[ts(export)]
 pub enum MediaKind {
     #[serde(rename = "cover")]
     Cover,

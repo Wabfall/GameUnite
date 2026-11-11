@@ -1,0 +1,21 @@
+<script lang="ts">
+  import type { CollectionRow } from "../lib/bindings/CollectionRow";
+  import { gamesCount } from "../lib/format";
+  import { mediaUrl } from "../lib/media";
+  import { ui } from "../lib/ui.svelte";
+
+  let { c }: { c: CollectionRow } = $props();
+  let loaded = $state(false);
+</script>
+
+<button class="fx tile coll" data-col={c.id} aria-label={c.name} tabindex="-1" onclick={() => ui.open({ kind: "collection", id: c.id })}>
+  <div class="clip">
+    {#if c.artGame !== null}
+      <img class="art" class:ld={loaded} src={mediaUrl(c.artGame, "art", "wide")} alt="" loading="lazy" onload={() => (loaded = true)} />
+    {/if}
+    <div class="shade strong"></div>
+  </div>
+  <div class="cname">{c.name}</div>
+  <div class="ccount">{gamesCount(c.gameCount)}</div>
+  <div class="glare"></div>
+</button>

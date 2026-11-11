@@ -245,13 +245,59 @@ fn pc_system(games: &[PcGame], order: usize) -> ImportSystem {
             .map(|p| {
                 let mut g = ImportGame::new(p.key(), p.name.clone(), p.store.prefix());
                 g.launch_uri = Some(p.launch_uri.clone());
+                g.install_dir = p.install_dir.clone();
+                g.media = p.images.clone();
                 g
             })
             .collect(),
     }
 }
 
-pub fn build_batch(src: &Sources, pc_games: &[PcGame]) -> (ImportBatch, Vec<String>) {
+/// ES-DE system that lists PC games through `.bat` shortcuts.
+pub const ESDE_WINDOWS_SYSTEM: &str = "windows";
+
+/// Letters and digits only, lower case: `Assassin's Creed® Odyssey` → `assassinscreedodyssey`.
+pub fn name_key(name: &str) -> String {
+    name.chars()
+        .filter(|c| c.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+
+/// `steam://rungameid/<digits>` in a small text file.
+fn steam_appid_in(file: &Path) -> Option<String> {
+    let meta = std::fs::metadata(file).ok()?;
+    if !meta.is_file() || meta.len() > 64 * 1024 {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&std::fs::read(file).ok()?).into_owned();
+    let start = text.find("steam://rungameid/")? + "steam://rungameid/".len();
+    let digits: String = text[start..]
+        .chars()
+        .take_while(char::is_ascii_digit)
+        .collect();
+    (!digits.is_empty()).then_some(digits)
+}
+
+/// An ES-DE `windows` entry that launches a store game GameUnite already lists.
+pub fn is_store_duplicate(file: &Path, name: &str, pc: &[PcGame]) -> bool {
+    if let Some(appid) = steam_appid_in(file) {
+        if pc
+            .iter()
+            .any(|g| g.store == gu_pcgames::Store::Steam && g.id == appid)
+        {
+            return true;
+        }
+    }
+    let key = name_key(name);
+    !key.is_empty() && pc.iter().any(|g| name_key(&g.name) == key)
+}
+
+pub fn build_batch(
+    src: &Sources,
+    pc_games: &[PcGame],
+    hide_store_duplicates: bool,
+) -> (ImportBatch, Vec<String>) {
     let mut warnings = Vec::new();
     let mut systems = Vec::new();
     for (order, def) in src.systems.iter().enumerate() {
@@ -300,6 +346,8 @@ pub fn build_batch(src: &Sources, pc_games: &[PcGame]) -> (ImportBatch, Vec<Stri
             .map(|e| (e.path.to_lowercase(), e))
             .collect();
         let media = MediaIndex::build(&src.media_root, &def.name);
+        let dedupe =
+            hide_store_duplicates && def.name == ESDE_WINDOWS_SYSTEM && !pc_games.is_empty();
         let games: Vec<ImportGame> = scan_system(&dir, &def.extensions, &skip, &folder_games)
             .iter()
             .map(|rom| {
@@ -310,6 +358,7 @@ pub fn build_batch(src: &Sources, pc_games: &[PcGame]) -> (ImportBatch, Vec<Stri
                     &def.extensions,
                 )
             })
+            .filter(|g| !(dedupe && is_store_duplicate(&dir.join(&g.path), &g.meta.name, pc_games)))
             .collect();
         if games.is_empty() {
             continue;
@@ -371,7 +420,7 @@ pub fn run_import(
     .into_iter()
     .filter(|g| !pc_settings.exclude.contains(&g.key()))
     .collect();
-    let (batch, more) = build_batch(&src, &pc);
+    let (batch, more) = build_batch(&src, &pc, pc_settings.hide_esde_duplicates);
     let mut warnings = src.warnings.clone();
     warnings.extend(more);
     paths.ensure_dirs()?;
@@ -415,8 +464,65 @@ mod tests {
             rules: FindRules::default(),
             warnings: Vec::new(),
         };
-        let (batch, w) = build_batch(&src, &[]);
+        let (batch, w) = build_batch(&src, &[], true);
         assert!(w.is_empty(), "{w:?}");
         assert_eq!(batch.systems[0].games[0].meta.name, "Act Raiser");
+    }
+
+    fn pc(store: gu_pcgames::Store, id: &str, name: &str) -> PcGame {
+        PcGame {
+            store,
+            id: id.into(),
+            name: name.into(),
+            install_dir: None,
+            launch_uri: String::new(),
+            images: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn store_duplicates_by_appid_or_name() {
+        use gu_pcgames::Store;
+        let tmp = tempfile::tempdir().unwrap();
+        let bat = tmp.path().join("Assassin's Creed Odyssey.bat");
+        std::fs::write(
+            &bat,
+            "@echo off
+start \"\" \"steam://rungameid/812140\"
+",
+        )
+        .unwrap();
+        let shortcut = tmp.path().join("Assassin's Creed Unity.bat");
+        std::fs::write(
+            &shortcut,
+            "start \"\" \"steam://rungameid/9247129777335173120\"",
+        )
+        .unwrap();
+        let other = tmp.path().join("Minecraft.bat");
+        std::fs::write(&other, "start prismlauncher.exe").unwrap();
+        let pcs = vec![
+            pc(Store::Steam, "812140", "Assassin's Creed® Odyssey"),
+            pc(Store::Ubisoft, "720", "Assassin’s Creed Unity"),
+        ];
+        assert!(is_store_duplicate(&bat, "AC Odyssey", &pcs), "by appid");
+        assert!(
+            is_store_duplicate(&shortcut, "Assassin's Creed Unity", &pcs),
+            "by name"
+        );
+        assert!(!is_store_duplicate(&other, "Minecraft", &pcs));
+        assert!(!is_store_duplicate(
+            &tmp.path().join("absent.bat"),
+            "Nothing",
+            &pcs
+        ));
+    }
+
+    #[test]
+    fn name_key_keeps_letters_and_digits() {
+        assert_eq!(
+            name_key("Assassin's Creed® Odyssey"),
+            "assassinscreedodyssey"
+        );
+        assert_eq!(name_key("Astérix & Obélix XXL 2"), "astérixobélixxxl2");
     }
 }

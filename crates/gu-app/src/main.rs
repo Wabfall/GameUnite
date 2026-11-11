@@ -80,9 +80,9 @@ fn main() -> anyhow::Result<()> {
             let lib = Library::open(&paths.db_path())?;
             let src = load_sources(&settings, &home);
             let mut failures = 0;
-            for s in lib.systems()?.iter().filter(|s| s.info.id != PC_SYSTEM) {
+            for s in lib.systems()?.iter().filter(|s| s.id != PC_SYSTEM) {
                 let q = GameQuery {
-                    system: Some(s.info.id.clone()),
+                    system: Some(s.id.clone()),
                     limit: 1,
                     ..GameQuery::default()
                 };
@@ -90,16 +90,16 @@ fn main() -> anyhow::Result<()> {
                     continue;
                 };
                 let detail = lib.game(first.id)?.context("game vanished")?;
-                match resolve_game(&src, &lib, &s.info.id, &detail.path, &RealEnv) {
+                match resolve_game(&src, &lib, &s.id, &detail.path, &RealEnv) {
                     Ok(r) => println!(
                         "OK   {:<12} {:<34} {}",
-                        s.info.id,
+                        s.id,
                         r.label.unwrap_or_default(),
                         r.program.display()
                     ),
                     Err(e) => {
                         failures += 1;
-                        println!("ERR  {:<12} {:#}", s.info.id, e);
+                        println!("ERR  {:<12} {:#}", s.id, e);
                     }
                 }
             }
@@ -144,7 +144,7 @@ fn main() -> anyhow::Result<()> {
                         ..GameQuery::default()
                     })?
                 }
-                Some(("search", text)) => lib.search(text, limit)?,
+                Some(("search", text)) => lib.search(text, 0, limit)?,
                 _ => match what.as_str() {
                     "favorites" => lib.list_games(&GameQuery {
                         favorites_only: true,
@@ -167,7 +167,7 @@ fn main() -> anyhow::Result<()> {
             let systems = lib.systems()?;
             let total: i64 = systems.iter().map(|s| s.game_count).sum();
             for s in &systems {
-                println!("{:<12} {:>5}  {}", s.info.id, s.game_count, s.info.name);
+                println!("{:<12} {:>5}  {}", s.id, s.game_count, s.name);
             }
             println!(
                 "{} systems · {total} games · {} collections",

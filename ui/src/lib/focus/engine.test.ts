@@ -1,0 +1,93 @@
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { FocusEngine } from "./engine";
+
+function rect(e: Element, left: number, top: number, w: number, h: number) {
+  e.getBoundingClientRect = () =>
+    ({ left, top, right: left + w, bottom: top + h, width: w, height: h, x: left, y: top, toJSON() {} }) as DOMRect;
+}
+
+beforeAll(() => {
+  Element.prototype.getClientRects = function () {
+    return [{}] as unknown as DOMRectList;
+  };
+  Element.prototype.scrollTo = function () {} as typeof Element.prototype.scrollTo;
+});
+
+function setup() {
+  document.body.innerHTML = "";
+  const view = document.createElement("section");
+  view.className = "view";
+  document.body.appendChild(view);
+  const tiles = [0, 1].map((r) => {
+    const row = document.createElement("section");
+    row.className = "row";
+    const lane = document.createElement("div");
+    lane.className = "lane";
+    rect(lane, 0, r * 300, 2000, 250);
+    row.appendChild(lane);
+    view.appendChild(row);
+    return [0, 1, 2].map((c) => {
+      const b = document.createElement("button");
+      b.className = "fx tile";
+      rect(b, c * 200, r * 300, 180, 250);
+      lane.appendChild(b);
+      return b;
+    });
+  });
+  const focused: HTMLElement[] = [];
+  const engine = new FocusEngine({ roots: () => [view], onFocus: (e) => focused.push(e) });
+  return { view, tiles, engine, focused };
+}
+
+describe("FocusEngine", () => {
+  it("moves and marks the focus", () => {
+    const { tiles, engine, focused } = setup();
+    engine.set(tiles[0][0]);
+    engine.move("right");
+    expect(engine.cur).toBe(tiles[0][1]);
+    expect(tiles[0][1].classList.contains("f")).toBe(true);
+    expect(tiles[0][0].classList.contains("f")).toBe(false);
+    engine.move("down");
+    expect(engine.cur).toBe(tiles[1][1]);
+    expect(focused).toEqual([tiles[0][0], tiles[0][1], tiles[1][1]]);
+  });
+
+  it("stays put at an edge", () => {
+    const { tiles, engine } = setup();
+    engine.set(tiles[0][0]);
+    engine.move("left");
+    engine.move("up");
+    expect(engine.cur).toBe(tiles[0][0]);
+  });
+
+  it("comes back to the tile left in a lane", () => {
+    const { tiles, engine } = setup();
+    engine.set(tiles[0][2]);
+    engine.move("down");
+    engine.move("left");
+    engine.move("left");
+    expect(engine.cur).toBe(tiles[1][0]);
+    engine.move("up");
+    expect(engine.cur).toBe(tiles[0][2]);
+  });
+
+  it("restores the view memory and clicks on activate", () => {
+    const { tiles, engine } = setup();
+    engine.set(tiles[1][2]);
+    engine.set(tiles[0][0]);
+    engine.set(tiles[1][2]);
+    engine.cur = null;
+    engine.focusFirst();
+    expect(engine.cur).toBe(tiles[1][2]);
+    const click = vi.fn();
+    tiles[1][2].addEventListener("click", click);
+    engine.activate();
+    expect(click).toHaveBeenCalledOnce();
+  });
+
+  it("focuses the first element when nothing has the focus", () => {
+    const { tiles, engine } = setup();
+    engine.move("right");
+    expect(engine.cur).toBe(tiles[0][0]);
+  });
+});

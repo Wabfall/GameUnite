@@ -48,6 +48,10 @@ impl AppPaths {
         self.config_dir.join("gameunite.db")
     }
 
+    pub fn home_path(&self) -> PathBuf {
+        self.config_dir.join("home.json")
+    }
+
     pub fn settings_path(&self) -> PathBuf {
         self.config_dir.join("settings.json")
     }
@@ -76,6 +80,10 @@ mod tests {
         assert_eq!(
             p.db_path(),
             Path::new(r"C:\Apps\GameUnite\data\gameunite.db")
+        );
+        assert_eq!(
+            p.home_path(),
+            Path::new(r"C:\Apps\GameUnite\data\home.json")
         );
         assert_eq!(
             p.thumbs_dir(),

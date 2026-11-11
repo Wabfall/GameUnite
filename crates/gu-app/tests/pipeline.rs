@@ -30,10 +30,14 @@ fn imports_the_fixture_and_resolves_commands() {
         store: Store::Steam,
         id: "1145360".into(),
         name: "Hades".into(),
-        install_dir: None,
+        install_dir: Some(PathBuf::from(r"D:\Steam\common\Hades")),
         launch_uri: "steam://rungameid/1145360".into(),
+        images: vec![(
+            MediaKind::Cover,
+            PathBuf::from(r"D:\Steam\cache\1145360\library_600x900.jpg"),
+        )],
     }];
-    let (batch, warnings) = build_batch(&src, &pc);
+    let (batch, warnings) = build_batch(&src, &pc, true);
     assert!(warnings.is_empty(), "{warnings:?}");
     let ids: Vec<_> = batch.systems.iter().map(|s| s.info.id.as_str()).collect();
     assert_eq!(
@@ -61,14 +65,11 @@ fn imports_the_fixture_and_resolves_commands() {
     assert!(snes[0].favorite);
     assert_eq!(snes[0].year, Some(1990));
     let act = lib.game(snes[0].id).unwrap().unwrap();
-    assert_eq!(
-        act.media.iter().map(|(k, _)| *k).collect::<Vec<_>>(),
-        vec![MediaKind::Cover]
-    );
+    assert_eq!(act.summary.media, vec![MediaKind::Cover]);
     assert_eq!(
         act.collections
             .iter()
-            .map(|(_, n)| n.as_str())
+            .map(|c| c.name.as_str())
             .collect::<Vec<_>>(),
         vec!["Canapé"]
     );
@@ -109,13 +110,22 @@ fn imports_the_fixture_and_resolves_commands() {
         lib.game(hades).unwrap().unwrap().launch_uri.as_deref(),
         Some("steam://rungameid/1145360")
     );
+    let hades_detail = lib.game(hades).unwrap().unwrap();
+    assert_eq!(
+        hades_detail.install_dir.as_deref(),
+        Some(r"D:\Steam\common\Hades")
+    );
+    assert_eq!(
+        lib.media_path(hades, MediaKind::Cover).unwrap(),
+        Some(PathBuf::from(r"D:\Steam\cache\1145360\library_600x900.jpg"))
+    );
 }
 
 #[test]
 fn imports_folder_game_with_folderlink() {
     let home = tempfile::tempdir().unwrap();
     let src = load_sources(&settings(), home.path());
-    let (batch, _) = build_batch(&src, &[]);
+    let (batch, _) = build_batch(&src, &[], true);
     let mut lib = Library::open_in_memory().unwrap();
     lib.apply_import(&batch, 1).unwrap();
     let wiiu = lib
@@ -136,7 +146,7 @@ fn imports_folder_game_with_folderlink() {
 fn folder_game_launches_through_its_folderlink() {
     let home = tempfile::tempdir().unwrap();
     let src = load_sources(&settings(), home.path());
-    let (batch, _) = build_batch(&src, &[]);
+    let (batch, _) = build_batch(&src, &[], true);
     let mut lib = Library::open_in_memory().unwrap();
     lib.apply_import(&batch, 1).unwrap();
     let r = resolve_game(&src, &lib, "wiiu", "Super Mario Bros. U", &RealEnv).unwrap();

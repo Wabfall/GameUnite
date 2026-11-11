@@ -1,0 +1,147 @@
+<script lang="ts">
+  import { tick, untrack } from "svelte";
+  import { api } from "../lib/api";
+  import type { GameDetail } from "../lib/bindings/GameDetail";
+  import type { GameSummary } from "../lib/bindings/GameSummary";
+  import { duration, formatDate, players } from "../lib/format";
+  import { t } from "../lib/i18n";
+  import { HEART, PLAY } from "../lib/icons";
+  import { art, has, mediaUrl } from "../lib/media";
+  import { PreviewPlayer } from "../lib/preview";
+  import { ui } from "../lib/ui.svelte";
+  import GameLogo from "../components/GameLogo.svelte";
+  import GameMeta from "../components/GameMeta.svelte";
+  import Poster from "../components/Poster.svelte";
+
+  let { id, active }: { id: number; active: boolean } = $props();
+  let d = $state<GameDetail | null>(null);
+  let sim = $state<GameSummary[]>([]);
+  let failed = $state(false);
+  let video = $state<HTMLVideoElement>();
+  let videoOn = $state(false);
+  let player = $state<PreviewPlayer>();
+  let bgLoaded = $state(false);
+  let coverLoaded = $state(false);
+
+  const g = $derived(d?.summary);
+  const bg = $derived(g ? art(g, "backdrop") : null);
+  const fav = $derived(g ? ui.isFav(g) : false);
+
+  async function load() {
+    failed = false;
+    try {
+      d = await api.game(id);
+      sim = await api.similar(id);
+      if (!d) failed = true;
+    } catch {
+      failed = true;
+    }
+    await tick();
+    ui.focusFirstIfNone();
+  }
+
+  $effect(() => {
+    void id;
+    untrack(() => {
+      ui.preview = null;
+      void load();
+    });
+  });
+
+  $effect(() => {
+    if (!video) return;
+    const p = new PreviewPlayer(video, (on) => (videoOn = on));
+    player = p;
+    return () => p.release();
+  });
+
+  $effect(() => {
+    const ok = active && !ui.inGame && !!g && has(g, "video");
+    const pl = player;
+    if (!pl) return;
+    untrack(() => {
+      if (ok) pl.play(id, 800, ui.sound);
+      else pl.stop();
+    });
+  });
+
+  $effect(() => {
+    const s = ui.sound;
+    untrack(() => player)?.setSound(s);
+  });
+
+  const facts = $derived.by((): [string, string][] => {
+    if (!d || !g) return [];
+    const list: [string, string][] = [
+      [t("fact.developer"), d.developer ?? ""],
+      [t("fact.publisher"), d.publisher && d.publisher !== d.developer ? d.publisher : ""],
+      [t("fact.release"), d.releaseDate ? formatDate(d.releaseDate) : ""],
+      [t("fact.players"), players(g.playersMax)],
+      [t("fact.playtime"), duration(g.playtimeS)],
+      [t("fact.launched"), g.playCount ? t("fact.launched_n", { n: g.playCount }) : ""],
+    ];
+    return list.filter((f) => f[1]);
+  });
+</script>
+
+<div class="g-bg">
+  {#if bg}
+    <img src={bg.url} alt="" class:soft={bg.soft} class:ld={bgLoaded} onload={() => (bgLoaded = true)} />
+  {/if}
+  <video bind:this={video} class:on={videoOn} muted playsinline preload="auto"></video>
+</div>
+<div class="scroller">
+  {#if g && d}
+    <div data-gpage data-g={g.id} data-name={g.name}>
+      <div class="g-top">
+        <div class="g-main">
+          <GameLogo {g} />
+          <GameMeta {g} />
+          <div class="actions">
+            <button class="fx btn" data-act="play" tabindex="-1" onclick={() => ui.launch(g.id, g.name)}>
+              <svg viewBox="0 0 16 16"><path d={PLAY} /></svg>{t("game.play")}
+            </button>
+            <button class="fx btn" class:lovd={fav} data-act="fav" tabindex="-1" onclick={() => ui.toggleFavorite(g.id, g.name)}>
+              <svg viewBox="0 0 24 24"><path d={HEART} /></svg><span>{t(fav ? "game.favorite.on" : "game.favorite.add")}</span>
+            </button>
+          </div>
+          {#if d.description}<p class="desc">{d.description}</p>{/if}
+        </div>
+        <aside class="g-side">
+          {#if has(g, "cover")}
+            <img class="g-cover" class:ld={coverLoaded} src={mediaUrl(g.id, "cover", "poster")} alt="" onload={() => (coverLoaded = true)} />
+          {/if}
+          <dl class="facts">
+            {#each facts as [k, v] (k)}<div><dt>{k}</dt><dd>{v}</dd></div>{/each}
+          </dl>
+        </aside>
+      </div>
+      <div class="g-more">
+        <section class="row">
+          <h2>{t("game.see_also")}</h2>
+          <div class="chips">
+            <button class="fx chipb" data-sys={g.systemId} tabindex="-1" onclick={() => ui.open({ kind: "system", id: g.systemId })}>
+              {t("game.all_of", { name: g.systemName })}
+            </button>
+            {#each d.collections as c (c.id)}
+              <button class="fx chipb" data-col={c.id} tabindex="-1" onclick={() => ui.open({ kind: "collection", id: c.id })}>{c.name}</button>
+            {/each}
+          </div>
+        </section>
+        {#if sim.length}
+          <section class="row">
+            <h2>{t("game.similar")}</h2>
+            <div class="lane">{#each sim as s (s.id)}<Poster g={s} />{/each}</div>
+          </section>
+        {/if}
+      </div>
+    </div>
+  {:else if failed}
+    <div class="g-top">
+      <div class="g-main">
+        <p class="desc">{t("error.load")}</p>
+        <div class="actions"><button class="fx btn" tabindex="-1" onclick={load}>{t("error.retry")}</button></div>
+      </div>
+    </div>
+  {/if}
+</div>

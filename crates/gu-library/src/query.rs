@@ -1,34 +1,54 @@
 //! Library queries.
 
 use crate::{Library, Result};
-use gu_core::{GameId, MediaKind, SystemInfo};
+use gu_core::{GameId, MediaKind};
 use rusqlite::types::Value;
 use rusqlite::{params, params_from_iter, OptionalExtension, Row};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
+use ts_rs::TS;
 
-/// What a list or a row needs to show a game.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+/// What a list or a row needs to show a game. Images are asked by kind to the media protocol.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct GameSummary {
+    #[ts(type = "number")]
     pub id: GameId,
     pub system_id: String,
+    pub system_name: String,
     pub name: String,
     pub year: Option<i32>,
     pub genre: Option<String>,
     pub rating: Option<f64>,
+    #[ts(type = "number | null")]
     pub players_max: Option<i64>,
     pub favorite: bool,
+    /// Unix seconds.
+    #[ts(type = "number | null")]
     pub last_played: Option<i64>,
+    #[ts(type = "number")]
     pub playtime_s: i64,
+    #[ts(type = "number")]
     pub play_count: i64,
-    pub cover: Option<PathBuf>,
-    pub fanart: Option<PathBuf>,
-    pub screenshot: Option<PathBuf>,
-    pub marquee: Option<PathBuf>,
-    pub video: Option<PathBuf>,
+    /// Media kinds present for this game.
+    pub media: Vec<MediaKind>,
+    /// Start of the description (280 characters, cut at a word).
+    pub excerpt: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct CollectionRef {
+    #[ts(type = "number")]
+    pub id: i64,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct GameDetail {
     pub summary: GameSummary,
     pub path: String,
@@ -37,15 +57,18 @@ pub struct GameDetail {
     pub release_date: Option<String>,
     pub developer: Option<String>,
     pub publisher: Option<String>,
+    #[ts(type = "number | null")]
     pub players_min: Option<i64>,
     pub launch_uri: Option<String>,
     pub alt_emulator: Option<String>,
     pub folderlink: Option<String>,
-    pub media: Vec<(MediaKind, PathBuf)>,
-    pub collections: Vec<(i64, String)>,
+    pub install_dir: Option<String>,
+    pub collections: Vec<CollectionRef>,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub enum SortBy {
     #[default]
     Name,
@@ -60,9 +83,12 @@ pub enum SortBy {
     Random,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(default, rename_all = "camelCase")]
+#[ts(export)]
 pub struct GameQuery {
     pub system: Option<String>,
+    #[ts(type = "number | null")]
     pub collection: Option<i64>,
     pub favorites_only: bool,
     pub never_played: bool,
@@ -70,6 +96,9 @@ pub struct GameQuery {
     pub min_rating: Option<f32>,
     pub min_players: Option<u8>,
     pub genre: Option<String>,
+    /// Unix seconds: games added at or after.
+    #[ts(type = "number | null")]
+    pub added_since: Option<i64>,
     pub include_hidden: bool,
     pub sort: SortBy,
     pub offset: u32,
@@ -87,6 +116,7 @@ impl Default for GameQuery {
             min_rating: None,
             min_players: None,
             genre: None,
+            added_since: None,
             include_hidden: false,
             sort: SortBy::Name,
             offset: 0,
@@ -95,53 +125,73 @@ impl Default for GameQuery {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct SystemRow {
-    pub info: SystemInfo,
+    pub id: String,
+    pub name: String,
+    pub full_name: String,
+    pub manufacturer: Option<String>,
+    pub year: Option<u16>,
+    #[ts(type = "number")]
+    pub sort_order: i64,
     pub alt_emulator: Option<String>,
+    #[ts(type = "number")]
     pub game_count: i64,
+    /// Best-rated game with a fanart or a screenshot, for the tile and the background.
+    #[ts(type = "number | null")]
+    pub art_game: Option<GameId>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct CollectionRow {
+    #[ts(type = "number")]
     pub id: i64,
     pub name: String,
     pub kind: String,
     pub group_name: Option<String>,
+    #[ts(type = "number")]
     pub game_count: i64,
+    #[ts(type = "number | null")]
+    pub art_game: Option<GameId>,
 }
 
-pub(crate) const SUMMARY_SELECT: &str = "SELECT g.id, g.system_id, g.name, \
+pub(crate) const SUMMARY_SELECT: &str = "SELECT g.id, g.system_id, s.name, g.name, \
     CAST(substr(g.release_date, 1, 4) AS INTEGER), g.genre, g.rating, g.players_max, \
     COALESCE(u.favorite, 0), u.last_played, COALESCE(u.playtime_s, 0), COALESCE(u.play_count, 0), \
-    (SELECT path FROM media m WHERE m.game_id = g.id AND m.kind = 'cover'), \
-    (SELECT path FROM media m WHERE m.game_id = g.id AND m.kind = 'fanart'), \
-    (SELECT path FROM media m WHERE m.game_id = g.id AND m.kind = 'screenshot'), \
-    (SELECT path FROM media m WHERE m.game_id = g.id AND m.kind = 'marquee'), \
-    (SELECT path FROM media m WHERE m.game_id = g.id AND m.kind = 'video') \
-    FROM games g LEFT JOIN game_user u ON u.game_id = g.id";
+    (SELECT group_concat(kind, ',') FROM media m WHERE m.game_id = g.id), \
+    substr(g.description, 1, 400) \
+    FROM games g JOIN systems s ON s.id = g.system_id LEFT JOIN game_user u ON u.game_id = g.id";
 
 pub(crate) fn summary_from_row(r: &Row) -> rusqlite::Result<GameSummary> {
-    let path = |i: usize| -> rusqlite::Result<Option<PathBuf>> {
-        Ok(r.get::<_, Option<String>>(i)?.map(PathBuf::from))
-    };
+    let media: Option<String> = r.get(12)?;
+    let mut media: Vec<MediaKind> = media
+        .unwrap_or_default()
+        .split(',')
+        .filter_map(MediaKind::parse)
+        .collect();
+    media.sort_by_key(|k| MediaKind::ALL.iter().position(|x| x == k));
+    let desc: Option<String> = r.get(13)?;
     Ok(GameSummary {
         id: r.get(0)?,
         system_id: r.get(1)?,
-        name: r.get(2)?,
-        year: r.get::<_, Option<i32>>(3)?.filter(|y| *y > 0),
-        genre: r.get(4)?,
-        rating: r.get(5)?,
-        players_max: r.get(6)?,
-        favorite: r.get(7)?,
-        last_played: r.get(8)?,
-        playtime_s: r.get(9)?,
-        play_count: r.get(10)?,
-        cover: path(11)?,
-        fanart: path(12)?,
-        screenshot: path(13)?,
-        marquee: path(14)?,
-        video: path(15)?,
+        system_name: r.get(2)?,
+        name: r.get(3)?,
+        year: r.get::<_, Option<i32>>(4)?.filter(|y| *y > 0),
+        genre: r.get(5)?,
+        rating: r.get(6)?,
+        players_max: r.get(7)?,
+        favorite: r.get(8)?,
+        last_played: r.get(9)?,
+        playtime_s: r.get(10)?,
+        play_count: r.get(11)?,
+        media,
+        excerpt: desc
+            .map(|d| crate::excerpt(&d, 280))
+            .filter(|d| !d.is_empty()),
     })
 }
 
@@ -203,6 +253,10 @@ impl GameQuery {
             conds.push("g.genre LIKE ?");
             params.push(Value::Text(format!("%{g}%")));
         }
+        if let Some(t) = self.added_since {
+            conds.push("g.added_at >= ?");
+            params.push(Value::Integer(t));
+        }
         (join, conds.join(" AND "), params)
     }
 }
@@ -254,7 +308,7 @@ impl Library {
         };
         let mut detail = self.conn.query_row(
             "SELECT path, is_dir, description, release_date, developer, publisher, players_min, launch_uri, \
-             alt_emulator, folderlink FROM games WHERE id = ?1",
+             alt_emulator, folderlink, install_dir FROM games WHERE id = ?1",
             [id],
             |r| {
                 Ok(GameDetail {
@@ -269,29 +323,36 @@ impl Library {
                     launch_uri: r.get(7)?,
                     alt_emulator: r.get(8)?,
                     folderlink: r.get(9)?,
-                    media: Vec::new(),
+                    install_dir: r.get(10)?,
                     collections: Vec::new(),
                 })
             },
         )?;
-        let mut stmt = self
-            .conn
-            .prepare("SELECT kind, path FROM media WHERE game_id = ?1")?;
-        detail.media = stmt
-            .query_map([id], |r| {
-                Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
-            })?
-            .filter_map(|row| row.ok())
-            .filter_map(|(k, p)| Some((MediaKind::parse(&k)?, PathBuf::from(p))))
-            .collect();
         let mut stmt = self.conn.prepare(
             "SELECT c.id, c.name FROM collection_games cg JOIN collections c ON c.id = cg.collection_id \
              WHERE cg.game_id = ?1 ORDER BY c.sort_order",
         )?;
         detail.collections = stmt
-            .query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .query_map([id], |r| {
+                Ok(CollectionRef {
+                    id: r.get(0)?,
+                    name: r.get(1)?,
+                })
+            })?
             .collect::<rusqlite::Result<_>>()?;
         Ok(Some(detail))
+    }
+
+    pub fn media_path(&self, id: GameId, kind: MediaKind) -> Result<Option<PathBuf>> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT path FROM media WHERE game_id = ?1 AND kind = ?2",
+                params![id, kind.as_str()],
+                |r| r.get::<_, String>(0),
+            )
+            .optional()?
+            .map(PathBuf::from))
     }
 
     /// `(system <alternativeEmulator>, game <altemulator>)` as read from ES-DE.
@@ -323,33 +384,24 @@ impl Library {
 
     pub fn systems(&self) -> Result<Vec<SystemRow>> {
         let mut stmt = self.conn.prepare(
-            "SELECT s.id, s.name, s.full_name, s.manufacturer, s.year, s.rom_dir, s.extensions, s.platform_ids, \
-             s.sort_order, s.alt_emulator, \
-             (SELECT COUNT(*) FROM games g WHERE g.system_id = s.id AND g.hidden = 0) \
+            "SELECT s.id, s.name, s.full_name, s.manufacturer, s.year, s.sort_order, s.alt_emulator, \
+             (SELECT COUNT(*) FROM games g WHERE g.system_id = s.id AND g.hidden = 0), \
+             (SELECT g.id FROM games g WHERE g.system_id = s.id AND g.hidden = 0 \
+              AND EXISTS (SELECT 1 FROM media m WHERE m.game_id = g.id AND m.kind IN ('fanart', 'screenshot')) \
+              ORDER BY g.rating IS NULL, g.rating DESC, g.sort_name LIMIT 1) \
              FROM systems s WHERE s.hidden = 0 ORDER BY s.sort_order",
         )?;
         let rows = stmt.query_map([], |r| {
-            let split = |s: String, sep: char| -> Vec<String> {
-                s.split(sep)
-                    .filter(|x| !x.is_empty())
-                    .map(str::to_string)
-                    .collect()
-            };
             Ok(SystemRow {
-                info: SystemInfo {
-                    id: r.get(0)?,
-                    name: r.get(1)?,
-                    full_name: r.get(2)?,
-                    manufacturer: r.get(3)?,
-                    year: r.get(4)?,
-                    rom_dir: PathBuf::from(r.get::<_, String>(5)?),
-                    extensions: split(r.get(6)?, ' '),
-                    platform_ids: split(r.get(7)?, ','),
-                    sort_order: r.get(8)?,
-                    hidden: false,
-                },
-                alt_emulator: r.get(9)?,
-                game_count: r.get(10)?,
+                id: r.get(0)?,
+                name: r.get(1)?,
+                full_name: r.get(2)?,
+                manufacturer: r.get(3)?,
+                year: r.get(4)?,
+                sort_order: r.get(5)?,
+                alt_emulator: r.get(6)?,
+                game_count: r.get(7)?,
+                art_game: r.get(8)?,
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -360,7 +412,12 @@ impl Library {
             "SELECT c.id, c.name, c.kind, c.group_name, \
              (SELECT COUNT(*) FROM collection_games cg JOIN games g ON g.id = cg.game_id \
               WHERE cg.collection_id = c.id AND g.hidden = 0 \
-              AND g.system_id IN (SELECT id FROM systems WHERE hidden = 0)) \
+              AND g.system_id IN (SELECT id FROM systems WHERE hidden = 0)), \
+             (SELECT g.id FROM collection_games cg JOIN games g ON g.id = cg.game_id \
+              WHERE cg.collection_id = c.id AND g.hidden = 0 \
+              AND g.system_id IN (SELECT id FROM systems WHERE hidden = 0) \
+              AND EXISTS (SELECT 1 FROM media m WHERE m.game_id = g.id AND m.kind IN ('fanart', 'screenshot')) \
+              ORDER BY g.rating IS NULL, g.rating DESC, g.sort_name LIMIT 1) \
              FROM collections c ORDER BY c.sort_order, c.name",
         )?;
         let rows = stmt.query_map([], |r| {
@@ -370,6 +427,7 @@ impl Library {
                 kind: r.get(2)?,
                 group_name: r.get(3)?,
                 game_count: r.get(4)?,
+                art_game: r.get(5)?,
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -481,7 +539,7 @@ mod tests {
             .unwrap();
         assert_eq!(names(&fav), vec!["Zelda"]);
         assert_eq!(fav[0].year, Some(1992));
-        assert_eq!(fav[0].cover, Some(PathBuf::from("D:/m/zelda.png")));
+        assert_eq!(fav[0].media, vec![MediaKind::Cover]);
         assert_eq!(fav[0].playtime_s, 7200);
         let multi = lib
             .list_games(&GameQuery {
@@ -517,6 +575,93 @@ mod tests {
     }
 
     #[test]
+    fn summaries_carry_media_kinds_system_name_and_excerpt() {
+        let lib = lib();
+        let id = lib.game_id("snes", "Zelda.zip").unwrap().unwrap();
+        let s = lib.summary(id).unwrap().unwrap();
+        assert_eq!(s.system_name, "SNES");
+        assert_eq!(s.media, vec![MediaKind::Cover]);
+        assert_eq!(s.excerpt, None);
+        assert_eq!(
+            lib.media_path(id, MediaKind::Cover).unwrap(),
+            Some(PathBuf::from("D:/m/zelda.png"))
+        );
+        assert_eq!(lib.media_path(id, MediaKind::Video).unwrap(), None);
+        let systems = lib.systems().unwrap();
+        assert_eq!(systems[0].id, "snes");
+        assert_eq!(systems[0].art_game, None, "no fanart nor screenshot");
+        let json = serde_json::to_value(&s).unwrap();
+        assert!(json.get("systemName").is_some(), "camelCase: {json}");
+    }
+
+    #[test]
+    fn art_game_is_the_best_rated_with_an_illustration() {
+        let mut lib = lib();
+        let mut batch_game = ImportGame::new("Zelda.zip", "Zelda", "esde");
+        batch_game.meta.rating = Some(0.9);
+        batch_game.media = vec![(MediaKind::Fanart, PathBuf::from("D:/m/zelda-fan.jpg"))];
+        let mut other = ImportGame::new("Bomberman.zip", "Bomberman", "esde");
+        other.meta.rating = Some(0.7);
+        other.media = vec![(MediaKind::Screenshot, PathBuf::from("D:/m/bomb.png"))];
+        lib.apply_import(
+            &ImportBatch {
+                systems: vec![ImportSystem {
+                    info: SystemInfo {
+                        id: "snes".into(),
+                        name: "SNES".into(),
+                        full_name: "snes".into(),
+                        manufacturer: Some("Nintendo".into()),
+                        year: None,
+                        rom_dir: PathBuf::from("D:/roms"),
+                        extensions: vec![".zip".into()],
+                        platform_ids: vec![],
+                        sort_order: 0,
+                        hidden: false,
+                    },
+                    alt_emulator: None,
+                    games: vec![batch_game, other],
+                }],
+                collections: vec![ImportCollection {
+                    name: "Canapé".into(),
+                    games: vec![("snes".into(), "Bomberman.zip".into())],
+                }],
+            },
+            2,
+        )
+        .unwrap();
+        let zelda = lib.game_id("snes", "Zelda.zip").unwrap();
+        let bomber = lib.game_id("snes", "Bomberman.zip").unwrap();
+        assert_eq!(lib.systems().unwrap()[0].art_game, zelda);
+        assert_eq!(lib.collections().unwrap()[0].art_game, bomber);
+    }
+
+    #[test]
+    fn added_since_filters_new_games() {
+        let lib = lib();
+        let q = GameQuery {
+            added_since: Some(2),
+            ..GameQuery::default()
+        };
+        assert_eq!(lib.count_games(&q).unwrap(), 0, "all were added at 1");
+        let q = GameQuery {
+            added_since: Some(1),
+            ..GameQuery::default()
+        };
+        assert_eq!(lib.count_games(&q).unwrap(), 3);
+    }
+
+    #[test]
+    fn game_query_deserializes_partially_from_camel_case() {
+        let q: GameQuery =
+            serde_json::from_str(r#"{"system":"snes","sort":"ratingDesc","favoritesOnly":true}"#)
+                .unwrap();
+        assert_eq!(q.system.as_deref(), Some("snes"));
+        assert_eq!(q.sort, SortBy::RatingDesc);
+        assert!(q.favorites_only);
+        assert_eq!(q.limit, 100);
+    }
+
+    #[test]
     fn collection_keeps_its_order() {
         let lib = lib();
         let cols = lib.collections().unwrap();
@@ -540,7 +685,7 @@ mod tests {
         let d = lib.game(id).unwrap().unwrap();
         assert_eq!(d.path, "Zelda.zip");
         assert_eq!(d.release_date.as_deref(), Some("1992-11-21"));
-        assert_eq!(d.media.len(), 1);
+        assert_eq!(d.summary.media, vec![MediaKind::Cover]);
         assert_eq!(
             lib.alt_emulators("snes", "Zelda.zip").unwrap(),
             (Some("Snes9x 2010".into()), None)
@@ -550,7 +695,7 @@ mod tests {
         assert_eq!(
             systems
                 .iter()
-                .map(|s| (s.info.id.as_str(), s.game_count))
+                .map(|s| (s.id.as_str(), s.game_count))
                 .collect::<Vec<_>>(),
             vec![("snes", 2), ("n64", 1)]
         );

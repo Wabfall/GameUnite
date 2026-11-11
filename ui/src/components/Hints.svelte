@@ -1,0 +1,26 @@
+<script lang="ts">
+  import { glyph } from "../lib/glyphs";
+  import { t } from "../lib/i18n";
+  import { ui } from "../lib/ui.svelte";
+
+  const kind = $derived(ui.pad?.kind ?? "keyboard");
+  const items = $derived.by(() => {
+    const g = (a: Parameters<typeof glyph>[1]) => glyph(kind, a, ui.confirmEast);
+    const out: [string, string][] = [
+      [g("accept"), t(ui.focus.key ? "hint.type" : "hint.open")],
+      [g("back"), t("hint.back")],
+    ];
+    const onGamePage = ui.top?.kind === "game";
+    if (ui.focus.game !== undefined || onGamePage) out.push([g("favorite"), t("hint.favorite")]);
+    if (ui.focus.hasVideo || onGamePage) out.push([g("sound"), t(ui.sound ? "hint.sound.off" : "hint.sound.on")]);
+    if (!ui.pages.length) out.push([g("tabs"), t("hint.tabs")]);
+    return out;
+  });
+</script>
+
+<div class="pad">{ui.pad ? t("pad.connected", { name: ui.pad.name }) : t("pad.keyboard")}</div>
+<div class="hints">
+  {#each items as [key, label] (label)}
+    <span><b>{key}</b>{label}</span>
+  {/each}
+</div>

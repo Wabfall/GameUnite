@@ -10,6 +10,24 @@ pub struct Settings {
     pub esde_install_dir: Option<PathBuf>,
     pub rom_dir: Option<PathBuf>,
     pub pc_games: PcGamesSettings,
+    /// `fr` or `en`; `None` follows the system language.
+    pub language: Option<String>,
+    pub input: InputSettings,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct InputSettings {
+    /// Nintendo pads: the right button (A) confirms and the bottom one (B) goes back.
+    pub nintendo_confirm_east: bool,
+}
+
+impl Default for InputSettings {
+    fn default() -> Self {
+        Self {
+            nintendo_confirm_east: true,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -20,6 +38,8 @@ pub struct PcGamesSettings {
     pub ubisoft: bool,
     /// Keys like `steam:1145360`.
     pub exclude: Vec<String>,
+    /// Skip ES-DE `windows` entries that launch a detected store game.
+    pub hide_esde_duplicates: bool,
 }
 
 impl Default for PcGamesSettings {
@@ -29,6 +49,7 @@ impl Default for PcGamesSettings {
             epic: true,
             ubisoft: true,
             exclude: Vec::new(),
+            hide_esde_duplicates: true,
         }
     }
 }
@@ -53,6 +74,18 @@ mod tests {
     use super::*;
 
     #[test]
+    fn interface_settings_defaults() {
+        let s: Settings = serde_json::from_str("{}").unwrap();
+        assert_eq!(s.language, None);
+        assert!(s.input.nintendo_confirm_east);
+        let s: Settings =
+            serde_json::from_str(r#"{"language":"en","input":{"nintendoConfirmEast":false}}"#)
+                .unwrap();
+        assert_eq!(s.language.as_deref(), Some("en"));
+        assert!(!s.input.nintendo_confirm_east);
+    }
+
+    #[test]
     fn missing_file_gives_defaults_and_round_trips() {
         let tmp = tempfile::tempdir().unwrap();
         let p = tmp.path().join("settings.json");
@@ -71,5 +104,6 @@ mod tests {
     fn partial_file_keeps_defaults() {
         let s: Settings = serde_json::from_str(r#"{"pcGames":{"epic":false}}"#).unwrap();
         assert!(s.pc_games.steam && !s.pc_games.epic);
+        assert!(s.pc_games.hide_esde_duplicates);
     }
 }

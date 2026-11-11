@@ -1,0 +1,294 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { getCurrentWindow } from "@tauri-apps/api/window";
+  import { events } from "./lib/api";
+  import type { Nav } from "./lib/bindings/Nav";
+  import { FocusEngine } from "./lib/focus/engine";
+  import type { Dir } from "./lib/focus/spatial";
+  import { t } from "./lib/i18n";
+  import { TABS, ui, type Tab } from "./lib/ui.svelte";
+  import Hints from "./components/Hints.svelte";
+  import Stage from "./components/Stage.svelte";
+  import Toast from "./components/Toast.svelte";
+  import TopBar from "./components/TopBar.svelte";
+  import CollectionPage from "./views/CollectionPage.svelte";
+  import Collections from "./views/Collections.svelte";
+  import Favorites from "./views/Favorites.svelte";
+  import Game from "./views/Game.svelte";
+  import Home from "./views/Home.svelte";
+  import Search from "./views/Search.svelte";
+  import SystemPage from "./views/SystemPage.svelte";
+  import Systems from "./views/Systems.svelte";
+
+  let topEl = $state<HTMLElement>();
+  const activeView = () => document.querySelector<HTMLElement>("#views > .view:not([hidden])");
+
+  const engine = new FocusEngine({
+    roots: () => {
+      const out: HTMLElement[] = [];
+      if (ui.pages.length === 0 && topEl) out.push(topEl);
+      const v = activeView();
+      if (v) out.push(v);
+      return out;
+    },
+    onFocus: (el, pointer) => {
+      const d = el.dataset;
+      ui.focus = { game: d.g ? Number(d.g) : undefined, key: d.key !== undefined, hasVideo: d.video === "1" };
+      if (d.tab && d.tab !== ui.tab) void ui.switchTab(d.tab as Tab);
+      el.dispatchEvent(new CustomEvent("gu-focus", { bubbles: true, detail: { pointer } }));
+    },
+    // Home: the row above is hidden (scrolled past) but stays reachable going up.
+    extra: (dir, from) => {
+      const v = activeView();
+      if (dir !== "up" || !v?.classList.contains("home")) return [];
+      const row = from.closest<HTMLElement>(".row");
+      if (!row) return [];
+      const rows = [...v.querySelectorAll<HTMLElement>(".track > .row")];
+      const i = rows.indexOf(row);
+      return i > 0 ? [...rows[i - 1].querySelectorAll<HTMLElement>(".fx")] : [];
+    },
+    align: (el) => {
+      const v = el.closest<HTMLElement>(".view") ?? activeView();
+      if (!v?.classList.contains("home")) return false;
+      v.dispatchEvent(new CustomEvent("gu-align", { detail: el }));
+      return true;
+    },
+  });
+
+  ui.afterChange = (what, focusContent) => {
+    if (what !== "tab" || focusContent) engine.focusFirst();
+  };
+  ui.focusFirstIfNone = () => {
+    const c = engine.cur;
+    if (!c || !c.isConnected || c.closest("[hidden]")) {
+      engine.cur = null;
+      engine.focusFirst();
+    }
+  };
+
+  async function back() {
+    if (await ui.back()) return;
+    if (!engine.cur?.closest(".top")) {
+      engine.set(topEl?.querySelector<HTMLElement>(`[data-tab="${ui.tab}"]`) ?? null);
+      return;
+    }
+    if (ui.tab !== "home") {
+      await ui.switchTab("home");
+      engine.set(topEl?.querySelector<HTMLElement>('[data-tab="home"]') ?? null);
+    }
+  }
+
+  function cycleTab(step: number) {
+    if (ui.pages.length) return;
+    const i = TABS.indexOf(ui.tab);
+    void ui.switchTab(TABS[(i + step + TABS.length) % TABS.length], true);
+  }
+
+  function favKey() {
+    const el = engine.cur?.dataset.g ? engine.cur : activeView()?.querySelector<HTMLElement>("[data-gpage]");
+    if (el?.dataset.g) void ui.toggleFavorite(Number(el.dataset.g), el.dataset.name ?? "");
+  }
+
+  function handleNav(n: Nav) {
+    ui.firstGesture();
+    switch (n) {
+      case "up":
+      case "down":
+      case "left":
+      case "right":
+        engine.move(n);
+        break;
+      case "accept":
+        engine.activate();
+        break;
+      case "back":
+        void back();
+        break;
+      case "favorite":
+        favKey();
+        break;
+      case "sound":
+        ui.toggleSound();
+        break;
+      case "tab_prev":
+        cycleTab(-1);
+        break;
+      case "tab_next":
+        cycleTab(1);
+        break;
+      default:
+        break; // page_prev, page_next, menu, select: milestone 3
+    }
+  }
+
+  async function toggleFullscreen() {
+    const w = getCurrentWindow();
+    await w.setFullscreen(!(await w.isFullscreen()));
+  }
+
+  const DIRS: Record<string, Dir> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
+
+  function onKey(e: KeyboardEvent) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "F11") {
+      e.preventDefault();
+      void toggleFullscreen();
+      return;
+    }
+    ui.firstGesture();
+    const inSearch = ui.tab === "search" && ui.pages.length === 0;
+    const k = e.key;
+    if (DIRS[k]) {
+      e.preventDefault();
+      engine.move(DIRS[k]);
+    } else if (k === "Enter" || (k === " " && !inSearch)) {
+      e.preventDefault();
+      engine.activate();
+    } else if (k === "Escape") {
+      e.preventDefault();
+      void back();
+    } else if (k === "Backspace") {
+      e.preventDefault();
+      if (inSearch) ui.query = ui.query.slice(0, -1);
+      else void back();
+    } else if (k === "Tab") {
+      e.preventDefault();
+      cycleTab(e.shiftKey ? -1 : 1);
+    } else if (inSearch && k.length === 1) {
+      e.preventDefault();
+      ui.query = (ui.query + k.toLowerCase()).slice(0, 40);
+    } else if (k.toLowerCase() === "f") {
+      e.preventDefault();
+      favKey();
+    } else if (k.toLowerCase() === "m") {
+      e.preventDefault();
+      ui.toggleSound();
+    } else if (/^[a-z0-9]$/i.test(k) && ui.pages.length === 0) {
+      // A letter typed anywhere opens the search (spec §7.1).
+      e.preventDefault();
+      ui.query = k.toLowerCase();
+      void ui.switchTab("search", true);
+    }
+  }
+
+  function onPointerMove(e: PointerEvent) {
+    if (e.pointerType === "touch") return;
+    const el = (e.target as Element | null)?.closest<HTMLElement>(".fx");
+    if (!el || !engine.inRoots(el)) return;
+    engine.set(el, true);
+    if (el.classList.contains("tile")) {
+      const b = el.getBoundingClientRect();
+      const x = (e.clientX - b.left) / b.width;
+      const y = (e.clientY - b.top) / b.height;
+      el.style.setProperty("--ry", `${(x - 0.5) * 10}deg`);
+      el.style.setProperty("--rx", `${(0.5 - y) * 10}deg`);
+      el.style.setProperty("--gx", `${x * 100}%`);
+      el.style.setProperty("--gy", `${y * 100}%`);
+    }
+  }
+
+  // Capture phase: the focus moves before the button's own action runs.
+  function onClickCapture(e: MouseEvent) {
+    ui.firstGesture();
+    const el = (e.target as Element | null)?.closest<HTMLElement>(".fx");
+    if (el && engine.inRoots(el)) engine.set(el, true);
+  }
+
+  let lastWheel = 0;
+  function onWheel(e: WheelEvent) {
+    if (!activeView()?.classList.contains("home") || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
+    e.preventDefault();
+    const now = Date.now();
+    if (now - lastWheel < 260) return;
+    lastWheel = now;
+    engine.move(e.deltaY > 0 ? "down" : "up");
+  }
+
+  let touchY: number | null = null;
+  const onTouchStart = (e: TouchEvent) => (touchY = e.touches[0].clientY);
+  function onTouchEnd(e: TouchEvent) {
+    if (touchY === null || !activeView()?.classList.contains("home")) return;
+    const dy = e.changedTouches[0].clientY - touchY;
+    touchY = null;
+    if (Math.abs(dy) > 50) engine.move(dy < 0 ? "down" : "up");
+  }
+
+  onMount(() => {
+    const unlisten = [
+      events.nav(handleNav),
+      events.padChanged((p) => (ui.pad = p.connected ? { kind: p.kind, name: p.name } : null)),
+      events.libraryChanged((r) => {
+        ui.importing = false;
+        if (!r.ok) {
+          ui.notify(t("import.failed", { error: r.error ?? "" }));
+          return;
+        }
+        ui.libraryVersion++;
+        if (r.added || r.removed) ui.notify(t("import.done", { added: r.added, removed: r.removed }));
+      }),
+      events.gameStarted(() => (ui.inGame = true)),
+    ];
+    const onWindowFocus = () => (ui.inGame = false);
+    window.addEventListener("focus", onWindowFocus);
+    document.addEventListener("pointermove", onPointerMove);
+    document.addEventListener("click", onClickCapture, true);
+    document.addEventListener("wheel", onWheel, { passive: false });
+    document.addEventListener("touchstart", onTouchStart, { passive: true });
+    document.addEventListener("touchend", onTouchEnd, { passive: true });
+    void getCurrentWindow().show();
+    return () => {
+      unlisten.forEach((p) => p.then((f) => f()));
+      window.removeEventListener("focus", onWindowFocus);
+      document.removeEventListener("pointermove", onPointerMove);
+      document.removeEventListener("click", onClickCapture, true);
+      document.removeEventListener("wheel", onWheel);
+      document.removeEventListener("touchstart", onTouchStart);
+      document.removeEventListener("touchend", onTouchEnd);
+    };
+  });
+
+  // The home preview stops as soon as the home is not shown.
+  $effect(() => {
+    if (ui.tab !== "home" || ui.pages.length) ui.preview = null;
+  });
+
+  const veilOn = $derived(ui.pages.length ? ui.top?.kind !== "game" : ui.tab !== "home");
+</script>
+
+<svelte:window onkeydown={onKey} />
+
+<Stage />
+<div class="veil" class:on={veilOn}></div>
+<TopBar bind:el={topEl} gone={ui.pages.length > 0} />
+
+<div id="views">
+  {#each ui.visited as name (name)}
+    <section class="view {name === 'home' ? 'home' : 'page'}" hidden={ui.pages.length > 0 || ui.tab !== name}>
+      {#if name === "home"}
+        <Home />
+      {:else if name === "systems"}
+        <Systems />
+      {:else if name === "collections"}
+        <Collections />
+      {:else if name === "favorites"}
+        {#key ui.favViewKey}<Favorites />{/key}
+      {:else}
+        <Search />
+      {/if}
+    </section>
+  {/each}
+  {#each ui.pages as p, i (p.key)}
+    <section class="view {p.kind === 'game' ? 'game' : 'page sub'}" hidden={i !== ui.pages.length - 1}>
+      {#if p.kind === "system"}
+        <SystemPage id={p.id} />
+      {:else if p.kind === "collection"}
+        <CollectionPage id={p.id} />
+      {:else}
+        <Game id={p.id} active={i === ui.pages.length - 1} />
+      {/if}
+    </section>
+  {/each}
+</div>
+
+<Hints />
+<Toast />
