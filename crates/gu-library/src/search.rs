@@ -33,7 +33,9 @@ struct Candidate {
 
 impl Library {
     pub fn search(&self, text: &str, limit: u32) -> Result<Vec<GameSummary>> {
-        let Some(query) = fts_query(text) else { return Ok(Vec::new()) };
+        let Some(query) = fts_query(text) else {
+            return Ok(Vec::new());
+        };
         let sql = format!(
             "{SUMMARY_SELECT} JOIN games_fts ON games_fts.rowid = g.id \
              WHERE games_fts MATCH ?1 AND g.hidden = 0 \
@@ -63,19 +65,27 @@ impl Library {
             })?
             .collect::<rusqlite::Result<_>>()?;
         let mut member: HashMap<i64, HashSet<i64>> = HashMap::new();
-        let mut stmt = self.conn.prepare("SELECT game_id, collection_id FROM collection_games")?;
+        let mut stmt = self
+            .conn
+            .prepare("SELECT game_id, collection_id FROM collection_games")?;
         for row in stmt.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))? {
             let (g, c) = row?;
             member.entry(g).or_default().insert(c);
         }
-        let Some(target) = cands.iter().find(|c| c.id == id) else { return Ok(Vec::new()) };
+        let Some(target) = cands.iter().find(|c| c.id == id) else {
+            return Ok(Vec::new());
+        };
         let empty = HashSet::new();
         let target_cols = member.get(&id).unwrap_or(&empty);
         let mut scored: Vec<(f64, i64)> = cands
             .iter()
             .filter(|c| c.id != id)
             .filter_map(|c| {
-                let cols = member.get(&c.id).unwrap_or(&empty).intersection(target_cols).count() as f64;
+                let cols = member
+                    .get(&c.id)
+                    .unwrap_or(&empty)
+                    .intersection(target_cols)
+                    .count() as f64;
                 let gen = c.genres.intersection(&target.genres).count() as f64;
                 if cols + gen == 0.0 {
                     return None;
@@ -140,7 +150,10 @@ mod tests {
                 }],
                 collections: vec![ImportCollection {
                     name: "Pokémon".into(),
-                    games: vec![("gba".into(), "E.zip".into()), ("gba".into(), "R.zip".into())],
+                    games: vec![
+                        ("gba".into(), "E.zip".into()),
+                        ("gba".into(), "R.zip".into()),
+                    ],
                 }],
             },
             1,
@@ -152,13 +165,27 @@ mod tests {
     #[test]
     fn search_prefix_diacritics_and_fields() {
         let lib = lib();
-        let names = |q: &str| lib.search(q, 10).unwrap().into_iter().map(|g| g.name).collect::<Vec<_>>();
+        let names = |q: &str| {
+            lib.search(q, 10)
+                .unwrap()
+                .into_iter()
+                .map(|g| g.name)
+                .collect::<Vec<_>>()
+        };
         assert_eq!(names("emer"), vec!["Pokémon Émeraude"]);
         let mut pok = names("pok");
         pok.sort();
         assert_eq!(pok, vec!["Pokémon Rubis", "Pokémon Émeraude"]);
-        assert_eq!(names("camelot"), vec!["Golden Sun"], "developer is searchable");
-        assert_eq!(names("advance mario"), vec!["Mario Kart"], "system name is searchable, words are ANDed");
+        assert_eq!(
+            names("camelot"),
+            vec!["Golden Sun"],
+            "developer is searchable"
+        );
+        assert_eq!(
+            names("advance mario"),
+            vec!["Mario Kart"],
+            "system name is searchable, words are ANDed"
+        );
         assert!(names("  \"* ").is_empty());
     }
 
@@ -166,13 +193,25 @@ mod tests {
     fn similar_prefers_shared_collections_then_genres() {
         let lib = lib();
         let e = lib.game_id("gba", "E.zip").unwrap().unwrap();
-        let sim: Vec<String> = lib.similar(e, 10).unwrap().into_iter().map(|g| g.name).collect();
-        assert_eq!(sim, vec!["Pokémon Rubis", "Golden Sun"], "Mario Kart shares nothing");
+        let sim: Vec<String> = lib
+            .similar(e, 10)
+            .unwrap()
+            .into_iter()
+            .map(|g| g.name)
+            .collect();
+        assert_eq!(
+            sim,
+            vec!["Pokémon Rubis", "Golden Sun"],
+            "Mario Kart shares nothing"
+        );
     }
 
     #[test]
     fn fts_query_building() {
-        assert_eq!(fts_query("Zelda  oot").as_deref(), Some("\"zelda\"* \"oot\"*"));
+        assert_eq!(
+            fts_query("Zelda  oot").as_deref(),
+            Some("\"zelda\"* \"oot\"*")
+        );
         assert_eq!(fts_query("--"), None);
     }
 }

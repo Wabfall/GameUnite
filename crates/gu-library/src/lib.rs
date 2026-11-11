@@ -58,7 +58,8 @@ impl Library {
         if let (Some(base), true) = (backup_base, current > 0) {
             let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
             let bak = base.with_extension(format!("db.bak-{stamp}"));
-            self.conn.execute("VACUUM INTO ?1", [bak.to_string_lossy().into_owned()])?;
+            self.conn
+                .execute("VACUUM INTO ?1", [bak.to_string_lossy().into_owned()])?;
         }
         for (i, sql) in MIGRATIONS.iter().enumerate().skip(current as usize) {
             let tx = self.conn.transaction()?;
@@ -70,7 +71,9 @@ impl Library {
     }
 
     pub fn schema_version(&self) -> Result<i64> {
-        Ok(self.conn.pragma_query_value(None, "user_version", |r| r.get(0))?)
+        Ok(self
+            .conn
+            .pragma_query_value(None, "user_version", |r| r.get(0))?)
     }
 }
 
@@ -95,7 +98,13 @@ mod tests {
         assert_eq!(lib.schema_version().unwrap(), 1);
         let backups = std::fs::read_dir(tmp.path())
             .unwrap()
-            .filter(|e| e.as_ref().unwrap().file_name().to_string_lossy().contains(".bak-"))
+            .filter(|e| {
+                e.as_ref()
+                    .unwrap()
+                    .file_name()
+                    .to_string_lossy()
+                    .contains(".bak-")
+            })
             .count();
         assert_eq!(backups, 0, "no backup when nothing migrates");
     }
@@ -114,10 +123,19 @@ mod tests {
     #[test]
     fn fts5_is_available() {
         let lib = Library::open_in_memory().unwrap();
-        lib.conn.execute("INSERT INTO games_fts(rowid, name) VALUES (1, 'Pokémon Émeraude')", []).unwrap();
+        lib.conn
+            .execute(
+                "INSERT INTO games_fts(rowid, name) VALUES (1, 'Pokémon Émeraude')",
+                [],
+            )
+            .unwrap();
         let n: i64 = lib
             .conn
-            .query_row("SELECT count(*) FROM games_fts WHERE games_fts MATCH 'emer*'", [], |r| r.get(0))
+            .query_row(
+                "SELECT count(*) FROM games_fts WHERE games_fts MATCH 'emer*'",
+                [],
+                |r| r.get(0),
+            )
             .unwrap();
         assert_eq!(n, 1, "diacritics are folded");
     }

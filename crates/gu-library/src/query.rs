@@ -122,7 +122,9 @@ pub(crate) const SUMMARY_SELECT: &str = "SELECT g.id, g.system_id, g.name, \
     FROM games g LEFT JOIN game_user u ON u.game_id = g.id";
 
 pub(crate) fn summary_from_row(r: &Row) -> rusqlite::Result<GameSummary> {
-    let path = |i: usize| -> rusqlite::Result<Option<PathBuf>> { Ok(r.get::<_, Option<String>>(i)?.map(PathBuf::from)) };
+    let path = |i: usize| -> rusqlite::Result<Option<PathBuf>> {
+        Ok(r.get::<_, Option<String>>(i)?.map(PathBuf::from))
+    };
     Ok(GameSummary {
         id: r.get(0)?,
         system_id: r.get(1)?,
@@ -167,7 +169,9 @@ impl GameQuery {
         let mut conds: Vec<&str> = vec!["1 = 1"];
         let mut params = Vec::new();
         if let Some(c) = self.collection {
-            join.push_str(" JOIN collection_games cg ON cg.game_id = g.id AND cg.collection_id = ?");
+            join.push_str(
+                " JOIN collection_games cg ON cg.game_id = g.id AND cg.collection_id = ?",
+            );
             params.push(Value::Integer(c));
         }
         if !self.include_hidden {
@@ -220,23 +224,34 @@ impl Library {
     pub fn count_games(&self, q: &GameQuery) -> Result<i64> {
         let (join, cond, params) = q.filter_sql();
         let sql = format!("SELECT COUNT(*) FROM games g LEFT JOIN game_user u ON u.game_id = g.id{join} WHERE {cond}");
-        Ok(self.conn.query_row(&sql, params_from_iter(params), |r| r.get(0))?)
+        Ok(self
+            .conn
+            .query_row(&sql, params_from_iter(params), |r| r.get(0))?)
     }
 
     pub fn summary(&self, id: GameId) -> Result<Option<GameSummary>> {
         let sql = format!("{SUMMARY_SELECT} WHERE g.id = ?1");
-        Ok(self.conn.query_row(&sql, [id], summary_from_row).optional()?)
+        Ok(self
+            .conn
+            .query_row(&sql, [id], summary_from_row)
+            .optional()?)
     }
 
     pub fn game_id(&self, system: &str, path: &str) -> Result<Option<GameId>> {
         Ok(self
             .conn
-            .query_row("SELECT id FROM games WHERE system_id = ?1 AND path = ?2", [system, path], |r| r.get(0))
+            .query_row(
+                "SELECT id FROM games WHERE system_id = ?1 AND path = ?2",
+                [system, path],
+                |r| r.get(0),
+            )
             .optional()?)
     }
 
     pub fn game(&self, id: GameId) -> Result<Option<GameDetail>> {
-        let Some(summary) = self.summary(id)? else { return Ok(None) };
+        let Some(summary) = self.summary(id)? else {
+            return Ok(None);
+        };
         let mut detail = self.conn.query_row(
             "SELECT path, is_dir, description, release_date, developer, publisher, players_min, launch_uri, \
              alt_emulator, folderlink FROM games WHERE id = ?1",
@@ -259,9 +274,13 @@ impl Library {
                 })
             },
         )?;
-        let mut stmt = self.conn.prepare("SELECT kind, path FROM media WHERE game_id = ?1")?;
+        let mut stmt = self
+            .conn
+            .prepare("SELECT kind, path FROM media WHERE game_id = ?1")?;
         detail.media = stmt
-            .query_map([id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?
+            .query_map([id], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+            })?
             .filter_map(|row| row.ok())
             .filter_map(|(k, p)| Some((MediaKind::parse(&k)?, PathBuf::from(p))))
             .collect();
@@ -276,10 +295,18 @@ impl Library {
     }
 
     /// `(system <alternativeEmulator>, game <altemulator>)` as read from ES-DE.
-    pub fn alt_emulators(&self, system: &str, path: &str) -> Result<(Option<String>, Option<String>)> {
+    pub fn alt_emulators(
+        &self,
+        system: &str,
+        path: &str,
+    ) -> Result<(Option<String>, Option<String>)> {
         let sys: Option<String> = self
             .conn
-            .query_row("SELECT alt_emulator FROM systems WHERE id = ?1", [system], |r| r.get(0))
+            .query_row(
+                "SELECT alt_emulator FROM systems WHERE id = ?1",
+                [system],
+                |r| r.get(0),
+            )
             .optional()?
             .flatten();
         let game: Option<String> = self
@@ -303,7 +330,10 @@ impl Library {
         )?;
         let rows = stmt.query_map([], |r| {
             let split = |s: String, sep: char| -> Vec<String> {
-                s.split(sep).filter(|x| !x.is_empty()).map(str::to_string).collect()
+                s.split(sep)
+                    .filter(|x| !x.is_empty())
+                    .map(str::to_string)
+                    .collect()
             };
             Ok(SystemRow {
                 info: SystemInfo {
@@ -333,7 +363,13 @@ impl Library {
              FROM collections c ORDER BY c.sort_order, c.name",
         )?;
         let rows = stmt.query_map([], |r| {
-            Ok(CollectionRow { id: r.get(0)?, name: r.get(1)?, kind: r.get(2)?, group_name: r.get(3)?, game_count: r.get(4)? })
+            Ok(CollectionRow {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                kind: r.get(2)?,
+                group_name: r.get(3)?,
+                game_count: r.get(4)?,
+            })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
@@ -375,7 +411,12 @@ mod tests {
         a.meta.players_max = Some(1);
         a.meta.genre = Some("Action / Aventure".into());
         a.media = vec![(MediaKind::Cover, PathBuf::from("D:/m/zelda.png"))];
-        a.seed_user = Some(SeedUser { favorite: true, play_count: 4, playtime_s: 7200, last_played: Some(50) });
+        a.seed_user = Some(SeedUser {
+            favorite: true,
+            play_count: 4,
+            playtime_s: 7200,
+            last_played: Some(50),
+        });
         let mut b = ImportGame::new("Bomberman.zip", "Bomberman", "esde");
         b.meta.rating = Some(0.7);
         b.meta.players_max = Some(4);
@@ -385,12 +426,23 @@ mod tests {
         lib.apply_import(
             &ImportBatch {
                 systems: vec![
-                    ImportSystem { info: info("snes", 0), alt_emulator: Some("Snes9x 2010".into()), games: vec![a, b, c] },
-                    ImportSystem { info: info("n64", 1), alt_emulator: None, games: vec![d] },
+                    ImportSystem {
+                        info: info("snes", 0),
+                        alt_emulator: Some("Snes9x 2010".into()),
+                        games: vec![a, b, c],
+                    },
+                    ImportSystem {
+                        info: info("n64", 1),
+                        alt_emulator: None,
+                        games: vec![d],
+                    },
                 ],
                 collections: vec![ImportCollection {
                     name: "Canapé".into(),
-                    games: vec![("snes".into(), "Bomberman.zip".into()), ("n64".into(), "Mario.zip".into())],
+                    games: vec![
+                        ("snes".into(), "Bomberman.zip".into()),
+                        ("n64".into(), "Mario.zip".into()),
+                    ],
                 }],
             },
             1,
@@ -407,21 +459,58 @@ mod tests {
     fn lists_with_filters_and_sorts() {
         let lib = lib();
         let all = lib.list_games(&GameQuery::default()).unwrap();
-        assert_eq!(names(&all), vec!["Bomberman", "Mario 64", "Zelda"], "hidden excluded, by name");
-        let snes = lib.list_games(&GameQuery { system: Some("snes".into()), sort: SortBy::RatingDesc, ..GameQuery::default() }).unwrap();
+        assert_eq!(
+            names(&all),
+            vec!["Bomberman", "Mario 64", "Zelda"],
+            "hidden excluded, by name"
+        );
+        let snes = lib
+            .list_games(&GameQuery {
+                system: Some("snes".into()),
+                sort: SortBy::RatingDesc,
+                ..GameQuery::default()
+            })
+            .unwrap();
         assert_eq!(names(&snes), vec!["Zelda", "Bomberman"]);
-        let fav = lib.list_games(&GameQuery { favorites_only: true, ..GameQuery::default() }).unwrap();
+        let fav = lib
+            .list_games(&GameQuery {
+                favorites_only: true,
+                ..GameQuery::default()
+            })
+            .unwrap();
         assert_eq!(names(&fav), vec!["Zelda"]);
         assert_eq!(fav[0].year, Some(1992));
         assert_eq!(fav[0].cover, Some(PathBuf::from("D:/m/zelda.png")));
         assert_eq!(fav[0].playtime_s, 7200);
-        let multi = lib.list_games(&GameQuery { min_players: Some(3), ..GameQuery::default() }).unwrap();
+        let multi = lib
+            .list_games(&GameQuery {
+                min_players: Some(3),
+                ..GameQuery::default()
+            })
+            .unwrap();
         assert_eq!(names(&multi), vec!["Bomberman"]);
-        let never = lib.list_games(&GameQuery { never_played: true, ..GameQuery::default() }).unwrap();
+        let never = lib
+            .list_games(&GameQuery {
+                never_played: true,
+                ..GameQuery::default()
+            })
+            .unwrap();
         assert_eq!(names(&never), vec!["Bomberman", "Mario 64"]);
-        let recent = lib.list_games(&GameQuery { played_only: true, sort: SortBy::LastPlayedDesc, ..GameQuery::default() }).unwrap();
+        let recent = lib
+            .list_games(&GameQuery {
+                played_only: true,
+                sort: SortBy::LastPlayedDesc,
+                ..GameQuery::default()
+            })
+            .unwrap();
         assert_eq!(names(&recent), vec!["Zelda"]);
-        let paged = lib.list_games(&GameQuery { offset: 1, limit: 1, ..GameQuery::default() }).unwrap();
+        let paged = lib
+            .list_games(&GameQuery {
+                offset: 1,
+                limit: 1,
+                ..GameQuery::default()
+            })
+            .unwrap();
         assert_eq!(names(&paged), vec!["Mario 64"]);
         assert_eq!(lib.count_games(&GameQuery::default()).unwrap(), 3);
     }
@@ -432,8 +521,15 @@ mod tests {
         let cols = lib.collections().unwrap();
         assert_eq!(cols.len(), 1);
         assert_eq!(cols[0].game_count, 2);
-        let q = GameQuery { collection: Some(cols[0].id), sort: SortBy::Position, ..GameQuery::default() };
-        assert_eq!(names(&lib.list_games(&q).unwrap()), vec!["Bomberman", "Mario 64"]);
+        let q = GameQuery {
+            collection: Some(cols[0].id),
+            sort: SortBy::Position,
+            ..GameQuery::default()
+        };
+        assert_eq!(
+            names(&lib.list_games(&q).unwrap()),
+            vec!["Bomberman", "Mario 64"]
+        );
     }
 
     #[test]
@@ -444,15 +540,27 @@ mod tests {
         assert_eq!(d.path, "Zelda.zip");
         assert_eq!(d.release_date.as_deref(), Some("1992-11-21"));
         assert_eq!(d.media.len(), 1);
-        assert_eq!(lib.alt_emulators("snes", "Zelda.zip").unwrap(), (Some("Snes9x 2010".into()), None));
+        assert_eq!(
+            lib.alt_emulators("snes", "Zelda.zip").unwrap(),
+            (Some("Snes9x 2010".into()), None)
+        );
 
         let systems = lib.systems().unwrap();
-        assert_eq!(systems.iter().map(|s| (s.info.id.as_str(), s.game_count)).collect::<Vec<_>>(), vec![("snes", 2), ("n64", 1)]);
+        assert_eq!(
+            systems
+                .iter()
+                .map(|s| (s.info.id.as_str(), s.game_count))
+                .collect::<Vec<_>>(),
+            vec![("snes", 2), ("n64", 1)]
+        );
 
         assert!(!lib.toggle_favorite(id).unwrap());
         assert!(lib.toggle_favorite(id).unwrap());
         let bomber = lib.game_id("snes", "Bomberman.zip").unwrap().unwrap();
-        assert!(lib.toggle_favorite(bomber).unwrap(), "a game without user row becomes favorite");
+        assert!(
+            lib.toggle_favorite(bomber).unwrap(),
+            "a game without user row becomes favorite"
+        );
         assert!(lib.game(999).unwrap().is_none());
     }
 }
