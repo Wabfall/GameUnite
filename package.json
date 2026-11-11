@@ -1,0 +1,7 @@
+{
+  "name": "gameunite",
+  "private": true,
+  "scripts": {
+    "tauri": "tauri"
+  }
+}
