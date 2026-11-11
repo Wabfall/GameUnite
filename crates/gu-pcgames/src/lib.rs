@@ -40,3 +40,28 @@ impl PcGame {
         format!("{}:{}", self.store.prefix(), self.id)
     }
 }
+
+/// Which stores to read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PcSources {
+    pub steam: bool,
+    pub epic: bool,
+    pub ubisoft: bool,
+}
+
+pub fn detect_all(sources: PcSources) -> Vec<PcGame> {
+    let mut out = Vec::new();
+    if sources.steam {
+        if let Some(dir) = platform::steam_dir() {
+            out.extend(steam::steam_games(&dir));
+        }
+    }
+    if sources.epic {
+        out.extend(epic::epic_games(&platform::epic_manifests_dir()));
+    }
+    if sources.ubisoft {
+        out.extend(ubisoft::ubisoft_games(&platform::ubisoft_installs()));
+    }
+    out.sort_by_key(|g| g.name.to_lowercase());
+    out
+}
