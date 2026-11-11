@@ -81,16 +81,19 @@ fn read_manifest(path: &Path, apps: &Path) -> Option<PcGame> {
     {
         return None;
     }
-    let install_dir = app
-        .get("installdir")
-        .and_then(Vdf::str)
-        .map(|d| apps.join("common").join(d));
+    // Orphan manifests outlive deleted game folders.
+    let install_dir = apps
+        .join("common")
+        .join(app.get("installdir").and_then(Vdf::str)?);
+    if !install_dir.is_dir() {
+        return None;
+    }
     Some(PcGame {
         store: Store::Steam,
         launch_uri: format!("steam://rungameid/{appid}"),
         id: appid,
         name,
-        install_dir,
+        install_dir: Some(install_dir),
     })
 }
 
@@ -123,6 +126,16 @@ mod tests {
                 steam.to_string_lossy().replace('\\', "\\\\")),
         )
         .unwrap();
+        for (lib, name) in [
+            (&steam, "Hades"),
+            (&lib2, "Borderlands 3"),
+            (&lib2, "Not finished"),
+            (&steam, "Steamworks Common Redistributables"),
+            (&steam, "Proton Experimental"),
+        ] {
+            fs::create_dir_all(lib.join("steamapps/common").join(name)).unwrap();
+        }
+        manifest(&lib2.join("steamapps"), "555", "No folder", 4);
         manifest(&steam.join("steamapps"), "1145360", "Hades", 4);
         manifest(&lib2.join("steamapps"), "397540", "Borderlands 3", 1030);
         manifest(&lib2.join("steamapps"), "999", "Not finished", 1026 & !4);
