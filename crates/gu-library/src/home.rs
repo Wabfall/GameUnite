@@ -417,7 +417,7 @@ mod tests {
         assert_eq!(rows[1].shape, Shape::Poster);
         assert_eq!(rows[1].total, Some(1));
         assert_eq!(rows[2].systems.len(), 2);
-        assert_eq!(rows[3].collections.len(), 1);
+        assert!(rows[3].collections.iter().any(|c| c.name == "Canapé"));
     }
 
     #[test]

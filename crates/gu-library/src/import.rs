@@ -371,36 +371,62 @@ fn stem_key(path: &str) -> String {
         .unwrap_or_default()
 }
 
+/// ES-DE's custom collections. Only collections that live in ES-DE (`source = 'esde'`) are
+/// replaced or removed; those with a write to ES-DE pending are left alone; members ES-DE cannot
+/// list (store games) stay. The order is read only when a collection is created.
 fn sync_collections(tx: &Transaction, cols: &[ImportCollection]) -> Result<()> {
     let names: HashSet<&str> = cols.iter().map(|c| c.name.as_str()).collect();
+    let pending: HashSet<String> = tx
+        .prepare("SELECT name FROM esde_dirty_collections")?
+        .query_map([], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
     let existing: Vec<(i64, String)> = tx
-        .prepare("SELECT id, name FROM collections WHERE kind = 'custom'")?
+        .prepare("SELECT id, name FROM collections WHERE kind = 'custom' AND source = 'esde'")?
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<rusqlite::Result<_>>()?;
-    for (id, name) in existing {
-        if !names.contains(name.as_str()) {
+    for (id, name) in &existing {
+        if !names.contains(name.as_str()) && !pending.contains(name) {
             tx.execute("DELETE FROM collections WHERE id = ?1", [id])?;
         }
     }
+    let mut next_order: i64 = tx.query_row(
+        "SELECT COALESCE(MAX(sort_order), -1) + 1 FROM collections",
+        [],
+        |r| r.get(0),
+    )?;
     let mut find = tx.prepare_cached("SELECT id FROM games WHERE system_id = ?1 AND path = ?2")?;
     let mut add = tx.prepare_cached(
         "INSERT OR IGNORE INTO collection_games (collection_id, game_id, position) VALUES (?1, ?2, ?3)",
     )?;
-    for (order, c) in cols.iter().enumerate() {
-        let Some(id) = tx
-            .query_row(
-                "INSERT INTO collections (name, kind, sort_order) VALUES (?1, 'custom', ?2) \
-                 ON CONFLICT(name) DO UPDATE SET sort_order = excluded.sort_order \
-                 WHERE collections.kind = 'custom' RETURNING id",
-                params![c.name, order as i64],
-                |r| r.get::<_, i64>(0),
-            )
-            .optional()?
-        else {
+    for c in cols {
+        if pending.contains(&c.name) {
             continue;
+        }
+        let row: Option<(i64, String, String)> = tx
+            .query_row(
+                "SELECT id, kind, source FROM collections WHERE name = ?1",
+                [&c.name],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .optional()?;
+        let id = match row {
+            None => {
+                let id = tx.query_row(
+                    "INSERT INTO collections (name, kind, sort_order, source) \
+                     VALUES (?1, 'custom', ?2, 'esde') RETURNING id",
+                    params![c.name, next_order],
+                    |r| r.get::<_, i64>(0),
+                )?;
+                next_order += 1;
+                id
+            }
+            Some((id, kind, source)) if kind == "custom" && source == "esde" => id,
+            // A GameUnite collection or filter of the same name wins.
+            Some(_) => continue,
         };
         tx.execute(
-            "DELETE FROM collection_games WHERE collection_id = ?1",
+            "DELETE FROM collection_games WHERE collection_id = ?1 \
+             AND game_id IN (SELECT id FROM games WHERE source = 'esde')",
             [id],
         )?;
         for (pos, (system, path)) in c.games.iter().enumerate() {
@@ -652,6 +678,95 @@ mod tests {
         assert_eq!((path.as_str(), fav, time), ("GoW.chd", true, 500));
     }
 
+    fn members(lib: &Library, name: &str) -> Vec<String> {
+        let mut v: Vec<String> = lib
+            .conn
+            .prepare(
+                "SELECT g.path FROM collection_games cg JOIN games g ON g.id = cg.game_id \
+                 JOIN collections c ON c.id = cg.collection_id WHERE c.name = ?1",
+            )
+            .unwrap()
+            .query_map([name], |r| r.get(0))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap();
+        v.sort();
+        v
+    }
+
+    #[test]
+    fn imports_respect_gameunite_collections_pending_writes_and_store_games() {
+        let mut lib = Library::open_in_memory().unwrap();
+        let col = |name: &str, paths: &[&str]| ImportCollection {
+            name: name.into(),
+            games: paths
+                .iter()
+                .map(|p| ("snes".to_string(), p.to_string()))
+                .collect(),
+        };
+        let mut portal = ImportGame::new("steam:400", "Portal", "steam");
+        portal.launch_uri = Some("steam://rungameid/400".into());
+        let batch = |cols: Vec<ImportCollection>| ImportBatch {
+            systems: vec![
+                system("snes", vec![game("A.zip", "A"), game("B.zip", "B")]),
+                system("pcgames", vec![portal.clone()]),
+            ],
+            collections: cols,
+        };
+        lib.apply_import(
+            &batch(vec![col("RPG", &["A.zip"]), col("Pending", &["A.zip"])]),
+            1,
+        )
+        .unwrap();
+        assert_eq!(
+            count(&lib, "SELECT count(*) FROM collections WHERE kind = 'auto'"),
+            4,
+            "automatic collections come with the schema"
+        );
+
+        // Made in GameUnite, a store game added to an ES-DE collection, an edit waiting for ES-DE.
+        lib.conn
+            .execute_batch(
+                "INSERT INTO collections (name, kind, source) VALUES ('Mine', 'custom', 'gameunite');
+                 INSERT INTO collection_games (collection_id, game_id, position)
+                   SELECT c.id, g.id, 9 FROM collections c, games g WHERE c.name = 'RPG' AND g.path = 'steam:400';
+                 INSERT INTO collection_games (collection_id, game_id, position)
+                   SELECT c.id, g.id, 1 FROM collections c, games g WHERE c.name = 'Pending' AND g.path = 'B.zip';
+                 INSERT INTO esde_dirty_collections (name) VALUES ('Pending');",
+            )
+            .unwrap();
+
+        lib.apply_import(
+            &batch(vec![col("RPG", &["B.zip"]), col("Mine", &["A.zip"])]),
+            2,
+        )
+        .unwrap();
+        assert_eq!(
+            members(&lib, "RPG"),
+            vec!["B.zip", "steam:400"],
+            "store game kept"
+        );
+        assert_eq!(
+            members(&lib, "Mine"),
+            Vec::<String>::new(),
+            "GameUnite's wins"
+        );
+        assert_eq!(
+            members(&lib, "Pending"),
+            vec!["A.zip", "B.zip"],
+            "absent from ES-DE but waiting to be written: kept as is"
+        );
+        let order: Vec<String> = lib
+            .conn
+            .prepare("SELECT name FROM collections WHERE kind = 'custom' ORDER BY sort_order, name")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap();
+        assert_eq!(order[0], "RPG", "existing collections keep their place");
+    }
+
     #[test]
     fn collections_follow_the_batch() {
         let mut lib = Library::open_in_memory().unwrap();
@@ -698,7 +813,10 @@ mod tests {
         };
         lib.apply_import(&batch, 2).unwrap();
         assert_eq!(
-            count(&lib, "SELECT count(*) FROM collections"),
+            count(
+                &lib,
+                "SELECT count(*) FROM collections WHERE kind = 'custom'"
+            ),
             1,
             "absent custom collections are removed"
         );
@@ -868,7 +986,10 @@ mod tests {
         lib.apply_import(&batch, 1).unwrap();
         assert_eq!(count(&lib, "SELECT count(*) FROM collection_games"), 0);
         assert_eq!(
-            count(&lib, "SELECT count(*) FROM collections WHERE kind = 'auto'"),
+            count(
+                &lib,
+                "SELECT count(*) FROM collections WHERE kind = 'auto' AND name = 'Auto'"
+            ),
             1
         );
     }

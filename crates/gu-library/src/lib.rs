@@ -30,6 +30,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0001_init.sql"),
     include_str!("../migrations/0002_install_dir.sql"),
     include_str!("../migrations/0003_launch.sql"),
+    include_str!("../migrations/0004_collections.sql"),
 ];
 
 pub struct Library {

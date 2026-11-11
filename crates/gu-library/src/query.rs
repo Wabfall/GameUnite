@@ -642,7 +642,15 @@ mod tests {
         let zelda = lib.game_id("snes", "Zelda.zip").unwrap();
         let bomber = lib.game_id("snes", "Bomberman.zip").unwrap();
         assert_eq!(lib.systems().unwrap()[0].art_game, zelda);
-        assert_eq!(lib.collections().unwrap()[0].art_game, bomber);
+        assert_eq!(
+            lib.collections()
+                .unwrap()
+                .into_iter()
+                .find(|c| c.name == "Canapé")
+                .unwrap()
+                .art_game,
+            bomber
+        );
     }
 
     #[test]
@@ -674,7 +682,12 @@ mod tests {
     #[test]
     fn collection_keeps_its_order() {
         let lib = lib();
-        let cols = lib.collections().unwrap();
+        let cols: Vec<_> = lib
+            .collections()
+            .unwrap()
+            .into_iter()
+            .filter(|c| c.kind == "custom")
+            .collect();
         assert_eq!(cols.len(), 1);
         assert_eq!(cols[0].game_count, 2);
         let q = GameQuery {

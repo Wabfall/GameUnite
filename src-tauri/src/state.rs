@@ -395,7 +395,7 @@ mod tests {
             s.count_games(&GameQuery::default()).unwrap() as usize,
             s.list_games(&GameQuery::default()).unwrap().len()
         );
-        assert_eq!(s.collections().unwrap()[0].name, "Canapé");
+        assert!(s.collections().unwrap().iter().any(|c| c.name == "Canapé"));
     }
 
     #[test]
