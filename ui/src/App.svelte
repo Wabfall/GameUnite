@@ -9,6 +9,7 @@
   import { t } from "./lib/i18n";
   import { failureView, quickExitView } from "./lib/launch";
   import { listOf } from "./lib/listctl";
+  import { openQuickMenu } from "./lib/quickmenu";
   import { TABS, ui, type Tab } from "./lib/ui.svelte";
   import ChoiceModal from "./components/ChoiceModal.svelte";
   import CodeModal from "./components/CodeModal.svelte";
@@ -135,6 +136,19 @@
     if (el?.dataset.g) void ui.toggleFavorite(Number(el.dataset.g), el.dataset.name ?? "");
   }
 
+  /** The quick menu is about the focused game or collection, else the game page shown. */
+  function openMenu() {
+    const cur = engine.cur && engine.inRoots(engine.cur) ? engine.cur : null;
+    const view = activeView();
+    const page = view?.querySelector<HTMLElement>("[data-gpage]") ?? null;
+    const g = cur?.dataset.g ? cur : page;
+    void openQuickMenu({
+      game: g?.dataset.g ? { id: Number(g.dataset.g), name: g.dataset.name ?? "" } : undefined,
+      colId: cur?.dataset.col ? Number(cur.dataset.col) : undefined,
+      view,
+    });
+  }
+
   function handleNav(n: Nav) {
     ui.firstGesture();
     if (ui.modal?.kind === "code") {
@@ -177,8 +191,11 @@
       case "select":
         void ui.surprise(activeView());
         break;
+      case "menu":
+        openMenu();
+        break;
       default:
-        break; // menu: task 15
+        break;
     }
   }
 
@@ -194,6 +211,11 @@
     if (e.key === "F11") {
       e.preventDefault();
       void toggleFullscreen();
+      return;
+    }
+    if (e.key === "F10" || e.key === "ContextMenu") {
+      e.preventDefault();
+      if (!ui.modal) openMenu();
       return;
     }
     ui.firstGesture();
