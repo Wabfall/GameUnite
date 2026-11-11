@@ -84,6 +84,8 @@ CREATE TABLE collection_games (
     PRIMARY KEY (collection_id, game_id)
 );
 
+CREATE INDEX collection_games_game ON collection_games(game_id);
+
 CREATE TABLE play_sessions (
     id INTEGER PRIMARY KEY,
     game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
@@ -92,6 +94,8 @@ CREATE TABLE play_sessions (
     exit_code INTEGER,
     emulator TEXT
 );
+
+CREATE INDEX play_sessions_game ON play_sessions(game_id);
 
 CREATE TABLE scrape_state (
     game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
