@@ -114,10 +114,11 @@ pub fn prepare(
     let cmd = choose_command(def, &prefs)?;
     let dir = system_dir(def, &src.rom_root);
     let (game_path, entry_dir) = launch_path(&p, &dir);
-    let started = entry_dir
-        .is_none()
-        .then(|| dir.join(&game_path).to_string_lossy().into_owned())
-        .unwrap_or_default();
+    let started = if entry_dir.is_none() {
+        dir.join(&game_path).to_string_lossy().into_owned()
+    } else {
+        String::new()
+    };
     let ctx = LaunchContext {
         rom_root: &src.rom_root,
         system_dir: &dir,

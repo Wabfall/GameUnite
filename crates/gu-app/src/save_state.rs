@@ -141,9 +141,7 @@ fn retroarch_state(det: &gu_emu::Detected, game: &str, env: &dyn DirEnv) -> Opti
         game.parent()?.to_path_buf()
     } else {
         match cfg_value(&text, "savestate_directory") {
-            Some(v) if v.starts_with(':') => det
-                .root
-                .join(v[1..].trim_start_matches(|c| c == '\\' || c == '/')),
+            Some(v) if v.starts_with(':') => det.root.join(v[1..].trim_start_matches(['\\', '/'])),
             Some(v) if !v.is_empty() => PathBuf::from(v),
             _ => det.root.join("states"),
         }
@@ -210,11 +208,11 @@ fn find_named(dir: &Path, name: &str, depth: usize) -> Option<PathBuf> {
                 best = Some((t, path));
             }
         } else if depth > 1 && path.is_dir() {
-            if let Some((t, p)) = find_named(&path, name, depth - 1).and_then(|p| {
+            if let Some((t, p)) = find_named(&path, name, depth - 1).map(|p| {
                 let t = std::fs::metadata(&p)
                     .and_then(|m| m.modified())
                     .unwrap_or(UNIX_EPOCH);
-                Some((t, p))
+                (t, p)
             }) {
                 if best.as_ref().is_none_or(|(bt, _)| t > *bt) {
                     best = Some((t, p));

@@ -174,7 +174,7 @@ mod suspended_tests {
         let tmp = tempfile::tempdir().unwrap();
         let marker = tmp.path().join("ran.txt");
         let r = cmd(&format!("/C echo ok> \"{}\"", marker.display()));
-        let child = spawn_suspended(&r).unwrap();
+        let mut child = spawn_suspended(&r).unwrap();
         std::thread::sleep(Duration::from_millis(300));
         assert!(!marker.exists(), "the suspended process ran before resume");
         crate::platform::resume(child.id()).unwrap();
@@ -183,5 +183,6 @@ mod suspended_tests {
             std::thread::sleep(Duration::from_millis(50));
         }
         assert!(marker.exists(), "the process did not run after resume");
+        let _ = child.wait();
     }
 }
