@@ -41,6 +41,7 @@ import type { Settings } from "./bindings/Settings";
 import type { SettingsChanged } from "./bindings/SettingsChanged";
 import type { SortBy } from "./bindings/SortBy";
 import type { Started } from "./bindings/Started";
+import type { StoresStatus } from "./bindings/StoresStatus";
 import type { SystemEntry } from "./bindings/SystemEntry";
 import type { SystemRow } from "./bindings/SystemRow";
 import type { ThemeEntry } from "./bindings/ThemeEntry";
@@ -63,6 +64,10 @@ export const api = {
   cheevosLogout: () => invoke<void>("cheevos_logout"),
   gameCheevos: (id: number, force = false) => invoke<GameProgress | null>("game_cheevos", { id, force }),
   cheevosBadge: (url: string) => invoke<string>("cheevos_badge", { url }),
+  storesStatus: () => invoke<StoresStatus>("stores_status"),
+  steamConnect: (key: string) => invoke<number>("steam_connect", { key }),
+  steamDisconnect: () => invoke<void>("steam_disconnect"),
+  installStoreGame: (id: number) => invoke<void>("install_store_game", { id }),
   systems: () => invoke<SystemRow[]>("systems"),
   collections: (includeHidden = false) => invoke<CollectionRow[]>("collections", { includeHidden }),
   genres: (query: Partial<GameQuery>) => invoke<GenreCount[]>("genres", { query }),

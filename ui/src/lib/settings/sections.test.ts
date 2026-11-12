@@ -121,4 +121,18 @@ describe("settings sections", () => {
       "screen", "overwrite", "duringGame", "retryDays", "sep1", "sources", "regions", "languages", "media",
     ]);
   });
+
+  it("lists every store in the Stores section", () => {
+    const s = {
+      ...settings,
+      pcGames: {
+        steam: true, epic: true, ubisoft: true, gog: true, ea: true, battlenet: true, xbox: true,
+        showOwned: true, steamId: null, exclude: [], hideEsdeDuplicates: true,
+      },
+    } as unknown as Settings;
+    const ids = sectionItems("stores", s, emptyContext(), noActions).map((i) => i.id);
+    expect(ids).toEqual(
+      expect.arrayContaining(["steam", "steamAccount", "epic", "gog", "ubisoft", "ea", "battlenet", "xbox", "showOwned"]),
+    );
+  });
 });

@@ -8,6 +8,7 @@ import type { InputMap } from "../bindings/InputMap";
 import type { PadKind } from "../bindings/PadKind";
 import type { QualityInfo } from "../bindings/QualityInfo";
 import type { Settings } from "../bindings/Settings";
+import type { StoresStatus } from "../bindings/StoresStatus";
 import type { SystemEntry } from "../bindings/SystemEntry";
 import type { Tier } from "../bindings/Tier";
 import type { ThemeEntry } from "../bindings/ThemeEntry";
@@ -34,6 +35,7 @@ export type SectionCtx = {
   theme: ThemeView | null;
   quality: QualityInfo | null;
   cheevosUser: string | null;
+  stores: StoresStatus | null;
   /** A code exists (Kiosk and Kid modes). */
   hasCode: boolean;
 };
@@ -50,11 +52,12 @@ export const emptyContext = (): SectionCtx => ({
   theme: null,
   quality: null,
   cheevosUser: null,
+  stores: null,
   hasCode: false,
 });
 
 export async function loadContext(): Promise<SectionCtx> {
-  const [themes, systems, collections, scripts, about, warnings, home, mode, inputMap, quality, cheevosUser] = await Promise.all([
+  const [themes, systems, collections, scripts, about, warnings, home, mode, inputMap, quality, cheevosUser, stores] = await Promise.all([
     api.themes().catch(() => []),
     api.systemList().catch(() => []),
     api.collections(true).catch(() => []),
@@ -66,8 +69,9 @@ export async function loadContext(): Promise<SectionCtx> {
     api.inputMap().catch(() => null),
     api.qualityInfo().catch(() => null),
     api.cheevosAccount().catch(() => null),
+    api.storesStatus().catch(() => null),
   ]);
-  return { themes, systems, collections, scripts, about, warnings, home, inputMap, quality, cheevosUser, theme: null, hasCode: mode?.hasCode ?? false };
+  return { themes, systems, collections, scripts, about, warnings, home, inputMap, quality, cheevosUser, stores, theme: null, hasCode: mode?.hasCode ?? false };
 }
 
 const toggle = (id: string, label: string, path: string): Item => ({ kind: "toggle", id, label, path });
@@ -286,18 +290,7 @@ function libraryItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
     path("esdeInstallDir", "esdeInstallDir"),
     { kind: "action", id: "systems", label: t("set.systems"), value: `${shown} / ${c.systems.length}`, run: a.openSystemsEditor },
     { kind: "sep", id: "sep1" },
-    toggle("steam", "Steam", "pcGames.steam"),
-    toggle("epic", "Epic Games", "pcGames.epic"),
-    toggle("ubisoft", "Ubisoft Connect", "pcGames.ubisoft"),
-    toggle("dupes", t("set.hideEsdeDuplicates"), "pcGames.hideEsdeDuplicates"),
     toggle("showHidden", t("set.showHiddenGames"), "library.showHiddenGames"),
-    {
-      kind: "action",
-      id: "exclude",
-      label: t("set.pcExclude"),
-      value: plural("meta.games", s.pcGames.exclude.length),
-      run: () => a.editList("pcGames.exclude", t("set.pcExclude"), s.pcGames.exclude, false),
-    },
     { kind: "sep", id: "sep2" },
     {
       kind: "choice",
@@ -313,6 +306,83 @@ function libraryItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
       label: t("set.warnings"),
       value: String(c.warnings.length),
       run: () => a.report(t("set.warnings"), c.warnings.length ? "" : t("set.warnings.none"), c.warnings.slice(0, 200)),
+    },
+  ];
+}
+
+function storesItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
+  const st = c.stores;
+  const connected = st?.steamConnected ?? false;
+  const when = st?.steamRefreshedAt
+    ? new Date(st.steamRefreshedAt * 1000).toLocaleDateString(locale())
+    : "";
+  const value = connected
+    ? [st?.steamId ?? "", when ? t("store.steam.refreshed", { when }) : ""].filter(Boolean).join(" · ")
+    : t("store.steam.connect");
+  const connect = () =>
+    ui.askText(
+      t("store.steam.key"),
+      "",
+      async (key) => {
+        try {
+          const n = await api.steamConnect(key);
+          await ui.closeModal();
+          ui.settingsVersion++;
+          ui.notify(t("store.steam.connected", { n }));
+        } catch (e) {
+          await ui.closeModal();
+          ui.notify(ui.errorText(e));
+        }
+      },
+      { hint: t("store.steam.key_hint"), secret: true },
+    );
+  const disconnect = async () => {
+    if (!(await ui.confirm(t("store.steam.disconnect"), t("store.steam.disconnect")))) return;
+    try {
+      await api.steamDisconnect();
+      ui.settingsVersion++;
+      ui.notify(t("store.steam.disconnected"));
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
+  };
+  return [
+    toggle("steam", "Steam", "pcGames.steam"),
+    {
+      kind: "action",
+      id: "steamAccount",
+      label: t("store.steam.account"),
+      value,
+      run: connected ? disconnect : connect,
+    },
+    toggle("epic", "Epic Games", "pcGames.epic"),
+    toggle("gog", "GOG", "pcGames.gog"),
+    toggle("ubisoft", "Ubisoft Connect", "pcGames.ubisoft"),
+    toggle("ea", "EA app", "pcGames.ea"),
+    toggle("battlenet", "Battle.net", "pcGames.battlenet"),
+    toggle("xbox", "Xbox", "pcGames.xbox"),
+    toggle("showOwned", t("store.showOwned"), "pcGames.showOwned"),
+    { kind: "sep", id: "sep1" },
+    {
+      kind: "info",
+      id: "gogLocal",
+      label: t("store.local.gog"),
+      value: t(st?.gogGalaxy ? "store.local.found" : "store.local.missing"),
+    },
+    {
+      kind: "info",
+      id: "legendaryLocal",
+      label: t("store.local.legendary"),
+      value: t(st?.legendary ? "store.local.found" : "store.local.missing"),
+    },
+    { kind: "sep", id: "sep2" },
+    toggle("dupes", t("set.hideEsdeDuplicates"), "pcGames.hideEsdeDuplicates"),
+    {
+      kind: "action",
+      id: "exclude",
+      label: t("set.pcExclude"),
+      value: plural("meta.games", s.pcGames.exclude.length),
+      run: () => a.editList("pcGames.exclude", t("set.pcExclude"), s.pcGames.exclude, false),
     },
   ];
 }
@@ -639,6 +709,7 @@ const BUILDERS: Partial<Record<SectionId, Builder>> = {
   quality: qualityItems,
   cheevos: cheevosItems,
   library: libraryItems,
+  stores: storesItems,
   scraper: scraperItems,
   saver: saverItems,
   theme: themeItems,
