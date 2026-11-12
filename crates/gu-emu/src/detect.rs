@@ -1,1 +1,188 @@
-//! (filled in by a later task)
+//! Where an emulator keeps its files, from its executable.
+
+use crate::known::{identify, EmulatorDef, FileDef, Marker};
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Layout {
+    Portable,
+    Installed,
+}
+
+/// The file system and known folders, behind a trait for tests.
+pub trait DirEnv {
+    fn exists(&self, p: &Path) -> bool;
+    fn is_dir(&self, p: &Path) -> bool;
+    /// `APPDATA`, `LOCALAPPDATA`, `DOCUMENTS`.
+    fn known(&self, name: &str) -> Option<PathBuf>;
+}
+
+pub struct RealDirs;
+
+impl DirEnv for RealDirs {
+    fn exists(&self, p: &Path) -> bool {
+        p.exists()
+    }
+    fn is_dir(&self, p: &Path) -> bool {
+        p.is_dir()
+    }
+    fn known(&self, name: &str) -> Option<PathBuf> {
+        match name {
+            "APPDATA" => dirs::config_dir(),
+            "LOCALAPPDATA" => dirs::cache_dir(),
+            "DOCUMENTS" => dirs::document_dir(),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Detected {
+    pub def: &'static EmulatorDef,
+    pub exe: PathBuf,
+    pub layout: Layout,
+    pub root: PathBuf,
+}
+
+fn expand(template: &str, env: &dyn DirEnv) -> Option<PathBuf> {
+    let mut s = template.to_string();
+    for name in ["APPDATA", "LOCALAPPDATA", "DOCUMENTS"] {
+        let token = format!("%{name}%");
+        if s.contains(&token) {
+            s = s.replace(&token, &env.known(name)?.to_string_lossy());
+        }
+    }
+    Some(PathBuf::from(s))
+}
+
+pub fn detect(exe: &Path, env: &dyn DirEnv) -> Option<Detected> {
+    let def = identify(exe)?;
+    let dir = exe.parent()?.to_path_buf();
+    let portable = def.portable.iter().find_map(|(m, root)| {
+        let hit = match m {
+            Marker::Always => true,
+            Marker::File(f) => env.exists(&dir.join(f)),
+            Marker::Dir(d) => env.is_dir(&dir.join(d)),
+            Marker::UnlessFile(f) => !env.exists(&dir.join(f)),
+        };
+        hit.then(|| dir.join(root))
+    });
+    let (layout, root) = match (portable, def.installed) {
+        (Some(root), _) => (Layout::Portable, root),
+        (None, Some(t)) => (Layout::Installed, expand(t, env)?),
+        (None, None) => (Layout::Portable, dir.clone()),
+    };
+    Some(Detected {
+        def,
+        exe: exe.to_path_buf(),
+        layout,
+        root,
+    })
+}
+
+impl Detected {
+    pub fn file_def(&self, role: &str) -> Option<&'static FileDef> {
+        self.def.file(role)
+    }
+
+    /// Path of a file role: the first candidate that exists, else the first.
+    pub fn file_path_in(&self, role: &str, env: &dyn DirEnv) -> Option<PathBuf> {
+        let f = self.def.file(role)?;
+        let all: Vec<PathBuf> = f.rel.iter().map(|r| self.root.join(r)).collect();
+        all.iter()
+            .find(|p| env.exists(p))
+            .cloned()
+            .or_else(|| all.first().cloned())
+    }
+
+    pub fn file_path(&self, role: &str) -> Option<PathBuf> {
+        self.file_path_in(role, &RealDirs)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::{HashMap, HashSet};
+
+    #[derive(Default)]
+    struct Fake {
+        files: HashSet<PathBuf>,
+        dirs: HashSet<PathBuf>,
+        known: HashMap<String, PathBuf>,
+    }
+
+    impl DirEnv for Fake {
+        fn exists(&self, p: &Path) -> bool {
+            self.files.contains(p) || self.dirs.contains(p)
+        }
+        fn is_dir(&self, p: &Path) -> bool {
+            self.dirs.contains(p)
+        }
+        fn known(&self, name: &str) -> Option<PathBuf> {
+            self.known.get(name).cloned()
+        }
+    }
+
+    fn fake() -> Fake {
+        let mut f = Fake::default();
+        f.known.insert("APPDATA".into(), PathBuf::from(r"C:\U\AppData\Roaming"));
+        f.known.insert("DOCUMENTS".into(), PathBuf::from(r"C:\U\Documents"));
+        f
+    }
+
+    #[test]
+    fn portable_dolphin_uses_its_user_folder() {
+        let mut f = fake();
+        f.files.insert(PathBuf::from(r"C:\Emu\Dolphin\portable.txt"));
+        let d = detect(Path::new(r"C:\Emu\Dolphin\Dolphin.exe"), &f).unwrap();
+        assert_eq!(d.layout, Layout::Portable);
+        assert_eq!(d.file_path_in("gfx", &f).unwrap(), PathBuf::from(r"C:\Emu\Dolphin\User\Config\GFX.ini"));
+    }
+
+    #[test]
+    fn installed_pcsx2_uses_documents() {
+        let f = fake();
+        let d = detect(Path::new(r"C:\Program Files\PCSX2\pcsx2-qt.exe"), &f).unwrap();
+        assert_eq!(d.layout, Layout::Installed);
+        assert_eq!(d.file_path_in("main", &f).unwrap(), PathBuf::from(r"C:\U\Documents\PCSX2\inis\PCSX2.ini"));
+    }
+
+    #[test]
+    fn ppsspp_is_portable_unless_installed_txt() {
+        let f = fake();
+        let d = detect(Path::new(r"C:\P\PPSSPPWindows64.exe"), &f).unwrap();
+        assert_eq!(d.root, PathBuf::from(r"C:\P\memstick"));
+        let mut f = fake();
+        f.files.insert(PathBuf::from(r"C:\P\installed.txt"));
+        let d = detect(Path::new(r"C:\P\PPSSPPWindows64.exe"), &f).unwrap();
+        assert_eq!(d.root, PathBuf::from(r"C:\U\Documents\PPSSPP"));
+    }
+
+    #[test]
+    fn the_first_existing_candidate_wins() {
+        let mut f = fake();
+        f.files.insert(PathBuf::from(r"C:\R\config.yml"));
+        let d = detect(Path::new(r"C:\R\rpcs3.exe"), &f).unwrap();
+        assert_eq!(d.file_path_in("main", &f).unwrap(), PathBuf::from(r"C:\R\config.yml"));
+        let f = fake();
+        let d = detect(Path::new(r"C:\R\rpcs3.exe"), &f).unwrap();
+        assert_eq!(d.file_path_in("main", &f).unwrap(), PathBuf::from(r"C:\R\config\config.yml"));
+    }
+
+    #[test]
+    fn unknown_executables_and_roles() {
+        let f = fake();
+        assert!(detect(Path::new(r"C:\x\notepad.exe"), &f).is_none());
+        let d = detect(Path::new(r"C:\R\rpcs3.exe"), &f).unwrap();
+        assert!(d.file_path_in("nope", &f).is_none());
+    }
+
+    #[test]
+    fn no_portable_marker_and_no_installed_root_means_portable() {
+        let f = fake();
+        let d = detect(Path::new(r"C:\M\melonDS.exe"), &f).unwrap();
+        assert_eq!(d.layout, Layout::Portable);
+        assert_eq!(d.root, PathBuf::from(r"C:\M"));
+    }
+}
