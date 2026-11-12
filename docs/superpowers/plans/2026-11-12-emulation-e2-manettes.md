@@ -1758,6 +1758,64 @@ git commit -m "feat(pads): RPCS3, Cemu and Ryujinx adapters; JSON arrays by inde
 
 ---
 
+### Task 10b: No quit confirmation
+
+GameUnite's exit combo (Select + Start twice) closes the emulator with `WM_CLOSE` and kills it after a delay: a "Do you really want to quit?" window would be killed open. Values verified in `ref-configs/pc/emulateurs/*.ini`.
+
+**Files:**
+- Modify: `crates/gu-pads/src/adapters/mod.rs`
+
+- [ ] **Step 1: Failing test**
+
+```rust
+    #[test]
+    fn quit_confirmations_are_turned_off() {
+        let get = |id: &str| no_quit_confirmation(id).into_iter().map(|i| (i.key.joined(), i.value.text().unwrap_or_default())).collect::<Vec<_>>();
+        assert_eq!(get("pcsx2"), vec![("UI › ConfirmShutdown".to_string(), "false".to_string())]);
+        assert_eq!(get("dolphin"), vec![("Interface › ConfirmStop".to_string(), "False".to_string())]);
+        assert_eq!(get("eden"), vec![("UI › confirmStop".to_string(), "2".to_string()), ("UI › confirmStop\default".to_string(), "false".to_string())]);
+        assert_eq!(get("azahar"), vec![("UI › confirmClose".to_string(), "false".to_string()), ("UI › confirmClose\default".to_string(), "false".to_string())]);
+        assert!(get("retroarch").is_empty(), "RetroArch handles its own exit");
+    }
+```
+
+- [ ] **Step 2: Run it to see it fail**
+
+Run: `~/.cargo/bin/cargo test -p gu-pads quit_confirmations`
+Expected: FAIL to compile.
+
+- [ ] **Step 3: Implement**
+
+```rust
+/// Settings that remove the emulator's quit confirmation (spec emulation §6.3).
+pub fn no_quit_confirmation(id: &str) -> Vec<Intent> {
+    use gu_emu::{Domain, KeyPath, Value};
+    let i = |sec: &str, k: &str, v: &str| Intent::new("main", KeyPath::new(&[sec, k]), Value::str(v), Domain::Pads, "pas de confirmation à la fermeture");
+    match id {
+        "pcsx2" => vec![i("UI", "ConfirmShutdown", "false")],
+        "duckstation" => vec![i("Main", "ConfirmPowerOff", "false")],
+        "dolphin" => vec![i("Interface", "ConfirmStop", "False")],
+        "eden" => vec![i("UI", "confirmStop", "2"), i("UI", "confirmStop\default", "false")],
+        "azahar" => vec![i("UI", "confirmClose", "false"), i("UI", "confirmClose\default", "false")],
+        _ => Vec::new(),
+    }
+}
+```
+
+Check the section of Azahar's `confirmClose` in the `qt-config.ini` fixture (`[UI]`?) and DuckStation's key name in its fixture. In `intents()`, append `no_quit_confirmation(ctx.det.def.id)` to the adapter's intents (only when players are present, like the rest).
+
+- [ ] **Step 4: Run the tests and commit**
+
+Run: `~/.cargo/bin/cargo test -p gu-pads`
+Expected: PASS.
+
+```bash
+git add crates/gu-pads
+git commit -m "feat(pads): no quit confirmation in the managed emulators"
+```
+
+---
+
 ### Task 11: `PadsSource`, settings, `--pads`
 
 **Files:**
