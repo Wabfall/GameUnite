@@ -106,7 +106,7 @@
   ui.focusFirstIfNone = () => {
     const c = engine.cur;
     if (!c || !c.isConnected || c.closest("[hidden]")) {
-      engine.cur = null;
+      engine.drop();
       engine.focusFirst();
     }
   };

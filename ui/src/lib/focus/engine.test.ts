@@ -52,6 +52,22 @@ describe("FocusEngine", () => {
     expect(focused).toEqual([tiles[0][0], tiles[0][1], tiles[1][1]]);
   });
 
+  it("right at the end of a short row does not jump to the longer row below", () => {
+    const { tiles, engine } = setup();
+    tiles[0][2].remove();
+    engine.set(tiles[0][1]);
+    engine.move("right");
+    expect(engine.cur).toBe(tiles[0][1]);
+  });
+
+  it("drop forgets the focus and its mark", () => {
+    const { tiles, engine } = setup();
+    engine.set(tiles[0][0]);
+    engine.drop();
+    engine.set(tiles[1][1]);
+    expect(document.querySelectorAll(".f")).toHaveLength(1);
+  });
+
   it("stays put at an edge", () => {
     const { tiles, engine } = setup();
     engine.set(tiles[0][0]);

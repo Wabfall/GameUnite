@@ -2,6 +2,9 @@
 
 use std::path::{Path, PathBuf};
 
+/// Environment variable: data folder used instead of the usual ones.
+pub const DATA_DIR_ENV: &str = "GAMEUNITE_DATA_DIR";
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AppPaths {
     pub config_dir: PathBuf,
@@ -13,7 +16,13 @@ pub struct AppPaths {
 impl AppPaths {
     /// Portable when `portable.txt` sits next to the executable,
     /// otherwise `%APPDATA%\GameUnite` and `%LOCALAPPDATA%\GameUnite`.
+    ///
+    /// `GAMEUNITE_DATA_DIR` puts everything in that folder instead (end-to-end tests, a second
+    /// library beside the usual one).
     pub fn detect() -> Self {
+        if let Some(dir) = std::env::var_os(DATA_DIR_ENV).filter(|d| !d.is_empty()) {
+            return Self::in_dir(Path::new(&dir));
+        }
         let exe_dir = std::env::current_exe()
             .ok()
             .and_then(|p| p.parent().map(Path::to_path_buf));
@@ -35,11 +44,15 @@ impl AppPaths {
     }
 
     pub fn portable(exe_dir: &Path) -> Self {
-        let data = exe_dir.join("data");
+        Self::in_dir(&exe_dir.join("data"))
+    }
+
+    /// Configuration, cache and logs all inside `data`.
+    pub fn in_dir(data: &Path) -> Self {
         Self {
             cache_dir: data.join("cache"),
             log_dir: data.join("logs"),
-            config_dir: data,
+            config_dir: data.to_path_buf(),
             portable: true,
         }
     }

@@ -2,9 +2,12 @@
   "name": "gameunite",
   "private": true,
   "scripts": {
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "e2e": "playwright test -c e2e/playwright.config.ts",
+    "e2e:build": "tauri build --debug --no-bundle"
   },
   "devDependencies": {
+    "@playwright/test": "^1.56.1",
     "@tauri-apps/cli": "^2.12.4"
   }
 }
