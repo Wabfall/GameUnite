@@ -94,6 +94,8 @@ impl SetupState {
         for step in Step::ALL {
             s.mark(*step, StepStatus::Done, 0);
         }
+        s.answers
+            .insert("existingInstall".into(), serde_json::json!(true));
         s
     }
 

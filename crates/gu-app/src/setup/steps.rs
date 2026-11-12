@@ -1,0 +1,389 @@
+//! What each setup step found, what it proposes, and where its result lives afterwards.
+
+use crate::setup::{SetupState, Step, StepStatus};
+use serde::Serialize;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+use ts_rs::TS;
+
+// --- Step information ---------------------------------------------------------------------
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct WelcomeInfo {
+    /// The language already chosen; `None` follows the system.
+    pub language: Option<String>,
+    /// The pad just pressed, when one answered.
+    pub pad: Option<String>,
+    pub pad_kind: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct RomsInfo {
+    pub candidates: Vec<crate::setup::probe::Candidate>,
+    /// Consoles a new collection can start with.
+    pub scratch_systems: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct StoresInfo {
+    pub steam_installed: bool,
+    pub gog_galaxy: bool,
+    pub heroic: bool,
+    pub steam_connected: bool,
+    pub steam_id: Option<String>,
+    pub steam_owned: u32,
+    /// Store key (`steam`, `epic`…) → detected on this machine.
+    #[ts(type = "Record<string, boolean>")]
+    pub detected: BTreeMap<String, bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PlayersInfo {
+    pub players: Vec<gu_pads::Player>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AccountsInfo {
+    pub scraper: Option<String>,
+    pub cheevos: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct StartupInfo {
+    pub start_with_windows: bool,
+    pub fullscreen: bool,
+}
+
+// --- Existing ES-DE install ---------------------------------------------------------------
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ExistingInfo {
+    pub found: bool,
+    pub location: Option<String>,
+    pub games: u32,
+    pub import: bool,
+    /// Keep the ES-DE gamelists in sync only when ES-DE was used in the last 30 days.
+    pub sync: bool,
+}
+
+pub fn existing_info(location: Option<&Path>, games: u32, last_used: Option<i64>, now: i64) -> ExistingInfo {
+    let recent = last_used.is_some_and(|at| now - at <= 30 * 86_400 && now - at >= -86_400);
+    ExistingInfo {
+        found: location.is_some(),
+        location: location.map(|p| p.display().to_string()),
+        games,
+        import: games > 0,
+        sync: games > 0 && recent,
+    }
+}
+
+// --- Emulators ----------------------------------------------------------------------------
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct EmulatorSystemInfo {
+    pub system: String,
+    /// An emulator is found on the machine or installed by GameUnite.
+    pub present: bool,
+    /// Missing, and installable by GameUnite from the official source.
+    pub install: bool,
+    /// Missing, and installed through the emulator's own page.
+    pub guided: bool,
+    /// Never installed by GameUnite: the user must configure an existing one.
+    pub configure_only: bool,
+    pub emulator: Option<String>,
+    pub note: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct EmulatorsInfo {
+    pub systems: Vec<EmulatorSystemInfo>,
+}
+
+/// `found`: emulator ids already present (S2 discovery or a GameUnite install).
+pub fn emulators_info(
+    systems_with_games: &[String],
+    found: &BTreeSet<String>,
+    catalog: &gu_install::Catalog,
+) -> EmulatorsInfo {
+    let systems = systems_with_games
+        .iter()
+        .map(|system| {
+            let entries: Vec<&gu_install::Entry> = catalog
+                .emulators
+                .iter()
+                .filter(|e| e.systems.iter().any(|s| s == system))
+                .collect();
+            if let Some(e) = entries.iter().find(|e| found.contains(&e.id)) {
+                return EmulatorSystemInfo {
+                    system: system.clone(),
+                    present: true,
+                    install: false,
+                    guided: false,
+                    configure_only: false,
+                    emulator: Some(e.id.clone()),
+                    note: e.name.clone(),
+                };
+            }
+            if let Some(e) = entries
+                .iter()
+                .find(|e| e.policy == gu_install::Policy::Direct)
+            {
+                return EmulatorSystemInfo {
+                    system: system.clone(),
+                    present: false,
+                    install: true,
+                    guided: false,
+                    configure_only: false,
+                    emulator: Some(e.id.clone()),
+                    note: e.name.clone(),
+                };
+            }
+            if let Some(e) = entries
+                .iter()
+                .find(|e| e.policy == gu_install::Policy::Guided)
+            {
+                return EmulatorSystemInfo {
+                    system: system.clone(),
+                    present: false,
+                    install: false,
+                    guided: true,
+                    configure_only: false,
+                    emulator: Some(e.id.clone()),
+                    note: e.policy_note.clone(),
+                };
+            }
+            let e = entries.first();
+            EmulatorSystemInfo {
+                system: system.clone(),
+                present: false,
+                install: false,
+                guided: false,
+                configure_only: true,
+                emulator: e.map(|e| e.id.clone()),
+                note: e.map(|e| e.policy_note.clone()).unwrap_or_default(),
+            }
+        })
+        .collect();
+    EmulatorsInfo { systems }
+}
+
+// --- System files (BIOS) ------------------------------------------------------------------
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct BiosSystemInfo {
+    pub system: String,
+    /// `ok`, `missing` or `notNeeded`.
+    pub state: String,
+    pub missing: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct BiosInfo {
+    pub systems: Vec<BiosSystemInfo>,
+}
+
+pub fn bios_info(
+    systems_with_games: &[String],
+    table: &gu_install::bios::BiosTable,
+    folder: &dyn Fn(&str) -> Option<PathBuf>,
+) -> BiosInfo {
+    let systems = systems_with_games
+        .iter()
+        .map(|system| {
+            let Some(def) = table.get(system) else {
+                return BiosSystemInfo {
+                    system: system.clone(),
+                    state: "notNeeded".into(),
+                    missing: Vec::new(),
+                };
+            };
+            let Some(dir) = folder(system) else {
+                return BiosSystemInfo {
+                    system: system.clone(),
+                    state: "missing".into(),
+                    missing: def.files.iter().map(|f| f.name.clone()).collect(),
+                };
+            };
+            let missing: Vec<String> = gu_install::bios::check(def, &dir)
+                .into_iter()
+                .filter(|(_, state)| *state != gu_install::bios::State::Ok)
+                .map(|(name, _)| name)
+                .collect();
+            BiosSystemInfo {
+                system: system.clone(),
+                state: if missing.is_empty() {
+                    "ok".into()
+                } else {
+                    "missing".into()
+                },
+                missing,
+            }
+        })
+        .collect();
+    BiosInfo { systems }
+}
+
+// --- Summary ------------------------------------------------------------------------------
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SummaryItem {
+    pub step: Step,
+    /// `done`, `skipped`, `failed`, `running` or `pending`.
+    pub status: String,
+    /// Settings section showing the result later (`library`, `emulators`…).
+    pub section: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SummaryInfo {
+    pub items: Vec<SummaryItem>,
+}
+
+/// Where a step's result lives in the settings afterwards.
+pub fn section_for_step(step: Step) -> Option<&'static str> {
+    match step {
+        Step::Welcome => Some("interface"),
+        Step::Existing | Step::Roms => Some("library"),
+        Step::Stores => Some("stores"),
+        Step::Emulators | Step::Bios => Some("emulators"),
+        Step::Players => Some("controls"),
+        Step::Quality => Some("quality"),
+        Step::Accounts => Some("cheevos"),
+        Step::Startup => Some("interface"),
+        Step::Summary => None,
+    }
+}
+
+pub fn summary(state: &SetupState, running: &[Step]) -> SummaryInfo {
+    let items = Step::ALL
+        .iter()
+        .map(|step| {
+            let status = match state.status(*step) {
+                Some(StepStatus::Done) => "done",
+                Some(StepStatus::Skipped) => "skipped",
+                Some(StepStatus::Failed) => "failed",
+                None if running.contains(step) => "running",
+                None => "pending",
+            };
+            SummaryItem {
+                step: *step,
+                status: status.into(),
+                section: section_for_step(*step).map(String::from),
+            }
+        })
+        .collect();
+    SummaryInfo { items }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeMap;
+    use std::path::Path;
+
+    #[test]
+    fn existing_esde_is_imported_and_synced_only_when_recent() {
+        let dir = Path::new(r"C:\ES-DE");
+        let now = 1_000_000_000;
+        let old = existing_info(Some(dir), 120, Some(now - 40 * 86_400), now);
+        assert!(old.found && old.import);
+        assert!(!old.sync, "used 40 days ago");
+
+        let recent = existing_info(Some(dir), 120, Some(now - 3 * 86_400), now);
+        assert!(recent.import && recent.sync);
+
+        let empty = existing_info(Some(dir), 0, Some(now - 3 * 86_400), now);
+        assert!(empty.found && !empty.import && !empty.sync);
+
+        let none = existing_info(None, 0, None, now);
+        assert!(!none.found && !none.import && !none.sync);
+    }
+
+    #[test]
+    fn emulators_are_present_installable_guided_or_manual() {
+        let cat = gu_install::Catalog::embedded();
+        let found = BTreeSet::from(["pcsx2".to_string()]);
+        let info = emulators_info(
+            &["ps2".to_string(), "switch".to_string()],
+            &found,
+            &cat,
+        );
+        let ps2 = info.systems.iter().find(|s| s.system == "ps2").unwrap();
+        assert!(ps2.present && !ps2.install);
+        assert_eq!(ps2.emulator.as_deref(), Some("pcsx2"));
+
+        let switch = info.systems.iter().find(|s| s.system == "switch").unwrap();
+        assert!(!switch.present && !switch.install);
+        assert!(switch.guided || switch.configure_only);
+    }
+
+    #[test]
+    fn bios_are_not_needed_missing_or_ok() {
+        let mut table = BTreeMap::new();
+        table.insert(
+            "psx".to_string(),
+            gu_install::bios::SystemBios {
+                emulator: "duckstation".into(),
+                folder: "%EMU%".into(),
+                files: vec![gu_install::bios::BiosFile {
+                    name: "scph5501.bin".into(),
+                    md5: vec!["d41d8cd98f00b204e9800998ecf8427e".into()],
+                    required: true,
+                    purpose: gu_install::bios::Purpose {
+                        fr: "BIOS".into(),
+                        en: "BIOS".into(),
+                    },
+                }],
+            },
+        );
+        let systems = vec!["psx".to_string(), "snes".to_string()];
+        let none = bios_info(&systems, &table, &|_| None);
+        assert_eq!(none.systems[0].state, "missing");
+        assert_eq!(none.systems[0].missing, vec!["scph5501.bin"]);
+        assert_eq!(none.systems[1].state, "notNeeded");
+
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::write(tmp.path().join("scph5501.bin"), b"").unwrap();
+        let dir = tmp.path().to_path_buf();
+        let ok = bios_info(&systems, &table, &|s| (s == "psx").then(|| dir.clone()));
+        assert_eq!(ok.systems[0].state, "ok");
+        assert!(ok.systems[0].missing.is_empty());
+    }
+
+    #[test]
+    fn summary_lists_done_skipped_failed_and_running_steps() {
+        let mut state = SetupState::default();
+        state.mark(Step::Welcome, StepStatus::Done, 1);
+        state.mark(Step::Existing, StepStatus::Skipped, 2);
+        state.mark(Step::Bios, StepStatus::Failed, 3);
+        let s = summary(&state, &[Step::Emulators]);
+        let get = |step: Step| s.items.iter().find(|i| i.step == step).unwrap();
+        assert_eq!(get(Step::Welcome).status, "done");
+        assert_eq!(get(Step::Existing).status, "skipped");
+        assert_eq!(get(Step::Bios).status, "failed");
+        assert_eq!(get(Step::Emulators).status, "running");
+        assert_eq!(get(Step::Roms).status, "pending");
+        assert_eq!(get(Step::Roms).section.as_deref(), Some("library"));
+    }
+}
