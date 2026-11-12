@@ -1704,6 +1704,7 @@ dependencies = [
  "gu-core",
  "gu-esde",
  "gu-events",
+ "gu-input",
  "gu-launcher",
  "gu-library",
  "gu-media",
@@ -1714,6 +1715,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "ts-rs",
+ "winreg 0.55.0",
 ]
 
 [[package]]
