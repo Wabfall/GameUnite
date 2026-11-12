@@ -219,7 +219,7 @@ git commit -m "feat(core): configuration and ROM folders per platform"
 
 Pin the action versions that the repository's Dependabot already tracks (same majors as the Windows job). `gameunite` (the Tauri app) is excluded from the Android check until A0 splits it into a library crate.
 
-- [ ] **Step 2:** Push the branch, open the PR as draft, and fix what the new jobs report (Task 1 may have missed Linux-only or Android-only errors: `gu-cheevos`' C build needs the NDK compiler, given by `CC_aarch64_linux_android`).
+- [x] **Step 2:** Push the branch, open the PR as draft, and fix what the new jobs report (Task 1 may have missed Linux-only or Android-only errors: `gu-cheevos`' C build needs the NDK compiler, given by `CC_aarch64_linux_android`).
 - [x] **Step 3: Commit**
 
 ```bash
@@ -341,7 +341,7 @@ git commit -m "build: the app builds and starts on macOS and Linux"
 
 - [ ] **Step 1:** On WKWebView (Mac), WebKitGTK (Linux, ideally a Steam Deck in Desktop Mode) and later Android WebView, check and write down: video previews (H.264 MP4 plays; HEVC, VP9 and AV1 as found in the media folders), `backdrop-filter` blur performance on Home with previews (frames per second with the browser's own tools or a simple `requestAnimationFrame` counter added behind a debug flag), fonts (the theme's web fonts load), focus outline and scrolling, keyboard and pad navigation.
 - [ ] **Step 2:** For each problem: the fix (CSS fallback, a theme option "light effects" that removes blur, a codec note for the scraper's video choice) or the milestone that will handle it. A `@supports` fallback is preferred over a platform check.
-- [ ] **Step 3: Commit and open the PR** "build: macOS, Linux and Android groundwork (P0)", with the CI results and the WebView notes.
+- [x] **Step 3: Commit and open the PR** "build: macOS, Linux and Android groundwork (P0)", with the CI results and the WebView notes.
 
 ```bash
 git add docs/platforms ui themes
