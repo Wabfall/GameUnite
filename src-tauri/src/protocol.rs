@@ -40,9 +40,15 @@ pub fn parse_media_path(path: &str, query: Option<&str>) -> Option<MediaRequest>
     Some(MediaRequest { id, want, size })
 }
 
+/// The interface (`http://tauri.localhost`) reads manuals with `fetch` (pdf.js): a request
+/// from another origin, refused by WebView2 without this header. Images and videos load
+/// without it.
+const CORS: (header::HeaderName, &str) = (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*");
+
 fn status(code: StatusCode) -> Response<Vec<u8>> {
     Response::builder()
         .status(code)
+        .header(CORS.0, CORS.1)
         .body(Vec::new())
         .expect("valid response")
 }
@@ -54,6 +60,7 @@ pub fn serve_file(path: &Path, range: Option<&str>) -> Response<Vec<u8>> {
     };
     let len = file.metadata().map(|m| m.len()).unwrap_or(0);
     let builder = Response::builder()
+        .header(CORS.0, CORS.1)
         .header(header::CONTENT_TYPE, mime_for(path))
         .header(header::ACCEPT_RANGES, "bytes")
         .header(header::CACHE_CONTROL, "max-age=3600");
@@ -81,6 +88,7 @@ pub fn serve_file(path: &Path, range: Option<&str>) -> Response<Vec<u8>> {
         }
         ByteRange::Unsatisfiable => Response::builder()
             .status(StatusCode::RANGE_NOT_SATISFIABLE)
+            .header(CORS.0, CORS.1)
             .header(header::CONTENT_RANGE, format!("bytes */{len}"))
             .body(Vec::new())
             .expect("valid response"),
@@ -182,6 +190,11 @@ mod tests {
         assert_eq!(full.body().len(), 10);
         assert_eq!(full.headers()[header::CONTENT_TYPE], "video/mp4");
         assert_eq!(full.headers()[header::ACCEPT_RANGES], "bytes");
+        assert_eq!(
+            full.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN],
+            "*",
+            "pdf.js fetches manuals from the interface's origin"
+        );
         let part = serve_file(&p, Some("bytes=2-5"));
         assert_eq!(part.status(), StatusCode::PARTIAL_CONTENT);
         assert_eq!(part.body().as_slice(), b"2345");

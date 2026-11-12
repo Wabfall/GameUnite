@@ -252,12 +252,15 @@ ${s.commands.map(([l, c]) => `    <command label="${esc(l)}">${esc(c)}</command>
     const gl = join(esdeData, "gamelists", s.id);
     const covers = join(esdeData, "downloaded_media", s.id, "covers");
     const manuals = join(esdeData, "downloaded_media", s.id, "manuals");
-    for (const d of [dir, gl, covers, manuals]) mkdirSync(d, { recursive: true });
+    const shots = join(esdeData, "downloaded_media", s.id, "screenshots");
+    for (const d of [dir, gl, covers, manuals, shots]) mkdirSync(d, { recursive: true });
     const entries = s.games.map((g, gi) => {
       writeFileSync(join(dir, g.file), `test rom ${g.name}`);
       const stem = g.file.replace(/\.[^.]+$/, "");
       const c = COLORS[(si + gi) % COLORS.length];
       writeFileSync(join(covers, `${stem}.png`), png(30, 40, c));
+      // A screenshot for one game in three: illustrations of the home and the screensaver.
+      if (gi % 3 === 0) writeFileSync(join(shots, `${stem}.png`), png(64, 36, COLORS[(si + gi + 2) % COLORS.length]));
       if (g.manual) writeFileSync(join(manuals, `${stem}.pdf`), pdf(`Manuel ${g.name}`));
       const f = (tag: string, v: unknown) => (v === undefined || v === false ? "" : `\t\t<${tag}>${esc(String(v))}</${tag}>\n`);
       return (

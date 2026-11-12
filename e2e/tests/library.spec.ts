@@ -183,7 +183,6 @@ test.describe("collections", () => {
     await tile.hover();
     await gu.nav("menu");
     await gu.pick("Renommer…");
-    await gu.page.locator(".text-modal .key[data-key='clear']").click();
     await gu.typeText("Salon");
     await expect(gu.toast).toContainText("Collection renommée : Salon");
     await expect(gu.view.locator(".fx[data-col]", { hasText: "Salon" })).toBeVisible();

@@ -141,6 +141,8 @@ export class Gu {
   /** Types in the open text dialog (physical keyboard), then OK. */
   async typeText(text: string): Promise<void> {
     await expect(this.page.locator(".text-modal")).toBeVisible();
+    // Exactly this text: what the dialog proposed goes first.
+    await this.page.locator(".text-modal .key[data-key='clear']").click();
     // One key event per character, as a physical keyboard sends them (é included).
     for (const ch of text) await this.char(ch);
     await expect(this.page.locator(".text-modal .query")).toContainText(text);
