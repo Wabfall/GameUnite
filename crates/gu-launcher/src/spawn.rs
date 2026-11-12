@@ -34,9 +34,12 @@ fn command(r: &Resolved) -> io::Result<Command> {
     let mut cmd = Command::new(&r.program);
     #[cfg(not(windows))]
     let mut cmd = {
+        use std::os::unix::process::CommandExt;
         let program = bundle_executable(&r.program).unwrap_or_else(|| r.program.clone());
         let mut c = Command::new(program);
         c.args(argv_of(&r.args)?);
+        // Its own process group: the game and its helpers can be followed and ended together.
+        c.process_group(0);
         c
     };
     #[cfg(windows)]

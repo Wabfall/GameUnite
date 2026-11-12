@@ -103,8 +103,11 @@ pub fn find_core(
     let mut tried = Vec::new();
     for rule in list.iter().filter(|r| r.kind == RuleKind::CorePath) {
         for entry in &rule.entries {
-            let Some(dir) = expand(&entry.replace("%EMUPATH%", &emudir), espath, env.home().as_deref())
-            else {
+            let Some(dir) = expand(
+                &entry.replace("%EMUPATH%", &emudir),
+                espath,
+                env.home().as_deref(),
+            ) else {
                 continue;
             };
             let candidate = Path::new(&dir).join(file);
@@ -281,9 +284,8 @@ pub(crate) mod tests {
             find_emulator(&rules, "RETROARCH", None, &env).unwrap().path,
             Path::new("/Users/u/Applications/Other")
         );
-        env.files.insert(home.join(
-            "Applications/RetroArch.app/Contents/MacOS/RetroArch",
-        ));
+        env.files
+            .insert(home.join("Applications/RetroArch.app/Contents/MacOS/RetroArch"));
         assert_eq!(
             find_emulator(&rules, "RETROARCH", None, &env).unwrap().path,
             home.join("Applications/RetroArch.app/Contents/MacOS/RetroArch")

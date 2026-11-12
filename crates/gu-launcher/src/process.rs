@@ -54,6 +54,17 @@ impl Tracked {
                 job: Some(job),
             });
         }
+        #[cfg(unix)]
+        if let Ok(job) = platform::Job::new() {
+            let child = crate::spawn::spawn(r)?;
+            return Ok(match job.assign(&child) {
+                Ok(()) => Self {
+                    child,
+                    job: Some(job),
+                },
+                Err(_) => Self { child, job: None },
+            });
+        }
         let child = crate::spawn::spawn(r)?;
         Ok(Self { child, job: None })
     }
@@ -172,5 +183,61 @@ mod tests {
         terminate(&[child.id()]);
         let _ = child.wait();
         assert!(pids_under(tmp.path()).is_empty());
+    }
+}
+
+#[cfg(all(test, unix))]
+mod unix_tests {
+    use super::*;
+    use crate::command::Resolved;
+    use std::path::PathBuf;
+    use std::time::{Duration, Instant};
+
+    fn sh(args: &str) -> Resolved {
+        Resolved {
+            label: None,
+            program: PathBuf::from("/bin/sh"),
+            args: args.into(),
+            start_dir: None,
+            hide_window: true,
+            run_in_background: false,
+            emulator: None,
+            core: None,
+            command_line: String::new(),
+        }
+    }
+
+    fn until(mut f: impl FnMut() -> bool, max: Duration) -> bool {
+        let t = Instant::now();
+        while t.elapsed() < max {
+            if f() {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        false
+    }
+
+    #[test]
+    fn follows_and_kills_a_process_group() {
+        let mut t = Tracked::spawn(&sh(r#"-c "sleep 30""#)).unwrap();
+        let pid = t.pid();
+        assert!(until(|| t.pids().contains(&pid), Duration::from_secs(2)));
+        t.kill();
+        assert!(until(|| !t.running(), Duration::from_secs(2)));
+    }
+
+    #[test]
+    fn children_of_the_shell_are_followed_and_killed() {
+        let mut t = Tracked::spawn(&sh(r#"-c "sleep 30 & sleep 30""#)).unwrap();
+        assert!(until(|| t.pids().len() >= 3, Duration::from_secs(2)));
+        t.kill();
+        assert!(until(|| !t.running(), Duration::from_secs(2)));
+    }
+
+    #[test]
+    fn processes_include_this_test() {
+        let pid = std::process::id();
+        assert!(processes().iter().any(|(p, _)| *p == pid));
     }
 }
