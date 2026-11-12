@@ -6,9 +6,9 @@
 
 **A couch-friendly game launcher for emulators and PC games, built for a controller.**
 
-GameUnite is a "10-foot" interface in the spirit of the Apple TV home screen: a full-screen backdrop of whatever has the focus, video previews, horizontal rows and rich game pages. It launches emulated games and PC games (Steam, Epic, Ubisoft Connect) and works on a TV, a desktop monitor or over game streaming (Moonlight with Sunshine or Apollo).
+GameUnite is a standalone launcher designed to be used from the couch: a full-screen backdrop of whatever has the focus, video previews, horizontal rows and rich game pages. It launches emulated games and PC games (Steam, Epic, Ubisoft Connect) and works on a TV, a desktop monitor or over game streaming (Moonlight with Sunshine or Apollo).
 
-It reads an existing [ES-DE](https://es-de.org/) setup natively (gamelists, media, collections, systems and emulator rules) and can write changes back to it, so you can try GameUnite and go back to ES-DE at any time. ES-DE is not required.
+It has its own library database, scraper, collections, themes and launcher. Already using [ES-DE](https://es-de.org/)? GameUnite can import your library (metadata, media, collections, play statistics) and keep it in sync if you want.
 
 > **Status:** v1 is feature-complete (five milestones). Windows 10/11 x64 only for now; macOS, Linux/Steam Deck and Android are planned, and the code is kept portable.
 
@@ -16,13 +16,16 @@ It reads an existing [ES-DE](https://es-de.org/) setup natively (gamelists, medi
 
 - **Controller first**: Xbox, PlayStation and Switch Pro controllers, read in the Rust core (also in the background), with matching button glyphs. Keyboard and mouse work too.
 - **Fast**: 3,000 games at 60 fps, start-up under 2 s with a warm cache.
-- **ES-DE compatible**: same emulator resolution rules and variables, alternative emulators, multi-disc `.m3u`, folder games, collections and play statistics.
 - **PC games**: Steam, Epic Games Store and Ubisoft Connect libraries are detected automatically.
+- **Emulation**: per-system and per-game emulator choice, multi-disc `.m3u`, folder games (PS3, Wii U…), play time tracking, a controller combo to quit any emulator.
 - **Library tools**: favorites, quick filters and sorts, saved filters, jump to letter, "Surprise me", automatic and custom collections, a metadata editor with field locks, hidden games, PDF manuals.
 - **Scraper**: ScreenScraper, LaunchBox and libretro thumbnails, with quota handling and resume.
-- **Customisable**: a composable home screen (`home.json`), themes, display density and overscan, remappable controls, kiosk and kid modes, a screensaver.
+- **Customizable**: a composable home screen (`home.json`), themes, display density and overscan, remappable controls, kiosk and kid modes, a screensaver.
 - **Scriptable**: event scripts (`game-start`, `game-end`…) and a command line for external tools.
+- **ES-DE import (optional)**: gamelists, media, collections and play statistics, with optional write-back so both frontends stay in sync.
 - **Bilingual UI**: English and French.
+
+> **Emulated systems:** for now, the list of systems and the emulator rules use the ES-DE file format (`es_systems.xml`, `es_find_rules.xml`), read from an ES-DE install or from your own `custom_systems` folder. PC games need nothing else.
 
 ## Getting started
 
@@ -58,15 +61,15 @@ cargo run -p gu-app --bin gameunite-cli -- import | stats | check-systems | reso
 │        │ (request → response)        ▼ (core → UI)            │
 │  Rust core (src-tauri)                                        │
 │   app ─┬─ library (SQLite)        ┌─ input (gilrs, combos)    │
-│        ├─ esde (read / write)     ├─ media (cache, protocol)  │
-│        ├─ pcgames (Steam, Epic,   ├─ scraper                  │
-│        │   Ubisoft)               ├─ events (scripts)         │
-│        └─ launcher (commands,     └─ settings, i18n, logs     │
-│            processes, play time)                              │
+│        ├─ pcgames (Steam, Epic,   ├─ media (cache, protocol)  │
+│        │   Ubisoft)               ├─ scraper                  │
+│        ├─ launcher (commands,     ├─ events (scripts)         │
+│        │   processes, play time)  └─ settings, i18n, logs     │
+│        └─ esde (optional import / sync)                       │
 └───────────────────────────────────────────────────────────────┘
-        │ reads / writes                      │ launches
-   ES-DE (gamelists, media,             emulators, Steam,
-   es_systems, es_find_rules)           Epic, Ubisoft
+        │ launches                            │ imports (optional)
+   emulators, Steam,                    an ES-DE library
+   Epic, Ubisoft
 ```
 
 Stack: Tauri 2 (Rust core, WebView2), Svelte 5 + TypeScript (Vite), SQLite.
@@ -75,7 +78,7 @@ Stack: Tauri 2 (Rust core, WebView2), Svelte 5 + TypeScript (Vite), SQLite.
 |---|---|
 | `gu-core` | Shared types (`GameId`, `System`, `Game`, `MediaKind`…), errors, configuration paths |
 | `gu-library` | SQLite database: schema, migrations, queries (lists, filters, full-text search, home rows) |
-| `gu-esde` | Reading and writing ES-DE formats |
+| `gu-esde` | Optional ES-DE import and sync (gamelists, media, collections, system and emulator rules) |
 | `gu-pcgames` | Steam, Epic and Ubisoft game detection |
 | `gu-launcher` | Command resolution, launching, process monitoring, forced quit |
 | `gu-media` | Thumbnails, disk cache, image and video path resolution |
@@ -95,7 +98,7 @@ The domain crates do not depend on Tauri, so they can be tested and reused on th
 - `gameunite --continue`: relaunches the last game played; the UI shows up when it ends.
 - `gameunite --launch <system>/<file>` or `--launch steam:<appid>` (`epic:…`, `ubisoft:…`).
 - `gameunite --resolve <game>`: prints the command, emulator and rule without launching.
-- `gameunite --import`: imports ES-DE and PC games without the UI.
+- `gameunite --import`: refreshes the library (PC games, ROM folders, and ES-DE if you use it) without the UI.
 - `gameunite --scrape all|system:<id>|<system>/<file> [--overwrite]`: runs the scraper without the UI.
 - `gameunite --scraper-login [--dev]`: stores a ScreenScraper account (user name, then password, on two lines); `--dev` for developer credentials.
 - `gameunite --list recent|favorites|collection:<name>|search:<text> [--limit N] --json`: for external tools (`launch` is the argument for `--launch`, `cover` the box art).
@@ -114,7 +117,7 @@ Scripts live in `%APPDATA%\GameUnite\scripts\<event>\*.bat|.cmd|.ps1|.py|.exe`. 
 
 - Automatic collections: All games, Favorites, Recently played (50) and Multiplayer (3+ players). They can be hidden and always come first.
 - Custom collections and filters: the quick menu (Menu button) adds a game to a collection and creates, renames, moves, groups, hides or deletes collections; "Save as a custom filter…" is in the filter panel. A home row is added with `{"type":"collection","collection":"<name>"}` in `home.json`.
-- When ES-DE is closed, GameUnite rewrites `collections/custom-<name>.cfg` and `CollectionSystemsCustom` in `settings/es_settings.xml` (backups as `.bak-gameunite`). Nothing is written while ES-DE is running.
+- With ES-DE sync on, and only while ES-DE is closed, GameUnite rewrites `collections/custom-<name>.cfg` and `CollectionSystemsCustom` in `settings/es_settings.xml` (backups as `.bak-gameunite`). Nothing is written while ES-DE is running.
 - Modes in `settings.json`: `interface.mode` (`full`, `kiosk`, `kid`) and `interface.code` (4 buttons). `kid.maxAge` and `kid.collections` restrict Kid mode. Edits are refused in Kiosk and Kid modes, and leaving them asks for the code (3 wrong attempts lock input for 30 s).
 - Screensaver: `screensaver.delayMin` (10; 0 = never), `kind` (`video` or `slideshow`) and `source` (`all`, `favorites`, `collection:<name>`).
 - Controls: Menu (options), Select (Surprise me), LT / RT (jump by letter). Keyboard: F10, R, Page Up / Page Down.
@@ -126,7 +129,7 @@ Scripts live in `%APPDATA%\GameUnite\scripts\<event>\*.bat|.cmd|.ps1|.py|.exe`. 
 - **Box art**: "Change the cover…" copies a screenshot, title screen, artwork… or "Fetch from the scraper" (box art only, overwriting). The previous image is kept as `.bak-gameunite`.
 - **Scraper**: Menu → "Scraper…" or "Fetch info (scraper)" on a game, "Fetch info: <system>" on a system. Sources `scraper.sources` (default `screenscraper`, `launchbox`, `libretro`), regions `scraper.regions` (`fr`, `eu`, `us`, `wor`, `jp`), languages `scraper.languages` (`fr`, `en`), fields and media `scraper.fields` / `scraper.media`, `scraper.overwrite`, `scraper.duringGame`, `scraper.retryDays` (30). The ScreenScraper quota is respected (it stops 15 requests before the limit) and scraping resumes the next day; the queue also resumes after a game.
 - **ScreenScraper account**: Scraper screen or `gameunite --scraper-login` (user), `--scraper-login --dev` (developer credentials). Stored in the Windows Credential Manager, never in `settings.json` or the log.
-- **Media**: written to ES-DE's `downloaded_media` when compatibility is on, otherwise to `%APPDATA%\GameUnite\media\` (always for store games).
+- **Media**: written to `%APPDATA%\GameUnite\media\`, or to ES-DE's `downloaded_media` when ES-DE sync is on (store games always stay in GameUnite's folder).
 - **Manuals**: a "Manual" button appears when the game has a PDF. LB / RB and ← → turn pages, LT / RT zoom (1 to 3), A toggles full page / full width, the directions scroll and B closes. Keyboard: arrows, Page Up / Page Down, `+` / `-`, Enter, Esc.
 
 ### Settings, themes and installation
