@@ -166,6 +166,7 @@ export const events = {
   libraryChanged: on<LibraryChanged>("library_changed"),
   gameStarted: on<Started>("game_started"),
   gameEnded: on<Ended>("game_ended"),
+  gameAbandoned: on<string>("game_abandoned"),
   launchFailed: on<LaunchFailure>("launch_failed"),
   toast: on<string>("toast"),
   padButton: on<PadButton>("pad_button"),

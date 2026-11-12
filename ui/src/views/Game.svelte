@@ -181,9 +181,11 @@
                 <svg viewBox="0 0 16 16"><path d={PLAY} /></svg>{t("game.play")}
               </button>
             {/if}
-            <button class="fx btn" class:lovd={fav} data-act="fav" tabindex="-1" onclick={() => ui.toggleFavorite(g.id, g.name)}>
-              <svg viewBox="0 0 24 24"><path d={HEART} /></svg><span>{t(fav ? "game.favorite.on" : "game.favorite.add")}</span>
-            </button>
+            {#if ui.mode === "full"}
+              <button class="fx btn" class:lovd={fav} data-act="fav" tabindex="-1" onclick={() => ui.toggleFavorite(g.id, g.name)}>
+                <svg viewBox="0 0 24 24"><path d={HEART} /></svg><span>{t(fav ? "game.favorite.on" : "game.favorite.add")}</span>
+              </button>
+            {/if}
             {#if has(g, "manual")}
               <button class="fx btn" data-act="manual" tabindex="-1" onclick={() => ui.open({ kind: "manual", id: g.id })}>
                 {t("game.manual")}

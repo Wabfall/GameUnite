@@ -80,6 +80,8 @@ impl InstallProgress {
 struct Active {
     name: String,
     stop: Arc<AtomicBool>,
+    session: i64,
+    count_playtime: bool,
 }
 
 /// A blocking client is built on its own thread: reqwest refuses to start one inside the
@@ -407,6 +409,7 @@ impl AppState {
     }
 
     pub fn toggle_favorite(&self, id: GameId) -> anyhow::Result<bool> {
+        self.require_full()?;
         let on = locked(&self.lib).toggle_favorite(id)?;
         self.wake_esde_writer();
         Ok(on)
@@ -464,6 +467,17 @@ impl AppState {
             .flatten()
             .map(|d| d.summary.name)
             .unwrap_or_default();
+        {
+            let lib = locked(&self.lib);
+            if lib.restriction().kid_only && !lib.is_visible(id).unwrap_or(false) {
+                return Err(LaunchFailure::new(
+                    id,
+                    &name,
+                    FailureKind::Failed,
+                    "game_not_allowed",
+                ));
+            }
+        }
         // Held while the game-start scripts run: a second launch waits for the slot.
         let mut active = locked(&self.active);
         if let Some(a) = active.as_ref() {
@@ -489,6 +503,8 @@ impl AppState {
         *active = Some(Active {
             name: started.name.clone(),
             stop: running.stop_flag(),
+            session: running.session(),
+            count_playtime: cfg.track_playtime,
         });
         Ok((running, started))
     }
@@ -506,6 +522,33 @@ impl AppState {
         *locked(&self.active) = None;
         self.wake_esde_writer();
         ended
+    }
+
+    /// Quitting GameUnite during a game: close its session now, or its play time is lost.
+    pub fn end_active_on_exit(&self) {
+        self.close_active(None);
+    }
+
+    /// A panic in the game thread: free the slot and close the session.
+    pub fn abandon_active(&self) {
+        self.close_active(None);
+    }
+
+    fn close_active(&self, exit_code: Option<i32>) -> bool {
+        let Some(active) = locked(&self.active).take() else {
+            return false;
+        };
+        match locked(&self.lib).session_end(
+            active.session,
+            chrono::Utc::now().timestamp(),
+            exit_code,
+            active.count_playtime,
+        ) {
+            Ok(t) => tracing::info!("session of {} closed: {} s", active.name, t.duration_s),
+            Err(e) => tracing::warn!("closing the session of {}: {e}", active.name),
+        }
+        self.wake_esde_writer();
+        true
     }
 
     /// Exit combo: asks the running game to close. False when no game runs
@@ -1470,7 +1513,13 @@ impl AppState {
 
     /// The game of `--launch` / `--continue`.
     pub fn launch_id_for(&self, cmd: &CliCommand) -> anyhow::Result<GameId> {
-        launch_target(&locked(&self.lib), cmd)
+        let lib = locked(&self.lib);
+        let id = launch_target(&lib, cmd)?;
+        // `--launch` and a second instance may name a game the Kid mode hides.
+        if lib.restriction().kid_only && !lib.is_visible(id)? {
+            anyhow::bail!("game_not_allowed");
+        }
+        Ok(id)
     }
 
     /// `--launch` / `--continue` given at startup: the window stays hidden until the game ends.
@@ -1565,6 +1614,10 @@ mod tests {
             "ActRaiser is not marked for kids"
         );
         assert!(s.search("actraiser", 0, 5).unwrap().is_empty());
+        let e = s
+            .launch_id_for(&CliCommand::Launch("snes/ActRaiser (France).zip".into()))
+            .unwrap_err();
+        assert_eq!(format!("{e:#}"), "game_not_allowed");
         let e = s.set_in_collection(col, id, true).unwrap_err();
         assert_eq!(format!("{e:#}"), "mode_locked");
         assert_eq!(
@@ -1589,6 +1642,8 @@ mod tests {
             ModeChange::Ok,
             "a code exists: none is asked to leave Full mode"
         );
+        let e = s.toggle_favorite(id).unwrap_err();
+        assert_eq!(format!("{e:#}"), "mode_locked", "Kiosk refuses a favourite");
     }
 
     #[test]

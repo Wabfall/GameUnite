@@ -188,6 +188,7 @@
   }
 
   function favKey() {
+    if (ui.mode !== "full") return;
     const el = engine.cur?.dataset.g ? engine.cur : activeView()?.querySelector<HTMLElement>("[data-gpage]");
     if (!el?.dataset.g) return;
     sfx.play("toggle");
@@ -470,6 +471,12 @@
           ui.ended = e;
           ui.focusGame(e.id);
         }
+      }),
+      events.gameAbandoned((name) => {
+        ui.session = null;
+        ui.inGame = false;
+        ui.libraryVersion++;
+        ui.notify(t("toast.game_abandoned", { name }));
       }),
       events.launchFailed((f) => void ui.openModal({ kind: "launch_error", view: failureView(f) })),
       events.toast((m) => ui.notify(m)),

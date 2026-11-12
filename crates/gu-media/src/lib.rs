@@ -45,6 +45,16 @@ pub enum MediaError {
         #[source]
         source: image::ImageError,
     },
+    #[error("image {path} is known unreadable (cached)")]
+    KnownBad { path: PathBuf },
+}
+
+/// Notes a permanent decode failure next to the thumbnails of this source version.
+fn mark_bad(marker: &Path) {
+    if let Some(parent) = marker.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let _ = std::fs::write(marker, b"");
 }
 
 fn io(path: &Path) -> impl FnOnce(std::io::Error) -> MediaError + '_ {
@@ -90,15 +100,30 @@ impl ThumbCache {
                 return Ok(cached);
             }
         }
+        // A file that could not be decoded is not decoded again for every display.
+        let bad = stem.with_extension("bad");
+        if bad.is_file() {
+            return Err(MediaError::KnownBad {
+                path: src.to_path_buf(),
+            });
+        }
         // By content, not by extension: Steam and scrapers save PNG files as `.jpg`.
-        let img = image::ImageReader::open(src)
+        let decoded = image::ImageReader::open(src)
             .and_then(|r| r.with_guessed_format())
             .map_err(image::ImageError::IoError)
-            .and_then(|r| r.decode())
-            .map_err(|source| MediaError::Image {
-                path: src.to_path_buf(),
-                source,
-            })?;
+            .and_then(|r| r.decode());
+        let img = match decoded {
+            Ok(img) => img,
+            Err(source) => {
+                if !matches!(source, image::ImageError::IoError(_)) {
+                    mark_bad(&bad);
+                }
+                return Err(MediaError::Image {
+                    path: src.to_path_buf(),
+                    source,
+                });
+            }
+        };
         let w = size.width();
         let img = if img.width() > w {
             img.resize(w, u32::MAX, FilterType::Triangle)
@@ -212,9 +237,22 @@ mod tests {
             cache.thumbnail(&bad, ThumbSize::Poster),
             Err(MediaError::Image { .. })
         ));
+        assert!(
+            matches!(
+                cache.thumbnail(&bad, ThumbSize::Poster),
+                Err(MediaError::KnownBad { .. })
+            ),
+            "a failed image is not decoded again"
+        );
         assert!(matches!(
             cache.thumbnail(&tmp.path().join("none.png"), ThumbSize::Poster),
             Err(MediaError::Io { .. })
+        ));
+        // The source changed: it is tried again.
+        std::fs::write(&bad, b"a different not-an-image, longer").unwrap();
+        assert!(matches!(
+            cache.thumbnail(&bad, ThumbSize::Poster),
+            Err(MediaError::Image { .. })
         ));
     }
 

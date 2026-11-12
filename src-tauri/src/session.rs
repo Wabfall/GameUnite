@@ -33,17 +33,13 @@ pub fn launch(
     }
     let handle = app.clone();
     let name = started.name.clone();
+    let thread_name = name.clone();
     std::thread::Builder::new()
         .name("game".into())
         .spawn(move || {
             let state = handle.state::<AppState>();
-            let ended = state.finish(running);
-            tracing::info!(
-                "game ended: {} after {} s, exit code {:?}",
-                ended.name,
-                ended.duration_s,
-                ended.exit_code
-            );
+            let ended =
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| state.finish(running)));
             // Awake before the window shows and before the interface hears of the end.
             crate::sleep::leave(&handle);
             if state.settings().launch.return_to_front {
@@ -51,7 +47,23 @@ pub fn launch(
             } else if let Some(w) = handle.get_webview_window("main") {
                 let _ = w.show();
             }
-            let _ = handle.emit("game_ended", &ended);
+            match ended {
+                Ok(ended) => {
+                    tracing::info!(
+                        "game ended: {} after {} s, exit code {:?}",
+                        ended.name,
+                        ended.duration_s,
+                        ended.exit_code
+                    );
+                    let _ = handle.emit("game_ended", &ended);
+                }
+                Err(_) => {
+                    // A panic must not leave the game slot occupied until a restart.
+                    state.abandon_active();
+                    tracing::error!("the game thread panicked: {}", thread_name);
+                    let _ = handle.emit("game_abandoned", thread_name);
+                }
+            }
             state.wake_scraper();
         })
         .map_err(|e| LaunchFailure::new(id, &name, FailureKind::Failed, e.to_string()))?;

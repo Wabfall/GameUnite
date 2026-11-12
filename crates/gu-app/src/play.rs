@@ -361,6 +361,11 @@ impl Running {
         self.target.id
     }
 
+    /// Database session opened by this launch (closed by `wait`).
+    pub fn session(&self) -> i64 {
+        self.session
+    }
+
     /// Set it (exit combo) to close the game: its windows first, then its processes.
     pub fn stop_flag(&self) -> Arc<AtomicBool> {
         self.stop.clone()

@@ -236,6 +236,7 @@ fn main() {
             sleep::on_focus(handle, focused);
         } else if let tauri::RunEvent::Exit = event {
             let state = handle.state::<AppState>();
+            state.end_active_on_exit();
             state.run_event(Event::Quit);
             if let Err(e) = state.flush_esde() {
                 tracing::warn!("ES-DE write at exit: {e:#}");

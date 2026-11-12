@@ -34,14 +34,28 @@ pub struct Tracked {
 }
 
 impl Tracked {
-    /// Starts the command, then puts it in a new job. Without a job (assignment refused),
-    /// only the started process is followed.
+    /// Starts the command in a new job, suspended until the job holds it: a child created in
+    /// the first millisecond cannot escape. Without a job (creation refused), only the started
+    /// process is followed.
     pub fn spawn(r: &Resolved) -> std::io::Result<Self> {
+        #[cfg(windows)]
+        if let Ok(job) = platform::Job::new() {
+            let mut child = crate::spawn::spawn_suspended(r)?;
+            if job.assign(&child).is_err() {
+                let _ = platform::resume(child.id());
+                return Ok(Self { child, job: None });
+            }
+            if let Err(e) = platform::resume(child.id()) {
+                let _ = child.kill();
+                return Err(e);
+            }
+            return Ok(Self {
+                child,
+                job: Some(job),
+            });
+        }
         let child = crate::spawn::spawn(r)?;
-        let job = platform::Job::new()
-            .ok()
-            .filter(|j| j.assign(&child).is_ok());
-        Ok(Self { child, job })
+        Ok(Self { child, job: None })
     }
 
     pub fn pid(&self) -> u32 {

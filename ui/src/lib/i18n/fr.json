@@ -88,6 +88,7 @@
   "toast.sound.off": "Son des aperçus coupé",
   "toast.launching": "Lancement de {name}",
   "toast.launch_failed": "Impossible de lancer {name} : {error}",
+  "toast.game_abandoned": "Le jeu {name} s'est arr�t� de fa�on inattendue",
   "import.running": "Lecture de la bibliothèque…",
   "import.done": "Bibliothèque à jour : {added} ajoutés, {removed} retirés",
   "import.failed": "Import impossible : {error}",
