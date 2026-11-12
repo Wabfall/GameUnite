@@ -498,6 +498,7 @@ mod tests {
         lib.set_restriction(crate::Restriction {
             kid_only: true,
             max_age: None,
+            show_hidden_games: false,
         });
         let rows = lib
             .home_rows(

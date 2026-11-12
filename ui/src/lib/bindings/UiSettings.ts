@@ -16,4 +16,8 @@ mode: string,
 /**
  * Minutes before the screensaver; 0: never.
  */
-screensaverDelayMin: number, };
+screensaverDelayMin: number, 
+/**
+ * Hidden games come back in lists, greyed (Full mode only).
+ */
+showHiddenGames: boolean, };

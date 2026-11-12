@@ -444,3 +444,18 @@ GameUnite/
 - Écran de veille : `screensaver.delayMin` (10 ; 0 = jamais), `kind` (`video` ou `slideshow`) et `source` (`all`, `favorites`, `collection:<nom>`) dans `settings.json` jusqu'à l'écran Réglages du jalon 5. Démarre après le délai sans action, jamais pendant une partie ni fenêtre cachée ; vidéos sans son ou diaporama, A lance le jeu affiché, tout autre bouton revient ; scripts `screensaver-start` / `screensaver-end` sans attente.
 - Écran Collections : groupes dans l'ordre de leur première collection, collections automatiques en tête du groupe par défaut, collections masquées en grisé quand « Afficher les collections masquées » est actif.
 - Pendant l'exécution : le plan a été suivi ; les tests du jalon 1b qui supposaient une seule collection ont été adaptés aux collections automatiques.
+
+## 21. Décisions prises pendant le jalon 4
+
+- Éditeur : nom, description, genre, joueurs, note (demi-étoiles), date (`JJ MM AAAA` ou année seule, rangée `AAAA-MM-JJ`), développeur, éditeur, adapté aux enfants, masqué. Un champ modifié est verrouillé par colonne (`game_locks`) ; la valeur d'avant la première modification est gardée (`game_locks.original`) et « Rétablir » (X) la remet. Enregistrement immédiat, B ferme.
+- Réécriture ES-DE : file `esde_dirty` par élément (`meta:<élément>`), pour l'éditeur comme pour le scraper ; la classification d'âge n'est jamais écrite (ES-DE ne l'a pas).
+- Jeux masqués : `library.showHiddenGames` (menu rapide en attendant les Réglages du jalon 5), mode Complet seulement ; grisés dans les listes, « Masqué » sur la fiche.
+- Jaquette : copie d'une autre image du jeu ou travail de scraper forcé (jaquette seule, en écrasant) ; anciennes images du même jeu et du même type gardées en `.bak-gameunite`.
+- Médias : `downloaded_media` d'ES-DE si la compatibilité est active et ES-DE trouvé, sinon `<configuration>\media\` (toujours pour les jeux des boutiques) ; à l'import, les médias de GameUnite passent d'abord.
+- Scraper : crate `gu-scraper` sans écriture (trait `Http`, `FakeHttp` pour les tests) ; sources dans l'ordre de `scraper.sources`, chacune interrogée seulement pour ce qui manque encore ; ScreenScraper par sommes (64 Mio au plus, fichier intérieur d'un zip à un fichier), LaunchBox par index SQLite local de `Metadata.zip` (Files.xml, Mame.xml, noms alternatifs ; descriptions anglaises, genres traduits), libretro par nom exact puis titre et région.
+- Identifiants internes lus : disque GameCube/Wii, code NDS, série PS2 (ISO) ; titres par GameTDB et la base de PCSX2. PS1, Switch, 3DS et CHD : reportés.
+- Identifiants ScreenScraper : développeur à la compilation (`GU_SS_DEVID`, `GU_SS_DEVPASSWORD`) ou dans le gestionnaire d'identifiants (`GameUnite` / `screenscraper-dev`) ; utilisateur dans `GameUnite` / `screenscraper`. Sans identifiants de développeur, la source est ignorée. Aucune URL de ScreenScraper n'est journalisée.
+- Quota : arrêt à 15 requêtes du maximum ou sur 430 ; toute la file attend minuit (heure locale) + 5 min, sans rien marquer. Introuvable par source, réessayé après `scraper.retryDays` (30) jours ; un jeu demandé seul redemande toutes les sources.
+- Fil `scraper` dans l'application, jamais pendant une partie (`scraper.duringGame`) ; `library_changed` tous les 20 jeux changés et à la fin. Ligne de commande : `--scrape all|system:<id>|<jeu> [--overwrite]`, `--scraper-login [--dev]`.
+- Manuels : pdf.js 4.10.38, une page dessinée à la fois ; LB / RB et ← → pages, LT / RT zoom (1 à 3), A page entière ↔ pleine largeur ; CSP élargie (`connect-src` gu, `wasm-unsafe-eval`, worker).
+- Réglages du scraper autres que « champs vides seulement » et le compte : `settings.json` seulement jusqu'au jalon 5.

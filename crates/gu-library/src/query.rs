@@ -14,6 +14,8 @@ pub struct Restriction {
     pub kid_only: bool,
     /// With `kid_only`: games rated for this age or less are allowed too.
     pub max_age: Option<u8>,
+    /// Hidden games are listed too (Full mode only, `library.showHiddenGames`).
+    pub show_hidden_games: bool,
 }
 
 /// Conditions on `g` every listed game meets: present, allowed by the mode and, unless
@@ -21,9 +23,10 @@ pub struct Restriction {
 pub(crate) fn visible_sql(r: Restriction, include_hidden: bool) -> String {
     let mut s = String::from("g.missing_since IS NULL");
     if !include_hidden {
-        s.push_str(
-            " AND g.hidden = 0 AND g.system_id IN (SELECT id FROM systems WHERE hidden = 0)",
-        );
+        if !r.show_hidden_games {
+            s.push_str(" AND g.hidden = 0");
+        }
+        s.push_str(" AND g.system_id IN (SELECT id FROM systems WHERE hidden = 0)");
     }
     if r.kid_only {
         match r.max_age {
@@ -63,6 +66,8 @@ pub struct GameSummary {
     pub media: Vec<MediaKind>,
     /// Start of the description (280 characters, cut at a word).
     pub excerpt: Option<String>,
+    /// Hidden by the user (listed only when hidden games are shown).
+    pub hidden: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -280,7 +285,7 @@ pub(crate) const SUMMARY_SELECT: &str = "SELECT g.id, g.system_id, s.name, g.nam
     CAST(substr(g.release_date, 1, 4) AS INTEGER), g.genre, g.rating, g.players_max, \
     COALESCE(u.favorite, 0), u.last_played, COALESCE(u.playtime_s, 0), COALESCE(u.play_count, 0), \
     (SELECT group_concat(kind, ',') FROM media m WHERE m.game_id = g.id), \
-    substr(g.description, 1, 400) \
+    substr(g.description, 1, 400), g.hidden \
     FROM games g JOIN systems s ON s.id = g.system_id LEFT JOIN game_user u ON u.game_id = g.id";
 
 pub(crate) fn summary_from_row(r: &Row) -> rusqlite::Result<GameSummary> {
@@ -309,6 +314,7 @@ pub(crate) fn summary_from_row(r: &Row) -> rusqlite::Result<GameSummary> {
         excerpt: desc
             .map(|d| crate::excerpt(&d, 280))
             .filter(|d| !d.is_empty()),
+        hidden: r.get(14)?,
     })
 }
 
@@ -879,6 +885,7 @@ mod tests {
         lib.set_restriction(Restriction {
             kid_only: true,
             max_age: None,
+            show_hidden_games: false,
         });
         assert_eq!(
             names(&lib.list_games(&GameQuery::default()).unwrap()),
@@ -900,6 +907,7 @@ mod tests {
         lib.set_restriction(Restriction {
             kid_only: true,
             max_age: Some(7),
+            show_hidden_games: false,
         });
         assert_eq!(
             names(&lib.list_games(&GameQuery::default()).unwrap()),

@@ -138,6 +138,27 @@ pub fn parse_players(s: &str) -> Option<(u8, u8)> {
     (max > 0).then_some((min.max(1), max))
 }
 
+/// `1990-12-16` → `19901216T000000`.
+pub fn format_esde_date(date: &str) -> Option<String> {
+    let d: String = date.chars().filter(char::is_ascii_digit).collect();
+    (d.len() == 8).then(|| format!("{d}T000000"))
+}
+
+/// `(1, 1)` → `1`, `(1, 4)` → `1-4`; any other range keeps both ends (`2-2`).
+pub fn format_players(min: u8, max: u8) -> String {
+    if min == 1 && max == 1 {
+        "1".into()
+    } else {
+        format!("{min}-{max}")
+    }
+}
+
+/// `0.80` → `0.8`, `1.0` → `1`.
+pub fn format_rating(r: f64) -> String {
+    let s = format!("{r:.2}");
+    s.trim_end_matches('0').trim_end_matches('.').to_string()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -208,6 +229,23 @@ mod tests {
         let s = format_esde_datetime(1_700_000_000).unwrap();
         assert_eq!(s.len(), 15);
         assert_eq!(esde_datetime(&s), Some(1_700_000_000));
+    }
+
+    #[test]
+    fn formats_written_back() {
+        assert_eq!(
+            format_esde_date("1990-12-16").as_deref(),
+            Some("19901216T000000")
+        );
+        assert_eq!(format_esde_date("1990"), None);
+        assert_eq!(format_players(1, 1), "1");
+        assert_eq!(format_players(1, 4), "1-4");
+        assert_eq!(format_players(2, 2), "2-2");
+        assert_eq!(parse_players(&format_players(2, 2)), Some((2, 2)));
+        assert_eq!(format_rating(0.8), "0.8");
+        assert_eq!(format_rating(0.75), "0.75");
+        assert_eq!(format_rating(1.0), "1");
+        assert_eq!(format_rating(0.0), "0");
     }
 
     #[test]

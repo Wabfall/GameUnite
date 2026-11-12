@@ -12,6 +12,7 @@
 <button
   class="fx tile poster"
   class:fav={ui.isFav(g)}
+  class:hid={g.hidden}
   data-g={g.id}
   data-name={g.name}
   data-video={has(g, "video") ? "1" : undefined}

@@ -15,6 +15,19 @@ pub struct LibraryChanged {
     pub error: Option<String>,
 }
 
+impl LibraryChanged {
+    /// The library changed outside an import (scraper): views reload, no message.
+    pub fn refreshed() -> Self {
+        Self {
+            ok: true,
+            added: 0,
+            updated: 0,
+            removed: 0,
+            error: None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -38,6 +51,8 @@ pub struct UiSettings {
     pub mode: String,
     /// Minutes before the screensaver; 0: never.
     pub screensaver_delay_min: u32,
+    /// Hidden games come back in lists, greyed (Full mode only).
+    pub show_hidden_games: bool,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -77,4 +92,39 @@ pub struct Screensaver {
     /// Videos; otherwise a slideshow of illustrations.
     pub video: bool,
     pub games: Vec<gu_library::GameSummary>,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, TS)]
+#[ts(export)]
+pub struct QuotaView {
+    pub used: u32,
+    pub max: u32,
+}
+
+/// The scraper, for its screen and the discreet indicator.
+#[derive(Debug, Clone, Default, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ScrapeStatus {
+    /// A game is being looked up.
+    pub running: bool,
+    pub paused: bool,
+    #[ts(type = "number")]
+    pub queued: i64,
+    /// Games done since the queue was last empty.
+    pub done: u32,
+    pub current: Option<String>,
+    /// Out of quota until then (Unix seconds).
+    #[ts(type = "number | null")]
+    pub waiting_until: Option<i64>,
+    pub quota: Option<QuotaView>,
+    /// Last games done, newest first.
+    pub recent: Vec<gu_app::scrape_run::ScrapeLine>,
+    pub warnings: Vec<String>,
+    /// ScreenScraper login of the user.
+    pub account: Option<String>,
+    /// GameUnite's developer credentials are there.
+    pub has_dev: bool,
+    pub overwrite: bool,
+    pub sources: Vec<String>,
 }

@@ -16,4 +16,8 @@ media: Array<MediaKind>,
 /**
  * Start of the description (280 characters, cut at a word).
  */
-excerpt: string | null, };
+excerpt: string | null, 
+/**
+ * Hidden by the user (listed only when hidden games are shown).
+ */
+hidden: boolean, };

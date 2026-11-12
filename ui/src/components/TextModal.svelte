@@ -7,20 +7,22 @@
   let busy = false;
 
   async function ok() {
-    if (busy || !ui.text.trim()) return;
+    const v = ui.text.trim();
+    if (busy || (!v && !m.allowEmpty)) return;
     busy = true;
     try {
-      await m.ok(ui.text.trim());
+      await m.ok(v);
     } finally {
       busy = false;
     }
   }
 </script>
 
-<div class="panel text-modal" role="dialog" aria-label={m.title}>
+<div class="panel text-modal" class:long={m.multiline} role="dialog" aria-label={m.title}>
   <h2>{m.title}</h2>
+  {#if m.hint}<p class="hint">{m.hint}</p>{/if}
   <div class="query">
-    {#if ui.text}{ui.text}{:else}<span class="ph">{t("text.placeholder")}</span>{/if}<span class="caret"></span>
+    {#if ui.text}{m.secret ? "•".repeat(ui.text.length) : ui.text}{:else}<span class="ph">{t("text.placeholder")}</span>{/if}<span class="caret"></span>
   </div>
-  <OnScreenKeyboard value={ui.text} onchange={(v) => (ui.text = v)} max={60} shift {ok} />
+  <OnScreenKeyboard value={ui.text} onchange={(v) => (ui.text = v)} max={m.max ?? 60} shift {ok} />
 </div>

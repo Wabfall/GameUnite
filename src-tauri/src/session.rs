@@ -40,6 +40,7 @@ pub fn launch(app: &AppHandle, id: i64, emulator: Option<String>) -> Result<(), 
                 let _ = w.show();
             }
             let _ = handle.emit("game_ended", &ended);
+            state.wake_scraper();
         })
         .map_err(|e| LaunchFailure::new(id, &name, FailureKind::Failed, e.to_string()))?;
     Ok(())

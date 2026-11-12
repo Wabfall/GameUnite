@@ -1,7 +1,7 @@
 //! From ES-DE and PC stores to an import batch.
 
 use crate::settings::Settings;
-use gu_core::{AppPaths, GameMeta, SystemInfo};
+use gu_core::{AppPaths, GameMeta, MediaKind, SystemInfo};
 use gu_esde::collections::read_collections;
 use gu_esde::detect::{default_candidates, detect, EsdeLocation};
 use gu_esde::find_rules::{parse_find_rules, FindRules};
@@ -187,10 +187,27 @@ fn default_name(rel_path: &str, is_dir: bool, extensions: &[String]) -> String {
         .unwrap_or_else(|| rel_path.to_string())
 }
 
+/// Media of a game from several indexes, the first index winning for each kind.
+fn merged_media(
+    indexes: &[&MediaIndex],
+    rel_path: &str,
+    is_dir: bool,
+) -> Vec<(MediaKind, PathBuf)> {
+    let mut out: Vec<(MediaKind, PathBuf)> = Vec::new();
+    for idx in indexes {
+        for (k, p) in idx.lookup(rel_path, is_dir) {
+            if !out.iter().any(|(x, _)| *x == k) {
+                out.push((k, p));
+            }
+        }
+    }
+    out
+}
+
 fn esde_game(
     rom: &RomFile,
     entry: Option<&GamelistEntry>,
-    media: &MediaIndex,
+    media: &[&MediaIndex],
     extensions: &[String],
 ) -> ImportGame {
     let mut g = ImportGame::new(
@@ -199,7 +216,7 @@ fn esde_game(
         "esde",
     );
     g.is_dir = rom.is_dir;
-    g.media = media.lookup(&rom.rel_path, rom.is_dir);
+    g.media = merged_media(media, &rom.rel_path, rom.is_dir);
     if let Some(e) = entry {
         g.meta = GameMeta {
             name: e.name.clone().unwrap_or(g.meta.name),
@@ -226,7 +243,7 @@ fn esde_game(
     g
 }
 
-fn pc_system(games: &[PcGame], order: usize) -> ImportSystem {
+fn pc_system(games: &[PcGame], order: usize, gu_media: &MediaIndex) -> ImportSystem {
     ImportSystem {
         info: SystemInfo {
             id: PC_SYSTEM.into(),
@@ -247,7 +264,12 @@ fn pc_system(games: &[PcGame], order: usize) -> ImportSystem {
                 let mut g = ImportGame::new(p.key(), p.name.clone(), p.store.prefix());
                 g.launch_uri = Some(p.launch_uri.clone());
                 g.install_dir = p.install_dir.clone();
-                g.media = p.images.clone();
+                g.media = merged_media(&[gu_media], &p.key().replace(':', "_"), true);
+                for (k, path) in &p.images {
+                    if !g.media.iter().any(|(x, _)| x == k) {
+                        g.media.push((*k, path.clone()));
+                    }
+                }
                 g
             })
             .collect(),
@@ -298,6 +320,7 @@ pub fn build_batch(
     src: &Sources,
     pc_games: &[PcGame],
     hide_store_duplicates: bool,
+    gu_media_root: &Path,
 ) -> (ImportBatch, Vec<String>) {
     let mut warnings = Vec::new();
     let mut systems = Vec::new();
@@ -347,6 +370,7 @@ pub fn build_batch(
             .map(|e| (e.path.to_lowercase(), e))
             .collect();
         let media = MediaIndex::build(&src.media_root, &def.name);
+        let gu_media = MediaIndex::build(gu_media_root, &def.name);
         let dedupe =
             hide_store_duplicates && def.name == ESDE_WINDOWS_SYSTEM && !pc_games.is_empty();
         let roms = scan_system(&dir, &def.extensions, &skip, &folder_games);
@@ -365,7 +389,7 @@ pub fn build_batch(
                 esde_game(
                     rom,
                     by_path.get(&rom.rel_path.to_lowercase()).copied(),
-                    &media,
+                    &[&gu_media, &media],
                     &def.extensions,
                 )
             })
@@ -381,7 +405,11 @@ pub fn build_batch(
         });
     }
     if !pc_games.is_empty() {
-        systems.push(pc_system(pc_games, src.systems.len()));
+        systems.push(pc_system(
+            pc_games,
+            src.systems.len(),
+            &MediaIndex::build(gu_media_root, PC_SYSTEM),
+        ));
     }
 
     let mut collections = Vec::new();
@@ -431,7 +459,12 @@ pub fn run_import(
     .into_iter()
     .filter(|g| !pc_settings.exclude.contains(&g.key()))
     .collect();
-    let (batch, more) = build_batch(&src, &pc, pc_settings.hide_esde_duplicates);
+    let (batch, more) = build_batch(
+        &src,
+        &pc,
+        pc_settings.hide_esde_duplicates,
+        &paths.media_dir(),
+    );
     let mut warnings = src.warnings.clone();
     warnings.extend(more);
     paths.ensure_dirs()?;
@@ -446,6 +479,49 @@ pub fn run_import(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gameunite_media_come_first() {
+        let tmp = tempfile::tempdir().unwrap();
+        let data = tmp.path().join("data");
+        std::fs::create_dir_all(data.join("downloaded_media/snes/covers")).unwrap();
+        std::fs::create_dir_all(data.join("downloaded_media/snes/screenshots")).unwrap();
+        std::fs::create_dir_all(tmp.path().join("gu/snes/covers")).unwrap();
+        std::fs::create_dir_all(tmp.path().join("roms/snes")).unwrap();
+        std::fs::write(tmp.path().join("roms/snes/A.zip"), "").unwrap();
+        std::fs::write(data.join("downloaded_media/snes/covers/A.png"), "").unwrap();
+        std::fs::write(data.join("downloaded_media/snes/screenshots/A.png"), "").unwrap();
+        std::fs::write(tmp.path().join("gu/snes/covers/A.jpg"), "").unwrap();
+        let src = Sources {
+            location: Some(EsdeLocation {
+                data_dir: data.clone(),
+                install_dir: None,
+            }),
+            esde_settings: EsdeSettings::default(),
+            rom_root: tmp.path().join("roms"),
+            media_root: data.join("downloaded_media"),
+            systems: vec![SystemDef {
+                name: "snes".into(),
+                full_name: "Super Nintendo".into(),
+                path: "%ROMPATH%/snes".into(),
+                extensions: vec![".zip".into()],
+                commands: vec![],
+                platforms: vec!["snes".into()],
+            }],
+            rules: FindRules::default(),
+            warnings: vec![],
+        };
+        let (batch, _) = build_batch(&src, &[], true, &tmp.path().join("gu"));
+        let media = &batch.systems[0].games[0].media;
+        let cover = media
+            .iter()
+            .find(|(k, _)| *k == gu_core::MediaKind::Cover)
+            .unwrap();
+        assert!(cover.1.ends_with("gu/snes/covers/A.jpg"), "{:?}", cover.1);
+        assert!(media
+            .iter()
+            .any(|(k, _)| *k == gu_core::MediaKind::Screenshot));
+    }
 
     #[test]
     fn gamelist_paths_match_case_insensitively() {
@@ -478,7 +554,7 @@ mod tests {
             rules: FindRules::default(),
             warnings: Vec::new(),
         };
-        let (batch, w) = build_batch(&src, &[], true);
+        let (batch, w) = build_batch(&src, &[], true, &tmp.path().join("gu-media"));
         assert!(w.is_empty(), "{w:?}");
         assert_eq!(batch.systems[0].games[0].meta.name, "Act Raiser");
     }
@@ -520,7 +596,7 @@ mod tests {
             rules: FindRules::default(),
             warnings: Vec::new(),
         };
-        let (batch, _) = build_batch(&src, &[], true);
+        let (batch, _) = build_batch(&src, &[], true, &tmp.path().join("gu-media"));
         let paths: Vec<_> = batch.systems[0]
             .games
             .iter()

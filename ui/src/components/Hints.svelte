@@ -6,6 +6,31 @@
   const kind = $derived(ui.pad?.kind ?? "keyboard");
   const items = $derived.by(() => {
     const g = (a: Parameters<typeof glyph>[1]) => glyph(kind, a, ui.confirmEast);
+    const top = ui.top;
+    if (!ui.modal && top?.kind === "edit") {
+      const out: [string, string][] = [
+        [g("accept"), t("hint.edit")],
+        [g("sound"), t("hint.reset")],
+        [g("back"), t("hint.close")],
+      ];
+      return out;
+    }
+    if (!ui.modal && top?.kind === "manual") {
+      const out: [string, string][] = [
+        [g("tabs"), t("hint.page")],
+        [g("letters"), t("hint.zoom")],
+        [g("accept"), t("hint.fit")],
+        [g("back"), t("hint.close")],
+      ];
+      return out;
+    }
+    if (!ui.modal && top?.kind === "scraper") {
+      const out: [string, string][] = [
+        [g("accept"), t("hint.choose")],
+        [g("back"), t("hint.scraper_back")],
+      ];
+      return out;
+    }
     const out: [string, string][] = [
       [g("accept"), t(ui.focus.key ? "hint.type" : "hint.open")],
       [g("back"), t("hint.back")],

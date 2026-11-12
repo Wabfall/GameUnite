@@ -37,6 +37,17 @@ enum Cmd {
     },
     /// Library counts per system and collection.
     Stats,
+    /// Scrape all, system:<id> or <system>/<file>.
+    Scrape {
+        scope: String,
+        #[arg(long)]
+        overwrite: bool,
+    },
+    /// ScreenScraper account: login then password on the standard input.
+    ScraperLogin {
+        #[arg(long)]
+        dev: bool,
+    },
 }
 
 fn main() -> anyhow::Result<()> {
@@ -52,6 +63,8 @@ fn main() -> anyhow::Result<()> {
         Cmd::Import => console(CliCommand::Import)?,
         Cmd::Resolve { game } => console(CliCommand::Resolve(game))?,
         Cmd::List { what, limit } => console(CliCommand::List { what, limit })?,
+        Cmd::Scrape { scope, overwrite } => console(CliCommand::Scrape { scope, overwrite })?,
+        Cmd::ScraperLogin { dev } => console(CliCommand::ScraperLogin { dev })?,
         Cmd::Launch { game } => {
             let e = play_blocking(&paths, &settings, &home, &CliCommand::Launch(game))?;
             println!("{}", serde_json::to_string_pretty(&e)?);

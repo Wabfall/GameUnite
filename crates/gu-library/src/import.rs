@@ -442,7 +442,7 @@ fn sync_collections(tx: &Transaction, cols: &[ImportCollection]) -> Result<()> {
 }
 
 /// Last path component without its extension; empty for store games (`steam:123`).
-fn file_stem(path: &str) -> String {
+pub(crate) fn file_stem(path: &str) -> String {
     if path.contains(':') {
         return String::new();
     }
@@ -626,7 +626,10 @@ mod tests {
             .execute("UPDATE games SET name = 'Mine', sort_name = 'mine'", [])
             .unwrap();
         lib.conn
-            .execute("INSERT INTO game_locks SELECT id, 'name' FROM games", [])
+            .execute(
+                "INSERT INTO game_locks (game_id, field) SELECT id, 'name' FROM games",
+                [],
+            )
             .unwrap();
         let mut g = game("A.zip", "From ES-DE");
         g.meta.genre = Some("RPG".into());
@@ -862,7 +865,10 @@ mod tests {
             .execute("UPDATE games SET name = 'Mine', sort_name = 'mine'", [])
             .unwrap();
         lib.conn
-            .execute("INSERT INTO game_locks SELECT id, 'name' FROM games", [])
+            .execute(
+                "INSERT INTO game_locks (game_id, field) SELECT id, 'name' FROM games",
+                [],
+            )
             .unwrap();
         let batch = ImportBatch {
             systems: vec![system("ps2", vec![game("GoW.chd", "GoW")])],

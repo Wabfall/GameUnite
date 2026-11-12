@@ -6,6 +6,7 @@ mod events;
 mod foreground;
 mod input;
 mod protocol;
+mod scraper;
 mod session;
 mod state;
 mod writer;
@@ -104,12 +105,25 @@ fn main() {
             commands::discs,
             commands::set_disc,
             commands::open_log,
+            commands::game_fields,
+            commands::edit_game,
+            commands::reset_field,
+            commands::set_game_hidden,
+            commands::set_show_hidden_games,
+            commands::cover_from,
+            commands::scrape,
+            commands::scraper_status,
+            commands::scraper_pause,
+            commands::scraper_clear,
+            commands::scraper_set_account,
+            commands::scraper_set_overwrite,
         ])
         .setup(|app| {
             let handle = app.handle().clone();
             commands::start_import(handle.clone());
             input::start(handle.clone());
             writer::start(handle.clone());
+            scraper::start(handle.clone());
             let h = handle.clone();
             std::thread::spawn(move || {
                 let out = h.state::<AppState>().run_event(Event::Startup);

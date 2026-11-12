@@ -36,7 +36,7 @@ fn collections_go_to_es_de_files_and_settings() {
     std::fs::create_dir_all(&home).unwrap();
     let no_store: Vec<PcGame> = Vec::new();
     let src = load_sources(&settings, &home);
-    let (batch, _) = build_batch(&src, &no_store, true);
+    let (batch, _) = build_batch(&src, &no_store, true, &tmp.path().join("gu-media"));
     let mut lib = Library::open_in_memory().unwrap();
     lib.apply_import(&batch, 1).unwrap();
     let actraiser = lib
@@ -85,7 +85,7 @@ fn collections_go_to_es_de_files_and_settings() {
 
     // The next import reads the written files back unchanged.
     let src = load_sources(&settings, &home);
-    let (batch, _) = build_batch(&src, &no_store, true);
+    let (batch, _) = build_batch(&src, &no_store, true, &tmp.path().join("gu-media"));
     lib.apply_import(&batch, 2).unwrap();
     let names: Vec<String> = lib
         .collections(true)

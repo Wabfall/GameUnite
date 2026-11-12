@@ -1,24 +1,41 @@
 //! Command line of `gameunite.exe` (spec §6.4), shared with `gameunite-cli`.
 
+use crate::credentials::{self, KeyringSecrets};
 use crate::pipeline::{load_sources, run_import, PC_SYSTEM};
 use crate::play::{start, Ended, PlayConfig};
 use crate::resolve::{alternatives, prepare};
+use crate::scrape_run::{
+    build_engine, parse_scope, run_next, JobResult, LineStatus, ScrapeCtx, ScrapeLine,
+};
 use crate::settings::Settings;
 use anyhow::{anyhow, bail, Context};
 use gu_core::{AppPaths, GameId, MediaKind};
 use gu_launcher::RealEnv;
 use gu_library::{GameQuery, GameSummary, Library, SortBy};
+use gu_scraper::http::{Http, ReqwestHttp};
 use serde::Serialize;
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CliCommand {
     Import,
     Resolve(String),
-    List { what: String, limit: u32 },
+    List {
+        what: String,
+        limit: u32,
+    },
     Launch(String),
     Continue,
+    /// `all`, `system:<id>` or a game.
+    Scrape {
+        scope: String,
+        overwrite: bool,
+    },
+    /// Reads a login and a password on two lines of the standard input.
+    ScraperLogin {
+        dev: bool,
+    },
 }
 
 impl CliCommand {
@@ -38,6 +55,8 @@ fn value(it: &mut std::slice::Iter<'_, String>, flag: &str) -> anyhow::Result<St
 pub fn parse_flags(args: &[String]) -> anyhow::Result<Option<CliCommand>> {
     let mut cmd = None;
     let mut limit = 50;
+    let mut overwrite = false;
+    let mut dev = false;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
@@ -51,6 +70,15 @@ pub fn parse_flags(args: &[String]) -> anyhow::Result<Option<CliCommand>> {
                     limit: 0,
                 })
             }
+            "--scrape" => {
+                cmd = Some(CliCommand::Scrape {
+                    scope: value(&mut it, a)?,
+                    overwrite: false,
+                })
+            }
+            "--overwrite" => overwrite = true,
+            "--scraper-login" => cmd = Some(CliCommand::ScraperLogin { dev: false }),
+            "--dev" => dev = true,
             "--limit" => limit = value(&mut it, a)?.parse().context("--limit")?,
             "--json" => {}
             other if other.starts_with("--") => bail!("unknown option {other}"),
@@ -59,6 +87,11 @@ pub fn parse_flags(args: &[String]) -> anyhow::Result<Option<CliCommand>> {
     }
     if let Some(CliCommand::List { limit: l, .. }) = &mut cmd {
         *l = limit;
+    }
+    match &mut cmd {
+        Some(CliCommand::Scrape { overwrite: o, .. }) => *o = overwrite,
+        Some(CliCommand::ScraperLogin { dev: d }) => *d = dev,
+        _ => {}
     }
     Ok(cmd)
 }
@@ -191,8 +224,100 @@ pub fn run_console(
             let lib = Library::open(&paths.db_path())?;
             Ok(serde_json::to_string_pretty(&list(&lib, what, *limit)?)? + "\n")
         }
+        CliCommand::Scrape { scope, overwrite } => {
+            let lib = Mutex::new(Library::open(&paths.db_path())?);
+            let now = || chrono::Utc::now().timestamp();
+            let scope = parse_scope(&lib.lock().unwrap_or_else(|e| e.into_inner()), scope)?;
+            let queued = lib
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .enqueue_scrape(&scope, *overwrite, None, now())?;
+            let http: Arc<dyn Http> = Arc::new(ReqwestHttp::new().map_err(|e| anyhow!(e))?);
+            let (mut engine, warnings) = build_engine(
+                &settings.scraper,
+                http.clone(),
+                &paths.scraper_cache_dir(),
+                &KeyringSecrets,
+            );
+            for w in warnings {
+                println!("warning: {w}");
+            }
+            println!("{queued} game(s) queued");
+            let ctx = ScrapeCtx {
+                settings: settings.scraper.clone(),
+                write_back: settings.esde.write_back,
+                sources: Arc::new(load_sources(settings, home)),
+                gu_media: paths.media_dir(),
+                http,
+            };
+            loop {
+                match run_next(&ctx, &mut engine, &lib, now())? {
+                    JobResult::Done(l) => println!("{}", line_text(&l)),
+                    JobResult::Quota { until } => {
+                        let at = chrono::DateTime::from_timestamp(until, 0)
+                            .map(|d| {
+                                d.with_timezone(&chrono::Local)
+                                    .format("%d/%m %H:%M")
+                                    .to_string()
+                            })
+                            .unwrap_or_default();
+                        return Ok(format!("quota reached: the queue resumes after {at}\n"));
+                    }
+                    JobResult::Empty => return Ok("done\n".into()),
+                }
+            }
+        }
+        CliCommand::ScraperLogin { dev } => {
+            let mut login = String::new();
+            let mut password = String::new();
+            std::io::stdin().read_line(&mut login)?;
+            std::io::stdin().read_line(&mut password)?;
+            let (login, password) = (login.trim(), password.trim_end_matches(['\r', '\n']));
+            if *dev {
+                credentials::set_dev(&KeyringSecrets, login, password)?;
+            } else {
+                credentials::set_user(&KeyringSecrets, login, password)?;
+            }
+            Ok(if login.is_empty() {
+                "account removed\n"
+            } else {
+                "account saved\n"
+            }
+            .into())
+        }
         CliCommand::Launch(_) | CliCommand::Continue => bail!("this command opens the interface"),
     }
+}
+
+/// One line of `--scrape` output.
+pub fn line_text(l: &ScrapeLine) -> String {
+    let mark = match l.status {
+        LineStatus::Found => "✓",
+        LineStatus::NameOnly => "≈",
+        LineStatus::NotFound => "✕",
+        LineStatus::Complete => "—",
+        LineStatus::Error => "!",
+    };
+    let fields: Vec<String> = l
+        .fields
+        .iter()
+        .map(|f| format!("{f:?}").to_lowercase())
+        .collect();
+    let media: Vec<&str> = l.media.iter().map(|m| m.as_str()).collect();
+    let mut s = format!("{mark} {}", l.name);
+    if !fields.is_empty() {
+        s.push_str(&format!(" · {}", fields.join(", ")));
+    }
+    if !media.is_empty() {
+        s.push_str(&format!(" · {}", media.join(", ")));
+    }
+    if let Some(m) = &l.matched_by {
+        s.push_str(&format!(" ({m})"));
+    }
+    for e in &l.errors {
+        s.push_str(&format!("\n    {e}"));
+    }
+    s
 }
 
 /// Plays a game without the interface (`gameunite-cli launch|continue`).
@@ -262,5 +387,33 @@ mod tests {
         );
         assert_eq!(split_game("snes/sub/A.zip").unwrap(), ("snes", "sub/A.zip"));
         assert!(split_game("nothing").is_err());
+    }
+
+    #[test]
+    fn scraper_flags() {
+        let a = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            parse_flags(&a(&["--scrape", "system:snes", "--overwrite"])).unwrap(),
+            Some(CliCommand::Scrape {
+                scope: "system:snes".into(),
+                overwrite: true
+            })
+        );
+        assert_eq!(
+            parse_flags(&a(&["--scrape", "all"])).unwrap(),
+            Some(CliCommand::Scrape {
+                scope: "all".into(),
+                overwrite: false
+            })
+        );
+        assert_eq!(
+            parse_flags(&a(&["--scraper-login", "--dev"])).unwrap(),
+            Some(CliCommand::ScraperLogin { dev: true })
+        );
+        assert!(CliCommand::Scrape {
+            scope: "all".into(),
+            overwrite: false
+        }
+        .is_console());
     }
 }

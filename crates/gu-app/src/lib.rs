@@ -1,10 +1,13 @@
 //! GameUnite application layer: settings, import pipeline, game resolution.
 
 pub mod cli;
+pub mod credentials;
 pub mod esde_sync;
 pub mod home;
+pub mod media_files;
 pub mod modes;
 pub mod pipeline;
 pub mod play;
 pub mod resolve;
+pub mod scrape_run;
 pub mod settings;
