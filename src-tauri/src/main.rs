@@ -69,6 +69,7 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             session::on_second_instance(app, &argv)
         }))
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(state)
         .register_asynchronous_uri_scheme_protocol("gu", protocol::handler)
         .invoke_handler(tauri::generate_handler![
@@ -149,6 +150,7 @@ fn main() {
             input::start(handle.clone());
             writer::start(handle.clone());
             watch::start(handle.clone());
+            updates::check_at_startup(handle.clone());
             scraper::start(handle.clone());
             let state = handle.state::<AppState>();
             state.sync_autostart();
