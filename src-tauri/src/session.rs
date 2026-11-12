@@ -21,6 +21,10 @@ pub fn launch(app: &AppHandle, id: i64, emulator: Option<String>) -> Result<(), 
         }
     }
     let _ = app.emit("game_started", &started);
+    let sleeps = !started.background && state.settings().launch.pause_interface;
+    if sleeps {
+        crate::sleep::enter(app);
+    }
     let handle = app.clone();
     let name = started.name.clone();
     std::thread::Builder::new()
@@ -34,6 +38,8 @@ pub fn launch(app: &AppHandle, id: i64, emulator: Option<String>) -> Result<(), 
                 ended.duration_s,
                 ended.exit_code
             );
+            // Awake before the window shows and before the interface hears of the end.
+            crate::sleep::leave(&handle);
             if state.settings().launch.return_to_front {
                 foreground::bring_to_front(&handle);
             } else if let Some(w) = handle.get_webview_window("main") {

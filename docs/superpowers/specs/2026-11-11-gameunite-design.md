@@ -474,6 +474,6 @@ GameUnite/
 - Capture : mode capture du cœur (8 s au plus), bouton ou touche envoyé tel quel ; clavier remappable (`input.keyboard`), Échap, Entrée et flèches toujours actifs.
 - Glyphes : `input.glyphs` (`auto` ou style forcé) ; les aides affichent le bouton réellement associé (`input_map`).
 - Combo de sortie : `launch.exitCombo` et `input.exitButtons` (deux boutons distincts, Select + Start par défaut), deux appuis en 3 s ; un appui avec LB / RB hors combo ne compte pas.
-- Reportés : « Dossiers d'émulateurs supplémentaires » (couverts par un `es_find_rules.xml` d'ES-DE) et « Sons de l'interface » (aucun son en v1).
+- Reportés : « Dossiers d'émulateurs supplémentaires » (couverts par un `es_find_rules.xml` d'ES-DE) ; « Sons de l'interface » faits après la v1 (README, « Sons, aperçus et veille »).
 - Mise à jour : `tauri-plugin-updater` branché avec clé de signature, mais `updates.enabled` faux et `updates.endpoint` vide tant que le dépôt est privé ; artefacts de mise à jour non produits.
 - Installateur : NSIS par utilisateur (`currentUser`, sans droits d'administrateur), français et anglais, WebView2 amorcé s'il manque, publié comme artefact par la CI.

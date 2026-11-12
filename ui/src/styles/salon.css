@@ -47,6 +47,10 @@ img { -webkit-user-drag: none; user-select: none; }
 .stage video, .g-bg video { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; max-width: none; object-fit: cover; opacity: 0; transition: opacity .9s ease; pointer-events: none; }
 .stage video.on, .g-bg video.on { opacity: 1; }
 .stage::after, .g-bg::after { z-index: 2; }
+/* Game page opened on a playing home video: that video goes on behind the page. */
+.stage::after { transition: opacity .5s; }
+body.handoff .stage::after { opacity: 0; }
+.g-bg.through img { opacity: 0 !important; }
 .hero .blurb, .hero .status { transition: opacity .6s; }
 .hero.playing .blurb { opacity: 0; transition-delay: 2.5s; }
 .stage::after { content: ""; position: absolute; inset: 0;

@@ -4,7 +4,7 @@
 
 import { test as base, expect, chromium, type Browser, type Locator, type Page } from "@playwright/test";
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { makeFixture, type Fixture } from "./fixture";
@@ -171,6 +171,16 @@ export class Gu {
   settings(): Record<string, unknown> {
     return JSON.parse(readFileSync(join(this.fx.data, "settings.json"), "utf8"));
   }
+
+  /** Today's log of the core. */
+  log(): string {
+    const dir = join(this.fx.data, "logs");
+    if (!existsSync(dir)) return "";
+    return readdirSync(dir)
+      .filter((f) => f.startsWith("gameunite"))
+      .map((f) => readFileSync(join(dir, f), "utf8"))
+      .join("\n");
+  }
 }
 
 let nextPort = 9400 + Number(process.env.TEST_PARALLEL_INDEX ?? 0) * 20;
@@ -219,13 +229,15 @@ async function stop(r: Running): Promise<void> {
   }
 }
 
-export const test = base.extend<{ settings: Record<string, unknown>; files: Record<string, string>; gu: Gu }>({
+export const test = base.extend<{ settings: Record<string, unknown>; files: Record<string, string>; videos: string[]; gu: Gu }>({
   settings: [{}, { option: true }],
+  /** Games with the test preview video (`snes/ActRaiser (France)`). */
+  videos: [[], { option: true }],
   /** Files written in GameUnite's data folder before it starts (`scripts/game-end/x.bat`). */
   files: [{}, { option: true }],
-  gu: async ({ settings, files }, use, info) => {
+  gu: async ({ settings, files, videos }, use, info) => {
     const root = mkdtempSync(join(tmpdir(), "gu-e2e-"));
-    const fx = makeFixture(root, settings);
+    const fx = makeFixture(root, settings, videos);
     for (const [rel, text] of Object.entries(files)) {
       const p = join(fx.data, rel);
       mkdirSync(dirname(p), { recursive: true });

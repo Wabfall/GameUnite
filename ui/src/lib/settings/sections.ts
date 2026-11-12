@@ -98,6 +98,15 @@ function interfaceItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
       path: "interface.previewSound",
       options: (["auto", "always", "never"] as const).map((v) => ({ value: v, label: t(`set.previewSound.${v}`) })),
     },
+    { kind: "sep", id: "sep3" },
+    toggle("uiSounds", t("set.uiSounds"), "interface.uiSounds"),
+    {
+      kind: "choice",
+      id: "uiSoundVolume",
+      label: t("set.uiSoundVolume"),
+      path: "interface.uiSoundVolume",
+      options: [20, 40, 60, 80, 100].map((v) => ({ value: v, label: `${v} %` })),
+    },
   ];
 }
 

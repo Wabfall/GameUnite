@@ -9,7 +9,7 @@ export const noActions = new Proxy({}, { get: () => () => undefined }) as Action
 
 export const settings = {
   language: null,
-  interface: { mode: "full", code: [], startFullscreen: true, startWithWindows: false, previews: true, previewDelayMs: 1300, previewSound: "auto" },
+  interface: { mode: "full", code: [], startFullscreen: true, startWithWindows: false, previews: true, previewDelayMs: 1300, previewSound: "auto", uiSounds: true, uiSoundVolume: 60 },
   screensaver: { delayMin: 10, kind: "video", source: "all" },
 } as unknown as Settings;
 
@@ -19,7 +19,7 @@ describe("settings sections", () => {
   it("Interface: language, mode, start, previews", () => {
     const items = sectionItems("interface", settings, emptyContext(), noActions);
     expect(items.map((i) => i.id)).toEqual([
-      "language", "mode", "code", "sep1", "startFullscreen", "startWithWindows", "sep2", "previews", "previewDelay", "previewSound",
+      "language", "mode", "code", "sep1", "startFullscreen", "startWithWindows", "sep2", "previews", "previewDelay", "previewSound", "sep3", "uiSounds", "uiSoundVolume",
     ]);
     const lang = items[0];
     if (lang.kind !== "choice") throw new Error();

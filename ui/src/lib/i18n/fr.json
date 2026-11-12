@@ -347,6 +347,8 @@
   "set.previewSound.auto": "Après la première action",
   "set.previewSound.always": "Toujours",
   "set.previewSound.never": "Jamais",
+  "set.uiSounds": "Sons de l'interface",
+  "set.uiSoundVolume": "Volume des sons de l'interface",
   "set.minutes": "{n} min",
   "set.never": "Jamais",
   "set.saver.delay": "Démarrer après",
