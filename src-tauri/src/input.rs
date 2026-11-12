@@ -26,6 +26,19 @@ pub(crate) fn focused(app: &AppHandle) -> bool {
         .unwrap_or(false)
 }
 
+/// The sound Windows plays for a notification: the first press of the exit combo was heard
+/// (the game has the screen, GameUnite sleeps).
+#[cfg(windows)]
+fn beep() {
+    use windows::Win32::System::Diagnostics::Debug::MessageBeep;
+    use windows::Win32::UI::WindowsAndMessaging::MB_OK;
+    // SAFETY: plain call, no pointer.
+    let _ = unsafe { MessageBeep(MB_OK) };
+}
+
+#[cfg(not(windows))]
+fn beep() {}
+
 pub fn start(app: AppHandle) {
     let state = app.state::<AppState>();
     let config = gu_app::settings::input_config(&state.settings());
@@ -36,10 +49,22 @@ pub fn start(app: AppHandle) {
                 let _ = handle.emit("nav", nav);
             }
         }
+        InputEvent::ExitArmed => {
+            let state = handle.state::<AppState>();
+            if state.settings().launch.exit_combo && state.in_game() {
+                tracing::info!("exit combo: first press, again within 3 s to close the game");
+                beep();
+            }
+        }
         InputEvent::ExitCombo => {
             let state = handle.state::<AppState>();
-            if state.settings().launch.exit_combo && state.request_stop() {
+            if !state.settings().launch.exit_combo {
+                return;
+            }
+            if state.request_stop() {
                 tracing::info!("exit combo: closing the game");
+            } else if state.in_game() {
+                tracing::warn!("exit combo: the game is still starting, not closed");
             }
         }
         InputEvent::PadChanged {

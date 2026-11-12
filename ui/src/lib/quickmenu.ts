@@ -1,4 +1,3 @@
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api } from "./api";
 import type { CollectionRow } from "./bindings/CollectionRow";
 import { collectionName } from "./collections";
@@ -51,6 +50,7 @@ export async function openQuickMenu(target: MenuTarget): Promise<void> {
     collectionsTab: ui.pages.length === 0 && ui.tab === "collections",
     showHidden: ui.showHiddenCollections,
     hasCode: mode?.hasCode ?? false,
+    playing: ui.session?.name,
   };
   const title = target.game?.name ?? (collection ? collectionName(collection) : t("menu.title"));
   const options: ChoiceOption[] = menuEntries(ctx).map((id) => ({ id, label: label(id, ctx), detail: hint(id, ctx) }));
@@ -61,6 +61,7 @@ function label(id: MenuAction, c: MenuCtx): string {
   if (id === "remove_from_collection") return t("menu.remove_from_collection", { name: c.inCollection?.name ?? "" });
   if (id === "scrape_system") return t("menu.scrape_system", { name: c.system?.name ?? "" });
   if (id === "code") return t(c.hasCode ? "menu.code.change" : "menu.code.set");
+  if (id === "stop_game") return t("menu.stop_game", { name: c.playing ?? "" });
   return t(`menu.${id}`);
 }
 
@@ -195,9 +196,13 @@ async function run(a: MenuAction, c: MenuCtx, ctl: ListCtl | null, col: Collecti
     case "code":
       await ui.newCode();
       return;
+    case "stop_game":
+      await ui.closeModal();
+      if (!(await api.stopGame().catch(() => false))) ui.notify(t("menu.stop_game.none"));
+      return;
     case "quit":
       await ui.closeModal();
-      await getCurrentWindow().close();
+      await ui.quitApp();
       return;
   }
 }

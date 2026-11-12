@@ -80,3 +80,26 @@ test.describe("sons de l'interface", () => {
     await expect(gu.page.locator("[data-gpage]")).toHaveCount(0);
   });
 });
+
+test.describe("quitter et fermer le jeu", () => {
+  test("B à l'accueil : la barre d'onglets, puis « Quitter GameUnite ? » avec Annuler en premier", async ({ gu }) => {
+    await gu.nav("back");
+    await expect(gu.focused).toHaveAttribute("data-tab", "home");
+    await gu.nav("back");
+    await expect(gu.modal).toContainText("Quitter GameUnite ?");
+    await expect(gu.modal.locator(".fx.f")).toContainText("Annuler");
+    await gu.nav("back");
+    await expect(gu.modal).toHaveCount(0);
+  });
+
+  test.use({ settings: { launch: { killAfterS: 1 } } });
+
+  test("fermer le jeu (comme le combo) : arrêt forcé après le délai, fin de session", async ({ gu }) => {
+    await gu.nav("accept", "accept");
+    await expect(gu.toast).toContainText("Lancement de ActRaiser");
+    await expect.poll(() => gu.invoke<boolean>("stop_game"), { timeout: 5_000 }).toBe(true);
+    await expect(gu.page.locator(".session-end.on")).toContainText("Session terminée", { timeout: 10_000 });
+    expect(gu.log()).toMatch(/game ended: ActRaiser after [0-3] s/);
+    expect(await gu.invoke<boolean>("stop_game")).toBe(false);
+  });
+});

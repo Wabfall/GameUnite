@@ -29,6 +29,11 @@ impl ExitCombo {
         }
     }
 
+    /// A first Select + Start was made: the next one within the window closes the game.
+    pub fn armed_since(&self) -> Option<Instant> {
+        self.first
+    }
+
     /// State of one pad now; true when the combo is complete.
     pub fn update(&mut self, select: bool, start: bool, shoulder: bool, now: Instant) -> bool {
         if select && start {
