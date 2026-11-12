@@ -193,6 +193,9 @@ fn main() {
             commands::scraper_set_account,
             commands::scraper_set_overwrite,
             commands::emulators,
+            commands::discover_now,
+            commands::choose_emulator_path,
+            commands::add_emulator_dir,
             commands::install_emulator,
             commands::uninstall_emulator,
             commands::guided_install,
@@ -213,6 +216,7 @@ fn main() {
         .setup(move |app| {
             let handle = app.handle().clone();
             commands::start_import(handle.clone());
+            commands::start_discovery(handle.clone());
             input::start(handle.clone());
             writer::start(handle.clone());
             watch::start(handle.clone());

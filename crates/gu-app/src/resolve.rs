@@ -117,6 +117,10 @@ pub fn prepare(
     let def = system_def(src, &p.system_id)?;
     let mut prefs = vec![emulator];
     prefs.extend(p.emulator_prefs());
+    let present = first_present(def, &src.rules, src.espath(), env);
+    if let Some(label) = present.as_deref() {
+        prefs.push(Some(label));
+    }
     let cmd = choose_command(def, &prefs)?;
     let dir = system_dir(def, &src.rom_root);
     let (game_path, entry_dir) = launch_path(&p, &dir);
@@ -168,6 +172,40 @@ pub fn resolve_game(
         Plan::Command(r) => Ok(r),
         Plan::Store { .. } => bail!("{system}/{path} is a store game"),
     }
+}
+
+/// `%EMULATOR_<NAME>%` placeholders of a command template.
+fn emulator_names(template: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let mut rest = template;
+    while let Some(start) = rest.find("%EMULATOR_") {
+        let after = &rest[start + "%EMULATOR_".len()..];
+        let Some(end) = after.find('%') else {
+            break;
+        };
+        out.push(&after[..end]);
+        rest = &after[end..];
+    }
+    out
+}
+
+/// Label of the first command whose emulator is present; the missing core is installed on
+/// demand by E1, so only the executable is checked.
+fn first_present(
+    def: &SystemDef,
+    rules: &gu_esde::find_rules::FindRules,
+    espath: Option<&Path>,
+    env: &dyn HostEnv,
+) -> Option<String> {
+    for c in &def.commands {
+        let present = emulator_names(&c.template)
+            .into_iter()
+            .any(|name| gu_launcher::find::find_emulator(rules, name, espath, env).is_ok());
+        if present {
+            return c.label.clone();
+        }
+    }
+    None
 }
 
 fn options(src: &Sources, def: &SystemDef, env: &dyn HostEnv) -> Vec<EmulatorOption> {
@@ -301,4 +339,157 @@ pub fn default_programs(src: &Sources, env: &dyn HostEnv) -> Vec<(String, PathBu
                 .map(|r| (def.name.clone(), r.program))
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gu_core::SystemInfo;
+    use gu_esde::find_rules::{FindRules, Rule, RuleKind};
+    use gu_esde::systems::CommandDef;
+    use gu_library::{ImportBatch, ImportGame, ImportSystem, Library};
+    use std::collections::HashSet;
+
+    #[derive(Default)]
+    struct FakeHost {
+        files: HashSet<PathBuf>,
+    }
+
+    impl HostEnv for FakeHost {
+        fn registry_app_path(&self, _exe: &str) -> Option<PathBuf> {
+            None
+        }
+        fn registry_value(&self, _entry: &str) -> Option<String> {
+            None
+        }
+        fn which(&self, _exe: &str) -> Option<PathBuf> {
+            None
+        }
+        fn exists(&self, path: &Path) -> bool {
+            self.files.contains(path)
+        }
+        fn glob(&self, _pattern: &str) -> Vec<PathBuf> {
+            Vec::new()
+        }
+    }
+
+    fn source(root: &Path) -> Sources {
+        Sources {
+            location: None,
+            esde_settings: gu_esde::settings::EsdeSettings::default(),
+            rom_root: root.join("roms"),
+            media_root: root.join("media"),
+            systems: vec![SystemDef {
+                name: "snes".into(),
+                full_name: "Super Nintendo".into(),
+                path: "%ROMPATH%/snes".into(),
+                extensions: vec![".zip".into()],
+                commands: vec![
+                    CommandDef {
+                        label: Some("A".into()),
+                        template: "%EMULATOR_PCSX2% %ROM%".into(),
+                    },
+                    CommandDef {
+                        label: Some("B".into()),
+                        template: "%EMULATOR_RETROARCH% %ROM%".into(),
+                    },
+                ],
+                platforms: vec!["snes".into()],
+            }],
+            catalog: Vec::new(),
+            system_sources: Default::default(),
+            rules: FindRules::default(),
+            warnings: Vec::new(),
+        }
+    }
+
+    fn library() -> (Library, GameId) {
+        let mut lib = Library::open_in_memory().unwrap();
+        lib.apply_import(
+            &ImportBatch {
+                systems: vec![ImportSystem {
+                    info: SystemInfo {
+                        id: "snes".into(),
+                        name: "SNES".into(),
+                        full_name: "Super Nintendo".into(),
+                        manufacturer: None,
+                        year: None,
+                        rom_dir: PathBuf::from("roms/snes"),
+                        extensions: vec![".zip".into()],
+                        platform_ids: vec!["snes".into()],
+                        sort_order: 0,
+                        hidden: false,
+                    },
+                    alt_emulator: None,
+                    games: vec![ImportGame::new("A.zip", "A", "esde")],
+                }],
+                collections: Vec::new(),
+            },
+            1,
+        )
+        .unwrap();
+        let id = lib.game_id("snes", "A.zip").unwrap().unwrap();
+        (lib, id)
+    }
+
+    fn rules_with_retroarch_only() -> FindRules {
+        let mut rules = FindRules::default();
+        rules.emulators.insert(
+            "RETROARCH".into(),
+            vec![Rule {
+                kind: RuleKind::StaticPath,
+                entries: vec![r"C:\RA\retroarch.exe".into()],
+            }],
+        );
+        rules.emulators.insert(
+            "PCSX2".into(),
+            vec![Rule {
+                kind: RuleKind::StaticPath,
+                entries: vec![r"C:\P\pcsx2.exe".into()],
+            }],
+        );
+        rules
+    }
+
+    fn env() -> FakeHost {
+        FakeHost {
+            files: [PathBuf::from(r"C:\RA\retroarch.exe")].into(),
+        }
+    }
+
+    #[test]
+    fn the_default_command_is_the_first_emulator_present() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut src = source(tmp.path());
+        src.rules = rules_with_retroarch_only();
+        let (lib, id) = library();
+        let t = prepare(&src, &lib, id, None, &env()).unwrap();
+        match t.plan {
+            Plan::Command(r) => {
+                assert_eq!(r.label.as_deref(), Some("B"));
+                assert_eq!(r.program, PathBuf::from(r"C:\RA\retroarch.exe"));
+            }
+            _ => panic!("expected a command"),
+        }
+    }
+
+    #[test]
+    fn a_user_choice_wins_even_when_its_emulator_is_missing() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut src = source(tmp.path());
+        src.rules = rules_with_retroarch_only();
+        let (mut lib, id) = library();
+        lib.set_game_emulator(id, Some("A")).unwrap();
+        let e = prepare(&src, &lib, id, None, &env()).unwrap_err();
+        assert!(format!("{e:#}").contains("with \"A\""), "{e:#}");
+    }
+
+    #[test]
+    fn emulator_names_of_a_template() {
+        assert_eq!(
+            emulator_names("%EMULATOR_RETROARCH% -L %CORE_RETROARCH%\\x.dll %ROM%"),
+            vec!["RETROARCH"]
+        );
+        assert!(emulator_names("%ROM%").is_empty());
+    }
 }

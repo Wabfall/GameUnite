@@ -27,6 +27,7 @@ gu-http = { path = "crates/gu-http" }
 gu-emu = { path = "crates/gu-emu" }
 gu-install = { path = "crates/gu-install" }
 gu-pads = { path = "crates/gu-pads" }
+gu-winreg = { path = "crates/gu-winreg" }
 gu-quality = { path = "crates/gu-quality" }
 toml_edit = "0.22"
 gu-scraper = { path = "crates/gu-scraper" }

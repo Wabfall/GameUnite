@@ -5,6 +5,7 @@ pub mod capabilities;
 pub mod cheevos;
 pub mod cli;
 pub mod credentials;
+pub mod discover;
 pub mod disks;
 pub mod emulators;
 pub mod esde_sync;
