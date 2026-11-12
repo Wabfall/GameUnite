@@ -469,6 +469,9 @@ pub struct StoresStatus {
     pub steam_owned: usize,
     pub gog_galaxy: bool,
     pub legendary: bool,
+    /// D2: signed in through Legendary / gogdl (installs inside GameUnite).
+    pub epic_connected: bool,
+    pub gog_connected: bool,
 }
 
 #[tauri::command(async)]

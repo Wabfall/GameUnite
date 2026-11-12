@@ -81,6 +81,12 @@ export const api = {
   storesStatus: () => invoke<StoresStatus>("stores_status"),
   steamConnect: (key: string) => invoke<number>("steam_connect", { key }),
   steamDisconnect: () => invoke<void>("steam_disconnect"),
+  /** Opens the store's sign-in window (D2): "epic" or "gog". */
+  storeConnect: (store: string) => invoke<void>("store_connect", { store }),
+  /** The phone fallback: a code typed on the on-screen keyboard. */
+  storeConnectCode: (store: string, code: string) =>
+    invoke<void>("store_connect_code", { store, code }),
+  storeDisconnect: (store: string) => invoke<void>("store_disconnect", { store }),
   installStoreGame: (id: number) => invoke<void>("install_store_game", { id }),
   downloads: () => invoke<Queue>("downloads"),
   /** Queues the install; the store's own window opens. */

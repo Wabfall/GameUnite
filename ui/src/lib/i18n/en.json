@@ -812,5 +812,16 @@
   "download.move_top": "Move to top",
   "download.empty": "No downloads.",
   "download.queue": "In the queue",
-  "download.completed": "Completed"
+  "download.completed": "Completed",
+  "store.epic.account": "Epic Games account",
+  "store.epic.connect": "Connect Epic Games",
+  "store.epic.connected": "Connected",
+  "store.epic.disconnect": "Disconnect Epic Games?",
+  "store.epic.disconnected": "Epic Games disconnected",
+  "store.gog.account": "GOG account",
+  "store.gog.connect": "Connect GOG",
+  "store.gog.connected": "Connected",
+  "store.gog.disconnect": "Disconnect GOG?",
+  "store.gog.disconnected": "GOG disconnected",
+  "store.tools.note": "Through the open-source tools Legendary / gogdl, as Heroic does. GameUnite never sees your password."
 }

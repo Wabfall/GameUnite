@@ -1,10 +1,12 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod auth_window;
 mod commands;
 mod commands_downloads;
 mod commands_remote;
 mod commands_roots;
 mod commands_saves;
+mod commands_stores;
 mod console;
 mod downloads;
 mod events;
@@ -201,6 +203,9 @@ fn main() {
             commands_downloads::manage_download,
             commands_downloads::install_target,
             commands_downloads::uninstall_game,
+            commands_stores::store_connect,
+            commands_stores::store_connect_code,
+            commands_stores::store_disconnect,
             commands::open_folder,
             commands::import_warnings,
             commands::check_update,

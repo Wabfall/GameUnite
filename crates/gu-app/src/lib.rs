@@ -28,6 +28,7 @@ pub mod scrape_run;
 pub mod settings;
 pub mod settings_edit;
 pub mod steam;
+pub mod store_auth;
 pub mod stores;
 pub mod themes;
 pub mod watch;

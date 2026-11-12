@@ -4,4 +4,8 @@ export type StoresStatus = { steamConnected: boolean, steamId: string | null,
 /**
  * Unix seconds of the last successful Steam refresh.
  */
-steamRefreshedAt: number | null, steamOwned: number, gogGalaxy: boolean, legendary: boolean, };
+steamRefreshedAt: number | null, steamOwned: number, gogGalaxy: boolean, legendary: boolean, 
+/**
+ * D2: signed in through Legendary / gogdl (installs inside GameUnite).
+ */
+epicConnected: boolean, gogConnected: boolean, };

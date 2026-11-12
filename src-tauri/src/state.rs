@@ -327,6 +327,8 @@ impl AppState {
             legendary: gu_pcgames::platform::legendary_metadata_dirs()
                 .iter()
                 .any(|d| d.is_dir()),
+            epic_connected: gu_app::store_auth::epic_connected(&self.paths),
+            gog_connected: gu_app::store_auth::gog_connected(&self.paths),
         }
     }
 
@@ -360,6 +362,72 @@ impl AppState {
         gu_app::stores::disconnect_steam(&self.paths.cache_dir, self.secrets.as_ref())?;
         *locked(&self.sources) = None;
         Ok(())
+    }
+
+    fn tool_id(store: gu_pcgames::Store) -> anyhow::Result<&'static str> {
+        match store {
+            gu_pcgames::Store::Epic => Ok("legendary"),
+            gu_pcgames::Store::Gog => Ok("gogdl"),
+            _ => anyhow::bail!("sign-in is for Epic and GOG only"),
+        }
+    }
+
+    /// The tool of a store, installed from the catalogue when needed.
+    pub fn store_tool(&self, store: gu_pcgames::Store) -> anyhow::Result<PathBuf> {
+        let id = Self::tool_id(store)?;
+        let http = self.http()?;
+        gu_app::store_auth::ensure_tool(&self.paths, http.as_ref(), id)
+    }
+
+    /// Exchanges an authorization code for the tool's tokens. The tools answer with the
+    /// tokens: only their error text (never the tokens) is passed on.
+    pub fn store_connect_code(
+        &self,
+        store: gu_pcgames::Store,
+        code: &str,
+    ) -> anyhow::Result<()> {
+        let code = gu_app::store_auth::clean_code(code);
+        if code.len() < 8 {
+            anyhow::bail!("that authorization code looks too short");
+        }
+        let tool = self.store_tool(store)?;
+        let out = gu_app::store_auth::auth_command(store, &tool, &code, &self.paths)
+            .output()
+            .map_err(|e| anyhow::anyhow!("running {}: {e}", tool.display()))?;
+        if !out.status.success() {
+            let stderr = String::from_utf8_lossy(&out.stderr);
+            let stdout = String::from_utf8_lossy(&out.stdout);
+            let text: String = stdout
+                .lines()
+                .chain(stderr.lines())
+                .filter(|l| !l.trim().is_empty())
+                .rev()
+                .take(3)
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .collect::<Vec<_>>()
+                .join("\n");
+            anyhow::bail!("sign-in failed: {text}");
+        }
+        *locked(&self.sources) = None;
+        Ok(())
+    }
+
+    pub fn store_disconnect(&self, store: gu_pcgames::Store) -> anyhow::Result<()> {
+        let id = Self::tool_id(store)?;
+        let tool = gu_app::store_auth::tool_exe(&self.paths, id);
+        gu_app::store_auth::disconnect(store, tool.as_deref(), &self.paths)?;
+        *locked(&self.sources) = None;
+        Ok(())
+    }
+
+    pub fn store_connected(&self, store: gu_pcgames::Store) -> bool {
+        match store {
+            gu_pcgames::Store::Epic => gu_app::store_auth::epic_connected(&self.paths),
+            gu_pcgames::Store::Gog => gu_app::store_auth::gog_connected(&self.paths),
+            _ => false,
+        }
     }
 
     pub fn install_store_game(&self, id: GameId) -> anyhow::Result<()> {
