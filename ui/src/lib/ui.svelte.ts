@@ -1,4 +1,5 @@
 import { tick } from "svelte";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { sfx } from "./sfx";
 import { api } from "./api";
 import type { Ended } from "./bindings/Ended";
@@ -284,6 +285,12 @@ class Ui {
   }
 
   /** Yes or no; B closes the dialog and nothing happens. */
+  /** B on the home tabs, or Menu › Quit: asks first, Cancel has the focus. */
+  async quitApp(): Promise<void> {
+    if (!(await this.confirm(t("quit.confirm"), t("quit.yes")))) return;
+    await getCurrentWindow().close();
+  }
+
   confirm(title: string, yes: string): Promise<boolean> {
     return new Promise((resolve) => {
       void this.openModal({

@@ -167,7 +167,10 @@
     if (ui.tab !== "home") {
       await ui.switchTab("home");
       engine.set(topEl?.querySelector<HTMLElement>('[data-tab="home"]') ?? null);
+      return;
     }
+    // Nothing left to go back to: B (circle) offers to quit, like a console's home.
+    await ui.quitApp();
   }
 
   function cycleTab(step: number) {

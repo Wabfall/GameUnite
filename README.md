@@ -61,6 +61,9 @@ Les **Réglages** s'ouvrent par Menu → Réglages… (mode Complet seulement) :
 - **Fenêtre en arrière-plan** : quand une autre fenêtre passe devant, GameUnite coupe le son de ses aperçus et de ses bruitages (pas de double son avec un jeu).
 - **Veille pendant une partie** (avec `launch.pauseInterface`) : 1,5 s après que le jeu est passé devant, le moteur de la WebView2 est suspendu (ni script, ni vidéo, ni son ; mémoire réduite), le processus passe en mode efficacité (EcoQoS) et la manette n'est plus lue qu'à 20 Hz, ce qui suffit au combo de sortie. Revenir sur GameUnite pendant la partie le réveille ; la fin de la partie aussi, avant que la fenêtre ne réapparaisse.
 
+- **Quitter** : B (rond) depuis l'accueil remonte à la barre d'onglets, puis demande « Quitter GameUnite ? » (Annuler en premier) ; aussi Menu → Quitter GameUnite.
+- **Combo de sortie** (Select + Start deux fois en 3 s) : suivi bouton par bouton, un appui bref compte ; bip Windows au premier appui pendant une partie. Le jeu reçoit une demande de fermeture, puis est arrêté au bout de `launch.killAfterS` secondes, et GameUnite revient devant. Revenu sur GameUnite pendant une partie, Menu → « Fermer le jeu » fait de même.
+
 ### Thèmes
 
 Un thème est un dossier `themes\<id>\` (dans le dossier de configuration) avec :

@@ -119,6 +119,7 @@ fn main() {
             commands::search,
             commands::toggle_favorite,
             commands::launch,
+            commands::stop_game,
             commands::reimport,
             commands::emulator_choice,
             commands::set_game_emulator,

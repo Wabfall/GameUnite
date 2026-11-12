@@ -31,6 +31,7 @@ export type MenuAction =
   | "screensaver"
   | "mode"
   | "code"
+  | "stop_game"
   | "quit";
 
 /** What the quick menu is about. */
@@ -48,12 +49,14 @@ export type MenuCtx = {
   showHidden: boolean;
   showHiddenGames?: boolean;
   hasCode: boolean;
+  /** Name of the game running (GameUnite brought in front during a game). */
+  playing?: string;
 };
 
 /** Entries in order; Kiosk and Kid modes keep only those that change nothing (spec §8). */
 export function menuEntries(c: MenuCtx): MenuAction[] {
   const full = c.mode === "full";
-  const out: MenuAction[] = ["surprise"];
+  const out: MenuAction[] = c.playing ? ["stop_game", "surprise"] : ["surprise"];
   if (c.list) out.push("filter", "letter");
   if (full && c.game) {
     out.push("add_to_collection");
