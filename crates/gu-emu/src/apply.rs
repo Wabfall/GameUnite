@@ -40,8 +40,15 @@ pub struct Report {
     pub ask: Option<String>,
 }
 
-fn read(path: &Path) -> Option<String> {
-    std::fs::read_to_string(path).ok()
+/// The text of `path`: `Ok(None)` when it does not exist yet. A file that exists but cannot
+/// be read as text is an error: treating it as empty would replace it with GameUnite's keys
+/// alone.
+fn read(path: &Path) -> Result<Option<String>, String> {
+    match std::fs::read_to_string(path) {
+        Ok(s) => Ok(Some(s)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(format!("{}: {e}", path.display())),
+    }
 }
 
 /// Writes one file's new text, backing up the original the first time.
@@ -81,7 +88,13 @@ pub fn apply(det: &Detected, intents: &[Intent], reg: &mut Registry, o: &ApplyOp
             Some(g) => format!("{role}:{g}"),
             None => role.to_string(),
         };
-        let original = read(&path);
+        let original = match read(&path) {
+            Ok(o) => o,
+            Err(e) => {
+                report.errors.push(e);
+                continue;
+            }
+        };
         let mut doc = match open(fdef.format, original.as_deref().unwrap_or("")) {
             Ok(d) => d,
             Err(e) => {
@@ -89,6 +102,8 @@ pub fn apply(det: &Detected, intents: &[Intent], reg: &mut Registry, o: &ApplyOp
                 continue;
             }
         };
+        let before = work.files.get(&reg_role).cloned();
+        let written_before = report.written.len();
         let owned_file = work.files.entry(reg_role.clone()).or_default();
         let mut changed = false;
         for i in list {
@@ -137,6 +152,12 @@ pub fn apply(det: &Detected, intents: &[Intent], reg: &mut Registry, o: &ApplyOp
         }
         if changed && !o.dry_run {
             if let Err(e) = commit(&path, original.as_deref(), &doc.render()) {
+                // Nothing reached the file: own nothing new, report nothing as written.
+                match before {
+                    Some(b) => work.files.insert(reg_role.clone(), b),
+                    None => work.files.remove(&reg_role),
+                };
+                report.written.truncate(written_before);
                 report.errors.push(format!("{}: {e}", path.display()));
                 continue;
             }
@@ -178,10 +199,18 @@ pub fn release(
         else {
             continue;
         };
-        let original = read(&path);
+        let original = match read(&path) {
+            Ok(o) => o,
+            Err(e) => {
+                report.errors.push(e);
+                continue;
+            }
+        };
         let Ok(mut doc) = open(fdef.format, original.as_deref().unwrap_or("")) else {
             continue;
         };
+        let kept = keys.clone();
+        let written_before = report.written.len();
         let mut changed = false;
         keys.retain(|key, owned| {
             if domain.is_some_and(|d| d != owned.domain) {
@@ -210,6 +239,9 @@ pub fn release(
         });
         if changed && !o.dry_run {
             if let Err(e) = write_atomic(&path, &doc.render()) {
+                // The file still holds GameUnite's values: keep owning them.
+                *keys = kept;
+                report.written.truncate(written_before);
                 report.errors.push(format!("{}: {e}", path.display()));
             }
         }
@@ -321,6 +353,47 @@ mod tests {
         assert_eq!(r.by_hand.len(), 1);
         assert!(r.written.is_empty());
         assert!(std::fs::read_to_string(&ini).unwrap().contains("= 3"));
+    }
+
+    #[test]
+    fn a_file_that_is_not_text_is_never_replaced() {
+        let (_t, d, ini) = setup();
+        let bytes = b"[EmuCore/GS]\r\nupscale_multiplier = 1\r\nPath = C:\\Jeux\\\xe9\r\n";
+        std::fs::write(&ini, bytes).unwrap();
+        let mut reg = Registry::default();
+        let r = apply(&d, &[scale(6)], &mut reg, &opts(false, NOT_RUNNING));
+        assert!(r.written.is_empty() && r.errors.len() == 1, "{r:?}");
+        assert_eq!(std::fs::read(&ini).unwrap(), bytes);
+        assert!(reg.is_empty());
+    }
+
+    #[test]
+    fn a_failed_write_owns_nothing() {
+        let (_t, d, ini) = setup();
+        // The temporary file cannot be created: the write fails.
+        std::fs::create_dir_all(format!("{}.gu-tmp", ini.display())).unwrap();
+        let mut reg = Registry::default();
+        let r = apply(&d, &[scale(6)], &mut reg, &opts(false, NOT_RUNNING));
+        assert!(r.written.is_empty() && r.errors.len() == 1, "{r:?}");
+        assert!(reg.is_empty(), "nothing written, nothing owned");
+        std::fs::remove_dir_all(format!("{}.gu-tmp", ini.display())).unwrap();
+        let r = apply(&d, &[scale(6)], &mut reg, &opts(false, NOT_RUNNING));
+        assert_eq!(
+            r.written.len(),
+            1,
+            "written next time, not taken for a hand change"
+        );
+    }
+
+    #[test]
+    fn a_failed_release_keeps_ownership() {
+        let (_t, d, ini) = setup();
+        let mut reg = Registry::default();
+        apply(&d, &[scale(6)], &mut reg, &opts(false, NOT_RUNNING));
+        std::fs::create_dir_all(format!("{}.gu-tmp", ini.display())).unwrap();
+        let r = release(&d, &mut reg, None, &opts(false, NOT_RUNNING));
+        assert_eq!(r.errors.len(), 1, "{r:?}");
+        assert!(!reg.is_empty(), "the file still holds GameUnite's value");
     }
 
     #[test]
