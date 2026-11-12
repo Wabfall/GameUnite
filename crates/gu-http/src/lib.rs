@@ -276,7 +276,10 @@ mod tests {
             .post_form("https://x/dorequest.php", &[("r", "login2"), ("u", "me")])
             .unwrap();
         assert_eq!(r.status, 200);
-        assert_eq!(http.calls(), vec!["POST https://x/dorequest.php r=login2&u=me"]);
+        assert_eq!(
+            http.calls(),
+            vec!["POST https://x/dorequest.php r=login2&u=me"]
+        );
     }
 
     #[test]

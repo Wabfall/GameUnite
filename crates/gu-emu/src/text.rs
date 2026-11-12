@@ -52,7 +52,14 @@ mod tests {
 
     #[test]
     fn untouched_text_comes_back_byte_for_byte() {
-        for t in ["", "a\n", "a\r\nb\r\n", "\u{feff}[x]\r\nk=v", "a\n\nb\n", "no newline"] {
+        for t in [
+            "",
+            "a\n",
+            "a\r\nb\r\n",
+            "\u{feff}[x]\r\nk=v",
+            "a\n\nb\n",
+            "no newline",
+        ] {
             assert_eq!(Lines::parse(t).render(), t, "{t:?}");
         }
     }

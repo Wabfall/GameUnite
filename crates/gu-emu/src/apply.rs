@@ -93,7 +93,9 @@ pub fn apply(det: &Detected, intents: &[Intent], reg: &mut Registry, o: &ApplyOp
             };
             if let Some(owned) = owned_file.get(&key) {
                 if text_of(&current) != owned.written.text() {
-                    report.by_hand.push(change(text_of(&current), i.value.text()));
+                    report
+                        .by_hand
+                        .push(change(text_of(&current), i.value.text()));
                     continue;
                 }
             }
@@ -118,7 +120,9 @@ pub fn apply(det: &Detected, intents: &[Intent], reg: &mut Registry, o: &ApplyOp
                     at: o.now,
                 },
             );
-            report.written.push(change(text_of(&current), i.value.text()));
+            report
+                .written
+                .push(change(text_of(&current), i.value.text()));
             changed = true;
         }
         if changed && !o.dry_run {
@@ -169,7 +173,9 @@ pub fn release(
                 path_key
             };
             let current = doc.get(&path_key);
-            if text_of(&current) == owned.written.text() && doc.set(&path_key, &owned.origin).is_ok() {
+            if text_of(&current) == owned.written.text()
+                && doc.set(&path_key, &owned.origin).is_ok()
+            {
                 report.written.push(Change {
                     role: role.clone(),
                     key: key.clone(),
@@ -201,7 +207,9 @@ pub fn write_atomic(path: &Path, text: &str) -> std::io::Result<()> {
     }
     let tmp = path.with_file_name(format!(
         "{}.gu-tmp",
-        path.file_name().map(|n| n.to_string_lossy()).unwrap_or_default()
+        path.file_name()
+            .map(|n| n.to_string_lossy())
+            .unwrap_or_default()
     ));
     std::fs::write(&tmp, text)?;
     std::fs::rename(&tmp, path)
@@ -226,11 +234,22 @@ mod tests {
     }
 
     fn scale(v: i64) -> Intent {
-        Intent::new("main", KeyPath::new(&["EmuCore/GS", "upscale_multiplier"]), Value::Int(v), Domain::Test, "test")
+        Intent::new(
+            "main",
+            KeyPath::new(&["EmuCore/GS", "upscale_multiplier"]),
+            Value::Int(v),
+            Domain::Test,
+            "test",
+        )
     }
 
     fn opts<'a>(dry: bool, running: &'a dyn Fn(&Path) -> bool) -> ApplyOpts<'a> {
-        ApplyOpts { dry_run: dry, is_running: running, env: &RealDirs, now: 7 }
+        ApplyOpts {
+            dry_run: dry,
+            is_running: running,
+            env: &RealDirs,
+            now: 7,
+        }
     }
 
     const NOT_RUNNING: &dyn Fn(&Path) -> bool = &|_| false;
@@ -241,15 +260,24 @@ mod tests {
         let mut reg = Registry::default();
         let r = apply(&d, &[scale(6)], &mut reg, &opts(false, NOT_RUNNING));
         assert_eq!(r.written.len(), 1, "{r:?}");
-        assert_eq!(std::fs::read_to_string(&ini).unwrap(), "[EmuCore/GS]\r\nupscale_multiplier = 6\r\n");
+        assert_eq!(
+            std::fs::read_to_string(&ini).unwrap(),
+            "[EmuCore/GS]\r\nupscale_multiplier = 6\r\n"
+        );
         let backup = PathBuf::from(format!("{}{ORIGIN_SUFFIX}", ini.display()));
-        assert_eq!(std::fs::read_to_string(&backup).unwrap(), "[EmuCore/GS]\r\nupscale_multiplier = 1\r\n");
+        assert_eq!(
+            std::fs::read_to_string(&backup).unwrap(),
+            "[EmuCore/GS]\r\nupscale_multiplier = 1\r\n"
+        );
         let owned = &reg.files["main"]["EmuCore/GS › upscale_multiplier"];
         assert_eq!(owned.origin, Value::str("1"));
         assert_eq!(owned.written, Value::Int(6));
         // A second change keeps the first origin and the first backup.
         apply(&d, &[scale(4)], &mut reg, &opts(false, NOT_RUNNING));
-        assert_eq!(reg.files["main"]["EmuCore/GS › upscale_multiplier"].origin, Value::str("1"));
+        assert_eq!(
+            reg.files["main"]["EmuCore/GS › upscale_multiplier"].origin,
+            Value::str("1")
+        );
         assert!(std::fs::read_to_string(&backup).unwrap().contains("= 1"));
     }
 
@@ -298,8 +326,20 @@ mod tests {
     fn unknown_roles_and_bad_paths_are_errors_not_panics() {
         let (_t, d, _ini) = setup();
         let mut reg = Registry::default();
-        let bad = Intent::new("nope", KeyPath::new(&["x"]), Value::Int(1), Domain::Test, "t");
-        let worse = Intent::new("main", KeyPath::new(&["a", "b", "c"]), Value::Int(1), Domain::Test, "t");
+        let bad = Intent::new(
+            "nope",
+            KeyPath::new(&["x"]),
+            Value::Int(1),
+            Domain::Test,
+            "t",
+        );
+        let worse = Intent::new(
+            "main",
+            KeyPath::new(&["a", "b", "c"]),
+            Value::Int(1),
+            Domain::Test,
+            "t",
+        );
         let r = apply(&d, &[bad, worse], &mut reg, &opts(false, NOT_RUNNING));
         assert_eq!(r.errors.len(), 2, "{r:?}");
     }
@@ -310,8 +350,14 @@ mod tests {
         std::fs::remove_file(&ini).unwrap();
         let mut reg = Registry::default();
         apply(&d, &[scale(6)], &mut reg, &opts(false, NOT_RUNNING));
-        assert_eq!(std::fs::read_to_string(&ini).unwrap(), "[EmuCore/GS]\nupscale_multiplier = 6\n");
-        assert_eq!(reg.files["main"]["EmuCore/GS › upscale_multiplier"].origin, Value::Absent);
+        assert_eq!(
+            std::fs::read_to_string(&ini).unwrap(),
+            "[EmuCore/GS]\nupscale_multiplier = 6\n"
+        );
+        assert_eq!(
+            reg.files["main"]["EmuCore/GS › upscale_multiplier"].origin,
+            Value::Absent
+        );
     }
 
     #[test]
@@ -330,15 +376,31 @@ mod tests {
     fn release_of_a_created_key_removes_it_and_keeps_hand_changes() {
         let (_t, d, ini) = setup();
         let mut reg = Registry::default();
-        let add = Intent::new("main", KeyPath::new(&["UI", "StartFullscreen"]), Value::Bool(true), Domain::Pads, "t");
+        let add = Intent::new(
+            "main",
+            KeyPath::new(&["UI", "StartFullscreen"]),
+            Value::Bool(true),
+            Domain::Pads,
+            "t",
+        );
         apply(&d, &[scale(6), add], &mut reg, &opts(false, NOT_RUNNING));
-        std::fs::write(&ini, std::fs::read_to_string(&ini).unwrap().replace("= 6", "= 2")).unwrap();
+        std::fs::write(
+            &ini,
+            std::fs::read_to_string(&ini).unwrap().replace("= 6", "= 2"),
+        )
+        .unwrap();
         release(&d, &mut reg, Some(Domain::Pads), &opts(false, NOT_RUNNING));
         let text = std::fs::read_to_string(&ini).unwrap();
         assert!(!text.contains("StartFullscreen"));
-        assert!(text.contains("= 2"), "quality keys stay owned: domain filter");
+        assert!(
+            text.contains("= 2"),
+            "quality keys stay owned: domain filter"
+        );
         release(&d, &mut reg, None, &opts(false, NOT_RUNNING));
-        assert!(std::fs::read_to_string(&ini).unwrap().contains("= 2"), "hand change kept");
+        assert!(
+            std::fs::read_to_string(&ini).unwrap().contains("= 2"),
+            "hand change kept"
+        );
         assert!(reg.is_empty());
     }
 }

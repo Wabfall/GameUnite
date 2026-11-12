@@ -142,7 +142,12 @@ mod tests {
 
     #[test]
     fn values_round_trip_in_json() {
-        for v in [Value::str("a"), Value::Int(3), Value::Bool(false), Value::Absent] {
+        for v in [
+            Value::str("a"),
+            Value::Int(3),
+            Value::Bool(false),
+            Value::Absent,
+        ] {
             let s = serde_json::to_string(&v).unwrap();
             assert_eq!(serde_json::from_str::<Value>(&s).unwrap(), v);
         }
@@ -150,7 +155,10 @@ mod tests {
 
     #[test]
     fn key_paths_join_for_display() {
-        assert_eq!(KeyPath::new(&["EmuCore/GS", "upscale_multiplier"]).joined(), "EmuCore/GS › upscale_multiplier");
+        assert_eq!(
+            KeyPath::new(&["EmuCore/GS", "upscale_multiplier"]).joined(),
+            "EmuCore/GS › upscale_multiplier"
+        );
         assert_eq!(KeyPath::whole().joined(), "");
     }
 }

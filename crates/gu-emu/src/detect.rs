@@ -126,18 +126,24 @@ mod tests {
 
     fn fake() -> Fake {
         let mut f = Fake::default();
-        f.known.insert("APPDATA".into(), PathBuf::from(r"C:\U\AppData\Roaming"));
-        f.known.insert("DOCUMENTS".into(), PathBuf::from(r"C:\U\Documents"));
+        f.known
+            .insert("APPDATA".into(), PathBuf::from(r"C:\U\AppData\Roaming"));
+        f.known
+            .insert("DOCUMENTS".into(), PathBuf::from(r"C:\U\Documents"));
         f
     }
 
     #[test]
     fn portable_dolphin_uses_its_user_folder() {
         let mut f = fake();
-        f.files.insert(PathBuf::from(r"C:\Emu\Dolphin\portable.txt"));
+        f.files
+            .insert(PathBuf::from(r"C:\Emu\Dolphin\portable.txt"));
         let d = detect(Path::new(r"C:\Emu\Dolphin\Dolphin.exe"), &f).unwrap();
         assert_eq!(d.layout, Layout::Portable);
-        assert_eq!(d.file_path_in("gfx", &f).unwrap(), PathBuf::from(r"C:\Emu\Dolphin\User\Config\GFX.ini"));
+        assert_eq!(
+            d.file_path_in("gfx", &f).unwrap(),
+            PathBuf::from(r"C:\Emu\Dolphin\User\Config\GFX.ini")
+        );
     }
 
     #[test]
@@ -145,7 +151,10 @@ mod tests {
         let f = fake();
         let d = detect(Path::new(r"C:\Program Files\PCSX2\pcsx2-qt.exe"), &f).unwrap();
         assert_eq!(d.layout, Layout::Installed);
-        assert_eq!(d.file_path_in("main", &f).unwrap(), PathBuf::from(r"C:\U\Documents\PCSX2\inis\PCSX2.ini"));
+        assert_eq!(
+            d.file_path_in("main", &f).unwrap(),
+            PathBuf::from(r"C:\U\Documents\PCSX2\inis\PCSX2.ini")
+        );
     }
 
     #[test]
@@ -164,10 +173,16 @@ mod tests {
         let mut f = fake();
         f.files.insert(PathBuf::from(r"C:\R\config.yml"));
         let d = detect(Path::new(r"C:\R\rpcs3.exe"), &f).unwrap();
-        assert_eq!(d.file_path_in("main", &f).unwrap(), PathBuf::from(r"C:\R\config.yml"));
+        assert_eq!(
+            d.file_path_in("main", &f).unwrap(),
+            PathBuf::from(r"C:\R\config.yml")
+        );
         let f = fake();
         let d = detect(Path::new(r"C:\R\rpcs3.exe"), &f).unwrap();
-        assert_eq!(d.file_path_in("main", &f).unwrap(), PathBuf::from(r"C:\R\config\config.yml"));
+        assert_eq!(
+            d.file_path_in("main", &f).unwrap(),
+            PathBuf::from(r"C:\R\config\config.yml")
+        );
     }
 
     #[test]

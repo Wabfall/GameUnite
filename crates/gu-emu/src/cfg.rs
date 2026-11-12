@@ -78,15 +78,20 @@ mod tests {
     #[test]
     fn reads_without_quotes() {
         let c = Cfg::parse(RA);
-        assert_eq!(c.get(&KeyPath::new(&["video_driver"])), Some(Value::str("gl")));
+        assert_eq!(
+            c.get(&KeyPath::new(&["video_driver"])),
+            Some(Value::str("gl"))
+        );
         assert_eq!(c.get(&KeyPath::new(&["nope"])), None);
     }
 
     #[test]
     fn replaces_and_appends_quoted() {
         let mut c = Cfg::parse(RA);
-        c.set(&KeyPath::new(&["video_driver"]), &Value::str("vulkan")).unwrap();
-        c.set(&KeyPath::new(&["cheevos_username"]), &Value::str("me")).unwrap();
+        c.set(&KeyPath::new(&["video_driver"]), &Value::str("vulkan"))
+            .unwrap();
+        c.set(&KeyPath::new(&["cheevos_username"]), &Value::str("me"))
+            .unwrap();
         assert_eq!(
             c.render(),
             "video_driver = \"vulkan\"\ncheevos_enable = \"false\"\ncheevos_username = \"me\"\n"
@@ -96,7 +101,8 @@ mod tests {
     #[test]
     fn removes() {
         let mut c = Cfg::parse(RA);
-        c.set(&KeyPath::new(&["cheevos_enable"]), &Value::Absent).unwrap();
+        c.set(&KeyPath::new(&["cheevos_enable"]), &Value::Absent)
+            .unwrap();
         assert_eq!(c.render(), "video_driver = \"gl\"\n");
     }
 }

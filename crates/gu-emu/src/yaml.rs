@@ -131,8 +131,14 @@ mod tests {
     #[test]
     fn reads_nested_scalars() {
         let y = Yaml::parse(RPCS3);
-        assert_eq!(y.get(&KeyPath::new(&["Video", "Resolution Scale"])), Some(Value::str("100")));
-        assert_eq!(y.get(&KeyPath::new(&["Video", "Vulkan", "Adapter"])), Some(Value::str("")));
+        assert_eq!(
+            y.get(&KeyPath::new(&["Video", "Resolution Scale"])),
+            Some(Value::str("100"))
+        );
+        assert_eq!(
+            y.get(&KeyPath::new(&["Video", "Vulkan", "Adapter"])),
+            Some(Value::str(""))
+        );
         assert_eq!(y.get(&KeyPath::new(&["Video"])), None);
         assert_eq!(y.get(&KeyPath::new(&["Audio", "x"])), None);
     }
@@ -140,21 +146,40 @@ mod tests {
     #[test]
     fn replaces_in_place() {
         let mut y = Yaml::parse(RPCS3);
-        y.set(&KeyPath::new(&["Player 1 Input", "Device"]), &Value::str("XInput Controller 1")).unwrap();
-        assert_eq!(y.render(), RPCS3.replace("Xbox 360 Controller 1", "XInput Controller 1"));
+        y.set(
+            &KeyPath::new(&["Player 1 Input", "Device"]),
+            &Value::str("XInput Controller 1"),
+        )
+        .unwrap();
+        assert_eq!(
+            y.render(),
+            RPCS3.replace("Xbox 360 Controller 1", "XInput Controller 1")
+        );
     }
 
     #[test]
     fn adds_under_an_existing_parent() {
         let mut y = Yaml::parse(RPCS3);
-        y.set(&KeyPath::new(&["Video", "Anisotropic Filter Override"]), &Value::Int(16)).unwrap();
-        assert!(y.render().contains("    Adapter: \"\"\n  Anisotropic Filter Override: 16\nPlayer 1 Input:"));
+        y.set(
+            &KeyPath::new(&["Video", "Anisotropic Filter Override"]),
+            &Value::Int(16),
+        )
+        .unwrap();
+        assert!(y
+            .render()
+            .contains("    Adapter: \"\"\n  Anisotropic Filter Override: 16\nPlayer 1 Input:"));
     }
 
     #[test]
     fn refuses_a_missing_parent_and_a_map() {
         let mut y = Yaml::parse(RPCS3);
-        assert!(matches!(y.set(&KeyPath::new(&["Audio", "x"]), &Value::Int(1)), Err(EditError::MissingParent(_))));
-        assert!(matches!(y.set(&KeyPath::new(&["Video"]), &Value::Int(1)), Err(EditError::NotScalar(_))));
+        assert!(matches!(
+            y.set(&KeyPath::new(&["Audio", "x"]), &Value::Int(1)),
+            Err(EditError::MissingParent(_))
+        ));
+        assert!(matches!(
+            y.set(&KeyPath::new(&["Video"]), &Value::Int(1)),
+            Err(EditError::NotScalar(_))
+        ));
     }
 }

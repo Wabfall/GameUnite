@@ -51,7 +51,12 @@ mod tests {
         let mut r = Registry::default();
         r.files.entry("main".into()).or_default().insert(
             "EmuCore/GS › upscale_multiplier".into(),
-            Owned { origin: Value::str("1"), written: Value::Int(6), domain: Domain::Quality, at: 1 },
+            Owned {
+                origin: Value::str("1"),
+                written: Value::Int(6),
+                domain: Domain::Quality,
+                at: 1,
+            },
         );
         r.save(&p).unwrap();
         assert_eq!(Registry::load(&p), r);
@@ -60,7 +65,10 @@ mod tests {
     #[test]
     fn a_missing_or_broken_file_is_empty() {
         let dir = tempfile::tempdir().unwrap();
-        assert_eq!(Registry::load(&dir.path().join("none.json")), Registry::default());
+        assert_eq!(
+            Registry::load(&dir.path().join("none.json")),
+            Registry::default()
+        );
         let p = dir.path().join("bad.json");
         std::fs::write(&p, "{").unwrap();
         assert_eq!(Registry::load(&p), Registry::default());

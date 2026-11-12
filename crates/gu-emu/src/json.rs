@@ -60,7 +60,9 @@ impl Doc for Json {
             let obj = j
                 .as_object_mut()
                 .ok_or_else(|| EditError::NotScalar(key.joined()))?;
-            j = obj.entry(p.clone()).or_insert_with(|| J::Object(Default::default()));
+            j = obj
+                .entry(p.clone())
+                .or_insert_with(|| J::Object(Default::default()));
         }
         let obj = j
             .as_object_mut()
@@ -91,7 +93,8 @@ mod tests {
         let mut j = Json::parse("{\"a\": {\"b\": 1, \"c\": \"x\"}}\n").unwrap();
         assert_eq!(j.get(&KeyPath::new(&["a", "b"])), Some(Value::Int(1)));
         j.set(&KeyPath::new(&["a", "c"]), &Value::str("y")).unwrap();
-        j.set(&KeyPath::new(&["a", "d", "e"]), &Value::Bool(true)).unwrap();
+        j.set(&KeyPath::new(&["a", "d", "e"]), &Value::Bool(true))
+            .unwrap();
         j.set(&KeyPath::new(&["a", "b"]), &Value::Absent).unwrap();
         assert_eq!(
             j.render(),

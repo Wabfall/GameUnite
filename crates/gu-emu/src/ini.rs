@@ -143,7 +143,10 @@ mod tests {
     #[test]
     fn reads_values_by_section() {
         let i = Ini::parse(PCSX2, Sep::Spaced);
-        assert_eq!(i.get(&k(&["EmuCore/GS", "upscale_multiplier"])), Some(Value::str("1")));
+        assert_eq!(
+            i.get(&k(&["EmuCore/GS", "upscale_multiplier"])),
+            Some(Value::str("1"))
+        );
         assert_eq!(i.get(&k(&["UI", "missing"])), None);
         assert_eq!(i.get(&k(&["Nope", "x"])), None);
     }
@@ -151,36 +154,58 @@ mod tests {
     #[test]
     fn changes_one_line_and_keeps_the_rest() {
         let mut i = Ini::parse(PCSX2, Sep::Spaced);
-        i.set(&k(&["EmuCore/GS", "upscale_multiplier"]), &Value::Int(6)).unwrap();
-        assert_eq!(i.render(), PCSX2.replace("upscale_multiplier = 1", "upscale_multiplier = 6"));
+        i.set(&k(&["EmuCore/GS", "upscale_multiplier"]), &Value::Int(6))
+            .unwrap();
+        assert_eq!(
+            i.render(),
+            PCSX2.replace("upscale_multiplier = 1", "upscale_multiplier = 6")
+        );
     }
 
     #[test]
     fn adds_a_key_at_the_end_of_its_section() {
         let mut i = Ini::parse(PCSX2, Sep::Spaced);
-        i.set(&k(&["UI", "HideMouseCursor"]), &Value::Bool(true)).unwrap();
-        assert!(i.render().contains("StartFullscreen = false\r\nHideMouseCursor = true\r\n\r\n[EmuCore/GS]"));
+        i.set(&k(&["UI", "HideMouseCursor"]), &Value::Bool(true))
+            .unwrap();
+        assert!(i
+            .render()
+            .contains("StartFullscreen = false\r\nHideMouseCursor = true\r\n\r\n[EmuCore/GS]"));
     }
 
     #[test]
     fn adds_a_missing_section_at_the_end() {
         let mut i = Ini::parse(PCSX2, Sep::Spaced);
-        i.set(&k(&["Pad1", "Type"]), &Value::str("DualShock2")).unwrap();
-        assert!(i.render().ends_with("upscale_multiplier = 1\r\n\r\n[Pad1]\r\nType = DualShock2\r\n"));
+        i.set(&k(&["Pad1", "Type"]), &Value::str("DualShock2"))
+            .unwrap();
+        assert!(i
+            .render()
+            .ends_with("upscale_multiplier = 1\r\n\r\n[Pad1]\r\nType = DualShock2\r\n"));
     }
 
     #[test]
     fn tight_files_stay_tight() {
-        let mut i = Ini::parse("[Renderer]\nresolution_setup\\default=true\nresolution_setup=2\n", Sep::Spaced);
-        i.set(&k(&["Renderer", "resolution_setup"]), &Value::Int(6)).unwrap();
-        i.set(&k(&["Renderer", "resolution_setup\\default"]), &Value::Bool(false)).unwrap();
-        assert_eq!(i.render(), "[Renderer]\nresolution_setup\\default=false\nresolution_setup=6\n");
+        let mut i = Ini::parse(
+            "[Renderer]\nresolution_setup\\default=true\nresolution_setup=2\n",
+            Sep::Spaced,
+        );
+        i.set(&k(&["Renderer", "resolution_setup"]), &Value::Int(6))
+            .unwrap();
+        i.set(
+            &k(&["Renderer", "resolution_setup\\default"]),
+            &Value::Bool(false),
+        )
+        .unwrap();
+        assert_eq!(
+            i.render(),
+            "[Renderer]\nresolution_setup\\default=false\nresolution_setup=6\n"
+        );
     }
 
     #[test]
     fn removes_a_key() {
         let mut i = Ini::parse(PCSX2, Sep::Spaced);
-        i.set(&k(&["UI", "StartFullscreen"]), &Value::Absent).unwrap();
+        i.set(&k(&["UI", "StartFullscreen"]), &Value::Absent)
+            .unwrap();
         assert!(!i.render().contains("StartFullscreen"));
         assert!(i.render().contains("; comment"));
     }
@@ -203,6 +228,9 @@ mod tests {
     #[test]
     fn wrong_path_lengths_are_refused() {
         let mut i = Ini::parse("", Sep::Tight);
-        assert!(matches!(i.set(&k(&["a", "b", "c"]), &Value::Int(1)), Err(EditError::BadPath(_))));
+        assert!(matches!(
+            i.set(&k(&["a", "b", "c"]), &Value::Int(1)),
+            Err(EditError::BadPath(_))
+        ));
     }
 }

@@ -108,22 +108,39 @@ mod tests {
     #[test]
     fn reads_and_replaces_text() {
         let mut x = Xml::parse(CEMU);
-        assert_eq!(x.get(&KeyPath::new(&["content", "Graphic", "api"])), Some(Value::str("0")));
-        x.set(&KeyPath::new(&["content", "Graphic", "api"]), &Value::Int(1)).unwrap();
+        assert_eq!(
+            x.get(&KeyPath::new(&["content", "Graphic", "api"])),
+            Some(Value::str("0"))
+        );
+        x.set(
+            &KeyPath::new(&["content", "Graphic", "api"]),
+            &Value::Int(1),
+        )
+        .unwrap();
         assert_eq!(x.render(), CEMU.replace("<api>0</api>", "<api>1</api>"));
     }
 
     #[test]
     fn fills_an_empty_element() {
         let mut x = Xml::parse(CEMU);
-        assert_eq!(x.get(&KeyPath::new(&["content", "Graphic", "VSync"])), Some(Value::str("")));
-        x.set(&KeyPath::new(&["content", "Graphic", "VSync"]), &Value::Int(1)).unwrap();
+        assert_eq!(
+            x.get(&KeyPath::new(&["content", "Graphic", "VSync"])),
+            Some(Value::str(""))
+        );
+        x.set(
+            &KeyPath::new(&["content", "Graphic", "VSync"]),
+            &Value::Int(1),
+        )
+        .unwrap();
         assert!(x.render().contains("<VSync>1</VSync>"));
     }
 
     #[test]
     fn missing_elements_are_errors() {
         let mut x = Xml::parse(CEMU);
-        assert!(matches!(x.set(&KeyPath::new(&["content", "Audio"]), &Value::Int(1)), Err(EditError::NotFound(_))));
+        assert!(matches!(
+            x.set(&KeyPath::new(&["content", "Audio"]), &Value::Int(1)),
+            Err(EditError::NotFound(_))
+        ));
     }
 }

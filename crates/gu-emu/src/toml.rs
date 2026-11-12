@@ -75,17 +75,32 @@ mod tests {
     #[test]
     fn reads_typed_values() {
         let t = Toml::parse(XEMU).unwrap();
-        assert_eq!(t.get(&KeyPath::new(&["input", "bindings", "port1"])), Some(Value::str("abc")));
-        assert_eq!(t.get(&KeyPath::new(&["display", "render_scale"])), Some(Value::Int(1)));
+        assert_eq!(
+            t.get(&KeyPath::new(&["input", "bindings", "port1"])),
+            Some(Value::str("abc"))
+        );
+        assert_eq!(
+            t.get(&KeyPath::new(&["display", "render_scale"])),
+            Some(Value::Int(1))
+        );
         assert_eq!(t.get(&KeyPath::new(&["display", "nope"])), None);
     }
 
     #[test]
     fn sets_creates_and_removes_keeping_comments() {
         let mut t = Toml::parse(XEMU).unwrap();
-        t.set(&KeyPath::new(&["display", "render_scale"]), &Value::Int(4)).unwrap();
-        t.set(&KeyPath::new(&["general", "show_welcome"]), &Value::Bool(false)).unwrap();
-        t.set(&KeyPath::new(&["input", "bindings", "port1"]), &Value::Absent).unwrap();
+        t.set(&KeyPath::new(&["display", "render_scale"]), &Value::Int(4))
+            .unwrap();
+        t.set(
+            &KeyPath::new(&["general", "show_welcome"]),
+            &Value::Bool(false),
+        )
+        .unwrap();
+        t.set(
+            &KeyPath::new(&["input", "bindings", "port1"]),
+            &Value::Absent,
+        )
+        .unwrap();
         let out = t.render();
         assert!(out.starts_with("# xemu\n"));
         assert!(out.contains("render_scale = 4"));
