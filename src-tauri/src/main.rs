@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+mod commands_roots;
 mod commands_saves;
 mod console;
 mod events;
@@ -145,6 +146,17 @@ fn main() {
             commands::remap_pad,
             commands::reset_pad,
             commands::system_list,
+            commands_roots::roots_list,
+            commands_roots::root_add,
+            commands_roots::root_remove,
+            commands_roots::root_set_watch,
+            commands_roots::unrecognised_list,
+            commands_roots::unrecognised_fix,
+            commands_roots::unrecognised_ignore,
+            commands_roots::list_dirs,
+            commands_roots::organise_plan,
+            commands_roots::organise_apply,
+            commands_roots::organise_undo,
             commands::home_spec,
             commands::set_home_spec,
             commands::reset_home,

@@ -244,6 +244,25 @@ impl Library {
         tx.commit()?;
         Ok(())
     }
+
+    /// `(root_id, system_id, count)` of the games not missing.
+    pub fn root_counts(&self) -> Result<Vec<(String, String, i64)>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT root_id, system_id, count(*) FROM games WHERE missing_since IS NULL \
+             GROUP BY root_id, system_id",
+        )?;
+        let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// `(root_id, absolute path, is_dir, guess)` of what the last scan could not recognise.
+    pub fn unrecognised_rows(&self) -> Result<Vec<(String, String, bool, Option<String>)>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT root_id, path, is_dir, guess FROM unrecognised ORDER BY root_id, path",
+        )?;
+        let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
 }
 
 fn hide_absent_systems(tx: &Transaction, keep: &HashSet<&str>) -> Result<()> {

@@ -42,6 +42,9 @@ export type NewPage =
   | { kind: "settings_sub"; sub: string; title: string }
   | { kind: "home_editor" }
   | { kind: "systems_editor" }
+  | { kind: "roots" }
+  | { kind: "unrecognised" }
+  | { kind: "organise"; rootId: string }
   | { kind: "players" };
 export type Page = NewPage & { key: number };
 

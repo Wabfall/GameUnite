@@ -31,4 +31,8 @@ folderSystems: { [key in string]?: string },
 /**
  * Network roots are rescanned this often (minutes); 0 = only on demand.
  */
-rescanMinutes: number, };
+rescanMinutes: number, 
+/**
+ * Absolute paths the user told "Not recognised" to ignore.
+ */
+ignored: Array<string>, };

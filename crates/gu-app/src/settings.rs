@@ -54,6 +54,8 @@ pub struct LibrarySettings {
     pub folder_systems: std::collections::BTreeMap<String, String>,
     /// Network roots are rescanned this often (minutes); 0 = only on demand.
     pub rescan_minutes: u32,
+    /// Absolute paths the user told "Not recognised" to ignore.
+    pub ignored: Vec<String>,
 }
 
 impl Default for LibrarySettings {
@@ -66,6 +68,7 @@ impl Default for LibrarySettings {
             roots: Vec::new(),
             folder_systems: std::collections::BTreeMap::new(),
             rescan_minutes: 60,
+            ignored: Vec::new(),
         }
     }
 }

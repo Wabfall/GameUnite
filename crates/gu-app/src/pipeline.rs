@@ -223,6 +223,10 @@ pub fn load_sources(settings: &Settings, home: &Path, systems_dir: &Path) -> Sou
             unrecognised.push((root.id.clone(), path.clone(), false, None));
         }
     }
+    unrecognised.retain(|(_, path, _, _)| {
+        let text = path.to_string_lossy();
+        !settings.library.ignored.iter().any(|i| i == &text)
+    });
     let dirs = resolved.dirs;
 
     let mut rules = parse_find_rules(gu_systems::FIND_RULES_XML).unwrap_or_default();

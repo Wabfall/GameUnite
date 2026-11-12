@@ -593,6 +593,40 @@ impl AppState {
         *locked(&self.rom_watch) = watcher;
     }
 
+    /// The roots in use (the legacy folder when `library.roots` is empty).
+    pub fn library_roots(&self) -> Vec<gu_app::roots::LibraryRoot> {
+        let settings = self.settings();
+        gu_app::roots::effective_roots(&settings, &self.sources().rom_root)
+    }
+
+    pub fn root_path(&self, id: &str) -> Option<PathBuf> {
+        self.library_roots()
+            .into_iter()
+            .find(|r| r.id == id)
+            .map(|r| r.path)
+    }
+
+    /// `(root_id, system_id, game count)` of the library.
+    pub fn root_counts(&self) -> anyhow::Result<Vec<(String, String, i64)>> {
+        Ok(locked(&self.lib).root_counts()?)
+    }
+
+    /// `(root_id, path, is_dir, guess)` of the "Not recognised" list.
+    pub fn unrecognised(&self) -> anyhow::Result<Vec<(String, String, bool, Option<String>)>> {
+        Ok(locked(&self.lib).unrecognised_rows()?)
+    }
+
+    /// Changes settings and forgets the cached sources (roots, systems, aliases).
+    pub(crate) fn change_settings(
+        &self,
+        f: impl FnOnce(&mut Settings),
+    ) -> anyhow::Result<Settings> {
+        self.require_full()?;
+        let next = self.update_settings(f)?;
+        *locked(&self.sources) = None;
+        Ok(next)
+    }
+
     /// Prepares and starts a game; one at a time. `emulator`: for this launch only.
     pub fn begin(
         &self,
