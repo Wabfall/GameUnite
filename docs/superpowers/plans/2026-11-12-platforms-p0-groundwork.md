@@ -279,7 +279,7 @@ git commit -m "feat: platform capabilities, settings hide what a platform cannot
 - Move: `catalog/es_find_rules.xml` → `catalog/find_rules/windows.xml`; Create: `catalog/find_rules/{macos,linux,android}.xml`
 - Modify: `catalog/systems.json`, `catalog/SYSTEMS.md`, `THIRD-PARTY.md`
 
-- [ ] **Step 1: Write the failing tests** in `gu-systems`:
+- [x] **Step 1: Write the failing tests** in `gu-systems`:
 
 ```rust
 #[test]
@@ -303,10 +303,10 @@ fn every_platform_has_find_rules() {
 }
 ```
 
-- [ ] **Step 2: Run them to verify they fail.** Expected: FAIL.
-- [ ] **Step 3: Implement.** `System.commands` becomes `BTreeMap<String, Vec<Command>>` keyed by `Platform::key()` (`catalogVersion` 2; a `#[serde(deserialize_with)]` accepting the old list as `windows` keeps old user override files readable), `commands_for(platform)`, `to_def(system, platform)`; `load_sources` passes `gu_core::platform::current()`; a system with no command for the platform is hidden from the library on that platform (not deleted from the catalog). `find_rules_xml(platform)` embeds the four files. `systems-import --platform <key>` refreshes one platform's commands from ES-DE's `resources/systems/<platform>/es_systems.xml` and copies its `es_find_rules.xml`. ES-DE's Android rules use rule types that the Windows parser ignores (`androidpackage`): extend `RuleKind` with `AndroidPackage` now so the file parses (A1 uses it), and check the other types of the macOS and Linux files (`staticpath` with `~`, `systempath`) are all known. Run the import for `macos`, `linux` and `android`, update `SYSTEMS.md` (ES-DE version per platform) and `THIRD-PARTY.md` (same MIT notice, now four folders).
-- [ ] **Step 4: Run** `cargo test --workspace`. Expected: PASS; Windows commands unchanged (`git diff` of the Windows part of `systems.json` is empty apart from the new nesting).
-- [ ] **Step 5: Commit**
+- [x] **Step 2: Run them to verify they fail.** Expected: FAIL.
+- [x] **Step 3: Implement.** `System.commands` becomes `BTreeMap<String, Vec<Command>>` keyed by `Platform::key()` (`catalogVersion` 2; a `#[serde(deserialize_with)]` accepting the old list as `windows` keeps old user override files readable), `commands_for(platform)`, `to_def(system, platform)`; `load_sources` passes `gu_core::platform::current()`; a system with no command for the platform is hidden from the library on that platform (not deleted from the catalog). `find_rules_xml(platform)` embeds the four files. `systems-import --platform <key>` refreshes one platform's commands from ES-DE's `resources/systems/<platform>/es_systems.xml` and copies its `es_find_rules.xml`. ES-DE's Android rules use rule types that the Windows parser ignores (`androidpackage`): extend `RuleKind` with `AndroidPackage` now so the file parses (A1 uses it), and check the other types of the macOS and Linux files (`staticpath` with `~`, `systempath`) are all known. Run the import for `macos`, `linux` and `android`, update `SYSTEMS.md` (ES-DE version per platform) and `THIRD-PARTY.md` (same MIT notice, now four folders).
+- [x] **Step 4: Run** `cargo test --workspace`. Expected: PASS; Windows commands unchanged (`git diff` of the Windows part of `systems.json` is empty apart from the new nesting).
+- [x] **Step 5: Commit**
 
 ```bash
 git add catalog crates THIRD-PARTY.md
@@ -322,9 +322,9 @@ The emulator catalogue (E1, `catalog/emulators.json`) already keys downloads by 
 **Files:**
 - Modify: `src-tauri/tauri.conf.json` (bundle `targets` per platform), `src-tauri/src/*.rs` (any remaining Windows-only code in the app crate)
 
-- [ ] **Step 1:** `npm run tauri build -- --bundles app` on the Mac and `npm run tauri build -- --bundles appimage` on Linux (or in the CI jobs of Task 3, as an extra step `npm run tauri build -- --no-bundle` to keep the job short). Fix what fails in `src-tauri` with the same `cfg` approach as Task 1 (`foreground.rs`, `sleep.rs`, `console.rs`, `input.rs` probably have Win32 calls: give each a `#[cfg(not(windows))]` no-op for now; M1 and L1 fill them).
+- [x] **Step 1:** `npm run tauri build -- --bundles app` on the Mac and `npm run tauri build -- --bundles appimage` on Linux (or in the CI jobs of Task 3, as an extra step `npm run tauri build -- --no-bundle` to keep the job short). Fix what fails in `src-tauri` with the same `cfg` approach as Task 1 (`foreground.rs`, `sleep.rs`, `console.rs`, `input.rs` probably have Win32 calls: give each a `#[cfg(not(windows))]` no-op for now; M1 and L1 fill them).
 - [ ] **Step 2:** Start the built app on the Mac with `GAMEUNITE_DATA_DIR` pointing to a test folder and an ES-DE-less setup: the window opens, Home shows the empty library message, Settings opens. Note anything visibly broken for Task 7.
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add src-tauri .github
