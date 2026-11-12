@@ -145,8 +145,8 @@ pub fn param_sfo_of_game(path: &Path) -> Option<Sfo> {
     let b = if path.is_dir() {
         std::fs::read(path.join("PS3_GAME").join("PARAM.SFO")).ok()?
     } else {
-        let iso = std::fs::read(path).ok()?;
-        crate::games::iso9660::read_file(&iso, "PS3_GAME/PARAM.SFO")?
+        let mut iso = std::io::BufReader::new(std::fs::File::open(path).ok()?);
+        crate::games::iso9660::read_file_from(&mut iso, "PS3_GAME/PARAM.SFO")?
     };
     param_sfo(&b)
 }

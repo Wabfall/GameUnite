@@ -1,5 +1,7 @@
 //! The little ISO 9660 that PS3 discs need: one file by path from the primary volume descriptor.
 
+use std::io::{Read, Seek, SeekFrom};
+
 const SECTOR: usize = 2048;
 
 /// `(extent LBA, data length, is a directory, name)` of a directory record.
@@ -22,11 +24,24 @@ fn name(b: &[u8]) -> Option<String> {
     Some(s.trim_end_matches('.').to_string())
 }
 
+/// Directories and files read from an image are capped: PARAM.SFO and its folders are tiny.
+const MAX_READ: u64 = 16 << 20;
+
+/// `len` bytes at sector `lba`.
+fn read_at<R: Read + Seek>(r: &mut R, lba: u32, len: u32) -> Option<Vec<u8>> {
+    if u64::from(len) > MAX_READ {
+        return None;
+    }
+    r.seek(SeekFrom::Start(u64::from(lba) * SECTOR as u64))
+        .ok()?;
+    let mut buf = vec![0u8; len as usize];
+    r.read_exact(&mut buf).ok()?;
+    Some(buf)
+}
+
 /// A child by name (case-insensitive) in the directory at `lba`.
-fn find(iso: &[u8], lba: u32, size: u32, want: &str) -> Option<(u32, u32, bool)> {
-    let start = (lba as usize).checked_mul(SECTOR)?;
-    let end = start.checked_add(size as usize)?;
-    let dir = iso.get(start..end)?;
+fn find<R: Read + Seek>(r: &mut R, lba: u32, size: u32, want: &str) -> Option<(u32, u32, bool)> {
+    let dir = read_at(r, lba, size)?;
     let mut i = 0;
     while i < dir.len() {
         let len = dir[i] as usize;
@@ -46,9 +61,10 @@ fn find(iso: &[u8], lba: u32, size: u32, want: &str) -> Option<(u32, u32, bool)>
     None
 }
 
-/// Bytes of the file at `path` (`/` between components) in an ISO image.
-pub fn read_file(iso: &[u8], path: &str) -> Option<Vec<u8>> {
-    let pvd = iso.get(16 * SECTOR..17 * SECTOR)?;
+/// Bytes of the file at `path` (`/` between components) in an ISO image, reading only the
+/// sectors it needs (a PS3 image weighs tens of gigabytes).
+pub fn read_file_from<R: Read + Seek>(r: &mut R, path: &str) -> Option<Vec<u8>> {
+    let pvd = read_at(r, 16, SECTOR as u32)?;
     if pvd.first() != Some(&1) || pvd.get(1..6)? != b"CD001" {
         return None;
     }
@@ -57,7 +73,7 @@ pub fn read_file(iso: &[u8], path: &str) -> Option<Vec<u8>> {
         if !is_dir {
             return None;
         }
-        let (l, s, d) = find(iso, lba, size, part)?;
+        let (l, s, d) = find(r, lba, size, part)?;
         lba = l;
         size = s;
         is_dir = d;
@@ -65,9 +81,12 @@ pub fn read_file(iso: &[u8], path: &str) -> Option<Vec<u8>> {
     if is_dir || path.trim_matches('/').is_empty() {
         return None;
     }
-    let start = (lba as usize).checked_mul(SECTOR)?;
-    let end = start.checked_add(size as usize)?;
-    Some(iso.get(start..end)?.to_vec())
+    read_at(r, lba, size)
+}
+
+/// [`read_file_from`] on an image in memory.
+pub fn read_file(iso: &[u8], path: &str) -> Option<Vec<u8>> {
+    read_file_from(&mut std::io::Cursor::new(iso), path)
 }
 
 #[cfg(test)]
