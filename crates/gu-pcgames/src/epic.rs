@@ -50,15 +50,21 @@ pub fn epic_games(manifests_dir: &Path) -> Vec<PcGame> {
         if !install_dir.as_ref().is_some_and(|d| d.is_dir()) {
             continue;
         }
+        let install_uri =
+            Some(format!("com.epicgames.launcher://apps/{}?action=install", item.app_name));
         out.push(PcGame {
             store: Store::Epic,
             launch_uri: format!(
                 "com.epicgames.launcher://apps/{}?action=launch&silent=true",
                 item.app_name
             ),
+            install_uri,
             install_dir,
             name: item.display_name,
             id: item.app_name,
+            installed: true,
+            playtime_s: None,
+            last_played: None,
             images: Vec::new(),
         });
     }

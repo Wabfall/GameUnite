@@ -616,6 +616,10 @@ mod tests {
             name: name.into(),
             install_dir: None,
             launch_uri: String::new(),
+            install_uri: None,
+            installed: true,
+            playtime_s: None,
+            last_played: None,
             images: Vec::new(),
         }
     }

@@ -124,12 +124,17 @@ fn read_manifest(path: &Path, apps: &Path) -> Option<PcGame> {
     if !install_dir.is_dir() {
         return None;
     }
+    let install_uri = Some(format!("steam://install/{appid}"));
     Some(PcGame {
         store: Store::Steam,
         launch_uri: format!("steam://rungameid/{appid}"),
+        install_uri,
         id: appid,
         name,
         install_dir: Some(install_dir),
+        installed: true,
+        playtime_s: None,
+        last_played: None,
         images: Vec::new(),
     })
 }
