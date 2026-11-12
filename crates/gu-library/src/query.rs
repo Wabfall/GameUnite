@@ -171,6 +171,8 @@ pub struct GameQuery {
     pub with_art: bool,
     /// Only games with a video.
     pub with_video: bool,
+    /// Only games that live on a host, or have a copy there.
+    pub remote_only: bool,
     pub include_hidden: bool,
     pub sort: SortBy,
     pub offset: u32,
@@ -195,6 +197,7 @@ impl Default for GameQuery {
             text: None,
             with_art: false,
             with_video: false,
+            remote_only: false,
             include_hidden: false,
             sort: SortBy::Name,
             offset: 0,
@@ -430,6 +433,9 @@ impl GameQuery {
         }
         if self.installed_only {
             conds.push("g.installed = 1".into());
+        }
+        if self.remote_only {
+            conds.push("(g.remote_host IS NOT NULL OR g.remote_alt_host IS NOT NULL)".into());
         }
         if let Some(r) = self.min_rating {
             conds.push("g.rating >= ?".into());

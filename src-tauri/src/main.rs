@@ -143,6 +143,7 @@ fn main() {
             commands::search,
             commands::toggle_favorite,
             commands::launch,
+            commands::launch_remote,
             commands_saves::resume_state,
             commands::stop_game,
             commands::reimport,

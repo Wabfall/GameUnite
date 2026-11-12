@@ -476,6 +476,17 @@ function remoteItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
   } else {
     items.push({ kind: "info", id: "remoteClientNone", label: t("set.remote.client.paired"), value: t("set.remote.devices.none") });
   }
+  items.push({
+    kind: "choice",
+    id: "remotePrefer",
+    label: t("set.remote.client.prefer"),
+    path: "remote.prefer",
+    options: [
+      { value: "local", label: t("set.remote.client.prefer.local") },
+      { value: "remote", label: t("set.remote.client.prefer.remote") },
+    ],
+  });
+  items.push(toggle("remotePassResolution", t("set.remote.client.passResolution"), "remote.passResolution"));
   items.push({ kind: "sep", id: "remoteClientSep" });
   items.push({
     kind: "info",

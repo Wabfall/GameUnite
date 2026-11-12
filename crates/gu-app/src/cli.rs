@@ -771,10 +771,8 @@ pub fn run_console(
         }
         CliCommand::RemotePair(host) => {
             let (addr, fingerprint, name) = if let Ok(addr) = host.parse::<std::net::SocketAddr>() {
-                let fp = gu_link::client::fetch_fingerprint(
-                    addr,
-                    std::time::Duration::from_secs(5),
-                )?;
+                let fp =
+                    gu_link::client::fetch_fingerprint(addr, std::time::Duration::from_secs(5))?;
                 (addr, fp, host.clone())
             } else {
                 let found = gu_link::mdns::Mdns::new()?

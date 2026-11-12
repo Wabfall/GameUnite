@@ -29,4 +29,8 @@ withArt: boolean,
 /**
  * Only games with a video.
  */
-withVideo: boolean, includeHidden: boolean, sort: SortBy, offset: number, limit: number, };
+withVideo: boolean, 
+/**
+ * Only games that live on a host, or have a copy there.
+ */
+remoteOnly: boolean, includeHidden: boolean, sort: SortBy, offset: number, limit: number, };

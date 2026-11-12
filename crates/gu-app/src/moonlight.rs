@@ -111,10 +111,7 @@ pub fn find(env: &dyn MoonlightEnv) -> Result<Moonlight, NotInstalled> {
     find_for(Platform::current(), env)
 }
 
-pub fn find_for(
-    platform: Platform,
-    env: &dyn MoonlightEnv,
-) -> Result<Moonlight, NotInstalled> {
+pub fn find_for(platform: Platform, env: &dyn MoonlightEnv) -> Result<Moonlight, NotInstalled> {
     let home = env.home();
     let exe = match platform {
         Platform::Windows => [
@@ -133,16 +130,18 @@ pub fn find_for(
         .or_else(|| env.which("moonlight")),
         Platform::Linux => env.which("moonlight").or_else(|| {
             let dir = home.join("Applications");
-            env.entries(&dir)
-                .into_iter()
-                .find(|p| {
-                    p.file_name()
-                        .map(|n| n.to_string_lossy().to_ascii_lowercase().contains("moonlight"))
+            env.entries(&dir).into_iter().find(|p| {
+                p.file_name()
+                    .map(|n| {
+                        n.to_string_lossy()
+                            .to_ascii_lowercase()
+                            .contains("moonlight")
+                    })
+                    .unwrap_or(false)
+                    && p.extension()
+                        .map(|e| e.eq_ignore_ascii_case("appimage"))
                         .unwrap_or(false)
-                        && p.extension()
-                            .map(|e| e.eq_ignore_ascii_case("appimage"))
-                            .unwrap_or(false)
-                })
+            })
         }),
     };
     if let Some(exe) = exe {
@@ -353,7 +352,13 @@ mod tests {
         assert_eq!(program, PathBuf::from("flatpak"));
         assert_eq!(
             args,
-            vec!["run", "com.moonlight_stream.Moonlight", "stream", "pc", "GameUnite"]
+            vec![
+                "run",
+                "com.moonlight_stream.Moonlight",
+                "stream",
+                "pc",
+                "GameUnite"
+            ]
         );
     }
 }

@@ -291,6 +291,12 @@ pub fn start(
             r.run_in_background,
         ),
         Plan::Store { .. } => (None, None, false),
+        Plan::Remote { .. } => {
+            return Err(fail(
+                FailureKind::Failed,
+                "a remote game opens a stream, not a process".into(),
+            ))
+        }
     };
     let pre = gu_events::run(
         &cfg.scripts_dir,
@@ -330,6 +336,7 @@ pub fn start(
                 .clone()
                 .map(|d| Watch::folder(d, cfg.appear_timeout))
         }
+        Plan::Remote { .. } => None,
     };
     let now = chrono::Utc::now().timestamp();
     let session = locked(lib)
@@ -392,7 +399,7 @@ impl Running {
     ) -> Ended {
         let grace = match self.target.plan {
             Plan::Store { .. } => cfg.pc_close_grace,
-            Plan::Command(_) => cfg.close_grace,
+            Plan::Command(_) | Plan::Remote { .. } => cfg.close_grace,
         };
         let self_exit = self.exits_by_itself(cfg);
         let mut stopping: Option<Instant> = None;

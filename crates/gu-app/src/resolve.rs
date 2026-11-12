@@ -8,7 +8,7 @@ use gu_esde::m3u::{is_m3u, m3u_discs};
 use gu_esde::systems::SystemDef;
 use gu_launcher::{choose_command, resolve, HostEnv, LaunchContext, Resolved};
 use gu_library::{LaunchPrefs, Library};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use ts_rs::TS;
 
@@ -43,6 +43,23 @@ pub enum Plan {
         uri: String,
         install_dir: Option<PathBuf>,
     },
+    /// Played on a paired host through Moonlight.
+    Remote {
+        /// Host id (its certificate fingerprint).
+        host: String,
+        /// The host's game id.
+        game: String,
+    },
+}
+
+/// Which copy starts: the one on this machine, or the host's.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum PlayLocation {
+    #[default]
+    Local,
+    Remote,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -99,7 +116,7 @@ fn launch_path(p: &LaunchPrefs, dir: &Path) -> (String, Option<PathBuf>) {
     (p.path.clone(), p.is_dir.then(|| dir.join(&p.path)))
 }
 
-/// What starts game `id`. `emulator`: a label for this launch only (launch error screen).
+/// What starts game `id` on this machine. `emulator`: a label for this launch only.
 pub fn prepare(
     src: &Sources,
     lib: &Library,
@@ -107,7 +124,39 @@ pub fn prepare(
     emulator: Option<&str>,
     env: &dyn HostEnv,
 ) -> anyhow::Result<Target> {
+    prepare_at(src, lib, id, emulator, PlayLocation::Local, env)
+}
+
+/// What starts game `id`, here or on the host that shares it.
+pub fn prepare_at(
+    src: &Sources,
+    lib: &Library,
+    id: GameId,
+    emulator: Option<&str>,
+    location: PlayLocation,
+    env: &dyn HostEnv,
+) -> anyhow::Result<Target> {
     let p = prefs_of(lib, id)?;
+    if location == PlayLocation::Remote {
+        let detail = lib
+            .game(id)?
+            .ok_or_else(|| anyhow!("game {id} is not in the library"))?;
+        let remote = detail
+            .remote
+            .ok_or_else(|| anyhow!("{} is not shared by a paired host", p.name))?;
+        return Ok(Target {
+            id,
+            name: p.name.clone(),
+            system_id: p.system_id.clone(),
+            system_full: detail.summary.system_name,
+            script_path: String::new(),
+            game_path: String::new(),
+            plan: Plan::Remote {
+                host: remote.host,
+                game: remote.game,
+            },
+        });
+    }
     if p.system_id == PC_SYSTEM {
         if !p.installed {
             bail!(
@@ -186,6 +235,7 @@ pub fn resolve_game(
     match prepare(src, lib, id, None, env)?.plan {
         Plan::Command(r) => Ok(r),
         Plan::Store { .. } => bail!("{system}/{path} is a store game"),
+        Plan::Remote { .. } => bail!("{system}/{path} is a remote game"),
     }
 }
 
@@ -362,7 +412,7 @@ mod tests {
     use gu_core::SystemInfo;
     use gu_esde::find_rules::{FindRules, Rule, RuleKind};
     use gu_esde::systems::CommandDef;
-    use gu_library::{ImportBatch, ImportGame, ImportSystem, Library};
+    use gu_library::{ImportBatch, ImportGame, ImportSystem, Library, RemoteGame};
     use std::collections::HashSet;
 
     #[derive(Default)]
@@ -505,6 +555,69 @@ mod tests {
         lib.set_game_emulator(id, Some("A")).unwrap();
         let e = prepare(&src, &lib, id, None, &env()).unwrap_err();
         assert!(format!("{e:#}").contains("with \"A\""), "{e:#}");
+    }
+
+    #[test]
+    fn a_game_with_a_host_copy_starts_here_or_there() {
+        let tmp = tempfile::tempdir().unwrap();
+        let src = source(tmp.path());
+        let mut lib = Library::open_in_memory().unwrap();
+        let mut portal = ImportGame::new("steam:1", "Portal", "steam");
+        portal.launch_uri = Some("steam://rungameid/1".into());
+        lib.apply_import(
+            &ImportBatch {
+                systems: vec![ImportSystem {
+                    info: SystemInfo {
+                        id: "pcgames".into(),
+                        name: "PC".into(),
+                        full_name: "PC".into(),
+                        manufacturer: None,
+                        year: None,
+                        rom_dir: PathBuf::new(),
+                        extensions: vec![],
+                        platform_ids: vec![],
+                        sort_order: 0,
+                        hidden: false,
+                    },
+                    alt_emulator: None,
+                    games: vec![portal],
+                }],
+                collections: Vec::new(),
+            },
+            1,
+        )
+        .unwrap();
+        let id = lib.game_id("pcgames", "steam:1").unwrap().unwrap();
+        lib.sync_remote(
+            "host-a",
+            &[RemoteGame {
+                host_id: "host-a".into(),
+                game_id: "77".into(),
+                system: "pcgames".into(),
+                system_name: "PC".into(),
+                name: "Portal".into(),
+                key: Some("steam:1".into()),
+                playtime_s: 0,
+                last_played: None,
+                players_max: None,
+                genre: None,
+                year: None,
+                description: None,
+                media: Vec::new(),
+            }],
+            2,
+        )
+        .unwrap();
+        let local = prepare(&src, &lib, id, None, &env()).unwrap();
+        assert!(matches!(local.plan, Plan::Store { .. }), "{local:?}");
+        let remote = prepare_at(&src, &lib, id, None, PlayLocation::Remote, &env()).unwrap();
+        assert_eq!(
+            remote.plan,
+            Plan::Remote {
+                host: "host-a".into(),
+                game: "77".into()
+            }
+        );
     }
 
     #[test]

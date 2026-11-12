@@ -89,8 +89,7 @@ pub fn remote_fingerprint(addr: String) -> CmdResult<String> {
     let addr = addr
         .parse()
         .map_err(|_| format!("invalid address {addr}"))?;
-    gu_link::client::fetch_fingerprint(addr, Duration::from_secs(5))
-        .map_err(|e| format!("{e:#}"))
+    gu_link::client::fetch_fingerprint(addr, Duration::from_secs(5)).map_err(|e| format!("{e:#}"))
 }
 
 /// Asks a host to show a pairing code.
@@ -117,7 +116,8 @@ pub fn remote_pair_finish(
     let socket = addr
         .parse()
         .map_err(|_| format!("invalid address {addr}"))?;
-    let client = remote_client::pairing_client(socket, &fingerprint).map_err(|e| format!("{e:#}"))?;
+    let client =
+        remote_client::pairing_client(socket, &fingerprint).map_err(|e| format!("{e:#}"))?;
     let host = remote_client::finish_pairing(
         &remote_dir(&app),
         state.secrets(),

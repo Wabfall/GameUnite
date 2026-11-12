@@ -1,5 +1,6 @@
 //! `settings.json`: every setting of GameUnite (spec §11), exported to TypeScript.
 
+use crate::resolve::PlayLocation;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -455,6 +456,10 @@ pub struct RemoteSettings {
     pub port: u16,
     /// Systems whose games are shared (`pcgames` shares installed store games).
     pub shared_systems: Vec<String>,
+    /// Copy started by default when a game is both here and on a host.
+    pub prefer: PlayLocation,
+    /// Pass this screen's resolution and frame rate to Moonlight.
+    pub pass_resolution: bool,
 }
 
 impl Default for RemoteSettings {
@@ -466,6 +471,8 @@ impl Default for RemoteSettings {
             shared_systems: ["pcgames", "ps3", "switch", "wiiu", "xbox360"]
                 .map(String::from)
                 .to_vec(),
+            prefer: PlayLocation::Local,
+            pass_resolution: true,
         }
     }
 }

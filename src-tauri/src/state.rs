@@ -942,6 +942,66 @@ impl AppState {
         Ok((running, started))
     }
 
+    /// Starts a game on its paired host: no local process, Moonlight fills the slot.
+    pub fn begin_remote(
+        &self,
+        id: GameId,
+    ) -> Result<(gu_app::resolve::Target, Arc<AtomicBool>), LaunchFailure> {
+        let name = self
+            .game(id)
+            .ok()
+            .flatten()
+            .map(|d| d.summary.name)
+            .unwrap_or_default();
+        {
+            let lib = locked(&self.lib);
+            if lib.restriction().kid_only && !lib.is_visible(id).unwrap_or(false) {
+                return Err(LaunchFailure::new(
+                    id,
+                    &name,
+                    FailureKind::Failed,
+                    "game_not_allowed",
+                ));
+            }
+        }
+        let mut active = locked(&self.active);
+        if let Some(a) = active.as_ref() {
+            return Err(LaunchFailure::new(
+                id,
+                &name,
+                FailureKind::AlreadyRunning,
+                a.name.clone(),
+            ));
+        }
+        let src = self.sources();
+        let target = {
+            let lib = locked(&self.lib);
+            resolve::prepare_at(
+                &src,
+                &lib,
+                id,
+                None,
+                gu_app::resolve::PlayLocation::Remote,
+                &RealEnv,
+            )
+            .map_err(|e| LaunchFailure::from_error(id, &name, &e))?
+        };
+        let stop = Arc::new(AtomicBool::new(false));
+        *active = Some(Active {
+            name: target.name.clone(),
+            stop: stop.clone(),
+            session: -1,
+            count_playtime: false,
+            started: chrono::Utc::now().timestamp(),
+        });
+        Ok((target, stop))
+    }
+
+    /// The remote session ended (or was cancelled): free the game slot.
+    pub fn finish_remote(&self) {
+        *locked(&self.active) = None;
+    }
+
     /// Waits for the game started by `begin`, then frees the slot and wakes the ES-DE writer.
     pub fn finish(&self, running: Running) -> Ended {
         let src = self.sources();

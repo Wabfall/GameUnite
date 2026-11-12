@@ -192,12 +192,7 @@ fn local_copy(tx: &Transaction, g: &RemoteGame) -> Result<Option<i64>> {
     Ok(id)
 }
 
-fn mark_missing(
-    tx: &Transaction,
-    host_id: &str,
-    seen: &HashSet<i64>,
-    now: i64,
-) -> Result<usize> {
+fn mark_missing(tx: &Transaction, host_id: &str, seen: &HashSet<i64>, now: i64) -> Result<usize> {
     let mut sql = String::from(
         "UPDATE games SET missing_since = ?2 WHERE remote_host = ?1 AND missing_since IS NULL",
     );
@@ -212,7 +207,10 @@ fn mark_missing(
     let mut values: Vec<Box<dyn rusqlite::ToSql>> = Vec::with_capacity(args.len() + 2);
     values.push(Box::new(host_id.to_string()));
     values.push(Box::new(now));
-    values.extend(args.into_iter().map(|id| Box::new(id) as Box<dyn rusqlite::ToSql>));
+    values.extend(
+        args.into_iter()
+            .map(|id| Box::new(id) as Box<dyn rusqlite::ToSql>),
+    );
     let refs: Vec<&dyn rusqlite::ToSql> = values.iter().map(|v| v.as_ref()).collect();
     Ok(tx.execute(&sql, refs.as_slice())?)
 }
@@ -229,7 +227,10 @@ fn clear_gone_alts(tx: &Transaction, host_id: &str, merged: &HashSet<i64>) -> Re
     }
     let mut values: Vec<Box<dyn rusqlite::ToSql>> = Vec::with_capacity(args.len() + 1);
     values.push(Box::new(host_id.to_string()));
-    values.extend(args.into_iter().map(|id| Box::new(id) as Box<dyn rusqlite::ToSql>));
+    values.extend(
+        args.into_iter()
+            .map(|id| Box::new(id) as Box<dyn rusqlite::ToSql>),
+    );
     let refs: Vec<&dyn rusqlite::ToSql> = values.iter().map(|v| v.as_ref()).collect();
     tx.execute(&sql, refs.as_slice())?;
     Ok(())
@@ -321,7 +322,10 @@ mod tests {
         assert_eq!(summary.last_played, Some(1000));
         let detail = lib.game(summary.id).unwrap().unwrap();
         assert_eq!(detail.remote.unwrap().game, "7");
-        assert!(lib.media_path(summary.id, MediaKind::Cover).unwrap().is_some());
+        assert!(lib
+            .media_path(summary.id, MediaKind::Cover)
+            .unwrap()
+            .is_some());
     }
 
     #[test]
@@ -340,14 +344,21 @@ mod tests {
             .unwrap();
         assert_eq!(games.len(), 1);
         assert_eq!(games[0].remote_alt_host.as_deref(), Some("host-a"));
-        assert_eq!(lib.game(games[0].id).unwrap().unwrap().remote.unwrap().alt, true);
+        assert_eq!(
+            lib.game(games[0].id).unwrap().unwrap().remote.unwrap().alt,
+            true
+        );
     }
 
     #[test]
     fn a_console_game_with_the_same_folded_name_is_merged() {
         let mut lib = lib_with(&[("ps3", "Demon's Souls.zip", "Demon's Souls")]);
         let report = lib
-            .sync_remote("host-a", &[remote("host-a", "9", "ps3", "Demon's Souls")], 2)
+            .sync_remote(
+                "host-a",
+                &[remote("host-a", "9", "ps3", "Demon's Souls")],
+                2,
+            )
             .unwrap();
         assert_eq!(report.merged, 1);
         assert_eq!(
@@ -370,10 +381,17 @@ mod tests {
         assert_eq!(lib.summary(id).unwrap().unwrap().playtime_s, 300);
         played.playtime_s = 500;
         lib.sync_remote("host-a", &[played], 4).unwrap();
-        assert_eq!(lib.summary(id).unwrap().unwrap().playtime_s, 500, "replaced, not summed");
+        assert_eq!(
+            lib.summary(id).unwrap().unwrap().playtime_s,
+            500,
+            "replaced, not summed"
+        );
         let report = lib.sync_remote("host-a", &[], 5).unwrap();
         assert_eq!(report.missing, 1);
         assert!(lib.list_games(&GameQuery::default()).unwrap().is_empty());
-        assert!(lib.summary(id).unwrap().is_some(), "the row stays, hidden as missing");
+        assert!(
+            lib.summary(id).unwrap().is_some(),
+            "the row stays, hidden as missing"
+        );
     }
 }

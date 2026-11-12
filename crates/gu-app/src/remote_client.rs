@@ -245,7 +245,13 @@ fn sync_one(
 
 fn safe_id(id: &str) -> String {
     id.chars()
-        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
         .collect()
 }
 
@@ -359,8 +365,15 @@ mod tests {
         client.start_pairing("Mac").unwrap();
         let code = server.host.code.lock().unwrap().clone().unwrap();
         let secrets = crate::credentials::MemSecrets::default();
-        let host = finish_pairing(&tmp.path().join("remote"), &secrets, &client, addr, &fp, &code)
-            .unwrap();
+        let host = finish_pairing(
+            &tmp.path().join("remote"),
+            &secrets,
+            &client,
+            addr,
+            &fp,
+            &code,
+        )
+        .unwrap();
         (host, client, secrets)
     }
 
@@ -388,10 +401,7 @@ mod tests {
         let json = std::fs::read_to_string(hosts_path(&tmp.path().join("remote"))).unwrap();
         assert!(!json.contains("token"));
         assert!(!json.contains(&secrets.get(&token_entry(&host.id)).unwrap()));
-        assert_eq!(
-            load_hosts(&tmp.path().join("remote")),
-            vec![host.clone()]
-        );
+        assert_eq!(load_hosts(&tmp.path().join("remote")), vec![host.clone()]);
         assert_eq!(probe(&host, &secrets), HostState::Online);
         forget(&tmp.path().join("remote"), &secrets, &host.id).unwrap();
         assert!(load_hosts(&tmp.path().join("remote")).is_empty());
@@ -418,9 +428,7 @@ mod tests {
         let out = sync_hosts(&mut lib, &media, &[host.clone()], &secrets, 10);
         assert_eq!(out[0].error, None);
         assert_eq!(out[0].report.added, 1);
-        let games = lib
-            .list_games(&gu_library::GameQuery::default())
-            .unwrap();
+        let games = lib.list_games(&gu_library::GameQuery::default()).unwrap();
         assert_eq!(games[0].name, "Demon's Souls");
         assert_eq!(games[0].remote_host.as_deref(), Some(host.id.as_str()));
         assert_eq!(games[0].playtime_s, 42);
@@ -430,7 +438,10 @@ mod tests {
         assert_eq!(files, 1, "the cover was downloaded");
         server.handle.stop();
         let again = sync_hosts(&mut lib, &media, &[host], &secrets, 20);
-        assert!(again[0].error.is_some(), "an unreachable host changes nothing");
+        assert!(
+            again[0].error.is_some(),
+            "an unreachable host changes nothing"
+        );
         assert_eq!(
             lib.list_games(&gu_library::GameQuery::default())
                 .unwrap()

@@ -828,5 +828,19 @@
   "set.remote.client.code": "Code shown on {host}",
   "set.remote.client.code.hint": "Six digits on the other PC's screen.",
   "set.remote.client.paired.toast": "Paired with {name}",
-  "set.remote.host.title": "Sharing from this PC"
+  "set.remote.client.prefer": "When a game is here and on a PC",
+  "set.remote.client.prefer.local": "Play here first",
+  "set.remote.client.prefer.remote": "Play on the PC first",
+  "set.remote.client.passResolution": "Pass this screen's resolution to Moonlight",
+  "set.remote.host.title": "Sharing from this PC",
+  "home.row.remote": "On my PC",
+  "remote.via": "Via Moonlight",
+  "game.remote.on": "Plays on {host} through Moonlight",
+  "game.play_on": "Play on {host}",
+  "remote.launch.title": "Starting {name}",
+  "remote.launch.eyebrow": "Through Moonlight, on {host}",
+  "remote.launch.connecting": "Connecting to {host}",
+  "remote.launch.waking": "Waking {host}",
+  "remote.launch.starting": "Starting {name} on the host",
+  "remote.launch.streaming": "Opening the stream"
 }

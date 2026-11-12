@@ -202,10 +202,7 @@ impl LinkClient {
         let config = rustls::ClientConfig::builder_with_provider(provider.clone())
             .with_safe_default_protocol_versions()?
             .dangerous()
-            .with_custom_certificate_verifier(Arc::new(PinnedCertificate {
-                expected,
-                provider,
-            }))
+            .with_custom_certificate_verifier(Arc::new(PinnedCertificate { expected, provider }))
             .with_no_client_auth();
         let http = reqwest::blocking::Client::builder()
             .use_preconfigured_tls(config)
@@ -269,10 +266,7 @@ impl LinkClient {
     /// The bytes of a shared image; the path comes from the host's library, never from here.
     pub fn image(&self, game: &str, kind: &str) -> anyhow::Result<Vec<u8>> {
         let response = self
-            .request(
-                reqwest::Method::GET,
-                &format!("/v1/image/{game}/{kind}"),
-            )
+            .request(reqwest::Method::GET, &format!("/v1/image/{game}/{kind}"))
             .send()?;
         if !response.status().is_success() {
             return Err(anyhow!("host answered {}", response.status()));
@@ -412,8 +406,8 @@ mod tests {
         let code = host.code.lock().unwrap().clone().expect("a code was shown");
         let paired = client.finish_pairing(&code).unwrap();
         assert_eq!(paired.token.len(), 64);
-        let with_token = LinkClient::new(server.addr, &server.fingerprint, Some(&paired.token))
-            .unwrap();
+        let with_token =
+            LinkClient::new(server.addr, &server.fingerprint, Some(&paired.token)).unwrap();
         assert_eq!(with_token.library().unwrap()[0].name, "Game");
     }
 }

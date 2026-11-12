@@ -200,14 +200,14 @@ ALTER TABLE games ADD COLUMN remote_alt_game TEXT;
 **Files:**
 - Modify: `crates/gu-app/src/resolve.rs` (`Plan::Remote { host, game }`), `crates/gu-app/src/play.rs`, `src-tauri/src/session.rs`, `ui/src/components/RemoteLaunch.svelte`, `ui/src/components/MoonlightBadge.svelte`, `Poster.svelte`, `Wide.svelte`, `ui/src/views/Game.svelte`
 
-- [ ] **Step 1: Failing tests** (fakes for link client, Moonlight runner, waker, clock):
+- [x] **Step 1: Failing tests** (fakes for link client, Moonlight runner, waker, clock):
   - awake host: steps `Connecting` → `Starting` (play request accepted) → `Streaming` (Moonlight process started) in that order, under 1 s of fake time;
   - asleep host: `/v1/info` fails → `Waking` (magic packets sent) → probes every second up to 90 s → then as above; never waking → `Failed { reason: "<host> did not wake up", fix: "Check Wake-on-LAN…" }`;
   - Moonlight exits → `Ended`: `/v1/status` gives the session's played seconds, written to the client's session for this game; Moonlight exits within 5 s of starting and the host reports no running game → `Failed` with "Moonlight could not connect: pair this device in Moonlight first";
   - a game with both a local and a host copy: `prepare` with `where = Local` gives the normal plan, `where = Remote` the remote one; default from the setting `remote.prefer` (`local`).
-- [ ] **Step 2: Implement** the plan in `play.rs` as a state machine driven by the existing session thread; events `remote-launch-step` feed `RemoteLaunch.svelte` (the connecting card of the mockup: game art, three steps with check marks and a spinner, B cancels before streaming starts). The exit combo on the client is not needed: the host's GameUnite sees the stream's virtual pad and ends the game itself (combo setting of the host); document it in the manual test.
-- [ ] **Step 3: UI**: `MoonlightBadge.svelte` (round dark pill with the stream icon, `aria-label` "Via Moonlight"), on tiles of remote games and of local games with a remote alternative (smaller); the game page shows "Plays on <host> through Moonlight" and, for a game with both, "Play here" (A) and "Play on <host>" (X); a home row "On <host>" (recently played remote games) added to the default home layout when a host is paired.
-- [ ] **Step 4: Run** all tests; **commit** `feat(remote): one-press remote play with wake, launch, stream and session card`.
+- [x] **Step 2: Implement** the plan in `play.rs` as a state machine driven by the existing session thread; events `remote-launch-step` feed `RemoteLaunch.svelte` (the connecting card of the mockup: game art, three steps with check marks and a spinner, B cancels before streaming starts). The exit combo on the client is not needed: the host's GameUnite sees the stream's virtual pad and ends the game itself (combo setting of the host); document it in the manual test.
+- [x] **Step 3: UI**: `MoonlightBadge.svelte` (round dark pill with the stream icon, `aria-label` "Via Moonlight"), on tiles of remote games and of local games with a remote alternative (smaller); the game page shows "Plays on <host> through Moonlight" and, for a game with both, "Play here" (A) and "Play on <host>" (X); a home row "On <host>" (recently played remote games) added to the default home layout when a host is paired.
+- [x] **Step 4: Run** all tests; **commit** `feat(remote): one-press remote play with wake, launch, stream and session card`.
 
 ### Task 10: Manual test from the Mac and PR
 

@@ -1,0 +1,451 @@
+//! The Remote launch plan: wake the host, ask it to play, stream, then end (R2 Task 9).
+
+use gu_link::Status;
+use serde::Serialize;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+use ts_rs::TS;
+
+/// How long a sleeping host gets to answer after the magic packet.
+pub const WAKE_TIMEOUT_S: u64 = 90;
+/// A stream that ends sooner, with no game running on the host, did not connect.
+pub const QUICK_EXIT_S: u64 = 5;
+
+/// What the connecting card shows.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(tag = "step", rename_all = "camelCase")]
+#[ts(export)]
+pub enum Step {
+    Connecting,
+    Waking,
+    /// The play request was accepted.
+    Starting,
+    /// Moonlight is open.
+    Streaming,
+    Ended {
+        #[ts(type = "number")]
+        played_s: u64,
+    },
+    Cancelled,
+    Failed {
+        reason: String,
+        fix: String,
+    },
+}
+
+/// A failure the player can act on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RemoteFailure {
+    pub reason: String,
+    pub fix: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Outcome {
+    Played(u64),
+    Failed(RemoteFailure),
+    Cancelled,
+}
+
+/// The host's link, as the state machine uses it.
+pub trait RemoteLink {
+    fn is_up(&self) -> bool;
+    fn play(&self, game: &str) -> Result<(), String>;
+    fn status(&self) -> Status;
+}
+
+/// Wake-on-LAN for the host's MAC addresses.
+pub trait Waker {
+    fn wake(&self) -> Result<(), String>;
+}
+
+/// Starts Moonlight for the host's "GameUnite" app.
+pub trait Streamer {
+    fn start(&self) -> Result<Box<dyn MoonlightStream>, String>;
+}
+
+pub trait MoonlightStream {
+    fn exited(&mut self) -> bool;
+    fn stop(&mut self);
+}
+
+/// Sleeps and tells the time; a fake clock in tests.
+pub trait Clock {
+    fn sleep(&self, d: Duration);
+    fn now_ms(&self) -> u64;
+}
+
+/// Runs the plan until the stream ends, fails or is cancelled.
+pub fn run(
+    link: &dyn RemoteLink,
+    waker: &dyn Waker,
+    streamer: &dyn Streamer,
+    clock: &dyn Clock,
+    host_name: &str,
+    game: &str,
+    cancel: &AtomicBool,
+    on_step: &mut dyn FnMut(&Step),
+) -> Outcome {
+    on_step(&Step::Connecting);
+    if !link.is_up() {
+        on_step(&Step::Waking);
+        let wake = waker.wake().map_err(|e| RemoteFailure {
+            reason: format!("{host_name} could not be woken up"),
+            fix: e,
+        });
+        let failure = match wake {
+            Ok(()) => {
+                let mut waited = 0;
+                loop {
+                    if cancel.load(Ordering::SeqCst) {
+                        return cancelled(on_step);
+                    }
+                    clock.sleep(Duration::from_secs(1));
+                    waited += 1;
+                    if link.is_up() {
+                        break None;
+                    }
+                    if waited >= WAKE_TIMEOUT_S {
+                        break Some(RemoteFailure {
+                            reason: format!("{host_name} did not wake up"),
+                            fix: "Check Wake-on-LAN in the BIOS and the network adapter settings; \
+                                  the PC must be asleep, not shut down."
+                                .into(),
+                        });
+                    }
+                }
+            }
+            Err(e) => Some(e),
+        };
+        if let Some(f) = failure {
+            on_step(&Step::Failed {
+                reason: f.reason.clone(),
+                fix: f.fix.clone(),
+            });
+            return Outcome::Failed(f);
+        }
+    }
+    if cancel.load(Ordering::SeqCst) {
+        return cancelled(on_step);
+    }
+    on_step(&Step::Starting);
+    if let Err(e) = link.play(game) {
+        let f = RemoteFailure {
+            reason: format!("The host refused to start {game}"),
+            fix: e,
+        };
+        on_step(&Step::Failed {
+            reason: f.reason.clone(),
+            fix: f.fix.clone(),
+        });
+        return Outcome::Failed(f);
+    }
+    let started = clock.now_ms();
+    let mut stream = match streamer.start() {
+        Ok(s) => s,
+        Err(e) => {
+            let f = RemoteFailure {
+                reason: "Moonlight could not start".into(),
+                fix: e,
+            };
+            on_step(&Step::Failed {
+                reason: f.reason.clone(),
+                fix: f.fix.clone(),
+            });
+            return Outcome::Failed(f);
+        }
+    };
+    on_step(&Step::Streaming);
+    while !stream.exited() {
+        if cancel.load(Ordering::SeqCst) {
+            stream.stop();
+            return cancelled(on_step);
+        }
+        clock.sleep(Duration::from_millis(200));
+    }
+    if cancel.load(Ordering::SeqCst) {
+        return cancelled(on_step);
+    }
+    let elapsed_s = clock.now_ms().saturating_sub(started) / 1000;
+    let status = link.status();
+    if elapsed_s < QUICK_EXIT_S && status.running.is_none() {
+        let f = RemoteFailure {
+            reason: "Moonlight could not connect".into(),
+            fix: "Pair this device in Moonlight first.".into(),
+        };
+        on_step(&Step::Failed {
+            reason: f.reason.clone(),
+            fix: f.fix.clone(),
+        });
+        return Outcome::Failed(f);
+    }
+    let played_s = status.last_session.map(|(_, s)| s).unwrap_or(elapsed_s);
+    on_step(&Step::Ended { played_s });
+    Outcome::Played(played_s)
+}
+
+fn cancelled(on_step: &mut dyn FnMut(&Step)) -> Outcome {
+    on_step(&Step::Cancelled);
+    Outcome::Cancelled
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::{Cell, RefCell};
+    use std::sync::Mutex;
+
+    struct FakeLink {
+        up_after: u32,
+        calls: Mutex<u32>,
+        played: RefCell<Vec<String>>,
+        status: Status,
+    }
+
+    impl FakeLink {
+        fn new(up_after: u32, status: Status) -> Self {
+            Self {
+                up_after,
+                calls: Mutex::new(0),
+                played: RefCell::new(Vec::new()),
+                status,
+            }
+        }
+    }
+
+    impl RemoteLink for FakeLink {
+        fn is_up(&self) -> bool {
+            let mut n = self.calls.lock().unwrap();
+            *n += 1;
+            *n > self.up_after
+        }
+
+        fn play(&self, game: &str) -> Result<(), String> {
+            self.played.borrow_mut().push(game.into());
+            Ok(())
+        }
+
+        fn status(&self) -> Status {
+            self.status.clone()
+        }
+    }
+
+    struct FakeWaker(Cell<u32>);
+
+    impl Waker for FakeWaker {
+        fn wake(&self) -> Result<(), String> {
+            self.0.set(self.0.get() + 1);
+            Ok(())
+        }
+    }
+
+    struct FakeStream {
+        exited: bool,
+        stopped: std::rc::Rc<Cell<bool>>,
+    }
+
+    impl MoonlightStream for FakeStream {
+        fn exited(&mut self) -> bool {
+            self.exited
+        }
+
+        fn stop(&mut self) {
+            self.stopped.set(true);
+        }
+    }
+
+    struct FakeStreamer {
+        exits: bool,
+        stopped: std::rc::Rc<Cell<bool>>,
+    }
+
+    impl Streamer for FakeStreamer {
+        fn start(&self) -> Result<Box<dyn MoonlightStream>, String> {
+            Ok(Box::new(FakeStream {
+                exited: self.exits,
+                stopped: self.stopped.clone(),
+            }))
+        }
+    }
+
+    struct FakeClock(Cell<u64>);
+
+    impl Clock for FakeClock {
+        fn sleep(&self, d: Duration) {
+            self.0.set(self.0.get() + d.as_millis() as u64);
+        }
+
+        fn now_ms(&self) -> u64 {
+            self.0.get()
+        }
+    }
+
+    #[test]
+    fn an_awake_host_connects_starts_and_streams() {
+        let link = FakeLink::new(
+            0,
+            Status {
+                running: Some("7".into()),
+                session_started: Some(1),
+                last_session: Some(("7".into(), 42)),
+            },
+        );
+        let waker = FakeWaker(Cell::new(0));
+        let streamer = FakeStreamer {
+            exits: true,
+            stopped: std::rc::Rc::new(Cell::new(false)),
+        };
+        let clock = FakeClock(Cell::new(0));
+        let log = RefCell::new(Vec::new());
+        let mut on_step = |s: &Step| log.borrow_mut().push(s.clone());
+        let out = run(
+            &link,
+            &waker,
+            &streamer,
+            &clock,
+            "PC",
+            "7",
+            &AtomicBool::new(false),
+            &mut on_step,
+        );
+        assert_eq!(out, Outcome::Played(42));
+        let log = log.into_inner();
+        assert_eq!(
+            log.iter().map(step_name).collect::<Vec<_>>(),
+            vec!["connecting", "starting", "streaming", "ended"]
+        );
+        assert_eq!(waker.0.get(), 0, "no magic packet for an awake host");
+        assert_eq!(link.played.borrow().as_slice(), ["7"]);
+        assert!(clock.now_ms() < 1000, "under a second of fake time");
+    }
+
+    #[test]
+    fn a_sleeping_host_is_woken_and_probed_every_second() {
+        let link = FakeLink::new(
+            2,
+            Status {
+                running: Some("7".into()),
+                session_started: Some(1),
+                last_session: Some(("7".into(), 10)),
+            },
+        );
+        let waker = FakeWaker(Cell::new(0));
+        let streamer = FakeStreamer {
+            exits: true,
+            stopped: std::rc::Rc::new(Cell::new(false)),
+        };
+        let clock = FakeClock(Cell::new(0));
+        let log = RefCell::new(Vec::new());
+        let mut on_step = |s: &Step| log.borrow_mut().push(s.clone());
+        let out = run(
+            &link,
+            &waker,
+            &streamer,
+            &clock,
+            "PC",
+            "7",
+            &AtomicBool::new(false),
+            &mut on_step,
+        );
+        assert_eq!(out, Outcome::Played(10));
+        assert_eq!(waker.0.get(), 1);
+        let log = log.into_inner();
+        assert_eq!(step_name(&log[1]), "waking");
+        assert_eq!(clock.now_ms(), 2_000, "one probe per second");
+    }
+
+    #[test]
+    fn a_host_that_never_wakes_fails_with_a_fix() {
+        let link = FakeLink::new(1_000, Status::default());
+        let waker = FakeWaker(Cell::new(0));
+        let streamer = FakeStreamer {
+            exits: true,
+            stopped: std::rc::Rc::new(Cell::new(false)),
+        };
+        let clock = FakeClock(Cell::new(0));
+        let mut none = |_: &Step| {};
+        let out = run(
+            &link,
+            &waker,
+            &streamer,
+            &clock,
+            "Wabfall-PC",
+            "7",
+            &AtomicBool::new(false),
+            &mut none,
+        );
+        let Outcome::Failed(f) = out else {
+            panic!("expected a failure");
+        };
+        assert_eq!(f.reason, "Wabfall-PC did not wake up");
+        assert!(f.fix.contains("Wake-on-LAN"));
+    }
+
+    #[test]
+    fn a_quick_moonlight_exit_with_no_game_running_asks_to_pair_it() {
+        let link = FakeLink::new(0, Status::default());
+        let waker = FakeWaker(Cell::new(0));
+        let streamer = FakeStreamer {
+            exits: true,
+            stopped: std::rc::Rc::new(Cell::new(false)),
+        };
+        let clock = FakeClock(Cell::new(0));
+        let mut none = |_: &Step| {};
+        let out = run(
+            &link,
+            &waker,
+            &streamer,
+            &clock,
+            "PC",
+            "7",
+            &AtomicBool::new(false),
+            &mut none,
+        );
+        let Outcome::Failed(f) = out else {
+            panic!("expected a failure");
+        };
+        assert_eq!(f.reason, "Moonlight could not connect");
+        assert!(f.fix.contains("Pair this device in Moonlight"));
+    }
+
+    #[test]
+    fn cancelling_while_waking_stops_before_starting() {
+        let link = FakeLink::new(100, Status::default());
+        let waker = FakeWaker(Cell::new(0));
+        let stopped = std::rc::Rc::new(Cell::new(false));
+        let streamer = FakeStreamer {
+            exits: false,
+            stopped: stopped.clone(),
+        };
+        let clock = FakeClock(Cell::new(0));
+        let cancel = AtomicBool::new(true);
+        let log = RefCell::new(Vec::new());
+        let mut on_step = |s: &Step| log.borrow_mut().push(s.clone());
+        let out = run(
+            &link,
+            &waker,
+            &streamer,
+            &clock,
+            "PC",
+            "7",
+            &cancel,
+            &mut on_step,
+        );
+        assert_eq!(out, Outcome::Cancelled);
+        assert!(link.played.borrow().is_empty());
+        assert!(!stopped.get());
+        assert_eq!(step_name(log.borrow().last().unwrap()), "cancelled");
+    }
+
+    fn step_name(s: &Step) -> &'static str {
+        match s {
+            Step::Connecting => "connecting",
+            Step::Waking => "waking",
+            Step::Starting => "starting",
+            Step::Streaming => "streaming",
+            Step::Ended { .. } => "ended",
+            Step::Cancelled => "cancelled",
+            Step::Failed { .. } => "failed",
+        }
+    }
+}
