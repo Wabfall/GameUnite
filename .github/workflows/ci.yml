@@ -123,10 +123,13 @@ jobs:
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
+      - run: npm ci
       - run: npm ci --prefix ui
       - run: npm --prefix ui test
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
+      - name: The app builds on this platform
+        run: npm run tauri build -- --no-bundle
 
   check-android:
     runs-on: ubuntu-24.04
