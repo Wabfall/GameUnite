@@ -28,8 +28,13 @@ fn focused(app: &AppHandle) -> bool {
 
 pub fn start(app: AppHandle) {
     let confirm_east = app.state::<AppState>().ui_settings().nintendo_confirm_east;
+    let config = gu_input::InputConfig::new(
+        confirm_east,
+        &Default::default(),
+        &["select".into(), "start".into()],
+    );
     let handle = app.clone();
-    let started = gu_input::spawn(confirm_east, move |ev| match ev {
+    let started = gu_input::spawn(config, move |ev| match ev {
         InputEvent::Nav(nav) => {
             if focused(&handle) {
                 let _ = handle.emit("nav", nav);
@@ -55,6 +60,7 @@ pub fn start(app: AppHandle) {
             handle.state::<AppState>().set_pad(payload.clone());
             let _ = handle.emit("pad_changed", payload);
         }
+        InputEvent::Button { .. } => {}
     });
     if let Err(e) = started {
         tracing::warn!("gamepads unavailable: {e}");
