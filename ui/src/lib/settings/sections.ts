@@ -9,10 +9,12 @@ import type { PadKind } from "../bindings/PadKind";
 import type { Settings } from "../bindings/Settings";
 import type { SystemEntry } from "../bindings/SystemEntry";
 import type { ThemeEntry } from "../bindings/ThemeEntry";
+import type { ThemeView } from "../bindings/ThemeView";
 import { collectionName } from "../collections";
 import { buttonLabel, defaultActions } from "../glyphs";
 import { plural, locale, t } from "../i18n";
 import { KEY_ACTIONS, keyMap, prettyKey } from "../keymap";
+import { textOn } from "../theme";
 import type { Actions } from "./actions";
 import { seconds, type Item, type SectionId } from "./items";
 
@@ -26,6 +28,7 @@ export type SectionCtx = {
   warnings: string[];
   home: HomeSpec | null;
   inputMap: InputMap | null;
+  theme: ThemeView | null;
   /** A code exists (Kiosk and Kid modes). */
   hasCode: boolean;
 };
@@ -39,6 +42,7 @@ export const emptyContext = (): SectionCtx => ({
   warnings: [],
   home: null,
   inputMap: null,
+  theme: null,
   hasCode: false,
 });
 
@@ -54,7 +58,7 @@ export async function loadContext(): Promise<SectionCtx> {
     api.modeState().catch(() => null),
     api.inputMap().catch(() => null),
   ]);
-  return { themes, systems, collections, scripts, about, warnings, home, inputMap, hasCode: mode?.hasCode ?? false };
+  return { themes, systems, collections, scripts, about, warnings, home, inputMap, theme: null, hasCode: mode?.hasCode ?? false };
 }
 
 const toggle = (id: string, label: string, path: string): Item => ({ kind: "toggle", id, label, path });
@@ -354,6 +358,85 @@ export function subItems(sub: string, s: Settings, map: InputMap | null, a: Acti
   ];
 }
 
+const ACCENTS: [string, string][] = [
+  ["#f4f5f7", "white"], ["#4da3ff", "blue"], ["#3ddc84", "green"], ["#ffd23f", "yellow"],
+  ["#ff8a3d", "orange"], ["#ff5a6e", "red"], ["#b18cff", "purple"], ["#ff7ac6", "pink"],
+];
+const BACKGROUNDS: [string, string][] = [
+  ["#0b0c10", "night"], ["#161a22", "slate"], ["#0b1426", "navy"], ["#0d1a14", "forest"], ["#1c0d12", "wine"], ["#1e1f24", "grey"],
+];
+
+function themeItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
+  const v = c.theme;
+  const pct = (n: number) => `${n} %`;
+  const same = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y);
+  const items: Item[] = [
+    {
+      kind: "choice",
+      id: "theme",
+      label: t("set.theme"),
+      path: "display.theme",
+      options: c.themes.map((x) => ({ value: x.id, label: x.name, detail: x.builtin ? t("set.theme.builtin") : undefined })),
+    },
+    { kind: "action", id: "duplicate", label: t("set.theme.duplicate"), run: () => a.duplicateTheme(s.display.theme, v?.name ?? "Salon") },
+  ];
+  if (v && !v.builtin) {
+    const tm = v.theme;
+    const line = (id: string, label: string, list: { value: unknown; label: string }[], current: unknown, set: (x: unknown) => Promise<void>): Item => ({
+      kind: "action",
+      id,
+      label,
+      value: list.find((o) => same(o.value, current))?.label ?? String(current),
+      run: () => a.themeChoice(label, list.map((o) => ({ ...o, on: same(o.value, current) })), set),
+    });
+    const colors = (list: [string, string][]) => list.map(([hex, name]) => ({ value: hex, label: t(`color.${name}`) }));
+    items.push(
+      { kind: "sep", id: "sep1" },
+      line("accent", t("set.theme.accent"), colors(ACCENTS), tm.colors.accent, async (x) => {
+        await a.themeValue("colors.accent", x);
+        await a.themeValue("colors.accentText", textOn(String(x)));
+      }),
+      line("background", t("set.theme.background"), colors(BACKGROUNDS), tm.colors.background, (x) => a.themeValue("colors.background", x)),
+      line("favorite", t("set.theme.favorite"), colors(ACCENTS), tm.colors.favorite, (x) => a.themeValue("colors.favorite", x)),
+      line("sizes", t("set.theme.sizes"), [80, 90, 100, 115, 130].map((n) => ({ value: n, label: pct(n) })), tm.sizes.tile, async (x) => {
+        for (const k of ["tile", "poster", "system"]) await a.themeValue(`sizes.${k}`, x);
+      }),
+      line("radius", t("set.theme.radius"), [0, 50, 100, 150].map((n) => ({ value: n, label: pct(n) })), tm.radius, (x) => a.themeValue("radius", x)),
+      line("blur", t("set.theme.blur"), [0, 10, 18, 30].map((n) => ({ value: n, label: `${n} px` })), tm.backdrop.blur, (x) => a.themeValue("backdrop.blur", x)),
+      line("dim", t("set.theme.dim"), [0.5, 0.65, 0.75, 0.85].map((n) => ({ value: n, label: pct(Math.round(n * 100)) })), tm.backdrop.dim, (x) => a.themeValue("backdrop.dim", x)),
+      line("anchor", t("set.theme.anchor"), [45, 55, 65].map((n) => ({ value: n, label: pct(n) })), tm.anchor, (x) => a.themeValue("anchor", x)),
+      line("videos", t("set.theme.videos"), [{ value: true, label: t("common.on") }, { value: false, label: t("common.off") }], tm.videos, (x) => a.themeValue("videos", x)),
+      line(
+        "animations",
+        t("set.theme.animations"),
+        (["normal", "reduced"] as const).map((x) => ({ value: x, label: t(`set.theme.animations.${x}`) })),
+        tm.animations,
+        (x) => a.themeValue("animations", x),
+      ),
+      { kind: "action", id: "delete", label: t("set.theme.delete"), danger: true, run: () => a.deleteTheme(v.id, v.name) },
+    );
+  }
+  items.push(
+    { kind: "sep", id: "sep2" },
+    {
+      kind: "choice",
+      id: "density",
+      label: t("set.density"),
+      path: "display.density",
+      options: (["auto", "compact", "normal", "large"] as const).map((d) => ({ value: d, label: t(`set.density.${d}`) })),
+    },
+    { kind: "choice", id: "textScale", label: t("set.textScale"), path: "display.textScale", options: [85, 100, 115, 130].map((n) => ({ value: n, label: pct(n) })) },
+    {
+      kind: "choice",
+      id: "overscan",
+      label: t("set.overscan"),
+      path: "display.overscan",
+      options: [0, 1, 2, 3, 4, 5].map((n) => ({ value: n, label: n ? pct(n) : t("set.none") })),
+    },
+  );
+  return items;
+}
+
 type Builder = (s: Settings, c: SectionCtx, a: Actions) => Item[];
 
 /** Filled section by section (tasks 14 to 18). */
@@ -363,6 +446,7 @@ const BUILDERS: Partial<Record<SectionId, Builder>> = {
   launch: launchItems,
   library: libraryItems,
   saver: saverItems,
+  theme: themeItems,
   parental: parentalItems,
   events: eventsItems,
   about: aboutItems,

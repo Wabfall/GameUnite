@@ -35,3 +35,12 @@ export function applyTheme(view: ThemeView, doc: Document = document): void {
   style(doc, "gu-theme-css", view.css ?? "");
   doc.body.classList.toggle("reduced", view.reducedMotion);
 }
+
+/** Color of a text written on `hex`: dark on light colors, white on dark ones. */
+export function textOn(hex: string): string {
+  const h = hex.replace("#", "");
+  const full = h.length === 3 ? [...h].map((c) => c + c).join("") : h;
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16) / 255);
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return lum > 0.5 ? "#0b0c10" : "#ffffff";
+}

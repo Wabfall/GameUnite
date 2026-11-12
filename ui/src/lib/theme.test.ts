@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ThemeView } from "./bindings/ThemeView";
-import { applyTheme, fontFaces } from "./theme";
+import { applyTheme, fontFaces, textOn } from "./theme";
 
 const view = (over: Partial<ThemeView> = {}): ThemeView =>
   ({
@@ -34,5 +34,11 @@ describe("theme", () => {
     expect(root.style.getPropertyValue("--k-tile")).toBe("");
     expect(document.getElementById("gu-theme-css")?.textContent).toBe("");
     expect(document.body.classList.contains("reduced")).toBe(true);
+  });
+
+  it("text on an accent: dark on light colors, white on dark ones", () => {
+    expect(textOn("#f4f5f7")).toBe("#0b0c10");
+    expect(textOn("#ffd23f")).toBe("#0b0c10");
+    expect(textOn("#4d2aa0")).toBe("#ffffff");
   });
 });

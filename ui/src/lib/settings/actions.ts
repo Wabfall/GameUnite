@@ -6,6 +6,7 @@ import { buttonLabel } from "../glyphs";
 import { plural, t } from "../i18n";
 import { assignKey, keyMap, type KeyAction } from "../keymap";
 import { emulatorOptions } from "../launch";
+import { applyTheme } from "../theme";
 import { ui } from "../ui.svelte";
 
 /** What the lines of the settings screen do besides changing a value. */
@@ -25,6 +26,61 @@ export const actions = {
   notify: (text: string) => ui.notify(text),
   openSystemsEditor: () => ui.open({ kind: "systems_editor" }),
   openSub: (sub: string, title: string) => ui.open({ kind: "settings_sub", sub, title }),
+  /** A copy of the active theme, then switched to it. */
+  duplicateTheme: (from: string, name: string) =>
+    ui.askText(
+      t("theme.dup.title"),
+      t("theme.dup.name", { name }),
+      async (v) => {
+        try {
+          const id = await api.duplicateTheme(from, v);
+          await ui.closeModal();
+          if (await ui.setSetting("display.theme", id)) {
+            ui.settingsVersion++;
+            ui.notify(t("theme.dup.done", { name: v }));
+          }
+        } catch (e) {
+          ui.notify(ui.errorText(e));
+        }
+      },
+      40,
+    ),
+  /** One value of the active (user) theme; the interface follows at once. */
+  themeValue: async (path: string, value: unknown) => {
+    const id = ui.theme?.id;
+    if (!id) return;
+    try {
+      const v = await api.setThemeValue(id, path, value);
+      applyTheme(v);
+      ui.theme = v;
+      ui.homeVersion++;
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
+  },
+  /** A list of values for a theme line; `set` applies the one picked. */
+  themeChoice: (title: string, options: { value: unknown; label: string; on: boolean }[], set: (v: unknown) => Promise<void>) =>
+    ui.openModal({
+      kind: "choice",
+      title,
+      options: options.map((o, i) => ({ id: String(i), label: o.label, on: o.on })),
+      pick: async (id) => {
+        await ui.closeModal();
+        await set(options[Number(id)].value);
+      },
+    }),
+  deleteTheme: async (id: string, name: string) => {
+    if (!(await ui.confirm(t("theme.delete.confirm", { name }), t("theme.delete.yes")))) return;
+    try {
+      await api.deleteTheme(id);
+      ui.applySettings(await api.settings());
+      await ui.reloadTheme();
+      ui.settingsVersion++;
+      ui.notify(t("theme.delete.done", { name }));
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
+  },
   /** The next button pressed on any pad does `action` on this kind of pad (swapped). */
   capturePad: (kind: PadKind, action: string) =>
     ui.openModal({

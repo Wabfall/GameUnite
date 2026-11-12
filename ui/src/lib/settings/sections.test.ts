@@ -81,4 +81,32 @@ describe("settings sections", () => {
     expect(pad.find((i) => i.id === "act:accept")).toMatchObject({ value: "A" });
     expect(subItems("keyboard", s, map, noActions).find((i) => i.id === "key:favorite")).toMatchObject({ value: "F" });
   });
+
+  it("Theme: Salon can only be duplicated; a user theme has its own lines", () => {
+    const s = { ...settings, display: { theme: "salon", density: "auto", textScale: 100, overscan: 0 } } as unknown as Settings;
+    const salon = { id: "salon", name: "Salon", builtin: true, theme: {} } as never;
+    const ids = (theme: unknown) =>
+      sectionItems("theme", s, { ...emptyContext(), theme: theme as never }, noActions).map((i) => i.id);
+    expect(ids(salon)).toEqual(["theme", "duplicate", "sep2", "density", "textScale", "overscan"]);
+    const mine = {
+      id: "bleu",
+      name: "Bleu",
+      builtin: false,
+      theme: {
+        colors: { accent: "#4da3ff", background: "#0b0c10", favorite: "#ff5a6e" },
+        sizes: { tile: 100 },
+        radius: 100,
+        backdrop: { blur: 18, dim: 0.75 },
+        anchor: 55,
+        videos: true,
+        animations: "normal",
+      },
+    };
+    expect(ids(mine)).toEqual([
+      "theme", "duplicate", "sep1", "accent", "background", "favorite", "sizes", "radius", "blur", "dim", "anchor", "videos", "animations", "delete",
+      "sep2", "density", "textScale", "overscan",
+    ]);
+    const accent = sectionItems("theme", s, { ...emptyContext(), theme: mine as never }, noActions).find((i) => i.id === "accent");
+    expect(accent).toMatchObject({ value: "Bleu" });
+  });
 });

@@ -9,7 +9,11 @@
 
   let ctx = $state<SectionCtx>(emptyContext());
   let root = $state<HTMLElement>();
-  const items = $derived(ui.settings ? sectionItems(ui.settingsSection, ui.settings, ctx, actions) : []);
+  const items = $derived(
+    ui.settings
+      ? sectionItems(ui.settingsSection, ui.settings, { ...ctx, theme: ui.theme, inputMap: ui.inputMap ?? ctx.inputMap }, actions)
+      : [],
+  );
 
   async function load() {
     ctx = await loadContext();
