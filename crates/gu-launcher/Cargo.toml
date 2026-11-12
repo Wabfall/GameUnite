@@ -7,8 +7,11 @@ publish.workspace = true
 
 [dependencies]
 gu-esde.workspace = true
+dirs.workspace = true
 glob.workspace = true
+plist.workspace = true
 regex.workspace = true
+shell-words.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 

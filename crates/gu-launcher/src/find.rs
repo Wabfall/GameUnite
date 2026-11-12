@@ -12,12 +12,19 @@ pub struct Found {
     pub rule: String,
 }
 
-fn expand(entry: &str, espath: Option<&Path>) -> Option<String> {
-    if entry.contains("%ESPATH%") {
-        Some(entry.replace("%ESPATH%", &espath?.to_string_lossy()))
-    } else {
-        Some(entry.to_string())
+fn expand(entry: &str, espath: Option<&Path>, home: Option<&Path>) -> Option<String> {
+    let mut s = entry.to_string();
+    if s.contains("%ESPATH%") {
+        s = s.replace("%ESPATH%", &espath?.to_string_lossy());
     }
+    if s.starts_with('~') {
+        let rest = s[1..].trim_start_matches('/');
+        s = home?.join(rest).to_string_lossy().into_owned();
+    }
+    if s.contains("$HOME") {
+        s = s.replace("$HOME", &home?.to_string_lossy());
+    }
+    Some(s)
 }
 
 pub fn find_emulator(
@@ -50,7 +57,7 @@ pub fn find_emulator(
                     env.which(entry)
                 }
                 RuleKind::StaticPath => {
-                    let Some(p) = expand(entry, espath) else {
+                    let Some(p) = expand(entry, espath, env.home().as_deref()) else {
                         tried.push(format!("{entry} (ES-DE folder unknown)"));
                         continue;
                     };
@@ -96,7 +103,8 @@ pub fn find_core(
     let mut tried = Vec::new();
     for rule in list.iter().filter(|r| r.kind == RuleKind::CorePath) {
         for entry in &rule.entries {
-            let Some(dir) = expand(&entry.replace("%EMUPATH%", &emudir), espath) else {
+            let Some(dir) = expand(&entry.replace("%EMUPATH%", &emudir), espath, env.home().as_deref())
+            else {
                 continue;
             };
             let candidate = Path::new(&dir).join(file);
@@ -125,6 +133,7 @@ pub(crate) mod tests {
         pub app_paths: HashMap<String, PathBuf>,
         pub values: HashMap<String, String>,
         pub path_dirs: Vec<PathBuf>,
+        pub home: Option<PathBuf>,
     }
 
     impl FakeEnv {
@@ -148,6 +157,9 @@ pub(crate) mod tests {
                 .iter()
                 .map(|d| d.join(exe))
                 .find(|p| self.files.contains(p))
+        }
+        fn home(&self) -> Option<PathBuf> {
+            self.home.clone()
         }
         fn exists(&self, path: &Path) -> bool {
             self.files.contains(path)
@@ -251,6 +263,31 @@ pub(crate) mod tests {
             find_emulator(&rules, "NOPE", None, &env),
             Err(LaunchError::NoRuleForEmulator(_))
         ));
+    }
+
+    #[test]
+    fn expands_home_in_static_paths() {
+        let rules = parse_find_rules(
+            r#"<ruleList><emulator name="RETROARCH"><rule type="staticpath">
+                <entry>~/Applications/RetroArch.app/Contents/MacOS/RetroArch</entry>
+                <entry>$HOME/Applications/Other</entry>
+            </rule></emulator></ruleList>"#,
+        )
+        .unwrap();
+        let home = Path::new("/Users/u");
+        let mut env = FakeEnv::with_files(&["/Users/u/Applications/Other"]);
+        env.home = Some(home.to_path_buf());
+        assert_eq!(
+            find_emulator(&rules, "RETROARCH", None, &env).unwrap().path,
+            Path::new("/Users/u/Applications/Other")
+        );
+        env.files.insert(home.join(
+            "Applications/RetroArch.app/Contents/MacOS/RetroArch",
+        ));
+        assert_eq!(
+            find_emulator(&rules, "RETROARCH", None, &env).unwrap().path,
+            home.join("Applications/RetroArch.app/Contents/MacOS/RetroArch")
+        );
     }
 
     #[test]

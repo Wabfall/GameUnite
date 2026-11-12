@@ -9,6 +9,8 @@ pub trait HostEnv {
     fn registry_value(&self, entry: &str) -> Option<String>;
     /// First match in `PATH`.
     fn which(&self, exe: &str) -> Option<PathBuf>;
+    /// The user's home folder, for `~` in the macOS and Linux find rules.
+    fn home(&self) -> Option<PathBuf>;
     fn exists(&self, path: &Path) -> bool;
     /// Matches of a pattern with `*`, sorted.
     fn glob(&self, pattern: &str) -> Vec<PathBuf>;
@@ -30,6 +32,10 @@ impl HostEnv for RealEnv {
         std::env::split_paths(&path)
             .map(|d| d.join(exe))
             .find(|p| p.is_file())
+    }
+
+    fn home(&self) -> Option<PathBuf> {
+        dirs::home_dir()
     }
 
     fn exists(&self, path: &Path) -> bool {

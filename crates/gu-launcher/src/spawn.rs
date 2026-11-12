@@ -9,8 +9,36 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 #[cfg(windows)]
 const CREATE_SUSPENDED: u32 = 0x0000_0004;
 
-fn command(r: &Resolved) -> Command {
+/// Splits an ES-DE command's arguments like a POSIX shell (quotes, spaces, escapes).
+#[cfg(unix)]
+fn argv_of(args: &str) -> io::Result<Vec<String>> {
+    shell_words::split(args).map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))
+}
+
+/// The executable inside a macOS `.app` bundle, read from `CFBundleExecutable`.
+pub fn bundle_executable(app: &std::path::Path) -> Option<std::path::PathBuf> {
+    if app.extension().and_then(|e| e.to_str()) != Some("app") {
+        return None;
+    }
+    let info = plist::Value::from_file(app.join("Contents/Info.plist")).ok()?;
+    let exe = info
+        .as_dictionary()?
+        .get("CFBundleExecutable")?
+        .as_string()?;
+    let path = app.join("Contents/MacOS").join(exe);
+    path.is_file().then_some(path)
+}
+
+fn command(r: &Resolved) -> io::Result<Command> {
+    #[cfg(windows)]
     let mut cmd = Command::new(&r.program);
+    #[cfg(not(windows))]
+    let mut cmd = {
+        let program = bundle_executable(&r.program).unwrap_or_else(|| r.program.clone());
+        let mut c = Command::new(program);
+        c.args(argv_of(&r.args)?);
+        c
+    };
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -21,18 +49,16 @@ fn command(r: &Resolved) -> Command {
             cmd.creation_flags(CREATE_NO_WINDOW);
         }
     }
-    #[cfg(not(windows))]
-    cmd.args(r.args.split_whitespace());
     if let Some(dir) = &r.start_dir {
         cmd.current_dir(dir);
     }
-    cmd
+    Ok(cmd)
 }
 
-/// Starts a resolved command. The arguments are passed as a raw Windows command line,
-/// exactly as ES-DE builds it.
+/// Starts a resolved command. On Windows the arguments are passed as a raw command line,
+/// exactly as ES-DE builds it; elsewhere as an argument vector.
 pub fn spawn(r: &Resolved) -> io::Result<Child> {
-    command(r).spawn()
+    command(r)?.spawn()
 }
 
 /// Same, but the process waits before running its first instruction: the caller puts it in
@@ -40,7 +66,7 @@ pub fn spawn(r: &Resolved) -> io::Result<Child> {
 #[cfg(windows)]
 pub fn spawn_suspended(r: &Resolved) -> io::Result<Child> {
     use std::os::windows::process::CommandExt;
-    let mut cmd = command(r);
+    let mut cmd = command(r)?;
     cmd.creation_flags(CREATE_SUSPENDED | if r.hide_window { CREATE_NO_WINDOW } else { 0 });
     cmd.spawn()
 }
@@ -70,17 +96,54 @@ pub fn open_uri(uri: &str) -> io::Result<()> {
             Ok(())
         }
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        Command::new("open").arg(uri).spawn().map(|_| ())
+    }
+    #[cfg(all(not(windows), not(target_os = "macos")))]
     {
         Command::new("xdg-open").arg(uri).spawn().map(|_| ())
     }
 }
 
-#[cfg(all(test, windows))]
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::path::PathBuf;
 
+    const INFO_PLIST_WITH_EXECUTABLE_DOLPHIN: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleExecutable</key><string>Dolphin</string>
+</dict></plist>"#;
+
+    #[test]
+    fn bundle_targets_become_their_executable() {
+        let tmp = tempfile::tempdir().unwrap();
+        let app = tmp.path().join("Dolphin.app");
+        std::fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
+        std::fs::write(app.join("Contents/MacOS/Dolphin"), b"").unwrap();
+        std::fs::write(
+            app.join("Contents/Info.plist"),
+            INFO_PLIST_WITH_EXECUTABLE_DOLPHIN,
+        )
+        .unwrap();
+        assert_eq!(
+            bundle_executable(&app),
+            Some(app.join("Contents/MacOS/Dolphin"))
+        );
+        assert_eq!(bundle_executable(&tmp.path().join("plain")), None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn unix_arguments_are_split_like_a_shell() {
+        let argv = argv_of(r#"-L "/Users/u/Library/Application Support/RetroArch/cores/snes9x_libretro.dylib" "/Users/u/ROMs/snes/Super Mario World (USA).sfc""#).unwrap();
+        assert_eq!(argv.len(), 3);
+        assert_eq!(argv[2], "/Users/u/ROMs/snes/Super Mario World (USA).sfc");
+    }
+
+    #[cfg(windows)]
     fn cmd(args: &str) -> Resolved {
         Resolved {
             label: None,
