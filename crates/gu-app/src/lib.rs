@@ -15,6 +15,7 @@ pub mod play;
 pub mod prepare;
 pub mod quality;
 pub mod resolve;
+pub mod save_state;
 pub mod scrape_run;
 pub mod settings;
 pub mod settings_edit;

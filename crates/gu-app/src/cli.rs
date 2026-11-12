@@ -716,7 +716,11 @@ pub fn play_blocking(
         &crate::emulators::installed(paths),
         &paths.emulators_dir(),
     );
-    let cfg = PlayConfig::from_settings(settings, paths, Arc::new(KeyringSecrets));
+    let mut cfg = PlayConfig::from_settings(settings, paths, Arc::new(KeyringSecrets));
+    cfg.mode = match cmd {
+        CliCommand::Continue => crate::save_state::LaunchMode::Continue,
+        _ => crate::save_state::LaunchMode::Play,
+    };
     let (id, target) = {
         let l = lib.lock().unwrap_or_else(|e| e.into_inner());
         let id = launch_target(&l, cmd)?;

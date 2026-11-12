@@ -456,6 +456,7 @@ impl AppState {
         &self,
         id: GameId,
         emulator: Option<&str>,
+        mode: gu_app::save_state::LaunchMode,
     ) -> Result<(Running, Started), LaunchFailure> {
         let name = self
             .game(id)
@@ -482,7 +483,8 @@ impl AppState {
                 f
             })?
         };
-        let cfg = self.play_config();
+        let mut cfg = self.play_config();
+        cfg.mode = mode;
         let (running, started) = play::start(&self.lib, &cfg, target)?;
         *active = Some(Active {
             name: started.name.clone(),
@@ -519,6 +521,17 @@ impl AppState {
             }
             None => false,
         }
+    }
+
+    /// The state "Continue" would load for this game, if its emulator has one.
+    pub fn resume_state(
+        &self,
+        id: GameId,
+    ) -> anyhow::Result<Option<gu_app::save_state::ResumeInfo>> {
+        let src = self.sources();
+        let lib = locked(&self.lib);
+        let target = resolve::prepare(&src, &lib, id, None, &RealEnv)?;
+        Ok(gu_app::save_state::inspect(&target, &gu_emu::RealDirs))
     }
 
     pub fn emulator_choice(&self, id: GameId) -> anyhow::Result<Option<EmulatorChoice>> {
@@ -1640,13 +1653,13 @@ mod tests {
         let (_tmp, s) = state();
         let id = actraiser(&s);
         // The fixture's retroarch.exe is an empty file: Windows cannot start it.
-        let f = s.begin(id, None).err().unwrap();
+        let f = s.begin(id, None, Default::default()).err().unwrap();
         assert_eq!(f.kind, FailureKind::Failed, "{}", f.message);
         assert!(f.message.contains("starting"), "{}", f.message);
         // A command whose emulator has no find rule.
         s.set_game_emulator(id, Some("Snes9x (Standalone)"))
             .unwrap();
-        let f = s.begin(id, None).err().unwrap();
+        let f = s.begin(id, None, Default::default()).err().unwrap();
         assert_eq!(f.kind, FailureKind::EmulatorNotFound);
         assert_eq!(f.alternatives, vec!["Snes9x - Current"]);
         assert!(!s.request_stop(), "nothing runs");

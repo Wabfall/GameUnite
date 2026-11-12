@@ -61,6 +61,8 @@
   "search.games.other": "{n} games",
   "search.none": "No game matches “{q}”.",
   "game.play": "Play",
+  "game.continue": "Continue",
+  "game.new_game": "New game",
   "game.favorite.add": "Add to favorites",
   "game.favorite.on": "In your favorites",
   "game.see_also": "See also",

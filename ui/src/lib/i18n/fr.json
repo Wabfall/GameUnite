@@ -61,6 +61,8 @@
   "search.games.other": "{n} jeux",
   "search.none": "Aucun jeu ne correspond à « {q} ».",
   "game.play": "Jouer",
+  "game.continue": "Continuer",
+  "game.new_game": "Nouvelle partie",
   "game.favorite.add": "Ajouter aux favoris",
   "game.favorite.on": "Dans tes favoris",
   "game.see_also": "Voir aussi",

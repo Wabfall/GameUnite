@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+mod commands_saves;
 mod console;
 mod events;
 mod foreground;
@@ -125,6 +126,7 @@ fn main() {
             commands::search,
             commands::toggle_favorite,
             commands::launch,
+            commands_saves::resume_state,
             commands::stop_game,
             commands::reimport,
             commands::emulator_choice,

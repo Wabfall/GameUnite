@@ -4,12 +4,18 @@ use crate::foreground;
 use crate::state::AppState;
 use gu_app::cli::{parse_flags, CliCommand};
 use gu_app::play::{FailureKind, LaunchFailure};
+use gu_app::save_state::LaunchMode;
 use tauri::{AppHandle, Emitter, Manager};
 
 /// Starts a game, then follows it in its own thread until `game_ended`.
-pub fn launch(app: &AppHandle, id: i64, emulator: Option<String>) -> Result<(), LaunchFailure> {
+pub fn launch(
+    app: &AppHandle,
+    id: i64,
+    emulator: Option<String>,
+    mode: LaunchMode,
+) -> Result<(), LaunchFailure> {
     let state = app.state::<AppState>();
-    let (running, started) = state.begin(id, emulator.as_deref())?;
+    let (running, started) = state.begin(id, emulator.as_deref(), mode)?;
     tracing::info!(
         "game started: {} ({})",
         started.name,
@@ -63,7 +69,11 @@ pub fn launch_from_cli(app: &AppHandle, cmd: CliCommand) {
             return;
         }
     };
-    if let Err(f) = launch(app, id, None) {
+    let mode = match cmd {
+        CliCommand::Continue => LaunchMode::Continue,
+        _ => LaunchMode::Play,
+    };
+    if let Err(f) = launch(app, id, None, mode) {
         tracing::warn!("launch of {} failed: {}", f.name, f.message);
         foreground::bring_to_front(app);
         let _ = app.emit("launch_failed", &f);
