@@ -62,10 +62,23 @@ pub fn token_entry(id: &str) -> String {
 
 /// The client for a paired host, with its token.
 pub fn client_for(host: &PairedHost, secrets: &dyn Secrets) -> anyhow::Result<LinkClient> {
+    client_for_timeout(host, secrets, Duration::from_secs(10))
+}
+
+pub fn client_for_timeout(
+    host: &PairedHost,
+    secrets: &dyn Secrets,
+    timeout: Duration,
+) -> anyhow::Result<LinkClient> {
     let token = secrets
         .get(&token_entry(&host.id))
         .ok_or_else(|| anyhow::anyhow!("no token for {}", host.name))?;
-    LinkClient::new(host.socket_addr()?, &host.fingerprint, Some(&token))
+    LinkClient::with_timeout(
+        host.socket_addr()?,
+        &host.fingerprint,
+        Some(&token),
+        timeout,
+    )
 }
 
 /// A client without a token, for pairing.
@@ -145,6 +158,109 @@ fn with_token(host: &PairedHost, secrets: &dyn Secrets) -> anyhow::Result<String
         .ok_or_else(|| anyhow::anyhow!("no token for {}", host.name))
 }
 
+/// What one host brought to the library.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HostSync {
+    pub host: String,
+    pub report: gu_library::RemoteReport,
+    /// The host did not answer; its rows are left as they are.
+    pub error: Option<String>,
+}
+
+/// Imports the games of every reachable host. An unreachable host changes nothing.
+pub fn sync_hosts(
+    lib: &mut gu_library::Library,
+    media_dir: &Path,
+    hosts: &[PairedHost],
+    secrets: &dyn Secrets,
+    now: i64,
+) -> Vec<HostSync> {
+    hosts
+        .iter()
+        .map(|host| match sync_one(lib, media_dir, host, secrets, now) {
+            Ok(report) => HostSync {
+                host: host.name.clone(),
+                report,
+                error: None,
+            },
+            Err(e) => {
+                tracing::warn!("remote library of {}: {e:#}", host.name);
+                HostSync {
+                    host: host.name.clone(),
+                    report: gu_library::RemoteReport::default(),
+                    error: Some(format!("{e:#}")),
+                }
+            }
+        })
+        .collect()
+}
+
+fn sync_one(
+    lib: &mut gu_library::Library,
+    media_dir: &Path,
+    host: &PairedHost,
+    secrets: &dyn Secrets,
+    now: i64,
+) -> anyhow::Result<gu_library::RemoteReport> {
+    let client = client_for_timeout(host, secrets, Duration::from_secs(2))?;
+    let items = client.library()?;
+    let dir = media_dir.join("remote").join(safe_id(&host.id));
+    std::fs::create_dir_all(&dir)?;
+    let mut games = Vec::with_capacity(items.len());
+    for item in items {
+        let mut media = Vec::new();
+        for (kind, _) in &item.images {
+            if let Ok(bytes) = client.image(&item.id, kind) {
+                let path = dir.join(format!(
+                    "{}-{}.{}",
+                    safe_id(&item.id),
+                    safe_id(kind),
+                    image_extension(&bytes)
+                ));
+                if std::fs::write(&path, &bytes).is_ok() {
+                    if let Some(k) = gu_core::MediaKind::parse(kind) {
+                        media.push((k, path));
+                    }
+                }
+            }
+        }
+        games.push(gu_library::RemoteGame {
+            host_id: host.id.clone(),
+            game_id: item.id,
+            system_name: item.system.to_uppercase(),
+            system: item.system,
+            name: item.name,
+            key: item.key,
+            playtime_s: item.playtime_s,
+            last_played: item.last_played,
+            players_max: item.players_max,
+            genre: item.genre,
+            year: item.year,
+            description: item.description,
+            media,
+        });
+    }
+    Ok(lib.sync_remote(&host.id, &games, now)?)
+}
+
+fn safe_id(id: &str) -> String {
+    id.chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+        .collect()
+}
+
+fn image_extension(bytes: &[u8]) -> &'static str {
+    if bytes.starts_with(b"\x89PNG") {
+        "png"
+    } else if bytes.starts_with(b"\xFF\xD8") {
+        "jpg"
+    } else if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") {
+        "webp"
+    } else {
+        "img"
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -157,6 +273,7 @@ mod tests {
 
     struct FakeHost {
         code: Mutex<Option<String>>,
+        image: PathBuf,
     }
 
     impl HostApi for FakeHost {
@@ -172,11 +289,23 @@ mod tests {
         }
 
         fn library(&self) -> Vec<LibraryItem> {
-            Vec::new()
+            vec![LibraryItem {
+                id: "1".into(),
+                system: "ps3".into(),
+                name: "Demon's Souls".into(),
+                key: None,
+                images: vec![("cover".into(), "/v1/image/1/cover".into())],
+                playtime_s: 42,
+                last_played: Some(7),
+                players_max: Some(1),
+                genre: Some("RPG".into()),
+                year: Some(2009),
+                description: None,
+            }]
         }
 
-        fn image(&self, _game: &str, _kind: &str) -> Option<PathBuf> {
-            None
+        fn image(&self, game: &str, kind: &str) -> Option<PathBuf> {
+            (game == "1" && kind == "cover").then(|| self.image.clone())
         }
 
         fn play(&self, _req: PlayRequest) -> Result<(), ApiError> {
@@ -203,8 +332,11 @@ mod tests {
 
     fn serve(dir: &Path) -> Server {
         let cert = gu_link::cert::ensure(&dir.join("remote"), "test").unwrap();
+        let image = dir.join("cover.png");
+        std::fs::write(&image, b"\x89PNG\r\n\x1a\n").unwrap();
         let host = Arc::new(FakeHost {
             code: Mutex::new(None),
+            image,
         });
         let handle = server::start(
             "127.0.0.1:0".parse::<SocketAddr>().unwrap(),
@@ -274,6 +406,37 @@ mod tests {
         assert_eq!(probe(&host, &secrets), HostState::Online);
         server.handle.stop();
         assert_eq!(probe(&host, &secrets), HostState::Asleep);
+    }
+
+    #[test]
+    fn a_host_library_lands_in_the_client_with_its_image() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut server = serve(tmp.path());
+        let (host, _, secrets) = paired(&tmp, &server);
+        let mut lib = gu_library::Library::open_in_memory().unwrap();
+        let media = tmp.path().join("media");
+        let out = sync_hosts(&mut lib, &media, &[host.clone()], &secrets, 10);
+        assert_eq!(out[0].error, None);
+        assert_eq!(out[0].report.added, 1);
+        let games = lib
+            .list_games(&gu_library::GameQuery::default())
+            .unwrap();
+        assert_eq!(games[0].name, "Demon's Souls");
+        assert_eq!(games[0].remote_host.as_deref(), Some(host.id.as_str()));
+        assert_eq!(games[0].playtime_s, 42);
+        let files = std::fs::read_dir(media.join("remote").join(safe_id(&host.id)))
+            .unwrap()
+            .count();
+        assert_eq!(files, 1, "the cover was downloaded");
+        server.handle.stop();
+        let again = sync_hosts(&mut lib, &media, &[host], &secrets, 20);
+        assert!(again[0].error.is_some(), "an unreachable host changes nothing");
+        assert_eq!(
+            lib.list_games(&gu_library::GameQuery::default())
+                .unwrap()
+                .len(),
+            1
+        );
     }
 
     #[test]

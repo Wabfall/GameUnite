@@ -316,7 +316,38 @@ impl AppState {
         }
         *locked(&self.warnings) = warnings;
         *locked(&self.sources) = None;
+        self.sync_remote_hosts();
         Ok(Some(report))
+    }
+
+    /// Hosts paired from this client: their games enter the library; an unreachable host
+    /// changes nothing.
+    pub fn sync_remote_hosts(&self) {
+        let hosts = gu_app::remote_client::load_hosts(&self.paths.config_dir.join("remote"));
+        if hosts.is_empty() {
+            return;
+        }
+        let now = chrono::Utc::now().timestamp();
+        let mut lib = locked(&self.lib);
+        for out in gu_app::remote_client::sync_hosts(
+            &mut lib,
+            &self.paths.media_dir(),
+            &hosts,
+            self.secrets.as_ref(),
+            now,
+        ) {
+            match out.error {
+                Some(e) => tracing::warn!("remote host {}: {e}", out.host),
+                None => tracing::info!(
+                    "remote host {}: {} added, {} merged, {} updated, {} missing",
+                    out.host,
+                    out.report.added,
+                    out.report.merged,
+                    out.report.updated,
+                    out.report.missing
+                ),
+            }
+        }
     }
 
     pub fn stores_status(&self) -> crate::commands::StoresStatus {

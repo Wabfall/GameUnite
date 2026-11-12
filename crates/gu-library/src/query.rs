@@ -72,6 +72,21 @@ pub struct GameSummary {
     pub installed: bool,
     /// Path (`steam:<appid>` for a store game): matches the download queue.
     pub key: String,
+    /// A game that lives on a paired host.
+    pub remote_host: Option<String>,
+    /// A local game that can also be played on this host.
+    pub remote_alt_host: Option<String>,
+}
+
+/// Where a game can be played remotely.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct RemoteRef {
+    pub host: String,
+    pub game: String,
+    /// The row is a local copy; `game` is its id on the host.
+    pub alt: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -107,6 +122,8 @@ pub struct GameDetail {
     /// Disc chosen for a `.m3u` game.
     pub disc_choice: Option<String>,
     pub collections: Vec<CollectionRef>,
+    /// The host this game lives on, or the one that has an alternative copy.
+    pub remote: Option<RemoteRef>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -296,7 +313,7 @@ pub(crate) const SUMMARY_SELECT: &str = "SELECT g.id, g.system_id, s.name, g.nam
     CAST(substr(g.release_date, 1, 4) AS INTEGER), g.genre, g.rating, g.players_max, \
     COALESCE(u.favorite, 0), u.last_played, COALESCE(u.playtime_s, 0), COALESCE(u.play_count, 0), \
     (SELECT group_concat(kind, ',') FROM media m WHERE m.game_id = g.id), \
-    substr(g.description, 1, 400), g.hidden, g.installed, g.path \
+    substr(g.description, 1, 400), g.hidden, g.installed, g.path, g.remote_host, g.remote_alt_host \
     FROM games g JOIN systems s ON s.id = g.system_id LEFT JOIN game_user u ON u.game_id = g.id";
 
 pub(crate) fn summary_from_row(r: &Row) -> rusqlite::Result<GameSummary> {
@@ -328,7 +345,29 @@ pub(crate) fn summary_from_row(r: &Row) -> rusqlite::Result<GameSummary> {
         hidden: r.get(14)?,
         installed: r.get(15)?,
         key: r.get(16)?,
+        remote_host: r.get(17)?,
+        remote_alt_host: r.get(18)?,
     })
+}
+
+fn remote_ref(
+    host: Option<String>,
+    game: Option<String>,
+    alt_host: Option<String>,
+    alt_game: Option<String>,
+) -> Option<RemoteRef> {
+    match (host, game) {
+        (Some(host), game) => Some(RemoteRef {
+            host,
+            game: game.unwrap_or_default(),
+            alt: false,
+        }),
+        _ => alt_host.map(|host| RemoteRef {
+            host,
+            game: alt_game.unwrap_or_default(),
+            alt: true,
+        }),
+    }
 }
 
 impl SortBy {
@@ -602,7 +641,8 @@ impl Library {
         };
         let mut detail = self.conn.query_row(
             "SELECT g.path, g.is_dir, g.description, g.release_date, g.developer, g.publisher, g.players_min, \
-             g.launch_uri, g.alt_emulator, g.folderlink, g.install_dir, u.emulator_override, u.disc_choice, g.install_uri \
+             g.launch_uri, g.alt_emulator, g.folderlink, g.install_dir, u.emulator_override, u.disc_choice, g.install_uri, \
+             g.remote_host, g.remote_game, g.remote_alt_host, g.remote_alt_game \
              FROM games g LEFT JOIN game_user u ON u.game_id = g.id WHERE g.id = ?1",
             [id],
             |r| {
@@ -623,6 +663,12 @@ impl Library {
                     emulator_override: r.get(11)?,
                     disc_choice: r.get(12)?,
                     collections: Vec::new(),
+                    remote: remote_ref(
+                        r.get(14)?,
+                        r.get(15)?,
+                        r.get(16)?,
+                        r.get(17)?,
+                    ),
                 })
             },
         )?;

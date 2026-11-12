@@ -6,6 +6,7 @@ pub mod edit;
 pub mod home;
 pub mod import;
 pub mod query;
+pub mod remote;
 pub mod scrape;
 pub mod search;
 pub mod systems;
@@ -20,8 +21,9 @@ pub use import::{
 };
 pub use query::{
     CollectionRef, CollectionRow, GameDetail, GameFilter, GameQuery, GameSummary, GenreCount,
-    Restriction, SortBy, SystemRow,
+    RemoteRef, Restriction, SortBy, SystemRow,
 };
+pub use remote::{RemoteGame, RemoteReport};
 pub use scrape::{
     QuotaRow, ScrapeField, ScrapeJob, ScrapeScope, ScrapeTarget, ScrapedFields, SourceState,
 };
@@ -59,6 +61,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0007_cheevos.sql"),
     include_str!("../migrations/0008_owned.sql"),
     include_str!("../migrations/0009_roots.sql"),
+    include_str!("../migrations/0011_remote.sql"),
 ];
 
 pub struct Library {

@@ -182,9 +182,9 @@ ALTER TABLE games ADD COLUMN remote_alt_host TEXT; -- a local game also playable
 ALTER TABLE games ADD COLUMN remote_alt_game TEXT;
 ```
 
-- [ ] **Step 1: Failing tests**: syncing a host library (fake client) imports each item as a game of its system with `path = "remote/<host id>/<game id>"`, `source = "remote"`, `remote_host`/`remote_game` set, images downloaded into the client's media folder; a local game with the same store key (PC) or the same system and folded name (consoles) is not duplicated: the local row gets `remote_alt_*` instead; a host game removed from the host's list becomes missing like a deleted ROM; a remote game's play data is the host's (`playtime_s`, `last_played` written on each sync, not summed).
-- [ ] **Step 2: Implement** the sync as part of the import when at least one host is paired and reachable (2-second timeout; unreachable host: keep the rows as they are, no "missing"); images fetched in the background after the import, cached by `If-Modified-Since`.
-- [ ] **Step 3: Commit** `feat(remote): host games in the client library, merged with local copies`.
+- [x] **Step 1: Failing tests**: syncing a host library (fake client) imports each item as a game of its system with `path = "remote/<host id>/<game id>"`, `source = "remote"`, `remote_host`/`remote_game` set, images downloaded into the client's media folder; a local game with the same store key (PC) or the same system and folded name (consoles) is not duplicated: the local row gets `remote_alt_*` instead; a host game removed from the host's list becomes missing like a deleted ROM; a remote game's play data is the host's (`playtime_s`, `last_played` written on each sync, not summed).
+- [x] **Step 2: Implement** the sync as part of the import when at least one host is paired and reachable (2-second timeout; unreachable host: keep the rows as they are, no "missing"); images fetched in the background after the import, cached by `If-Modified-Since`.
+- [x] **Step 3: Commit** `feat(remote): host games in the client library, merged with local copies`.
 
 ### Task 8: Finding and starting Moonlight
 

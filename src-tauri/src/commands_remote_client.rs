@@ -130,6 +130,11 @@ pub fn remote_pair_finish(
         tracing::warn!("pairing with a host: {e:#}");
         format!("{e:#}")
     })?;
+    state.sync_remote_hosts();
+    let _ = app.emit(
+        "library_changed",
+        crate::events::LibraryChanged::refreshed(),
+    );
     let _ = app.emit("remote_hosts_changed", ());
     Ok(ClientHostView::new(&host, state.secrets()))
 }

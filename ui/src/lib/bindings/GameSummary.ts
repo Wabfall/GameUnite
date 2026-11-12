@@ -28,4 +28,12 @@ installed: boolean,
 /**
  * Path (`steam:<appid>` for a store game): matches the download queue.
  */
-key: string, };
+key: string, 
+/**
+ * A game that lives on a paired host.
+ */
+remoteHost: string | null, 
+/**
+ * A local game that can also be played on this host.
+ */
+remoteAltHost: string | null, };
