@@ -135,10 +135,33 @@ impl Default for PcGamesSettings {
     }
 }
 
+/// Full screen or window for emulators, by their command-line options.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum EmulatorWindow {
+    /// Command and emulator settings left as they are.
+    Emulator,
+    #[default]
+    Fullscreen,
+    Windowed,
+}
+
+impl EmulatorWindow {
+    pub fn mode(self) -> Option<gu_launcher::WindowMode> {
+        match self {
+            EmulatorWindow::Emulator => None,
+            EmulatorWindow::Fullscreen => Some(gu_launcher::WindowMode::Fullscreen),
+            EmulatorWindow::Windowed => Some(gu_launcher::WindowMode::Windowed),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default, rename_all = "camelCase")]
 #[ts(export)]
 pub struct LaunchSettings {
+    pub emulator_window: EmulatorWindow,
     pub minimize_on_launch: bool,
     /// Videos stopped and gamepads ignored by the interface during a game.
     pub pause_interface: bool,
@@ -160,6 +183,7 @@ pub struct LaunchSettings {
 impl Default for LaunchSettings {
     fn default() -> Self {
         Self {
+            emulator_window: EmulatorWindow::Fullscreen,
             minimize_on_launch: false,
             pause_interface: true,
             return_to_front: true,
@@ -245,7 +269,7 @@ impl Default for InterfaceSettings {
         Self {
             mode: UiMode::Full,
             code: Vec::new(),
-            start_fullscreen: false,
+            start_fullscreen: true,
             start_with_windows: false,
             previews: true,
             preview_delay_ms: 1300,
@@ -610,6 +634,7 @@ mod tests {
         assert!(s.launch.exit_combo && s.launch.return_to_front && !s.launch.minimize_on_launch);
         assert_eq!(s.launch.self_exit_emulators, vec!["retroarch"]);
         assert_eq!(s.events.timeout_s, 5);
+        assert_eq!(s.launch.emulator_window, EmulatorWindow::Fullscreen);
     }
 
     #[test]
@@ -619,9 +644,7 @@ mod tests {
         assert_eq!(s.display.density, Density::Auto);
         assert_eq!((s.display.text_scale, s.display.overscan), (100, 0));
         assert!(
-            s.interface.previews
-                && !s.interface.start_fullscreen
-                && !s.interface.start_with_windows
+            s.interface.previews && s.interface.start_fullscreen && !s.interface.start_with_windows
         );
         assert_eq!(s.interface.preview_delay_ms, 1300);
         assert_eq!(s.interface.preview_sound, PreviewSound::Auto);

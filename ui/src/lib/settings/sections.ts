@@ -136,6 +136,17 @@ function saverItems(_s: Settings, c: SectionCtx, a: Actions): Item[] {
 function launchItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
   const secs = (list: number[]) => list.map((n) => ({ value: n, label: `${n} s` }));
   return [
+    {
+      kind: "choice",
+      id: "emulatorWindow",
+      label: t("set.emulatorWindow"),
+      path: "launch.emulatorWindow",
+      options: (["fullscreen", "windowed", "emulator"] as const).map((v) => ({
+        value: v,
+        label: t(`set.emulatorWindow.${v}`),
+        detail: v === "windowed" ? t("set.emulatorWindow.windowedDetail") : undefined,
+      })),
+    },
     toggle("exitCombo", t("set.exitCombo"), "launch.exitCombo"),
     { kind: "choice", id: "killAfterS", label: t("set.killAfter"), path: "launch.killAfterS", options: secs([3, 6, 10, 15, 30]) },
     { kind: "choice", id: "pcKillAfterS", label: t("set.pcKillAfter"), path: "launch.pcKillAfterS", options: secs([6, 12, 20, 30, 60]) },
