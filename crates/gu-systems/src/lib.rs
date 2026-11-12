@@ -10,6 +10,15 @@ const EMBEDDED: &str = include_str!("../../../catalog/systems.json");
 /// ES-DE's Windows find rules, used when ES-DE is not installed (MIT, see THIRD-PARTY.md).
 pub const FIND_RULES_XML: &str = include_str!("../../../catalog/es_find_rules.xml");
 
+/// Which layer last touched a system.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Source {
+    #[default]
+    BuiltIn,
+    Override,
+    Esde,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {

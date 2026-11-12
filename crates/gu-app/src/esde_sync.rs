@@ -288,6 +288,7 @@ mod tests {
             media_root: tmp.path().join("media"),
             systems: vec![],
             catalog: vec![],
+            system_sources: Default::default(),
             rules: FindRules::default(),
             warnings: vec![],
         };

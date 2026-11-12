@@ -1,9 +1,10 @@
 //! User overrides (`config_dir\systems\*.json`, a JSON array per file) and imported ES-DE
 //! custom systems, merged over the built-in catalog. Priority: later layers win.
 
-use crate::{Command, Ids, Kind, System};
+use crate::{Command, Ids, Kind, Source, System};
 use gu_esde::systems::SystemDef;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::path::Path;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -103,16 +104,21 @@ fn new_system(o: &SystemOverride) -> System {
     s
 }
 
-pub fn merge(mut base: Vec<System>, layers: &[Vec<SystemOverride>]) -> Vec<System> {
-    for layer in layers {
+pub fn merge(
+    mut base: Vec<System>,
+    layers: &[(Source, Vec<SystemOverride>)],
+) -> (Vec<System>, HashMap<String, Source>) {
+    let mut sources = HashMap::new();
+    for (source, layer) in layers {
         for o in layer {
             match base.iter_mut().find(|s| s.id == o.id) {
                 Some(s) => apply(s, o),
                 None => base.push(new_system(o)),
             }
+            sources.insert(o.id.clone(), *source);
         }
     }
-    base
+    (base, sources)
 }
 
 /// Every `*.json` of `dir`, in name order. Bad files are skipped with a warning.
@@ -161,7 +167,7 @@ mod tests {
             }],
             ..SystemOverride::default()
         };
-        let merged = merge(base(), &[vec![o]]);
+        let (merged, _) = merge(base(), &[(Source::Override, vec![o])]);
         let snes = merged.iter().find(|s| s.id == "snes").unwrap();
         assert!(
             snes.extensions.contains(&".bs".into()) && snes.extensions.contains(&".sfc".into())
@@ -188,7 +194,7 @@ mod tests {
             }]),
             ..SystemOverride::default()
         };
-        let merged = merge(base(), &[vec![o]]);
+        let (merged, _) = merge(base(), &[(Source::Override, vec![o])]);
         let p = merged.iter().find(|s| s.id == "pico8").unwrap();
         assert_eq!(p.name, "PICO-8");
         assert_eq!(p.aliases, vec!["pico8".to_string()]);
@@ -206,7 +212,10 @@ mod tests {
             name: Some("High".into()),
             ..Default::default()
         };
-        let merged = merge(base(), &[vec![low], vec![high]]);
+        let (merged, _) = merge(
+            base(),
+            &[(Source::Esde, vec![low]), (Source::Override, vec![high])],
+        );
         assert_eq!(merged.iter().find(|s| s.id == "snes").unwrap().name, "High");
     }
 

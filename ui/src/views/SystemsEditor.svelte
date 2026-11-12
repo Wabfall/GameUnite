@@ -92,7 +92,14 @@
       <div class="set-items">
         {#each list as s, i (s.id)}
           <button class="fx set-item" class:grab={grab === i} data-sys-row={i} tabindex="-1" onclick={() => toggle(i)}>
-            <span>{grab === i ? "⇅" : "≡"} {s.fullName}</span>
+            <span>
+              {grab === i ? "⇅" : "≡"} {s.fullName}
+              {#if s.source === "override"}
+                <em class="src">{t("systems.source.override")}</em>
+              {:else if s.source === "esde"}
+                <em class="src">{t("systems.source.esde")}</em>
+              {/if}
+            </span>
             <small>{plural("meta.games", s.gameCount)}</small>
             <i class="toggle" class:on={!hidden.includes(s.id)}></i>
           </button>
@@ -101,3 +108,16 @@
     </div>
   </div>
 </div>
+
+<style>
+  .src {
+    margin-left: 8px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: calc(11px * var(--fs));
+    font-style: normal;
+    font-weight: 600;
+    background: rgba(var(--fg-rgb), 0.14);
+    color: var(--fg-dim);
+  }
+</style>

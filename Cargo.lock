@@ -1530,6 +1530,7 @@ dependencies = [
  "gu-pads",
  "gu-quality",
  "gu-scraper",
+ "gu-systems",
  "serde",
  "serde_json",
  "tauri",

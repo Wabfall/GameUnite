@@ -686,5 +686,7 @@
   "set.scraper.region.wor": "Monde",
   "set.scraper.region.jp": "Japon",
   "set.scraper.languages": "Langues, dans l'ordre",
-  "set.scraper.media": "Images et médias récupérés"
+  "set.scraper.media": "Images et médias récupérés",
+  "systems.source.override": "Personnalisé",
+  "systems.source.esde": "ES-DE"
 }

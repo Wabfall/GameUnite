@@ -27,7 +27,7 @@ use gu_launcher::RealEnv;
 use gu_library::{
     CollectionRow, EditField, EditValue, GameDetail, GameFields, GameFilter, GameQuality,
     GameQuery, GameSummary, GenreCount, HomeRow, HomeSpec, ImportReport, Library, ScrapeScope,
-    SortBy, SystemEntry, SystemRow,
+    SortBy, SystemEntry, SystemRow, SystemSource,
 };
 use gu_media::ThumbCache;
 use gu_pads::sdl::PadSource;
@@ -1204,7 +1204,16 @@ impl AppState {
     }
 
     pub fn system_list(&self) -> anyhow::Result<Vec<SystemEntry>> {
-        Ok(locked(&self.lib).all_systems()?)
+        let src = self.sources();
+        let mut list = locked(&self.lib).all_systems()?;
+        for e in &mut list {
+            e.source = match src.system_sources.get(&e.id) {
+                Some(gu_systems::Source::Override) => SystemSource::Override,
+                Some(gu_systems::Source::Esde) => SystemSource::Esde,
+                _ => SystemSource::BuiltIn,
+            };
+        }
+        Ok(list)
     }
 
     /// Réglages › Émulateurs: every catalogued emulator, with the systems that have games.

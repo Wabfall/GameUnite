@@ -22,7 +22,7 @@ pub use query::{
 pub use scrape::{
     QuotaRow, ScrapeField, ScrapeJob, ScrapeScope, ScrapeTarget, ScrapedFields, SourceState,
 };
-pub use systems::SystemEntry;
+pub use systems::{SystemEntry, SystemSource};
 pub use user::{DirtyGame, EsdeDirty, GameQuality, LaunchPrefs, SessionEnd};
 
 use rusqlite::Connection;

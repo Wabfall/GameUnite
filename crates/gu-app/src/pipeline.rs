@@ -33,6 +33,8 @@ pub struct Sources {
     pub systems: Vec<SystemDef>,
     /// The merged catalog entries behind `systems` (names, kinds, aliases).
     pub catalog: Vec<gu_systems::System>,
+    /// Which layer last touched each overridden or ES-DE system.
+    pub system_sources: HashMap<String, gu_systems::Source>,
     pub rules: FindRules,
     pub warnings: Vec<String>,
 }
@@ -190,8 +192,13 @@ pub fn load_sources(settings: &Settings, home: &Path, systems_dir: &Path) -> Sou
         .collect();
     let (user, more) = gu_systems::overrides::load_dir(systems_dir);
     warnings.extend(more);
-    let catalog =
-        gu_systems::overrides::merge(gu_systems::catalog().systems.clone(), &[custom, user]);
+    let (catalog, system_sources) = gu_systems::overrides::merge(
+        gu_systems::catalog().systems.clone(),
+        &[
+            (gu_systems::Source::Esde, custom),
+            (gu_systems::Source::Override, user),
+        ],
+    );
     let systems = catalog.iter().map(gu_systems::convert::to_def).collect();
 
     let mut rules = parse_find_rules(gu_systems::FIND_RULES_XML).unwrap_or_default();
@@ -225,6 +232,7 @@ pub fn load_sources(settings: &Settings, home: &Path, systems_dir: &Path) -> Sou
         media_root,
         systems,
         catalog,
+        system_sources,
         rules,
         warnings,
     }
@@ -573,6 +581,7 @@ mod tests {
                 platforms: vec!["snes".into()],
             }],
             catalog: Vec::new(),
+            system_sources: HashMap::new(),
             rules: FindRules::default(),
             warnings: vec![],
         };
@@ -617,6 +626,7 @@ mod tests {
                 platforms: vec!["snes".into()],
             }],
             catalog: Vec::new(),
+            system_sources: HashMap::new(),
             rules: FindRules::default(),
             warnings: Vec::new(),
         };
@@ -660,6 +670,7 @@ mod tests {
                 platforms: vec!["psx".into()],
             }],
             catalog: Vec::new(),
+            system_sources: HashMap::new(),
             rules: FindRules::default(),
             warnings: Vec::new(),
         };
