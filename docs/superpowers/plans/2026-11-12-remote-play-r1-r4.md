@@ -191,9 +191,9 @@ ALTER TABLE games ADD COLUMN remote_alt_game TEXT;
 **Files:**
 - Create: `crates/gu-app/src/moonlight.rs`
 
-- [ ] **Step 1: Failing tests** with a fake environment: Moonlight found at `C:\Program Files\Moonlight Game Streaming\Moonlight.exe` (Windows), `/Applications/Moonlight.app/Contents/MacOS/Moonlight` or `~/Applications/…` (macOS), `PATH` `moonlight`, Flatpak `com.moonlight_stream.Moonlight` (`flatpak run`) or AppImage in `~/Applications` (Linux); `stream_args(host, app, screen)` = `["stream", host, app]` plus `--resolution WxH --fps N` when the client did not set them in Moonlight (setting `remote.pass_resolution`, default on); missing Moonlight → `NotInstalled` with the platform's official source (GitHub releases, Flathub, Homebrew `moonlight` cask).
-- [ ] **Step 2: Implement.** Check the CLI against the installed Moonlight's `--help` (Moonlight-qt: `Moonlight stream <host> <app>` with `--resolution`, `--fps`, `--bitrate`…). The host name passed is the one Moonlight knows: store the host's address and name at pairing; try the address first.
-- [ ] **Step 3: Commit** `feat(remote): find and start Moonlight on Windows, macOS and Linux`.
+- [x] **Step 1: Failing tests** with a fake environment: Moonlight found at `C:\Program Files\Moonlight Game Streaming\Moonlight.exe` (Windows), `/Applications/Moonlight.app/Contents/MacOS/Moonlight` or `~/Applications/…` (macOS), `PATH` `moonlight`, Flatpak `com.moonlight_stream.Moonlight` (`flatpak run`) or AppImage in `~/Applications` (Linux); `stream_args(host, app, screen)` = `["stream", host, app]` plus `--resolution WxH --fps N` when the client did not set them in Moonlight (setting `remote.pass_resolution`, default on); missing Moonlight → `NotInstalled` with the platform's official source (GitHub releases, Flathub, Homebrew `moonlight` cask).
+- [x] **Step 2: Implement.** Check the CLI against the installed Moonlight's `--help` (Moonlight-qt: `Moonlight stream <host> <app>` with `--resolution`, `--fps`, `--bitrate`…). The host name passed is the one Moonlight knows: store the host's address and name at pairing; try the address first.
+- [x] **Step 3: Commit** `feat(remote): find and start Moonlight on Windows, macOS and Linux`.
 
 ### Task 9: The Remote launch plan
 

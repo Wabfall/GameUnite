@@ -14,6 +14,7 @@ pub mod home;
 pub mod media_files;
 pub mod migrate_systems;
 pub mod modes;
+pub mod moonlight;
 pub mod organise;
 pub mod pads;
 pub mod pipeline;
