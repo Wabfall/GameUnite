@@ -135,10 +135,11 @@ Budget : moins de 50 ms hors première identification d'un jeu pour les succès 
 ### 4.5 Ligne de commande
 
 Options de `gameunite.exe`, dans le style de celles de la v1 (`--import`, `--resolve`…) :
-- `--emulators` (liste et état), `--install <id>`, `--update [<id>]`, `--uninstall <id> [--keep-data]`, `--bios [<système>]` ;
+- `--emulators` (liste et état), `--install <id>`, `--update [<id>]`, `--uninstall <id> [--keep-data]`, `--bios [<système>]`, `--bios-import <dossier>` ;
 - `--pads` (manettes vues, joueurs, GUID par pilote) ;
 - `--prepare <système/jeu> [--dry-run]` (intentions et rapport, sans lancer) ;
 - `--release <id> [--domain pads|quality|cheevos]` (rendre la main) ;
+- `--quality` (carte graphique, écran, niveau, définitions calculées) ;
 - `--display 1920x1080@60` et `--display clear` (cible d'affichage temporaire, pour un script de streaming) ;
 - `--cheevos-login` (nom, clé d'API web et mot de passe lus sur l'entrée standard), `--cheevos-logout`, `--cheevos-status`.
 
