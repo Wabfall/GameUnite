@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { GameSummary } from "../lib/bindings/GameSummary";
   import { HEART } from "../lib/icons";
+  import { t } from "../lib/i18n";
   import { art, has, mediaUrl } from "../lib/media";
   import { ui } from "../lib/ui.svelte";
 
@@ -16,6 +17,7 @@
   class="fx tile wide"
   class:fav={ui.isFav(g)}
   class:hid={g.hidden}
+  class:uninstalled={g.installed === false}
   data-g={g.id}
   data-name={g.name}
   data-video={has(g, "video") ? "1" : undefined}
@@ -37,6 +39,7 @@
     <div class="tname">{g.name}</div>
   {/if}
   <span class="heart"><svg viewBox="0 0 24 24"><path d={HEART} /></svg></span>
+  {#if g.installed === false}<span class="not-installed">{t("store.notInstalled")}</span>{/if}
   <div class="glare"></div>
   <div class="cap">{sub || `${g.name} · ${g.systemName}`}</div>
 </button>

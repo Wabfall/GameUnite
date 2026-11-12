@@ -15,7 +15,7 @@ use gu_esde::{read_to_string, EsdeError};
 use gu_library::{
     ImportBatch, ImportCollection, ImportGame, ImportReport, ImportSystem, Library, SeedUser,
 };
-use gu_pcgames::{PcGame, PcSources};
+use gu_pcgames::PcGame;
 use gu_systems::overrides::SystemOverride;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -332,6 +332,15 @@ fn pc_system(games: &[PcGame], order: usize, gu_media: &MediaIndex) -> ImportSys
                 let mut g = ImportGame::new(p.key(), p.name.clone(), p.store.prefix());
                 g.launch_uri = Some(p.launch_uri.clone());
                 g.install_dir = p.install_dir.clone();
+                g.installed = p.installed;
+                g.install_uri = p.install_uri.clone();
+                if p.playtime_s.is_some() || p.last_played.is_some() {
+                    g.seed_user = Some(SeedUser {
+                        playtime_s: p.playtime_s.unwrap_or(0),
+                        last_played: p.last_played,
+                        ..SeedUser::default()
+                    });
+                }
                 g.media = merged_media(&[gu_media], &p.key().replace(':', "_"), true);
                 for (k, path) in &p.images {
                     if !g.media.iter().any(|(x, _)| x == k) {
@@ -519,14 +528,17 @@ pub fn run_import(
 ) -> anyhow::Result<(ImportReport, Vec<String>)> {
     let src = load_sources(settings, home, &paths.systems_dir());
     let pc_settings = &settings.pc_games;
-    let pc: Vec<PcGame> = gu_pcgames::detect_all(PcSources {
-        steam: pc_settings.steam,
-        epic: pc_settings.epic,
-        ubisoft: pc_settings.ubisoft,
-    })
-    .into_iter()
-    .filter(|g| !pc_settings.exclude.contains(&g.key()))
-    .collect();
+    let owned = if pc_settings.show_owned && pc_settings.steam {
+        let steam_dir = gu_pcgames::platform::steam_dir().unwrap_or_default();
+        crate::stores::owned_cached(&paths.cache_dir, &steam_dir)
+    } else {
+        Vec::new()
+    };
+    let pc: Vec<PcGame> = gu_pcgames::detect_all(pc_settings.pc_sources(), &owned)
+        .into_iter()
+        .filter(|g| pc_settings.show_owned || g.installed)
+        .filter(|g| !pc_settings.exclude.contains(&g.key()))
+        .collect();
     let (batch, more) = build_batch(
         &src,
         &pc,
@@ -690,6 +702,10 @@ mod tests {
             name: name.into(),
             install_dir: None,
             launch_uri: String::new(),
+            install_uri: None,
+            installed: true,
+            playtime_s: None,
+            last_played: None,
             images: Vec::new(),
         }
     }
@@ -738,5 +754,39 @@ start \"\" \"steam://rungameid/812140\"
             "assassinscreedodyssey"
         );
         assert_eq!(name_key("Astérix & Obélix XXL 2"), "astérixobélixxxl2");
+    }
+
+    #[test]
+    fn owned_uninstalled_game_keeps_install_uri_and_seed() {
+        use gu_pcgames::Store;
+        let tmp = tempfile::tempdir().unwrap();
+        let src = Sources {
+            location: None,
+            esde_settings: EsdeSettings::default(),
+            rom_root: tmp.path().join("roms"),
+            media_root: tmp.path().join("media"),
+            systems: Vec::new(),
+            catalog: Vec::new(),
+            system_sources: HashMap::new(),
+            rules: FindRules::default(),
+            warnings: Vec::new(),
+        };
+        let mut owned = pc(Store::Steam, "2", "Owned");
+        owned.installed = false;
+        owned.install_uri = Some("steam://install/2".into());
+        owned.playtime_s = Some(3600);
+        owned.last_played = Some(1_700_000_000);
+        let (batch, _) = build_batch(&src, &[owned], true, &tmp.path().join("gu-media"));
+        let system = batch
+            .systems
+            .iter()
+            .find(|s| s.info.id == PC_SYSTEM)
+            .unwrap();
+        let game = &system.games[0];
+        assert!(!game.installed);
+        assert_eq!(game.install_uri.as_deref(), Some("steam://install/2"));
+        let seed = game.seed_user.as_ref().unwrap();
+        assert_eq!(seed.playtime_s, 3600);
+        assert_eq!(seed.last_played, Some(1_700_000_000));
     }
 }

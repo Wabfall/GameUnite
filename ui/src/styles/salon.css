@@ -307,6 +307,8 @@ body.ingame * { animation-play-state: paused !important; }
 .text-modal.long .query { white-space: pre-wrap; max-height: 30vh; overflow: auto; }
 .text-modal .hint { color: var(--fg-faint); margin: 0; }
 .tile.hid, .poster.hid, .wide.hid { opacity: .45; filter: grayscale(.6); }
+.tile.uninstalled { opacity: .55; }
+.tile .not-installed { position: absolute; top: 7px; left: 7px; padding: 2px 8px; border-radius: 999px; background: rgba(var(--ink-rgb), .72); color: var(--fg-dim); font-size: calc(10px * var(--fs)); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
 .chip.hidden-chip { background: rgba(255,255,255,.12); }
 .bar { height: .5vw; border-radius: .3vw; background: rgba(255,255,255,.12); overflow: hidden; }
 .bar > i { display: block; height: 100%; background: var(--heart); }

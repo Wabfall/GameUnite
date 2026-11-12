@@ -2,11 +2,28 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore: ["**.md", "docs/**", "LICENSE"]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore: ["**.md", "docs/**", "LICENSE"]
+  workflow_dispatch:
+
+# A new push on the same branch or PR cancels the run still going: only the last one counts.
+concurrency:
+  group: ci-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+env:
+  # No debug info: much faster linking on Windows and a cache several times smaller.
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_PROFILE_TEST_DEBUG: 0
 
 jobs:
   build:
+    # Draft PRs do not run (a Windows minute counts double on a private repo).
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: windows-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -22,6 +39,10 @@ jobs:
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
+        with:
+          # One cache, written by main only; PRs read it without spending minutes saving their own.
+          shared-key: ci
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: npm ci
       - run: npm ci --prefix ui
       - run: npm --prefix ui run check
@@ -32,20 +53,45 @@ jobs:
       - run: cargo test --workspace
       - name: TypeScript bindings are up to date
         run: git diff --exit-code -- ui/src/lib/bindings
-      - run: npm run tauri build
+
+      # End-to-end on the debug exe, as locally: it reuses the dependencies `cargo test` just
+      # compiled (same profile), where a release build compiles everything again.
+      - run: npm run e2e:build
+      - name: WebView2 runtime
+        shell: pwsh
+        run: |
+          $keys = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}',
+                  'HKCU:\Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+          $v = $keys | ForEach-Object { (Get-ItemProperty $_ -ErrorAction SilentlyContinue).pv } | Select-Object -First 1
+          if ($v) { "WebView2 Runtime $v" } else { "::warning::no WebView2 Runtime on this runner" }
       - name: End-to-end tests (the built gameunite.exe on a generated library)
+        timeout-minutes: 15
         run: npm run e2e
         env:
-          GU_EXE: target/release/gameunite.exe
+          # The test libraries (and the core's logs) in a folder the artifact below can reach.
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
+      - name: Kill a leftover gameunite.exe
+        if: always()
+        shell: pwsh
+        run: Get-Process gameunite, msedgewebview2 -ErrorAction SilentlyContinue | Stop-Process -Force
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: e2e-report
+          retention-days: 7
           path: |
             target/e2e-report
             target/e2e-results
+            ${{ runner.temp }}/gu-e2e-*/**/logs/**
+
+      # The installer: on main and by hand only.
+      - if: github.event_name != 'pull_request'
+        run: npm run tauri build
       - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
         with:
           name: gameunite-setup
           path: target/release/bundle/nsis/*.exe
           if-no-files-found: error
+          retention-days: 7

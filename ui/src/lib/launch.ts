@@ -101,3 +101,25 @@ export function discName(path: string | null): string {
   if (!path) return t("game.disc.all");
   return (path.split("/").pop() ?? path).replace(/\.[^.]+$/, "");
 }
+
+/** Store names shown in the interface, mirroring `Store::label` in `gu-pcgames`. */
+export const STORE_LABELS: Record<string, string> = {
+  steam: "Steam",
+  epic: "Epic Games",
+  ubisoft: "Ubisoft Connect",
+  gog: "GOG",
+  ea: "EA app",
+  battlenet: "Battle.net",
+  xbox: "Xbox",
+};
+
+/** `steam:1145360` → `Steam`; unknown prefixes are returned as they are. */
+export function storeLabel(key: string): string {
+  const prefix = key.split(":")[0] ?? key;
+  return STORE_LABELS[prefix] ?? prefix;
+}
+
+/** Play an installed game; open its store to install an owned one. */
+export function primaryAction(game: { installed?: boolean }): { kind: "play" | "install" } {
+  return { kind: game.installed === false ? "install" : "play" };
+}

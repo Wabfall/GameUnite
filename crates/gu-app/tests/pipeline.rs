@@ -35,6 +35,10 @@ fn imports_the_fixture_and_resolves_commands() {
         name: "Hades".into(),
         install_dir: Some(PathBuf::from(r"D:\Steam\common\Hades")),
         launch_uri: "steam://rungameid/1145360".into(),
+        install_uri: Some("steam://install/1145360".into()),
+        installed: true,
+        playtime_s: None,
+        last_played: None,
         images: vec![(
             MediaKind::Cover,
             PathBuf::from(r"D:\Steam\cache\1145360\library_600x900.jpg"),

@@ -21,6 +21,7 @@ gu-launcher.workspace = true
 gu-library.workspace = true
 gu-media.workspace = true
 gu-pads.workspace = true
+gu-pcgames.workspace = true
 gu-quality.workspace = true
 gu-scraper.workspace = true
 gu-systems.workspace = true

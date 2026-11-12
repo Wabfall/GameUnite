@@ -68,6 +68,8 @@ pub struct GameSummary {
     pub excerpt: Option<String>,
     /// Hidden by the user (listed only when hidden games are shown).
     pub hidden: bool,
+    /// False for an owned PC game that is not installed.
+    pub installed: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -96,6 +98,8 @@ pub struct GameDetail {
     pub alt_emulator: Option<String>,
     pub folderlink: Option<String>,
     pub install_dir: Option<String>,
+    /// Opens the store client on an owned game that is not installed.
+    pub install_uri: Option<String>,
     /// Emulator chosen in GameUnite for this game.
     pub emulator_override: Option<String>,
     /// Disc chosen for a `.m3u` game.
@@ -130,6 +134,8 @@ pub struct GameQuery {
     pub favorites_only: bool,
     pub never_played: bool,
     pub played_only: bool,
+    /// Only installed games (PC store games that are owned but not installed are hidden).
+    pub installed_only: bool,
     pub min_rating: Option<f32>,
     pub min_players: Option<u8>,
     pub genre: Option<String>,
@@ -160,6 +166,7 @@ impl Default for GameQuery {
             favorites_only: false,
             never_played: false,
             played_only: false,
+            installed_only: false,
             min_rating: None,
             min_players: None,
             genre: None,
@@ -188,6 +195,7 @@ pub struct GameFilter {
     pub min_rating: Option<f32>,
     pub favorites_only: bool,
     pub never_played: bool,
+    pub installed_only: bool,
     pub text: Option<String>,
 }
 
@@ -204,6 +212,7 @@ impl GameFilter {
         }
         q.favorites_only |= self.favorites_only;
         q.never_played |= self.never_played;
+        q.installed_only |= self.installed_only;
         if self.text.as_deref().is_some_and(|t| !t.trim().is_empty()) {
             q.text = self.text.clone();
         }
@@ -285,7 +294,7 @@ pub(crate) const SUMMARY_SELECT: &str = "SELECT g.id, g.system_id, s.name, g.nam
     CAST(substr(g.release_date, 1, 4) AS INTEGER), g.genre, g.rating, g.players_max, \
     COALESCE(u.favorite, 0), u.last_played, COALESCE(u.playtime_s, 0), COALESCE(u.play_count, 0), \
     (SELECT group_concat(kind, ',') FROM media m WHERE m.game_id = g.id), \
-    substr(g.description, 1, 400), g.hidden \
+    substr(g.description, 1, 400), g.hidden, g.installed \
     FROM games g JOIN systems s ON s.id = g.system_id LEFT JOIN game_user u ON u.game_id = g.id";
 
 pub(crate) fn summary_from_row(r: &Row) -> rusqlite::Result<GameSummary> {
@@ -315,6 +324,7 @@ pub(crate) fn summary_from_row(r: &Row) -> rusqlite::Result<GameSummary> {
             .map(|d| crate::excerpt(&d, 280))
             .filter(|d| !d.is_empty()),
         hidden: r.get(14)?,
+        installed: r.get(15)?,
     })
 }
 
@@ -375,6 +385,9 @@ impl GameQuery {
         }
         if self.played_only {
             conds.push("u.last_played IS NOT NULL".into());
+        }
+        if self.installed_only {
+            conds.push("g.installed = 1".into());
         }
         if let Some(r) = self.min_rating {
             conds.push("g.rating >= ?".into());
@@ -586,7 +599,7 @@ impl Library {
         };
         let mut detail = self.conn.query_row(
             "SELECT g.path, g.is_dir, g.description, g.release_date, g.developer, g.publisher, g.players_min, \
-             g.launch_uri, g.alt_emulator, g.folderlink, g.install_dir, u.emulator_override, u.disc_choice \
+             g.launch_uri, g.alt_emulator, g.folderlink, g.install_dir, u.emulator_override, u.disc_choice, g.install_uri \
              FROM games g LEFT JOIN game_user u ON u.game_id = g.id WHERE g.id = ?1",
             [id],
             |r| {
@@ -603,6 +616,7 @@ impl Library {
                     alt_emulator: r.get(8)?,
                     folderlink: r.get(9)?,
                     install_dir: r.get(10)?,
+                    install_uri: r.get(13)?,
                     emulator_override: r.get(11)?,
                     disc_choice: r.get(12)?,
                     collections: Vec::new(),
@@ -1225,5 +1239,67 @@ mod tests {
             "a game without user row becomes favorite"
         );
         assert!(lib.game(999).unwrap().is_none());
+    }
+
+    fn pc_games(games: Vec<ImportGame>) -> ImportBatch {
+        ImportBatch {
+            systems: vec![ImportSystem {
+                info: SystemInfo {
+                    id: "pcgames".into(),
+                    name: "PC".into(),
+                    full_name: "PC (Windows)".into(),
+                    manufacturer: Some("PC".into()),
+                    year: None,
+                    rom_dir: PathBuf::new(),
+                    extensions: Vec::new(),
+                    platform_ids: vec!["pc".into()],
+                    sort_order: 0,
+                    hidden: false,
+                },
+                alt_emulator: None,
+                games,
+            }],
+            collections: vec![],
+        }
+    }
+
+    #[test]
+    fn uninstalled_games_are_listed_and_filterable() {
+        let mut lib = Library::open_in_memory().unwrap();
+        let mut a = ImportGame::new("steam:1", "Installed", "steam");
+        a.launch_uri = Some("steam://rungameid/1".into());
+        let mut b = ImportGame::new("steam:2", "Owned", "steam");
+        b.installed = false;
+        b.install_uri = Some("steam://install/2".into());
+        lib.apply_import(&pc_games(vec![a, b]), 1).unwrap();
+        let all = lib.list_games(&GameQuery::default()).unwrap();
+        assert_eq!(all.len(), 2);
+        let owned = all.iter().find(|g| g.name == "Owned").unwrap();
+        assert!(!owned.installed);
+        let only = lib
+            .list_games(&GameQuery {
+                installed_only: true,
+                ..GameQuery::default()
+            })
+            .unwrap();
+        assert_eq!(only.len(), 1);
+        assert!(only[0].installed);
+        let id = lib.game_id("pcgames", "steam:2").unwrap().unwrap();
+        assert_eq!(
+            lib.game(id).unwrap().unwrap().install_uri.as_deref(),
+            Some("steam://install/2")
+        );
+    }
+
+    #[test]
+    fn installing_a_game_updates_the_entry() {
+        let mut lib = Library::open_in_memory().unwrap();
+        let mut b = ImportGame::new("steam:2", "Owned", "steam");
+        b.installed = false;
+        lib.apply_import(&pc_games(vec![b.clone()]), 1).unwrap();
+        b.installed = true;
+        lib.apply_import(&pc_games(vec![b]), 2).unwrap();
+        let all = lib.list_games(&GameQuery::default()).unwrap();
+        assert!(all[0].installed);
     }
 }
