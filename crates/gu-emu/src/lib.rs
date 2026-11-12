@@ -6,6 +6,7 @@
 pub mod apply;
 pub mod cfg;
 pub mod detect;
+pub mod discover;
 pub mod doc;
 pub mod ini;
 pub mod inilist;
