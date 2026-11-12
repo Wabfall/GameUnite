@@ -1,1 +1,33 @@
-//! (filled in by a later task)
+//! One open configuration file, whatever its format.
+
+use crate::model::{Format, KeyPath, Value};
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum EditError {
+    #[error("{0}: key path of the wrong length for this format")]
+    BadPath(String),
+    #[error("{0}: not found")]
+    NotFound(String),
+    #[error("{0}: parent missing")]
+    MissingParent(String),
+    #[error("{0}: not a single value")]
+    NotScalar(String),
+    #[error("parse error: {0}")]
+    Parse(String),
+}
+
+pub trait Doc {
+    /// The value at `key`, `None` when absent.
+    fn get(&self, key: &KeyPath) -> Option<Value>;
+    /// Sets (or removes, with `Value::Absent`) the value at `key`.
+    fn set(&mut self, key: &KeyPath, value: &Value) -> Result<(), EditError>;
+    /// The file's new content.
+    fn render(&self) -> String;
+}
+
+pub fn open(format: Format, text: &str) -> Result<Box<dyn Doc>, EditError> {
+    Ok(match format {
+        Format::Ini(sep) => Box::new(crate::ini::Ini::parse(text, sep)),
+        _ => unreachable!("format added by a later task"),
+    })
+}
