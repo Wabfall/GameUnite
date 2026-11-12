@@ -147,6 +147,16 @@ fn run(h: InputHandle, on_event: impl Fn(InputEvent)) {
                 name: gp.name().to_string(),
                 connected,
             });
+            // Another pad is still there: the glyphs follow it instead of disappearing.
+            if !connected {
+                if let Some((_, other)) = gilrs.gamepads().find(|(gid, _)| *gid != ev.id) {
+                    on_event(InputEvent::PadChanged {
+                        kind: pad_kind(other.vendor_id(), other.name()),
+                        name: other.name().to_string(),
+                        connected: true,
+                    });
+                }
+            }
         }
         let cfg = h.config.read().unwrap_or_else(|e| e.into_inner()).clone();
         let capture = h.capture.load(Ordering::SeqCst);
