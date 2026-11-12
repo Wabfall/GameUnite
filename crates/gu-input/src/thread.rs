@@ -55,9 +55,15 @@ const STICK: f32 = 0.6;
 pub struct InputHandle {
     config: Arc<RwLock<InputConfig>>,
     capture: Arc<AtomicBool>,
+    idle: Arc<AtomicBool>,
 }
 
 impl InputHandle {
+    /// While a game runs: the thread polls at 20 Hz instead of 60 (the exit combo still works).
+    pub fn set_idle(&self, on: bool) {
+        self.idle.store(on, Ordering::SeqCst);
+    }
+
     pub fn set_config(&self, c: InputConfig) {
         *self.config.write().unwrap_or_else(|e| e.into_inner()) = c;
     }
@@ -104,6 +110,7 @@ pub fn spawn(
     let handle = InputHandle {
         config: Arc::new(RwLock::new(config)),
         capture: Arc::new(AtomicBool::new(false)),
+        idle: Arc::new(AtomicBool::new(false)),
     };
     let h = handle.clone();
     std::thread::Builder::new()
@@ -214,7 +221,8 @@ fn run(h: InputHandle, on_event: impl Fn(InputEvent)) {
                 on_event(InputEvent::Nav(nav));
             }
         }
-        std::thread::sleep(Duration::from_millis(16));
+        let idle = h.idle.load(Ordering::SeqCst);
+        std::thread::sleep(Duration::from_millis(if idle { 50 } else { 16 }));
     }
 }
 

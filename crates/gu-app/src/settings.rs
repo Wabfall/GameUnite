@@ -262,6 +262,10 @@ pub struct InterfaceSettings {
     pub previews: bool,
     pub preview_delay_ms: u32,
     pub preview_sound: PreviewSound,
+    /// Short console-like sounds when moving, confirming, going back, launching.
+    pub ui_sounds: bool,
+    /// Their volume, 0 to 100.
+    pub ui_sound_volume: u32,
 }
 
 impl Default for InterfaceSettings {
@@ -274,6 +278,8 @@ impl Default for InterfaceSettings {
             previews: true,
             preview_delay_ms: 1300,
             preview_sound: PreviewSound::Auto,
+            ui_sounds: true,
+            ui_sound_volume: 60,
         }
     }
 }
@@ -474,6 +480,9 @@ pub fn validate(s: &Settings) -> Result<(), String> {
     if s.interface.preview_delay_ms > 10_000 {
         return bad("interface.previewDelayMs");
     }
+    if s.interface.ui_sound_volume > 100 {
+        return bad("interface.uiSoundVolume");
+    }
     if !valid_theme_id(&s.display.theme) {
         return bad("display.theme");
     }
@@ -648,6 +657,8 @@ mod tests {
         );
         assert_eq!(s.interface.preview_delay_ms, 1300);
         assert_eq!(s.interface.preview_sound, PreviewSound::Auto);
+        assert!(s.interface.ui_sounds);
+        assert_eq!(s.interface.ui_sound_volume, 60);
         assert_eq!(s.input.glyphs, GlyphStyle::Auto);
         assert_eq!(s.input.exit_buttons, vec!["select", "start"]);
         assert!(s.input.profiles.is_empty() && s.input.keyboard.is_empty());

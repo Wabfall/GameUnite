@@ -8,6 +8,7 @@ mod input;
 mod protocol;
 mod scraper;
 mod session;
+mod sleep;
 mod state;
 mod updates;
 mod watch;
@@ -195,7 +196,13 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("error while building GameUnite");
     app.run(|handle, event| {
-        if let tauri::RunEvent::Exit = event {
+        if let tauri::RunEvent::WindowEvent {
+            event: tauri::WindowEvent::Focused(focused),
+            ..
+        } = event
+        {
+            sleep::on_focus(handle, focused);
+        } else if let tauri::RunEvent::Exit = event {
             let state = handle.state::<AppState>();
             state.run_event(Event::Quit);
             if let Err(e) = state.flush_esde() {

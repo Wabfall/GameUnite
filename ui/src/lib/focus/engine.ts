@@ -63,12 +63,13 @@ export class FocusEngine {
     this.set(mem && mem.isConnected && view.contains(mem) ? mem : view.querySelector<HTMLElement>(".fx"));
   }
 
-  move(dir: Dir): void {
+  /** False when nothing was in that direction (the focus stayed). */
+  move(dir: Dir): boolean {
     const cur = this.cur;
     if (!cur || !cur.isConnected || cur.closest("[hidden]")) {
       this.drop();
       this.focusFirst();
-      return;
+      return true;
     }
     let list = this.candidates();
     if (this.hooks.extra) list = list.concat(this.hooks.extra(dir, cur).filter((e) => e !== cur));
@@ -80,7 +81,7 @@ export class FocusEngine {
       list.map((item) => ({ item, box: item.getBoundingClientRect() })),
       dir,
     );
-    if (!target) return;
+    if (!target) return false;
     let next = target;
     if (dir === "down" && cur.closest(".top")) {
       const v = this.activeView();
@@ -93,6 +94,7 @@ export class FocusEngine {
       if (mem && lane.contains(mem)) next = mem;
     }
     this.set(next);
+    return true;
   }
 
   activate(): void {

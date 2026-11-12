@@ -54,12 +54,12 @@
     if (!pl) return;
     untrack(() => {
       if (!p || blocked) pl.stop();
-      else pl.play(p.id, p.delay, ui.sound);
+      else pl.play(p.id, p.delay, ui.audible);
     });
   });
 
   $effect(() => {
-    const s = ui.sound;
+    const s = ui.audible;
     untrack(() => player)?.setSound(s);
   });
 </script>

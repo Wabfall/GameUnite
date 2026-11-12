@@ -7,7 +7,7 @@ use gu_input::InputEvent;
 use tauri::{AppHandle, Emitter, Manager};
 
 #[cfg(windows)]
-fn focused(app: &AppHandle) -> bool {
+pub(crate) fn focused(app: &AppHandle) -> bool {
     use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
     let Some(w) = app.get_webview_window("main") else {
         return false;
@@ -20,7 +20,7 @@ fn focused(app: &AppHandle) -> bool {
 }
 
 #[cfg(not(windows))]
-fn focused(app: &AppHandle) -> bool {
+pub(crate) fn focused(app: &AppHandle) -> bool {
     app.get_webview_window("main")
         .and_then(|w| w.is_focused().ok())
         .unwrap_or(false)

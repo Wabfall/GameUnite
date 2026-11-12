@@ -2,7 +2,7 @@
 // covers, a custom collection, a manual and fake emulators (cmd.exe) that play, crash or are
 // missing. Nothing here touches the user's own ES-DE or GameUnite.
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { deflateSync } from "node:zlib";
 
@@ -226,8 +226,9 @@ const COLORS: [number, number, number][] = [
   [140, 80, 180],
 ];
 
-/** Writes the whole library under `root`; `settings` is merged into GameUnite's settings.json. */
-export function makeFixture(root: string, settings: Record<string, unknown> = {}): Fixture {
+/** Writes the whole library under `root`; `settings` is merged into GameUnite's settings.json;
+ * `videos` (`snes/ActRaiser (France)`) get the test preview video. */
+export function makeFixture(root: string, settings: Record<string, unknown> = {}, videos: string[] = []): Fixture {
   const app = join(root, "esde-app");
   const esdeData = join(root, "ES-DE");
   const roms = join(root, "roms");
@@ -298,6 +299,12 @@ ${s.commands.map(([l, c]) => `    <command label="${esc(l)}">${esc(c)}</command>
     });
     writeFileSync(join(gl, "gamelist.xml"), `<?xml version="1.0"?>\n<gameList>\n${entries.join("")}</gameList>\n`);
   });
+  for (const v of videos) {
+    const [sys, stem] = v.split("/");
+    const dir = join(esdeData, "downloaded_media", sys, "videos");
+    mkdirSync(dir, { recursive: true });
+    copyFileSync(join(__dirname, "assets", "preview.mp4"), join(dir, `${stem}.mp4`));
+  }
 
   writeFileSync(
     join(esdeData, "collections", "custom-Canapé.cfg"),
