@@ -80,10 +80,23 @@ impl DiscoverEnv for RealDiscoverEnv {
         if let Some(program_data) = std::env::var_os("ProgramData").filter(|d| !d.is_empty()) {
             roots.push(PathBuf::from(program_data).join(r"Microsoft\Windows\Start Menu\Programs"));
         }
+        let computer = std::env::var("COMPUTERNAME")
+            .unwrap_or_default()
+            .to_lowercase();
         let mut out = Vec::new();
         for root in roots {
             shortcuts_in(&root, &mut out);
         }
+        // A redirected profile makes shortcuts point back at this machine through its
+        // network name; the local paths are found by the other sources already.
+        out.retain(|p| {
+            let path = p.to_string_lossy().to_lowercase();
+            let Some(rest) = path.strip_prefix(r"\\") else {
+                return true;
+            };
+            let host = rest.split('\\').next().unwrap_or("");
+            !(!computer.is_empty() && host == computer)
+        });
         out
     }
 
@@ -97,6 +110,12 @@ impl DiscoverEnv for RealDiscoverEnv {
         let norm = |p: &Path| p.to_string_lossy().replace('/', "\\").to_lowercase();
         if norm(a) == norm(b) {
             return true;
+        }
+        // Opening a network path can block for seconds when the share is away: keep the
+        // identity check for local files only.
+        let unc = |p: &Path| p.to_string_lossy().starts_with(r"\\");
+        if unc(a) || unc(b) {
+            return false;
         }
         matches!((file_id(a), file_id(b)), (Some(x), Some(y)) if x == y)
     }
@@ -119,8 +138,7 @@ impl DiscoverEnv for RealDiscoverEnv {
         if let Some(appdata) = std::env::var_os("APPDATA").filter(|d| !d.is_empty()) {
             add(PathBuf::from(appdata).join(r"EmuDeck\Emulators"));
         }
-        for drive in 'C'..='Z' {
-            let root = PathBuf::from(format!("{drive}:\\"));
+        for root in fixed_drives() {
             add(root.join("Emulators"));
             add(root.join("Emulation"));
             add(root.join(r"RetroBat\emulators"));
@@ -131,6 +149,25 @@ impl DiscoverEnv for RealDiscoverEnv {
         }
         dirs
     }
+}
+
+/// Fixed drives only: `is_dir` on a disconnected network drive can block for seconds.
+#[cfg(windows)]
+fn fixed_drives() -> Vec<PathBuf> {
+    use windows::core::PCWSTR;
+    use windows::Win32::Storage::FileSystem::{GetDriveTypeW, GetLogicalDrives};
+    const DRIVE_FIXED: u32 = 3;
+    let mask = unsafe { GetLogicalDrives() };
+    (0..26u32)
+        .filter(|i| mask & (1 << i) != 0)
+        .filter_map(|i| {
+            let letter = char::from(b'A' + i as u8);
+            let root = format!("{letter}:\\");
+            let wide: Vec<u16> = root.encode_utf16().chain(Some(0)).collect();
+            (unsafe { GetDriveTypeW(PCWSTR(wide.as_ptr())) } == DRIVE_FIXED)
+                .then(|| PathBuf::from(root))
+        })
+        .collect()
 }
 
 /// Volume serial and file index: two paths, local or through a shared name, that reach the
@@ -195,12 +232,37 @@ mod tests {
     #[test]
     #[ignore = "reads the dev PC's uninstall list"]
     fn real_machine() {
-        let found = super::super::discover(&RealDiscoverEnv::default(), &[]);
+        let env = RealDiscoverEnv::default();
+        let started = std::time::Instant::now();
+        let mut found = super::super::discover(&env, &[]);
+        println!("discover: {:?}", started.elapsed());
+        found.sort_by(|a, b| a.id.cmp(&b.id).then_with(|| a.exe.cmp(&b.exe)));
         for c in &found {
             println!(
                 "{} {:?} {:?} {:?} {:?}",
                 c.id, c.exe, c.version, c.source, c.portable
             );
         }
+    }
+
+    #[test]
+    #[ignore = "times each source on the dev PC"]
+    fn real_sources() {
+        let env = RealDiscoverEnv::default();
+        let time = |name: &str, f: &dyn Fn() -> usize| {
+            let started = std::time::Instant::now();
+            let n = f();
+            println!("{name}: {n} in {:?}", started.elapsed());
+        };
+        time("uninstall", &|| {
+            super::super::sources::uninstall(&env).len()
+        });
+        time("scoop", &|| super::super::sources::scoop(&env).len());
+        time("shortcuts", &|| {
+            super::super::sources::shortcuts(&env).len()
+        });
+        time("path", &|| super::super::sources::path(&env).len());
+        time("steam", &|| super::super::sources::steam(&env).len());
+        time("folders", &|| super::super::sources::folders(&env).len());
     }
 }
