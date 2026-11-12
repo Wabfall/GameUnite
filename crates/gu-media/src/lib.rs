@@ -90,10 +90,15 @@ impl ThumbCache {
                 return Ok(cached);
             }
         }
-        let img = image::open(src).map_err(|source| MediaError::Image {
-            path: src.to_path_buf(),
-            source,
-        })?;
+        // By content, not by extension: Steam and scrapers save PNG files as `.jpg`.
+        let img = image::ImageReader::open(src)
+            .and_then(|r| r.with_guessed_format())
+            .map_err(image::ImageError::IoError)
+            .and_then(|r| r.decode())
+            .map_err(|source| MediaError::Image {
+                path: src.to_path_buf(),
+                source,
+            })?;
         let w = size.width();
         let img = if img.width() > w {
             img.resize(w, u32::MAX, FilterType::Triangle)
@@ -173,6 +178,18 @@ mod tests {
             modified
         );
         assert_ne!(cache.thumbnail(&src, ThumbSize::Wide).unwrap(), out);
+    }
+
+    #[test]
+    fn a_png_named_jpg_is_read_by_its_content() {
+        let tmp = tempfile::tempdir().unwrap();
+        let png = png(tmp.path(), "cover.png", 600, 900);
+        let src = tmp.path().join("library_600x900.jpg");
+        std::fs::rename(&png, &src).unwrap();
+        let out = ThumbCache::new(tmp.path().join("t"))
+            .thumbnail(&src, ThumbSize::Poster)
+            .unwrap();
+        assert_eq!(image::image_dimensions(&out).unwrap(), (240, 360));
     }
 
     #[test]
