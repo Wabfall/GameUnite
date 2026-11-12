@@ -201,10 +201,13 @@ async function start(fx: Fixture, port: number, extraEnv: Record<string, string>
       WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} --autoplay-policy=no-user-gesture-required`,
       ...extraEnv,
     },
-    stdio: "ignore",
+    stdio: ["ignore", "ignore", "pipe"],
   });
+  let stderr = "";
+  child.stderr?.on("data", (b: Buffer) => (stderr += b.toString()));
   let browser: Browser | undefined;
-  for (let i = 0; i < 120 && !browser; i++) {
+  // Stops waiting as soon as the exe is gone: no need to wait 30 s for a port that will never open.
+  for (let i = 0; i < 120 && !browser && child.exitCode === null; i++) {
     try {
       browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
     } catch {
@@ -212,8 +215,21 @@ async function start(fx: Fixture, port: number, extraEnv: Record<string, string>
     }
   }
   if (!browser) {
+    const exited = child.exitCode;
     child.kill();
-    throw new Error("GameUnite's WebView2 did not open its DevTools port");
+    const logs = join(fx.data, "logs");
+    const log = existsSync(logs)
+      ? readdirSync(logs)
+          .map((f) => readFileSync(join(logs, f), "utf8"))
+          .join("\n")
+          .split("\n")
+          .slice(-40)
+          .join("\n")
+      : "(no log folder)";
+    throw new Error(
+      `GameUnite's WebView2 did not open its DevTools port (exe ${exited === null ? "still running" : `exited with code ${exited}`})\n` +
+        `stderr:\n${stderr.trim() || "(empty)"}\nend of the core's log:\n${log}`,
+    );
   }
   const ctx = browser.contexts()[0];
   const page = ctx.pages().find((p) => p.url() !== "about:blank") ?? ctx.pages()[0] ?? (await ctx.waitForEvent("page"));

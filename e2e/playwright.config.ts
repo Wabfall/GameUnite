@@ -5,6 +5,10 @@ export default defineConfig({
   testDir: "./tests",
   outputDir: "../target/e2e-results",
   timeout: 60_000,
+  // The whole run, so that a hung test cannot hold a Windows runner for hours.
+  globalTimeout: process.env.CI ? 12 * 60_000 : undefined,
+  // When the app does not start at all, every test fails the same way: stop early.
+  maxFailures: process.env.CI ? 6 : 0,
   expect: { timeout: 8_000 },
   fullyParallel: true,
   workers: process.env.CI ? 2 : 3,
