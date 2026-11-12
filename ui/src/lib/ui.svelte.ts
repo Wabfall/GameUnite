@@ -2,6 +2,7 @@ import { tick } from "svelte";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { sfx } from "./sfx";
 import { api } from "./api";
+import type { Capabilities } from "./bindings/Capabilities";
 import type { Ended } from "./bindings/Ended";
 import type { GameSummary } from "./bindings/GameSummary";
 import type { InputMap } from "./bindings/InputMap";
@@ -134,6 +135,8 @@ class Ui {
   settings = $state<Settings | null>(null);
   inputMap = $state<InputMap | null>(null);
   theme = $state<ThemeView | null>(null);
+  /** What this platform can do; read once at start-up. */
+  capabilities = $state<Capabilities | null>(null);
   /** home.json changed (editor or by hand): the home reloads. */
   homeVersion = $state(0);
   /** Lists of the settings screen to read again (themes, collections…). */

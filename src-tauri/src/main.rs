@@ -155,6 +155,7 @@ fn main() {
             commands::event_scripts,
             commands::test_event,
             commands::about,
+            commands::capabilities,
             commands::cheevos_account,
             commands::cheevos_login,
             commands::cheevos_logout,

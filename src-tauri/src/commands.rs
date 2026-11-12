@@ -424,6 +424,12 @@ pub fn about(app: AppHandle) -> About {
     app.state::<AppState>().about()
 }
 
+/// What the interface may show on this platform (spec macOS/Android section 4.4).
+#[tauri::command(async)]
+pub fn capabilities() -> gu_app::capabilities::Capabilities {
+    gu_app::capabilities::Capabilities::of(gu_core::platform::current())
+}
+
 #[tauri::command(async)]
 pub fn cheevos_account(app: AppHandle) -> Option<String> {
     app.state::<AppState>().cheevos_account()
