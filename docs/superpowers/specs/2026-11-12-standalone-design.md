@@ -1,6 +1,6 @@
 # GameUnite standalone: own systems, first-run setup, accounts
 
-Date: 12 November 2026. Status: plan, to be reviewed before any implementation plan. Comes **after** the unified emulation work (E0 to E4): it builds on its emulator table (`gu-emu`), catalog and installer (`gu-install`), controllers (`gu-pads`), quality and achievements.
+Date: 12 November 2026. Status: plan, decisions of section 14 taken; to be broken into implementation plans. Comes **after** the unified emulation work (E0 to E4): it builds on its emulator table (`gu-emu`), catalog and installer (`gu-install`), controllers (`gu-pads`), quality and achievements.
 
 ## 1. Summary
 
@@ -176,10 +176,10 @@ Same importer model as ES-DE (metadata, media, collections, play data, emulator 
 ## 11. Legal and licensing checks
 
 - System definitions derived from ES-DE: license and attribution (section 4.1).
-- Game databases for checksum matching (libretro-database, No-Intro, Redump): redistribution terms differ and some forbid it; options are to ship only what is allowed, download at runtime from the official source when terms allow it, or skip checksums for those systems. Decide per source before S1 ships checksum matching.
+- Game databases for checksum matching (libretro-database, No-Intro, Redump): GameUnite never bundles them. They are downloaded at runtime from their official source, by the user's copy of GameUnite, and only for sources whose terms allow free, non-commercial use; a source whose terms forbid it is simply not used (those systems rely on names, headers and internal ids).
 - Store APIs: Steam's Web API is official; Epic, Ubisoft and GOG flows used by open-source launchers are not documented public APIs. Keep them optional, isolated in one module each, and easy to disable remotely (catalog flag).
 - No ROM, BIOS, firmware or key is ever downloaded or linked (same rule as the emulation spec).
-- GameUnite's own license (MIT/Apache today, GPL-3.0 recommended by the emulation spec) should be settled before S0, since S0 may include ES-DE-derived data.
+- GameUnite's own license: GPL-3.0-or-later (decided 12 November 2026, section 14). GameUnite stays free, open and non-commercial: no paid tier, no ads, no tracking, and it never redistributes third-party data whose terms forbid it.
 
 ## 12. Milestones
 
@@ -189,10 +189,10 @@ Same importer model as ES-DE (metadata, media, collections, play data, emulator 
 | **S1** | Library roots, scanner (aliases, extensions, headers; checksums if a database is cleared), "Not recognised" screen, own media folder, optional "Organise my ROMs" | S0 | a messy ROM folder (mixed systems, scene names) is recognised at more than 95 % without checksums; the rest is fixable with one button |
 | **S2** | Emulator discovery (registry, Scoop, Steam, common folders, other frontends' folders), conflict choice, default commands based on what is present | S0, E1 | an existing emulation setup (portable emulators in random folders) is found and used without installing duplicates |
 | **S3** | First-run setup (section 7), `setup.json`, Settings › Setup, `--setup` | S1, S2, E2, E3 (E4 optional) | clean Windows VM + ROM folder + controller → playing in under 10 minutes, controller only |
-| **S4** | Store accounts and owned-but-not-installed games, EA app / Battle.net / Xbox detection | independent of S0-S3 | Steam owned games visible and installable from GameUnite; Epic, GOG and Ubisoft as far as section 8 allows |
+| **S4** | Store accounts and owned-but-not-installed games, EA app / Battle.net / Xbox detection | none (scheduled after E0 to E4) | Steam owned games visible and installable from GameUnite; Epic, GOG and Ubisoft as far as section 8 allows |
 | **S5** | Other frontend importers | S1 | Playnite and LaunchBox libraries imported with play time and favorites |
 
-S4 can run in parallel with S0-S3. Each milestone gets its own implementation plan in `docs/superpowers/plans/` and a manual test checklist in `docs/manual-tests/`.
+Order (section 14): **S4 first**, right after the emulation work, since it does not depend on S0 to S3; then S0, S1, S2, S3, S5. Each milestone gets its own implementation plan in `docs/superpowers/plans/` and a manual test checklist in `docs/manual-tests/`.
 
 ## 13. Tests
 
@@ -202,10 +202,10 @@ S4 can run in parallel with S0-S3. Each milestone gets its own implementation pl
 - End-to-end: the setup driven by Playwright on a generated machine state (fake emulators, fake store manifests, a fake ES-DE), as the current e2e suite does for the library.
 - Manual: a clean Windows VM (no ES-DE, no emulator), then an existing ES-DE setup, then an existing non-ES-DE setup (portable emulators, LaunchBox).
 
-## 14. Open questions
+## 14. Decisions (12 November 2026)
 
-1. Default layout for users starting from scratch: `<drive>\Games\roms\<system>` (ES-DE compatible) or GameUnite's own name? Recommendation: keep ES-DE folder names, they are the de facto standard (EmuDeck, RetroBat, ES-DE).
-2. Should GameUnite manage saves and states folders for emulators it installs (one `saves` root, easy to back up or sync), or leave each emulator's default? Recommendation: one root for emulators installed by GameUnite, opt-in for existing ones.
-3. Which stores matter most after Steam (order for S4)?
-4. Checksum matching: worth the licensing work in S1, or postponed until a database with clear terms is found?
-5. License of GameUnite (section 11).
+1. **Layout for users starting from scratch**: ES-DE folder names (`<drive>\Gamesoms\<system>`), the de facto standard shared with EmuDeck and RetroBat.
+2. **Saves and states**: GameUnite manages one `saves` root for the emulators it installs (easy to back up or sync); opt-in for emulators that were already installed.
+3. **Stores**: S4 (all stores of section 8) comes first after E0 to E4, before S0.
+4. **Checksum databases**: downloaded at runtime from official sources whose terms allow free, non-commercial use; never bundled (section 11).
+5. **License**: GPL-3.0-or-later, free and non-commercial (section 11).
