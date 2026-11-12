@@ -730,5 +730,18 @@
   "emu.found.addDirHint": "Exemple : D:\\Emulation",
   "store.local.legendary": "Heroic / Legendary (bibliothèque Epic)",
   "store.local.found": "Trouvé : les jeux possédés sont listés",
-  "store.local.missing": "Absent : seuls les jeux installés sont listés"
+  "store.local.missing": "Absent : seuls les jeux installés sont listés",
+  "download.title": "Téléchargements",
+  "download.in_queue": "En file · {n}",
+  "download.failed": "Échec",
+  "download.manage": "Gérer dans Steam",
+  "download.remove": "Retirer de la file",
+  "download.target": "Vers {folder} · {free} {unit} libres",
+  "download.target.store": "{store} choisit le dossier",
+  "download.ready": "Prêt à jouer : {name}",
+  "download.play": "Jouer",
+  "download.move_top": "Mettre en tête",
+  "download.empty": "Aucun téléchargement en cours.",
+  "download.queue": "Dans la file",
+  "download.completed": "Terminés"
 }

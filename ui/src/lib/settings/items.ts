@@ -1,3 +1,4 @@
+import type { Capabilities } from "../bindings/Capabilities";
 import type { ChoiceOption } from "../launch";
 
 /** Sections of the settings screen (spec §11), in order. */
@@ -6,14 +7,23 @@ export type SectionId = (typeof SECTIONS)[number];
 
 export type Opt = { value: unknown; label: string; detail?: string };
 
+/** Capability a line needs to be useful; it is hidden when the platform lacks it. */
+export type Need = keyof Capabilities;
+
 /** One line of a settings list. `toggle` and `choice` change a key of settings.json; `action`
  * runs something (sub-page, dialog); `info` only shows. */
 export type Item =
-  | { kind: "toggle"; id: string; label: string; path: string; detail?: string }
-  | { kind: "choice"; id: string; label: string; path: string; options: Opt[]; title?: string }
-  | { kind: "action"; id: string; label: string; value?: string; danger?: boolean; run: () => void | Promise<void> }
-  | { kind: "info"; id: string; label: string; value: string }
-  | { kind: "sep"; id: string };
+  | { kind: "toggle"; id: string; label: string; path: string; detail?: string; needs?: Need }
+  | { kind: "choice"; id: string; label: string; path: string; options: Opt[]; title?: string; needs?: Need }
+  | { kind: "action"; id: string; label: string; value?: string; danger?: boolean; run: () => void | Promise<void>; needs?: Need }
+  | { kind: "info"; id: string; label: string; value: string; needs?: Need }
+  | { kind: "sep"; id: string; needs?: Need };
+
+/** Keeps the lines the platform can do. Before the capabilities are read, everything is shown. */
+export function visibleItems(items: Item[], caps: Capabilities | null): Item[] {
+  if (!caps) return items;
+  return items.filter((i) => !i.needs || caps[i.needs]);
+}
 
 export function getPath(obj: unknown, path: string): unknown {
   return path

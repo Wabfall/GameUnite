@@ -9,13 +9,14 @@
   import { duration, formatDate, players } from "../lib/format";
   import { t } from "../lib/i18n";
   import { HEART, PLAY } from "../lib/icons";
-  import { discName, primaryAction, storeLabel } from "../lib/launch";
+  import { discName, storeLabel } from "../lib/launch";
   import { art, has, mediaUrl } from "../lib/media";
   import { PreviewPlayer } from "../lib/preview";
   import { ui } from "../lib/ui.svelte";
   import Achievements from "../components/Achievements.svelte";
   import GameLogo from "../components/GameLogo.svelte";
   import GameMeta from "../components/GameMeta.svelte";
+  import InstallPanel from "../components/InstallPanel.svelte";
   import Poster from "../components/Poster.svelte";
 
   let { id, pkey, active }: { id: number; pkey: number; active: boolean } = $props();
@@ -37,7 +38,7 @@
   const g = $derived(d?.summary);
   const bg = $derived(g ? art(g, "backdrop") : null);
   const fav = $derived(g ? ui.isFav(g) : false);
-  const action = $derived(g ? primaryAction(g) : { kind: "play" as const });
+  const dl = $derived(g ? ui.downloads.items.find((x) => x.key === g.key) : undefined);
   const store = $derived(d ? storeLabel(d.path) : "");
   /** Opened while the home video of this game played: that video goes on behind the page. */
   const adopted = $derived(ui.handoff === pkey && ui.preview?.id === id);
@@ -124,16 +125,6 @@
     return list.filter((f) => f[1]);
   });
 
-  async function install() {
-    if (!g) return;
-    try {
-      await api.installStoreGame(g.id);
-      ui.notify(t("store.install.opened", { store }));
-    } catch (e) {
-      ui.notify(ui.errorText(e));
-    }
-  }
-
   async function pickEmulator() {
     if (!g) return;
     const gid = g.id;
@@ -181,7 +172,9 @@
           <GameMeta {g} />
           {#if g.hidden}<span class="chip hidden-chip">{t("game.hidden")}</span>{/if}
           <div class="actions">
-            {#if resume && action.kind !== "install"}
+            {#if g.installed === false || dl}
+              <InstallPanel {g} {store} />
+            {:else if resume}
               <button class="fx btn" data-act="continue" tabindex="-1" onclick={() => ui.launch(g.id, g.name, null, "continue")}>
                 <svg viewBox="0 0 16 16"><path d={PLAY} /></svg>{t("game.continue", { name: resume.emulatorName })}
               </button>
@@ -189,8 +182,8 @@
                 {t("game.new_game")}
               </button>
             {:else}
-              <button class="fx btn" data-act="play" tabindex="-1" onclick={() => (action.kind === "install" ? void install() : void ui.launch(g.id, g.name))}>
-                <svg viewBox="0 0 16 16"><path d={PLAY} /></svg>{t(action.kind === "install" ? "store.install" : "game.play", { store })}
+              <button class="fx btn" data-act="play" tabindex="-1" onclick={() => ui.launch(g.id, g.name)}>
+                <svg viewBox="0 0 16 16"><path d={PLAY} /></svg>{t("game.play", { store })}
               </button>
             {/if}
             {#if ui.mode === "full"}

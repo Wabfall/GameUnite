@@ -544,7 +544,7 @@ pub fn run_console(
         }
         CliCommand::Quality => {
             let info = crate::quality::quality_info(
-                &gu_quality::hardware::DxgiProbe,
+                &gu_quality::hardware::Probe,
                 &paths.cache_dir.join("display-target.json"),
                 &settings.quality,
                 0,

@@ -3,7 +3,9 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { About } from "./bindings/About";
 import type { Achievement } from "./bindings/Achievement";
 import type { BiosLine } from "./bindings/BiosLine";
+import type { Capabilities } from "./bindings/Capabilities";
 import type { CollectionRow } from "./bindings/CollectionRow";
+import type { DownloadFinished } from "./bindings/DownloadFinished";
 import type { EditField } from "./bindings/EditField";
 import type { EditValue } from "./bindings/EditValue";
 import type { EmulatorChoice } from "./bindings/EmulatorChoice";
@@ -23,6 +25,7 @@ import type { HomeRow } from "./bindings/HomeRow";
 import type { HomeSpec } from "./bindings/HomeSpec";
 import type { InputMap } from "./bindings/InputMap";
 import type { InstallProgress } from "./bindings/InstallProgress";
+import type { InstallTarget } from "./bindings/InstallTarget";
 import type { LaunchFailure } from "./bindings/LaunchFailure";
 import type { LibraryChanged } from "./bindings/LibraryChanged";
 import type { MediaKind } from "./bindings/MediaKind";
@@ -33,6 +36,7 @@ import type { PadButton } from "./bindings/PadButton";
 import type { PadChanged } from "./bindings/PadChanged";
 import type { Player } from "./bindings/Player";
 import type { QualityInfo } from "./bindings/QualityInfo";
+import type { Queue } from "./bindings/Queue";
 import type { ResumeInfo } from "./bindings/ResumeInfo";
 import type { ScriptReport } from "./bindings/ScriptReport";
 import type { ScrapeScope } from "./bindings/ScrapeScope";
@@ -53,6 +57,7 @@ import type { UpdateInfo } from "./bindings/UpdateInfo";
 export const api = {
   uiSettings: () => invoke<UiSettings>("ui_settings"),
   padState: () => invoke<PadChanged | null>("pad_state"),
+  capabilities: () => invoke<Capabilities>("capabilities"),
   pads: () => invoke<Player[]>("pads"),
   setPlayerOne: (key: string) => invoke<Player[]>("set_player_one", { key }),
   homeRows: () => invoke<HomeRow[]>("home_rows"),
@@ -69,6 +74,16 @@ export const api = {
   steamConnect: (key: string) => invoke<number>("steam_connect", { key }),
   steamDisconnect: () => invoke<void>("steam_disconnect"),
   installStoreGame: (id: number) => invoke<void>("install_store_game", { id }),
+  downloads: () => invoke<Queue>("downloads"),
+  /** Queues the install; the store's own window opens. */
+  installGame: (id: number) => invoke<Queue>("install_game", { id }),
+  downloadMoveToFront: (key: string) => invoke<Queue>("download_move_to_front", { key }),
+  downloadRemove: (key: string) => invoke<Queue>("download_remove", { key }),
+  downloadPause: (key: string) => invoke<Queue>("download_pause", { key }),
+  downloadResume: (key: string) => invoke<Queue>("download_resume", { key }),
+  manageDownload: (key: string) => invoke<void>("manage_download", { key }),
+  installTarget: (id: number) => invoke<InstallTarget>("install_target", { id }),
+  uninstallGame: (id: number) => invoke<void>("uninstall_game", { id }),
   systems: () => invoke<SystemRow[]>("systems"),
   collections: (includeHidden = false) => invoke<CollectionRow[]>("collections", { includeHidden }),
   genres: (query: Partial<GameQuery>) => invoke<GenreCount[]>("genres", { query }),
@@ -182,4 +197,6 @@ export const events = {
   updateAvailable: on<UpdateInfo>("update_available"),
   scrapeProgress: on<ScrapeStatus>("scrape_progress"),
   installProgress: on<InstallProgress>("install_progress"),
+  downloadsChanged: on<Queue>("downloads-changed"),
+  downloadFinished: on<DownloadFinished>("download-finished"),
 };
