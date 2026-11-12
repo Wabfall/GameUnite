@@ -42,7 +42,7 @@ crates/gu-app/src/cli.rs                        MODIFY: --display, --quality
 src-tauri/…                                     commands quality_info, game_quality, set_game_quality
 ui/src/lib/settings/sections.ts                 MODIFY: section "quality"
 ui/src/lib/quickmenu.ts                         MODIFY: Qualité / Écran large / 60 fps
-docs/verifications/emulation-e3.md              NEW
+docs/manual-tests/emulation-e3.md              NEW
 ```
 
 ---
@@ -1534,7 +1534,7 @@ Expected: PASS.
 
 - [ ] **Step 6: Compare with ref-configs on Wabfall's PC**
 
-Run: `gameunite --prepare "ps2/<a game>" --dry-run`, `gc/<a game>`, `n3ds/<a game>`, `switch/<a game>` with the quality domain on for those emulators (state file), then `gameunite --display 1920x1080@60` and again. Expected: values equal to `pc/emulateurs/*.ini` at 1440 (PCSX2 6, Dolphin 5, Azahar 6, Eden 7) and to `ECHELLES` at 1080 (PCSX2 4… within one step: `factor` at 1080 Very high gives 5 for PS2 — note in decisions whether to lower supersampling for streams). Record the comparison in `docs/verifications/emulation-e3.md`.
+Run: `gameunite --prepare "ps2/<a game>" --dry-run`, `gc/<a game>`, `n3ds/<a game>`, `switch/<a game>` with the quality domain on for those emulators (state file), then `gameunite --display 1920x1080@60` and again. Expected: values equal to `pc/emulateurs/*.ini` at 1440 (PCSX2 6, Dolphin 5, Azahar 6, Eden 7) and to `ECHELLES` at 1080 (PCSX2 4… within one step: `factor` at 1080 Very high gives 5 for PS2 — note in decisions whether to lower supersampling for streams). Record the comparison in `docs/manual-tests/emulation-e3.md`.
 
 - [ ] **Step 7: Commit**
 
@@ -1630,7 +1630,7 @@ git commit -m "feat(ui): quality settings and per-game quality in the quick menu
 ### Task 11: Manual checks, decisions
 
 **Files:**
-- Create: `docs/verifications/emulation-e3.md`
+- Create: `docs/manual-tests/emulation-e3.md`
 - Modify: spec (decisions)
 
 - [ ] **Step 1: Manual checks**

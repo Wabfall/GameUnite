@@ -410,7 +410,7 @@ Chaque jalon a son plan (`docs/superpowers/plans/2026-11-12-emulation-e<N>-*.md`
 
 - Unitaires dans chaque crate : éditeurs de formats (aller-retour à l'octet près sur des fichiers réels), `apply` (modifiée à la main, rendre la main, émulateur ouvert), calcul de définition, choix du niveau, adaptateurs (fichiers réels en entrée, sortie attendue), catalogue (schéma), téléchargement (faux `Http` : reprise, mauvaise empreinte), extraction (zip slip), correspondances de consoles RetroAchievements, `rc_hash` sur de petites ROMs libres (homebrew) et sur des en-têtes de disques construits dans le test.
 - Bout en bout (`e2e/`, Playwright sur le vrai exécutable) : installation d'un faux émulateur depuis un catalogue de test servi en local, écran Émulateurs, bloc Succès avec une API simulée.
-- Manuel, par jalon : liste dans `docs/verifications/emulation-e<N>.md` (manettes réelles, streaming Apollo, PC neuf en machine virtuelle pour E1).
+- Manuel, par jalon : liste dans `docs/manual-tests/emulation-e<N>.md` (manettes réelles, streaming Apollo, PC neuf en machine virtuelle pour E1).
 
 ## 14. Chez Wabfall
 

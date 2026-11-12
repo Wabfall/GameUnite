@@ -47,7 +47,7 @@ ui/src/lib/settings/items.ts          MODIFY: section "emulators"
 ui/src/lib/settings/sections.ts       MODIFY: emulatorsItems
 ui/src/components/LaunchError.svelte  MODIFY: "Install …" button
 THIRD-PARTY.md                        NEW
-docs/verifications/emulation-e1.md    NEW
+docs/manual-tests/emulation-e1.md    NEW
 ```
 
 ---
@@ -3277,7 +3277,7 @@ git commit -m "feat(ui): system files screen, install from the launch error, fir
 ### Task 16: e2e, third-party notices, decisions, manual checks
 
 **Files:**
-- Create: `e2e/tests/emulators.spec.ts`, `THIRD-PARTY.md`, `docs/verifications/emulation-e1.md`
+- Create: `e2e/tests/emulators.spec.ts`, `THIRD-PARTY.md`, `docs/manual-tests/emulation-e1.md`
 - Modify: spec (decisions section), `docs/superpowers/plans/2026-11-12-reste-a-faire-v1.md`
 
 - [ ] **Step 1: e2e**
@@ -3296,7 +3296,7 @@ Bibliothèques incluses ou liées : voir `cargo about` / `npm ls` pour la liste 
 
 - [ ] **Step 3: Manual checks**
 
-`docs/verifications/emulation-e1.md`:
+`docs/manual-tests/emulation-e1.md`:
 
 ```markdown
 # Vérifications manuelles — émulation E1 (installation)

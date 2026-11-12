@@ -39,7 +39,7 @@ crates/gu-emu/                   NEW
 crates/gu-app/src/prepare.rs     NEW  EmuState (etat.json), IntentSource, Preparer
 crates/gu-app/src/play.rs        MODIFY: PlayConfig.prepare, hook in start()
 crates/gu-app/src/cli.rs         MODIFY: --prepare, --dry-run, --release, --domain, --emulators
-docs/verifications/emulation-e0.md NEW
+docs/manual-tests/emulation-e0.md NEW
 ```
 
 ---
@@ -3311,7 +3311,7 @@ git commit -m "feat(cli): --emulators, --prepare and --release"
 **Files:**
 - Modify: `crates/gu-app/src/prepare.rs` (test)
 - Modify: `docs/superpowers/specs/2026-11-12-emulation-unifiee-design.md` (new section « Décisions prises pendant E0 »)
-- Create: `docs/verifications/emulation-e0.md`
+- Create: `docs/manual-tests/emulation-e0.md`
 
 - [ ] **Step 1: Test that every emulator of the window table is known**
 
@@ -3334,7 +3334,7 @@ Expected: PASS (fix `KNOWN` if not).
 
 - [ ] **Step 2: Verification list**
 
-`docs/verifications/emulation-e0.md`:
+`docs/manual-tests/emulation-e0.md`:
 
 ```markdown
 # Vérifications manuelles — émulation E0 (socle)

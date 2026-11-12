@@ -44,7 +44,7 @@ crates/gu-app/src/settings.rs         MODIFY: InputSettings.hotkey_modifier, gam
 src-tauri/                            MODIFY: SDL3.dll bundled next to the exe; commands pads, set_player_one
 ui/src/views/Players.svelte           NEW
 ui/src/lib/settings/sections.ts       MODIFY: Commandes › Joueurs
-docs/verifications/emulation-e2.md    NEW
+docs/manual-tests/emulation-e2.md    NEW
 ```
 
 ---
@@ -2031,7 +2031,7 @@ git commit -m "feat(ui): players screen and hotkeys memo"
 ### Task 13: Manual checks, decisions
 
 **Files:**
-- Create: `docs/verifications/emulation-e2.md`
+- Create: `docs/manual-tests/emulation-e2.md`
 - Modify: spec (decisions)
 
 - [ ] **Step 1: Manual checks**

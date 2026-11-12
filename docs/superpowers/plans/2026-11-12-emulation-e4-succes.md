@@ -37,7 +37,7 @@ src-tauri/…                           commands cheevos_account, cheevos_login,
 ui/src/components/Achievements.svelte NEW  block of the game sheet
 ui/src/views/Game.svelte              MODIFY
 ui/src/lib/settings/sections.ts       MODIFY: section "cheevos"
-docs/verifications/emulation-e4.md    NEW
+docs/manual-tests/emulation-e4.md    NEW
 ```
 
 ---
@@ -1149,7 +1149,7 @@ git commit -m "feat(ui): achievements settings, game block, badges through the m
 ### Task 10: e2e, manual checks, decisions
 
 **Files:**
-- Create: `e2e/tests/cheevos.spec.ts`, `docs/verifications/emulation-e4.md`
+- Create: `e2e/tests/cheevos.spec.ts`, `docs/manual-tests/emulation-e4.md`
 - Modify: spec (decisions), `THIRD-PARTY.md`
 
 - [x] **Step 1: e2e**
