@@ -46,7 +46,7 @@ Non-objectifs :
 | Politique d'installation | `direct` (téléchargement automatique), `guide` (page officielle ouverte, GameUnite installe le fichier que l'utilisateur a téléchargé), `configurer` (jamais installé, seulement réglé s'il est déjà là) |
 | Emplacement | `%LOCALAPPDATA%\GameUnite\emulators\<id>\`, en mode portable de l'émulateur quand il existe (réglages connus, à côté de l'exécutable) |
 | Manettes | Identité vue par SDL 3 (`SDL3.dll` officiel, licence zlib, livré avec GameUnite et chargé dynamiquement) ; la navigation de l'interface reste sur `gilrs` |
-| Disposition | Positionnelle : le bouton du bas de la manette est le bouton du bas de la console émulée (A à droite sur les consoles Nintendo) |
+| Disposition | Positionnelle (le bouton du bas de la manette est le bouton du bas de la console émulée), sauf une manette Nintendo sur une console Nintendo : par étiquette (A = A), comme les profils vérifiés de ref-configs |
 | Qualité | Quatre niveaux (Léger, Moyen, Élevé, Très élevé) déduits de la carte graphique ; définition interne calculée sur la hauteur de l'écran cible ; réglage par jeu ±1 niveau |
 | Améliorations par jeu | Seulement celles livrées par l'émulateur ou par son projet (base de PCSX2, codes de Dolphin, patchs RPCS3) ; écran large activé d'office, 60 fps sur demande (peut changer la vitesse du jeu) |
 | Succès | API web officielle (nom + clé d'API web) pour l'affichage ; jeton de connexion obtenu une fois (mot de passe jamais stocké) et écrit dans les émulateurs ; mode hardcore désactivé par défaut |
@@ -249,7 +249,7 @@ Ordre par défaut : ordre de branchement. L'écran Réglages › Commandes › J
 
 ### 6.3 Ce qui est écrit
 
-- **Mappage** : positionnel, pour chaque joueur, avec la manette de ce joueur ; sticks, gâchettes, vibrations ; gyroscope transmis quand la manette en a et que l'émulateur sait l'utiliser (Eden, Ryujinx, Cemu, Dolphin pour le pointeur Wiimote, Azahar).
+- **Mappage** : positionnel (par étiquette pour une manette Nintendo sur une console Nintendo), pour chaque joueur, avec la manette de ce joueur ; sticks, gâchettes, vibrations ; gyroscope transmis quand la manette en a et que l'émulateur sait l'utiliser (Eden, Ryujinx, Cemu, Dolphin pour le pointeur Wiimote, Azahar).
 - **Raccourcis communs** (identiques partout, modificateur réglable, Select par défaut ; touches clavier entre parenthèses) : menu de l'émulateur Select + haut (F1), sauver Select + RB (F2), charger Select + LB (F4), emplacement −/+ Select + ←/→ (F6/F7), avance rapide Select + RT (Espace), rembobiner Select + LT, pause Select + bouton de gauche (P), capture Select + bouton de droite (F8). Quitter reste le combo de GameUnite (Select + Start deux fois), qui marche partout ; les raccourcis « quitter » des émulateurs et leurs confirmations de fermeture sont retirés pour éviter les doublons. Un raccourci que l'émulateur ne sait pas faire est simplement absent ; l'écran Joueurs affiche le mémo par émulateur.
 
 ### 6.4 Adaptateurs
