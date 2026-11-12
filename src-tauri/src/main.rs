@@ -1,8 +1,10 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+mod commands_downloads;
 mod commands_saves;
 mod console;
+mod downloads;
 mod events;
 mod foreground;
 mod input;
@@ -164,6 +166,15 @@ fn main() {
             commands::steam_connect,
             commands::steam_disconnect,
             commands::install_store_game,
+            commands_downloads::downloads,
+            commands_downloads::install_game,
+            commands_downloads::download_move_to_front,
+            commands_downloads::download_remove,
+            commands_downloads::download_pause,
+            commands_downloads::download_resume,
+            commands_downloads::manage_download,
+            commands_downloads::install_target,
+            commands_downloads::uninstall_game,
             commands::open_folder,
             commands::import_warnings,
             commands::check_update,
@@ -206,6 +217,7 @@ fn main() {
             watch::start(handle.clone());
             scraper::start(handle.clone());
             install::start(handle.clone());
+            downloads::start(handle.clone());
             let state = handle.state::<AppState>();
             if !isolated {
                 updates::check_at_startup(handle.clone());
