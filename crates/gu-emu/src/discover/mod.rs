@@ -1,6 +1,8 @@
 //! Emulators already on the machine (standalone spec section 6).
 
 pub mod pick;
+#[cfg(windows)]
+pub mod real;
 pub mod sources;
 
 use crate::detect::{detect, DirEnv, Layout};
@@ -47,13 +49,19 @@ pub trait DiscoverEnv: DirEnv {
     fn steam_libraries(&self) -> Vec<PathBuf>;
     /// Common emulation folders and other frontends' emulator folders that exist.
     fn common_dirs(&self) -> Vec<PathBuf>;
+
+    /// Whether two paths are the same file; the real environment also follows shortcuts
+    /// pointing at the machine through a network name.
+    fn same_file(&self, a: &Path, b: &Path) -> bool {
+        same_file(a, b)
+    }
 }
 
 /// `already`: candidates known from elsewhere (GameUnite installs, ES-DE rules), kept first.
 pub fn discover(env: &dyn DiscoverEnv, already: &[Candidate]) -> Vec<Candidate> {
     let mut out: Vec<Candidate> = already.to_vec();
     let push = |exe: PathBuf, source: Source, out: &mut Vec<Candidate>| {
-        if out.iter().any(|c| same_file(&c.exe, &exe)) {
+        if out.iter().any(|c| env.same_file(&c.exe, &exe)) {
             return;
         }
         let Some(d) = detect(&exe, env as &dyn DirEnv) else {

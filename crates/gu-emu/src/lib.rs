@@ -16,6 +16,7 @@ pub mod model;
 pub mod registry;
 pub mod text;
 pub mod toml;
+pub mod version;
 pub mod whole;
 pub mod xml;
 pub mod yaml;
