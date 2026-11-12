@@ -23,4 +23,4 @@ pub use detect::{detect, Detected, DirEnv, Layout, RealDirs};
 pub use doc::{open, Doc, EditError};
 pub use known::{by_id, identify, EmulatorDef, FileDef, Marker, KNOWN};
 pub use model::{Domain, Format, Intent, KeyPath, Sep, Value};
-// pub use registry::Registry;
+pub use registry::Registry;
