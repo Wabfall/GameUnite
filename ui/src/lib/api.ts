@@ -3,6 +3,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { About } from "./bindings/About";
 import type { Achievement } from "./bindings/Achievement";
 import type { BiosLine } from "./bindings/BiosLine";
+import type { Capabilities } from "./bindings/Capabilities";
 import type { CollectionRow } from "./bindings/CollectionRow";
 import type { DownloadFinished } from "./bindings/DownloadFinished";
 import type { EditField } from "./bindings/EditField";
@@ -56,6 +57,7 @@ import type { UpdateInfo } from "./bindings/UpdateInfo";
 export const api = {
   uiSettings: () => invoke<UiSettings>("ui_settings"),
   padState: () => invoke<PadChanged | null>("pad_state"),
+  capabilities: () => invoke<Capabilities>("capabilities"),
   pads: () => invoke<Player[]>("pads"),
   setPlayerOne: (key: string) => invoke<Player[]>("set_player_one", { key }),
   homeRows: () => invoke<HomeRow[]>("home_rows"),

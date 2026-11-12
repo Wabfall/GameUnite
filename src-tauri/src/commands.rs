@@ -249,7 +249,7 @@ pub fn set_system_emulator(app: AppHandle, system: String, label: Option<String>
 pub fn quality_info(app: AppHandle) -> CmdResult<gu_app::quality::QualityInfo> {
     let state = app.state::<AppState>();
     Ok(gu_app::quality::quality_info(
-        &gu_quality::hardware::DxgiProbe,
+        &gu_quality::hardware::Probe,
         &state.paths.cache_dir.join("display-target.json"),
         &state.settings().quality,
         0,
@@ -422,6 +422,12 @@ pub fn test_event(app: AppHandle, event: String) -> CmdResult<Vec<ScriptReport>>
 #[tauri::command(async)]
 pub fn about(app: AppHandle) -> About {
     app.state::<AppState>().about()
+}
+
+/// What the interface may show on this platform (spec macOS/Android section 4.4).
+#[tauri::command(async)]
+pub fn capabilities() -> gu_app::capabilities::Capabilities {
+    gu_app::capabilities::Capabilities::of(gu_core::platform::current())
 }
 
 #[tauri::command(async)]

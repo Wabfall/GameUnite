@@ -64,7 +64,7 @@ pub fn sources(
             hotkeys: settings.input.game_hotkeys.clone(),
         }),
         Arc::new(crate::quality::QualitySource {
-            probe: Arc::new(gu_quality::hardware::DxgiProbe),
+            probe: Arc::new(gu_quality::hardware::Probe),
             override_file: paths.cache_dir.join("display-target.json"),
             settings: settings.quality.clone(),
             db: paths.db_path(),

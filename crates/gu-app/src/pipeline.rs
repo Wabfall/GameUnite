@@ -167,7 +167,7 @@ pub fn load_sources(settings: &Settings, home: &Path, systems_dir: &Path) -> Sou
                 .as_deref()
                 .map(|r| expand_path(r, espath.as_deref(), home))
         })
-        .unwrap_or_else(|| home.join("ROMs"));
+        .unwrap_or_else(|| gu_core::paths::default_rom_root(gu_core::platform::current(), home));
     let media_root = esde_settings
         .media_directory
         .as_deref()
@@ -186,9 +186,10 @@ pub fn load_sources(settings: &Settings, home: &Path, systems_dir: &Path) -> Sou
             )
         })
         .unwrap_or_default();
+    let platform = gu_core::platform::current();
     let custom: Vec<SystemOverride> = custom_systems
         .iter()
-        .map(SystemOverride::from_esde)
+        .map(|d| SystemOverride::from_esde(d, platform))
         .collect();
     let (user, more) = gu_systems::overrides::load_dir(systems_dir);
     warnings.extend(more);
@@ -199,9 +200,15 @@ pub fn load_sources(settings: &Settings, home: &Path, systems_dir: &Path) -> Sou
             (gu_systems::Source::Override, user),
         ],
     );
-    let systems = catalog.iter().map(gu_systems::convert::to_def).collect();
+    // A system without a command for this platform is not offered (hidden, not removed:
+    // another platform may launch it, and user overrides can add a command later).
+    let systems = catalog
+        .iter()
+        .filter(|s| s.id == PC_SYSTEM || !s.commands_for(platform).is_empty())
+        .map(|s| gu_systems::convert::to_def(s, platform))
+        .collect();
 
-    let mut rules = parse_find_rules(gu_systems::FIND_RULES_XML).unwrap_or_default();
+    let mut rules = parse_find_rules(gu_systems::find_rules_xml(platform)).unwrap_or_default();
     if let Some(esde_rules) = bundled.as_ref().and_then(|d| {
         read_xml(
             &d.join("es_find_rules.xml"),

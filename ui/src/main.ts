@@ -15,11 +15,12 @@ import { applyTheme } from "./lib/theme";
 import { ui } from "./lib/ui.svelte";
 
 async function start(): Promise<void> {
-  const [settings, full, theme, map] = await Promise.all([
+  const [settings, full, theme, map, caps] = await Promise.all([
     api.uiSettings().catch(() => null),
     api.settings().catch(() => null),
     api.theme().catch(() => null),
     api.inputMap().catch(() => null),
+    api.capabilities().catch(() => null),
   ]);
   setLanguage(settings?.language);
   ui.confirmEast = settings?.nintendoConfirmEast ?? true;
@@ -34,6 +35,7 @@ async function start(): Promise<void> {
     ui.theme = theme;
   }
   if (map) ui.inputMap = map;
+  if (caps) ui.capabilities = caps;
   const pad = await api.padState().catch(() => null);
   if (pad?.connected) ui.pad = { kind: pad.kind, name: pad.name };
   else

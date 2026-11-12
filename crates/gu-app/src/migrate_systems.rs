@@ -23,8 +23,8 @@ fn command_list(commands: &[CommandDef]) -> Vec<(Option<String>, String)> {
         .collect()
 }
 
-fn catalog_commands(s: &System) -> Vec<(Option<String>, String)> {
-    s.commands
+fn catalog_commands(s: &System, platform: gu_core::Platform) -> Vec<(Option<String>, String)> {
+    s.commands_for(platform)
         .iter()
         .map(|c| (c.label.clone(), c.template.clone()))
         .collect()
@@ -38,16 +38,17 @@ fn same_extensions(a: &[String], b: &[String]) -> bool {
 
 /// What differs from the catalog; systems missing from it become overrides too.
 pub fn plan(catalog: &[System], esde_bundled: &[SystemDef]) -> Plan {
+    let platform = gu_core::platform::current();
     let mut out = Plan::default();
     for def in esde_bundled {
         let same = catalog.iter().find(|s| s.id == def.name).is_some_and(|s| {
             same_extensions(&s.extensions, &def.extensions)
-                && catalog_commands(s) == command_list(&def.commands)
+                && catalog_commands(s, platform) == command_list(&def.commands)
         });
         if same {
             out.same += 1;
         } else {
-            out.overrides.push(SystemOverride::from_esde(def));
+            out.overrides.push(SystemOverride::from_esde(def, platform));
         }
     }
     out
@@ -140,10 +141,12 @@ mod tests {
                     &[("Snes9x", "%EMULATOR_RETROARCH% %ROM%")],
                 ),
                 None,
+                gu_core::Platform::Windows,
             ),
             gu_systems::convert::from_esde(
                 &def("nes", &[".nes"], &[("Mesen", "%EMULATOR_RETROARCH% %ROM%")]),
                 None,
+                gu_core::Platform::Windows,
             ),
         ];
         let esde = vec![
