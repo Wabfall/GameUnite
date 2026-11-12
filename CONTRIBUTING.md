@@ -55,7 +55,7 @@ npm run e2e
 3. Fill in the pull request template, including how you tested.
 4. Make sure CI is green.
 
-By contributing, you agree that your contributions are dual licensed under the MIT and Apache-2.0 licenses, as described in the [README](README.md#license).
+By contributing, you agree that your contributions are licensed under the GNU General Public License, version 3 or later, as described in the [README](README.md#license).
 
 ## Out of scope
 
