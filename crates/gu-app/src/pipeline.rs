@@ -167,9 +167,7 @@ pub fn load_sources(settings: &Settings, home: &Path, systems_dir: &Path) -> Sou
                 .as_deref()
                 .map(|r| expand_path(r, espath.as_deref(), home))
         })
-        .unwrap_or_else(|| {
-            gu_core::paths::default_rom_root(gu_core::platform::current(), home)
-        });
+        .unwrap_or_else(|| gu_core::paths::default_rom_root(gu_core::platform::current(), home));
     let media_root = esde_settings
         .media_directory
         .as_deref()

@@ -74,10 +74,9 @@ impl AppPaths {
                     .unwrap_or_else(|| home.join(".cache"))
                     .join("gameunite"),
             ),
-            Platform::Android => Self::from_dirs(
-                home.join("gameunite"),
-                home.join("gameunite").join("cache"),
-            ),
+            Platform::Android => {
+                Self::from_dirs(home.join("gameunite"), home.join("gameunite").join("cache"))
+            }
         }
     }
 
@@ -217,7 +216,10 @@ mod tests {
             Path::new("/Users/u/Library/Application Support/GameUnite")
         );
         assert_eq!(p.cache_dir, Path::new("/Users/u/Library/Caches/GameUnite"));
-        assert_eq!(p.log_dir, Path::new("/Users/u/Library/Caches/GameUnite/logs"));
+        assert_eq!(
+            p.log_dir,
+            Path::new("/Users/u/Library/Caches/GameUnite/logs")
+        );
     }
 
     #[test]
