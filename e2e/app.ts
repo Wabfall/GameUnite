@@ -255,6 +255,8 @@ export const test = base.extend<{
   /** Files written under the ROM folder before it starts (`snes/game.zip`). */
   roms: Record<string, string | Buffer>;
   env: Record<string, string>;
+  /** A clean PC: no settings.json, no setup.json, an empty library and its own home folder. */
+  fresh: boolean;
   gu: Gu;
 }>({
   settings: [{}, { option: true }],
@@ -265,9 +267,28 @@ export const test = base.extend<{
   /** Extra environment variables for gameunite.exe (`GU_TEST_CATALOG`). */
   env: [{}, { option: true }],
   roms: [{}, { option: true }],
-  gu: async ({ settings, files, roms, videos, env }, use, info) => {
+  fresh: [false, { option: true }],
+  gu: async ({ settings, files, roms, videos, env, fresh }, use, info) => {
     const root = mkdtempSync(join(tmpdir(), "gu-e2e-"));
     const fx = makeFixture(root, settings, videos);
+    let home = "";
+    if (fresh) {
+      // A clean PC: an empty setup state (never answered), no ES-DE, no store, no ROM folder.
+      writeFileSync(join(fx.data, "setup.json"), JSON.stringify({ steps: {}, answers: {} }, null, 2));
+      const clean = JSON.parse(readFileSync(join(fx.data, "settings.json"), "utf8"));
+      delete clean.esdeDataDir;
+      delete clean.esdeInstallDir;
+      delete clean.romDir;
+      clean.pcGames = { steam: false, epic: false, ubisoft: false, gog: false, ea: false, battlenet: false, xbox: false, showOwned: false };
+      clean.library = { roots: [] };
+      writeFileSync(join(fx.data, "settings.json"), JSON.stringify(clean, null, 2));
+      home = join(root, "home");
+      for (const rel of ["Games/roms/snes/a.sfc", "Games/roms/gba/b.gba"]) {
+        const p = join(home, rel);
+        mkdirSync(dirname(p), { recursive: true });
+        writeFileSync(p, "test rom");
+      }
+    }
     for (const [rel, text] of Object.entries(files)) {
       const p = join(fx.data, rel);
       mkdirSync(dirname(p), { recursive: true });
@@ -279,10 +300,16 @@ export const test = base.extend<{
       writeFileSync(p, data);
     }
     const port = nextPort++;
-    const running = await start(fx, port, env);
+    const runEnv = fresh ? { ...env, GAMEUNITE_HOME: home } : env;
+    const running = await start(fx, port, runEnv);
     const gu = new Gu(running.page, fx, running.child);
-    // The home is on screen with its rows, the import done.
-    await expect(running.page.locator(".track > .row").first()).toBeVisible({ timeout: 20_000 });
+    if (fresh) {
+      // A clean install opens on the setup, with the focus on its content.
+      await expect(running.page.locator(".setup")).toBeVisible({ timeout: 20_000 });
+    } else {
+      // The home is on screen with its rows, the import done.
+      await expect(running.page.locator(".track > .row").first()).toBeVisible({ timeout: 20_000 });
+    }
     await expect(gu.focused).toHaveCount(1, { timeout: 10_000 });
     // The interface ignores the first mouse event (where the cursor was when the window
     // opened): one in an empty corner, so that the tests' hovers are real moves.

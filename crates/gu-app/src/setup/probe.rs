@@ -259,12 +259,15 @@ pub fn default_starts() -> Vec<PathBuf> {
     push(home.join("Documents"));
     push(home.join("Games"));
 
-    #[cfg(windows)]
-    for letter in 'A'..='Z' {
-        push(PathBuf::from(format!("{letter}:\\")));
+    // A test home (end-to-end tests) stays inside that folder: never scan the real drives.
+    if std::env::var_os("GAMEUNITE_HOME").is_none() {
+        #[cfg(windows)]
+        for letter in 'A'..='Z' {
+            push(PathBuf::from(format!("{letter}:\\")));
+        }
+        #[cfg(not(windows))]
+        push(PathBuf::from("/"));
     }
-    #[cfg(not(windows))]
-    push(PathBuf::from("/"));
 
     out
 }

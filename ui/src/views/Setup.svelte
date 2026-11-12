@@ -200,6 +200,7 @@
   }
 
   function handleNav(n: Nav): boolean {
+    if (ui.top?.kind !== "setup") return false;
     if (n === "accept") void doIt();
     else if (n === "favorite") void skip();
     else if (n === "sound") void change();

@@ -76,6 +76,10 @@ fn main() {
     // A data folder of its own (end-to-end tests): no single instance with the usual GameUnite,
     // no Windows start entry, no update check, and a WebView2 profile of its own.
     let isolated = std::env::var_os(gu_core::paths::DATA_DIR_ENV).is_some_and(|d| !d.is_empty());
+    if matches!(&cli, Some(gu_app::cli::CliCommand::Setup)) {
+        let _ = std::fs::remove_file(paths.setup_path());
+    }
+    let opens_setup = matches!(&cli, Some(gu_app::cli::CliCommand::Setup));
     if isolated && std::env::var_os("WEBVIEW2_USER_DATA_FOLDER").is_none() {
         std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", paths.cache_dir.join("webview"));
     }
@@ -100,8 +104,12 @@ fn main() {
             std::process::exit(1);
         }
     };
-    commands_setup::ensure_state(&state, had_settings);
-    state.set_startup(cli);
+    if !opens_setup {
+        commands_setup::ensure_state(&state, had_settings);
+    }    state.set_startup(match cli {
+        Some(gu_app::cli::CliCommand::Setup) => None,
+        other => other,
+    });
     if args.iter().any(|a| a == "--hidden") {
         state.set_start_hidden(true);
     }
