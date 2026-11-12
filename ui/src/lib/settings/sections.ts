@@ -182,6 +182,7 @@ function libraryItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
     toggle("epic", "Epic Games", "pcGames.epic"),
     toggle("ubisoft", "Ubisoft Connect", "pcGames.ubisoft"),
     toggle("dupes", t("set.hideEsdeDuplicates"), "pcGames.hideEsdeDuplicates"),
+    toggle("showHidden", t("set.showHiddenGames"), "library.showHiddenGames"),
     {
       kind: "action",
       id: "exclude",
@@ -457,6 +458,65 @@ function themeItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
   return items;
 }
 
+const SOURCES = ["screenscraper", "launchbox", "libretro"];
+const REGIONS = ["fr", "eu", "us", "wor", "jp"];
+const LANGUAGES = ["fr", "en"];
+const MEDIA = ["cover", "back", "fanart", "screenshot", "titlescreen", "marquee", "3dbox", "physical", "video", "manual", "miximage"];
+
+function scraperItems(s: Settings, _c: SectionCtx, a: Actions): Item[] {
+  const sc = s.scraper;
+  return [
+    { kind: "action", id: "screen", label: t("set.scraper.screen"), run: a.openScraper },
+    {
+      kind: "choice",
+      id: "overwrite",
+      label: t("set.scraper.fill"),
+      path: "scraper.overwrite",
+      options: [
+        { value: false, label: t("set.scraper.fill.empty") },
+        { value: true, label: t("set.scraper.fill.all") },
+      ],
+    },
+    toggle("duringGame", t("set.scraper.duringGame"), "scraper.duringGame"),
+    {
+      kind: "choice",
+      id: "retryDays",
+      label: t("set.scraper.retryDays"),
+      path: "scraper.retryDays",
+      options: [7, 30, 90].map((n) => ({ value: n, label: t("set.days", { n }) })),
+    },
+    { kind: "sep", id: "sep1" },
+    {
+      kind: "action",
+      id: "sources",
+      label: t("set.scraper.sources"),
+      value: sc.sources.map((x) => t(`set.scraper.source.${x}`)).join(" › "),
+      run: () => a.reorderList("scraper.sources", t("set.scraper.sources"), sc.sources.length ? sc.sources : SOURCES, (x) => t(`set.scraper.source.${x}`)),
+    },
+    {
+      kind: "action",
+      id: "regions",
+      label: t("set.scraper.regions"),
+      value: sc.regions.join(" › "),
+      run: () => a.reorderList("scraper.regions", t("set.scraper.regions"), sc.regions.length ? sc.regions : REGIONS, (x) => t(`set.scraper.region.${x}`)),
+    },
+    {
+      kind: "action",
+      id: "languages",
+      label: t("set.scraper.languages"),
+      value: sc.languages.join(" › "),
+      run: () => a.reorderList("scraper.languages", t("set.scraper.languages"), sc.languages.length ? sc.languages : LANGUAGES, (x) => (x === "fr" ? "Français" : "English")),
+    },
+    {
+      kind: "action",
+      id: "media",
+      label: t("set.scraper.media"),
+      value: String(sc.media.length),
+      run: () => a.toggleList("scraper.media", t("set.scraper.media"), MEDIA.map((m) => ({ value: m, label: t(`media.${m}`) })), sc.media),
+    },
+  ];
+}
+
 type Builder = (s: Settings, c: SectionCtx, a: Actions) => Item[];
 
 /** Filled section by section (tasks 14 to 18). */
@@ -466,6 +526,7 @@ const BUILDERS: Partial<Record<SectionId, Builder>> = {
   controls: controlsItems,
   launch: launchItems,
   library: libraryItems,
+  scraper: scraperItems,
   saver: saverItems,
   theme: themeItems,
   parental: parentalItems,

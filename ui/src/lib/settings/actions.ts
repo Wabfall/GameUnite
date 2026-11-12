@@ -26,6 +26,38 @@ export const actions = {
   notify: (text: string) => ui.notify(text),
   openSystemsEditor: () => ui.open({ kind: "systems_editor" }),
   openHomeEditor: () => ui.open({ kind: "home_editor" }),
+  openScraper: () => ui.open({ kind: "scraper" }),
+  /** An ordered list (sources, regions, languages): A moves the entry picked to the top. */
+  reorderList: async (path: string, title: string, current: string[], label: (v: string) => string) => {
+    const show = async (list: string[]): Promise<void> => {
+      await ui.openModal({
+        kind: "choice",
+        title,
+        options: list.map((v, i) => ({ id: v, label: `${i + 1}. ${label(v)}`, detail: i ? t("set.list.top") : undefined })),
+        pick: async (id) => {
+          const next = [id, ...list.filter((x) => x !== id)];
+          if (await ui.setSetting(path, next)) await show(next);
+        },
+      });
+    };
+    await show(current);
+  },
+  /** A set of words (media kinds, fields): A ticks or unticks. */
+  toggleList: async (path: string, title: string, all: { value: string; label: string }[], current: string[]) => {
+    const show = async (cur: string[], keep?: string): Promise<void> => {
+      await ui.openModal({
+        kind: "choice",
+        title,
+        keep,
+        options: all.map((o) => ({ id: o.value, label: o.label, on: cur.includes(o.value) })),
+        pick: async (id) => {
+          const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+          if (await ui.setSetting(path, next)) await show(next, id);
+        },
+      });
+    };
+    await show(current);
+  },
   resetHome: async () => {
     if (!(await ui.confirm(t("homeedit.reset.confirm"), t("homeedit.reset")))) return;
     try {

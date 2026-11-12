@@ -476,6 +476,9 @@ pub fn validate(s: &Settings) -> Result<(), String> {
         }
         keys.extend(list);
     }
+    if !(1..=365).contains(&s.scraper.retry_days) {
+        return bad("scraper.retryDays");
+    }
     if !s.updates.endpoint.is_empty() && !s.updates.endpoint.starts_with("https://") {
         return bad("updates.endpoint");
     }

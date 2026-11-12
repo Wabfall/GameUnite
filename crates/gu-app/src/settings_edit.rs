@@ -20,11 +20,12 @@ pub enum Effect {
 const LOCKED: [&str; 2] = ["interface.mode", "interface.code"];
 
 /// Path (or prefix ending with `.`) → effect.
-const EFFECTS: [(&str, Effect); 9] = [
+const EFFECTS: [(&str, Effect); 10] = [
     ("input.", Effect::Input),
     ("interface.startWithWindows", Effect::Autostart),
     ("library.hiddenSystems", Effect::Reimport),
     ("library.systemOrder", Effect::Reimport),
+    ("library.showHiddenGames", Effect::Restriction),
     ("pcGames.", Effect::Reimport),
     ("romDir", Effect::Reimport),
     ("esdeDataDir", Effect::Reimport),
@@ -119,6 +120,8 @@ mod tests {
         let (_, fx) = apply_setting(&cur, "interface.startWithWindows", json!(true)).unwrap();
         assert_eq!(fx, vec![Effect::Autostart]);
         let (_, fx) = apply_setting(&cur, "kid.maxAge", json!(7)).unwrap();
+        assert_eq!(fx, vec![Effect::Restriction]);
+        let (_, fx) = apply_setting(&cur, "library.showHiddenGames", json!(true)).unwrap();
         assert_eq!(fx, vec![Effect::Restriction]);
         let (s, _) = apply_setting(&cur, "language", json!(null)).unwrap();
         assert_eq!(s.language, None);

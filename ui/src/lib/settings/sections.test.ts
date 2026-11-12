@@ -113,4 +113,11 @@ describe("settings sections", () => {
   it("Home: the editor and the default home", () => {
     expect(sectionItems("home", settings, emptyContext(), noActions).map((i) => i.id)).toEqual(["rows", "reset"]);
   });
+
+  it("Scraper: the screen first, then what to fill", () => {
+    const s = { ...settings, scraper: { sources: ["screenscraper", "launchbox", "libretro"], regions: ["fr"], languages: ["fr"], media: ["cover"], fields: [], overwrite: false, duringGame: false, retryDays: 30 } } as unknown as Settings;
+    expect(sectionItems("scraper", s, emptyContext(), noActions).map((i) => i.id)).toEqual([
+      "screen", "overwrite", "duringGame", "retryDays", "sep1", "sources", "regions", "languages", "media",
+    ]);
+  });
 });
