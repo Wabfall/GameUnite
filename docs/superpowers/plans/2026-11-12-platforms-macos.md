@@ -48,7 +48,7 @@ docs/manual-tests/macos-m1.md, macos-m2.md, macos-from-zero.md  NEW
 **Files:**
 - Modify: `crates/gu-launcher/src/spawn.rs`, `crates/gu-launcher/src/find.rs`, `crates/gu-launcher/Cargo.toml` (`shell-words`, MIT/Apache: check)
 
-- [ ] **Step 1: Write the failing tests** in `spawn.rs`:
+- [x] **Step 1: Write the failing tests** in `spawn.rs`:
 
 ```rust
 #[cfg(unix)]
@@ -76,9 +76,9 @@ fn bundle_targets_become_their_executable() {
 In `find.rs` tests: a `staticpath` entry `~/Applications/RetroArch.app/Contents/MacOS/RetroArch` expands `~` with the home folder of the `HostEnv` (add `fn home(&self) -> Option<PathBuf>` to `HostEnv`, `FakeEnv` returns a fixed path).
 
 - [ ] **Step 2: Run them to verify they fail.** Run (on the Mac): `cargo test -p gu-launcher`. Expected: FAIL.
-- [ ] **Step 3: Implement.** `argv_of(args: &str) -> Result<Vec<String>, LaunchError>` with `shell_words::split`; `spawn` on Unix uses `Command::new(program).args(argv)`; a `program` that is a `.app` folder is replaced by `bundle_executable`; when the emulator needs Launch Services (a list in the catalog, `launch: "open"`, filled in M2 when an emulator fails to start from its inner executable), use `open -W -a <bundle> --args <argv…>` and follow the `open` process. `find.rs` expands `~` and `$HOME` in `staticpath` entries; `RealEnv` on Unix returns `None` for both registry methods and implements `which` with the `PATH` variable and `glob` with the existing glob code.
+- [x] **Step 3: Implement.** `argv_of(args: &str) -> Result<Vec<String>, LaunchError>` with `shell_words::split`; `spawn` on Unix uses `Command::new(program).args(argv)`; a `program` that is a `.app` folder is replaced by `bundle_executable`; when the emulator needs Launch Services (a list in the catalog, `launch: "open"`, filled in M2 when an emulator fails to start from its inner executable), use `open -W -a <bundle> --args <argv…>` and follow the `open` process. `find.rs` expands `~` and `$HOME` in `staticpath` entries; `RealEnv` on Unix returns `None` for both registry methods and implements `which` with the `PATH` variable and `glob` with the existing glob code.
 - [ ] **Step 4: Run the tests.** Expected: PASS on the Mac and on Windows.
-- [ ] **Step 5: Commit** `feat(launcher): POSIX argument vectors, .app bundles and ~ in find rules`.
+- [x] **Step 5: Commit** `feat(launcher): POSIX argument vectors, .app bundles and ~ in find rules`.
 
 ### Task M1.2: Following and ending games on macOS
 
@@ -93,31 +93,31 @@ The Windows module offers `Job` (job object: follow and end the whole process tr
 - `close_windows(pids)` on macOS: for each pid, `NSRunningApplication::runningApplicationWithProcessIdentifier(pid)` then `terminate()` (the app's own Quit, so it saves); returns how many apps accepted. A pid without an `NSRunningApplication` (command-line helper) gets `SIGTERM`.
 - `terminate(pids)`: `SIGKILL`.
 
-- [ ] **Step 1: Write the failing tests** (`#[cfg(unix)]`, real processes, fast): start `sleep 30` through `spawn` with a `Job`; `Job::pids()` contains its pid; `terminate()` ends it within 1 s. Start `sh -c "sleep 30 & sleep 30"`: both children are in `pids()` and both end. `processes()` contains the test's own pid with its executable.
+- [x] **Step 1: Write the failing tests** (`#[cfg(unix)]`, real processes, fast): start `sleep 30` through `spawn` with a `Job`; `Job::pids()` contains its pid; `terminate()` ends it within 1 s. Start `sh -c "sleep 30 & sleep 30"`: both children are in `pids()` and both end. `processes()` contains the test's own pid with its executable.
 - [ ] **Step 2: Run them to verify they fail.** Expected: FAIL (stubs return nothing).
-- [ ] **Step 3: Implement** `unix.rs` (shared with Linux: `Job`, `processes`, `process_names`, `terminate`, `SIGTERM` fallback) and `macos.rs` (`close_windows` with `objc2-app-kit`). `mod.rs`: `#[cfg(unix)] mod unix;`, `#[cfg(target_os = "macos")] mod macos;` re-exporting the functions, `other.rs` left for Android until A1.
+- [x] **Step 3: Implement** `unix.rs` (shared with Linux: `Job`, `processes`, `process_names`, `terminate`, `SIGTERM` fallback) and `macos.rs` (`close_windows` with `objc2-app-kit`). `mod.rs`: `#[cfg(unix)] mod unix;`, `#[cfg(target_os = "macos")] mod macos;` re-exporting the functions, `other.rs` left for Android until A1.
 - [ ] **Step 4: Run the tests.** Expected: PASS. Then by hand: launch a game with RetroArch from the CLI (`gameunite --play <id>` or the existing launch CLI), quit with the exit combo: RetroArch quits by itself (it is a "handles exit itself" emulator); with Dolphin: the polite quit closes it and the session ends.
-- [ ] **Step 5: Commit** `feat(launcher): follow, quit and kill games on macOS`.
+- [x] **Step 5: Commit** `feat(launcher): follow, quit and kill games on macOS`.
 
 ### Task M1.3: Foreground, App Nap, sleep
 
 **Files:**
 - Modify: `src-tauri/src/foreground.rs`, `src-tauri/src/sleep.rs`, `src-tauri/Cargo.toml` (macOS deps)
 
-- [ ] **Step 1:** Read both files: list the Windows functions and where they are called.
-- [ ] **Step 2: Implement** the macOS side: bringing GameUnite back (`NSApplication::sharedApplication().activateIgnoringOtherApps(true)` on the main thread, through Tauri's `run_on_main_thread`, then `window.set_focus()`); while a game runs, an App Nap assertion (`NSProcessInfo::processInfo().beginActivityWithOptions_reason(NSActivityUserInitiatedAllowingIdleSystemSleep, "Watching the exit combo")`, ended with `endActivity` when the game ends), so the input thread keeps running in the background; the UI's own sleep logic stays as on Windows. Full screen: test both Tauri's `set_fullscreen(true)` (its own Space) and a borderless window the size of the screen, with an emulator starting and quitting, and over Moonlight (Sunshine or Apollo on the Mac is not needed: test locally); keep the one that comes back without a Space animation glitch and document the choice in the code.
+- [x] **Step 1:** Read both files: list the Windows functions and where they are called.
+- [x] **Step 2: Implement** the macOS side: bringing GameUnite back (`NSApplication::sharedApplication().activateIgnoringOtherApps(true)` on the main thread, through Tauri's `run_on_main_thread`, then `window.set_focus()`); while a game runs, an App Nap assertion (`NSProcessInfo::processInfo().beginActivityWithOptions_reason(NSActivityUserInitiatedAllowingIdleSystemSleep, "Watching the exit combo")`, ended with `endActivity` when the game ends), so the input thread keeps running in the background; the UI's own sleep logic stays as on Windows. Full screen: test both Tauri's `set_fullscreen(true)` (its own Space) and a borderless window the size of the screen, with an emulator starting and quitting, and over Moonlight (Sunshine or Apollo on the Mac is not needed: test locally); keep the one that comes back without a Space animation glitch and document the choice in the code.
 - [ ] **Step 3: Check on the Mac**: launch, quit by the exit combo, GameUnite is in front; leave a game 15 minutes in the background: the exit combo still works (App Nap).
-- [ ] **Step 4: Commit** `feat(app): foreground and App Nap on macOS`.
+- [x] **Step 4: Commit** `feat(app): foreground and App Nap on macOS`.
 
 ### Task M1.4: Keychain, Login Item, PC stores
 
 **Files:**
 - Modify: `crates/gu-app/src/credentials.rs` (nothing should change: `keyring` with `apple-native` from P0; add a Mac check), `crates/gu-app/src/autostart.rs`, `crates/gu-pcgames/src/platform.rs`, `crates/gu-pcgames/src/lib.rs`
 
-- [ ] **Step 1: Write the failing tests**: `autostart` gets a `LoginItem` trait implementation for macOS behind the same `RunKey`-like interface (read the file: `sync(key, want, exe)`); test with a fake. `gu-pcgames`: `platform::steam_dir()` on macOS returns `~/Library/Application Support/Steam` when it exists (test with a temporary home passed in: make the function take the home folder, the public wrapper reads it); Epic on macOS is read from Heroic / Legendary metadata (S4 already) and from the Epic launcher's manifests if they exist on macOS (check `~/Library/Application Support/Epic/EpicGamesLauncher/Data/Manifests` on a Mac with the launcher; skip if absent); GOG Galaxy for macOS: its database path (`/Users/Shared/GOG.com/Galaxy/Storage/galaxy-2.0.db`: verify).
-- [ ] **Step 2: Run them to verify they fail**, then **implement**: Login Item with `SMAppService.mainAppService` (`register` / `unregister`, macOS 13+) through `objc2-service-management`; store paths behind `cfg(target_os = "macos")`; Ubisoft, EA, Battle.net and Xbox sources return nothing on macOS (P0 capabilities already hide them). Steam games on macOS launch with `steam://rungameid/<id>` through `open` (spawn's `open_uri` uses `xdg-open` outside Windows: use `open` on macOS).
+- [x] **Step 1: Write the failing tests**: `autostart` gets a `LoginItem` trait implementation for macOS behind the same `RunKey`-like interface (read the file: `sync(key, want, exe)`); test with a fake. `gu-pcgames`: `platform::steam_dir()` on macOS returns `~/Library/Application Support/Steam` when it exists (test with a temporary home passed in: make the function take the home folder, the public wrapper reads it); Epic on macOS is read from Heroic / Legendary metadata (S4 already) and from the Epic launcher's manifests if they exist on macOS (check `~/Library/Application Support/Epic/EpicGamesLauncher/Data/Manifests` on a Mac with the launcher; skip if absent); GOG Galaxy for macOS: its database path (`/Users/Shared/GOG.com/Galaxy/Storage/galaxy-2.0.db`: verify).
+- [x] **Step 2: Run them to verify they fail**, then **implement**: Login Item with `SMAppService.mainAppService` (`register` / `unregister`, macOS 13+) through `objc2-service-management`; store paths behind `cfg(target_os = "macos")`; Ubisoft, EA, Battle.net and Xbox sources return nothing on macOS (P0 capabilities already hide them). Steam games on macOS launch with `steam://rungameid/<id>` through `open` (spawn's `open_uri` uses `xdg-open` outside Windows: use `open` on macOS).
 - [ ] **Step 3: Check on the Mac**: Steam games listed with their covers; "Start with macOS" adds GameUnite in System Settings › General › Login Items; a ScreenScraper login is stored in the Keychain (Keychain Access shows "GameUnite").
-- [ ] **Step 4: Commit** `feat(macos): Keychain, Login Item and PC stores on macOS`.
+- [x] **Step 4: Commit** `feat(macos): Keychain, Login Item and PC stores on macOS`.
 
 ### Task M1.5: Controllers in the background
 
@@ -131,7 +131,7 @@ The Windows module offers `Job` (job object: follow and end the whole process tr
 
 ### Task M1.6: Manual test and PR
 
-- [ ] `docs/manual-tests/macos-m1.md`: an existing macOS setup (ES-DE for macOS with its emulators, or emulators installed by hand in `/Applications`): every system with games launches, the exit combo ends the game, GameUnite comes back, play time counted; Steam games launch; Keychain and Login Item; nothing changed on Windows (CI).
+- [x] `docs/manual-tests/macos-m1.md`: an existing macOS setup (ES-DE for macOS with its emulators, or emulators installed by hand in `/Applications`): every system with games launches, the exit combo ends the game, GameUnite comes back, play time counted; Steam games launch; Keychain and Login Item; nothing changed on Windows (CI).
 - [ ] Full check on the Mac and CI green; PR "feat: GameUnite runs games on macOS (M1)".
 
 ---
