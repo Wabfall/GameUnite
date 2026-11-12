@@ -198,7 +198,30 @@ impl AppState {
         if locked(&state.http).is_none() {
             tracing::warn!("could not create the HTTP client");
         }
+        state.run_system_migration();
         Ok(state)
+    }
+
+    /// S0: once, turns an ES-DE setup's differences from the catalog into user overrides.
+    fn run_system_migration(&self) {
+        let settings = self.settings();
+        if settings.systems.migrated_from_esde {
+            return;
+        }
+        match gu_app::migrate_systems::migrate(&self.paths, &settings, &self.home) {
+            Ok(lines) => {
+                for line in &lines {
+                    tracing::info!("systems migration: {line}");
+                }
+                if !lines.is_empty() {
+                    locked(&self.warnings).extend(lines);
+                }
+                if let Err(e) = self.update_settings(|s| s.systems.migrated_from_esde = true) {
+                    tracing::warn!("systems migration flag not saved: {e:#}");
+                }
+            }
+            Err(e) => tracing::warn!("systems migration: {e:#}"),
+        }
     }
 
     pub fn settings(&self) -> Settings {

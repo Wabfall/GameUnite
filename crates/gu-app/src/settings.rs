@@ -20,6 +20,7 @@ pub struct Settings {
     pub language: Option<String>,
     pub input: InputSettings,
     pub library: LibrarySettings,
+    pub systems: SystemsSettings,
     pub esde: EsdeCompat,
     pub launch: LaunchSettings,
     pub events: EventSettings,
@@ -56,6 +57,15 @@ impl Default for LibrarySettings {
             system_order: Vec::new(),
         }
     }
+}
+
+/// GameUnite's own system definitions (S0).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(default, rename_all = "camelCase")]
+#[ts(export)]
+pub struct SystemsSettings {
+    /// The one-time conversion of an ES-DE setup's differences to overrides was done.
+    pub migrated_from_esde: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
