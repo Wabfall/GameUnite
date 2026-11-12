@@ -209,15 +209,30 @@ pub fn start(
     if let Some(msg) = pre.blocked.clone() {
         return Err(fail(FailureKind::Blocked, msg));
     }
+    // From here the game-start scripts have run: a failure runs the game-end scripts too, so
+    // what they set up (game mode, paused sync…) is undone.
+    let undo = |f: LaunchFailure| {
+        let mut env = script_env(&target, label.as_deref());
+        env.push(("GU_PLAYTIME_S".into(), "0".into()));
+        gu_events::run(
+            &cfg.scripts_dir,
+            Event::GameEnd,
+            Some(&game_args(&target)),
+            &env,
+            cfg.script_timeout,
+        );
+        f
+    };
     let watch = match &target.plan {
         Plan::Command(r) => Some(Watch::Process(Tracked::spawn(r).map_err(|e| {
-            fail(
+            undo(fail(
                 FailureKind::Failed,
                 format!("starting {}: {e}", r.program.display()),
-            )
+            ))
         })?)),
         Plan::Store { uri, install_dir } => {
-            open_uri(uri).map_err(|e| fail(FailureKind::Failed, format!("opening {uri}: {e}")))?;
+            open_uri(uri)
+                .map_err(|e| undo(fail(FailureKind::Failed, format!("opening {uri}: {e}"))))?;
             install_dir
                 .clone()
                 .map(|d| Watch::folder(d, cfg.appear_timeout))
@@ -226,7 +241,7 @@ pub fn start(
     let now = chrono::Utc::now().timestamp();
     let session = locked(lib)
         .session_start(target.id, label.as_deref(), now)
-        .map_err(|e| fail(FailureKind::Failed, e.to_string()))?;
+        .map_err(|e| undo(fail(FailureKind::Failed, e.to_string())))?;
     let started = Started {
         id: target.id,
         name: target.name.clone(),
