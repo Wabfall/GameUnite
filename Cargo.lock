@@ -2114,6 +2114,7 @@ dependencies = [
 name = "gu-systems"
 version = "0.1.0"
 dependencies = [
+ "chd",
  "gu-emu",
  "gu-esde",
  "regex",
@@ -2121,6 +2122,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "ts-rs",
+ "zip 2.6.1",
 ]
 
 [[package]]
