@@ -1,4 +1,7 @@
-"""Maquette v2 : sélection de ~900 jeux d'ES-DE, images regroupées en paquets binaires chargés à la demande."""
+"""Prototype data: a selection of ~900 games from an ES-DE install, images grouped into binary packs loaded on demand.
+
+The prototype UI is in French, so the generated row titles are too.
+"""
 import io, json, os, re, sys, xml.etree.ElementTree as ET
 from collections import defaultdict
 from pathlib import Path
@@ -8,7 +11,7 @@ ES = Path.home() / "scoop/persist/es-de/ES-DE"
 CANVAS = ES / "themes/canvas-es-de/_inc"
 OUT = Path(sys.argv[1]); (OUT / "bin").mkdir(parents=True, exist_ok=True)
 
-SYSTEMS = [  # dossier, nom, constructeur, année
+SYSTEMS = [  # folder, name, manufacturer, year
     ("switch", "Switch", "Nintendo", 2017), ("wiiu", "Wii U", "Nintendo", 2012), ("n3ds", "Nintendo 3DS", "Nintendo", 2011),
     ("wii", "Wii", "Nintendo", 2006), ("nds", "Nintendo DS", "Nintendo", 2004), ("gc", "GameCube", "Nintendo", 2001),
     ("gba", "Game Boy Advance", "Nintendo", 2001), ("n64", "Nintendo 64", "Nintendo", 1996), ("gbc", "Game Boy Color", "Nintendo", 1998),
@@ -22,7 +25,7 @@ SYSTEMS = [  # dossier, nom, constructeur, année
 ]
 SYSNAME = {s[0]: s[1] for s in SYSTEMS}
 
-# ---------- lecture des gamelists et collections ----------
+# ---------- read gamelists and collections ----------
 games = {}
 for sysdir in (ES / "gamelists").iterdir():
     t = (sysdir / "gamelist.xml").read_text(encoding="utf-8"); t = t[t.find("<gameList"):]
@@ -64,7 +67,7 @@ def rating(k): return float(games[k].findtext("rating") or 0)
 def fav(k): return games[k].findtext("favorite") == "true"
 def played(k): return bool(games[k].findtext("lastplayed"))
 
-# ---------- sélection ----------
+# ---------- selection ----------
 sel = set()
 usable = {k for k in games if media(k, "covers")}
 for k in usable:
@@ -78,9 +81,9 @@ for k in usable:
     by_sys[k.split("/")[0]].append(k)
 for s, ks in by_sys.items():
     sel.update(sorted(ks, key=rating, reverse=True)[:18])
-print("sélection", len(sel))
+print("selected", len(sel))
 
-# ---------- paquets binaires ----------
+# ---------- binary packs ----------
 class Bin:
     def __init__(self, name): self.name, self.buf = name, io.BytesIO()
     def add(self, data):
@@ -124,7 +127,7 @@ for k in keys:
         "l": art_bins[ab].add(webp(logo, 520, 82)) if logo else None,
     })
 
-# ---------- rangées calculées ----------
+# ---------- computed rows ----------
 def art_ok(k): return media(k, "fanart") is not None
 lastp = sorted((k for k in keys if played(k)), key=lambda k: games[k].findtext("lastplayed"), reverse=True)
 def genres(k): return {x.strip().lower() for x in re.split(r"[/,]", games[k].findtext("genre", "")) if x.strip()}
@@ -169,7 +172,7 @@ for c in ("Pokémon", "Mario", "Zelda"):
         ms = sorted((k for k in collections[c] if k in gid), key=lambda k: games[k].findtext("releasedate", ""), reverse=True)
         home.append({"t": c, "st": "poster", "g": [gid[k] for k in ms[:16]], "coll": coll_names.index(c)})
 
-# vignettes larges (thumb) pour les rangées « wide » : paquet chargé au démarrage
+# wide thumbnails for "wide" rows: pack loaded at start-up
 home_bin = Bin("home")
 wide = {i for r in home if r["st"] == "wide" for i in r["g"]}
 for i in wide:
@@ -178,7 +181,7 @@ for i in wide:
     lg = media(k, "marquees")
     if lg: out_games[i]["tl"] = home_bin.add(webp(lg, 360, 80))
 
-# collections : illustration = jeu le mieux noté avec fanart (favori d'abord)
+# collections: artwork = best-rated game with fanart (favorites first)
 GROUPES = {
     "Séries": ["Pokémon", "Mario", "Zelda", "Kirby", "Donkey Kong", "Metroid", "Animal Crossing", "Sonic", "Mega Man", "Final Fantasy", "Dragon Ball", "Harry Potter", "Super-héros", "Mascottes PlayStation"],
     "Genres": ["Aventure et Action", "Plateforme", "RPG", "Baston", "Beat'em up et Coop", "Course et Glisse", "Sport", "Football", "Shoot'em up", "Stratégie et Tactique", "Frissons"],
@@ -209,6 +212,6 @@ for s, name, maker, year in SYSTEMS:
 sizes = {b.name: b.save() for b in [home_bin, *cov_bins.values(), *art_bins.values()]}
 data = {"games": out_games, "home": home, "cols": out_cols, "colNames": coll_names, "systems": out_sys}
 (OUT / "data.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-print(len(out_games), "jeux", len(sizes), "paquets", sum(sizes.values()) // 1024 // 1024, "Mo ; home", sizes["home"] // 1024, "Ko")
-print("data.json", (OUT / "data.json").stat().st_size // 1024, "Ko")
+print(len(out_games), "games", len(sizes), "packs", sum(sizes.values()) // 1024 // 1024, "MB; home", sizes["home"] // 1024, "KB")
+print("data.json", (OUT / "data.json").stat().st_size // 1024, "KB")
 for r in home: print(r["t"], len(r.get("g", [])))

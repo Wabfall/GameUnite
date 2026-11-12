@@ -10,10 +10,10 @@ node_modules/
 # Tauri
 /src-tauri/gen/schemas/
 
-# Données générées du prototype (jaquettes, vidéos : non versionnées)
-/docs/maquettes/prototype/sortie/
+# Generated prototype data (covers, videos: not versioned)
+/docs/mockups/prototype/out/
 
-# Éditeurs et système
+# Editors and OS
 .vscode/*
 !.vscode/extensions.json
 .idea/

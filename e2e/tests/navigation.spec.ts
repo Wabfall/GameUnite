@@ -1,12 +1,12 @@
 import { expect, test } from "../app";
 
-test.describe("accueil et navigation", () => {
-  test("le focus part du dernier jeu joué, droite et gauche restent dans la rangée", async ({ gu }) => {
+test.describe("home and navigation", () => {
+  test("focus starts on the last game played, right and left stay in the row", async ({ gu }) => {
     await gu.expectFocusName("ActRaiser");
     await expect(gu.page.locator(".row.cur")).toHaveAttribute("data-k", "continue");
     await gu.nav("right");
     await gu.expectFocusName("Super Metroid");
-    // Bout de la rangée « Continuer » : rien ne bouge (avant : saut dans la rangée du dessous).
+    // End of the "Continue" row: nothing moves (it used to jump to the row below).
     await gu.nav("right");
     await gu.expectFocusName("Super Metroid");
     await gu.nav("left");
@@ -15,7 +15,7 @@ test.describe("accueil et navigation", () => {
     await gu.expectFocusName("ActRaiser");
   });
 
-  test("bas change de rangée, la rangée du dessus s'efface, haut retrouve la vignette quittée", async ({ gu }) => {
+  test("down changes rows, the row above fades out, up finds the tile left behind", async ({ gu }) => {
     await gu.nav("right");
     await gu.expectFocusName("Super Metroid");
     await gu.nav("down");
@@ -29,13 +29,13 @@ test.describe("accueil et navigation", () => {
     await gu.expectFocusName(second!);
   });
 
-  test("la présentation suit le jeu qui a le focus", async ({ gu }) => {
+  test("the presentation follows the focused game", async ({ gu }) => {
     await expect(gu.page.locator(".hero")).toContainText("ActRaiser est un jeu de gestion");
     await gu.nav("right");
     await expect(gu.page.locator(".hero")).toContainText("Super Metroid");
   });
 
-  test("LB / RB changent d'onglet en boucle", async ({ gu }) => {
+  test("LB / RB cycle through the tabs", async ({ gu }) => {
     const on = gu.page.locator(".top .tab.on");
     await gu.nav("tab_next");
     await expect(on).toHaveAttribute("data-tab", "systems");
@@ -47,7 +47,7 @@ test.describe("accueil et navigation", () => {
     await expect(on).toHaveAttribute("data-tab", "search");
   });
 
-  test("B depuis un onglet va aux onglets puis à l'accueil", async ({ gu }) => {
+  test("B from a tab goes to the tab bar, then to Home", async ({ gu }) => {
     await gu.nav("tab_next");
     await expect(gu.page.locator(".top .tab.on")).toHaveAttribute("data-tab", "systems");
     await expect(gu.focused).toHaveAttribute("data-sys", /.+/);
@@ -60,7 +60,7 @@ test.describe("accueil et navigation", () => {
     await gu.expectFocusName("ActRaiser");
   });
 
-  test("A ouvre la fiche, B revient sur la même vignette", async ({ gu }) => {
+  test("A opens the game page, B comes back to the same tile", async ({ gu }) => {
     await gu.nav("right", "accept");
     await expect(gu.page.locator("[data-gpage]")).toHaveAttribute("data-name", "Super Metroid");
     await expect(gu.focused).toHaveAttribute("data-act", "play");
@@ -69,7 +69,7 @@ test.describe("accueil et navigation", () => {
     await gu.expectFocusName("Super Metroid");
   });
 
-  test("le clavier fait la même chose : flèches, Entrée, Échap", async ({ gu }) => {
+  test("the keyboard does the same: arrows, Enter, Esc", async ({ gu }) => {
     await gu.key("ArrowRight");
     await gu.expectFocusName("Super Metroid");
     await gu.key("Enter");
@@ -82,29 +82,29 @@ test.describe("accueil et navigation", () => {
     await expect(gu.page.locator(".top .tab.on")).toHaveAttribute("data-tab", "home");
   });
 
-  test("une lettre tapée depuis l'accueil ouvre la recherche", async ({ gu }) => {
+  test("typing a letter on the home screen opens search", async ({ gu }) => {
     await gu.key("s", "u", "p");
     await expect(gu.page.locator(".top .tab.on")).toHaveAttribute("data-tab", "search");
     await expect(gu.view).toContainText("sup");
     await expect(gu.view.locator('.fx[data-name="Super Metroid"]')).toBeVisible();
   });
 
-  test("un événement de souris sans déplacement (curseur immobile) ne prend pas le focus", async ({ gu }) => {
+  test("a mouse event without movement (still cursor) does not take the focus", async ({ gu }) => {
     const tile = gu.page.locator('.row[data-k="continue"] .fx[data-name="Super Metroid"]');
     const b = (await tile.boundingBox())!;
-    // Le curseur était déjà là à l'ouverture : un événement au même endroit ne change rien.
+    // The cursor was already there when the window opened: an event at the same spot changes nothing.
     await gu.page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
     await gu.expectFocusName("Super Metroid");
     await gu.nav("left");
     await gu.page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
     await gu.page.waitForTimeout(200);
     await gu.expectFocusName("ActRaiser");
-    // Un vrai déplacement, lui, donne le focus.
+    // A real movement does give the focus.
     await gu.page.mouse.move(b.x + b.width / 2 + 20, b.y + b.height / 2, { steps: 3 });
     await gu.expectFocusName("Super Metroid");
   });
 
-  test("souris : le survol donne le focus, le clic ouvre", async ({ gu }) => {
+  test("mouse: hover gives the focus, click opens", async ({ gu }) => {
     const tile = gu.page.locator('.row[data-k="continue"] .fx[data-name="Super Metroid"]');
     await tile.hover();
     await gu.expectFocusName("Super Metroid");

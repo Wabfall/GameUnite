@@ -1,84 +1,167 @@
 # GameUnite
 
-Interface de salon pour lancer ses jeux (émulateurs et jeux PC) à la manette, dans le style de l'Apple TV : fond plein écran, aperçus vidéo, rangées, fiches. Compatible avec les fichiers d'ES-DE, sans en dépendre.
+[![CI](https://github.com/Wabfall/GameUnite/actions/workflows/ci.yml/badge.svg)](https://github.com/Wabfall/GameUnite/actions/workflows/ci.yml)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](#license)
+![Platform: Windows 10/11](https://img.shields.io/badge/platform-Windows%2010%2F11-0078d6.svg)
 
-Statut : les 5 jalons de la v1 sont faits : `npm run tauri dev` (développement) ou `npm run tauri build` (exécutable). Outil en ligne de commande : `cargo run -p gu-app --bin gameunite-cli -- import | stats | check-systems | resolve <système>/<fichier> | launch <jeu> | list favorites`.
+**A couch-friendly game launcher for emulators and PC games, built for a controller.**
 
-Développement : Rust stable (MSVC), Node 24 ; `npm ci && npm ci --prefix ui` une fois, puis `npm run tauri dev`. Les types partagés avec l'interface (`ui/src/lib/bindings/`) se régénèrent par `cargo test --workspace`.
+GameUnite is a standalone launcher designed to be used from the couch: a full-screen backdrop of whatever has the focus, video previews, horizontal rows and rich game pages. It launches emulated games and PC games (Steam, Epic, Ubisoft Connect) and works on a TV, a desktop monitor or over game streaming (Moonlight with Sunshine or Apollo).
 
-- Spec : [docs/superpowers/specs/2026-11-11-gameunite-design.md](docs/superpowers/specs/2026-11-11-gameunite-design.md)
-- Écrans de la v1 : [docs/maquettes/ecrans-v1.html](docs/maquettes/ecrans-v1.html)
-- Prototype interactif : [docs/maquettes/prototype/](docs/maquettes/prototype/)
+It has its own library database, scraper, collections, themes and launcher. Already using [ES-DE](https://es-de.org/)? GameUnite can import your library (metadata, media, collections, play statistics) and keep it in sync if you want.
 
-Pile : Tauri 2 (cœur Rust, WebView2), Svelte 5 + TypeScript, SQLite. Cible v1 : Windows 10/11.
+> **Status:** v1 is feature-complete (five milestones). Windows 10/11 x64 only for now; macOS, Linux/Steam Deck and Android are planned, and the code is kept portable.
 
-## Ligne de commande
+## Features
 
-- `gameunite` : ouvre l'interface (instance unique).
-- `gameunite --continue` : relance le dernier jeu joué ; l'interface s'affiche à la fin.
-- `gameunite --launch <système>/<fichier>` ou `--launch steam:<appid>` (`epic:…`, `ubisoft:…`).
-- `gameunite --resolve <jeu>` : la commande, l'émulateur et la règle, sans lancer.
-- `gameunite --import` : import ES-DE et jeux PC sans interface.
-- `gameunite --scrape all|system:<id>|<système>/<fichier> [--overwrite]` : lance le scraper sans interface.
-- `gameunite --scraper-login [--dev]` : enregistre un compte ScreenScraper (identifiant puis mot de passe sur deux lignes) ; `--dev` pour les identifiants de développeur.
-- `gameunite --list recent|favorites|collection:<nom>|search:<texte> [--limit N] --json` : pour des outils externes (`launch` = argument de `--launch`, `cover` = jaquette).
+- **Controller first**: Xbox, PlayStation and Switch Pro controllers, read in the Rust core (also in the background), with matching button glyphs. Keyboard and mouse work too.
+- **Fast**: 3,000 games at 60 fps, start-up under 2 s with a warm cache.
+- **PC games**: Steam, Epic Games Store and Ubisoft Connect libraries are detected automatically.
+- **Emulation**: per-system and per-game emulator choice, multi-disc `.m3u`, folder games (PS3, Wii U…), play time tracking, a controller combo to quit any emulator.
+- **Library tools**: favorites, quick filters and sorts, saved filters, jump to letter, "Surprise me", automatic and custom collections, a metadata editor with field locks, hidden games, PDF manuals.
+- **Scraper**: ScreenScraper, LaunchBox and libretro thumbnails, with quota handling and resume.
+- **Customizable**: a composable home screen (`home.json`), themes, display density and overscan, remappable controls, kiosk and kid modes, a screensaver.
+- **Scriptable**: event scripts (`game-start`, `game-end`…) and a command line for external tools.
+- **ES-DE import (optional)**: gamelists, media, collections and play statistics, with optional write-back so both frontends stay in sync.
+- **Bilingual UI**: English and French.
 
-Depuis `cmd.exe`, la sortie s'affiche après l'invite (programme fenêtré) : utiliser PowerShell, une redirection ou `start /wait`.
+> **Emulated systems:** for now, the list of systems and the emulator rules use the ES-DE file format (`es_systems.xml`, `es_find_rules.xml`), read from an ES-DE install or from your own `custom_systems` folder. PC games need nothing else.
 
-## Scripts d'événements
+## Getting started
 
-`%APPDATA%\GameUnite\scripts\<événement>\*.bat|.cmd|.ps1|.py|.exe`, exécutés dans l'ordre alphabétique, sans fenêtre, 10 s au plus (`events.timeoutS`). Événements : `startup`, `quit`, `game-start`, `game-end`, `library-updated`, `screensaver-start`, `screensaver-end`. Arguments des scripts de jeu : chemin du jeu, nom, console, nom complet de la console ; variables `GU_GAME_ID`, `GU_SYSTEM`, `GU_EMULATOR`, `GU_PLAYTIME_S` (fin de partie). Une ligne `gameunite-toast: <message>` s'affiche dans l'interface ; un script `game-start` qui sort avec le code 2 annule le lancement.
+### Install
 
-## Collections, filtres et modes
+Download the `gameunite-setup` installer from the latest [CI run](https://github.com/Wabfall/GameUnite/actions/workflows/ci.yml) (or from Releases once they exist). It is a per-user NSIS installer and needs no administrator rights.
 
-- Collections automatiques : Tous les jeux, Favoris, Derniers joués (50), Multijoueur (3 joueurs et plus) ; masquables, elles reviennent en tête.
-- Collections perso et filtres : menu rapide (Menu) pour ajouter un jeu, créer, renommer, déplacer, grouper, masquer ou supprimer une collection ; « Enregistrer en filtre perso… » dans le panneau de filtres. Rangée d'accueil par `{"type":"collection","collection":"<nom>"}` dans `home.json`.
-- ES-DE fermé, GameUnite réécrit `collections/custom-<nom>.cfg` et `CollectionSystemsCustom` de `settings/es_settings.xml` (sauvegardes `.bak-gameunite`) ; rien n'est écrit pendant qu'ES-DE tourne.
-- Modes dans `settings.json` : `interface.mode` (`full`, `kiosk`, `kid`) et `interface.code` (4 touches) ; `kid.maxAge` et `kid.collections` limitent le mode Enfant. Les éditions sont refusées en Kiosque et Enfant ; sortir de ces modes demande le code (3 erreurs bloquent 30 s).
-- Écran de veille : `screensaver.delayMin` (10 ; 0 = jamais), `kind` (`video` ou `slideshow`) et `source` (`all`, `favorites`, `collection:<nom>`).
-- Commandes : Menu (options), Select (Surprends-moi), LT / RT (lettres) ; clavier F10, R, Page précédente / suivante.
+### Build from source
 
-## Gestion de la bibliothèque
+Requirements: Windows 10/11, [Rust stable](https://rustup.rs/) (MSVC toolchain), [Node.js 24](https://nodejs.org/) and the WebView2 runtime (preinstalled on Windows 11).
 
-- **Éditeur de fiche** : Menu → « Modifier la fiche… » sur un jeu. Nom, genre, joueurs, note (demi-étoiles), date (`JJ MM AAAA` ou année seule), développeur, éditeur, description, adapté aux enfants et masqué. Un champ modifié est verrouillé (✎) : un réimport ou le scraper n'y touchent plus ; X le rétablit.
-- **Jeux masqués** : « Masquer ce jeu » dans le menu rapide ou l'éditeur ; « Afficher les jeux masqués » les remontre grisés, avec la mention « Masqué » sur leur fiche. Jamais en mode Kiosque ni Enfant.
-- **Jaquette** : « Changer la jaquette… » copie une capture, un écran titre, une illustration… ou « Récupérer depuis le scraper » (jaquette seule, en écrasant). L'ancienne image est gardée en `.bak-gameunite`.
-- **Scraper** : Menu → « Scraper… » ou « Récupérer les infos » sur un jeu / une console. Sources `scraper.sources` (défaut `screenscraper`, `launchbox`, `libretro`), régions `scraper.regions` (`fr`, `eu`, `us`, `wor`, `jp`), langues `scraper.languages` (`fr`, `en`), champs et médias `scraper.fields` / `scraper.media`, `scraper.overwrite`, `scraper.duringGame`, `scraper.retryDays` (30). Quota ScreenScraper respecté (arrêt à 15 requêtes du maximum) et reprise le lendemain ; la file reprend après une partie.
-- **Compte ScreenScraper** : écran Scraper ou `gameunite --scraper-login` (utilisateur), `--scraper-login --dev` (identifiants de développeur). Stockés dans le gestionnaire d'identifiants de Windows, jamais dans `settings.json` ni dans le journal.
-- **Médias** : écrits dans `downloaded_media` d'ES-DE quand la compatibilité est active, sinon dans `%APPDATA%\GameUnite\media\` (toujours pour les jeux des boutiques).
-- **Manuels** : bouton « Manuel » quand le jeu a un PDF. LB / RB et ← → tournent les pages, LT / RT zooment (1 à 3), A bascule page entière / pleine largeur, les directions font défiler, B ferme. Clavier : flèches, Page précédente / suivante, `+` / `-`, Entrée, Échap.
+```sh
+npm ci && npm ci --prefix ui   # once
+npm run tauri dev              # development build with hot reload
+npm run tauri build            # release build and installer (target/release/bundle/nsis/)
+```
 
-## Réglages, thèmes et installation
+The TypeScript types shared with the UI (`ui/src/lib/bindings/`) are regenerated by `cargo test --workspace`.
 
-Les **Réglages** s'ouvrent par Menu → Réglages… (mode Complet seulement) : Interface, Accueil, Thème et affichage, Commandes, Lancement, Bibliothèque, Scraper, Écran de veille, Modes et contrôle parental, Événements et À propos. LB / RB changent de rubrique, A modifie, B revient. Tout est enregistré dans `settings.json`.
+A headless CLI is available for the core:
 
-`settings.json` et `home.json` vivent dans `%APPDATA%\GameUnite\` (ou dans `data\` à côté de l'exécutable en mode portable). `home.json` peut être modifié à la main : l'accueil le relit en 2 secondes. Un fichier refusé est signalé et l'ancien accueil reste ; `home.json.bak` garde la version précédente.
+```sh
+cargo run -p gu-app --bin gameunite-cli -- import | stats | check-systems | resolve <system>/<file> | launch <game> | list favorites
+```
 
-### Sons, aperçus et veille
+## Architecture
 
-- **Sons de l'interface** : petits bruitages synthétisés (déplacement, butée en bout de rangée, validation, retour, onglet, menu, favori, lancement, erreur). `interface.uiSounds` (actifs par défaut) et `interface.uiSoundVolume` (0 à 100, 60).
-- **Aperçu repris par la fiche** : A sur un jeu dont la vidéo joue sur l'accueil ouvre la fiche sans couper ni relancer la vidéo ; elle continue aussi au retour sur l'accueil.
-- **Fenêtre en arrière-plan** : quand une autre fenêtre passe devant, GameUnite coupe le son de ses aperçus et de ses bruitages (pas de double son avec un jeu).
-- **Veille pendant une partie** (avec `launch.pauseInterface`) : 1,5 s après que le jeu est passé devant, le moteur de la WebView2 est suspendu (ni script, ni vidéo, ni son ; mémoire réduite), le processus passe en mode efficacité (EcoQoS) et la manette n'est plus lue qu'à 20 Hz, ce qui suffit au combo de sortie. Revenir sur GameUnite pendant la partie le réveille ; la fin de la partie aussi, avant que la fenêtre ne réapparaisse.
+```
+┌──────────────────────── GameUnite.exe ────────────────────────┐
+│  UI (WebView2, Svelte 5)                                      │
+│   views · focus engine · themes · i18n                        │
+│        ▲ typed Tauri commands        │ events                 │
+│        │ (request → response)        ▼ (core → UI)            │
+│  Rust core (src-tauri)                                        │
+│   app ─┬─ library (SQLite)        ┌─ input (gilrs, combos)    │
+│        ├─ pcgames (Steam, Epic,   ├─ media (cache, protocol)  │
+│        │   Ubisoft)               ├─ scraper                  │
+│        ├─ launcher (commands,     ├─ events (scripts)         │
+│        │   processes, play time)  └─ settings, i18n, logs     │
+│        └─ esde (optional import / sync)                       │
+└───────────────────────────────────────────────────────────────┘
+        │ launches                            │ imports (optional)
+   emulators, Steam,                    an ES-DE library
+   Epic, Ubisoft
+```
 
-- **Quitter** : B (rond) depuis l'accueil remonte à la barre d'onglets, puis demande « Quitter GameUnite ? » (Annuler en premier) ; aussi Menu → Quitter GameUnite.
-- **Combo de sortie** (Select + Start deux fois en 3 s) : suivi bouton par bouton, un appui bref compte ; bip Windows au premier appui pendant une partie. Le jeu reçoit une demande de fermeture, puis est arrêté au bout de `launch.killAfterS` secondes, et GameUnite revient devant. Revenu sur GameUnite pendant une partie, Menu → « Fermer le jeu » fait de même.
+Stack: Tauri 2 (Rust core, WebView2), Svelte 5 + TypeScript (Vite), SQLite.
 
-### Thèmes
+| Crate | Role |
+|---|---|
+| `gu-core` | Shared types (`GameId`, `System`, `Game`, `MediaKind`…), errors, configuration paths |
+| `gu-library` | SQLite database: schema, migrations, queries (lists, filters, full-text search, home rows) |
+| `gu-esde` | Optional ES-DE import and sync (gamelists, media, collections, system and emulator rules) |
+| `gu-pcgames` | Steam, Epic and Ubisoft game detection |
+| `gu-launcher` | Command resolution, launching, process monitoring, forced quit |
+| `gu-media` | Thumbnails, disk cache, image and video path resolution |
+| `gu-scraper` | ScreenScraper, LaunchBox, libretro thumbnails; work queue and quota |
+| `gu-input` | Controllers (`gilrs`), key repeat, combos, remapping, glyphs |
+| `gu-events` | Event scripts |
+| `gu-app` | Application services shared by the app and the CLI |
+| `gameunite` (`src-tauri`) | The Tauri application: commands, events, window, command line |
 
-Un thème est un dossier `themes\<id>\` (dans le dossier de configuration) avec :
+The domain crates do not depend on Tauri, so they can be tested and reused on their own. The full design is in [docs/design.md](docs/design.md).
 
-- `theme.json` : nom, version, auteur, couleurs (`#rgb` ou `#rrggbb`), polices, tailles en pourcentage, coins, flou et assombrissement du fond, ancre des rangées, vidéos et animations ;
-- `theme.css` (optionnel), chargé après le style de base ;
-- des polices `.woff2`, `.woff`, `.ttf` ou `.otf` citées par `fonts.display` / `fonts.text` (nom de fichier sans espace).
+## Usage
 
-Exemple minimal :
+### Command line
+
+- `gameunite`: opens the UI (single instance).
+- `gameunite --continue`: relaunches the last game played; the UI shows up when it ends.
+- `gameunite --launch <system>/<file>` or `--launch steam:<appid>` (`epic:…`, `ubisoft:…`).
+- `gameunite --resolve <game>`: prints the command, emulator and rule without launching.
+- `gameunite --import`: refreshes the library (PC games, ROM folders, and ES-DE if you use it) without the UI.
+- `gameunite --scrape all|system:<id>|<system>/<file> [--overwrite]`: runs the scraper without the UI.
+- `gameunite --scraper-login [--dev]`: stores a ScreenScraper account (user name, then password, on two lines); `--dev` for developer credentials.
+- `gameunite --list recent|favorites|collection:<name>|search:<text> [--limit N] --json`: for external tools (`launch` is the argument for `--launch`, `cover` the box art).
+
+GameUnite is a windowed program, so from `cmd.exe` its output appears after the prompt: use PowerShell, a redirection or `start /wait`.
+
+### Event scripts
+
+Scripts live in `%APPDATA%\GameUnite\scripts\<event>\*.bat|.cmd|.ps1|.py|.exe`. They run in alphabetical order, without a window, for at most 10 s (`events.timeoutS`).
+
+- Events: `startup`, `quit`, `game-start`, `game-end`, `library-updated`, `screensaver-start`, `screensaver-end`.
+- Game scripts receive the game path, name, system and full system name as arguments, and the variables `GU_GAME_ID`, `GU_SYSTEM`, `GU_EMULATOR` and `GU_PLAYTIME_S` (at game end).
+- A line `gameunite-toast: <message>` is shown in the UI. A `game-start` script that exits with code 2 cancels the launch.
+
+### Collections, filters and modes
+
+- Automatic collections: All games, Favorites, Recently played (50) and Multiplayer (3+ players). They can be hidden and always come first.
+- Custom collections and filters: the quick menu (Menu button) adds a game to a collection and creates, renames, moves, groups, hides or deletes collections; "Save as a custom filter…" is in the filter panel. A home row is added with `{"type":"collection","collection":"<name>"}` in `home.json`.
+- With ES-DE sync on, and only while ES-DE is closed, GameUnite rewrites `collections/custom-<name>.cfg` and `CollectionSystemsCustom` in `settings/es_settings.xml` (backups as `.bak-gameunite`). Nothing is written while ES-DE is running.
+- Modes in `settings.json`: `interface.mode` (`full`, `kiosk`, `kid`) and `interface.code` (4 buttons). `kid.maxAge` and `kid.collections` restrict Kid mode. Edits are refused in Kiosk and Kid modes, and leaving them asks for the code (3 wrong attempts lock input for 30 s).
+- Screensaver: `screensaver.delayMin` (10; 0 = never), `kind` (`video` or `slideshow`) and `source` (`all`, `favorites`, `collection:<name>`).
+- Controls: Menu (options), Select (Surprise me), LT / RT (jump by letter). Keyboard: F10, R, Page Up / Page Down.
+
+### Library management
+
+- **Metadata editor**: Menu → "Edit the sheet…" on a game. Name, genre, players, rating (half stars), date (`DD MM YYYY` or a year), developer, publisher, description, kid-friendly and hidden. An edited field is locked (✎): re-imports and the scraper leave it alone; X restores it.
+- **Hidden games**: "Hide this game" in the quick menu or the editor. "Show hidden games" shows them greyed out, with a "Hidden" label on their page. Never available in Kiosk or Kid mode.
+- **Box art**: "Change the cover…" copies a screenshot, title screen, artwork… or "Fetch from the scraper" (box art only, overwriting). The previous image is kept as `.bak-gameunite`.
+- **Scraper**: Menu → "Scraper…" or "Fetch info (scraper)" on a game, "Fetch info: <system>" on a system. Sources `scraper.sources` (default `screenscraper`, `launchbox`, `libretro`), regions `scraper.regions` (`fr`, `eu`, `us`, `wor`, `jp`), languages `scraper.languages` (`fr`, `en`), fields and media `scraper.fields` / `scraper.media`, `scraper.overwrite`, `scraper.duringGame`, `scraper.retryDays` (30). The ScreenScraper quota is respected (it stops 15 requests before the limit) and scraping resumes the next day; the queue also resumes after a game.
+- **ScreenScraper account**: Scraper screen or `gameunite --scraper-login` (user), `--scraper-login --dev` (developer credentials). Stored in the Windows Credential Manager, never in `settings.json` or the log.
+- **Media**: written to `%APPDATA%\GameUnite\media\`, or to ES-DE's `downloaded_media` when ES-DE sync is on (store games always stay in GameUnite's folder).
+- **Manuals**: a "Manual" button appears when the game has a PDF. LB / RB and ← → turn pages, LT / RT zoom (1 to 3), A toggles full page / full width, the directions scroll and B closes. Keyboard: arrows, Page Up / Page Down, `+` / `-`, Enter, Esc.
+
+### Settings, themes and installation
+
+**Settings** open from Menu → Settings… (Full mode only): Interface, Home, Theme and display, Controls, Launching, Library, Scraper, Screensaver, Modes and parental controls, Events and About. LB / RB switch sections, A edits, B goes back. Everything is saved to `settings.json`.
+
+`settings.json` and `home.json` live in `%APPDATA%\GameUnite\` (or in `data\` next to the executable in portable mode, enabled by a `portable.txt` file). `home.json` can be edited by hand and the home screen reloads it within 2 seconds. A rejected file is reported and the previous home screen stays; `home.json.bak` keeps the previous version.
+
+#### Sounds, previews and sleep
+
+- **UI sounds**: small synthesized sound effects (move, end of row, confirm, back, tab, menu, favorite, launch, error). `interface.uiSounds` (on by default) and `interface.uiSoundVolume` (0 to 100, default 60).
+- **Preview carried into the game page**: pressing A on a game whose video is playing on the home screen opens its page without stopping or restarting the video; the video also keeps playing when you go back home.
+- **Window in the background**: when another window comes to the front, GameUnite mutes its previews and sound effects (no double audio with a game).
+- **Sleep during a game** (with `launch.pauseInterface`): 1.5 s after the game comes to the front, the WebView2 engine is suspended (no scripts, video or sound; less memory), the process switches to efficiency mode (EcoQoS) and the controller is only polled at 20 Hz, which is enough for the exit combo. Switching back to GameUnite during the game wakes it up, and so does the end of the game, before the window reappears.
+- **Quitting**: B (circle) on the home screen goes up to the tab bar, then asks "Quit GameUnite?" (Cancel first); also Menu → Quit GameUnite.
+- **Exit combo** (Select + Start twice within 3 s): tracked button by button, so a short press counts; a Windows beep on the first press during a game. The game gets a close request, is killed after `launch.killAfterS` seconds, and GameUnite comes back to the front. Back in GameUnite during a game, Menu → "Close the game" does the same.
+
+#### Themes
+
+A theme is a folder `themes\<id>\` (in the configuration folder) containing:
+
+- `theme.json`: name, version, author, colors (`#rgb` or `#rrggbb`), fonts, sizes in percent, corner radius, backdrop blur and dimming, row anchor, videos and animations;
+- `theme.css` (optional), loaded after the base style;
+- `.woff2`, `.woff`, `.ttf` or `.otf` fonts referenced by `fonts.display` / `fonts.text` (file names without spaces).
+
+Minimal example:
 
 ```json
 {
-  "name": "Mon thème",
+  "name": "My theme",
   "version": "1.0",
-  "author": "Moi",
+  "author": "Me",
   "colors": { "background": "#0b1426", "surface": "#15171d", "glass": "#2a2c36", "glassOpacity": 0.55, "text": "#f4f5f7", "accent": "#4da3ff", "accentText": "#0b0c10", "favorite": "#ff5a6e" },
   "fonts": { "display": null, "text": null },
   "sizes": { "tile": 100, "poster": 100, "system": 100 },
@@ -91,18 +174,50 @@ Exemple minimal :
 }
 ```
 
-Le thème Salon est intégré : dupliquez-le depuis Réglages › Thème et affichage pour le personnaliser. Un thème supprimé est seulement renommé (`<id>.deleted-<date>`) ; un thème illisible est remplacé par Salon avec un message.
+The built-in Salon theme can be duplicated from Settings › Theme and display to customize it. Deleting a theme only renames it (`<id>.deleted-<date>`); an unreadable theme is replaced by Salon with a message.
 
-### Installateur
+#### Installer and updates
 
-`npm run tauri build` produit un installateur NSIS par utilisateur (sans droits d'administrateur) dans `target\release\bundle\nsis\`. La CI le publie comme artefact `gameunite-setup`.
+`npm run tauri build` produces a per-user NSIS installer (no administrator rights) in `target\release\bundle\nsis\`. CI publishes it as the `gameunite-setup` artifact.
 
-Les mises à jour sont préparées mais désactivées tant que le dépôt est privé (`updates.enabled` faux, `updates.endpoint` vide). Pour les activer plus tard : produire les artefacts de mise à jour (`createUpdaterArtifacts`), signer avec `TAURI_SIGNING_PRIVATE_KEY` (clé privée hors dépôt), publier `latest.json`, puis renseigner `updates.endpoint` (une URL `https://`) dans `settings.json` ou Réglages › À propos.
-## Tests de bout en bout
+Auto-updates are wired but disabled (`updates.enabled` is false, `updates.endpoint` is empty). To turn them on: build the updater artifacts (`createUpdaterArtifacts`), sign them with `TAURI_SIGNING_PRIVATE_KEY` (kept out of the repository), publish `latest.json`, then set `updates.endpoint` (an `https://` URL) in `settings.json` or Settings › About.
 
-`e2e/` pilote le vrai `gameunite.exe` (cœur Rust et WebView2) avec Playwright, branché sur le port de débogage de WebView2 : chaque test génère une ludothèque d'essai au format ES-DE (consoles, fiches, jaquettes, collection, manuel, multi-disques, faux émulateurs qui jouent, plantent ou manquent) et lance GameUnite dessus, isolé par `GAMEUNITE_DATA_DIR` (ni instance unique, ni démarrage avec Windows, ni profil WebView2 partagés avec l'installation habituelle). Les commandes de manette passent par l'événement `nav` que le cœur émet ; le clavier et la souris sont ceux de Playwright.
+## Testing
 
-- `npm run e2e:build` : exécutable de test (`target\debug\gameunite.exe`, interface embarquée) ;
-- `npm run e2e` : tous les tests (`npm run e2e -- tests/launch.spec.ts -g "Jouer"` pour un seul) ; `GU_EXE` désigne un autre exécutable (la CI teste celui de release).
+| Layer | Command |
+|---|---|
+| Rust (unit and integration) | `cargo test --workspace` |
+| Lints | `cargo fmt --all --check` and `cargo clippy --workspace --all-targets -- -D warnings` |
+| UI (Vitest, svelte-check) | `npm --prefix ui test` and `npm --prefix ui run check` |
+| End-to-end (Playwright) | `npm run e2e:build` then `npm run e2e` |
 
-En cas d'échec : capture et trace Playwright dans `target\e2e-results\`, dossier de données gardé (journal dans `gameunite\logs`). Les fenêtres de test s'ouvrent à l'écran pendant les tests.
+`e2e/` drives the real `gameunite.exe` (Rust core and WebView2) with Playwright, attached to the WebView2 debugging port. Each test generates a test library in ES-DE format (systems, metadata, box art, a collection, a manual, multi-disc games, and fake emulators that play, crash or are missing) and starts GameUnite on it, isolated by `GAMEUNITE_DATA_DIR` (it shares no single instance, start-with-Windows entry or WebView2 profile with your normal install). Controller input goes through the `nav` event emitted by the core; keyboard and mouse are Playwright's. The end-to-end suite runs the UI in French.
+
+- `npm run e2e:build`: test executable (`target\debug\gameunite.exe`, UI embedded);
+- `npm run e2e`: all tests (`npm run e2e -- tests/launch.spec.ts -g "Play"` for one); `GU_EXE` points to another executable (CI tests the release build).
+
+On failure, Playwright screenshots and traces are in `target\e2e-results\` and the data folder is kept (log in `gameunite\logs`). Test windows open on screen while the tests run.
+
+CI runs all of the above on `windows-latest` for every push to `main` and every pull request.
+
+## Documentation
+
+- [Design](docs/design.md): goals, architecture, data model, launching, UI, scraper and the decision log.
+- [Manual test checklists](docs/manual-tests/): what to check by hand for each milestone.
+- [Mockups](docs/mockups/): v1 screens and the interactive prototype.
+
+## Contributing
+
+Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md) first. To report a security issue, see [SECURITY.md](SECURITY.md).
+
+GameUnite does not download, provide or manage games, ROMs or BIOS files. It only launches what you already own.
+
+## License
+
+Copyright © 2026 Wabfall and the GameUnite contributors.
+
+GameUnite is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. See [LICENSE](LICENSE).
+
+GameUnite is, and will stay, free and non-commercial: no paid tier, no ads, no tracking.
+
+GameUnite is not affiliated with ES-DE, Valve, Epic Games, Ubisoft, ScreenScraper, LaunchBox or libretro. All trademarks belong to their respective owners.

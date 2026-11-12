@@ -11,8 +11,8 @@ async function systemPage(gu: Gu, id: string): Promise<void> {
   await gu.view.locator(".grid .fx").first().hover();
 }
 
-test.describe("multi-disques", () => {
-  test("le .m3u est le jeu, ses disques ne sont pas listés ; Disque : choisit un disque", async ({ gu }) => {
+test.describe("multi-disc", () => {
+  test("the .m3u is the game, its discs are not listed; Disc: picks a disc", async ({ gu }) => {
     await systemPage(gu, "segacd");
     await expect(gu.view.locator(".grid .fx")).toHaveCount(1);
     await gu.view.locator('.grid .fx[data-name="Snatcher"]').click();
@@ -27,22 +27,22 @@ test.describe("multi-disques", () => {
   });
 });
 
-test.describe("listes", () => {
-  test("Aller à la lettre… depuis le menu rapide", async ({ gu }) => {
+test.describe("lists", () => {
+  test("Go to letter… from the quick menu", async ({ gu }) => {
     await systemPage(gu, "snes");
     await menu(gu, "Aller à la lettre…");
     await gu.pick(/^S$/);
     await expect(gu.focused).toHaveAttribute("data-name", /^S/);
   });
 
-  test("Surprends-moi depuis l'accueil ouvre un jeu du catalogue", async ({ gu }) => {
+  test("Surprise me from the home screen opens a game from the catalog", async ({ gu }) => {
     await gu.nav("select");
     await expect(gu.page.locator("[data-gpage]")).toHaveCount(1);
   });
 });
 
-test.describe("collections : ordre, masquage", () => {
-  test("Monter change l'ordre ; masquer retire de l'onglet, Afficher les collections masquées la remontre", async ({ gu }) => {
+test.describe("collections: order, hiding", () => {
+  test("Move up changes the order; hiding removes it from the tab, Show hidden collections brings it back", async ({ gu }) => {
     await gu.tab("collections");
     const names = () => gu.view.locator(".fx[data-col] .cname").allTextContents();
     await expect(gu.view.locator(".fx[data-col]", { hasText: "Canapé" })).toBeVisible();
@@ -57,8 +57,8 @@ test.describe("collections : ordre, masquage", () => {
   });
 });
 
-test.describe("consoles affichées", () => {
-  test("masquer une console dans les réglages : elle disparaît après le réimport", async ({ gu }) => {
+test.describe("systems shown", () => {
+  test("hiding a system in the settings: it disappears after the re-import", async ({ gu }) => {
     await menu(gu, "Réglages…");
     await gu.view.locator('.set-sec[data-sec="library"]').click();
     await gu.view.locator('.set-panel .set-item[data-item="systems"]').click();
@@ -74,7 +74,7 @@ test.describe("consoles affichées", () => {
 });
 
 test.describe("scraper", () => {
-  test("l'écran Scraper s'ouvre : rien en cours, sans compte", async ({ gu }) => {
+  test("the Scraper screen opens: nothing running, no account", async ({ gu }) => {
     await menu(gu, "Scraper…");
     await expect(gu.view).toContainText("Rien en cours");
   });

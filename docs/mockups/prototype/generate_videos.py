@@ -1,4 +1,4 @@
-"""Ajoute des extraits vidéo (20 s, 960 px, son) aux jeux les plus visibles de la maquette."""
+"""Adds video clips (20 s, 960 px, with sound) to the most visible games of the prototype."""
 import json, os, subprocess, sys, xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -23,7 +23,7 @@ def video(g):
     p = ES / "downloaded_media" / g["s"] / "videos" / (stem + ".mp4")
     return p if p.exists() and p.stat().st_size > 50_000 else None
 
-# priorité : rangées de l'accueil, puis favoris, joués, mieux notés
+# priority: home rows, then favorites, played, best rated
 order = []
 for r in data["home"]:
     order += r.get("g", [])
@@ -61,4 +61,4 @@ for f in OUT.iterdir():
 for i in kept:
     G[i]["v"] = f"vid/v{i}.mp4"
 (V2 / "data.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-print(len(kept), "vidéos", round(total / 1e6), "Mo sur", len(todo), "disponibles")
+print(len(kept), "videos", round(total / 1e6), "MB out of", len(todo), "available")

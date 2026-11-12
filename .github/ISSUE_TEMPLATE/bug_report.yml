@@ -1,0 +1,61 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for taking the time to report a bug! Please check that it has not been reported already.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. Press …
+        3. See …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: GameUnite version
+      description: Shown in Settings › About.
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Windows version
+      placeholder: Windows 11 24H2
+  - type: dropdown
+    id: input
+    attributes:
+      label: Input devices
+      multiple: true
+      options:
+        - Xbox controller
+        - PlayStation controller
+        - Switch Pro Controller
+        - Other controller
+        - Keyboard and mouse
+        - Streaming (Moonlight with Sunshine or Apollo)
+  - type: dropdown
+    id: esde
+    attributes:
+      label: Did you import an ES-DE library?
+      options:
+        - "Yes"
+        - "No"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log
+      description: Relevant lines from `%LOCALAPPDATA%\GameUnite\logs\gameunite-<date>.log`. Remove anything personal.
+      render: text

@@ -5,7 +5,9 @@ members = ["crates/*", "src-tauri"]
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
-license = "UNLICENSED"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/Wabfall/GameUnite"
+authors = ["Wabfall", "GameUnite contributors"]
 publish = false
 
 [workspace.dependencies]
