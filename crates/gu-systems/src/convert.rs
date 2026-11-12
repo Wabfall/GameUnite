@@ -111,7 +111,10 @@ mod tests {
         assert_eq!(s.id, "ps2");
         assert_eq!(s.aliases, vec!["ps2".to_string()]);
         assert_eq!(s.commands[0].emulator.as_deref(), Some("pcsx2"));
-        assert_eq!(s.commands[1].emulator, None, "Play! is not a gu-emu emulator");
+        assert_eq!(
+            s.commands[1].emulator, None,
+            "Play! is not a gu-emu emulator"
+        );
         assert_eq!(s.commands[2].emulator.as_deref(), Some("retroarch"));
         assert_eq!(s.commands[2].core.as_deref(), Some("pcsx2"));
     }

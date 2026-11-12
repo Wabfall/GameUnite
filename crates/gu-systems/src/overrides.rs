@@ -127,8 +127,9 @@ pub fn load_dir(dir: &Path) -> (Vec<SystemOverride>, Vec<String>) {
     for f in files {
         match std::fs::read_to_string(&f)
             .map_err(|e| e.to_string())
-            .and_then(|t| serde_json::from_str::<Vec<SystemOverride>>(&t).map_err(|e| e.to_string()))
-        {
+            .and_then(|t| {
+                serde_json::from_str::<Vec<SystemOverride>>(&t).map_err(|e| e.to_string())
+            }) {
             Ok(list) => out.extend(list),
             Err(e) => warnings.push(format!("{}: {e}", f.display())),
         }
@@ -162,8 +163,13 @@ mod tests {
         };
         let merged = merge(base(), &[vec![o]]);
         let snes = merged.iter().find(|s| s.id == "snes").unwrap();
-        assert!(snes.extensions.contains(&".bs".into()) && snes.extensions.contains(&".sfc".into()));
-        assert_eq!(snes.commands[0].label.as_deref(), Some("bsnes (Standalone)"));
+        assert!(
+            snes.extensions.contains(&".bs".into()) && snes.extensions.contains(&".sfc".into())
+        );
+        assert_eq!(
+            snes.commands[0].label.as_deref(),
+            Some("bsnes (Standalone)")
+        );
         assert_eq!(snes.commands.len(), 2);
         assert_eq!(snes.name, "Super Nintendo");
     }

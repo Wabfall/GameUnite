@@ -60,7 +60,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .and_then(|t| Catalog::parse(&t).ok());
     let old: HashMap<String, System> = previous
         .as_ref()
-        .map(|c| c.systems.iter().map(|s| (s.id.clone(), s.clone())).collect())
+        .map(|c| {
+            c.systems
+                .iter()
+                .map(|s| (s.id.clone(), s.clone()))
+                .collect()
+        })
         .unwrap_or_default();
 
     let systems: Vec<System> = defs
@@ -90,10 +95,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         catalog_version: previous.as_ref().map_or(1, |c| c.catalog_version + 1),
         systems,
     };
-    std::fs::write(
-        &out,
-        serde_json::to_string_pretty(&catalog)? + "\n",
-    )?;
+    std::fs::write(&out, serde_json::to_string_pretty(&catalog)? + "\n")?;
     let rules_out = out
         .parent()
         .unwrap_or_else(|| Path::new("."))

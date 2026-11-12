@@ -176,8 +176,14 @@ mod tests {
     #[test]
     fn by_alias_ignores_case_accents_and_separators() {
         let c = Catalog::parse(ONE).unwrap();
-        assert_eq!(c.by_alias("Super Nintendo").map(|s| s.id.as_str()), Some("snes"));
-        assert_eq!(c.by_alias("super_nintendo").map(|s| s.id.as_str()), Some("snes"));
+        assert_eq!(
+            c.by_alias("Super Nintendo").map(|s| s.id.as_str()),
+            Some("snes")
+        );
+        assert_eq!(
+            c.by_alias("super_nintendo").map(|s| s.id.as_str()),
+            Some("snes")
+        );
         assert_eq!(c.by_alias("SFC").map(|s| s.id.as_str()), Some("snes"));
         assert!(c.by_alias("megadrive").is_none());
     }

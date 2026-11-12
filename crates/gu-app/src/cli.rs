@@ -306,7 +306,7 @@ pub fn run_console(
         }
         CliCommand::Resolve(arg) => {
             let lib = Library::open(&paths.db_path())?;
-            let mut src = load_sources(settings, home);
+            let mut src = load_sources(settings, home, &paths.systems_dir());
             crate::emulators::add_installed(
                 &mut src.rules,
                 &crate::emulators::installed(paths),
@@ -342,7 +342,7 @@ pub fn run_console(
             let ctx = ScrapeCtx {
                 settings: settings.scraper.clone(),
                 write_back: settings.esde.write_back,
-                sources: Arc::new(load_sources(settings, home)),
+                sources: Arc::new(load_sources(settings, home, &paths.systems_dir())),
                 gu_media: paths.media_dir(),
                 http,
             };
@@ -382,7 +382,7 @@ pub fn run_console(
             .into())
         }
         CliCommand::Emulators => {
-            let mut src = load_sources(settings, home);
+            let mut src = load_sources(settings, home, &paths.systems_dir());
             crate::emulators::add_installed(
                 &mut src.rules,
                 &crate::emulators::installed(paths),
@@ -404,7 +404,7 @@ pub fn run_console(
         }
         CliCommand::Prepare { game, dry_run } => {
             let lib = Library::open(&paths.db_path())?;
-            let mut src = load_sources(settings, home);
+            let mut src = load_sources(settings, home, &paths.systems_dir());
             crate::emulators::add_installed(
                 &mut src.rules,
                 &crate::emulators::installed(paths),
@@ -433,7 +433,7 @@ pub fn run_console(
             Ok(crate::prepare::report_text(&report))
         }
         CliCommand::Release { id, domain } => {
-            let mut src = load_sources(settings, home);
+            let mut src = load_sources(settings, home, &paths.systems_dir());
             crate::emulators::add_installed(
                 &mut src.rules,
                 &crate::emulators::installed(paths),
@@ -458,7 +458,7 @@ pub fn run_console(
         }
         CliCommand::Update(only) => {
             let http = ReqwestHttp::new().map_err(|e| anyhow!(e))?;
-            let src = load_sources(settings, home);
+            let src = load_sources(settings, home, &paths.systems_dir());
             let mut out = String::new();
             for row in crate::emulators::rows(paths, &src, &[]) {
                 if row.update.is_some() && only.as_ref().is_none_or(|o| *o == row.id) {
@@ -564,7 +564,7 @@ pub fn run_console(
             ));
             out.push_str(&format!("Niveau effectif : {}\n", tier_name(info.tier)));
 
-            let mut src = load_sources(settings, home);
+            let mut src = load_sources(settings, home, &paths.systems_dir());
             crate::emulators::add_installed(
                 &mut src.rules,
                 &crate::emulators::installed(paths),
@@ -710,7 +710,7 @@ pub fn play_blocking(
     cmd: &CliCommand,
 ) -> anyhow::Result<Ended> {
     let lib = Mutex::new(Library::open(&paths.db_path())?);
-    let mut src = load_sources(settings, home);
+    let mut src = load_sources(settings, home, &paths.systems_dir());
     crate::emulators::add_installed(
         &mut src.rules,
         &crate::emulators::installed(paths),

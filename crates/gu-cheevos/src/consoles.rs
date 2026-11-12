@@ -2,10 +2,7 @@
 //! which is the same number). The ids live in GameUnite's system catalog.
 
 pub fn console_of(system: &str) -> Option<u32> {
-    gu_systems::catalog()
-        .get(system)?
-        .ids
-        .retroachievements
+    gu_systems::catalog().get(system)?.ids.retroachievements
 }
 
 #[cfg(test)]

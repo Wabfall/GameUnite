@@ -436,7 +436,7 @@ impl AppState {
         let mut cached = locked(&self.sources);
         cached
             .get_or_insert_with(|| {
-                let mut src = load_sources(&self.settings(), &self.home);
+                let mut src = load_sources(&self.settings(), &self.home, &self.paths.systems_dir());
                 gu_app::emulators::add_installed(
                     &mut src.rules,
                     &gu_app::emulators::installed(&self.paths),

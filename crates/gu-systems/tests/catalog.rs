@@ -8,7 +8,11 @@ fn the_embedded_catalog_is_valid() {
     let mut aliases = HashSet::new();
     for s in &c.systems {
         assert!(ids.insert(&s.id), "{} twice", s.id);
-        assert!(!s.commands.is_empty() || s.id == "pcgames", "{} has no command", s.id);
+        assert!(
+            !s.commands.is_empty() || s.id == "pcgames",
+            "{} has no command",
+            s.id
+        );
         for e in &s.extensions {
             assert!(
                 e.starts_with('.') && *e == e.to_lowercase(),

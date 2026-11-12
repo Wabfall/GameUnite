@@ -333,7 +333,7 @@ pub fn bios_lines(
     home: &Path,
     only: Option<&str>,
 ) -> Vec<BiosLine> {
-    let mut src = crate::pipeline::load_sources(settings, home);
+    let mut src = crate::pipeline::load_sources(settings, home, &paths.systems_dir());
     add_installed(&mut src.rules, &installed(paths), &paths.emulators_dir());
     let exe = exe_of(&src);
     let mut out = Vec::new();
@@ -394,7 +394,7 @@ fn bios_copied(
     home: &Path,
     from: &Path,
 ) -> Vec<(String, String)> {
-    let mut src = crate::pipeline::load_sources(settings, home);
+    let mut src = crate::pipeline::load_sources(settings, home, &paths.systems_dir());
     add_installed(&mut src.rules, &installed(paths), &paths.emulators_dir());
     let exe = exe_of(&src);
     let table = gu_install::bios::table_embedded();
