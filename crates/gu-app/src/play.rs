@@ -2,6 +2,7 @@
 //! Used by the interface and by the command line alike; no Tauri here.
 
 use crate::resolve::{Plan, Target};
+use crate::save_state::LaunchMode;
 use crate::settings::Settings;
 use gu_core::{AppPaths, GameId};
 use gu_events::{Event, GameArgs};
@@ -106,6 +107,10 @@ pub struct PlayConfig {
     pub window: Option<WindowMode>,
     /// File RetroArch appends to its configuration for a window.
     pub retroarch_window_cfg: PathBuf,
+    /// Continue / New game for this launch.
+    pub mode: LaunchMode,
+    /// Cache folder for the resume configuration files.
+    pub cache_dir: PathBuf,
     /// Emulator settings applied before the launch; `None` in tests and old callers.
     pub prepare: Option<std::sync::Arc<crate::prepare::Preparer>>,
 }
@@ -136,6 +141,8 @@ impl PlayConfig {
             poll: Duration::from_secs(2),
             window: s.launch.emulator_window.mode(),
             retroarch_window_cfg: paths.cache_dir.join("retroarch-fenetre.cfg"),
+            mode: LaunchMode::Play,
+            cache_dir: paths.cache_dir.clone(),
             prepare: Some(Arc::new(crate::prepare::Preparer::from_paths(
                 paths,
                 crate::prepare::sources(s, paths, secrets),
@@ -251,6 +258,7 @@ pub fn start(
     cfg: &PlayConfig,
     mut target: Target,
 ) -> Result<(Running, Started), LaunchFailure> {
+    crate::save_state::apply(&mut target, cfg.mode, &cfg.cache_dir, &gu_emu::RealDirs);
     apply_window(cfg, &mut target);
     let mut prep_messages = Vec::new();
     if let (Some(p), Plan::Command(r)) = (&cfg.prepare, &target.plan) {
@@ -351,6 +359,11 @@ pub fn start(
 impl Running {
     pub fn id(&self) -> GameId {
         self.target.id
+    }
+
+    /// Database session opened by this launch (closed by `wait`).
+    pub fn session(&self) -> i64 {
+        self.session
     }
 
     /// Set it (exit combo) to close the game: its windows first, then its processes.

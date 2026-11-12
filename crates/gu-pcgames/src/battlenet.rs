@@ -56,6 +56,7 @@ pub fn battlenet_games(entries: &[UninstallEntry]) -> Vec<PcGame> {
             playtime_s: None,
             last_played: None,
             images: Vec::new(),
+            meta: None,
         });
     }
     out

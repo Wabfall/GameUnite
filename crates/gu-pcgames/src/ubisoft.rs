@@ -25,6 +25,7 @@ pub fn ubisoft_games(installs: &[(String, PathBuf)]) -> Vec<PcGame> {
                 playtime_s: None,
                 last_played: None,
                 images: Vec::new(),
+                meta: None,
             })
         })
         .collect()

@@ -87,6 +87,8 @@ Les huit points de faible gravité de la section 0, plus :
 - `tracing` : filtrer `gilrs` au niveau `error` ;
 - vignettes en échec : les noter dans le cache pour ne pas redécoder l'image à chaque affichage.
 
+État au 12/11/2026 (PR #39) : ces dix points sont faits, ainsi que « Continuer / Nouvelle partie » (§7.1) et les images et fiches Steam du §5.5. Restent en phase 2 : import incrémental (§5.3), exécutable direct par jeu (§6.1), identifiants PS1/Switch/3DS/CHD (§9, §21), identifiants ScreenScraper, dossiers d'émulateurs et sons, mise à jour automatique et licence (décisions de Wabfall).
+
 ## Après la v1 (§13)
 
 v2 : macOS et Linux/Steam Deck (modules `platform` déjà isolés, règles ES-DE `linux`/`macos`, manettes `gilrs` sans XInput) ; v3 : Android (lancement par intents, commandes Android d'ES-DE).

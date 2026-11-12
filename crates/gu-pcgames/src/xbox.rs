@@ -72,6 +72,7 @@ pub fn xbox_games(roots: &[PathBuf], packages: &[(String, PathBuf)]) -> Vec<PcGa
                 playtime_s: None,
                 last_played: None,
                 images: Vec::new(),
+                meta: None,
                 name: cfg.display_name,
                 id: family,
             });

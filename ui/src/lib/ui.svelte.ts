@@ -532,11 +532,16 @@ class Ui {
     this.notify(t(this.sound ? "toast.sound.on" : "toast.sound.off"));
   }
 
-  async launch(id: number, name: string, emulator: string | null = null): Promise<void> {
+  async launch(
+    id: number,
+    name: string,
+    emulator: string | null = null,
+    mode: "play" | "new" | "continue" = "play",
+  ): Promise<void> {
     sfx.play("launch");
     this.notify(t("toast.launching", { name }));
     try {
-      await api.launch(id, emulator);
+      await api.launch(id, emulator, mode);
     } catch (e) {
       if (!isFailure(e)) this.notify(t("toast.launch_failed", { name, error: String(e) }));
       else if (e.kind === "already_running") this.notify(t("launch.already", { name: e.message }));

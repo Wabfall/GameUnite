@@ -4,12 +4,18 @@ use crate::foreground;
 use crate::state::AppState;
 use gu_app::cli::{parse_flags, CliCommand};
 use gu_app::play::{FailureKind, LaunchFailure};
+use gu_app::save_state::LaunchMode;
 use tauri::{AppHandle, Emitter, Manager};
 
 /// Starts a game, then follows it in its own thread until `game_ended`.
-pub fn launch(app: &AppHandle, id: i64, emulator: Option<String>) -> Result<(), LaunchFailure> {
+pub fn launch(
+    app: &AppHandle,
+    id: i64,
+    emulator: Option<String>,
+    mode: LaunchMode,
+) -> Result<(), LaunchFailure> {
     let state = app.state::<AppState>();
-    let (running, started) = state.begin(id, emulator.as_deref())?;
+    let (running, started) = state.begin(id, emulator.as_deref(), mode)?;
     tracing::info!(
         "game started: {} ({})",
         started.name,
@@ -27,17 +33,13 @@ pub fn launch(app: &AppHandle, id: i64, emulator: Option<String>) -> Result<(), 
     }
     let handle = app.clone();
     let name = started.name.clone();
+    let thread_name = name.clone();
     std::thread::Builder::new()
         .name("game".into())
         .spawn(move || {
             let state = handle.state::<AppState>();
-            let ended = state.finish(running);
-            tracing::info!(
-                "game ended: {} after {} s, exit code {:?}",
-                ended.name,
-                ended.duration_s,
-                ended.exit_code
-            );
+            let ended =
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| state.finish(running)));
             // Awake before the window shows and before the interface hears of the end.
             crate::sleep::leave(&handle);
             if state.settings().launch.return_to_front {
@@ -45,7 +47,23 @@ pub fn launch(app: &AppHandle, id: i64, emulator: Option<String>) -> Result<(), 
             } else if let Some(w) = handle.get_webview_window("main") {
                 let _ = w.show();
             }
-            let _ = handle.emit("game_ended", &ended);
+            match ended {
+                Ok(ended) => {
+                    tracing::info!(
+                        "game ended: {} after {} s, exit code {:?}",
+                        ended.name,
+                        ended.duration_s,
+                        ended.exit_code
+                    );
+                    let _ = handle.emit("game_ended", &ended);
+                }
+                Err(_) => {
+                    // A panic must not leave the game slot occupied until a restart.
+                    state.abandon_active();
+                    tracing::error!("the game thread panicked: {}", thread_name);
+                    let _ = handle.emit("game_abandoned", thread_name);
+                }
+            }
             state.wake_scraper();
         })
         .map_err(|e| LaunchFailure::new(id, &name, FailureKind::Failed, e.to_string()))?;
@@ -63,7 +81,11 @@ pub fn launch_from_cli(app: &AppHandle, cmd: CliCommand) {
             return;
         }
     };
-    if let Err(f) = launch(app, id, None) {
+    let mode = match cmd {
+        CliCommand::Continue => LaunchMode::Continue,
+        _ => LaunchMode::Play,
+    };
+    if let Err(f) = launch(app, id, None, mode) {
         tracing::warn!("launch of {} failed: {}", f.name, f.message);
         foreground::bring_to_front(app);
         let _ = app.emit("launch_failed", &f);

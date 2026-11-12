@@ -5,6 +5,7 @@
   import type { GameDetail } from "../lib/bindings/GameDetail";
   import type { GameProgress } from "../lib/bindings/GameProgress";
   import type { GameSummary } from "../lib/bindings/GameSummary";
+  import type { ResumeInfo } from "../lib/bindings/ResumeInfo";
   import { duration, formatDate, players } from "../lib/format";
   import { t } from "../lib/i18n";
   import { HEART, PLAY } from "../lib/icons";
@@ -27,6 +28,7 @@
   let bgLoaded = $state(false);
   let coverLoaded = $state(false);
   let choice = $state<EmulatorChoice | null>(null);
+  let resume = $state<ResumeInfo | null>(null);
   let discs = $state<string[]>([]);
   let cheevos = $state<GameProgress | null>(null);
   let cheevosId = -1;
@@ -47,7 +49,11 @@
     try {
       d = await api.game(id);
       sim = await api.similar(id);
-      [choice, discs] = await Promise.all([api.emulatorChoice(id).catch(() => null), api.discs(id).catch(() => [])]);
+      [choice, discs, resume] = await Promise.all([
+        api.emulatorChoice(id).catch(() => null),
+        api.discs(id).catch(() => []),
+        api.resumeState(id).catch(() => null),
+      ]);
       if (!d) failed = true;
     } catch {
       failed = true;
@@ -128,10 +134,11 @@
     }
   }
 
-  async function pickEmulator() {    if (!g) return;
+  async function pickEmulator() {
+    if (!g) return;
     const gid = g.id;
     await ui.pickEmulator(gid, g.name, async () => {
-      choice = await api.emulatorChoice(gid);
+      [choice, resume] = await Promise.all([api.emulatorChoice(gid), api.resumeState(gid).catch(() => null)]);
     });
   }
 
@@ -174,12 +181,23 @@
           <GameMeta {g} />
           {#if g.hidden}<span class="chip hidden-chip">{t("game.hidden")}</span>{/if}
           <div class="actions">
-            <button class="fx btn" data-act="play" tabindex="-1" onclick={() => (action.kind === "install" ? void install() : void ui.launch(g.id, g.name))}>
-              <svg viewBox="0 0 16 16"><path d={PLAY} /></svg>{t(action.kind === "install" ? "store.install" : "game.play", { store })}
-            </button>
-            <button class="fx btn" class:lovd={fav} data-act="fav" tabindex="-1" onclick={() => ui.toggleFavorite(g.id, g.name)}>
-              <svg viewBox="0 0 24 24"><path d={HEART} /></svg><span>{t(fav ? "game.favorite.on" : "game.favorite.add")}</span>
-            </button>
+            {#if resume && action.kind !== "install"}
+              <button class="fx btn" data-act="continue" tabindex="-1" onclick={() => ui.launch(g.id, g.name, null, "continue")}>
+                <svg viewBox="0 0 16 16"><path d={PLAY} /></svg>{t("game.continue", { name: resume.emulatorName })}
+              </button>
+              <button class="fx btn" data-act="new" tabindex="-1" onclick={() => ui.launch(g.id, g.name, null, "new")}>
+                {t("game.new_game")}
+              </button>
+            {:else}
+              <button class="fx btn" data-act="play" tabindex="-1" onclick={() => (action.kind === "install" ? void install() : void ui.launch(g.id, g.name))}>
+                <svg viewBox="0 0 16 16"><path d={PLAY} /></svg>{t(action.kind === "install" ? "store.install" : "game.play", { store })}
+              </button>
+            {/if}
+            {#if ui.mode === "full"}
+              <button class="fx btn" class:lovd={fav} data-act="fav" tabindex="-1" onclick={() => ui.toggleFavorite(g.id, g.name)}>
+                <svg viewBox="0 0 24 24"><path d={HEART} /></svg><span>{t(fav ? "game.favorite.on" : "game.favorite.add")}</span>
+              </button>
+            {/if}
             {#if has(g, "manual")}
               <button class="fx btn" data-act="manual" tabindex="-1" onclick={() => ui.open({ kind: "manual", id: g.id })}>
                 {t("game.manual")}

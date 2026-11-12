@@ -33,6 +33,7 @@ import type { PadButton } from "./bindings/PadButton";
 import type { PadChanged } from "./bindings/PadChanged";
 import type { Player } from "./bindings/Player";
 import type { QualityInfo } from "./bindings/QualityInfo";
+import type { ResumeInfo } from "./bindings/ResumeInfo";
 import type { ScriptReport } from "./bindings/ScriptReport";
 import type { ScrapeScope } from "./bindings/ScrapeScope";
 import type { ScrapeStatus } from "./bindings/ScrapeStatus";
@@ -89,7 +90,10 @@ export const api = {
   search: (text: string, offset = 0, limit = 60) => invoke<GameSummary[]>("search", { text, offset, limit }),
   toggleFavorite: (id: number) => invoke<boolean>("toggle_favorite", { id }),
   /** Rejects with a `LaunchFailure`. `emulator`: for this launch only. */
-  launch: (id: number, emulator: string | null = null) => invoke<void>("launch", { id, emulator }),
+  launch: (id: number, emulator: string | null = null, mode: "play" | "new" | "continue" = "play") =>
+    invoke<void>("launch", { id, emulator, mode }),
+  /** The state "Continue" would load, or null. */
+  resumeState: (id: number) => invoke<ResumeInfo | null>("resume_state", { id }),
   stopGame: () => invoke<boolean>("stop_game"),
   emulatorChoice: (id: number) => invoke<EmulatorChoice | null>("emulator_choice", { id }),
   setGameEmulator: (id: number, label: string | null) => invoke<void>("set_game_emulator", { id, label }),
@@ -167,6 +171,7 @@ export const events = {
   libraryChanged: on<LibraryChanged>("library_changed"),
   gameStarted: on<Started>("game_started"),
   gameEnded: on<Ended>("game_ended"),
+  gameAbandoned: on<string>("game_abandoned"),
   launchFailed: on<LaunchFailure>("launch_failed"),
   toast: on<string>("toast"),
   padButton: on<PadButton>("pad_button"),

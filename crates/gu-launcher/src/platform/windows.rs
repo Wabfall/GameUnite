@@ -9,13 +9,17 @@ use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, WPARAM};
 use windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
 };
+use windows::Win32::System::Diagnostics::ToolHelp::{
+    Thread32First, Thread32Next, TH32CS_SNAPTHREAD, THREADENTRY32,
+};
 use windows::Win32::System::JobObjects::{
     AssignProcessToJobObject, CreateJobObjectW, JobObjectBasicProcessIdList,
     QueryInformationJobObject, TerminateJobObject,
 };
 use windows::Win32::System::Threading::{
-    OpenProcess, QueryFullProcessImageNameW, TerminateProcess, PROCESS_NAME_WIN32,
-    PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE,
+    OpenProcess, OpenThread, QueryFullProcessImageNameW, ResumeThread, TerminateProcess,
+    PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE,
+    THREAD_SUSPEND_RESUME,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetWindowThreadProcessId, IsWindowVisible, PostMessageW, WM_CLOSE,
@@ -23,6 +27,33 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 /// A job object holding a game's processes. Without `KILL_ON_JOB_CLOSE`: closing it
 /// (or GameUnite crashing) leaves the game running.
+/// Lets a process started with `CREATE_SUSPENDED` run.
+pub fn resume(pid: u32) -> io::Result<()> {
+    let snap =
+        unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0) }.map_err(io::Error::other)?;
+    let mut e: THREADENTRY32 = unsafe { std::mem::zeroed() };
+    e.dwSize = std::mem::size_of::<THREADENTRY32>() as u32;
+    let mut found = false;
+    let mut ok = unsafe { Thread32First(snap, &mut e) }.is_ok();
+    while ok {
+        if e.th32OwnerProcessID == pid {
+            if let Ok(thread) = unsafe { OpenThread(THREAD_SUSPEND_RESUME, false, e.th32ThreadID) }
+            {
+                unsafe { ResumeThread(thread) };
+                let _ = unsafe { CloseHandle(thread) };
+                found = true;
+            }
+        }
+        ok = unsafe { Thread32Next(snap, &mut e) }.is_ok();
+    }
+    let _ = unsafe { CloseHandle(snap) };
+    if found {
+        Ok(())
+    } else {
+        Err(io::Error::other("no thread to resume"))
+    }
+}
+
 pub struct Job(isize);
 
 impl Job {

@@ -11,7 +11,7 @@ use gu_app::esde_sync::{self, FlushReport, ESDE_PROCESS};
 use gu_app::home::{load_home, reset_home, save_home};
 use gu_app::media_files::{copy_as_cover, media_root};
 use gu_app::modes::{self, valid_code, CodeCheck, CodeGate};
-use gu_app::pipeline::{load_sources, run_import, Sources};
+use gu_app::pipeline::{load_sources, Sources};
 use gu_app::play::{self, Ended, FailureKind, LaunchFailure, PlayConfig, Running, Started};
 use gu_app::resolve::{self, EmulatorChoice};
 use gu_app::scrape_run::{build_engine, run_next, JobResult, ScrapeCtx};
@@ -80,6 +80,8 @@ impl InstallProgress {
 struct Active {
     name: String,
     stop: Arc<AtomicBool>,
+    session: i64,
+    count_playtime: bool,
 }
 
 /// A blocking client is built on its own thread: reqwest refuses to start one inside the
@@ -256,7 +258,14 @@ impl AppState {
                 }
             }
         }
-        let result = run_import(&self.paths, &self.settings(), &self.home);
+        let settings = self.settings();
+        let http = self.http().ok();
+        let result = gu_app::pipeline::run_import_with_steam(
+            &self.paths,
+            &settings,
+            &self.home,
+            http.as_deref(),
+        );
         self.importing.store(false, Ordering::SeqCst);
         let (report, warnings) = result?;
         for w in &warnings {
@@ -502,6 +511,7 @@ impl AppState {
     }
 
     pub fn toggle_favorite(&self, id: GameId) -> anyhow::Result<bool> {
+        self.require_full()?;
         let on = locked(&self.lib).toggle_favorite(id)?;
         self.wake_esde_writer();
         Ok(on)
@@ -551,6 +561,7 @@ impl AppState {
         &self,
         id: GameId,
         emulator: Option<&str>,
+        mode: gu_app::save_state::LaunchMode,
     ) -> Result<(Running, Started), LaunchFailure> {
         let name = self
             .game(id)
@@ -558,6 +569,17 @@ impl AppState {
             .flatten()
             .map(|d| d.summary.name)
             .unwrap_or_default();
+        {
+            let lib = locked(&self.lib);
+            if lib.restriction().kid_only && !lib.is_visible(id).unwrap_or(false) {
+                return Err(LaunchFailure::new(
+                    id,
+                    &name,
+                    FailureKind::Failed,
+                    "game_not_allowed",
+                ));
+            }
+        }
         // Held while the game-start scripts run: a second launch waits for the slot.
         let mut active = locked(&self.active);
         if let Some(a) = active.as_ref() {
@@ -577,11 +599,14 @@ impl AppState {
                 f
             })?
         };
-        let cfg = self.play_config();
+        let mut cfg = self.play_config();
+        cfg.mode = mode;
         let (running, started) = play::start(&self.lib, &cfg, target)?;
         *active = Some(Active {
             name: started.name.clone(),
             stop: running.stop_flag(),
+            session: running.session(),
+            count_playtime: cfg.track_playtime,
         });
         Ok((running, started))
     }
@@ -601,6 +626,33 @@ impl AppState {
         ended
     }
 
+    /// Quitting GameUnite during a game: close its session now, or its play time is lost.
+    pub fn end_active_on_exit(&self) {
+        self.close_active(None);
+    }
+
+    /// A panic in the game thread: free the slot and close the session.
+    pub fn abandon_active(&self) {
+        self.close_active(None);
+    }
+
+    fn close_active(&self, exit_code: Option<i32>) -> bool {
+        let Some(active) = locked(&self.active).take() else {
+            return false;
+        };
+        match locked(&self.lib).session_end(
+            active.session,
+            chrono::Utc::now().timestamp(),
+            exit_code,
+            active.count_playtime,
+        ) {
+            Ok(t) => tracing::info!("session of {} closed: {} s", active.name, t.duration_s),
+            Err(e) => tracing::warn!("closing the session of {}: {e}", active.name),
+        }
+        self.wake_esde_writer();
+        true
+    }
+
     /// Exit combo: asks the running game to close. False when no game runs
     /// (or one is still starting).
     pub fn request_stop(&self) -> bool {
@@ -614,6 +666,17 @@ impl AppState {
             }
             None => false,
         }
+    }
+
+    /// The state "Continue" would load for this game, if its emulator has one.
+    pub fn resume_state(
+        &self,
+        id: GameId,
+    ) -> anyhow::Result<Option<gu_app::save_state::ResumeInfo>> {
+        let src = self.sources();
+        let lib = locked(&self.lib);
+        let target = resolve::prepare(&src, &lib, id, None, &RealEnv)?;
+        Ok(gu_app::save_state::inspect(&target, &gu_emu::RealDirs))
     }
 
     pub fn emulator_choice(&self, id: GameId) -> anyhow::Result<Option<EmulatorChoice>> {
@@ -1366,7 +1429,7 @@ impl AppState {
         if !allowed {
             bail!("unknown folder {path}");
         }
-        let _ = gu_launcher::open_uri(path)?;
+        gu_launcher::open_uri(path)?;
         Ok(())
     }
 
@@ -1561,7 +1624,13 @@ impl AppState {
 
     /// The game of `--launch` / `--continue`.
     pub fn launch_id_for(&self, cmd: &CliCommand) -> anyhow::Result<GameId> {
-        launch_target(&locked(&self.lib), cmd)
+        let lib = locked(&self.lib);
+        let id = launch_target(&lib, cmd)?;
+        // `--launch` and a second instance may name a game the Kid mode hides.
+        if lib.restriction().kid_only && !lib.is_visible(id)? {
+            anyhow::bail!("game_not_allowed");
+        }
+        Ok(id)
     }
 
     /// `--launch` / `--continue` given at startup: the window stays hidden until the game ends.
@@ -1656,6 +1725,10 @@ mod tests {
             "ActRaiser is not marked for kids"
         );
         assert!(s.search("actraiser", 0, 5).unwrap().is_empty());
+        let e = s
+            .launch_id_for(&CliCommand::Launch("snes/ActRaiser (France).zip".into()))
+            .unwrap_err();
+        assert_eq!(format!("{e:#}"), "game_not_allowed");
         let e = s.set_in_collection(col, id, true).unwrap_err();
         assert_eq!(format!("{e:#}"), "mode_locked");
         assert_eq!(
@@ -1680,6 +1753,8 @@ mod tests {
             ModeChange::Ok,
             "a code exists: none is asked to leave Full mode"
         );
+        let e = s.toggle_favorite(id).unwrap_err();
+        assert_eq!(format!("{e:#}"), "mode_locked", "Kiosk refuses a favourite");
     }
 
     #[test]
@@ -1744,13 +1819,13 @@ mod tests {
         let (_tmp, s) = state();
         let id = actraiser(&s);
         // The fixture's retroarch.exe is an empty file: Windows cannot start it.
-        let f = s.begin(id, None).err().unwrap();
+        let f = s.begin(id, None, Default::default()).err().unwrap();
         assert_eq!(f.kind, FailureKind::Failed, "{}", f.message);
         assert!(f.message.contains("starting"), "{}", f.message);
         // A command whose emulator has no find rule.
         s.set_game_emulator(id, Some("Snes9x (Standalone)"))
             .unwrap();
-        let f = s.begin(id, None).err().unwrap();
+        let f = s.begin(id, None, Default::default()).err().unwrap();
         assert_eq!(f.kind, FailureKind::EmulatorNotFound);
         assert_eq!(f.alternatives, vec!["Snes9x - Current"]);
         assert!(!s.request_stop(), "nothing runs");

@@ -233,11 +233,25 @@ impl Library {
         let tx = self
             .conn
             .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
-        let (game_id, started): (i64, i64) = tx.query_row(
-            "SELECT game_id, started_at FROM play_sessions WHERE id = ?1",
+        let (game_id, started, ended_at): (i64, i64, Option<i64>) = tx.query_row(
+            "SELECT game_id, started_at, ended_at FROM play_sessions WHERE id = ?1",
             [session],
-            |r| Ok((r.get(0)?, r.get(1)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
         )?;
+        // Quitting GameUnite during a game closes the session too; the game thread may close
+        // the same session again after its process ends: count nothing twice.
+        if let Some(ended) = ended_at {
+            let playtime: i64 = tx.query_row(
+                "SELECT playtime_s FROM game_user WHERE game_id = ?1",
+                [game_id],
+                |r| r.get(0),
+            )?;
+            return Ok(SessionEnd {
+                game_id,
+                duration_s: (ended - started).max(0),
+                playtime_s: playtime,
+            });
+        }
         let duration = (now - started).max(0);
         tx.execute(
             "UPDATE play_sessions SET ended_at = ?2, exit_code = ?3 WHERE id = ?1",
@@ -566,5 +580,54 @@ mod tests {
             .execute("UPDATE games SET missing_since = 30 WHERE id = ?1", [a])
             .unwrap();
         assert_eq!(lib.last_played().unwrap(), None);
+    }
+}
+
+#[cfg(test)]
+mod close_tests {
+    use super::*;
+    use crate::Library;
+    use crate::{ImportBatch, ImportGame, ImportSystem};
+    use gu_core::SystemInfo;
+    use std::path::PathBuf;
+
+    fn one_library() -> (Library, GameId) {
+        let mut lib = Library::open_in_memory().unwrap();
+        let batch = ImportBatch {
+            systems: vec![ImportSystem {
+                info: SystemInfo {
+                    id: "snes".into(),
+                    name: "SNES".into(),
+                    full_name: "Super Nintendo".into(),
+                    manufacturer: None,
+                    year: None,
+                    rom_dir: PathBuf::from("D:/roms/snes"),
+                    extensions: vec![".zip".into()],
+                    platform_ids: vec![],
+                    sort_order: 0,
+                    hidden: false,
+                },
+                alt_emulator: None,
+                games: vec![ImportGame::new("A.zip", "Alpha", "esde")],
+            }],
+            collections: vec![],
+        };
+        lib.apply_import(&batch, 1).unwrap();
+        let id = lib.game_id("snes", "A.zip").unwrap().unwrap();
+        (lib, id)
+    }
+
+    #[test]
+    fn closing_a_session_twice_counts_its_time_once() {
+        let (mut lib, id) = one_library();
+        let s = lib.session_start(id, None, 1_000).unwrap();
+        let first = lib.session_end(s, 1_090, Some(0), true).unwrap();
+        assert_eq!((first.duration_s, first.playtime_s), (90, 90));
+        let again = lib.session_end(s, 1_500, None, true).unwrap();
+        assert_eq!(
+            (again.duration_s, again.playtime_s),
+            (90, 90),
+            "the second close must not add play time"
+        );
     }
 }

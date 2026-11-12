@@ -94,6 +94,11 @@ impl AppPaths {
     }
 
     /// Scraper caches (LaunchBox index, libretro and title lists).
+    /// Store images and `appdetails` answers (safe to delete).
+    pub fn steam_cache_dir(&self) -> PathBuf {
+        self.cache_dir.join("steam")
+    }
+
     pub fn scraper_cache_dir(&self) -> PathBuf {
         self.cache_dir.join("scraper")
     }

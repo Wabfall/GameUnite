@@ -87,6 +87,7 @@ pub fn epic_games(manifests_dir: &Path) -> Vec<PcGame> {
             playtime_s: None,
             last_played: None,
             images: Vec::new(),
+            meta: None,
         });
     }
     out
@@ -126,6 +127,7 @@ pub fn epic_owned(metadata_dirs: &[PathBuf]) -> Vec<PcGame> {
                 playtime_s: None,
                 last_played: None,
                 images: Vec::new(),
+                meta: None,
                 name: m.app_title,
                 id: m.app_name,
             });

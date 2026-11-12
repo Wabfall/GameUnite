@@ -12,7 +12,7 @@ pub mod uninstall;
 pub mod vdf;
 pub mod xbox;
 
-use gu_core::MediaKind;
+use gu_core::{GameMeta, MediaKind};
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -69,6 +69,8 @@ pub struct PcGame {
     pub last_played: Option<i64>,
     /// Local images (Steam's library cache); empty for the other stores.
     pub images: Vec<(MediaKind, PathBuf)>,
+    /// Description and facts from the store (Steam `appdetails`), when known.
+    pub meta: Option<GameMeta>,
 }
 
 impl PcGame {
@@ -180,6 +182,7 @@ mod tests {
             playtime_s: None,
             last_played: None,
             images: Vec::new(),
+            meta: None,
         }
     }
 

@@ -102,21 +102,40 @@ pub fn scripts(root: &Path, ev: Event) -> Vec<PathBuf> {
     list
 }
 
-fn python() -> &'static str {
-    let in_path = std::env::var_os("PATH")
-        .map(|p| {
-            std::env::split_paths(&p)
-                .any(|d| d.join("python.exe").is_file() || d.join("python").is_file())
-        })
-        .unwrap_or(false);
-    if in_path {
-        "python"
-    } else {
-        "py"
-    }
+/// `%LOCALAPPDATA%\Microsoft\WindowsApps\python.exe` is a Store shortcut, not an interpreter.
+fn is_store_alias(p: &Path) -> bool {
+    p.components().any(|c| {
+        c.as_os_str()
+            .to_string_lossy()
+            .eq_ignore_ascii_case("WindowsApps")
+    })
 }
 
-fn command(script: &Path) -> Command {
+fn python_in(dirs: &[PathBuf]) -> Option<PathBuf> {
+    #[cfg(windows)]
+    const NAMES: [&str; 4] = ["python.exe", "python", "py.exe", "py"];
+    #[cfg(not(windows))]
+    const NAMES: [&str; 2] = ["python3", "python"];
+    for d in dirs {
+        for name in NAMES {
+            let p = d.join(name);
+            if p.is_file() && !is_store_alias(&p) {
+                return Some(p);
+            }
+        }
+    }
+    None
+}
+
+fn python() -> Result<PathBuf, String> {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let dirs: Vec<PathBuf> = std::env::split_paths(&path).collect();
+    python_in(&dirs).ok_or_else(|| {
+        "no Python interpreter found (the Microsoft Store alias is ignored)".to_string()
+    })
+}
+
+fn command(script: &Path) -> Result<Command, String> {
     let ext = script
         .extension()
         .map(|e| e.to_string_lossy().to_lowercase())
@@ -132,15 +151,15 @@ fn command(script: &Path) -> Command {
                 "-File",
             ])
             .arg(script);
-            c
+            Ok(c)
         }
         "py" => {
-            let mut c = Command::new(python());
+            let mut c = Command::new(python()?);
             c.arg(script);
-            c
+            Ok(c)
         }
         // `.bat` and `.cmd`: the standard library runs them through cmd.exe with safe quoting.
-        _ => Command::new(script),
+        _ => Ok(Command::new(script)),
     }
 }
 
@@ -157,7 +176,13 @@ fn run_one(
         toasts: Vec::new(),
         error: None,
     };
-    let mut cmd = command(script);
+    let mut cmd = match command(script) {
+        Ok(c) => c,
+        Err(e) => {
+            run.error = Some(e);
+            return run;
+        }
+    };
     if let Some(g) = game {
         cmd.args([&g.path, &g.name, &g.system, &g.system_full]);
     }

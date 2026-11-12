@@ -200,8 +200,13 @@ pub fn toggle_favorite(app: AppHandle, id: i64) -> CmdResult<bool> {
 }
 
 #[tauri::command(async)]
-pub fn launch(app: AppHandle, id: i64, emulator: Option<String>) -> Result<(), LaunchFailure> {
-    crate::session::launch(&app, id, emulator)
+pub fn launch(
+    app: AppHandle,
+    id: i64,
+    emulator: Option<String>,
+    mode: Option<gu_app::save_state::LaunchMode>,
+) -> Result<(), LaunchFailure> {
+    crate::session::launch(&app, id, emulator, mode.unwrap_or_default())
 }
 
 /// Closes the running game, as the exit combo does. False when no game runs.

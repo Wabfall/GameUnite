@@ -54,6 +54,8 @@ pub struct Target {
     pub system_full: String,
     /// Absolute game path (or the store key), first argument of the event scripts.
     pub script_path: String,
+    /// Absolute file actually started (disc, ROM); empty for a folder or a store game.
+    pub game_path: String,
     pub plan: Plan,
 }
 
@@ -105,6 +107,7 @@ pub fn prepare(
             system_id: p.system_id.clone(),
             system_full: "PC".into(),
             script_path: p.path.clone(),
+            game_path: String::new(),
             plan: Plan::Store {
                 uri,
                 install_dir: p.install_dir.as_ref().map(PathBuf::from),
@@ -117,6 +120,11 @@ pub fn prepare(
     let cmd = choose_command(def, &prefs)?;
     let dir = system_dir(def, &src.rom_root);
     let (game_path, entry_dir) = launch_path(&p, &dir);
+    let started = if entry_dir.is_none() {
+        dir.join(&game_path).to_string_lossy().into_owned()
+    } else {
+        String::new()
+    };
     let ctx = LaunchContext {
         rom_root: &src.rom_root,
         system_dir: &dir,
@@ -140,6 +148,7 @@ pub fn prepare(
         system_id: p.system_id.clone(),
         system_full: def.full_name.clone(),
         script_path: dir.join(&p.path).to_string_lossy().into_owned(),
+        game_path: started,
         plan: Plan::Command(r),
     })
 }

@@ -32,6 +32,7 @@ pub fn gog_installed(installs: &[GogInstall]) -> Vec<PcGame> {
             playtime_s: None,
             last_played: None,
             images: Vec::new(),
+            meta: None,
         })
         .collect()
 }
@@ -75,6 +76,7 @@ pub fn gog_owned(db: &Path) -> Vec<PcGame> {
                 playtime_s: None,
                 last_played: None,
                 images: Vec::new(),
+                meta: None,
                 name,
                 id,
             })

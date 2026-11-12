@@ -35,7 +35,7 @@
       [g("back"), t("hint.back")],
     ];
     const onGamePage = ui.top?.kind === "game";
-    if (ui.focus.game !== undefined || onGamePage) out.push([g("favorite"), t("hint.favorite")]);
+    if (ui.mode === "full" && (ui.focus.game !== undefined || onGamePage)) out.push([g("favorite"), t("hint.favorite")]);
     if (ui.focus.hasVideo || onGamePage) out.push([g("sound"), t(ui.sound ? "hint.sound.off" : "hint.sound.on")]);
     if (!ui.modal) {
       out.push([g("menu"), t("hint.menu")]);
