@@ -52,7 +52,10 @@ pub trait IntentSource: Send + Sync {
 }
 
 /// The intent sources of the domains. Empty in E0; E2, E3 and E4 add theirs here.
-pub fn sources(_settings: &crate::settings::Settings, _paths: &AppPaths) -> Vec<Arc<dyn IntentSource>> {
+pub fn sources(
+    _settings: &crate::settings::Settings,
+    _paths: &AppPaths,
+) -> Vec<Arc<dyn IntentSource>> {
     Vec::new()
 }
 
@@ -171,12 +174,7 @@ impl Preparer {
     }
 
     /// `--release`: finds the emulator's executable among the default programs of the systems.
-    pub fn release(
-        &self,
-        id: &str,
-        domain: Option<Domain>,
-        exe: &Path,
-    ) -> anyhow::Result<Report> {
+    pub fn release(&self, id: &str, domain: Option<Domain>, exe: &Path) -> anyhow::Result<Report> {
         let det = detect(exe, &gu_emu::RealDirs)
             .filter(|d| d.def.id == id)
             .ok_or_else(|| anyhow::anyhow!("{id} not found at {}", exe.display()))?;
@@ -266,7 +264,11 @@ mod tests {
     }
 
     fn preparer(dir: &Path, state: EmuState) -> Preparer {
-        let p = Preparer::new(dir.join("cfg"), vec![Arc::new(Scale)], Arc::new(|_: &Path| false));
+        let p = Preparer::new(
+            dir.join("cfg"),
+            vec![Arc::new(Scale)],
+            Arc::new(|_: &Path| false),
+        );
         p.save_state(&state).unwrap();
         p
     }
@@ -312,5 +314,30 @@ mod tests {
                 false
             )
             .is_none());
+    }
+
+    #[test]
+    fn every_emulator_with_a_window_rule_is_known() {
+        for exe in [
+            "retroarch",
+            "dolphin",
+            "pcsx2-qt",
+            "duckstation-qt",
+            "PPSSPPWindows64",
+            "eden",
+            "azahar",
+            "cemu",
+            "rpcs3",
+            "xemu",
+            "xenia_canary",
+            "ryujinx",
+            "vita3k",
+            "mame",
+            "melonDS",
+        ] {
+            let p = PathBuf::from(format!(r"C:\x\{exe}.exe"));
+            assert!(gu_launcher::window::knows(&p), "window table: {exe}");
+            assert!(gu_emu::identify(&p).is_some(), "gu-emu: {exe}");
+        }
     }
 }

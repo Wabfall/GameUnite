@@ -351,10 +351,7 @@ pub fn run_console(
                     *dry_run,
                 )
                 .ok_or_else(|| {
-                    anyhow!(
-                        "{} is not an emulator GameUnite knows",
-                        r.program.display()
-                    )
+                    anyhow!("{} is not an emulator GameUnite knows", r.program.display())
                 })?;
             Ok(crate::prepare::report_text(&report))
         }

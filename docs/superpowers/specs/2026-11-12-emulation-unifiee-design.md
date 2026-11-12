@@ -419,3 +419,10 @@ Ce que GameUnite reprend de ref-configs, une fois chaque jalon vérifié (le dom
 - E3 remplace `pc/emulateurs-boost.ps1` pour la qualité et les `ECHELLES` de `pc/mode-jeu.py` (qui appellera `gameunite --display`) ; restent dans ref-configs : Mega Bezel, packs de textures, mods Switch, packs Cemu, patchs 60 fps choisis à la main ;
 - E4 remplace la connexion manuelle dans chaque émulateur ;
 - E1 ne change rien à son installation Scoop : ses émulateurs sont trouvés comme aujourd'hui et réglés en disposition Scoop.
+
+## 15. Décisions prises pendant E0
+
+- `window.rs` et `logs.rs` de `gu-launcher` gardent leurs tables ; un test vérifie que tout émulateur qu'ils connaissent est aussi dans `gu-emu::KNOWN` (pas de dépendance de `gu-launcher` vers `gu-emu`).
+- Une installation Scoop est une installation portable : le dossier `current` de Scoop relie `persist` par des jonctions.
+- JSON réécrit en ordre alphabétique des clés (Ryujinx l'accepte) ; les autres formats ne changent que les lignes touchées.
+- Domaines désactivés par défaut pour tout émulateur (`etat.json`) ; E1 les active à l'installation, E2 pose la question pour les émulateurs déjà là.
