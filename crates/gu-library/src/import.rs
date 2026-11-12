@@ -15,6 +15,12 @@ pub struct SeedUser {
     pub last_played: Option<i64>,
 }
 
+/// `(root_id, absolute path, is_dir, guess)` of a "Not recognised" row.
+pub type UnrecognisedEntry = (String, PathBuf, bool, Option<String>);
+
+/// The same row as text, for the interface.
+pub type UnrecognisedRow = (String, String, bool, Option<String>);
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ImportGame {
     /// Relative to the system folder (`/` separators), or `steam:<appid>`… for PC games.
@@ -217,11 +223,7 @@ impl Library {
     }
 
     /// Replaces the "Not recognised" list with what the last scan found.
-    pub fn replace_unrecognised(
-        &mut self,
-        rows: &[(String, PathBuf, bool, Option<String>)],
-        now: i64,
-    ) -> Result<()> {
+    pub fn replace_unrecognised(&mut self, rows: &[UnrecognisedEntry], now: i64) -> Result<()> {
         let tx = self
             .conn
             .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
@@ -256,7 +258,7 @@ impl Library {
     }
 
     /// `(root_id, absolute path, is_dir, guess)` of what the last scan could not recognise.
-    pub fn unrecognised_rows(&self) -> Result<Vec<(String, String, bool, Option<String>)>> {
+    pub fn unrecognised_rows(&self) -> Result<Vec<UnrecognisedRow>> {
         let mut stmt = self.conn.prepare(
             "SELECT root_id, path, is_dir, guess FROM unrecognised ORDER BY root_id, path",
         )?;

@@ -258,7 +258,10 @@ mod tests {
         assert!(dirs.contains(&("snes", "snes".into())));
         assert!(dirs.contains(&("gba", "Nintendo - Game Boy Advance".into())));
         assert_eq!(r.unknown_folders, vec![tmp.path().join("Mes jeux")]);
-        assert_eq!(r.loose, vec![(tmp.path().join("loose.nds"), "nds".to_string())]);
+        assert_eq!(
+            r.loose,
+            vec![(tmp.path().join("loose.nds"), "nds".to_string())]
+        );
         assert!(r.unrecognised.is_empty(), "debris is not reported");
     }
 

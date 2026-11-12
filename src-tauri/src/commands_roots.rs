@@ -191,7 +191,7 @@ pub fn list_dirs(path: Option<String>) -> Vec<DirRow> {
             path: e.path().to_string_lossy().into_owned(),
         })
         .collect();
-    rows.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    rows.sort_by_key(|a| a.name.to_lowercase());
     rows
 }
 

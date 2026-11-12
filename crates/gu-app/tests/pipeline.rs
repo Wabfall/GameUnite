@@ -62,6 +62,65 @@ fn roots_import_games_from_every_folder() {
 }
 
 #[test]
+#[ignore = "performance check, run with --ignored"]
+fn scan_3000_files_under_10_s() {
+    let home = tempfile::tempdir().unwrap();
+    let roms = home.path().join("roms");
+    let systems = [
+        "snes",
+        "gba",
+        "nds",
+        "n3ds",
+        "n64",
+        "psx",
+        "ps2",
+        "psp",
+        "gc",
+        "wii",
+        "saturn",
+        "dreamcast",
+        "megadrive",
+        "atari2600",
+        "virtualboy",
+    ];
+    for name in systems {
+        std::fs::create_dir_all(roms.join(name)).unwrap();
+    }
+    let settings = Settings {
+        rom_dir: Some(roms),
+        ..Settings::default()
+    };
+    let src = load_sources(&settings, home.path(), &home.path().join("systems"));
+    let mut made = 0;
+    for d in &src.dirs {
+        let Some(def) = src.systems.iter().find(|s| s.name == d.system) else {
+            continue;
+        };
+        let Some(ext) = def.extensions.first() else {
+            continue;
+        };
+        for i in 0..200 {
+            std::fs::write(d.dir.join(format!("Game {i}{ext}")), "").unwrap();
+            made += 1;
+        }
+        if made >= 3000 {
+            break;
+        }
+    }
+    assert!(made >= 3000, "only {made} files in {systems:?}");
+    let started = std::time::Instant::now();
+    let (batch, warnings) = build_batch(&src, &[], true, &home.path().join("gu-media"));
+    let elapsed = started.elapsed();
+    println!("build_batch of {made} files: {elapsed:?}");
+    assert!(warnings.is_empty(), "{warnings:?}");
+    assert!(!batch.systems.is_empty());
+    assert!(
+        elapsed < std::time::Duration::from_secs(10),
+        "build_batch took {elapsed:?}"
+    );
+}
+
+#[test]
 fn imports_the_fixture_and_resolves_commands() {
     let home = tempfile::tempdir().unwrap();
     let src = load_sources(&settings(), home.path(), &home.path().join("systems"));

@@ -612,7 +612,7 @@ impl AppState {
     }
 
     /// `(root_id, path, is_dir, guess)` of the "Not recognised" list.
-    pub fn unrecognised(&self) -> anyhow::Result<Vec<(String, String, bool, Option<String>)>> {
+    pub fn unrecognised(&self) -> anyhow::Result<Vec<gu_library::UnrecognisedRow>> {
         Ok(locked(&self.lib).unrecognised_rows()?)
     }
 

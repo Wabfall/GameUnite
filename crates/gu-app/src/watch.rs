@@ -63,7 +63,8 @@ pub fn affected(dirs: &[SystemDir], paths: &[PathBuf]) -> Affected {
 
 /// The watchers must be kept alive for events to arrive; dropping this stops them.
 pub struct Watcher {
-    _debouncers: Vec<Debouncer<notify_debouncer_full::notify::RecommendedWatcher, RecommendedCache>>,
+    _debouncers:
+        Vec<Debouncer<notify_debouncer_full::notify::RecommendedWatcher, RecommendedCache>>,
     stop: Arc<AtomicBool>,
 }
 
@@ -197,6 +198,9 @@ mod tests {
             ],
         );
         assert_eq!(hit.systems, vec!["snes".to_string()]);
-        assert!(hit.roots_changed, "a new top-level folder may be a new system");
+        assert!(
+            hit.roots_changed,
+            "a new top-level folder may be a new system"
+        );
     }
 }

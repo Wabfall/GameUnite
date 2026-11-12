@@ -38,7 +38,11 @@ pub fn sniff(path: &Path) -> Option<&'static str> {
 
 fn read_head(path: &Path, max: usize) -> Option<Vec<u8>> {
     let mut buf = Vec::new();
-    File::open(path).ok()?.take(max as u64).read_to_end(&mut buf).ok()?;
+    File::open(path)
+        .ok()?
+        .take(max as u64)
+        .read_to_end(&mut buf)
+        .ok()?;
     Some(buf)
 }
 
@@ -147,8 +151,7 @@ mod tests {
 
     #[test]
     fn playstation_by_system_cnf() {
-        let ps2 =
-            iso9660::tests::image(&[("SYSTEM.CNF;1", b"BOOT2 = cdrom0:\\SLES_123.45;1\r\n")]);
+        let ps2 = iso9660::tests::image(&[("SYSTEM.CNF;1", b"BOOT2 = cdrom0:\\SLES_123.45;1\r\n")]);
         let ps1 = iso9660::tests::image(&[("SYSTEM.CNF;1", b"BOOT = cdrom:\\SLUS_000.01;1\r\n")]);
         let psp = iso9660::tests::image(&[("UMD_DATA.BIN;1", b"ULES-00001|")]);
         assert_eq!(sniff(ps2.path()), Some("ps2"));

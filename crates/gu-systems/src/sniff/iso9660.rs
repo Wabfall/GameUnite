@@ -68,7 +68,7 @@ impl Image {
     /// A name in the root directory, without its `;1` version.
     pub fn root_entry(&mut self, name: &str) -> Option<Entry> {
         let pvd = self.read_at(16 * self.sector, 2048)?;
-        let root = record(&pvd.get(156..)?)?;
+        let root = record(pvd.get(156..)?)?;
         let size = (root.0.size as usize).min(4096);
         let dir = self.read_at(u64::from(root.0.lba) * self.sector, size)?;
         entries(&dir, name)
@@ -89,14 +89,7 @@ fn record(data: &[u8]) -> Option<(Entry, usize)> {
     let lba = u32::from_le_bytes(data.get(2..6)?.try_into().ok()?);
     let size = u32::from_le_bytes(data.get(10..14)?.try_into().ok()?);
     let is_dir = data.get(25)? & 0x02 != 0;
-    Some((
-        Entry {
-            lba,
-            size,
-            is_dir,
-        },
-        len,
-    ))
+    Some((Entry { lba, size, is_dir }, len))
 }
 
 fn entries(dir: &[u8], want: &str) -> Option<Entry> {
@@ -136,8 +129,7 @@ pub mod tests {
         root_record(&mut buf[pvd + 156..], ROOT_LBA, SECTOR as u32);
         buf[17 * SECTOR] = 0xFF;
         let mut dir = Vec::new();
-        let mut lba = 19u32;
-        for (name, content) in files {
+        for (lba, (name, content)) in (19u32..).zip(files.iter()) {
             let mut size = 33 + name.len();
             if size % 2 == 1 {
                 size += 1;
@@ -153,7 +145,6 @@ pub mod tests {
             dir.extend_from_slice(&rec);
             let start = lba as usize * SECTOR;
             buf[start..start + content.len()].copy_from_slice(content);
-            lba += 1;
         }
         let start = ROOT_LBA as usize * SECTOR;
         buf[start..start + dir.len()].copy_from_slice(&dir);

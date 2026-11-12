@@ -15,6 +15,7 @@ use gu_esde::systems::{parse_systems, SystemDef};
 use gu_esde::{read_to_string, EsdeError};
 use gu_library::{
     ImportBatch, ImportCollection, ImportGame, ImportReport, ImportSystem, Library, SeedUser,
+    UnrecognisedEntry,
 };
 use gu_pcgames::PcGame;
 use gu_systems::overrides::SystemOverride;
@@ -32,7 +33,7 @@ pub struct Sources {
     /// The system folders resolved from `library.roots` (`rom_root` is their main root).
     pub dirs: Vec<SystemDir>,
     /// `(root_id, path, is_dir, guess)` of what the scan could not recognise.
-    pub unrecognised: Vec<(String, PathBuf, bool, Option<String>)>,
+    pub unrecognised: Vec<UnrecognisedEntry>,
     pub media_root: PathBuf,
     /// The launcher's definitions (catalog + ES-DE custom systems + user overrides).
     pub systems: Vec<SystemDef>,
@@ -448,11 +449,7 @@ pub fn build_batch(
             ));
             continue;
         }
-        let dirs: Vec<&SystemDir> = src
-            .dirs
-            .iter()
-            .filter(|d| d.system == def.name)
-            .collect();
+        let dirs: Vec<&SystemDir> = src.dirs.iter().filter(|d| d.system == def.name).collect();
         if dirs.is_empty() {
             continue;
         }
@@ -505,11 +502,7 @@ pub fn build_batch(
             let discs: HashSet<String> = roms
                 .iter()
                 .filter(|r| !r.is_dir && is_m3u(&r.rel_path))
-                .filter_map(|r| {
-                    std::fs::read(d.dir.join(&r.rel_path))
-                        .ok()
-                        .map(|b| (r, b))
-                })
+                .filter_map(|r| std::fs::read(d.dir.join(&r.rel_path)).ok().map(|b| (r, b)))
                 .flat_map(|(r, b)| m3u_discs(&String::from_utf8_lossy(&b), &r.rel_path))
                 .map(|p| p.to_lowercase())
                 .collect();

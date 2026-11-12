@@ -87,7 +87,11 @@ mod tests {
         let r = Recogniser::new(cat());
         assert_eq!(r.extension("Mario Kart DS.nds"), Some("nds"));
         assert_eq!(r.extension("Zelda.3ds"), Some("n3ds"));
-        assert_eq!(r.extension("Game.iso"), None, ".iso is used by many systems");
+        assert_eq!(
+            r.extension("Game.iso"),
+            None,
+            ".iso is used by many systems"
+        );
         assert_eq!(r.extension("Game.zip"), None);
     }
 
