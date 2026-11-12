@@ -28,11 +28,20 @@ fn init_logging(dir: &std::path::Path) -> Option<tracing_appender::non_blocking:
         .max_log_files(14)
         .build(dir)
         .ok()?;
+    use tracing_subscriber::layer::SubscriberExt;
+    use tracing_subscriber::util::SubscriberInitExt;
     let (writer, guard) = tracing_appender::non_blocking(appender);
-    tracing_subscriber::fmt()
-        .with_writer(writer)
-        .with_ansi(false)
-        .with_max_level(tracing::Level::INFO)
+    // gilrs warns "No mapping found" for every XInput pad at each start: errors only.
+    let filter = tracing_subscriber::filter::Targets::new()
+        .with_default(tracing::Level::INFO)
+        .with_target("gilrs", tracing::Level::ERROR);
+    tracing_subscriber::registry()
+        .with(
+            tracing_subscriber::fmt::layer()
+                .with_writer(writer)
+                .with_ansi(false),
+        )
+        .with(filter)
         .init();
     Some(guard)
 }

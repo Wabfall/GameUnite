@@ -27,7 +27,7 @@
 ## Ligne de commande et streaming
 - [ ] `gameunite --continue` relance le dernier jeu, fenêtre cachée ; à la fin, GameUnite s'affiche sur ce jeu.
 - [ ] `gameunite --launch steam:<appid>` pendant que GameUnite est ouvert : la première instance lance le jeu.
-- [ ] `gameunite --list recent --json` (depuis PowerShell ou Python) : JSON avec `launch` et `cover`.
+- [x] `gameunite --list recent --json` (depuis PowerShell ou Python) : JSON avec `launch` et `cover`.
 - [ ] Applications Apollo « GameUnite » (`gameunite.exe`) et « Continuer » (`gameunite.exe --continue`) : depuis le Mac et le téléphone, la manette virtuelle Xbox 360 navigue, lance, et le combo ferme le jeu.
 
 ## ES-DE

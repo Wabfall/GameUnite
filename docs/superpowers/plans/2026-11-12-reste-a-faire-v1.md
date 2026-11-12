@@ -27,6 +27,18 @@ Points relevés, non corrigés (faible gravité, à traiter en phase 3) :
 - `python` peut être le raccourci du Microsoft Store (`WindowsApps\python.exe`) pour les scripts `.py` ;
 - `gilrs` journalise « No mapping found for UUID 0000… » à chaque manette XInput (bruit dans le journal).
 
+## Vérifications automatiques du 12/11/2026 (installateur de la CI, version 0.1.0)
+
+- Installateur NSIS de la PR #6 installé en silencieux (`/S`) dans `%LOCALAPPDATA%\GameUnite\` ; il lance GameUnite à la fin.
+- `gameunite --import` : 2 796 jeux en 0,8 s ; au démarrage de l'interface, import fini 1,2 s après le lancement.
+- `gameunite --resolve` sur un jeu de chacune des 31 consoles : un émulateur trouvé pour toutes. Cas particuliers bons : `.m3u` Dreamcast (Flycast), dossier `.ps3` (RPCS3 Directory), Forza Horizon GOD (`<folderlink>`), Diamant Étincelant avec `<altemulator>` Ryujinx, Steam (`install_dir` dans `D:\SteamLibrary`), Ubisoft (`uplay://launch/2688/0`), Epic.
+- `gameunite --list recent --json` : JSON avec `launch` et `cover`. Les chemins de `cover` mélangent `/` et `\` (`scoop/persist/es-de/ES-DE\downloaded_media\…`) : valides sous Windows, à normaliser pour les outils externes.
+- **Mémoire** : processus de rendu de l'interface à 416 Mo au repos sur l'accueil (579 Mo avec le cœur et les autres processus WebView2), au-dessus du budget de 400 Mo (§7.5) : à profiler (images de fond en taille d'origine, vidéos, nombre de vignettes rendues).
+- `gameunite --help` n'existe pas (« unknown option ») : à ajouter.
+- Journal : 4 avertissements `gilrs` « No mapping found » à chaque démarrage, filtrés depuis (niveau `error` pour `gilrs`).
+
+Reste manuel : tout ce qui demande l'écran et la manette (navigation, glyphes, aperçus, combo de sortie, lancements réels, retour de partie, streaming).
+
 ## Phase 1 — rendre la v1 utilisable au quotidien (critères des jalons 1 et 2)
 
 1. **Fusionner `revue-v1`** et vérifier que la CI passe enfin entièrement, y compris le build NSIS ; installer l'artefact sur le PC.
