@@ -1,7 +1,7 @@
 {
   "name": "gameunite",
   "private": true,
-  "license": "MIT OR Apache-2.0",
+  "license": "GPL-3.0-or-later",
   "scripts": {
     "tauri": "tauri",
     "e2e": "playwright test -c e2e/playwright.config.ts",

@@ -40,7 +40,7 @@ v1 non-goals:
 | ES-DE | Optional import (gamelists, media, collections, systems, emulator rules); write-back to gamelists, on by default when an ES-DE library is found |
 | Language | Code, identifiers, commits and docs in English; UI in French and English from v1 |
 | Platform v1 | Windows 10/11 x64 |
-| Repository | GitHub `Wabfall/GameUnite`, dual licensed MIT OR Apache-2.0 |
+| Repository | GitHub `Wabfall/GameUnite`, licensed GPL-3.0-or-later (free, open, non-commercial) |
 | Work breakdown | 5 milestones, one implementation plan each (section 13) |
 
 ## 4. Architecture
