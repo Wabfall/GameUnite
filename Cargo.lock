@@ -2172,6 +2172,7 @@ dependencies = [
 name = "gu-systems"
 version = "0.1.0"
 dependencies = [
+ "gu-core",
  "gu-emu",
  "gu-esde",
  "regex",
