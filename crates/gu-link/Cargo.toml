@@ -7,13 +7,22 @@ publish.workspace = true
 
 [dependencies]
 anyhow.workspace = true
+axum = "0.8"
+axum-server = { version = "0.9", features = ["tls-rustls-ring"] }
+base64.workspace = true
 hex.workspace = true
+mdns-sd = "0.21"
 rand.workspace = true
+rcgen = "0.14"
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "fs", "signal"] }
+tracing.workspace = true
 ts-rs.workspace = true
 
 [dev-dependencies]
+reqwest = { workspace = true, features = ["rustls-tls", "json"] }
 tempfile.workspace = true
+tokio = { version = "1", features = ["full"] }

@@ -1,6 +1,9 @@
 //! GameUnite link: the protocol shared by the host and its clients (R1 to R4).
 
+pub mod cert;
+pub mod mdns;
 pub mod pairing;
+pub mod server;
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -50,6 +53,7 @@ pub struct LibraryItem {
 pub struct PlayRequest {
     pub game: String,
     /// Host id of the paired device that asked (filled by the server).
+    #[serde(default)]
     pub client_id: String,
 }
 
