@@ -193,7 +193,7 @@ async fn pair_start(
     State(state): State<Arc<ServerState>>,
     Json(body): Json<PairStart>,
 ) -> Response {
-    let name = body.name.trim();
+    let name: String = body.name.trim().chars().take(60).collect();
     if name.is_empty() {
         return (
             StatusCode::BAD_REQUEST,
@@ -203,9 +203,9 @@ async fn pair_start(
     }
     let code = {
         let mut pairing = lock(&state.pairing);
-        pairing.start(name, unix_now(), &mut rand::rng())
+        pairing.start(&name, unix_now(), &mut rand::rng())
     };
-    state.api.show_code(&code, name);
+    state.api.show_code(&code, &name);
     (StatusCode::ACCEPTED, Json(json!({"expiresIn": CODE_TTL_S}))).into_response()
 }
 

@@ -194,7 +194,7 @@ fn elevated_write(tmp: &Path, dest: &Path, service: Option<&str>) -> anyhow::Res
         None => String::new(),
     };
     let script = format!(
-        "$ErrorActionPreference='Stop'; {stop}Copy-Item -LiteralPath '{}' -Destination '{}' -Force{start}",
+        "$ErrorActionPreference='Stop'; try {{ {stop}Copy-Item -LiteralPath '{}' -Destination '{}' -Force }} finally {{ {start} }}",
         ps_quote(&tmp.to_string_lossy()),
         ps_quote(&dest.to_string_lossy()),
     );
