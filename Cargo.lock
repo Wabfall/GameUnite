@@ -1732,6 +1732,7 @@ dependencies = [
  "clap",
  "dirs 6.0.0",
  "gu-core",
+ "gu-emu",
  "gu-esde",
  "gu-events",
  "gu-input",

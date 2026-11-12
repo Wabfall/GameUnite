@@ -9,6 +9,7 @@ pub mod media_files;
 pub mod modes;
 pub mod pipeline;
 pub mod play;
+pub mod prepare;
 pub mod resolve;
 pub mod scrape_run;
 pub mod settings;

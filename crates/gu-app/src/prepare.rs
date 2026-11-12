@@ -1,0 +1,251 @@
+//! Before every launch: the intents of the enabled domains for the emulator about to start,
+//! applied by `gu-emu` (spec emulation §4.4). Never blocks a launch.
+
+use gu_core::AppPaths;
+use gu_emu::{apply, detect, ApplyOpts, Detected, Domain, Intent, Registry, Report};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+/// Domains GameUnite manages, per emulator id (`etat.json`).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct EmuState {
+    pub emulators: BTreeMap<String, Managed>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Managed {
+    pub pads: bool,
+    pub quality: bool,
+    pub cheevos: bool,
+    /// The user was asked once whether GameUnite may manage this emulator.
+    pub asked: bool,
+}
+
+impl Managed {
+    pub fn has(&self, d: Domain) -> bool {
+        match d {
+            Domain::Pads => self.pads,
+            Domain::Quality => self.quality,
+            Domain::Cheevos => self.cheevos,
+            Domain::Test => true,
+        }
+    }
+}
+
+/// What a domain needs to compute its intents.
+pub struct PrepareCtx<'a> {
+    pub emulator: &'a Detected,
+    /// `<system>` of the game.
+    pub system: &'a str,
+    /// Absolute path of the game file (empty for a store game).
+    pub game_path: &'a Path,
+    pub game_id: gu_core::GameId,
+}
+
+pub trait IntentSource: Send + Sync {
+    fn domain(&self) -> Domain;
+    fn intents(&self, ctx: &PrepareCtx) -> anyhow::Result<Vec<Intent>>;
+}
+
+/// Runs the intent sources for one emulator.
+pub struct Preparer {
+    dir: PathBuf,
+    sources: Vec<Arc<dyn IntentSource>>,
+    is_running: Arc<dyn Fn(&Path) -> bool + Send + Sync>,
+}
+
+impl std::fmt::Debug for Preparer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Preparer({} sources)", self.sources.len())
+    }
+}
+
+impl Preparer {
+    pub fn new(
+        dir: PathBuf,
+        sources: Vec<Arc<dyn IntentSource>>,
+        is_running: Arc<dyn Fn(&Path) -> bool + Send + Sync>,
+    ) -> Self {
+        Self {
+            dir,
+            sources,
+            is_running,
+        }
+    }
+
+    /// The real one: sources of the enabled domains (added by later milestones), processes
+    /// read from Windows.
+    pub fn from_paths(paths: &AppPaths, sources: Vec<Arc<dyn IntentSource>>) -> Self {
+        Self::new(
+            paths.emulators_config_dir(),
+            sources,
+            Arc::new(|exe: &Path| {
+                gu_launcher::processes()
+                    .iter()
+                    .any(|(_, p)| p.as_path() == exe)
+            }),
+        )
+    }
+
+    fn state_path(&self) -> PathBuf {
+        self.dir.join("etat.json")
+    }
+
+    pub fn registry_path(&self, id: &str) -> PathBuf {
+        self.dir.join(id).join("registre.json")
+    }
+
+    pub fn state(&self) -> EmuState {
+        std::fs::read_to_string(self.state_path())
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_default()
+    }
+
+    pub fn save_state(&self, s: &EmuState) -> std::io::Result<()> {
+        let text = serde_json::to_string_pretty(s).map_err(std::io::Error::other)?;
+        gu_emu::apply::write_atomic(&self.state_path(), &text)
+    }
+
+    /// `None`: not an emulator GameUnite knows. Errors of a source are reported, not raised.
+    pub fn run(
+        &self,
+        exe: &Path,
+        system: &str,
+        game_path: &Path,
+        game_id: gu_core::GameId,
+        dry_run: bool,
+    ) -> Option<Report> {
+        let det = detect(exe, &gu_emu::RealDirs)?;
+        let managed = self
+            .state()
+            .emulators
+            .get(det.def.id)
+            .cloned()
+            .unwrap_or_default();
+        let ctx = PrepareCtx {
+            emulator: &det,
+            system,
+            game_path,
+            game_id,
+        };
+        let mut intents = Vec::new();
+        let mut errors = Vec::new();
+        for s in self.sources.iter().filter(|s| managed.has(s.domain())) {
+            match s.intents(&ctx) {
+                Ok(mut i) => intents.append(&mut i),
+                Err(e) => errors.push(format!("{:?}: {e:#}", s.domain())),
+            }
+        }
+        let reg_path = self.registry_path(det.def.id);
+        let mut reg = Registry::load(&reg_path);
+        let running = self.is_running.clone();
+        let is_running = move |p: &Path| running(p);
+        let mut report = apply(
+            &det,
+            &intents,
+            &mut reg,
+            &ApplyOpts {
+                dry_run,
+                is_running: &is_running,
+                env: &gu_emu::RealDirs,
+                now: chrono::Utc::now().timestamp(),
+            },
+        );
+        report.errors.extend(errors);
+        if !dry_run && !report.written.is_empty() {
+            if let Err(e) = reg.save(&reg_path) {
+                report.errors.push(format!("{}: {e}", reg_path.display()));
+            }
+        }
+        Some(report)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gu_emu::{KeyPath, Value};
+
+    struct Scale;
+    impl IntentSource for Scale {
+        fn domain(&self) -> Domain {
+            Domain::Quality
+        }
+        fn intents(&self, _: &PrepareCtx) -> anyhow::Result<Vec<Intent>> {
+            Ok(vec![Intent::new(
+                "main",
+                KeyPath::new(&["EmuCore/GS", "upscale_multiplier"]),
+                Value::Int(6),
+                Domain::Quality,
+                "test",
+            )])
+        }
+    }
+
+    fn pcsx2(dir: &Path) -> std::path::PathBuf {
+        let exe = dir.join("emu").join("pcsx2-qt.exe");
+        std::fs::create_dir_all(exe.parent().unwrap().join("inis")).unwrap();
+        std::fs::write(&exe, b"").unwrap();
+        std::fs::write(exe.parent().unwrap().join("portable.ini"), b"").unwrap();
+        std::fs::write(
+            exe.parent().unwrap().join("inis").join("PCSX2.ini"),
+            "[EmuCore/GS]\nupscale_multiplier = 1\n",
+        )
+        .unwrap();
+        exe
+    }
+
+    fn preparer(dir: &Path, state: EmuState) -> Preparer {
+        let p = Preparer::new(dir.join("cfg"), vec![Arc::new(Scale)], Arc::new(|_: &Path| false));
+        p.save_state(&state).unwrap();
+        p
+    }
+
+    #[test]
+    fn a_disabled_domain_writes_nothing() {
+        let t = tempfile::tempdir().unwrap();
+        let exe = pcsx2(t.path());
+        let p = preparer(t.path(), EmuState::default());
+        let r = p.run(&exe, "ps2", Path::new("g.iso"), 1, false).unwrap();
+        assert!(r.written.is_empty());
+    }
+
+    #[test]
+    fn an_enabled_domain_writes_and_keeps_its_registry() {
+        let t = tempfile::tempdir().unwrap();
+        let exe = pcsx2(t.path());
+        let mut s = EmuState::default();
+        s.emulators.insert(
+            "pcsx2".into(),
+            Managed {
+                quality: true,
+                ..Managed::default()
+            },
+        );
+        let p = preparer(t.path(), s);
+        let r = p.run(&exe, "ps2", Path::new("g.iso"), 1, false).unwrap();
+        assert_eq!(r.written.len(), 1);
+        let reg = gu_emu::Registry::load(&t.path().join("cfg").join("pcsx2").join("registre.json"));
+        assert!(!reg.is_empty());
+    }
+
+    #[test]
+    fn unknown_emulators_are_skipped() {
+        let t = tempfile::tempdir().unwrap();
+        let p = preparer(t.path(), EmuState::default());
+        assert!(p
+            .run(
+                Path::new(r"C:\x\snes9x.exe"),
+                "snes",
+                Path::new("g"),
+                1,
+                false
+            )
+            .is_none());
+    }
+}

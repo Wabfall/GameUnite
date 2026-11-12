@@ -93,6 +93,12 @@ impl AppPaths {
         self.cache_dir.join("scraper")
     }
 
+    /// Per-emulator registries and the domains' state (`emulators\<id>\registre.json`,
+    /// `emulators\etat.json`).
+    pub fn emulators_config_dir(&self) -> PathBuf {
+        self.config_dir.join("emulators")
+    }
+
     pub fn ensure_dirs(&self) -> std::io::Result<()> {
         for dir in [&self.config_dir, &self.cache_dir, &self.log_dir] {
             std::fs::create_dir_all(dir)?;
