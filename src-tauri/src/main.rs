@@ -56,7 +56,13 @@ fn main() {
             std::process::exit(2);
         }
     };
+    // A data folder of its own (end-to-end tests): no single instance with the usual GameUnite,
+    // no Windows start entry, no update check, and a WebView2 profile of its own.
+    let isolated = std::env::var_os(gu_core::paths::DATA_DIR_ENV).is_some_and(|d| !d.is_empty());
     let paths = AppPaths::detect();
+    if isolated && std::env::var_os("WEBVIEW2_USER_DATA_FOLDER").is_none() {
+        std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", paths.cache_dir.join("webview"));
+    }
     let _ = paths.ensure_dirs();
     if let Some(cmd) = cli.as_ref().filter(|c| c.is_console()) {
         console::attach();
@@ -73,11 +79,14 @@ fn main() {
         }
     };
     state.set_startup(cli);
-    let app = tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+    if !isolated {
         // First plugin: a second `gameunite` hands its arguments over and exits.
-        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             session::on_second_instance(app, &argv)
-        }))
+        }));
+    }
+    let app = builder
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(state)
         .register_asynchronous_uri_scheme_protocol("gu", protocol::handler)
@@ -153,16 +162,18 @@ fn main() {
             commands::scraper_set_account,
             commands::scraper_set_overwrite,
         ])
-        .setup(|app| {
+        .setup(move |app| {
             let handle = app.handle().clone();
             commands::start_import(handle.clone());
             input::start(handle.clone());
             writer::start(handle.clone());
             watch::start(handle.clone());
-            updates::check_at_startup(handle.clone());
             scraper::start(handle.clone());
             let state = handle.state::<AppState>();
-            state.sync_autostart();
+            if !isolated {
+                updates::check_at_startup(handle.clone());
+                state.sync_autostart();
+            }
             if state.settings().interface.start_fullscreen {
                 if let Some(w) = handle.get_webview_window("main") {
                     let _ = w.set_fullscreen(true);

@@ -37,6 +37,19 @@ Points relevés, non corrigés (faible gravité, à traiter en phase 3) :
 - `gameunite --help` n'existe pas (« unknown option ») : à ajouter.
 - Journal : 4 avertissements `gilrs` « No mapping found » à chaque démarrage, filtrés depuis (niveau `error` pour `gilrs`).
 
+### Tests de bout en bout (même jour)
+
+57 scénarios dans `e2e/` (README, « Tests de bout en bout ») pilotent le vrai exécutable sur une ludothèque générée, en CI après le build : accueil et navigation (rangées, mémoire de position, onglets, retour, clavier, souris), favoris (et réécriture du gamelist), consoles, pastilles, tri, grille, saut par lettre, Surprends-moi, filtres et filtres enregistrés, recherche et clavier à l'écran, collections (création, `.cfg` d'ES-DE, renommage, suppression, ordre, masquage), lancement (session, temps de jeu, `playcount`/`playtime` écrits, second lancement refusé, fermeture rapide avec code et « Essayer avec », émulateur introuvable, choix d'émulateur et `altemulator`), scripts `game-start`/`game-end` (messages, code 2), multi-disques, éditeur de fiche (verrou, réimport, X), jeux masqués, modes Kiosque et Enfant avec le code et le blocage après 3 erreurs, écran de veille, réglages (rubriques, choix, langue, taille du texte), éditeur d'accueil, thèmes, remappage clavier et manette, glyphes, manuel PDF, consoles affichées, écran Scraper. Passés 3 fois de suite sans échec.
+
+Bugs trouvés et corrigés en les écrivant :
+- **les manuels PDF ne s'ouvraient jamais dans l'appli construite** : pdf.js lit le PDF par `fetch` depuis `tauri.localhost`, le protocole `gu` ne répondait pas d'en-tête CORS ;
+- droite au bout d'une rangée courte (« Continuer ») sautait dans la rangée du dessous ;
+- deux éléments marqués « focus » quand la vue qui avait le focus était cachée ;
+- AltGr (`@ # { [ |` d'un clavier français) ignoré dans les saisies de texte ;
+- une fenêtre qui s'ouvre sous un curseur immobile donnait le focus à la vignette sous le curseur.
+
+Non couvert automatiquement : aperçus vidéo (pas de vidéo dans la ludothèque d'essai), vraies manettes (gilrs, combo de sortie, retour au premier plan), jeux Steam/Epic/Ubisoft, streaming Apollo, performances.
+
 Reste manuel : tout ce qui demande l'écran et la manette (navigation, glyphes, aperçus, combo de sortie, lancements réels, retour de partie, streaming).
 
 ## Phase 1 — rendre la v1 utilisable au quotidien (critères des jalons 1 et 2)

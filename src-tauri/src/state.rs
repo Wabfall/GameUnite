@@ -777,6 +777,10 @@ impl AppState {
 
     /// "Start with Windows" follows the setting; also at startup (the executable may have moved).
     pub fn sync_autostart(&self) {
+        // A test library never touches the user's Windows start entry.
+        if std::env::var_os(gu_core::paths::DATA_DIR_ENV).is_some_and(|d| !d.is_empty()) {
+            return;
+        }
         #[cfg(windows)]
         {
             let want = self.settings().interface.start_with_windows;

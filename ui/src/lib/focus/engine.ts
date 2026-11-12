@@ -50,6 +50,12 @@ export class FocusEngine {
     this.hooks.onFocus(el, pointer);
   }
 
+  /** Forgets the focus (element gone or hidden), its mark included. */
+  drop(): void {
+    this.cur?.classList.remove("f");
+    this.cur = null;
+  }
+
   /** The element last focused in the view, else its first focusable. */
   focusFirst(view: Element | null = this.activeView()): void {
     if (!view) return;
@@ -60,12 +66,15 @@ export class FocusEngine {
   move(dir: Dir): void {
     const cur = this.cur;
     if (!cur || !cur.isConnected || cur.closest("[hidden]")) {
-      this.cur = null;
+      this.drop();
       this.focusFirst();
       return;
     }
     let list = this.candidates();
     if (this.hooks.extra) list = list.concat(this.hooks.extra(dir, cur).filter((e) => e !== cur));
+    // Left and right stay in their row: at its end, nothing happens (no jump to a row below).
+    const curLane = cur.closest(".lane");
+    if (curLane && (dir === "left" || dir === "right")) list = list.filter((e) => e.closest(".lane") === curLane);
     const target = best(
       cur.getBoundingClientRect(),
       list.map((item) => ({ item, box: item.getBoundingClientRect() })),
