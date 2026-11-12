@@ -33,7 +33,12 @@ export async function openQuickMenu(target: MenuTarget): Promise<void> {
   const ctx: MenuCtx = {
     mode: ui.mode,
     game: target.game
-      ? { ...target.game, collections: gameCols.length, hidden: gameDetail?.summary.hidden ?? false }
+      ? {
+          ...target.game,
+          collections: gameCols.length,
+          hidden: gameDetail?.summary.hidden ?? false,
+          pc: gameDetail?.summary.systemId === "pcgames" ? gameDetail.path : undefined,
+        }
       : undefined,
     system: top?.kind === "system" ? { id: top.id, name: systems.find((s) => s.id === top.id)?.name ?? top.id } : undefined,
     showHiddenGames: ui.showHiddenGames,
@@ -166,6 +171,20 @@ async function run(a: MenuAction, c: MenuCtx, ctl: ListCtl | null, col: Collecti
       await ui.closeModal();
       ui.showHiddenCollections = a === "show_hidden";
       return;
+    case "settings":
+      await ui.closeModal();
+      await ui.open({ kind: "settings" });
+      return;
+    case "exclude_pc": {
+      await ui.closeModal();
+      const g = c.game;
+      if (!g?.pc || !ui.settings) return;
+      if (!(await ui.confirm(t("menu.exclude_pc.confirm", { name: g.name }), t("menu.exclude_pc.yes")))) return;
+      if (await ui.setSetting("pcGames.exclude", [...ui.settings.pcGames.exclude, g.pc])) {
+        ui.notify(t("menu.exclude_pc.done", { name: g.name }));
+      }
+      return;
+    }
     case "screensaver":
       await ui.closeModal();
       ui.startSaver();

@@ -556,5 +556,10 @@
   "error.row_system": "Choose this row's console",
   "error.row_filter": "This row has no filter",
   "error.row_limit": "1 to 60 games per row",
-  "error.row_rating": "Rating between 0 and 5"
+  "error.row_rating": "Rating between 0 and 5",
+  "menu.settings": "Settings…",
+  "menu.exclude_pc": "Leave out of GameUnite…",
+  "menu.exclude_pc.confirm": "Stop showing {name}? It comes back through Settings › Library › Excluded PC games.",
+  "menu.exclude_pc.yes": "Leave out",
+  "menu.exclude_pc.done": "{name} is left out"
 }

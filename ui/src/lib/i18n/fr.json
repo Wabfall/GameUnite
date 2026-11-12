@@ -556,5 +556,10 @@
   "error.row_system": "Choisis la console de cette rangée",
   "error.row_filter": "Cette rangée n'a pas de filtre",
   "error.row_limit": "De 1 à 60 jeux par rangée",
-  "error.row_rating": "Note entre 0 et 5"
+  "error.row_rating": "Note entre 0 et 5",
+  "menu.settings": "Réglages…",
+  "menu.exclude_pc": "Exclure de GameUnite…",
+  "menu.exclude_pc.confirm": "Ne plus afficher {name} ? Il revient par Réglages › Bibliothèque › Jeux PC exclus.",
+  "menu.exclude_pc.yes": "Exclure",
+  "menu.exclude_pc.done": "{name} est exclu"
 }
