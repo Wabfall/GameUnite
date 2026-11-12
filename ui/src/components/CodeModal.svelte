@@ -4,7 +4,6 @@
   import { ui, type Modal } from "../lib/ui.svelte";
 
   let { m }: { m: Extract<Modal, { kind: "code" }> } = $props();
-  const kind = $derived(ui.pad?.kind ?? "keyboard");
 </script>
 
 <div class="panel code-modal" role="dialog" aria-label={m.title}>
@@ -13,7 +12,7 @@
   <div class="slots">
     {#each [0, 1, 2, 3] as i (i)}
       <span class="slot" class:on={i < ui.code.length}>
-        {#if i < ui.code.length}{codeGlyph(ui.code[i] as CodeKey, kind, ui.confirmEast)}{/if}
+        {#if i < ui.code.length}{codeGlyph(ui.code[i] as CodeKey, ui.glyphs)}{/if}
       </span>
     {/each}
   </div>

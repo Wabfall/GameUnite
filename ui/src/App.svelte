@@ -7,6 +7,7 @@
   import { FocusEngine } from "./lib/focus/engine";
   import type { Dir } from "./lib/focus/spatial";
   import { t } from "./lib/i18n";
+  import { FIXED, actionOf, keyMap, keyName } from "./lib/keymap";
   import { failureView, quickExitView } from "./lib/launch";
   import { listOf } from "./lib/listctl";
   import { openQuickMenu } from "./lib/quickmenu";
@@ -189,6 +190,7 @@
     }
     idle.touch();
     ui.firstGesture();
+    if (ui.modal?.kind === "capture") return;
     if (ui.modal?.kind === "code") {
       if (n === "back") void ui.closeModal();
       else if (isCodeKey(n)) void ui.codeKey(n);
@@ -263,6 +265,12 @@
 
   function onKey(e: KeyboardEvent) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (ui.modal?.kind === "capture") {
+      e.preventDefault();
+      if (ui.captureKey) ui.captureKey(e);
+      else if (e.key === "Escape") void ui.closeModal();
+      return;
+    }
     if (ui.saver) {
       e.preventDefault();
       const g = ui.saver.games[ui.saver.i % ui.saver.games.length];
@@ -271,12 +279,13 @@
       return;
     }
     idle.touch();
-    if (e.key === "F11") {
+    const action: string | null = FIXED[e.key] ?? actionOf(keyMap(ui.settings?.input.keyboard), keyName(e));
+    if (action === "fullscreen") {
       e.preventDefault();
       void toggleFullscreen();
       return;
     }
-    if (e.key === "F10" || e.key === "ContextMenu") {
+    if (action === "menu") {
       e.preventDefault();
       if (!ui.modal) openMenu();
       return;
@@ -291,22 +300,20 @@
       }
       return;
     }
-    if (ui.modal?.kind === "text" && !DIRS[e.key] && e.key !== "Enter" && e.key !== "Escape") {
+    const m = ui.modal;
+    if (m?.kind === "text" && !DIRS[e.key] && e.key !== "Enter" && e.key !== "Escape") {
       e.preventDefault();
       if (e.key === "Backspace") ui.text = ui.text.slice(0, -1);
-      else if (e.key.length === 1) ui.text = (ui.text + e.key).slice(0, ui.modal.max ?? 60);
+      else if (e.key.length === 1) ui.text = (ui.text + e.key).slice(0, m.max ?? 60);
       return;
     }
-    if (ui.modal) {
+    if (m) {
       if (DIRS[e.key]) {
         e.preventDefault();
         engine.move(DIRS[e.key]);
-      } else if (e.key === "Enter" || e.key === " ") {
+      } else if (action === "accept" || action === "back") {
         e.preventDefault();
-        engine.activate();
-      } else if (e.key === "Escape" || e.key === "Backspace") {
-        e.preventDefault();
-        void back();
+        handleNav(action);
       }
       return;
     }
@@ -316,42 +323,25 @@
       return;
     }
     const inSearch = ui.tab === "search" && ui.pages.length === 0;
-    const k = e.key;
-    if (DIRS[k]) {
+    if (inSearch && e.key === "Backspace") {
       e.preventDefault();
-      engine.move(DIRS[k]);
-    } else if (k === "Enter" || (k === " " && !inSearch)) {
+      ui.query = ui.query.slice(0, -1);
+      return;
+    }
+    if (inSearch && e.key.length === 1) {
       e.preventDefault();
-      engine.activate();
-    } else if (k === "Escape") {
+      ui.query = (ui.query + e.key.toLowerCase()).slice(0, 40);
+      return;
+    }
+    if (action) {
       e.preventDefault();
-      void back();
-    } else if (k === "Backspace") {
-      e.preventDefault();
-      if (inSearch) ui.query = ui.query.slice(0, -1);
-      else void back();
-    } else if (k === "Tab") {
-      e.preventDefault();
-      cycleTab(e.shiftKey ? -1 : 1);
-    } else if (inSearch && k.length === 1) {
-      e.preventDefault();
-      ui.query = (ui.query + k.toLowerCase()).slice(0, 40);
-    } else if (k.toLowerCase() === "f") {
-      e.preventDefault();
-      favKey();
-    } else if (k.toLowerCase() === "m") {
-      e.preventDefault();
-      ui.toggleSound();
-    } else if (k === "PageUp" || k === "PageDown") {
-      e.preventDefault();
-      listOf(activeView())?.jump(k === "PageUp" ? -1 : 1);
-    } else if (k.toLowerCase() === "r") {
-      e.preventDefault();
-      void ui.surprise(activeView());
-    } else if (/^[a-z0-9]$/i.test(k) && ui.pages.length === 0) {
+      handleNav(action as Nav);
+      return;
+    }
+    if (/^[a-z0-9]$/i.test(e.key) && ui.pages.length === 0) {
       // A letter typed anywhere opens the search (spec §7.1).
       e.preventDefault();
-      ui.query = k.toLowerCase();
+      ui.query = e.key.toLowerCase();
       void ui.switchTab("search", true);
     }
   }

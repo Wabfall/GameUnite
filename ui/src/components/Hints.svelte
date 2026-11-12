@@ -3,9 +3,8 @@
   import { t } from "../lib/i18n";
   import { ui } from "../lib/ui.svelte";
 
-  const kind = $derived(ui.pad?.kind ?? "keyboard");
   const items = $derived.by(() => {
-    const g = (a: Parameters<typeof glyph>[1]) => glyph(kind, a, ui.confirmEast);
+    const g = (a: Parameters<typeof glyph>[1]) => glyph(ui.glyphs, a);
     const top = ui.top;
     if (!ui.modal && top?.kind === "edit") {
       const out: [string, string][] = [

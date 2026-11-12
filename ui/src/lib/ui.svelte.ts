@@ -13,7 +13,9 @@ import type { ScrapeStatus } from "./bindings/ScrapeStatus";
 import type { Settings } from "./bindings/Settings";
 import type { ThemeView } from "./bindings/ThemeView";
 import { applyDisplay } from "./display";
+import { defaultActions, type GlyphCtx } from "./glyphs";
 import { t } from "./i18n";
+import { keyMap } from "./keymap";
 import { emulatorOptions, failureView, isFailure, type ChoiceOption, type LaunchErrorView } from "./launch";
 import { listOf, type ListCtl } from "./listctl";
 import { bumpMedia } from "./media";
@@ -58,6 +60,7 @@ export type Modal =
       secret?: boolean;
     }
   | { kind: "filter"; ctl: ListCtl }
+  | { kind: "capture"; title: string; target: "pad" | "key"; done: (value: string) => void | Promise<void> }
   | { kind: "code"; eyebrow: string; title: string; done: (code: string[]) => void | Promise<void> };
 
 let nextKey = 1;
@@ -105,6 +108,8 @@ class Ui {
   editVersion = $state(0);
   /** A view that reads the gamepad itself (editor, manual): true when it used the command. */
   navHook: ((n: Nav) => boolean) | null = null;
+  /** Capture dialog: receives the next key typed. */
+  captureKey: ((e: KeyboardEvent) => void) | null = null;
   /** The focused list is sorted by name: LT / RT jump between letters. */
   letters = $state(false);
   saver = $state<{ video: boolean; games: GameSummary[]; i: number } | null>(null);
@@ -196,10 +201,10 @@ class Ui {
     title: string,
     value: string,
     ok: (v: string) => void | Promise<void>,
-    opts: { max?: number; allowEmpty?: boolean; multiline?: boolean; hint?: string; secret?: boolean } = {},
+    opts: number | { max?: number; allowEmpty?: boolean; multiline?: boolean; hint?: string; secret?: boolean } = {},
   ): Promise<void> {
     this.text = value;
-    await this.openModal({ kind: "text", title, ok, ...opts });
+    await this.openModal({ kind: "text", title, ok, ...(typeof opts === "number" ? { max: opts } : opts) });
   }
 
   /** A game changed (sheet, images): pages and lists reload, its images too. */
@@ -407,6 +412,16 @@ class Ui {
 
   get previewDelay(): number {
     return this.settings?.interface.previewDelayMs ?? 1300;
+  }
+
+  /** What the hints print: the pad plugged in (or the keyboard), its remapped buttons, the
+   * glyph style chosen. */
+  get glyphs(): GlyphCtx {
+    const kind = this.pad?.kind ?? "keyboard";
+    const style = this.settings?.input.glyphs ?? "auto";
+    const labels = style === "auto" ? (kind === "keyboard" ? "xbox" : kind) : style;
+    const actions = kind === "keyboard" ? {} : (this.inputMap?.profiles[kind] ?? defaultActions(kind, this.confirmEast));
+    return { kind, labels, actions, keys: keyMap(this.settings?.input.keyboard) };
   }
 
   /** Settings read from the core: what the interface uses at once. */
