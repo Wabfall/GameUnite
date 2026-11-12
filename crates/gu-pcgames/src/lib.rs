@@ -1,11 +1,14 @@
 //! Installed and owned PC games: Steam, Epic Games, Ubisoft Connect, GOG, EA app,
 //! Battle.net and the Xbox app.
 
+pub mod battlenet;
+pub mod ea;
 pub mod epic;
 pub mod gog;
 pub mod platform;
 pub mod steam;
 pub mod ubisoft;
+pub mod uninstall;
 pub mod vdf;
 
 use gu_core::MediaKind;

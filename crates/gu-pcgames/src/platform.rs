@@ -91,3 +91,43 @@ pub fn galaxy_db() -> PathBuf {
         .map_or_else(|| PathBuf::from(r"C:\ProgramData"), PathBuf::from);
     program_data.join(r"GOG.com\Galaxy\storage\galaxy-2.0.db")
 }
+
+#[cfg(windows)]
+pub fn uninstall_entries() -> Vec<crate::uninstall::UninstallEntry> {
+    use winreg::{enums::*, RegKey};
+    const PATH: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
+    let mut out = Vec::new();
+    let roots = [
+        (HKEY_LOCAL_MACHINE, KEY_READ | KEY_WOW64_64KEY),
+        (HKEY_LOCAL_MACHINE, KEY_READ | KEY_WOW64_32KEY),
+        (HKEY_CURRENT_USER, KEY_READ),
+    ];
+    for (hive, flags) in roots {
+        let Ok(key) = RegKey::predef(hive).open_subkey_with_flags(PATH, flags) else {
+            continue;
+        };
+        for name in key.enum_keys().flatten() {
+            let Ok(k) = key.open_subkey_with_flags(&name, flags) else {
+                continue;
+            };
+            let Ok(display_name) = k.get_value::<String, _>("DisplayName") else {
+                continue;
+            };
+            out.push(crate::uninstall::UninstallEntry {
+                display_name,
+                install_location: k
+                    .get_value::<String, _>("InstallLocation")
+                    .ok()
+                    .filter(|s| !s.trim().is_empty())
+                    .map(|s| PathBuf::from(s.trim().trim_matches('"'))),
+                uninstall_string: k.get_value("UninstallString").ok(),
+            });
+        }
+    }
+    out
+}
+
+#[cfg(not(windows))]
+pub fn uninstall_entries() -> Vec<crate::uninstall::UninstallEntry> {
+    Vec::new()
+}
