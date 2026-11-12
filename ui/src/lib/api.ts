@@ -5,8 +5,10 @@ import type { Achievement } from "./bindings/Achievement";
 import type { ApolloStatus } from "./bindings/ApolloStatus";
 import type { BiosLine } from "./bindings/BiosLine";
 import type { Capabilities } from "./bindings/Capabilities";
+import type { ClientHostView } from "./bindings/ClientHostView";
 import type { CollectionRow } from "./bindings/CollectionRow";
 import type { DeviceView } from "./bindings/DeviceView";
+import type { FoundHostView } from "./bindings/FoundHostView";
 import type { DirRow } from "./bindings/DirRow";
 import type { DownloadFinished } from "./bindings/DownloadFinished";
 import type { EditField } from "./bindings/EditField";
@@ -201,6 +203,13 @@ export const api = {
   remoteRevoke: (id: string) => invoke<void>("remote_revoke", { id }),
   remoteApolloStatus: () => invoke<ApolloStatus>("remote_apollo_status"),
   remoteAddApollo: () => invoke<ApolloStatus>("remote_add_apollo"),
+  remoteDiscovered: () => invoke<FoundHostView[]>("remote_discovered"),
+  remoteHosts: () => invoke<ClientHostView[]>("remote_hosts"),
+  remoteFingerprint: (addr: string) => invoke<string>("remote_fingerprint", { addr }),
+  remotePairStart: (addr: string, fingerprint: string) => invoke<void>("remote_pair_start", { addr, fingerprint }),
+  remotePairFinish: (addr: string, fingerprint: string, code: string) =>
+    invoke<ClientHostView>("remote_pair_finish", { addr, fingerprint, code }),
+  remoteForget: (id: string) => invoke<void>("remote_forget", { id }),
 };
 
 const on =
@@ -224,6 +233,7 @@ export const events = {
   installProgress: on<InstallProgress>("install_progress"),
   remotePairingCode: on<PairingCode>("remote_pairing_code"),
   remoteDevicesChanged: on<null>("remote_devices_changed"),
+  remoteHostsChanged: on<null>("remote_hosts_changed"),
   downloadsChanged: on<Queue>("downloads-changed"),
   downloadFinished: on<DownloadFinished>("download-finished"),
 };

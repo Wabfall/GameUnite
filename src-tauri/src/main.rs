@@ -3,6 +3,7 @@
 mod commands;
 mod commands_downloads;
 mod commands_remote;
+mod commands_remote_client;
 mod commands_roots;
 mod commands_saves;
 mod console;
@@ -242,6 +243,12 @@ fn main() {
             commands_remote::remote_revoke,
             commands_remote::remote_apollo_status,
             commands_remote::remote_add_apollo,
+            commands_remote_client::remote_discovered,
+            commands_remote_client::remote_hosts,
+            commands_remote_client::remote_fingerprint,
+            commands_remote_client::remote_pair_start,
+            commands_remote_client::remote_pair_finish,
+            commands_remote_client::remote_forget,
         ])
         .setup(move |app| {
             let handle = app.handle().clone();

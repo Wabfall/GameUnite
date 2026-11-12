@@ -264,6 +264,11 @@ impl AppState {
         }
     }
 
+    /// The platform credential store (or the test store).
+    pub fn secrets(&self) -> &dyn Secrets {
+        self.secrets.as_ref()
+    }
+
     pub fn settings(&self) -> Settings {
         self.settings
             .read()

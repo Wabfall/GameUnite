@@ -165,9 +165,9 @@ The process Apollo starts must live exactly as long as the game. GameUnite is us
 - Create: `crates/gu-link/src/client.rs`, `crates/gu-app/src/remote_client.rs`, `ui/src/views/RemotePlay.svelte` (client side), `ui/src/lib/remote.ts` (+ test)
 - Modify: `crates/gu-app/src/cli.rs` (`--remote-hosts`, `--remote-pair <host>`, `--remote-library <host>` for tests and support)
 
-- [ ] **Step 1: Failing tests**: `LinkClient::new(addr, pinned_fp, token)` refuses a server whose certificate fingerprint differs (test with two certificates from `cert.rs` and the Task 2 server); pairing flow against the test server stores `{ id, name, addr, fp, token, macs }` in `config_dir/remote/hosts.json`, token through `Secrets` (Credential Manager / Keychain / Secret Service), never in the JSON; the UI helper lists hosts found by mDNS minus paired ones, and paired ones with "online / asleep" from a 2-second `/v1/info` probe.
-- [ ] **Step 2: Implement**; Settings › Remote play (client side): "PCs on this network" (mDNS), A on one → "Enter the code shown on <host>" (on-screen keyboard, digits), paired list with "Forget"; a host can also be added by address for networks without multicast (VPN).
-- [ ] **Step 3: Commit** `feat(remote): pair with a host from the client`.
+- [x] **Step 1: Failing tests**: `LinkClient::new(addr, pinned_fp, token)` refuses a server whose certificate fingerprint differs (test with two certificates from `cert.rs` and the Task 2 server); pairing flow against the test server stores `{ id, name, addr, fp, token, macs }` in `config_dir/remote/hosts.json`, token through `Secrets` (Credential Manager / Keychain / Secret Service), never in the JSON; the UI helper lists hosts found by mDNS minus paired ones, and paired ones with "online / asleep" from a 2-second `/v1/info` probe.
+- [x] **Step 2: Implement**; Settings › Remote play (client side): "PCs on this network" (mDNS), A on one → "Enter the code shown on <host>" (on-screen keyboard, digits), paired list with "Forget"; a host can also be added by address for networks without multicast (VPN).
+- [x] **Step 3: Commit** `feat(remote): pair with a host from the client`.
 
 ### Task 7: Host games in the client library
 

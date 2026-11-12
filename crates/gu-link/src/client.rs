@@ -1,0 +1,419 @@
+//! The client side of the link: a host's HTTPS API, with its certificate pinned at pairing.
+
+use crate::{Info, LibraryItem, Status};
+use anyhow::{anyhow, Context};
+use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
+use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
+use rustls::{DigitallySignedStruct, SignatureScheme};
+use serde::Deserialize;
+use sha2::{Digest, Sha256};
+use std::net::SocketAddr;
+use std::sync::Arc;
+use std::time::Duration;
+
+/// A device the host paired with us.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PairedDevice {
+    pub id: String,
+    pub name: String,
+}
+
+/// What `/v1/pair/finish` answers.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PairResult {
+    pub token: String,
+    pub device: Option<PairedDevice>,
+}
+
+/// Refuses a server whose certificate is not the one pinned at pairing.
+#[derive(Debug)]
+struct PinnedCertificate {
+    expected: [u8; 32],
+    provider: Arc<rustls::crypto::CryptoProvider>,
+}
+
+impl ServerCertVerifier for PinnedCertificate {
+    fn verify_server_cert(
+        &self,
+        end_entity: &CertificateDer<'_>,
+        _intermediates: &[CertificateDer<'_>],
+        _server_name: &ServerName<'_>,
+        _ocsp_response: &[u8],
+        _now: UnixTime,
+    ) -> Result<ServerCertVerified, rustls::Error> {
+        let got = Sha256::digest(end_entity.as_ref());
+        if got.as_slice() == self.expected {
+            Ok(ServerCertVerified::assertion())
+        } else {
+            Err(rustls::Error::General(
+                "the host certificate does not match the one pinned at pairing".into(),
+            ))
+        }
+    }
+
+    fn verify_tls12_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        rustls::crypto::verify_tls12_signature(
+            message,
+            cert,
+            dss,
+            &self.provider.signature_verification_algorithms,
+        )
+    }
+
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        rustls::crypto::verify_tls13_signature(
+            message,
+            cert,
+            dss,
+            &self.provider.signature_verification_algorithms,
+        )
+    }
+
+    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
+        self.provider
+            .signature_verification_algorithms
+            .supported_schemes()
+    }
+}
+
+/// Accepts the certificate once and records it: used to pin a host added by address.
+#[derive(Debug)]
+struct RecordCertificate {
+    seen: Arc<std::sync::Mutex<Option<[u8; 32]>>>,
+    provider: Arc<rustls::crypto::CryptoProvider>,
+}
+
+impl ServerCertVerifier for RecordCertificate {
+    fn verify_server_cert(
+        &self,
+        end_entity: &CertificateDer<'_>,
+        _intermediates: &[CertificateDer<'_>],
+        _server_name: &ServerName<'_>,
+        _ocsp_response: &[u8],
+        _now: UnixTime,
+    ) -> Result<ServerCertVerified, rustls::Error> {
+        let hash = Sha256::digest(end_entity.as_ref());
+        let mut seen = self.seen.lock().unwrap_or_else(|e| e.into_inner());
+        *seen = Some(hash.into());
+        Ok(ServerCertVerified::assertion())
+    }
+
+    fn verify_tls12_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        rustls::crypto::verify_tls12_signature(
+            message,
+            cert,
+            dss,
+            &self.provider.signature_verification_algorithms,
+        )
+    }
+
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        rustls::crypto::verify_tls13_signature(
+            message,
+            cert,
+            dss,
+            &self.provider.signature_verification_algorithms,
+        )
+    }
+
+    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
+        self.provider
+            .signature_verification_algorithms
+            .supported_schemes()
+    }
+}
+
+/// The certificate fingerprint a host at `addr` presents, for a host added by address.
+/// The caller stores it and pins it before sending the pairing code.
+pub fn fetch_fingerprint(addr: SocketAddr, timeout: Duration) -> anyhow::Result<String> {
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let seen = Arc::new(std::sync::Mutex::new(None));
+    let config = rustls::ClientConfig::builder_with_provider(provider.clone())
+        .with_safe_default_protocol_versions()?
+        .dangerous()
+        .with_custom_certificate_verifier(Arc::new(RecordCertificate {
+            seen: seen.clone(),
+            provider,
+        }))
+        .with_no_client_auth();
+    let http = reqwest::blocking::Client::builder()
+        .use_preconfigured_tls(config)
+        .connect_timeout(timeout.min(Duration::from_secs(5)))
+        .timeout(timeout)
+        .build()?;
+    let response = http.get(format!("https://{addr}/v1/info")).send()?;
+    if !response.status().is_success() {
+        return Err(anyhow!("host answered {}", response.status()));
+    }
+    let seen = *seen.lock().unwrap_or_else(|e| e.into_inner());
+    seen.map(|f| hex::encode(f))
+        .ok_or_else(|| anyhow!("the host presented no certificate"))
+}
+
+/// A paired host reached over HTTPS.
+#[derive(Clone)]
+pub struct LinkClient {
+    base: String,
+    token: Option<String>,
+    http: reqwest::blocking::Client,
+}
+
+impl LinkClient {
+    /// `fingerprint` is the hex SHA-256 pinned when the host was paired; any other certificate
+    /// is refused before a request is sent.
+    pub fn new(addr: SocketAddr, fingerprint: &str, token: Option<&str>) -> anyhow::Result<Self> {
+        Self::with_timeout(addr, fingerprint, token, Duration::from_secs(10))
+    }
+
+    pub fn with_timeout(
+        addr: SocketAddr,
+        fingerprint: &str,
+        token: Option<&str>,
+        timeout: Duration,
+    ) -> anyhow::Result<Self> {
+        let raw = hex::decode(fingerprint.trim())
+            .map_err(|e| anyhow!("invalid certificate fingerprint: {e}"))?;
+        let expected: [u8; 32] = raw
+            .try_into()
+            .map_err(|_| anyhow!("the certificate fingerprint must be 32 bytes"))?;
+        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let config = rustls::ClientConfig::builder_with_provider(provider.clone())
+            .with_safe_default_protocol_versions()?
+            .dangerous()
+            .with_custom_certificate_verifier(Arc::new(PinnedCertificate {
+                expected,
+                provider,
+            }))
+            .with_no_client_auth();
+        let http = reqwest::blocking::Client::builder()
+            .use_preconfigured_tls(config)
+            .connect_timeout(timeout.min(Duration::from_secs(5)))
+            .timeout(timeout)
+            .build()?;
+        Ok(Self {
+            base: format!("https://{addr}"),
+            token: token.map(str::to_string),
+            http,
+        })
+    }
+
+    fn request(&self, method: reqwest::Method, path: &str) -> reqwest::blocking::RequestBuilder {
+        let mut r = self.http.request(method, format!("{}{path}", self.base));
+        if let Some(token) = &self.token {
+            r = r.bearer_auth(token);
+        }
+        r
+    }
+
+    /// The host's identity; the only route that needs no token.
+    pub fn info(&self) -> anyhow::Result<Info> {
+        let response = self.request(reqwest::Method::GET, "/v1/info").send()?;
+        if !response.status().is_success() {
+            return Err(anyhow!("host answered {}", response.status()));
+        }
+        Ok(response.json()?)
+    }
+
+    pub fn start_pairing(&self, name: &str) -> anyhow::Result<()> {
+        let response = self
+            .request(reqwest::Method::POST, "/v1/pair/start")
+            .json(&serde_json::json!({ "name": name }))
+            .send()?;
+        if response.status().as_u16() != 202 {
+            return Err(anyhow!("pairing refused: {}", response.status()));
+        }
+        Ok(())
+    }
+
+    pub fn finish_pairing(&self, code: &str) -> anyhow::Result<PairResult> {
+        let response = self
+            .request(reqwest::Method::POST, "/v1/pair/finish")
+            .json(&serde_json::json!({ "code": code }))
+            .send()?;
+        if !response.status().is_success() {
+            return Err(anyhow!("pairing refused: {}", response.status()));
+        }
+        Ok(response.json()?)
+    }
+
+    pub fn library(&self) -> anyhow::Result<Vec<LibraryItem>> {
+        let response = self.request(reqwest::Method::GET, "/v1/library").send()?;
+        if !response.status().is_success() {
+            return Err(anyhow!("host answered {}", response.status()));
+        }
+        Ok(response.json()?)
+    }
+
+    /// The bytes of a shared image; the path comes from the host's library, never from here.
+    pub fn image(&self, game: &str, kind: &str) -> anyhow::Result<Vec<u8>> {
+        let response = self
+            .request(
+                reqwest::Method::GET,
+                &format!("/v1/image/{game}/{kind}"),
+            )
+            .send()?;
+        if !response.status().is_success() {
+            return Err(anyhow!("host answered {}", response.status()));
+        }
+        Ok(response.bytes()?.to_vec())
+    }
+
+    pub fn play(&self, game: &str) -> anyhow::Result<()> {
+        let response = self
+            .request(reqwest::Method::POST, "/v1/play")
+            .json(&serde_json::json!({ "game": game }))
+            .send()?;
+        if !response.status().is_success() {
+            return Err(anyhow!("the host refused to play: {}", response.status()));
+        }
+        Ok(())
+    }
+
+    pub fn quit(&self) -> anyhow::Result<()> {
+        let response = self.request(reqwest::Method::POST, "/v1/quit").send()?;
+        if !response.status().is_success() {
+            return Err(anyhow!("the host refused to quit: {}", response.status()));
+        }
+        Ok(())
+    }
+
+    pub fn status(&self) -> anyhow::Result<Status> {
+        let response = self.request(reqwest::Method::GET, "/v1/status").send()?;
+        if !response.status().is_success() {
+            return Err(anyhow!("host answered {}", response.status()));
+        }
+        Ok(response.json().context("reading the host status")?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cert;
+    use crate::pairing::Pairing;
+    use crate::server::{self, HostApi, ServerHandle};
+    use crate::{PlayRequest, Status};
+    use std::path::PathBuf;
+    use std::sync::Mutex;
+
+    struct FakeHost {
+        code: Mutex<Option<String>>,
+    }
+
+    impl HostApi for FakeHost {
+        fn info(&self) -> Info {
+            Info {
+                id: "host-1".into(),
+                name: "Test PC".into(),
+                version: "0.1.0".into(),
+                platform: "windows".into(),
+                macs: vec![],
+                moonlight_app: "GameUnite".into(),
+            }
+        }
+
+        fn library(&self) -> Vec<LibraryItem> {
+            vec![LibraryItem {
+                id: "7".into(),
+                system: "pcgames".into(),
+                name: "Game".into(),
+                key: Some("steam:7".into()),
+                images: vec![("cover".into(), "/v1/image/7/cover".into())],
+                playtime_s: 60,
+                last_played: None,
+                players_max: None,
+                genre: None,
+                year: None,
+                description: None,
+            }]
+        }
+
+        fn image(&self, game: &str, kind: &str) -> Option<PathBuf> {
+            (game == "7" && kind == "cover").then(|| PathBuf::from("cover.png"))
+        }
+
+        fn play(&self, _req: PlayRequest) -> Result<(), server::ApiError> {
+            Ok(())
+        }
+
+        fn quit(&self) -> Result<(), server::ApiError> {
+            Ok(())
+        }
+
+        fn status(&self) -> Status {
+            Status::default()
+        }
+
+        fn show_code(&self, code: &str, _client: &str) {
+            *self.code.lock().unwrap() = Some(code.to_string());
+        }
+    }
+
+    fn serve(dir: &std::path::Path) -> (ServerHandle, Arc<FakeHost>) {
+        let cert = cert::ensure(&dir.join("remote"), "test").unwrap();
+        let host = Arc::new(FakeHost {
+            code: Mutex::new(None),
+        });
+        let server = server::start(
+            "127.0.0.1:0".parse().unwrap(),
+            &cert,
+            Arc::new(Mutex::new(Pairing::default())),
+            None,
+            host.clone(),
+        )
+        .unwrap();
+        (server, host)
+    }
+
+    #[test]
+    fn only_the_pinned_certificate_is_accepted() {
+        let dir = tempfile::tempdir().unwrap();
+        let (server, _) = serve(dir.path());
+        let other = cert::ensure(&dir.path().join("other"), "other").unwrap();
+        let good = LinkClient::new(server.addr, &server.fingerprint, None).unwrap();
+        assert_eq!(good.info().unwrap().id, "host-1");
+        let bad = LinkClient::new(server.addr, &other.fingerprint, None).unwrap();
+        assert!(bad.info().is_err(), "another certificate is refused");
+        assert_eq!(
+            fetch_fingerprint(server.addr, Duration::from_secs(2)).unwrap(),
+            server.fingerprint,
+            "a host added by address gives its fingerprint before pairing"
+        );
+    }
+
+    #[test]
+    fn pairing_gives_a_token_that_opens_the_library() {
+        let dir = tempfile::tempdir().unwrap();
+        let (server, host) = serve(dir.path());
+        let client = LinkClient::new(server.addr, &server.fingerprint, None).unwrap();
+        client.start_pairing("Mac").unwrap();
+        let code = host.code.lock().unwrap().clone().expect("a code was shown");
+        let paired = client.finish_pairing(&code).unwrap();
+        assert_eq!(paired.token.len(), 64);
+        let with_token = LinkClient::new(server.addr, &server.fingerprint, Some(&paired.token))
+            .unwrap();
+        assert_eq!(with_token.library().unwrap()[0].name, "Game");
+    }
+}

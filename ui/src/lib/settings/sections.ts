@@ -3,8 +3,10 @@ import type { About } from "../bindings/About";
 import type { ApolloStatus } from "../bindings/ApolloStatus";
 import type { Btn } from "../bindings/Btn";
 import type { Capabilities } from "../bindings/Capabilities";
+import type { ClientHostView } from "../bindings/ClientHostView";
 import type { CollectionRow } from "../bindings/CollectionRow";
 import type { DeviceView } from "../bindings/DeviceView";
+import type { FoundHostView } from "../bindings/FoundHostView";
 import type { EventScripts } from "../bindings/EventScripts";
 import type { HomeSpec } from "../bindings/HomeSpec";
 import type { InputMap } from "../bindings/InputMap";
@@ -23,6 +25,7 @@ import { collectionName } from "../collections";
 import { buttonLabel, defaultActions } from "../glyphs";
 import { plural, locale, t } from "../i18n";
 import { KEY_ACTIONS, keyMap, prettyKey } from "../keymap";
+import { hostLabel, hostState } from "../remote";
 import { textOn } from "../theme";
 import { ui } from "../ui.svelte";
 import type { Actions } from "./actions";
@@ -44,6 +47,8 @@ export type SectionCtx = {
   stores: StoresStatus | null;
   remoteDevices: DeviceView[];
   remoteStatus: RemoteStatus | null;
+  remoteFound: FoundHostView[];
+  remoteClientHosts: ClientHostView[];
   apollo: ApolloStatus | null;
   roots: RootRow[];
   unrecognised: UnrecognisedRow[];
@@ -66,6 +71,8 @@ export const emptyContext = (): SectionCtx => ({
   stores: null,
   remoteDevices: [],
   remoteStatus: null,
+  remoteFound: [],
+  remoteClientHosts: [],
   apollo: null,
   roots: [],
   unrecognised: [],
@@ -73,7 +80,7 @@ export const emptyContext = (): SectionCtx => ({
 });
 
 export async function loadContext(): Promise<SectionCtx> {
-  const [themes, systems, collections, scripts, about, warnings, home, mode, inputMap, quality, cheevosUser, stores, remoteDevices, remoteStatus, apollo, roots, unrecognised] = await Promise.all([
+  const [themes, systems, collections, scripts, about, warnings, home, mode, inputMap, quality, cheevosUser, stores, remoteDevices, remoteStatus, remoteFound, remoteClientHosts, apollo, roots, unrecognised] = await Promise.all([
     api.themes().catch(() => []),
     api.systemList().catch(() => []),
     api.collections(true).catch(() => []),
@@ -88,11 +95,13 @@ export async function loadContext(): Promise<SectionCtx> {
     api.storesStatus().catch(() => null),
     api.remoteDevices().catch(() => []),
     api.remoteStatus().catch(() => null),
+    api.remoteDiscovered().catch(() => []),
+    api.remoteHosts().catch(() => []),
     api.remoteApolloStatus().catch(() => null),
     api.rootsList().catch(() => []),
     api.unrecognisedList().catch(() => []),
   ]);
-  return { themes, systems, collections, scripts, about, warnings, home, inputMap, quality, cheevosUser, stores, remoteDevices, remoteStatus, apollo, roots, unrecognised, theme: null, hasCode: mode?.hasCode ?? false };
+  return { themes, systems, collections, scripts, about, warnings, home, inputMap, quality, cheevosUser, stores, remoteDevices, remoteStatus, remoteFound, remoteClientHosts, apollo, roots, unrecognised, theme: null, hasCode: mode?.hasCode ?? false };
 }
 
 const toggle = (id: string, label: string, path: string, needs?: Need): Item => ({ kind: "toggle", id, label, path, needs });
@@ -428,7 +437,53 @@ function remoteItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
     { value: "pcgames", label: t("set.remote.pc") },
     ...c.systems.filter((x) => !x.hidden).map((x) => ({ value: x.id, label: x.fullName })),
   ];
-  const items: Item[] = [
+  const items: Item[] = [];
+  items.push({
+    kind: "info",
+    id: "remoteClientTitle",
+    label: t("set.remote.client.title"),
+    value: t("set.remote.client.hint"),
+  });
+  if (c.remoteFound.length) {
+    for (const h of c.remoteFound) {
+      items.push({
+        kind: "action",
+        id: `remoteFound:${h.id}`,
+        label: hostLabel(h),
+        value: t("set.remote.client.pair"),
+        run: () => a.pairRemoteHost(h),
+      });
+    }
+  } else {
+    items.push({ kind: "info", id: "remoteFoundNone", label: t("set.remote.found"), value: t("set.remote.found.none") });
+  }
+  items.push({
+    kind: "action",
+    id: "remoteAddress",
+    label: t("set.remote.client.address"),
+    run: () => a.addRemoteByAddress(),
+  });
+  if (c.remoteClientHosts.length) {
+    for (const h of c.remoteClientHosts) {
+      items.push({
+        kind: "action",
+        id: `remoteHost:${h.id}`,
+        label: hostLabel(h),
+        value: t(`set.remote.client.${hostState(h)}`),
+        run: () => a.forgetRemoteHost(h),
+      });
+    }
+  } else {
+    items.push({ kind: "info", id: "remoteClientNone", label: t("set.remote.client.paired"), value: t("set.remote.devices.none") });
+  }
+  items.push({ kind: "sep", id: "remoteClientSep" });
+  items.push({
+    kind: "info",
+    id: "remoteHostTitle",
+    label: t("set.remote.host.title"),
+    value: "",
+  });
+  items.push(
     toggle("remoteHost", t("set.remote.host"), "remote.hostEnabled"),
     {
       kind: "action",
@@ -445,7 +500,7 @@ function remoteItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
       run: () => a.toggleList("remote.sharedSystems", t("set.remote.systems"), systems, s.remote.sharedSystems),
     },
     { kind: "info", id: "remotePort", label: t("set.remote.port"), value: String(s.remote.port) },
-  ];
+  );
   if (s.remote.hostEnabled) {
     items.push({
       kind: "info",

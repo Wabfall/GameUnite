@@ -812,5 +812,21 @@
   "download.move_top": "Mettre en tête",
   "download.empty": "Aucun téléchargement en cours.",
   "download.queue": "Dans la file",
-  "download.completed": "Terminés"
+  "download.completed": "Terminés",
+  "set.remote.client.title": "PC depuis lesquels je joue",
+  "set.remote.client.hint": "Associe un PC qui partage ses jeux, puis joue-y depuis ici.",
+  "set.remote.found": "PC sur ce réseau",
+  "set.remote.found.none": "Aucun autre PC trouvé pour l'instant",
+  "set.remote.client.pair": "Associer",
+  "set.remote.client.address": "Ajouter un PC par adresse",
+  "set.remote.client.paired": "Mes PC",
+  "set.remote.client.online": "Allumé",
+  "set.remote.client.asleep": "En veille",
+  "set.remote.client.forget": "Oublier",
+  "set.remote.client.forget.confirm": "Oublier {name} ? Ses jeux quittent la bibliothèque et il faudra s'associer à nouveau.",
+  "set.remote.client.forgot": "{name} oublié",
+  "set.remote.client.code": "Code affiché sur {host}",
+  "set.remote.client.code.hint": "Six chiffres sur l'écran de l'autre PC.",
+  "set.remote.client.paired.toast": "Associé à {name}",
+  "set.remote.host.title": "Partage depuis ce PC"
 }

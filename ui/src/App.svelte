@@ -512,6 +512,7 @@
         pairingTimer = setTimeout(() => (pairing = null), 125_000);
       }),
       events.remoteDevicesChanged(() => (ui.settingsVersion++)),
+      events.remoteHostsChanged(() => (ui.settingsVersion++)),
       events.downloadsChanged((q) => ui.setDownloads(q)),
       events.downloadFinished((d) => {
         ui.notify(t("download.ready", { name: d.name }), {

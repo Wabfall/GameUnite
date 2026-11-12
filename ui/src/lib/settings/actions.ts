@@ -1,6 +1,8 @@
 import { api } from "../api";
 import type { Btn } from "../bindings/Btn";
+import type { ClientHostView } from "../bindings/ClientHostView";
 import type { DeviceView } from "../bindings/DeviceView";
+import type { FoundHostView } from "../bindings/FoundHostView";
 import type { PadKind } from "../bindings/PadKind";
 import type { SystemEntry } from "../bindings/SystemEntry";
 import { buttonLabel } from "../glyphs";
@@ -9,6 +11,25 @@ import { assignKey, keyMap, type KeyAction } from "../keymap";
 import { emulatorOptions } from "../launch";
 import { applyTheme } from "../theme";
 import { ui } from "../ui.svelte";
+
+/** The six digits the host shows, then the host is kept. */
+async function askRemoteCode(name: string, addr: string, fingerprint: string): Promise<void> {
+  await ui.askText(
+    t("set.remote.client.code", { host: name }),
+    "",
+    async (v) => {
+      try {
+        const host = await api.remotePairFinish(addr, fingerprint, v.trim());
+        await ui.closeModal();
+        ui.settingsVersion++;
+        ui.notify(t("set.remote.client.paired.toast", { name: host.name }));
+      } catch (e) {
+        ui.notify(ui.errorText(e));
+      }
+    },
+    { max: 6, hint: t("set.remote.client.code.hint") },
+  );
+}
 
 /** What the lines of the settings screen do besides changing a value. */
 export const actions = {
@@ -203,6 +224,39 @@ export const actions = {
       await api.remoteRevoke(d.id);
       ui.settingsVersion++;
       ui.notify(t("set.remote.removed", { name: d.name }));
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
+  },
+  /** Paired host found on the network: ask its code, then keep it. */
+  pairRemoteHost: async (host: FoundHostView) => {
+    try {
+      await api.remotePairStart(host.addr, host.fingerprint);
+      await askRemoteCode(host.name, host.addr, host.fingerprint);
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
+  },
+  /** A host on a network without multicast: address, then fingerprint, then code. */
+  addRemoteByAddress: async () => {
+    await ui.askText(t("set.remote.client.address"), "", async (v) => {
+      const addr = v.trim().includes(":") ? v.trim() : `${v.trim()}:47800`;
+      try {
+        const fingerprint = await api.remoteFingerprint(addr);
+        await api.remotePairStart(addr, fingerprint);
+        await ui.closeModal();
+        await askRemoteCode(addr, addr, fingerprint);
+      } catch (e) {
+        ui.notify(ui.errorText(e));
+      }
+    }, { max: 80 });
+  },
+  forgetRemoteHost: async (host: ClientHostView) => {
+    if (!(await ui.confirm(t("set.remote.client.forget.confirm", { name: host.name }), t("set.remote.client.forget")))) return;
+    try {
+      await api.remoteForget(host.id);
+      ui.settingsVersion++;
+      ui.notify(t("set.remote.client.forgot", { name: host.name }));
     } catch (e) {
       ui.notify(ui.errorText(e));
     }

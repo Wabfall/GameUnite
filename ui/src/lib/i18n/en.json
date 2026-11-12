@@ -812,5 +812,21 @@
   "download.move_top": "Move to top",
   "download.empty": "No downloads.",
   "download.queue": "In the queue",
-  "download.completed": "Completed"
+  "download.completed": "Completed",
+  "set.remote.client.title": "PCs I play from",
+  "set.remote.client.hint": "Pair with a PC that shares its games, then play them from here.",
+  "set.remote.found": "PCs on this network",
+  "set.remote.found.none": "No other PC found yet",
+  "set.remote.client.pair": "Pair",
+  "set.remote.client.address": "Add a PC by address",
+  "set.remote.client.paired": "My PCs",
+  "set.remote.client.online": "Online",
+  "set.remote.client.asleep": "Asleep",
+  "set.remote.client.forget": "Forget",
+  "set.remote.client.forget.confirm": "Forget {name}? Its games leave the library and you will have to pair again.",
+  "set.remote.client.forgot": "{name} forgotten",
+  "set.remote.client.code": "Code shown on {host}",
+  "set.remote.client.code.hint": "Six digits on the other PC's screen.",
+  "set.remote.client.paired.toast": "Paired with {name}",
+  "set.remote.host.title": "Sharing from this PC"
 }
