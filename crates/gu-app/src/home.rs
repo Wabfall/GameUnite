@@ -22,6 +22,52 @@ pub fn load_home(path: &Path) -> (HomeSpec, Option<String>) {
     }
 }
 
+/// Writes `home.json` with only the useful keys (no `null`, `false` nor empty list); the
+/// previous file is kept as `home.json.bak`. Refusals: the codes of `HomeSpec::check`.
+pub fn save_home(path: &Path, spec: &HomeSpec) -> Result<(), String> {
+    spec.check()?;
+    let mut v = serde_json::to_value(spec).map_err(|e| e.to_string())?;
+    compact(&mut v);
+    let text = serde_json::to_string_pretty(&v).map_err(|e| e.to_string())? + "\n";
+    backup(path).map_err(|e| e.to_string())?;
+    let tmp = path.with_extension("json.tmp");
+    std::fs::write(&tmp, text)
+        .and_then(|_| std::fs::rename(&tmp, path))
+        .map_err(|e| e.to_string())
+}
+
+/// Back to the built-in home: the file goes to `home.json.bak`.
+pub fn reset_home(path: &Path) -> std::io::Result<()> {
+    if path.is_file() {
+        backup(path)?;
+        std::fs::remove_file(path)?;
+    }
+    Ok(())
+}
+
+fn backup(path: &Path) -> std::io::Result<()> {
+    if path.is_file() {
+        std::fs::copy(path, path.with_extension("json.bak"))?;
+    }
+    Ok(())
+}
+
+fn compact(v: &mut serde_json::Value) {
+    use serde_json::Value;
+    match v {
+        Value::Object(m) => {
+            m.retain(|_, x| {
+                !(x.is_null()
+                    || *x == Value::Bool(false)
+                    || x.as_array().is_some_and(|a| a.is_empty()))
+            });
+            m.values_mut().for_each(compact);
+        }
+        Value::Array(a) => a.iter_mut().for_each(compact),
+        _ => {}
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -68,5 +114,35 @@ mod tests {
         let (spec, w) = load_home(&p);
         assert_eq!(spec, default_home());
         assert!(w.unwrap().contains("home.json"));
+    }
+
+    #[test]
+    fn saves_compact_json_with_a_backup_and_resets() {
+        let tmp = tempfile::tempdir().unwrap();
+        let p = tmp.path().join("home.json");
+        let mut spec = default_home();
+        spec.rows.truncate(2);
+        save_home(&p, &spec).unwrap();
+        let text = std::fs::read_to_string(&p).unwrap();
+        assert!(!text.contains("null") && !text.contains("false"), "{text}");
+        assert!(text.contains("\"type\": \"continue\""));
+        assert_eq!(load_home(&p).0, spec);
+        spec.rows.truncate(1);
+        save_home(&p, &spec).unwrap();
+        let bak: gu_library::HomeSpec =
+            serde_json::from_str(&std::fs::read_to_string(p.with_extension("json.bak")).unwrap())
+                .unwrap();
+        assert_eq!(bak.rows.len(), 2, "the previous file is kept");
+        spec.rows.clear();
+        assert_eq!(save_home(&p, &spec), Err("home_empty".into()));
+        assert_eq!(
+            load_home(&p).0.rows.len(),
+            1,
+            "a refused spec writes nothing"
+        );
+        reset_home(&p).unwrap();
+        assert!(!p.exists());
+        assert_eq!(load_home(&p).0, default_home());
+        reset_home(&p).unwrap();
     }
 }
