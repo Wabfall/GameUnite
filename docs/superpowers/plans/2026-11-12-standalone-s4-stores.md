@@ -1784,7 +1784,7 @@ git commit -m "feat(app): install command for owned games, Steam connect and dis
 **Files:**
 - Modify: `ui/src/lib/api.ts`, `ui/src/lib/filters.ts`, `ui/src/lib/launch.ts`, `ui/src/lib/settings/sections.ts`
 - Modify: `ui/src/lib/i18n/en.json`, `ui/src/lib/i18n/fr.json`
-- Modify: `ui/src/components/GameTile.svelte`, `ui/src/views/Game.svelte`
+- Modify: `ui/src/components/Poster.svelte`, `ui/src/components/Wide.svelte`, `ui/src/views/Game.svelte`
 - Test: `ui/src/lib/filters.test.ts`, `ui/src/lib/launch.test.ts`, `ui/src/lib/settings/sections.test.ts`
 
 - [ ] **Step 1: Write the failing tests.** `filters.test.ts`:
