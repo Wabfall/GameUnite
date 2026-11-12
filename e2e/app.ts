@@ -197,6 +197,8 @@ async function start(fx: Fixture, port: number, extraEnv: Record<string, string>
     env: {
       ...process.env,
       GAMEUNITE_DATA_DIR: fx.data,
+      // The test library's Steam folder: never the real one in the registry.
+      GAMEUNITE_STEAM_DIR: join(fx.data, "steam"),
       WEBVIEW2_USER_DATA_FOLDER: join(fx.root, "webview"),
       WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} --autoplay-policy=no-user-gesture-required`,
       ...extraEnv,

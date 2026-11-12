@@ -20,6 +20,10 @@ pub fn ubisoft_games(installs: &[(String, PathBuf)]) -> Vec<PcGame> {
                 name,
                 install_dir: Some(dir.clone()),
                 launch_uri: format!("uplay://launch/{id}/0"),
+                install_uri: None,
+                installed: true,
+                playtime_s: None,
+                last_played: None,
                 images: Vec::new(),
             })
         })

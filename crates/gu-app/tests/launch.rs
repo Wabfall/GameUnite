@@ -7,7 +7,10 @@ use gu_app::play::{FailureKind, LaunchFailure};
 use gu_app::resolve::{
     alternatives, discs, emulator_choice, prepare, system_emulator_choice, Plan,
 };
+use gu_core::SystemInfo;
 use gu_launcher::RealEnv;
+use gu_library::{ImportBatch, ImportGame, ImportSystem};
+use std::path::PathBuf;
 
 #[test]
 fn emulator_choice_lists_the_system_commands() {
@@ -78,5 +81,46 @@ fn multi_disc_games_and_disc_choice() {
         args(&lib).ends_with(r#"Multi (Disc 2).txt""#),
         "{}",
         args(&lib)
+    );
+}
+
+#[test]
+fn an_uninstalled_store_game_is_not_launched() {
+    let f = fake_esde("%HIDEWINDOW% %EMULATOR_OS-SHELL% /C exit 0");
+    let mut lib = f.lib.lock().unwrap();
+    let mut owned = ImportGame::new("steam:2", "Owned", "steam");
+    owned.installed = false;
+    owned.launch_uri = Some("steam://rungameid/2".into());
+    owned.install_uri = Some("steam://install/2".into());
+    let batch = ImportBatch {
+        systems: vec![ImportSystem {
+            info: SystemInfo {
+                id: "pcgames".into(),
+                name: "PC".into(),
+                full_name: "PC (Windows)".into(),
+                manufacturer: Some("PC".into()),
+                year: None,
+                rom_dir: PathBuf::new(),
+                extensions: Vec::new(),
+                platform_ids: vec!["pc".into()],
+                sort_order: 0,
+                hidden: false,
+            },
+            alt_emulator: None,
+            games: vec![owned],
+        }],
+        collections: Vec::new(),
+    };
+    lib.apply_import(&batch, 1).unwrap();
+    let id = lib.game_id("pcgames", "steam:2").unwrap().unwrap();
+    let err = prepare(&f.src, &lib, id, None, &RealEnv).unwrap_err();
+    assert!(err.to_string().contains("not installed"), "{err}");
+    assert_eq!(
+        lib.launch_prefs(id)
+            .unwrap()
+            .unwrap()
+            .install_uri
+            .as_deref(),
+        Some("steam://install/2")
     );
 }

@@ -4,6 +4,10 @@ import type { GameSummary } from "./GameSummary";
 
 export type GameDetail = { summary: GameSummary, path: string, isDir: boolean, description: string | null, releaseDate: string | null, developer: string | null, publisher: string | null, playersMin: number | null, launchUri: string | null, altEmulator: string | null, folderlink: string | null, installDir: string | null, 
 /**
+ * Opens the store client on an owned game that is not installed.
+ */
+installUri: string | null, 
+/**
  * Emulator chosen in GameUnite for this game.
  */
 emulatorOverride: string | null, 

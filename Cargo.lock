@@ -1528,6 +1528,7 @@ dependencies = [
  "gu-library",
  "gu-media",
  "gu-pads",
+ "gu-pcgames",
  "gu-quality",
  "gu-scraper",
  "serde",
@@ -2061,6 +2062,8 @@ name = "gu-pcgames"
 version = "0.1.0"
 dependencies = [
  "gu-core",
+ "quick-xml 0.37.5",
+ "rusqlite",
  "serde",
  "serde_json",
  "tempfile",

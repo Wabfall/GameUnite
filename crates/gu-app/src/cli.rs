@@ -68,6 +68,12 @@ pub enum CliCommand {
     CheevosLogout,
     /// Account and, for each installed emulator, whether its file is up to date.
     CheevosStatus,
+    /// Saves the Steam Web API key and asks Steam once.
+    SteamConnect(String),
+    /// Forgets the Steam key and the cached owned games.
+    SteamDisconnect,
+    /// Refreshes the owned lists, then imports.
+    StoresRefresh,
 }
 
 impl CliCommand {
@@ -158,6 +164,9 @@ pub fn parse_flags(args: &[String]) -> anyhow::Result<Option<CliCommand>> {
             "--cheevos-login" => cmd = Some(CliCommand::CheevosLogin),
             "--cheevos-logout" => cmd = Some(CliCommand::CheevosLogout),
             "--cheevos-status" => cmd = Some(CliCommand::CheevosStatus),
+            "--steam-connect" => cmd = Some(CliCommand::SteamConnect(value(&mut it, a)?)),
+            "--steam-disconnect" => cmd = Some(CliCommand::SteamDisconnect),
+            "--stores-refresh" => cmd = Some(CliCommand::StoresRefresh),
             "--limit" => limit = value(&mut it, a)?.parse().context("--limit")?,
             "--json" => {}
             other if other.starts_with("--") => bail!("unknown option {other}"),
@@ -178,10 +187,10 @@ pub fn parse_flags(args: &[String]) -> anyhow::Result<Option<CliCommand>> {
     Ok(cmd)
 }
 
-/// `<system>/<file>`, or `steam:<appid>`, `epic:<app>`, `ubisoft:<id>`.
+/// `<system>/<file>`, or `steam:<appid>`, `epic:<app>`, `gog:<id>`…
 pub fn split_game(arg: &str) -> anyhow::Result<(&str, &str)> {
     if let Some((store, _)) = arg.split_once(':') {
-        if ["steam", "epic", "ubisoft"].contains(&store) {
+        if ["steam", "epic", "ubisoft", "gog", "ea", "battlenet", "xbox"].contains(&store) {
             return Ok((PC_SYSTEM, arg));
         }
     }
@@ -665,6 +674,73 @@ pub fn run_console(
                     out.push_str(&format!("{id}: {e}\n"));
                 }
             }
+            Ok(out)
+        }
+        CliCommand::SteamConnect(key) => {
+            let id = crate::stores::steam_id(settings.pc_games.steam_id.as_deref()).ok_or_else(
+                || anyhow!("no Steam account found: sign in to Steam or set the SteamID"),
+            )?;
+            credentials::set_steam_key(&KeyringSecrets, key)?;
+            let http = ReqwestHttp::new().map_err(|e| anyhow!(e))?;
+            match crate::stores::refresh_steam(
+                &paths.cache_dir,
+                &KeyringSecrets,
+                &http,
+                &id,
+                chrono::Utc::now().timestamp(),
+            ) {
+                Ok(n) => Ok(format!("Steam connected: {n} games owned\n")),
+                Err(e) => {
+                    // A wrong key or a private profile never stays in the credential store.
+                    let _ = credentials::set_steam_key(&KeyringSecrets, "");
+                    Err(e)
+                }
+            }
+        }
+        CliCommand::SteamDisconnect => {
+            crate::stores::disconnect_steam(&paths.cache_dir, &KeyringSecrets)?;
+            Ok("Steam disconnected\n".into())
+        }
+        CliCommand::StoresRefresh => {
+            let mut out = String::new();
+            if credentials::steam_key(&KeyringSecrets).is_some() {
+                if let Some(id) = crate::stores::steam_id(settings.pc_games.steam_id.as_deref()) {
+                    let http = ReqwestHttp::new().map_err(|e| anyhow!(e))?;
+                    match crate::stores::refresh_steam(
+                        &paths.cache_dir,
+                        &KeyringSecrets,
+                        &http,
+                        &id,
+                        chrono::Utc::now().timestamp(),
+                    ) {
+                        Ok(n) => out.push_str(&format!("Steam: {n} owned\n")),
+                        Err(e) => out.push_str(&format!("Steam: {e}\n")),
+                    }
+                }
+            }
+            let steam_dir = gu_pcgames::platform::steam_dir().unwrap_or_default();
+            let owned = crate::stores::owned_cached(&paths.cache_dir, &steam_dir);
+            let games = gu_pcgames::detect_all(settings.pc_games.pc_sources(), &owned);
+            for store in [
+                gu_pcgames::Store::Steam,
+                gu_pcgames::Store::Epic,
+                gu_pcgames::Store::Ubisoft,
+                gu_pcgames::Store::Gog,
+                gu_pcgames::Store::Ea,
+                gu_pcgames::Store::Battlenet,
+                gu_pcgames::Store::Xbox,
+            ] {
+                let n = games.iter().filter(|g| g.store == store).count();
+                out.push_str(&format!("{}: {n}\n", store.label()));
+            }
+            let (r, warnings) = run_import(paths, settings, home)?;
+            for w in warnings {
+                out.push_str(&format!("warning: {w}\n"));
+            }
+            out.push_str(&format!(
+                "import: +{} ~{} -{}\n",
+                r.added, r.updated, r.removed
+            ));
             Ok(out)
         }
         CliCommand::Launch(_) | CliCommand::Continue => bail!("this command opens the interface"),

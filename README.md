@@ -16,7 +16,7 @@ It has its own library database, scraper, collections, themes and launcher. Alre
 
 - **Controller first**: Xbox, PlayStation and Switch Pro controllers, read in the Rust core (also in the background), with matching button glyphs. Keyboard and mouse work too.
 - **Fast**: 3,000 games at 60 fps, start-up under 2 s with a warm cache.
-- **PC games**: Steam, Epic Games Store and Ubisoft Connect libraries are detected automatically.
+- **PC games**: Steam, Epic Games, GOG, Ubisoft Connect, EA app, Battle.net and Xbox app games, installed or owned (Steam account, GOG Galaxy, Heroic).
 - **Emulation**: per-system and per-game emulator choice, multi-disc `.m3u`, folder games (PS3, Wii U…), play time tracking, a controller combo to quit any emulator.
 - **Emulator setup**: installs open-source emulators and RetroArch cores from a catalogue with pinned SHA-256 hashes (guided download for emulators whose license forbids redistribution, configure-only for Switch), checks BIOS files by MD5 without ever downloading them. Before each launch it sets up the connected controllers (players 1 to 4, the same shortcuts in every emulator), the graphics quality for your GPU and screen (resolution scale, 60 fps and widescreen patches) and RetroAchievements; every key it writes is tracked, a value you change by hand is left alone, and `--release` puts the original files back.
 - **Library tools**: favorites, quick filters and sorts, saved filters, jump to letter, "Surprise me", automatic and custom collections, a metadata editor with field locks, hidden games, PDF manuals.

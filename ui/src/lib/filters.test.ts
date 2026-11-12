@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { describeFilter, emptyFilter, mergeQuery, nextSort, presetOf, stars, withPreset } from "./filters";
+import { describeFilter, emptyFilter, mergeQuery, nextSort, PRESETS, presetOf, stars, withPreset } from "./filters";
 import { setLanguage } from "./i18n";
 
 describe("filters", () => {
@@ -19,6 +19,12 @@ describe("filters", () => {
     expect(presetOf(withPreset({ systems: ["n64"] }))).toBe("sys:n64");
     expect(presetOf(withPreset({ minRating: 0.8, favoritesOnly: true }))).toBeNull();
     expect(presetOf(withPreset({ text: "   " }))).toBe("all");
+  });
+
+  it("has an Installed chip", () => {
+    const chip = PRESETS.find((p) => p.id === "installed");
+    expect(chip?.filter).toEqual({ installedOnly: true });
+    expect(presetOf(withPreset({ installedOnly: true }))).toBe("installed");
   });
 
   it("describes a filter and cycles sorts", () => {

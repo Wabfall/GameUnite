@@ -213,6 +213,26 @@ impl AppState {
         if self.importing.swap(true, Ordering::SeqCst) {
             return Ok(None);
         }
+        let pc = self.settings().pc_games;
+        if pc.steam && pc.show_owned && creds::steam_key(self.secrets.as_ref()).is_some() {
+            let now = chrono::Utc::now().timestamp();
+            if gu_app::stores::needs_refresh(&self.paths.cache_dir, now) {
+                if let (Some(id), Ok(http)) = (
+                    gu_app::stores::steam_id(pc.steam_id.as_deref()),
+                    self.http(),
+                ) {
+                    if let Err(e) = gu_app::stores::refresh_steam(
+                        &self.paths.cache_dir,
+                        self.secrets.as_ref(),
+                        http.as_ref(),
+                        &id,
+                        now,
+                    ) {
+                        tracing::warn!("Steam owned games: {e}");
+                    }
+                }
+            }
+        }
         let result = run_import(&self.paths, &self.settings(), &self.home);
         self.importing.store(false, Ordering::SeqCst);
         let (report, warnings) = result?;
@@ -222,6 +242,58 @@ impl AppState {
         *locked(&self.warnings) = warnings;
         *locked(&self.sources) = None;
         Ok(Some(report))
+    }
+
+    pub fn stores_status(&self) -> crate::commands::StoresStatus {
+        let s = self.settings();
+        let cache = &self.paths.cache_dir;
+        let steam_dir = gu_pcgames::platform::steam_dir().unwrap_or_default();
+        crate::commands::StoresStatus {
+            steam_connected: creds::steam_key(self.secrets.as_ref()).is_some(),
+            steam_id: gu_app::stores::steam_id(s.pc_games.steam_id.as_deref()),
+            steam_refreshed_at: gu_app::stores::refreshed_at(cache),
+            steam_owned: gu_app::stores::owned_cached(cache, &steam_dir).len(),
+            gog_galaxy: gu_pcgames::platform::galaxy_db().is_file(),
+            legendary: gu_pcgames::platform::legendary_metadata_dirs()
+                .iter()
+                .any(|d| d.is_dir()),
+        }
+    }
+
+    /// Saves the key, asks Steam once; a wrong key or a private profile is not kept.
+    pub fn steam_connect(&self, key: &str) -> anyhow::Result<usize> {
+        let id = gu_app::stores::steam_id(self.settings().pc_games.steam_id.as_deref())
+            .ok_or_else(|| {
+                anyhow!("no Steam account found: sign in to Steam or set the SteamID")
+            })?;
+        creds::set_steam_key(self.secrets.as_ref(), key)?;
+        let http = self.http()?;
+        match gu_app::stores::refresh_steam(
+            &self.paths.cache_dir,
+            self.secrets.as_ref(),
+            http.as_ref(),
+            &id,
+            chrono::Utc::now().timestamp(),
+        ) {
+            Ok(n) => {
+                *locked(&self.sources) = None;
+                Ok(n)
+            }
+            Err(e) => {
+                let _ = creds::set_steam_key(self.secrets.as_ref(), "");
+                Err(e)
+            }
+        }
+    }
+
+    pub fn steam_disconnect(&self) -> anyhow::Result<()> {
+        gu_app::stores::disconnect_steam(&self.paths.cache_dir, self.secrets.as_ref())?;
+        *locked(&self.sources) = None;
+        Ok(())
+    }
+
+    pub fn install_store_game(&self, id: GameId) -> anyhow::Result<()> {
+        gu_app::stores::open_install(&locked(&self.lib), id)
     }
 
     pub fn ui_settings(&self) -> UiSettings {
