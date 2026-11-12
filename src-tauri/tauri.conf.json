@@ -23,7 +23,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; img-src 'self' data: blob: http://gu.localhost gu:; media-src http://gu.localhost gu:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src ipc: http://ipc.localhost http://gu.localhost gu:"
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; img-src 'self' data: blob: http://gu.localhost gu:; media-src http://gu.localhost gu:; style-src 'self' 'unsafe-inline'; font-src 'self' data: http://gu.localhost gu:; connect-src ipc: http://ipc.localhost http://gu.localhost gu:"
     }
   },
   "bundle": {

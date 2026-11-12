@@ -10,6 +10,7 @@ mod scraper;
 mod session;
 mod state;
 mod updates;
+mod watch;
 mod writer;
 
 use gu_core::AppPaths;
@@ -147,6 +148,7 @@ fn main() {
             commands::start_import(handle.clone());
             input::start(handle.clone());
             writer::start(handle.clone());
+            watch::start(handle.clone());
             scraper::start(handle.clone());
             let state = handle.state::<AppState>();
             state.sync_autostart();
