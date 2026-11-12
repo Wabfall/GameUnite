@@ -80,6 +80,19 @@ pub fn sources(
     ]
 }
 
+/// Whether two executable paths are the same file. Windows paths ignore case and accept both
+/// separators; a junction (Scoop's `current`) is followed when the files exist.
+fn same_exe(a: &Path, b: &Path) -> bool {
+    let norm = |p: &Path| p.to_string_lossy().replace('/', "\\").to_lowercase();
+    if norm(a) == norm(b) {
+        return true;
+    }
+    match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
+        (Ok(x), Ok(y)) => norm(&x) == norm(&y),
+        _ => false,
+    }
+}
+
 /// Runs the intent sources for one emulator.
 pub struct Preparer {
     dir: PathBuf,
@@ -115,7 +128,7 @@ impl Preparer {
             Arc::new(|exe: &Path| {
                 gu_launcher::processes()
                     .iter()
-                    .any(|(_, p)| p.as_path() == exe)
+                    .any(|(_, p)| same_exe(p, exe))
             }),
         )
     }
@@ -266,6 +279,18 @@ pub fn report_text(r: &Report) -> String {
 mod tests {
     use super::*;
     use gu_emu::{KeyPath, Value};
+
+    #[test]
+    fn the_same_exe_ignores_case_and_separators() {
+        assert!(same_exe(
+            Path::new("C:/Emu/PCSX2/pcsx2-qt.exe"),
+            Path::new(r"c:\emu\pcsx2\PCSX2-QT.EXE")
+        ));
+        assert!(!same_exe(
+            Path::new(r"C:\Emu\a.exe"),
+            Path::new(r"C:\Emu\b.exe")
+        ));
+    }
 
     struct Scale;
     impl IntentSource for Scale {
