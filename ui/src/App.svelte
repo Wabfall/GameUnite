@@ -32,6 +32,7 @@
   import Favorites from "./views/Favorites.svelte";
   import Game from "./views/Game.svelte";
   import Home from "./views/Home.svelte";
+  import HomeEditor from "./views/HomeEditor.svelte";
   import Manual from "./views/Manual.svelte";
   import Scraper from "./views/Scraper.svelte";
   import Search from "./views/Search.svelte";
@@ -526,6 +527,8 @@
         <Settings />
       {:else if p.kind === "settings_sub"}
         <SettingsSub sub={p.sub} title={p.title} />
+      {:else if p.kind === "home_editor"}
+        <HomeEditor />
       {:else if p.kind === "systems_editor"}
         <SystemsEditor />
       {:else}

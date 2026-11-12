@@ -64,7 +64,7 @@ describe("settings sections", () => {
     expect(lib.find((i) => i.id === "systems")).toMatchObject({ value: "1 / 2" });
     expect(ids("events")).toEqual(["ev:game-start", "timeout", "folder"]);
     expect(ids("about")[0]).toBe("version");
-    expect(ids("parental")).toEqual(["mode", "code", "maxAge", "kidCollections"]);
+    expect(ids("parental")).toEqual(["mode", "code", "maxAge", "kidCollections", "kidRows"]);
   });
 
   it("Controls: glyphs, pads, keyboard, exit combo; a pad lists its 10 actions", () => {
@@ -108,5 +108,9 @@ describe("settings sections", () => {
     ]);
     const accent = sectionItems("theme", s, { ...emptyContext(), theme: mine as never }, noActions).find((i) => i.id === "accent");
     expect(accent).toMatchObject({ value: "Bleu" });
+  });
+
+  it("Home: the editor and the default home", () => {
+    expect(sectionItems("home", settings, emptyContext(), noActions).map((i) => i.id)).toEqual(["rows", "reset"]);
   });
 });

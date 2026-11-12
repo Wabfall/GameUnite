@@ -13,7 +13,7 @@ import type { ScrapeStatus } from "./bindings/ScrapeStatus";
 import type { Settings } from "./bindings/Settings";
 import type { ThemeView } from "./bindings/ThemeView";
 import { applyDisplay } from "./display";
-import { defaultActions, type GlyphCtx } from "./glyphs";
+import { defaultActions, type Action, type GlyphCtx } from "./glyphs";
 import { t } from "./i18n";
 import { keyMap } from "./keymap";
 import { emulatorOptions, failureView, isFailure, type ChoiceOption, type LaunchErrorView } from "./launch";
@@ -35,6 +35,7 @@ export type NewPage =
   | { kind: "manual"; id: number }
   | { kind: "settings" }
   | { kind: "settings_sub"; sub: string; title: string }
+  | { kind: "home_editor" }
   | { kind: "systems_editor" };
 export type Page = NewPage & { key: number };
 
@@ -128,6 +129,8 @@ class Ui {
   /** Lists of the settings screen to read again (themes, collections…). */
   settingsVersion = $state(0);
   settingsSection = $state<SectionId>("interface");
+  /** Extra hints a view adds while it is open. */
+  extraHints = $state<[Action, string][]>([]);
   /** Latest scraper progress, for the discreet indicator. */
   scrapeStatus = $state<ScrapeStatus | null>(null);
   /** Set by App: gives the focus to an element. */

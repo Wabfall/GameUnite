@@ -44,6 +44,7 @@
     }
     if (!ui.pages.length) out.push([g("tabs"), t("hint.tabs")]);
     if (ui.top?.kind === "settings") out.push([g("tabs"), t("hint.sections")]);
+    for (const [a, label] of ui.extraHints) out.push([g(a), label]);
     return out;
   });
 </script>

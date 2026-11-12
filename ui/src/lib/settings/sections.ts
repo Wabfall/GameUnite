@@ -230,6 +230,26 @@ function parentalItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
       value: s.kid.collections.length ? String(s.kid.collections.length) : t("set.all"),
       run: () => a.kidCollections(cols, s.kid.collections),
     },
+    {
+      kind: "action",
+      id: "kidRows",
+      label: t("set.kid.rows"),
+      value: c.home ? String(c.home.rows.filter((r) => r.visibleInKidMode).length) : "",
+      run: a.openHomeEditor,
+    },
+  ];
+}
+
+function homeItems(_s: Settings, c: SectionCtx, a: Actions): Item[] {
+  return [
+    {
+      kind: "action",
+      id: "rows",
+      label: t("homeedit.title"),
+      value: c.home ? plural("homeedit.rows", c.home.rows.length) : "",
+      run: a.openHomeEditor,
+    },
+    { kind: "action", id: "reset", label: t("homeedit.reset"), run: a.resetHome },
   ];
 }
 
@@ -442,6 +462,7 @@ type Builder = (s: Settings, c: SectionCtx, a: Actions) => Item[];
 /** Filled section by section (tasks 14 to 18). */
 const BUILDERS: Partial<Record<SectionId, Builder>> = {
   interface: interfaceItems,
+  home: homeItems,
   controls: controlsItems,
   launch: launchItems,
   library: libraryItems,

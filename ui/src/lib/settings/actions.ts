@@ -25,6 +25,18 @@ export const actions = {
   },
   notify: (text: string) => ui.notify(text),
   openSystemsEditor: () => ui.open({ kind: "systems_editor" }),
+  openHomeEditor: () => ui.open({ kind: "home_editor" }),
+  resetHome: async () => {
+    if (!(await ui.confirm(t("homeedit.reset.confirm"), t("homeedit.reset")))) return;
+    try {
+      await api.resetHome();
+      ui.homeVersion++;
+      ui.settingsVersion++;
+      ui.notify(t("homeedit.reset.done"));
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
+  },
   openSub: (sub: string, title: string) => ui.open({ kind: "settings_sub", sub, title }),
   /** A copy of the active theme, then switched to it. */
   duplicateTheme: (from: string, name: string) =>
