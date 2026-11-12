@@ -1577,6 +1577,7 @@ dependencies = [
  "gu-app",
  "gu-cheevos",
  "gu-core",
+ "gu-downloads",
  "gu-emu",
  "gu-events",
  "gu-http",
@@ -1963,6 +1964,7 @@ dependencies = [
  "keyring",
  "serde",
  "serde_json",
+ "sysinfo",
  "tempfile",
  "tracing",
  "ts-rs",
@@ -1991,6 +1993,17 @@ name = "gu-core"
 version = "0.1.0"
 dependencies = [
  "dirs 6.0.0",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "ts-rs",
+]
+
+[[package]]
+name = "gu-downloads"
+version = "0.1.0"
+dependencies = [
+ "gu-pcgames",
  "serde",
  "serde_json",
  "tempfile",
@@ -3171,6 +3184,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ntapi"
+version = "0.4.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c3b335231dfd352ffb0f8017f3b6027a4917f7df785ea2143d8af2adc66980ae"
+dependencies = [
+ "winapi",
+]
+
+[[package]]
 name = "nu-ansi-term"
 version = "0.50.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3439,6 +3461,17 @@ dependencies = [
  "bitflags 2.13.2",
  "objc2",
  "objc2-core-foundation",
+]
+
+[[package]]
+name = "objc2-open-directory"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bb82bed227edf5201dfedf072bba4015a33d3d4a98519837295a90f0a23f676d"
+dependencies = [
+ "objc2",
+ "objc2-core-foundation",
+ "objc2-foundation",
 ]
 
 [[package]]
@@ -5082,6 +5115,21 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "sysinfo"
+version = "0.40.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a86bac2f7d06e6384984118ad727f5694110f0ec44d924d05c8fdec3d030bee6"
+dependencies = [
+ "libc",
+ "memchr",
+ "ntapi",
+ "objc2-core-foundation",
+ "objc2-io-kit",
+ "objc2-open-directory",
+ "windows",
 ]
 
 [[package]]
