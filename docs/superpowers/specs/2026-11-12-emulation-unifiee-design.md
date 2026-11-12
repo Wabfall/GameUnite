@@ -426,3 +426,10 @@ Ce que GameUnite reprend de ref-configs, une fois chaque jalon vÃ©rifiÃ© (le dom
 - Une installation Scoop est une installation portable : le dossier `current` de Scoop relie `persist` par des jonctions.
 - JSON rÃ©Ã©crit en ordre alphabÃ©tique des clÃ©s (Ryujinx l'accepte) ; les autres formats ne changent que les lignes touchÃ©es.
 - Domaines dÃ©sactivÃ©s par dÃ©faut pour tout Ã©mulateur (`etat.json`) ; E1 les active Ã  l'installation, E2 pose la question pour les Ã©mulateurs dÃ©jÃ  lÃ .
+
+## 16. Décisions prises pendant E1
+
+- Les émulateurs installés sont ajoutés en tête des règles de recherche d'ES-DE au chargement des sources : `gu-launcher` n'a pas changé.
+- Critère du jalon : « Windows neuf avec ES-DE et des ROMs, sans émulateur » (GameUnite lit les systèmes d'ES-DE ; sans ES-DE, il n'a pas de systèmes).
+- Le catalogue distant signé est prêt mais désactivé (`REMOTE_URL` vide) tant que le dépôt est privé.
+- Installation guidée : `portable.txt` posé pour l'émulateur installé (DuckStation lit ses réglages à côté de lui).

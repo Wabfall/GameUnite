@@ -3,6 +3,7 @@
 pub mod autostart;
 pub mod cli;
 pub mod credentials;
+pub mod emulators;
 pub mod esde_sync;
 pub mod home;
 pub mod media_files;

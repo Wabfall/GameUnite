@@ -29,7 +29,7 @@ describe("launch views", () => {
   });
 
   it("recognises launch failures", () => {
-    const f: LaunchFailure = { id: 1, name: "Zelda", kind: "emulator_not_found", message: "x", tried: ["C:\\a.exe"], alternatives: ["B"] };
+    const f: LaunchFailure = { id: 1, name: "Zelda", kind: "emulator_not_found", message: "x", tried: ["C:\\a.exe"], alternatives: ["B"], install: null };
     expect(isFailure(f)).toBe(true);
     expect(isFailure("text")).toBe(false);
     const v = failureView(f);
@@ -39,6 +39,12 @@ describe("launch views", () => {
     expect(failureView({ ...f, kind: "blocked", message: "NAS absent" }).text).toBe(
       "Lancement annulé par un script : NAS absent",
     );
+  });
+
+  it("offers to install the missing emulator", () => {
+    const v = failureView({ id: 1, name: "Okami", kind: "emulator_not_found", message: "", tried: [], alternatives: [],
+      install: { id: "pcsx2", name: "PCSX2", guided: false, core: null } });
+    expect(v.install).toEqual({ id: "pcsx2", label: "Installer PCSX2", core: null, guided: false });
   });
 
   it("describes a quick exit", () => {

@@ -1,0 +1,286 @@
+//! `catalog/sources.toml` → `Catalog`: finds the latest release of each emulator, downloads
+//! it, and writes its SHA-256 and size. Used by the `catalog-refresh` maintenance binary.
+
+use crate::catalog::{Archive, Asset, Catalog, Entry, Policy, PortableStep};
+use gu_http::Http;
+use serde::Deserialize;
+use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Source {
+    pub name: String,
+    pub systems: Vec<String>,
+    pub license: String,
+    pub license_url: String,
+    pub homepage: String,
+    pub donate_url: Option<String>,
+    pub policy: Policy,
+    #[serde(default)]
+    pub policy_note: String,
+    pub download_page: Option<String>,
+    pub asset_pattern: Option<String>,
+    pub github: Option<String>,
+    pub asset: Option<String>,
+    #[serde(default)]
+    pub prerelease: bool,
+    pub page: Option<String>,
+    pub version: Option<String>,
+    pub url: Option<String>,
+    pub archive: Option<Archive>,
+    #[serde(default)]
+    pub root: String,
+    pub exe: Option<String>,
+    #[serde(default)]
+    pub portable: Vec<PortableStep>,
+}
+
+pub type Sources = BTreeMap<String, Source>;
+
+pub fn fill(template: &str, version: &str) -> String {
+    template
+        .replace("{version_underscored}", &version.replace('.', "_"))
+        .replace("{version}", version)
+}
+
+/// Compares dotted versions numerically (`2506` > `2412`, `1.19.3` > `1.9`).
+fn version_key(v: &str) -> Vec<u64> {
+    v.split(|c: char| !c.is_ascii_digit())
+        .filter(|s| !s.is_empty())
+        .map(|s| s.parse().unwrap_or(0))
+        .collect()
+}
+
+#[derive(Deserialize)]
+struct GhRelease {
+    tag_name: String,
+    prerelease: bool,
+    assets: Vec<GhAsset>,
+}
+
+#[derive(Deserialize)]
+struct GhAsset {
+    name: String,
+    browser_download_url: String,
+}
+
+/// `(version, url)` of the latest release.
+fn latest(src: &Source, http: &dyn Http) -> Result<(String, String), String> {
+    if let Some(repo) = &src.github {
+        let re = regex::Regex::new(src.asset.as_deref().ok_or("asset regex missing")?)
+            .map_err(|e| e.to_string())?;
+        for page in 1..=10 {
+            let r = http.get(&format!(
+                "https://api.github.com/repos/{repo}/releases?per_page=100&page={page}"
+            ))?;
+            if r.status != 200 {
+                return Err(format!("GitHub {repo}: HTTP {}", r.status));
+            }
+            let releases: Vec<GhRelease> =
+                serde_json::from_slice(&r.body).map_err(|e| format!("GitHub {repo}: {e}"))?;
+            if releases.is_empty() {
+                break;
+            }
+            for rel in releases.iter().filter(|r| src.prerelease || !r.prerelease) {
+                if let Some(a) = rel.assets.iter().find(|a| re.is_match(&a.name)) {
+                    let v = rel.tag_name.trim_start_matches('v').to_string();
+                    return Ok((v, a.browser_download_url.clone()));
+                }
+            }
+        }
+        return Err(format!("GitHub {repo}: no release with a matching asset"));
+    }
+    let (page, vre, url) = match (&src.page, &src.version, &src.url) {
+        (Some(p), Some(v), Some(u)) => (p, v, u),
+        _ => return Err("neither github nor page/version/url".into()),
+    };
+    let r = http.get(page)?;
+    if r.status != 200 {
+        return Err(format!("{page}: HTTP {}", r.status));
+    }
+    let text = String::from_utf8_lossy(&r.body);
+    let re = regex::Regex::new(vre).map_err(|e| e.to_string())?;
+    let v = re
+        .captures_iter(&text)
+        .filter_map(|c| c.get(1).map(|m| m.as_str().to_string()))
+        .max_by_key(|v| version_key(v))
+        .ok_or_else(|| format!("{page}: no version found"))?;
+    let u = fill(url, &v);
+    Ok((v, u))
+}
+
+fn asset_of(src: &Source, http: &dyn Http) -> Result<Asset, String> {
+    let (version, url) = latest(src, http)?;
+    let r = http.get(&url)?;
+    if r.status != 200 {
+        return Err(format!("{url}: HTTP {}", r.status));
+    }
+    let root = fill(&src.root, &version);
+    Ok(Asset {
+        version,
+        url,
+        sha256: format!("{:x}", Sha256::digest(&r.body)),
+        size: r.body.len() as u64,
+        archive: src.archive.ok_or("archive missing")?,
+        root,
+        exe: src.exe.clone().ok_or("exe missing")?,
+        portable: src.portable.clone(),
+    })
+}
+
+/// The catalogue for these sources; entries that fail are left out and reported (the
+/// binary then keeps the previous entry, see `merge_previous`).
+pub fn refresh(sources: &Sources, http: &dyn Http, version: u32) -> (Catalog, Vec<String>) {
+    let mut emulators = Vec::new();
+    let mut errors = Vec::new();
+    for (id, s) in sources {
+        let windows_x64 = match s.policy {
+            Policy::Direct => match asset_of(s, http) {
+                Ok(a) => Some(a),
+                Err(e) => {
+                    errors.push(format!("{id}: {e}"));
+                    continue;
+                }
+            },
+            _ => None,
+        };
+        emulators.push(Entry {
+            id: id.clone(),
+            name: s.name.clone(),
+            systems: s.systems.clone(),
+            license: s.license.clone(),
+            license_url: s.license_url.clone(),
+            homepage: s.homepage.clone(),
+            donate_url: s.donate_url.clone(),
+            policy: s.policy,
+            policy_note: s.policy_note.clone(),
+            download_page: s.download_page.clone(),
+            asset_pattern: s.asset_pattern.clone(),
+            windows_x64,
+        });
+    }
+    (
+        Catalog {
+            catalog_version: version,
+            emulators,
+        },
+        errors,
+    )
+}
+
+/// Entries missing from `new` (their source failed) are taken from `old`.
+pub fn merge_previous(mut new: Catalog, old: &Catalog) -> Catalog {
+    for e in &old.emulators {
+        if new.entry(&e.id).is_none() {
+            new.emulators.push(e.clone());
+        }
+    }
+    new.emulators.sort_by(|a, b| a.id.cmp(&b.id));
+    new
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gu_http::FakeHttp;
+
+    const SRC: &str = r#"
+[pcsx2]
+name = "PCSX2"
+systems = ["ps2"]
+license = "GPL-3.0-or-later"
+license_url = "https://l"
+homepage = "https://h"
+policy = "direct"
+github = "PCSX2/pcsx2"
+asset = '^pcsx2-v[\d.]+-windows-x64-Qt\.7z$'
+archive = "7z"
+exe = "pcsx2-qt.exe"
+
+[dolphin]
+name = "Dolphin"
+systems = ["gc"]
+license = "GPL-2.0-or-later"
+license_url = "https://l"
+homepage = "https://h"
+policy = "direct"
+page = "https://dolphin-emu.org/download/"
+version = 'releases/(\d{4})/dolphin'
+url = "https://dl.dolphin-emu.org/releases/{version}/dolphin-{version}-x64.7z"
+archive = "7z"
+exe = "Dolphin.exe"
+
+[duckstation]
+name = "DuckStation"
+systems = ["psx"]
+license = "CC-BY-NC-ND-4.0"
+license_url = "https://l"
+homepage = "https://h"
+policy = "guided"
+policy_note = "n"
+download_page = "https://d"
+asset_pattern = 'x\.zip'
+"#;
+
+    fn http() -> FakeHttp {
+        let h = FakeHttp::new();
+        h.on(
+            "api.github.com/repos/PCSX2/pcsx2/releases",
+            200,
+            r#"[{"tag_name":"v2.5.0","prerelease":true,"assets":[]},
+                {"tag_name":"v2.4.0","prerelease":false,"assets":[
+                  {"name":"pcsx2-v2.4.0-linux.AppImage","browser_download_url":"https://g/a"},
+                  {"name":"pcsx2-v2.4.0-windows-x64-Qt.7z","browser_download_url":"https://g/pcsx2.7z"}]}]"#,
+        );
+        h.on("g/pcsx2.7z", 200, b"abc".to_vec());
+        h.on(
+            "dolphin-emu.org/download/",
+            200,
+            "releases/2503/dolphin x releases/2506/dolphin y releases/2412/dolphin",
+        );
+        h.on("dolphin-2506-x64.7z", 200, b"xyz".to_vec());
+        h
+    }
+
+    #[test]
+    fn builds_entries_from_github_pages_and_guided() {
+        let sources: Sources = toml::from_str(SRC).unwrap();
+        let (cat, errors) = refresh(&sources, &http(), 5);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(cat.catalog_version, 5);
+        let p = cat.entry("pcsx2").unwrap().windows_x64.clone().unwrap();
+        assert_eq!(p.version, "2.4.0");
+        assert_eq!(p.url, "https://g/pcsx2.7z");
+        assert_eq!(p.size, 3);
+        assert_eq!(
+            p.sha256,
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+        let d = cat.entry("dolphin").unwrap().windows_x64.clone().unwrap();
+        assert_eq!(d.version, "2506");
+        assert_eq!(
+            d.url,
+            "https://dl.dolphin-emu.org/releases/2506/dolphin-2506-x64.7z"
+        );
+        let g = cat.entry("duckstation").unwrap();
+        assert_eq!(g.policy, Policy::Guided);
+        assert!(g.windows_x64.is_none());
+    }
+
+    #[test]
+    fn a_failing_source_keeps_the_previous_entry() {
+        let sources: Sources = toml::from_str(SRC).unwrap();
+        let h = FakeHttp::new();
+        let (cat, errors) = refresh(&sources, &h, 1);
+        assert_eq!(errors.len(), 2, "{errors:?}");
+        assert!(cat.entry("pcsx2").is_none());
+    }
+
+    #[test]
+    fn version_placeholders() {
+        assert_eq!(
+            fill("https://x/{version}/{version_underscored}.zip", "1.19.3"),
+            "https://x/1.19.3/1_19_3.zip"
+        );
+    }
+}

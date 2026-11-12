@@ -14,6 +14,20 @@
   function openLog() {
     api.openLog().catch((e) => ui.notify(String(e)));
   }
+
+  async function install() {
+    const i = view.install;
+    if (!i) return;
+    try {
+      if (i.core) await api.installCore(i.core);
+      else if (i.guided) await api.guidedInstall(i.id);
+      else await api.installEmulator(i.id);
+      await ui.closeModal();
+      ui.notify(t("launch.installing"));
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
+  }
 </script>
 
 <div class="panel" role="alertdialog" aria-label={view.title}>
@@ -22,6 +36,9 @@
   {#if view.text}<p>{view.text}</p>{/if}
   {#if view.lines.length}<pre>{view.lines.join("\n")}</pre>{/if}
   <div class="actions">
+    {#if view.install}
+      <button class="fx btn" tabindex="-1" onclick={install}>{view.install.label}</button>
+    {/if}
     {#each view.alternatives as alt (alt)}
       <button class="fx btn" tabindex="-1" onclick={() => again(alt)}>{t("launch.try", { name: alt })}</button>
     {/each}

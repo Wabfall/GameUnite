@@ -32,6 +32,9 @@ export type NewPage =
   | { kind: "game"; id: number }
   | { kind: "edit"; id: number }
   | { kind: "scraper" }
+  | { kind: "emulators" }
+  | { kind: "emulator"; id: string }
+  | { kind: "system_files" }
   | { kind: "manual"; id: number }
   | { kind: "settings" }
   | { kind: "settings_sub"; sub: string; title: string }

@@ -1,10 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { About } from "./bindings/About";
+import type { BiosLine } from "./bindings/BiosLine";
 import type { CollectionRow } from "./bindings/CollectionRow";
 import type { EditField } from "./bindings/EditField";
 import type { EditValue } from "./bindings/EditValue";
 import type { EmulatorChoice } from "./bindings/EmulatorChoice";
+import type { EmulatorRow } from "./bindings/EmulatorRow";
 import type { Ended } from "./bindings/Ended";
 import type { EventScripts } from "./bindings/EventScripts";
 import type { GameDetail } from "./bindings/GameDetail";
@@ -16,6 +18,7 @@ import type { GenreCount } from "./bindings/GenreCount";
 import type { HomeRow } from "./bindings/HomeRow";
 import type { HomeSpec } from "./bindings/HomeSpec";
 import type { InputMap } from "./bindings/InputMap";
+import type { InstallProgress } from "./bindings/InstallProgress";
 import type { LaunchFailure } from "./bindings/LaunchFailure";
 import type { LibraryChanged } from "./bindings/LibraryChanged";
 import type { MediaKind } from "./bindings/MediaKind";
@@ -116,6 +119,18 @@ export const api = {
   scraperClear: () => invoke<number>("scraper_clear"),
   scraperSetAccount: (login: string, password: string) => invoke<void>("scraper_set_account", { login, password }),
   scraperSetOverwrite: (on: boolean) => invoke<void>("scraper_set_overwrite", { on }),
+  emulators: () => invoke<EmulatorRow[]>("emulators"),
+  installEmulator: (id: string) => invoke<void>("install_emulator", { id }),
+  uninstallEmulator: (id: string, keepData: boolean) => invoke<void>("uninstall_emulator", { id, keepData }),
+  guidedInstall: (id: string) => invoke<void>("guided_install", { id }),
+  installCore: (core: string) => invoke<void>("install_core", { core }),
+  installProgress: () => invoke<InstallProgress>("install_progress"),
+  setEmulatorDomain: (id: string, domain: "pads" | "quality" | "cheevos", on: boolean) =>
+    invoke<void>("set_emulator_domain", { id, domain, on }),
+  releaseEmulator: (id: string) => invoke<string>("release_emulator", { id }),
+  systemFiles: () => invoke<BiosLine[]>("system_files"),
+  importSystemFiles: (from: string) => invoke<string[]>("import_system_files", { from }),
+  openPath: (path: string) => invoke<void>("open_path", { path }),
 };
 
 const on =
@@ -135,4 +150,5 @@ export const events = {
   homeChanged: on<null>("home_changed"),
   updateAvailable: on<UpdateInfo>("update_available"),
   scrapeProgress: on<ScrapeStatus>("scrape_progress"),
+  installProgress: on<InstallProgress>("install_progress"),
 };

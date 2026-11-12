@@ -1,0 +1,230 @@
+# How catalog-refresh finds each emulator. Licence and policy data are copied as is into
+# emulators.json. GitHub: the latest non-prerelease release, first asset matching `asset`.
+# Page: `version` regex on `page` (highest version wins), then `url` with {version}.
+
+[retroarch]
+name = "RetroArch"
+systems = ["nes", "snes", "n64", "gb", "gbc", "gba", "megadrive", "mastersystem", "gamegear", "pcengine", "psx", "saturn", "arcade", "neogeo", "atari2600"]
+license = "GPL-3.0-only"
+license_url = "https://github.com/libretro/RetroArch/blob/master/COPYING"
+homepage = "https://www.retroarch.com"
+donate_url = "https://www.patreon.com/libretro"
+policy = "direct"
+policy_note = "GPL-3.0; official stable builds on buildbot.libretro.com; cores downloaded separately, licence shown per core"
+page = "https://buildbot.libretro.com/stable/"
+version = '(\d+\.\d+\.\d+)/'
+url = "https://buildbot.libretro.com/stable/{version}/windows/x86_64/RetroArch.7z"
+archive = "7z"
+root = "RetroArch-Win64"
+exe = "retroarch.exe"
+
+[pcsx2]
+name = "PCSX2"
+systems = ["ps2"]
+license = "GPL-3.0-or-later"
+license_url = "https://github.com/PCSX2/pcsx2/blob/master/COPYING.GPLv3"
+homepage = "https://pcsx2.net"
+policy = "direct"
+policy_note = "GPL-3.0; GitHub releases"
+github = "PCSX2/pcsx2"
+asset = '^pcsx2-v[\d.]+-windows-x64-Qt\.7z$'
+archive = "7z"
+exe = "pcsx2-qt.exe"
+portable = [{ touch = "portable.ini" }]
+
+[dolphin]
+name = "Dolphin"
+systems = ["gc", "wii"]
+license = "GPL-2.0-or-later"
+license_url = "https://github.com/dolphin-emu/dolphin/blob/master/COPYING"
+homepage = "https://dolphin-emu.org"
+policy = "direct"
+policy_note = "GPL-2.0+; stable releases from dl.dolphin-emu.org"
+page = "https://dolphin-emu.org/update/latest/beta/"
+version = '"shortrev":\s*"([^"]+)"'
+url = "https://dl.dolphin-emu.org/releases/{version}/dolphin-{version}-x64.7z"
+archive = "7z"
+root = "Dolphin-x64"
+exe = "Dolphin.exe"
+portable = [{ touch = "portable.txt" }]
+
+[ppsspp]
+name = "PPSSPP"
+systems = ["psp"]
+license = "GPL-2.0-or-later"
+license_url = "https://github.com/hrydgard/ppsspp/blob/master/LICENSE.TXT"
+homepage = "https://www.ppsspp.org"
+donate_url = "https://www.ppsspp.org/buygold"
+policy = "direct"
+policy_note = "GPL-2.0+; official zip builds published as GitHub releases"
+github = "hrydgard/ppsspp"
+asset = '^PPSSPP-v[\d.]+-Windows-x64\.zip$'
+archive = "zip"
+exe = "PPSSPPWindows64.exe"
+
+[melonds]
+name = "melonDS"
+systems = ["nds"]
+license = "GPL-3.0-or-later"
+license_url = "https://github.com/melonDS-emu/melonDS/blob/master/LICENSE"
+homepage = "https://melonds.kuribo64.net"
+policy = "direct"
+policy_note = "GPL-3.0; GitHub releases"
+github = "melonDS-emu/melonDS"
+asset = '^melonDS-[\d.]+-windows-x86_64\.zip$'
+archive = "zip"
+exe = "melonDS.exe"
+
+[azahar]
+name = "Azahar"
+systems = ["n3ds"]
+license = "GPL-2.0-only"
+license_url = "https://github.com/azahar-emu/azahar/blob/master/license.txt"
+homepage = "https://azahar-emu.org"
+policy = "direct"
+policy_note = "GPL-2.0; GitHub releases"
+github = "azahar-emu/azahar"
+asset = '^azahar-.*windows-msvc\.zip$'
+archive = "zip"
+root = "azahar-{version}-windows-msvc"
+exe = "azahar.exe"
+portable = [{ dir = "user" }]
+
+[cemu]
+name = "Cemu"
+systems = ["wiiu"]
+license = "MPL-2.0"
+license_url = "https://github.com/cemu-project/Cemu/blob/main/LICENSE.txt"
+homepage = "https://cemu.info"
+policy = "direct"
+policy_note = "MPL-2.0; GitHub releases"
+github = "cemu-project/Cemu"
+asset = '^cemu-[\d.]+-windows-x64\.zip$'
+archive = "zip"
+root = "Cemu_{version}"
+exe = "Cemu.exe"
+portable = [{ dir = "portable" }]
+
+[rpcs3]
+name = "RPCS3"
+systems = ["ps3"]
+license = "GPL-2.0-only"
+license_url = "https://github.com/RPCS3/rpcs3/blob/master/LICENSE"
+homepage = "https://rpcs3.net"
+donate_url = "https://www.patreon.com/Nekotekina"
+policy = "direct"
+policy_note = "GPL-2.0; official Windows builds published as GitHub releases of rpcs3-binaries-win"
+github = "RPCS3/rpcs3-binaries-win"
+asset = '^rpcs3-v[\d.]+-\d+-[0-9a-f]+_win64(_msvc)?\.7z$'
+archive = "7z"
+exe = "rpcs3.exe"
+
+[xemu]
+name = "xemu"
+systems = ["xbox"]
+license = "GPL-2.0-only"
+license_url = "https://github.com/xemu-project/xemu/blob/master/LICENSE"
+homepage = "https://xemu.app"
+policy = "direct"
+policy_note = "GPL-2.0; GitHub releases"
+github = "xemu-project/xemu"
+asset = '^xemu-win-x86_64-release\.zip$'
+archive = "zip"
+exe = "xemu.exe"
+portable = [{ touch = "xemu.toml" }]
+
+[xenia]
+name = "Xenia Canary"
+systems = ["xbox360"]
+license = "BSD-3-Clause"
+license_url = "https://github.com/xenia-canary/xenia-canary/blob/canary_experimental/LICENSE"
+homepage = "https://xenia.jp"
+policy = "direct"
+policy_note = "BSD-3; GitHub releases of xenia-canary-releases"
+github = "xenia-canary/xenia-canary-releases"
+asset = '^xenia_canary_windows\.zip$'
+archive = "zip"
+exe = "xenia_canary.exe"
+portable = [{ touch = "portable.txt" }]
+
+[flycast]
+name = "Flycast"
+systems = ["dreamcast", "naomi", "atomiswave"]
+license = "GPL-2.0-only"
+license_url = "https://github.com/flyinghead/flycast/blob/master/LICENSE"
+homepage = "https://github.com/flyinghead/flycast"
+policy = "direct"
+policy_note = "GPL-2.0; GitHub releases"
+github = "flyinghead/flycast"
+asset = '^flycast-win64-[\d.]+\.zip$'
+archive = "zip"
+exe = "flycast.exe"
+
+[vita3k]
+name = "Vita3K"
+systems = ["psvita"]
+license = "GPL-2.0-or-later"
+license_url = "https://github.com/Vita3K/Vita3K/blob/master/COPYING.txt"
+homepage = "https://vita3k.org"
+policy = "direct"
+policy_note = "GPL-2.0; GitHub releases (continuous build)"
+github = "Vita3K/Vita3K"
+asset = '^windows-latest\.zip$'
+prerelease = true
+archive = "zip"
+exe = "Vita3K.exe"
+
+[shadps4]
+name = "shadPS4"
+systems = ["ps4"]
+license = "GPL-2.0-only"
+license_url = "https://github.com/shadps4-emu/shadPS4/blob/main/LICENSE"
+homepage = "https://shadps4.net"
+policy = "direct"
+policy_note = "GPL-2.0; GitHub releases"
+github = "shadps4-emu/shadPS4"
+asset = '^shadps4-win64-sdl-[\d.]+\.zip$'
+archive = "zip"
+exe = "shadPS4.exe"
+
+[mame]
+name = "MAME"
+systems = ["mame"]
+license = "GPL-2.0-or-later"
+license_url = "https://github.com/mamedev/mame/blob/master/COPYING"
+homepage = "https://www.mamedev.org"
+policy = "direct"
+policy_note = "GPL-2.0+ (core BSD-3); GitHub releases, self-extracting archive"
+github = "mamedev/mame"
+asset = '^mame\d+b_x64\.exe$'
+archive = "sfx"
+exe = "mame.exe"
+
+[duckstation]
+name = "DuckStation"
+systems = ["psx"]
+license = "CC-BY-NC-ND-4.0"
+license_url = "https://github.com/stenzek/duckstation/blob/master/LICENSE"
+homepage = "https://www.duckstation.org"
+policy = "guided"
+policy_note = "Its author does not allow repackaging or third-party distribution: GameUnite opens the official page and installs the file you download."
+download_page = "https://github.com/stenzek/duckstation/releases/latest"
+asset_pattern = '^duckstation-windows-x64-release\.zip$'
+
+[eden]
+name = "Eden"
+systems = ["switch"]
+license = "GPL-3.0-or-later"
+license_url = "https://git.eden-emu.dev/eden-emu/eden/src/branch/master/LICENSE.txt"
+homepage = "https://eden-emu.dev"
+policy = "configure-only"
+policy_note = "Switch emulators are the target of legal action by Nintendo (Yuzu 2024, takedown notices against Eden in 2026): GameUnite never downloads them. Already installed, it configures them."
+
+[ryujinx]
+name = "Ryujinx"
+systems = ["switch"]
+license = "MIT"
+license_url = "https://opensource.org/license/mit"
+homepage = "https://ryujinx.app"
+policy = "configure-only"
+policy_note = "Switch emulators are the target of legal action by Nintendo: GameUnite never downloads them. Already installed, it configures them."

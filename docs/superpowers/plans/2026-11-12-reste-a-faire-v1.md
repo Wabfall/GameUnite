@@ -91,6 +91,8 @@ Les huit points de faible gravité de la section 0, plus :
 
 v2 : macOS et Linux/Steam Deck (modules `platform` déjà isolés, règles ES-DE `linux`/`macos`, manettes `gilrs` sans XInput) ; v3 : Android (lancement par intents, commandes Android d'ES-DE).
 
+Signature du catalogue d'émulateurs en CI (clé ed25519 en secret GitHub) et `REMOTE_URL` quand le dépôt sera public.
+
 ## Ordre conseillé
 
 1. Phase 1, points 1 à 3 (une soirée de vérifications à la manette, corrections au fil de l'eau).

@@ -11,8 +11,11 @@ tauri-build.workspace = true
 [dependencies]
 gu-app.workspace = true
 gu-core.workspace = true
+gu-emu.workspace = true
 gu-events.workspace = true
+gu-http.workspace = true
 gu-input.workspace = true
+gu-install.workspace = true
 gu-launcher.workspace = true
 gu-library.workspace = true
 gu-media.workspace = true

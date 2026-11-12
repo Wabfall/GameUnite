@@ -46,6 +46,14 @@ pub enum CliCommand {
         id: String,
         domain: Option<String>,
     },
+    Install(String),
+    Update(Option<String>),
+    Uninstall {
+        id: String,
+        keep_data: bool,
+    },
+    Bios(Option<String>),
+    BiosImport(String),
 }
 
 impl CliCommand {
@@ -69,6 +77,7 @@ pub fn parse_flags(args: &[String]) -> anyhow::Result<Option<CliCommand>> {
     let mut dev = false;
     let mut dry_run = false;
     let mut domain = None;
+    let mut keep_data = false;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
@@ -106,6 +115,29 @@ pub fn parse_flags(args: &[String]) -> anyhow::Result<Option<CliCommand>> {
                 })
             }
             "--domain" => domain = Some(value(&mut it, a)?),
+            "--install" => cmd = Some(CliCommand::Install(value(&mut it, a)?)),
+            "--update" => {
+                let next = it.clone().next().filter(|n| !n.starts_with("--")).cloned();
+                if next.is_some() {
+                    it.next();
+                }
+                cmd = Some(CliCommand::Update(next));
+            }
+            "--uninstall" => {
+                cmd = Some(CliCommand::Uninstall {
+                    id: value(&mut it, a)?,
+                    keep_data: false,
+                })
+            }
+            "--keep-data" => keep_data = true,
+            "--bios" => {
+                let next = it.clone().next().filter(|n| !n.starts_with("--")).cloned();
+                if next.is_some() {
+                    it.next();
+                }
+                cmd = Some(CliCommand::Bios(next));
+            }
+            "--bios-import" => cmd = Some(CliCommand::BiosImport(value(&mut it, a)?)),
             "--limit" => limit = value(&mut it, a)?.parse().context("--limit")?,
             "--json" => {}
             other if other.starts_with("--") => bail!("unknown option {other}"),
@@ -120,6 +152,7 @@ pub fn parse_flags(args: &[String]) -> anyhow::Result<Option<CliCommand>> {
         Some(CliCommand::ScraperLogin { dev: d }) => *d = dev,
         Some(CliCommand::Prepare { dry_run: d, .. }) => *d = dry_run,
         Some(CliCommand::Release { domain: d, .. }) => *d = domain.clone(),
+        Some(CliCommand::Uninstall { keep_data: k, .. }) => *k = keep_data,
         _ => {}
     }
     Ok(cmd)
@@ -244,7 +277,12 @@ pub fn run_console(
         }
         CliCommand::Resolve(arg) => {
             let lib = Library::open(&paths.db_path())?;
-            let src = load_sources(settings, home);
+            let mut src = load_sources(settings, home);
+            crate::emulators::add_installed(
+                &mut src.rules,
+                &crate::emulators::installed(paths),
+                &paths.emulators_dir(),
+            );
             let id = game_ref(&lib, arg)?;
             let target = prepare(&src, &lib, id, None, &RealEnv)?;
             Ok(serde_json::to_string_pretty(&target)? + "\n")
@@ -315,7 +353,12 @@ pub fn run_console(
             .into())
         }
         CliCommand::Emulators => {
-            let src = load_sources(settings, home);
+            let mut src = load_sources(settings, home);
+            crate::emulators::add_installed(
+                &mut src.rules,
+                &crate::emulators::installed(paths),
+                &paths.emulators_dir(),
+            );
             let mut out = String::new();
             for (system, exe) in crate::resolve::default_programs(&src, &RealEnv) {
                 match gu_emu::detect(&exe, &gu_emu::RealDirs) {
@@ -332,7 +375,12 @@ pub fn run_console(
         }
         CliCommand::Prepare { game, dry_run } => {
             let lib = Library::open(&paths.db_path())?;
-            let src = load_sources(settings, home);
+            let mut src = load_sources(settings, home);
+            crate::emulators::add_installed(
+                &mut src.rules,
+                &crate::emulators::installed(paths),
+                &paths.emulators_dir(),
+            );
             let id = game_ref(&lib, game)?;
             let target = prepare(&src, &lib, id, None, &RealEnv)?;
             let crate::resolve::Plan::Command(r) = &target.plan else {
@@ -356,7 +404,12 @@ pub fn run_console(
             Ok(crate::prepare::report_text(&report))
         }
         CliCommand::Release { id, domain } => {
-            let src = load_sources(settings, home);
+            let mut src = load_sources(settings, home);
+            crate::emulators::add_installed(
+                &mut src.rules,
+                &crate::emulators::installed(paths),
+                &paths.emulators_dir(),
+            );
             let exe = crate::resolve::default_programs(&src, &RealEnv)
                 .into_iter()
                 .map(|(_, exe)| exe)
@@ -366,6 +419,50 @@ pub fn run_console(
             let report = p.release(id, domain.as_deref().and_then(gu_emu::Domain::parse), &exe)?;
             Ok(crate::prepare::report_text(&report))
         }
+        CliCommand::Install(id) => {
+            let http = ReqwestHttp::new().map_err(|e| anyhow!(e))?;
+            crate::emulators::install_now(paths, &http, id)?;
+            Ok(format!(
+                "{id} installed in {}\n",
+                paths.emulators_dir().join(id).display()
+            ))
+        }
+        CliCommand::Update(only) => {
+            let http = ReqwestHttp::new().map_err(|e| anyhow!(e))?;
+            let src = load_sources(settings, home);
+            let mut out = String::new();
+            for row in crate::emulators::rows(paths, &src, &[]) {
+                if row.update.is_some() && only.as_ref().is_none_or(|o| *o == row.id) {
+                    crate::emulators::install_now(paths, &http, &row.id)?;
+                    out.push_str(&format!(
+                        "{} → {}\n",
+                        row.id,
+                        row.update.unwrap_or_default()
+                    ));
+                }
+            }
+            Ok(if out.is_empty() {
+                "everything is up to date\n".into()
+            } else {
+                out
+            })
+        }
+        CliCommand::Uninstall { id, keep_data } => {
+            crate::emulators::uninstall_now(paths, id, *keep_data)?;
+            Ok(format!("{id} uninstalled\n"))
+        }
+        CliCommand::Bios(system) => Ok(crate::emulators::bios_report(
+            paths,
+            settings,
+            home,
+            system.as_deref(),
+        )),
+        CliCommand::BiosImport(dir) => Ok(crate::emulators::bios_import(
+            paths,
+            settings,
+            home,
+            Path::new(dir),
+        )),
         CliCommand::Launch(_) | CliCommand::Continue => bail!("this command opens the interface"),
     }
 }
@@ -409,7 +506,12 @@ pub fn play_blocking(
     cmd: &CliCommand,
 ) -> anyhow::Result<Ended> {
     let lib = Mutex::new(Library::open(&paths.db_path())?);
-    let src = load_sources(settings, home);
+    let mut src = load_sources(settings, home);
+    crate::emulators::add_installed(
+        &mut src.rules,
+        &crate::emulators::installed(paths),
+        &paths.emulators_dir(),
+    );
     let cfg = PlayConfig::from_settings(settings, paths);
     let (id, target) = {
         let l = lib.lock().unwrap_or_else(|e| e.into_inner());
@@ -496,6 +598,38 @@ mod tests {
             overwrite: false
         }
         .is_console());
+    }
+
+    #[test]
+    fn parses_the_install_flags() {
+        let a = |s: &str| s.split(' ').map(String::from).collect::<Vec<_>>();
+        assert_eq!(
+            parse_flags(&a("--install pcsx2")).unwrap(),
+            Some(CliCommand::Install("pcsx2".into()))
+        );
+        assert_eq!(
+            parse_flags(&a("--update")).unwrap(),
+            Some(CliCommand::Update(None))
+        );
+        assert_eq!(
+            parse_flags(&a("--update xemu")).unwrap(),
+            Some(CliCommand::Update(Some("xemu".into())))
+        );
+        assert_eq!(
+            parse_flags(&a("--uninstall xemu --keep-data")).unwrap(),
+            Some(CliCommand::Uninstall {
+                id: "xemu".into(),
+                keep_data: true
+            })
+        );
+        assert_eq!(
+            parse_flags(&a("--bios")).unwrap(),
+            Some(CliCommand::Bios(None))
+        );
+        assert_eq!(
+            parse_flags(&a("--bios-import D:\\Bios")).unwrap(),
+            Some(CliCommand::BiosImport("D:\\Bios".into()))
+        );
     }
 
     #[test]

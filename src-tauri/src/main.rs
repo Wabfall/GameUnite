@@ -5,6 +5,7 @@ mod console;
 mod events;
 mod foreground;
 mod input;
+mod install;
 mod protocol;
 mod scraper;
 mod session;
@@ -161,6 +162,17 @@ fn main() {
             commands::scraper_clear,
             commands::scraper_set_account,
             commands::scraper_set_overwrite,
+            commands::emulators,
+            commands::install_emulator,
+            commands::uninstall_emulator,
+            commands::guided_install,
+            commands::install_core,
+            commands::install_progress,
+            commands::set_emulator_domain,
+            commands::release_emulator,
+            commands::system_files,
+            commands::import_system_files,
+            commands::open_path,
         ])
         .setup(move |app| {
             let handle = app.handle().clone();
@@ -169,6 +181,7 @@ fn main() {
             writer::start(handle.clone());
             watch::start(handle.clone());
             scraper::start(handle.clone());
+            install::start(handle.clone());
             let state = handle.state::<AppState>();
             if !isolated {
                 updates::check_at_startup(handle.clone());

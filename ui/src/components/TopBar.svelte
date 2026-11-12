@@ -2,6 +2,7 @@
   import { locale, t } from "../lib/i18n";
   import { HEART, SEARCH } from "../lib/icons";
   import { TABS, ui, type Tab } from "../lib/ui.svelte";
+  import InstallProgress from "./InstallProgress.svelte";
 
   let { el = $bindable(), gone }: { el?: HTMLElement; gone: boolean } = $props();
   const icons: Partial<Record<Tab, string>> = { favorites: HEART, search: SEARCH };
@@ -27,5 +28,6 @@
   {#if ui.scrapeStatus && (ui.scrapeStatus.running || ui.scrapeStatus.queued > 0) && !ui.scrapeStatus.paused}
     <span class="scrape-dot" title={t("scraper.title.running")}>⟳ {ui.scrapeStatus.queued}</span>
   {/if}
+  <InstallProgress />
   <div class="clock">{now.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })}</div>
 </header>

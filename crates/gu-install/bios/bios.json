@@ -1,0 +1,323 @@
+{
+  "psx": {
+    "emulator": "retroarch",
+    "folder": "%RA_SYSTEM%",
+    "files": [
+      {
+        "name": "scph5501.bin",
+        "md5": ["490f666e1afb15b7362b406ed1cea246"],
+        "required": true,
+        "purpose": {
+          "fr": "BIOS PS1 américain : meilleure compatibilité (Beetle PSX)",
+          "en": "US PS1 BIOS: best compatibility (Beetle PSX)"
+        }
+      },
+      {
+        "name": "scph5500.bin",
+        "md5": ["8dd7d5296a650fac7319bce665a6a53c"],
+        "required": false,
+        "purpose": {
+          "fr": "BIOS PS1 japonais (Beetle PSX)",
+          "en": "Japanese PS1 BIOS (Beetle PSX)"
+        }
+      },
+      {
+        "name": "scph5502.bin",
+        "md5": ["32736f17079d0b2b7024407c39bd3050"],
+        "required": false,
+        "purpose": {
+          "fr": "BIOS PS1 européen (Beetle PSX)",
+          "en": "European PS1 BIOS (Beetle PSX)"
+        }
+      },
+      {
+        "name": "psxonpsp660.bin",
+        "md5": ["c53ca5908936d412331790f4426c6c33"],
+        "required": false,
+        "purpose": {
+          "fr": "BIOS PS1 de la PSP (Beetle PSX)",
+          "en": "PSP PS1 BIOS (Beetle PSX)"
+        }
+      },
+      {
+        "name": "ps1_rom.bin",
+        "md5": ["81bbe60ba7a3d1cea1d48c14cbcc647b"],
+        "required": false,
+        "purpose": {
+          "fr": "BIOS PS1 de la PS3 (Beetle PSX)",
+          "en": "PS3 PS1 BIOS (Beetle PSX)"
+        }
+      }
+    ]
+  },
+  "ps2": {
+    "emulator": "pcsx2",
+    "folder": "%EMU%/bios",
+    "files": [
+      {
+        "name": "ps2-0230a-20080220.bin",
+        "md5": ["21038400dc633070a78ad53090c53017"],
+        "required": true,
+        "purpose": {
+          "fr": "BIOS PS2 américain v2.30 (PCSX2)",
+          "en": "US PS2 BIOS v2.30 (PCSX2)"
+        }
+      },
+      {
+        "name": "ps2-0230e-20080220.bin",
+        "md5": ["dc69f0643a3030aaa4797501b483d6c4"],
+        "required": false,
+        "purpose": {
+          "fr": "BIOS PS2 européen v2.30 (PCSX2)",
+          "en": "European PS2 BIOS v2.30 (PCSX2)"
+        }
+      },
+      {
+        "name": "ps2-0230j-20080220.bin",
+        "md5": ["80ac46fa7e77b8ab4366e86948e54f83"],
+        "required": false,
+        "purpose": {
+          "fr": "BIOS PS2 japonais v2.30 (PCSX2)",
+          "en": "Japanese PS2 BIOS v2.30 (PCSX2)"
+        }
+      },
+      {
+        "name": "ps2-0250e-20100415.bin",
+        "md5": ["93ea3bcee4252627919175ff1b16a1d9"],
+        "required": false,
+        "purpose": {
+          "fr": "BIOS PS2 européen v2.50 (PCSX2)",
+          "en": "European PS2 BIOS v2.50 (PCSX2)"
+        }
+      }
+    ]
+  },
+  "saturn": {
+    "emulator": "retroarch",
+    "folder": "%RA_SYSTEM%",
+    "files": [
+      {
+        "name": "mpr-17933.bin",
+        "md5": ["3240872c70984b6cbfda1586cab68dbe"],
+        "required": true,
+        "purpose": {
+          "fr": "BIOS Saturn américain/européen (Beetle Saturn)",
+          "en": "US/EU Saturn BIOS (Beetle Saturn)"
+        }
+      },
+      {
+        "name": "sega_101.bin",
+        "md5": ["85ec9ca47d8f6807718151cbcca8b964"],
+        "required": false,
+        "purpose": {
+          "fr": "BIOS Saturn japonais (Beetle Saturn)",
+          "en": "Japanese Saturn BIOS (Beetle Saturn)"
+        }
+      },
+      {
+        "name": "mpr-18811-mx.ic1",
+        "md5": ["255113ba943c92a54facd25a10fd780c"],
+        "required": false,
+        "purpose": {
+          "fr": "Cartouche ROM The King of Fighters '95 (Beetle Saturn)",
+          "en": "The King of Fighters '95 ROM cartridge (Beetle Saturn)"
+        }
+      },
+      {
+        "name": "mpr-19367-mx.ic1",
+        "md5": ["1cd19988d1d72a3e7caa0b73234c96b4"],
+        "required": false,
+        "purpose": {
+          "fr": "Cartouche ROM Ultraman (Beetle Saturn)",
+          "en": "Ultraman ROM cartridge (Beetle Saturn)"
+        }
+      }
+    ]
+  },
+  "segacd": {
+    "emulator": "retroarch",
+    "folder": "%RA_SYSTEM%",
+    "files": [
+      {
+        "name": "bios_CD_U.bin",
+        "md5": ["2efd74e3232ff260e371b99f84024f7f"],
+        "required": false,
+        "purpose": {
+          "fr": "BIOS Sega CD américain (Genesis Plus GX)",
+          "en": "US Sega CD BIOS (Genesis Plus GX)"
+        }
+      },
+      {
+        "name": "bios_CD_E.bin",
+        "md5": ["e66fa1dc5820d254611fdcdba0662372"],
+        "required": false,
+        "purpose": {
+          "fr": "BIOS Mega-CD européen (Genesis Plus GX)",
+          "en": "EU Mega-CD BIOS (Genesis Plus GX)"
+        }
+      },
+      {
+        "name": "bios_CD_J.bin",
+        "md5": ["278a9397d192149e84e820ac621a8edd"],
+        "required": false,
+        "purpose": {
+          "fr": "BIOS Mega-CD japonais (Genesis Plus GX)",
+          "en": "Japanese Mega-CD BIOS (Genesis Plus GX)"
+        }
+      }
+    ]
+  },
+  "pcenginecd": {
+    "emulator": "retroarch",
+    "folder": "%RA_SYSTEM%",
+    "files": [
+      {
+        "name": "syscard3.pce",
+        "md5": ["38179df8f4ac870017db21ebcbf53114"],
+        "required": true,
+        "purpose": {
+          "fr": "BIOS Super CD-ROM2 v3 (Beetle PCE)",
+          "en": "Super CD-ROM2 v3 BIOS (Beetle PCE)"
+        }
+      },
+      {
+        "name": "syscard2.pce",
+        "md5": ["3cdd6614a918616bfc41c862e889dd79"],
+        "required": false,
+        "purpose": {
+          "fr": "BIOS CD-ROM System v2 (Beetle PCE)",
+          "en": "CD-ROM System v2 BIOS (Beetle PCE)"
+        }
+      },
+      {
+        "name": "syscard1.pce",
+        "md5": ["2b7ccb3d86baa18f6402c176f3065082"],
+        "required": false,
+        "purpose": {
+          "fr": "BIOS CD-ROM System v1 (Beetle PCE)",
+          "en": "CD-ROM System v1 BIOS (Beetle PCE)"
+        }
+      },
+      {
+        "name": "gexpress.pce",
+        "md5": ["6d2cb14fc3e1f65ceb135633d1694122"],
+        "required": false,
+        "purpose": {
+          "fr": "Carte CD Game Express (Beetle PCE)",
+          "en": "Game Express CD card (Beetle PCE)"
+        }
+      }
+    ]
+  },
+  "dreamcast": {
+    "emulator": "flycast",
+    "folder": "%EMU%/data",
+    "files": [
+      {
+        "name": "dc_boot.bin",
+        "md5": ["e10c53c2f8b90bab96ead2d368858623"],
+        "required": false,
+        "purpose": {
+          "fr": "BIOS Dreamcast (Flycast, optionnel : HLE sinon)",
+          "en": "Dreamcast BIOS (Flycast, optional: HLE otherwise)"
+        }
+      },
+      {
+        "name": "dc_flash.bin",
+        "md5": ["0a93f7940c455905bea6e392dfde92a4"],
+        "required": false,
+        "purpose": {
+          "fr": "Mémoire flash Dreamcast (Flycast, optionnelle)",
+          "en": "Dreamcast flash memory (Flycast, optional)"
+        }
+      }
+    ]
+  },
+  "nds": {
+    "emulator": "melonds",
+    "folder": "%EMU%",
+    "files": [
+      {
+        "name": "bios7.bin",
+        "md5": ["df692a80a5b1bc90728bc3dfc76cd948"],
+        "required": false,
+        "purpose": {
+          "fr": "BIOS ARM7 de la DS (melonDS, optionnel : BIOS libre sinon)",
+          "en": "DS ARM7 BIOS (melonDS, optional: free BIOS otherwise)"
+        }
+      },
+      {
+        "name": "bios9.bin",
+        "md5": ["a392174eb3e572fed6447e956bde4b25"],
+        "required": false,
+        "purpose": {
+          "fr": "BIOS ARM9 de la DS (melonDS, optionnel : BIOS libre sinon)",
+          "en": "DS ARM9 BIOS (melonDS, optional: free BIOS otherwise)"
+        }
+      },
+      {
+        "name": "firmware.bin",
+        "md5": ["e45033d9b0fa6b0de071292bba7c9d13"],
+        "required": false,
+        "purpose": {
+          "fr": "Firmware DS (melonDS, optionnel)",
+          "en": "DS firmware (melonDS, optional)"
+        }
+      }
+    ]
+  },
+  "gba": {
+    "emulator": "retroarch",
+    "folder": "%RA_SYSTEM%",
+    "files": [
+      {
+        "name": "gba_bios.bin",
+        "md5": ["a860e8c0b6d573d191e4ec7db1b1e4f6"],
+        "required": false,
+        "purpose": {
+          "fr": "BIOS Game Boy Advance (mGBA, optionnel : HLE sinon)",
+          "en": "Game Boy Advance BIOS (mGBA, optional: HLE otherwise)"
+        }
+      }
+    ]
+  },
+  "xbox": {
+    "emulator": "xemu",
+    "folder": "%EMU%",
+    "files": [
+      {
+        "name": "mcpx_1.0.bin",
+        "md5": ["d49c52a4102f6df7bcf8d0617ac475ed"],
+        "required": true,
+        "purpose": {
+          "fr": "ROM de démarrage MCPX de la Xbox (xemu)",
+          "en": "Xbox MCPX boot ROM (xemu)"
+        }
+      },
+      {
+        "name": "Complex_4627.bin",
+        "md5": ["39cee882148a87f93cb440b99dde3ceb"],
+        "required": true,
+        "purpose": {
+          "fr": "BIOS de flash Complex 4627 (xemu)",
+          "en": "Complex 4627 flash BIOS (xemu)"
+        }
+      }
+    ]
+  },
+  "neogeo": {
+    "emulator": "retroarch",
+    "folder": "%RA_SYSTEM%",
+    "files": [
+      {
+        "name": "neogeo.zip",
+        "md5": ["00dad01abdbf8ea9e79ad2fe11bdb182"],
+        "required": true,
+        "purpose": {
+          "fr": "BIOS Neo Geo (FinalBurn Neo)",
+          "en": "Neo Geo BIOS (FinalBurn Neo)"
+        }
+      }
+    ]
+  }
+}

@@ -174,6 +174,13 @@ function launchItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
   ];
 }
 
+function emulatorsItems(_s: Settings, _c: SectionCtx, a: Actions): Item[] {
+  return [
+    { kind: "action", id: "list", label: t("set.emulators.open"), run: a.openEmulators },
+    { kind: "action", id: "bios", label: t("set.emulators.bios"), run: a.openSystemFiles },
+  ];
+}
+
 function libraryItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
   const path = (id: string, key: "esdeDataDir" | "esdeInstallDir" | "romDir"): Item => ({
     kind: "action",
@@ -536,6 +543,7 @@ const BUILDERS: Partial<Record<SectionId, Builder>> = {
   home: homeItems,
   controls: controlsItems,
   launch: launchItems,
+  emulators: emulatorsItems,
   library: libraryItems,
   scraper: scraperItems,
   saver: saverItems,

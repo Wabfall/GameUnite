@@ -32,6 +32,7 @@ use gu_library::{
 use gu_media::ThumbCache;
 use gu_scraper::engine::Engine;
 use gu_scraper::http::{Http, ReqwestHttp};
+use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, Mutex, MutexGuard, RwLock};
@@ -43,6 +44,35 @@ pub enum Want {
     Kind(MediaKind),
     /// First present of fanart, screenshot, title screen, cover.
     Art,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, ts_rs::TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+#[ts(export)]
+pub enum InstallJob {
+    Install { id: String },
+    Uninstall { id: String, keep_data: bool },
+    Guided { id: String, since: i64 },
+    Core { core: String },
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct InstallProgress {
+    pub job: Option<InstallJob>,
+    /// 0..1 while downloading, `None` otherwise.
+    pub fraction: Option<f32>,
+    pub queued: u32,
+    /// Last finished job: `None` ok, else the error text.
+    pub last_error: Option<String>,
+}
+
+impl InstallProgress {
+    fn with_queued(mut self, queued: u32) -> Self {
+        self.queued = queued;
+        self
+    }
 }
 
 /// The game being played.
@@ -77,6 +107,9 @@ pub struct AppState {
     /// The account or the settings changed: the next job builds a new engine.
     scrape_engine_stale: AtomicBool,
     scrape_waker: Mutex<Option<mpsc::Sender<()>>>,
+    install_jobs: Mutex<VecDeque<InstallJob>>,
+    install_waker: Mutex<Option<mpsc::Sender<()>>>,
+    install_status: Mutex<InstallProgress>,
     secrets: Box<dyn Secrets>,
     http: Mutex<Option<Arc<dyn Http>>>,
 }
@@ -114,6 +147,14 @@ impl AppState {
             scrape_engine: Mutex::new(None),
             scrape_engine_stale: AtomicBool::new(false),
             scrape_waker: Mutex::new(None),
+            install_jobs: Mutex::new(VecDeque::new()),
+            install_waker: Mutex::new(None),
+            install_status: Mutex::new(InstallProgress {
+                job: None,
+                fraction: None,
+                queued: 0,
+                last_error: None,
+            }),
             secrets: Box::new(KeyringSecrets),
             http: Mutex::new(None),
         })
@@ -245,7 +286,15 @@ impl AppState {
     fn sources(&self) -> Arc<Sources> {
         let mut cached = locked(&self.sources);
         cached
-            .get_or_insert_with(|| Arc::new(load_sources(&self.settings(), &self.home)))
+            .get_or_insert_with(|| {
+                let mut src = load_sources(&self.settings(), &self.home);
+                gu_app::emulators::add_installed(
+                    &mut src.rules,
+                    &gu_app::emulators::installed(&self.paths),
+                    &self.paths.emulators_dir(),
+                );
+                Arc::new(src)
+            })
             .clone()
     }
 
@@ -427,6 +476,71 @@ impl AppState {
     pub fn wake_scraper(&self) {
         if let Some(tx) = locked(&self.scrape_waker).as_ref() {
             let _ = tx.send(());
+        }
+    }
+
+    pub fn queue_install(&self, job: InstallJob) {
+        let mut q = locked(&self.install_jobs);
+        if !q.contains(&job) {
+            q.push_back(job);
+        }
+        drop(q);
+        if let Some(w) = locked(&self.install_waker).as_ref() {
+            let _ = w.send(());
+        }
+    }
+
+    pub fn install_progress(&self) -> InstallProgress {
+        locked(&self.install_status)
+            .clone()
+            .with_queued(locked(&self.install_jobs).len() as u32)
+    }
+
+    /// The next job, unless a game runs: installs never compete with a game.
+    pub fn next_install_job(&self) -> Option<InstallJob> {
+        if self.in_game() {
+            return None;
+        }
+        locked(&self.install_jobs).pop_front()
+    }
+
+    pub fn set_install_waker(&self, tx: mpsc::Sender<()>) {
+        *locked(&self.install_waker) = Some(tx);
+    }
+
+    pub fn set_install_current(&self, job: Option<InstallJob>) {
+        let mut st = locked(&self.install_status);
+        st.job = job;
+        st.fraction = None;
+    }
+
+    pub fn set_install_fraction(&self, fraction: Option<f32>) {
+        locked(&self.install_status).fraction = fraction;
+    }
+
+    pub fn finish_install(&self, error: Option<String>) {
+        let mut st = locked(&self.install_status);
+        st.job = None;
+        st.fraction = None;
+        st.last_error = error;
+    }
+
+    pub fn run_install_job(&self, job: &InstallJob) -> anyhow::Result<()> {
+        let http = gu_http::ReqwestHttp::new().map_err(anyhow::Error::msg)?;
+        match job {
+            InstallJob::Install { id } => gu_app::emulators::install_now(&self.paths, &http, id),
+            InstallJob::Uninstall { id, keep_data } => {
+                gu_app::emulators::uninstall_now(&self.paths, id, *keep_data)
+            }
+            InstallJob::Guided { id, since } => {
+                gu_app::emulators::guided_now(&self.paths, id, *since)
+            }
+            InstallJob::Core { core } => {
+                let cores = self.paths.emulators_dir().join("retroarch").join("cores");
+                gu_install::cores::install_core(&http, core, &cores)
+                    .map(|_| ())
+                    .map_err(|e| anyhow::anyhow!(e))
+            }
         }
     }
 
@@ -878,6 +992,88 @@ impl AppState {
 
     pub fn system_list(&self) -> anyhow::Result<Vec<SystemEntry>> {
         Ok(locked(&self.lib).all_systems()?)
+    }
+
+    /// Réglages › Émulateurs: every catalogued emulator, with the systems that have games.
+    pub fn emulator_rows(&self) -> anyhow::Result<Vec<gu_app::emulators::EmulatorRow>> {
+        let systems: Vec<String> = self
+            .systems()?
+            .into_iter()
+            .filter(|s| s.game_count > 0)
+            .map(|s| s.id)
+            .collect();
+        Ok(gu_app::emulators::rows(
+            &self.paths,
+            &self.sources(),
+            &systems,
+        ))
+    }
+
+    /// Turns a domain of an emulator on or off (Full mode only).
+    pub fn set_emulator_domain(&self, id: &str, domain: &str, on: bool) -> anyhow::Result<()> {
+        self.require_full()?;
+        let p = gu_app::prepare::Preparer::from_paths(&self.paths, Vec::new());
+        let mut state = p.state();
+        let m = state.emulators.entry(id.to_string()).or_default();
+        match domain {
+            "pads" => m.pads = on,
+            "quality" => m.quality = on,
+            "cheevos" => m.cheevos = on,
+            _ => bail!("unknown domain {domain}"),
+        }
+        m.asked = true;
+        p.save_state(&state)?;
+        Ok(())
+    }
+
+    /// `--release` from the interface: finds the executable and gives back the report text.
+    pub fn release_emulator(&self, id: &str) -> anyhow::Result<String> {
+        self.require_full()?;
+        let src = self.sources();
+        let exe = gu_app::resolve::default_programs(&src, &gu_launcher::RealEnv)
+            .into_iter()
+            .map(|(_, exe)| exe)
+            .find(|exe| gu_emu::identify(exe).is_some_and(|d| d.id == id))
+            .ok_or_else(|| anyhow!("no system uses {id}"))?;
+        let p = gu_app::prepare::Preparer::from_paths(&self.paths, Vec::new());
+        let report = p.release(id, None, &exe)?;
+        Ok(gu_app::prepare::report_text(&report))
+    }
+
+    pub fn system_files(&self) -> anyhow::Result<Vec<gu_app::emulators::BiosLine>> {
+        let s = self.settings();
+        Ok(gu_app::emulators::bios_lines(
+            &self.paths,
+            &s,
+            &self.home,
+            None,
+        ))
+    }
+
+    /// Copies recognised system files from `from`; returns `"<system>: <name>"` lines.
+    pub fn import_system_files(&self, from: &std::path::Path) -> anyhow::Result<Vec<String>> {
+        self.require_full()?;
+        let s = self.settings();
+        Ok(gu_app::emulators::bios_import_lines(
+            &self.paths,
+            &s,
+            &self.home,
+            from,
+        ))
+    }
+
+    /// Opens a folder shown by `system_files` (and nothing else).
+    pub fn open_path(&self, path: &str) -> anyhow::Result<()> {
+        let allowed = self
+            .system_files()?
+            .iter()
+            .filter_map(|l| l.folder.as_deref())
+            .any(|folder| folder == path);
+        if !allowed {
+            bail!("unknown folder {path}");
+        }
+        let _ = gu_launcher::open_uri(path)?;
+        Ok(())
     }
 
     /// `home.json` as used (the default when absent or broken).
@@ -1374,6 +1570,14 @@ mod tests {
         );
         s.set_scraper_account("me", "pw").unwrap();
         assert_eq!(s.scrape_status().account.as_deref(), Some("me"));
+    }
+
+    #[test]
+    fn install_jobs_queue_once_each() {
+        let (_tmp, s) = state();
+        s.queue_install(InstallJob::Install { id: "xemu".into() });
+        s.queue_install(InstallJob::Install { id: "xemu".into() });
+        assert_eq!(s.install_progress().queued, 1);
     }
 
     #[test]

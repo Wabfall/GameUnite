@@ -42,6 +42,9 @@ pub struct LaunchFailure {
     pub tried: Vec<String>,
     /// Other emulators found for this system.
     pub alternatives: Vec<String>,
+    /// GameUnite can install what is missing.
+    #[ts(as = "Option<crate::emulators::InstallOffer>")]
+    pub install: Option<Box<crate::emulators::InstallOffer>>,
 }
 
 impl LaunchFailure {
@@ -53,6 +56,7 @@ impl LaunchFailure {
             message: message.into(),
             tried: Vec::new(),
             alternatives: Vec::new(),
+            install: None,
         }
     }
 
@@ -60,10 +64,20 @@ impl LaunchFailure {
     pub fn from_error(id: GameId, name: &str, e: &anyhow::Error) -> Self {
         let mut f = Self::new(id, name, FailureKind::Failed, format!("{e:#}"));
         match e.downcast_ref::<LaunchError>() {
-            Some(LaunchError::EmulatorNotFound { tried, .. })
-            | Some(LaunchError::CoreNotFound { tried, .. }) => {
+            Some(LaunchError::EmulatorNotFound { name, tried }) => {
                 f.kind = FailureKind::EmulatorNotFound;
                 f.tried = tried.clone();
+                f.install = crate::emulators::offer(name, None).map(Box::new);
+            }
+            Some(LaunchError::CoreNotFound { file, tried, .. }) => {
+                f.kind = FailureKind::EmulatorNotFound;
+                f.tried = tried.clone();
+                let core = if file.to_ascii_lowercase().ends_with("_libretro.dll") {
+                    file.clone()
+                } else {
+                    format!("{file}_libretro.dll")
+                };
+                f.install = crate::emulators::offer("RETROARCH", Some(&core)).map(Box::new);
             }
             Some(LaunchError::NoRuleForEmulator(_)) | Some(LaunchError::NoRuleForCore(_)) => {
                 f.kind = FailureKind::EmulatorNotFound;

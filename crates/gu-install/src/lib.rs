@@ -1,0 +1,14 @@
+//! Emulator installation (spec emulation §5): catalogue, download, extraction, installs,
+//! RetroArch cores and system files. Nothing here is hosted by GameUnite: everything is
+//! downloaded from the emulator's author, when the user asks.
+
+pub mod bios;
+pub mod catalog;
+pub mod cores;
+pub mod download;
+pub mod extract;
+pub mod installs;
+pub mod refresh;
+pub mod remote;
+
+pub use catalog::{Archive, Asset, Catalog, Entry, Policy, PortableStep};

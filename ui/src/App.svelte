@@ -29,6 +29,7 @@
   import CollectionPage from "./views/CollectionPage.svelte";
   import Collections from "./views/Collections.svelte";
   import Editor from "./views/Editor.svelte";
+  import Emulators from "./views/Emulators.svelte";
   import Favorites from "./views/Favorites.svelte";
   import Game from "./views/Game.svelte";
   import Home from "./views/Home.svelte";
@@ -38,6 +39,7 @@
   import Search from "./views/Search.svelte";
   import Settings from "./views/Settings.svelte";
   import SettingsSub from "./views/SettingsSub.svelte";
+  import SystemFiles from "./views/SystemFiles.svelte";
   import SystemPage from "./views/SystemPage.svelte";
   import Systems from "./views/Systems.svelte";
   import SystemsEditor from "./views/SystemsEditor.svelte";
@@ -530,6 +532,12 @@
         <Editor id={p.id} active={i === ui.pages.length - 1} />
       {:else if p.kind === "scraper"}
         <Scraper />
+      {:else if p.kind === "emulators"}
+        <Emulators />
+      {:else if p.kind === "emulator"}
+        <Emulators id={p.id} />
+      {:else if p.kind === "system_files"}
+        <SystemFiles />
       {:else if p.kind === "manual"}
         <Manual id={p.id} active={i === ui.pages.length - 1} />
       {:else if p.kind === "settings"}

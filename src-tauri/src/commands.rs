@@ -4,7 +4,7 @@ use crate::events::{
     About, EventScripts, InputMap, LibraryChanged, ModeChange, ModeView, PadChanged, ScrapeStatus,
     Screensaver, ScriptReport, SettingsChanged, UiSettings, UpdateInfo,
 };
-use crate::state::AppState;
+use crate::state::{AppState, InstallJob, InstallProgress};
 use gu_app::play::LaunchFailure;
 use gu_app::resolve::EmulatorChoice;
 use gu_app::settings::{Settings, UiMode};
@@ -465,6 +465,79 @@ pub fn scraper_set_overwrite(app: AppHandle, on: bool) -> CmdResult<()> {
         .set_scrape_overwrite(on)
         .map_err(err)
 }
+
+#[tauri::command(async)]
+pub fn emulators(app: AppHandle) -> CmdResult<Vec<gu_app::emulators::EmulatorRow>> {
+    app.state::<AppState>().emulator_rows().map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn install_emulator(app: AppHandle, id: String) {
+    app.state::<AppState>()
+        .queue_install(InstallJob::Install { id });
+}
+
+#[tauri::command(async)]
+pub fn uninstall_emulator(app: AppHandle, id: String, keep_data: bool) {
+    app.state::<AppState>()
+        .queue_install(InstallJob::Uninstall { id, keep_data });
+}
+
+/// Opens the official page and waits for the user's download.
+#[tauri::command(async)]
+pub fn guided_install(app: AppHandle, id: String) -> CmdResult<()> {
+    let page = gu_app::emulators::catalog()
+        .entry(&id)
+        .and_then(|e| e.download_page.clone())
+        .ok_or("no download page")?;
+    gu_launcher::open_uri(&page).map_err(|e| e.to_string())?;
+    app.state::<AppState>().queue_install(InstallJob::Guided {
+        id,
+        since: chrono::Utc::now().timestamp() - 5,
+    });
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub fn install_core(app: AppHandle, core: String) {
+    app.state::<AppState>()
+        .queue_install(InstallJob::Core { core });
+}
+
+#[tauri::command(async)]
+pub fn install_progress(app: AppHandle) -> InstallProgress {
+    app.state::<AppState>().install_progress()
+}
+
+#[tauri::command(async)]
+pub fn set_emulator_domain(app: AppHandle, id: String, domain: String, on: bool) -> CmdResult<()> {
+    app.state::<AppState>()
+        .set_emulator_domain(&id, &domain, on)
+        .map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn release_emulator(app: AppHandle, id: String) -> CmdResult<String> {
+    app.state::<AppState>().release_emulator(&id).map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn system_files(app: AppHandle) -> CmdResult<Vec<gu_app::emulators::BiosLine>> {
+    app.state::<AppState>().system_files().map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn import_system_files(app: AppHandle, from: String) -> CmdResult<Vec<String>> {
+    app.state::<AppState>()
+        .import_system_files(std::path::Path::new(&from))
+        .map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn open_path(app: AppHandle, path: String) -> CmdResult<()> {
+    app.state::<AppState>().open_path(&path).map_err(err)
+}
+
 /// Imports in a background thread, then tells the interface.
 pub fn start_import(app: AppHandle) {
     std::thread::spawn(move || {

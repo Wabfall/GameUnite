@@ -99,6 +99,15 @@ impl AppPaths {
         self.config_dir.join("emulators")
     }
 
+    /// Emulators installed by GameUnite: `%LOCALAPPDATA%\GameUnite\emulators` (next to
+    /// `cache` and `logs`), or `data\emulators` in portable mode.
+    pub fn emulators_dir(&self) -> PathBuf {
+        self.cache_dir
+            .parent()
+            .map(|p| p.join("emulators"))
+            .unwrap_or_else(|| self.cache_dir.join("emulators"))
+    }
+
     pub fn ensure_dirs(&self) -> std::io::Result<()> {
         for dir in [&self.config_dir, &self.cache_dir, &self.log_dir] {
             std::fs::create_dir_all(dir)?;
@@ -134,6 +143,12 @@ mod tests {
         );
         assert_eq!(p.themes_dir(), Path::new(r"C:\Apps\GameUnite\data\themes"));
         assert_eq!(p.media_dir(), Path::new(r"C:\Apps\GameUnite\data\media"));
+    }
+
+    #[test]
+    fn emulators_live_next_to_the_cache() {
+        let p = AppPaths::portable(Path::new(r"C:\GU"));
+        assert_eq!(p.emulators_dir(), PathBuf::from(r"C:\GU\data\emulators"));
     }
 
     #[test]

@@ -75,7 +75,12 @@ fn main() -> anyhow::Result<()> {
         }
         Cmd::CheckSystems => {
             let lib = Library::open(&paths.db_path())?;
-            let src = load_sources(&settings, &home);
+            let mut src = load_sources(&settings, &home);
+            gu_app::emulators::add_installed(
+                &mut src.rules,
+                &gu_app::emulators::installed(&paths),
+                &paths.emulators_dir(),
+            );
             let mut failures = 0;
             for s in lib.systems()?.iter().filter(|s| s.id != PC_SYSTEM) {
                 let q = GameQuery {
