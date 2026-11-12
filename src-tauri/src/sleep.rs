@@ -19,6 +19,7 @@ const SETTLE: Duration = Duration::from_millis(1500);
 pub fn enter(app: &AppHandle) {
     WANTED.store(true, Ordering::SeqCst);
     eco(true);
+    app_nap(true);
     app.state::<AppState>().set_input_idle(true);
     tracing::info!("interface asleep while the game runs");
     suspend_later(app);
@@ -30,6 +31,7 @@ pub fn leave(app: &AppHandle) {
     }
     app.state::<AppState>().set_input_idle(false);
     eco(false);
+    app_nap(false);
     view(app, true);
     tracing::info!("interface awake");
 }
@@ -152,3 +154,50 @@ fn eco(on: bool) {
 
 #[cfg(not(windows))]
 fn eco(_on: bool) {}
+
+/// macOS App Nap: while a game runs, the input thread must keep receiving the exit combo even
+/// when GameUnite has no window in front.
+#[cfg(target_os = "macos")]
+fn app_nap(on: bool) {
+    macos_nap::set(on);
+}
+
+#[cfg(not(target_os = "macos"))]
+fn app_nap(_on: bool) {}
+
+#[cfg(target_os = "macos")]
+mod macos_nap {
+    use objc2::runtime::ProtocolObject;
+    use objc2_foundation::{NSActivityOptions, NSObjectProtocol, NSProcessInfo, NSString};
+    use std::sync::Mutex;
+
+    /// The activity token, as a raw pointer so that the static can stay `Send`.
+    static ACTIVITY: Mutex<Option<usize>> = Mutex::new(None);
+
+    pub fn set(on: bool) {
+        if on {
+            let mut held = ACTIVITY.lock().unwrap_or_else(|e| e.into_inner());
+            if held.is_some() {
+                return;
+            }
+            let info = NSProcessInfo::processInfo();
+            let reason = NSString::from_str("Watching the exit combo");
+            let activity = info.beginActivityWithOptions_reason(
+                NSActivityOptions::UserInitiatedAllowingIdleSystemSleep,
+                &reason,
+            );
+            *held = Some(objc2::rc::Retained::into_raw(activity) as usize);
+        } else {
+            let Some(raw) = ACTIVITY.lock().unwrap_or_else(|e| e.into_inner()).take() else {
+                return;
+            };
+            let Some(activity) = (unsafe {
+                objc2::rc::Retained::from_raw(raw as *mut ProtocolObject<dyn NSObjectProtocol>)
+            }) else {
+                return;
+            };
+            let info = NSProcessInfo::processInfo();
+            unsafe { info.endActivity(&activity) };
+        }
+    }
+}

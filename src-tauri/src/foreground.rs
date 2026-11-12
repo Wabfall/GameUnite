@@ -12,7 +12,24 @@ pub fn bring_to_front(app: &AppHandle) {
     if let Ok(h) = w.hwnd() {
         force_foreground(h.0 as isize);
     }
+    #[cfg(target_os = "macos")]
+    let _ = app.run_on_main_thread(|| macos::activate());
     let _ = w.set_focus();
+}
+
+/// macOS only lets the active application bring a window to the front: activate it first.
+#[cfg(target_os = "macos")]
+mod macos {
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::NSApplication;
+
+    pub fn activate() {
+        let Some(mtm) = MainThreadMarker::new() else {
+            return;
+        };
+        let app = NSApplication::sharedApplication(mtm);
+        app.activate();
+    }
 }
 
 /// Windows lets only the foreground process change the foreground window; a simulated key
