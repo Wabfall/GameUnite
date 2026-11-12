@@ -7,6 +7,6 @@ describe("quality entries", () => {
     expect(e.map((x) => x.id)).toEqual(["quality", "widescreen"]);
     const f = qualityEntries({ bias: 1, widescreen: null, fps60: true }, { widescreen: false, fps60: true });
     expect(f.map((x) => x.id)).toEqual(["quality", "fps60"]);
-    expect(f[0].value).toBe("Plus beau");
+    expect(f[0].value).toBe("Prettier");
   });
 });

@@ -18,7 +18,7 @@ describe("hotkeys memo", () => {
       },
       (b) => b.toUpperCase(),
     );
-    expect(lines[0]).toBe("BACK + RB · Sauvegarder");
+    expect(lines[0]).toBe("BACK + RB · Save");
     expect(lines).toHaveLength(9);
   });
 });
