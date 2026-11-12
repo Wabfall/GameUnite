@@ -358,12 +358,19 @@
     }
   }
 
-  let lastPointer = { x: 0, y: 0 };
+  let lastPointer: { x: number; y: number } | null = null;
   function onPointerMove(e: PointerEvent) {
     if (e.pointerType === "touch") return;
-    const moved = Math.hypot(e.clientX - lastPointer.x, e.clientY - lastPointer.y) > 8;
+    // The first event only tells where the cursor is: a window opening under a still cursor
+    // (and Chromium's synthetic moves after a layout) must not take the focus.
+    if (!lastPointer) {
+      lastPointer = { x: e.clientX, y: e.clientY };
+      return;
+    }
+    const dist = Math.hypot(e.clientX - lastPointer.x, e.clientY - lastPointer.y);
+    if (dist === 0) return;
     lastPointer = { x: e.clientX, y: e.clientY };
-    if (moved && wake()) return;
+    if (dist > 8 && wake()) return;
     const el = (e.target as Element | null)?.closest<HTMLElement>(".fx");
     if (!el || !engine.inRoots(el)) return;
     engine.set(el, true);

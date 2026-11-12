@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "../app";
+import { SYSTEMS } from "../fixture";
 
 test.describe("favoris", () => {
   test("Y ajoute un favori : notification, cœur, gamelist ES-DE réécrit", async ({ gu }) => {
@@ -44,7 +45,7 @@ test.describe("favoris", () => {
 test.describe("consoles et listes", () => {
   test("onglet Consoles : une tuile par console, sa page liste ses jeux", async ({ gu }) => {
     await gu.tab("systems");
-    await expect(gu.view.locator(".fx[data-sys]")).toHaveCount(5);
+    await expect(gu.view.locator(".fx[data-sys]")).toHaveCount(SYSTEMS.length);
     await gu.view.locator('.fx[data-sys="megadrive"]').click();
     await expect(gu.view.locator(".grid .fx")).toHaveCount(14);
     await expect(gu.view.locator(".p-head")).toContainText("De A à Z");
@@ -122,12 +123,12 @@ test.describe("consoles et listes", () => {
 test.describe("recherche", () => {
   test("texte tapé : jeux trouvés, puis aucun résultat", async ({ gu }) => {
     await gu.tab("search");
-    await gu.key("m", "e", "g", "a");
-    await expect(gu.view.locator(".fx[data-g]").first()).toHaveAttribute("data-name", /Mega/);
-    const names = await gu.view.locator(".fx[data-g]").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.name));
-    expect(names.every((n) => n!.includes("Mega"))).toBe(true);
+    // Par début de mot, sur le nom, le studio, le genre et la console.
+    await gu.key("m", "e", "t", "r");
+    await expect(gu.view.locator(".fx[data-g]")).toHaveCount(1);
+    await expect(gu.view.locator(".fx[data-g]")).toHaveAttribute("data-name", "Super Metroid");
     await gu.key("z", "z", "z");
-    await expect(gu.view).toContainText("Aucun jeu ne correspond à « megazzz »");
+    await expect(gu.view).toContainText("Aucun jeu ne correspond à « metrzzz »");
   });
 
   test("clavier à l'écran utilisable à la manette", async ({ gu }) => {

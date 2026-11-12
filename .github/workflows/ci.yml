@@ -31,6 +31,17 @@ jobs:
       - name: TypeScript bindings are up to date
         run: git diff --exit-code -- ui/src/lib/bindings
       - run: npm run tauri build
+      - name: End-to-end tests (the built gameunite.exe on a generated library)
+        run: npm run e2e
+        env:
+          GU_EXE: target/release/gameunite.exe
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-report
+          path: |
+            target/e2e-report
+            target/e2e-results
       - uses: actions/upload-artifact@v4
         with:
           name: gameunite-setup

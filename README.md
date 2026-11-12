@@ -2,7 +2,7 @@
 
 Interface de salon pour lancer ses jeux (émulateurs et jeux PC) à la manette, dans le style de l'Apple TV : fond plein écran, aperçus vidéo, rangées, fiches. Compatible avec les fichiers d'ES-DE, sans en dépendre.
 
-Statut : jalon 3 (salon et navigation) terminé : `npm run tauri dev` (développement) ou `npm run tauri build` (exécutable). Outil en ligne de commande : `cargo run -p gu-app --bin gameunite-cli -- import | stats | check-systems | resolve <système>/<fichier> | launch <jeu> | list favorites`.
+Statut : les 5 jalons de la v1 sont faits : `npm run tauri dev` (développement) ou `npm run tauri build` (exécutable). Outil en ligne de commande : `cargo run -p gu-app --bin gameunite-cli -- import | stats | check-systems | resolve <système>/<fichier> | launch <jeu> | list favorites`.
 
 Développement : Rust stable (MSVC), Node 24 ; `npm ci && npm ci --prefix ui` une fois, puis `npm run tauri dev`. Les types partagés avec l'interface (`ui/src/lib/bindings/`) se régénèrent par `cargo test --workspace`.
 
@@ -88,3 +88,11 @@ Le thème Salon est intégré : dupliquez-le depuis Réglages › Thème et affi
 `npm run tauri build` produit un installateur NSIS par utilisateur (sans droits d'administrateur) dans `target\release\bundle\nsis\`. La CI le publie comme artefact `gameunite-setup`.
 
 Les mises à jour sont préparées mais désactivées tant que le dépôt est privé (`updates.enabled` faux, `updates.endpoint` vide). Pour les activer plus tard : produire les artefacts de mise à jour (`createUpdaterArtifacts`), signer avec `TAURI_SIGNING_PRIVATE_KEY` (clé privée hors dépôt), publier `latest.json`, puis renseigner `updates.endpoint` (une URL `https://`) dans `settings.json` ou Réglages › À propos.
+## Tests de bout en bout
+
+`e2e/` pilote le vrai `gameunite.exe` (cœur Rust et WebView2) avec Playwright, branché sur le port de débogage de WebView2 : chaque test génère une ludothèque d'essai au format ES-DE (consoles, fiches, jaquettes, collection, manuel, multi-disques, faux émulateurs qui jouent, plantent ou manquent) et lance GameUnite dessus, isolé par `GAMEUNITE_DATA_DIR` (ni instance unique, ni démarrage avec Windows, ni profil WebView2 partagés avec l'installation habituelle). Les commandes de manette passent par l'événement `nav` que le cœur émet ; le clavier et la souris sont ceux de Playwright.
+
+- `npm run e2e:build` : exécutable de test (`target\debug\gameunite.exe`, interface embarquée) ;
+- `npm run e2e` : tous les tests (`npm run e2e -- tests/launch.spec.ts -g "Jouer"` pour un seul) ; `GU_EXE` désigne un autre exécutable (la CI teste celui de release).
+
+En cas d'échec : capture et trace Playwright dans `target\e2e-results\`, dossier de données gardé (journal dans `gameunite\logs`). Les fenêtres de test s'ouvrent à l'écran pendant les tests.

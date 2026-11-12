@@ -237,6 +237,9 @@ export const test = base.extend<{ settings: Record<string, unknown>; files: Reco
     // The home is on screen with its rows, the import done.
     await expect(running.page.locator(".track > .row").first()).toBeVisible({ timeout: 20_000 });
     await expect(gu.focused).toHaveCount(1, { timeout: 10_000 });
+    // The interface ignores the first mouse event (where the cursor was when the window
+    // opened): one in an empty corner, so that the tests' hovers are real moves.
+    await running.page.mouse.move(1, 1);
     await use(gu);
     const failed = info.status !== info.expectedStatus;
     if (failed) await running.page.screenshot({ path: info.outputPath("failure.png") }).catch(() => {});

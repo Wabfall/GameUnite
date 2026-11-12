@@ -123,6 +123,16 @@ export const SYSTEMS: FixtureSystem[] = [
     games: games("Psx", 3),
   },
   {
+    // Multi-disc: the .m3u is the game, its discs are not listed.
+    id: "segacd",
+    fullname: "Sega Mega-CD",
+    ext: ".m3u .chd",
+    commands: [["Joue 2 s", play(2)]],
+    games: [
+      { file: "Snatcher.m3u", name: "Snatcher", genre: "Aventure", rating: 0.9, players: 1, year: 1994, developer: "Konami" },
+    ],
+  },
+  {
     id: "gb",
     fullname: "Nintendo Game Boy",
     ext: ".zip",
@@ -255,7 +265,13 @@ ${s.commands.map(([l, c]) => `    <command label="${esc(l)}">${esc(c)}</command>
     const shots = join(esdeData, "downloaded_media", s.id, "screenshots");
     for (const d of [dir, gl, covers, manuals, shots]) mkdirSync(d, { recursive: true });
     const entries = s.games.map((g, gi) => {
-      writeFileSync(join(dir, g.file), `test rom ${g.name}`);
+      if (g.file.endsWith(".m3u")) {
+        const stem = g.file.slice(0, -4);
+        const discs = [1, 2].map((n) => `${stem} (Disc ${n}).chd`);
+        mkdirSync(join(dir, "discs"), { recursive: true });
+        for (const d of discs) writeFileSync(join(dir, "discs", d), `disc ${d}`);
+        writeFileSync(join(dir, g.file), discs.map((d) => `discs/${d}`).join("\n") + "\n");
+      } else writeFileSync(join(dir, g.file), `test rom ${g.name}`);
       const stem = g.file.replace(/\.[^.]+$/, "");
       const c = COLORS[(si + gi) % COLORS.length];
       writeFileSync(join(covers, `${stem}.png`), png(30, 40, c));

@@ -89,6 +89,21 @@ test.describe("accueil et navigation", () => {
     await expect(gu.view.locator('.fx[data-name="Super Metroid"]')).toBeVisible();
   });
 
+  test("un événement de souris sans déplacement (curseur immobile) ne prend pas le focus", async ({ gu }) => {
+    const tile = gu.page.locator('.row[data-k="continue"] .fx[data-name="Super Metroid"]');
+    const b = (await tile.boundingBox())!;
+    // Le curseur était déjà là à l'ouverture : un événement au même endroit ne change rien.
+    await gu.page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await gu.expectFocusName("Super Metroid");
+    await gu.nav("left");
+    await gu.page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await gu.page.waitForTimeout(200);
+    await gu.expectFocusName("ActRaiser");
+    // Un vrai déplacement, lui, donne le focus.
+    await gu.page.mouse.move(b.x + b.width / 2 + 20, b.y + b.height / 2, { steps: 3 });
+    await gu.expectFocusName("Super Metroid");
+  });
+
   test("souris : le survol donne le focus, le clic ouvre", async ({ gu }) => {
     const tile = gu.page.locator('.row[data-k="continue"] .fx[data-name="Super Metroid"]');
     await tile.hover();
