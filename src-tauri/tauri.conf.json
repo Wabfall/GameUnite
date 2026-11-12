@@ -32,7 +32,7 @@
     "publisher": "GameUnite",
     "copyright": "© 2026 Wabfall",
     "category": "Game",
-    "shortDescription": "Interface de salon pour lancer ses jeux à la manette",
+    "shortDescription": "Couch-friendly game launcher for emulators and PC games",
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"],
     "windows": {
       "webviewInstallMode": { "type": "downloadBootstrapper" },

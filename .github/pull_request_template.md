@@ -1,0 +1,15 @@
+## What and why
+
+<!-- What does this change, and why? Link the issue it fixes, e.g. "Fixes #123". -->
+
+## How it was tested
+
+<!-- Unit tests, e2e tests, manual checks (controller, keyboard, streaming, screen size…). -->
+
+## Checklist
+
+- [ ] `cargo fmt`, `cargo clippy -D warnings` and `cargo test --workspace` pass
+- [ ] `npm --prefix ui run check` and `npm --prefix ui test` pass
+- [ ] Regenerated bindings in `ui/src/lib/bindings/` are committed (if shared types changed)
+- [ ] New UI strings are in both `en.json` and `fr.json`
+- [ ] Docs updated (README, `docs/design.md`) if behavior changed
