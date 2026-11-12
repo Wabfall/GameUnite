@@ -3,6 +3,7 @@
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { api, events } from "./lib/api";
   import type { Nav } from "./lib/bindings/Nav";
+  import type { PairingCode } from "./lib/bindings/PairingCode";
   import { codeKeyOf, isCodeKey } from "./lib/code";
   import { FocusEngine } from "./lib/focus/engine";
   import type { Dir } from "./lib/focus/spatial";
@@ -21,6 +22,7 @@
   import Hints from "./components/Hints.svelte";
   import LaunchError from "./components/LaunchError.svelte";
   import ReportModal from "./components/ReportModal.svelte";
+  import RemoteCode from "./components/RemoteCode.svelte";
   import Screensaver from "./components/Screensaver.svelte";
   import SessionEnd from "./components/SessionEnd.svelte";
   import Stage from "./components/Stage.svelte";
@@ -85,6 +87,9 @@
   });
 
   let beforeModal: HTMLElement | null = null;
+  /** Code a client must type, shown full screen on the host while it pairs. */
+  let pairing = $state<PairingCode | null>(null);
+  let pairingTimer: ReturnType<typeof setTimeout> | undefined;
   ui.focusEl = (el) => engine.set(el);
   ui.afterChange = (what, focusContent) => {
     if (what === "modal") {
@@ -483,6 +488,12 @@
       events.homeChanged(() => ui.homeVersion++),
       events.updateAvailable((u) => ui.notify(t("update.available", { v: u.version }))),
       events.scrapeProgress((x) => (ui.scrapeStatus = x)),
+      events.remotePairingCode((p) => {
+        pairing = p;
+        clearTimeout(pairingTimer);
+        pairingTimer = setTimeout(() => (pairing = null), 125_000);
+      }),
+      events.remoteDevicesChanged(() => (ui.settingsVersion++)),
       // Another window in front (a game, a browser): GameUnite goes quiet.
       getCurrentWindow().onFocusChanged(({ payload }) => (ui.focused = payload)),
     ];
@@ -513,6 +524,7 @@
     return () => {
       unlisten.forEach((p) => p.then((f) => f()));
       clearInterval(saverTimer);
+      clearTimeout(pairingTimer);
       document.removeEventListener("pointermove", onPointerMove);
       document.removeEventListener("click", onClickCapture, true);
       document.removeEventListener("wheel", onWheel);
@@ -618,4 +630,5 @@
   </div>
 {/if}
 {#if ui.saver}<Screensaver />{/if}
+{#if pairing}<RemoteCode code={pairing.code} client={pairing.client} />{/if}
 <SessionEnd />

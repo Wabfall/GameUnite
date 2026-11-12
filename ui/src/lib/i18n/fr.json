@@ -710,5 +710,21 @@
   "store.local.gog": "GOG Galaxy",
   "store.local.legendary": "Heroic / Legendary (bibliothèque Epic)",
   "store.local.found": "Trouvé : les jeux possédés sont listés",
-  "store.local.missing": "Absent : seuls les jeux installés sont listés"
+  "store.local.missing": "Absent : seuls les jeux installés sont listés",
+  "settings.sec.remote": "Jeu à distance",
+  "set.remote.host": "Laisser d'autres appareils jouer à mes jeux",
+  "set.remote.name": "Nom vu par les autres appareils",
+  "set.remote.name.default": "Nom de l'ordinateur (vide pour celui-ci)",
+  "set.remote.systems": "Consoles partagées",
+  "set.remote.port": "Port",
+  "set.remote.fingerprint": "Empreinte du certificat",
+  "set.remote.stopped": "Serveur arrêté",
+  "set.remote.devices": "Appareils associés",
+  "set.remote.devices.none": "Aucun appareil associé",
+  "set.remote.pc": "Jeux PC",
+  "set.remote.remove": "Retirer",
+  "set.remote.remove.confirm": "Retirer {name} ? Il devra s'associer à nouveau.",
+  "set.remote.removed": "{name} retiré",
+  "set.remote.code.title": "Code d'association pour {client}",
+  "set.remote.code.hint": "Saisis-le sur l'autre appareil. Il expire dans deux minutes."
 }

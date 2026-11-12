@@ -14,13 +14,15 @@ pub enum Effect {
     Reimport,
     /// Kid mode rules.
     Restriction,
+    /// The remote host server starts, stops or restarts.
+    Remote,
 }
 
 /// Changed only through the code dialogs (spec §8).
 const LOCKED: [&str; 2] = ["interface.mode", "interface.code"];
 
 /// Path (or prefix ending with `.`) → effect.
-const EFFECTS: [(&str, Effect); 10] = [
+const EFFECTS: [(&str, Effect); 11] = [
     ("input.", Effect::Input),
     ("interface.startWithWindows", Effect::Autostart),
     ("library.hiddenSystems", Effect::Reimport),
@@ -31,6 +33,7 @@ const EFFECTS: [(&str, Effect); 10] = [
     ("esdeDataDir", Effect::Reimport),
     ("esdeInstallDir", Effect::Reimport),
     ("kid.", Effect::Restriction),
+    ("remote.", Effect::Remote),
 ];
 
 fn under(path: &str, p: &str) -> bool {

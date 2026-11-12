@@ -10,6 +10,7 @@ import type { LaunchSettings } from "./LaunchSettings";
 import type { LibrarySettings } from "./LibrarySettings";
 import type { PcGamesSettings } from "./PcGamesSettings";
 import type { QualitySettings } from "./QualitySettings";
+import type { RemoteSettings } from "./RemoteSettings";
 import type { ScraperSettings } from "./ScraperSettings";
 import type { ScreensaverSettings } from "./ScreensaverSettings";
 import type { SystemsSettings } from "./SystemsSettings";
@@ -19,4 +20,4 @@ export type Settings = { esdeDataDir: string | null, esdeInstallDir: string | nu
 /**
  * `fr` or `en`; `None` follows the system language.
  */
-language: string | null, input: InputSettings, library: LibrarySettings, systems: SystemsSettings, esde: EsdeCompat, launch: LaunchSettings, events: EventSettings, interface: InterfaceSettings, kid: KidSettings, screensaver: ScreensaverSettings, display: DisplaySettings, quality: QualitySettings, updates: UpdateSettings, scraper: ScraperSettings, cheevos: CheevosSettings, };
+language: string | null, input: InputSettings, library: LibrarySettings, systems: SystemsSettings, esde: EsdeCompat, launch: LaunchSettings, events: EventSettings, interface: InterfaceSettings, kid: KidSettings, screensaver: ScreensaverSettings, display: DisplaySettings, quality: QualitySettings, updates: UpdateSettings, scraper: ScraperSettings, cheevos: CheevosSettings, remote: RemoteSettings, };

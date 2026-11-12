@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+mod commands_remote;
 mod commands_saves;
 mod console;
 mod events;
@@ -8,6 +9,8 @@ mod foreground;
 mod input;
 mod install;
 mod protocol;
+mod remote;
+mod remote_wake;
 mod scraper;
 mod session;
 mod sleep;
@@ -95,6 +98,7 @@ fn main() {
         }));
     }
     let app = builder
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(state)
         .register_asynchronous_uri_scheme_protocol("gu", protocol::handler)
@@ -197,6 +201,9 @@ fn main() {
             commands::open_path,
             commands::pads,
             commands::set_player_one,
+            commands_remote::remote_status,
+            commands_remote::remote_devices,
+            commands_remote::remote_revoke,
         ])
         .setup(move |app| {
             let handle = app.handle().clone();
@@ -211,6 +218,7 @@ fn main() {
                 updates::check_at_startup(handle.clone());
                 state.sync_autostart();
             }
+            remote::sync(&handle);
             if state.settings().interface.start_fullscreen {
                 if let Some(w) = handle.get_webview_window("main") {
                     let _ = w.set_fullscreen(true);

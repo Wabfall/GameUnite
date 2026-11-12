@@ -23,6 +23,7 @@ gu-events.workspace = true
 gu-http.workspace = true
 gu-install.workspace = true
 gu-input.workspace = true
+gu-link.workspace = true
 gu-pads.workspace = true
 gu-quality.workspace = true
 gu-scraper.workspace = true

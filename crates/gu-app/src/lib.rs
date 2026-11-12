@@ -15,6 +15,7 @@ pub mod pipeline;
 pub mod play;
 pub mod prepare;
 pub mod quality;
+pub mod remote_host;
 pub mod resolve;
 pub mod save_state;
 pub mod scrape_run;

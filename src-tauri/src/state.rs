@@ -82,6 +82,7 @@ struct Active {
     stop: Arc<AtomicBool>,
     session: i64,
     count_playtime: bool,
+    started: i64,
 }
 
 /// A blocking client is built on its own thread: reqwest refuses to start one inside the
@@ -130,6 +131,12 @@ pub struct AppState {
     install_status: Mutex<InstallProgress>,
     secrets: Arc<dyn Secrets>,
     http: Mutex<Option<Arc<dyn Http>>>,
+    /// The last finished game and its played seconds, for the link's status.
+    last_session: Mutex<Option<(String, u64)>>,
+    /// The play request a stream session will consume (R1).
+    pub(crate) pending_plays: gu_app::remote_host::PendingPlays,
+    /// The host server and its mDNS announcement, when the setting is on.
+    pub(crate) remote: Mutex<Option<crate::remote::RunningHost>>,
 }
 
 fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -185,6 +192,9 @@ impl AppState {
             }),
             secrets: test_secrets(),
             http: Mutex::new(None),
+            last_session: Mutex::new(None),
+            pending_plays: gu_app::remote_host::PendingPlays::default(),
+            remote: Mutex::new(None),
         })
     }
 
@@ -607,6 +617,7 @@ impl AppState {
             stop: running.stop_flag(),
             session: running.session(),
             count_playtime: cfg.track_playtime,
+            started: chrono::Utc::now().timestamp(),
         });
         Ok((running, started))
     }
@@ -621,6 +632,7 @@ impl AppState {
             resolve::alternatives(&src, &lib, id, used, &RealEnv)
         });
         *locked(&self.last_log) = ended.log_path.as_ref().map(PathBuf::from);
+        *locked(&self.last_session) = Some((ended.name.clone(), ended.duration_s.max(0) as u64));
         *locked(&self.active) = None;
         self.wake_esde_writer();
         ended
@@ -651,6 +663,79 @@ impl AppState {
         }
         self.wake_esde_writer();
         true
+    }
+
+    /// Name of the game running now, if any.
+    pub fn running_game(&self) -> Option<String> {
+        locked(&self.active).as_ref().map(|a| a.name.clone())
+    }
+
+    /// `(game name, start)` of the running game.
+    pub fn running_info(&self) -> (Option<String>, Option<i64>) {
+        match locked(&self.active).as_ref() {
+            Some(a) => (Some(a.name.clone()), Some(a.started)),
+            None => (None, None),
+        }
+    }
+
+    pub fn last_session(&self) -> Option<(String, u64)> {
+        locked(&self.last_session).clone()
+    }
+
+    /// Games the interface shares with paired clients (Settings › Remote play).
+    pub fn shared_items(&self) -> Vec<gu_link::LibraryItem> {
+        let settings = self.settings();
+        let src = self.sources();
+        let lib = locked(&self.lib);
+        gu_app::remote_host::shared_items(&lib, &settings.remote, |system| {
+            gu_app::resolve::system_emulator_choice(&src, &lib, system, &RealEnv)
+                .ok()
+                .flatten()
+                .is_some_and(|c| c.options.iter().any(|o| o.available))
+        })
+    }
+
+    /// Media of a game, for the link's image route: only a shared game's own file.
+    pub fn shared_media(&self, id: GameId, kind: &str) -> Option<PathBuf> {
+        let kind = MediaKind::parse(kind)?;
+        let lib = locked(&self.lib);
+        let system = lib.summary(id).ok().flatten()?.system_id;
+        if !self.settings().remote.shared_systems.contains(&system) {
+            return None;
+        }
+        lib.media_path(id, kind).ok().flatten()
+    }
+
+    /// Stores a play request for the next stream session; refuses an unshared game.
+    pub fn request_remote_play(&self, game: &str, now: i64) -> Result<(), String> {
+        let id: GameId = game.parse().map_err(|_| "unknown game".to_string())?;
+        let detail = self
+            .game(id)
+            .ok()
+            .flatten()
+            .ok_or_else(|| "unknown game".to_string())?;
+        if !self
+            .settings()
+            .remote
+            .shared_systems
+            .contains(&detail.summary.system_id)
+        {
+            return Err("this game is not shared".into());
+        }
+        if detail.summary.system_id == gu_app::pipeline::PC_SYSTEM && !detail.summary.installed {
+            return Err("this game is not installed".into());
+        }
+        self.pending_plays.request(game, now);
+        Ok(())
+    }
+
+    /// The name clients see: the setting, else the computer name.
+    pub fn remote_host_name(&self) -> String {
+        self.settings()
+            .remote
+            .host_name
+            .filter(|n| !n.trim().is_empty())
+            .unwrap_or_else(crate::remote::computer_name)
     }
 
     /// Exit combo: asks the running game to close. False when no game runs
@@ -1269,6 +1354,8 @@ impl AppState {
                     *locked(&self.sources) = None;
                     reimport = true;
                 }
+                // The commands call `remote::sync` once the settings are saved.
+                Effect::Remote => {}
             }
         }
         reimport

@@ -1,0 +1,264 @@
+//! The GameUnite link on this PC: server lifetime, paired devices, events (R1).
+
+use crate::state::AppState;
+use gu_app::remote_host::MOONLIGHT_APP;
+use gu_link::cert::{self, CertPaths};
+use gu_link::mdns::Mdns;
+use gu_link::pairing::{Device, Pairing};
+use gu_link::server::{self, ApiError, HostApi, ServerHandle};
+use gu_link::{Info, LibraryItem, PlayRequest, Status};
+use serde::Serialize;
+use std::net::{Ipv4Addr, SocketAddr};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use tauri::{AppHandle, Emitter, Manager};
+use ts_rs::TS;
+
+/// Sent when a client starts pairing: the host shows the code.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PairingCode {
+    pub code: String,
+    pub client: String,
+}
+
+/// The host server, its announcement and what makes it restart.
+pub struct RunningHost {
+    server: ServerHandle,
+    _mdns: Mdns,
+    signature: (String, u16, Vec<String>),
+    pairing: Arc<Mutex<Pairing>>,
+    devices_path: PathBuf,
+}
+
+impl RunningHost {
+    pub fn fingerprint(&self) -> &str {
+        &self.server.fingerprint
+    }
+
+    fn matches(&self, signature: &(String, u16, Vec<String>)) -> bool {
+        &self.signature == signature
+    }
+}
+
+/// The computer name clients see by default.
+pub fn computer_name() -> String {
+    std::env::var("COMPUTERNAME")
+        .ok()
+        .filter(|n| !n.trim().is_empty())
+        .unwrap_or_else(|| "GameUnite".to_string())
+}
+
+fn remote_dir(app: &AppHandle) -> PathBuf {
+    app.state::<AppState>().paths.config_dir.join("remote")
+}
+
+fn devices_path(app: &AppHandle) -> PathBuf {
+    remote_dir(app).join("devices.json")
+}
+
+/// Paired devices, from the running server or from `devices.json`.
+pub fn devices(app: &AppHandle) -> Vec<Device> {
+    let state = app.state::<AppState>();
+    let running = state.remote.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(r) = running.as_ref() {
+        return r
+            .pairing
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .devices()
+            .to_vec();
+    }
+    drop(running);
+    Pairing::load(&devices_path(app))
+        .map(|p| p.devices().to_vec())
+        .unwrap_or_default()
+}
+
+pub fn revoke(app: &AppHandle, id: &str) -> anyhow::Result<()> {
+    let state = app.state::<AppState>();
+    let running = state.remote.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(r) = running.as_ref() {
+        let mut pairing = r.pairing.lock().unwrap_or_else(|e| e.into_inner());
+        pairing.revoke(id);
+        return pairing.save(&r.devices_path);
+    }
+    drop(running);
+    let path = devices_path(app);
+    let mut pairing = Pairing::load(&path)?;
+    pairing.revoke(id);
+    pairing.save(&path)
+}
+
+pub fn fingerprint(app: &AppHandle) -> Option<String> {
+    let state = app.state::<AppState>();
+    let running = state.remote.lock().unwrap_or_else(|e| e.into_inner());
+    running.as_ref().map(|r| r.fingerprint().to_string())
+}
+
+/// Starts, stops or restarts the server to follow the settings; cheap when nothing changed.
+pub fn sync(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let settings = state.settings().remote;
+    let signature = (
+        state.remote_host_name(),
+        settings.port,
+        settings.shared_systems.clone(),
+    );
+    let mut running = state.remote.lock().unwrap_or_else(|e| e.into_inner());
+    if !settings.host_enabled {
+        if running.is_some() {
+            tracing::info!("remote host stopped");
+        }
+        *running = None;
+        return;
+    }
+    if running.as_ref().is_some_and(|r| r.matches(&signature)) {
+        return;
+    }
+    *running = None;
+    match start(app, signature.clone()) {
+        Ok(host) => {
+            tracing::info!(
+                "remote host listening on {} (fingerprint {})",
+                host.server.addr,
+                host.fingerprint()
+            );
+            *running = Some(host);
+        }
+        Err(e) => tracing::warn!("remote host not started: {e:#}"),
+    }
+}
+
+fn start(app: &AppHandle, signature: (String, u16, Vec<String>)) -> anyhow::Result<RunningHost> {
+    let dir = remote_dir(app);
+    let certificate = cert::ensure(&dir, &signature.0)?;
+    let path = devices_path(app);
+    let pairing = Pairing::load(&path).unwrap_or_else(|e| {
+        tracing::warn!("remote devices ignored: {e:#}");
+        Pairing::default()
+    });
+    let pairing = Arc::new(Mutex::new(pairing));
+    let info = info_for(app, &certificate);
+    let api = Arc::new(RemoteHost {
+        app: app.clone(),
+        host_id: certificate.fingerprint.clone(),
+    });
+    let server = server::start(
+        SocketAddr::from((Ipv4Addr::UNSPECIFIED, signature.1)),
+        &certificate,
+        pairing.clone(),
+        Some(path.clone()),
+        api,
+    )?;
+    let mdns = Mdns::new()?;
+    if let Err(e) = mdns.announce(&info, signature.1, &certificate.fingerprint) {
+        tracing::warn!("mDNS announcement: {e:#}");
+    }
+    Ok(RunningHost {
+        server,
+        _mdns: mdns,
+        signature,
+        pairing,
+        devices_path: path,
+    })
+}
+
+fn info_for(app: &AppHandle, certificate: &CertPaths) -> Info {
+    let state = app.state::<AppState>();
+    Info {
+        id: certificate.fingerprint.clone(),
+        name: state.remote_host_name(),
+        version: env!("CARGO_PKG_VERSION").to_string(),
+        platform: std::env::consts::OS.to_string(),
+        macs: crate::remote_wake::macs(),
+        moonlight_app: MOONLIGHT_APP.to_string(),
+    }
+}
+
+/// The host side of the protocol.
+struct RemoteHost {
+    app: AppHandle,
+    host_id: String,
+}
+
+impl HostApi for RemoteHost {
+    fn info(&self) -> Info {
+        let state = self.app.state::<AppState>();
+        Info {
+            id: self.host_id.clone(),
+            name: state.remote_host_name(),
+            version: env!("CARGO_PKG_VERSION").to_string(),
+            platform: std::env::consts::OS.to_string(),
+            macs: crate::remote_wake::macs(),
+            moonlight_app: MOONLIGHT_APP.to_string(),
+        }
+    }
+
+    fn library(&self) -> Vec<LibraryItem> {
+        self.app.state::<AppState>().shared_items()
+    }
+
+    fn image(&self, game: &str, kind: &str) -> Option<PathBuf> {
+        let id = game.parse().ok()?;
+        self.app.state::<AppState>().shared_media(id, kind)
+    }
+
+    fn play(&self, req: PlayRequest) -> Result<(), ApiError> {
+        let state = self.app.state::<AppState>();
+        gu_app::remote_host::ensure_idle(state.running_game().as_deref())
+            .map_err(ApiError::conflict)?;
+        state
+            .request_remote_play(&req.game, chrono::Utc::now().timestamp())
+            .map_err(ApiError::bad_request)
+    }
+
+    fn quit(&self) -> Result<(), ApiError> {
+        if self.app.state::<AppState>().request_stop() {
+            Ok(())
+        } else {
+            Err(ApiError::conflict("no game is running"))
+        }
+    }
+
+    fn status(&self) -> Status {
+        let state = self.app.state::<AppState>();
+        let (running, session_started) = state.running_info();
+        Status {
+            running,
+            session_started,
+            last_session: state.last_session(),
+        }
+    }
+
+    fn show_code(&self, code: &str, client: &str) {
+        let _ = self.app.emit(
+            "remote_pairing_code",
+            PairingCode {
+                code: code.to_string(),
+                client: client.to_string(),
+            },
+        );
+        let hidden = self
+            .app
+            .get_webview_window("main")
+            .and_then(|w| w.is_visible().ok())
+            .map(|visible| !visible)
+            .unwrap_or(false);
+        if hidden {
+            use tauri_plugin_notification::NotificationExt;
+            let _ = self
+                .app
+                .notification()
+                .builder()
+                .title("GameUnite")
+                .body(format!("Pairing code for {client}: {code}"))
+                .show();
+        }
+    }
+
+    fn devices_changed(&self, _devices: &[Device]) {
+        let _ = self.app.emit("remote_devices_changed", ());
+    }
+}

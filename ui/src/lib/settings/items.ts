@@ -1,7 +1,7 @@
 import type { ChoiceOption } from "../launch";
 
 /** Sections of the settings screen (spec §11), in order. */
-export const SECTIONS = ["interface", "home", "theme", "controls", "launch", "emulators", "quality", "cheevos", "library", "stores", "scraper", "saver", "parental", "events", "about"] as const;
+export const SECTIONS = ["interface", "home", "theme", "controls", "launch", "emulators", "quality", "cheevos", "library", "stores", "remote", "scraper", "saver", "parental", "events", "about"] as const;
 export type SectionId = (typeof SECTIONS)[number];
 
 export type Opt = { value: unknown; label: string; detail?: string };
