@@ -70,14 +70,14 @@ ui/src/lib/filters.ts                MODIFY  "Installed" chip
 ui/src/lib/launch.ts                 MODIFY  Install instead of Play for an uninstalled game
 ui/src/lib/settings/sections.ts      MODIFY  "Stores" section replaces the PC toggles of "Library"
 ui/src/lib/i18n/en.json, fr.json     MODIFY
-ui/src/components/GameTile.svelte    MODIFY  greyed tile + "Not installed" badge
+ui/src/components/Poster.svelte      MODIFY  greyed tile + "Not installed" badge (and Wide.svelte)
 ui/src/views/Game.svelte             MODIFY  "Install on <store>" button
 e2e/tests/stores.spec.ts             NEW
 docs/manual-tests/standalone-s4.md   NEW
 README.md                            MODIFY  supported stores
 ```
 
-Before Tasks 11 and 12, open `ui/src/components/` and `ui/src/views/` and confirm the tile and game sheet file names (`GameTile.svelte`, `Game.svelte`); adapt the paths above if they differ.
+Before Tasks 11 and 12, open `ui/src/components/` and `ui/src/views/` and check that `Poster.svelte` and `Wide.svelte` are the game tiles (the home rows and lists use them) and that `Game.svelte` is the game sheet.
 
 ## Conventions
 
@@ -1827,7 +1827,7 @@ Expected: FAIL.
   - `api.ts`: `storesStatus`, `steamConnect(key)`, `steamDisconnect()`, `installStoreGame(id)` with `invoke`.
   - `filters.ts`: `emptyFilter` gets `installedOnly: false`; `PRESETS` gets `{ id: "installed", label: "filter.installed", filter: { installedOnly: true } }` after `never`.
   - `launch.ts`: a game with `installed === false` has the primary action `install` (calls `api.installStoreGame(id)`, then notifies `t("store.install.opened", { store })`); no play session is started.
-  - `GameTile.svelte`: `class:uninstalled={!game.installed}` with `opacity: 0.55` and a small "Not installed" badge (`t("store.notInstalled")`), in the theme's tokens like the existing badges.
+  - `Poster.svelte` and `Wide.svelte`: `class:uninstalled={!game.installed}` with `opacity: 0.55` and a small "Not installed" badge (`t("store.notInstalled")`), in the theme's tokens like the existing badges.
   - `Game.svelte`: the main button reads `t("store.install", { store })` for an uninstalled game; the store label comes from the key prefix (`steam:` → "Steam"…), with a small map in `launch.ts` mirroring `Store::label`.
   - `sections.ts`: a new section `stores` (icon: the one used by the PC toggles today) placed right after `library`, which loses its Steam/Epic/Ubisoft toggles, the duplicates toggle and the exclusion list (they move here). Items: one toggle per store (`pcGames.steam`, `.epic`, `.gog`, `.ubisoft`, `.ea`, `.battlenet`, `.xbox`); `steamAccount`: when not connected, "Connect Steam" asks the key with `ui.askText(t("store.steam.key"), "", …, { hint: t("store.steam.key_hint"), secret: true })` then calls `api.steamConnect` and notifies `t("store.steam.connected", { n })`; when connected, shows the SteamID and the last refresh, and "Disconnect" (confirm, then `api.steamDisconnect`); `showOwned` toggle (`pcGames.showOwned`); a read-only line per local owned source ("GOG Galaxy found", "Heroic found", or "not found" with the hint to install it); then the existing duplicates toggle and exclusion list.
   - `en.json`:
