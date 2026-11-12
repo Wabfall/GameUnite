@@ -80,7 +80,7 @@ pub fn fake_esde(command: &str) -> Fake {
         ..Settings::default()
     };
     let src = load_sources(&settings, tmp.path());
-    let (batch, _) = build_batch(&src, &[], true);
+    let (batch, _) = build_batch(&src, &[], true, &tmp.path().join("gu-media"));
     let mut lib = Library::open_in_memory().unwrap();
     lib.apply_import(&batch, 1).unwrap();
     let paths = AppPaths::portable(&tmp.path().join("gameunite"));

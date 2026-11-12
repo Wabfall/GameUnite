@@ -2,7 +2,7 @@
 //! fields, never while ES-DE runs, through a temporary file and a backup.
 
 use crate::pipeline::{Sources, PC_SYSTEM};
-use gu_esde::gamelist::format_esde_datetime;
+use gu_esde::gamelist::{format_esde_date, format_esde_datetime, format_players, format_rating};
 use gu_esde::write::{patch_gamelist, EntryPatch, GamelistPatch};
 use gu_esde::EsdeError;
 use gu_library::{DirtyGame, Library};
@@ -46,6 +46,22 @@ fn fields(g: &DirtyGame) -> Vec<(String, Option<String>)> {
     }
     if has("emulator") {
         out.push(("altemulator".into(), g.altemulator.clone()));
+    }
+    for el in g.fields.iter().filter_map(|f| f.strip_prefix("meta:")) {
+        let value = match el {
+            "name" => Some(g.name.clone()),
+            "desc" => g.description.clone(),
+            "releasedate" => g.release_date.as_deref().and_then(format_esde_date),
+            "developer" => g.developer.clone(),
+            "publisher" => g.publisher.clone(),
+            "genre" => g.genre.clone(),
+            "players" => g.players.map(|(min, max)| format_players(min, max)),
+            "rating" => g.rating.map(format_rating),
+            "kidgame" => g.kid_friendly.then(|| "true".to_string()),
+            "hidden" => g.hidden.then(|| "true".to_string()),
+            _ => continue,
+        };
+        out.push((el.to_string(), value));
     }
     out
 }
@@ -295,6 +311,41 @@ mod tests {
         )
         .unwrap();
         (tmp, src, lib)
+    }
+
+    #[test]
+    fn writes_edited_fields_only() {
+        use gu_library::{EditField, EditValue, PlayerRange};
+        let (tmp, src, mut lib) = setup();
+        let a = lib.game_id("snes", "A.zip").unwrap().unwrap();
+        lib.edit_game(a, EditField::Name, EditValue::Text(Some("Alpha VF".into())))
+            .unwrap();
+        lib.edit_game(
+            a,
+            EditField::Players,
+            EditValue::Players(Some(PlayerRange { min: 1, max: 4 })),
+        )
+        .unwrap();
+        lib.edit_game(
+            a,
+            EditField::ReleaseDate,
+            EditValue::Text(Some("1994".into())),
+        )
+        .unwrap();
+        lib.set_hidden(a, true).unwrap();
+        let r = flush(&mut lib, &src, false).unwrap();
+        assert_eq!((r.files, r.errors.len()), (1, 0));
+        let text =
+            std::fs::read_to_string(tmp.path().join("ES-DE/gamelists/snes/gamelist.xml")).unwrap();
+        let gl = parse_gamelist(&text).unwrap();
+        let ea = gl.entries.iter().find(|e| e.path == "A.zip").unwrap();
+        assert_eq!(ea.name.as_deref(), Some("Alpha VF"));
+        assert_eq!(ea.players, Some((1, 4)));
+        assert_eq!(ea.release_date.as_deref(), Some("1994-01-01"));
+        assert!(ea.hidden);
+        assert_eq!(ea.playcount, 7, "play fields were not queued");
+        assert!(text.contains("<sortname>x</sortname>"));
+        assert!(!text.contains("<desc>"), "untouched fields are not written");
     }
 
     #[test]

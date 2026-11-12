@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { art, has, mediaUrl } from "./media";
+import { art, bumpMedia, has, mediaUrl } from "./media";
 
 describe("media", () => {
   it("builds protocol URLs", () => {
@@ -19,5 +19,12 @@ describe("media", () => {
     });
     expect(art({ id: 3, media: [] }, "wide")).toBeNull();
     expect(has({ id: 1, media: ["video"] }, "video")).toBe(true);
+  });
+
+  it("changes the URL of a game whose images changed", () => {
+    expect(mediaUrl(9, "cover", "poster")).not.toContain("v=");
+    bumpMedia(9);
+    expect(mediaUrl(9, "cover", "poster")).toMatch(/\/9\/cover\?s=poster&v=1$/);
+    expect(mediaUrl(9, "manual")).toMatch(/\/9\/manual\?v=1$/);
   });
 });

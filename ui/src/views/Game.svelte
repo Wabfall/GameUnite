@@ -47,6 +47,7 @@
 
   $effect(() => {
     void id;
+    void ui.editVersion;
     untrack(() => {
       ui.preview = null;
       void load();
@@ -132,6 +133,7 @@
         <div class="g-main">
           <GameLogo {g} />
           <GameMeta {g} />
+          {#if g.hidden}<span class="chip hidden-chip">{t("game.hidden")}</span>{/if}
           <div class="actions">
             <button class="fx btn" data-act="play" tabindex="-1" onclick={() => ui.launch(g.id, g.name)}>
               <svg viewBox="0 0 16 16"><path d={PLAY} /></svg>{t("game.play")}
@@ -139,6 +141,11 @@
             <button class="fx btn" class:lovd={fav} data-act="fav" tabindex="-1" onclick={() => ui.toggleFavorite(g.id, g.name)}>
               <svg viewBox="0 0 24 24"><path d={HEART} /></svg><span>{t(fav ? "game.favorite.on" : "game.favorite.add")}</span>
             </button>
+            {#if has(g, "manual")}
+              <button class="fx btn" data-act="manual" tabindex="-1" onclick={() => ui.open({ kind: "manual", id: g.id })}>
+                {t("game.manual")}
+              </button>
+            {/if}
             {#if choice}
               <button class="fx chipb" data-act="emu" tabindex="-1" onclick={pickEmulator}>
                 {t("game.emulator", { name: choice.current ?? "?" })}

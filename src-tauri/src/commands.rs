@@ -1,14 +1,17 @@
 //! Tauri commands: thin wrappers over `AppState`, run off the main thread.
 
-use crate::events::{LibraryChanged, ModeChange, ModeView, PadChanged, Screensaver, UiSettings};
+use crate::events::{
+    LibraryChanged, ModeChange, ModeView, PadChanged, ScrapeStatus, Screensaver, UiSettings,
+};
 use crate::state::AppState;
 use gu_app::play::LaunchFailure;
 use gu_app::resolve::EmulatorChoice;
 use gu_app::settings::UiMode;
+use gu_core::MediaKind;
 use gu_events::Event;
 use gu_library::{
-    CollectionRow, GameDetail, GameFilter, GameQuery, GameSummary, GenreCount, HomeRow, SortBy,
-    SystemRow,
+    CollectionRow, EditField, EditValue, GameDetail, GameFields, GameFilter, GameQuery,
+    GameSummary, GenreCount, HomeRow, ScrapeScope, SortBy, SystemRow,
 };
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -239,6 +242,82 @@ pub fn reimport(app: AppHandle) {
     start_import(app);
 }
 
+#[tauri::command(async)]
+pub fn game_fields(app: AppHandle, id: i64) -> CmdResult<Option<GameFields>> {
+    app.state::<AppState>().game_fields(id).map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn edit_game(app: AppHandle, id: i64, field: EditField, value: EditValue) -> CmdResult<()> {
+    app.state::<AppState>()
+        .edit_game(id, field, value)
+        .map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn reset_field(app: AppHandle, id: i64, field: EditField) -> CmdResult<()> {
+    app.state::<AppState>().reset_field(id, field).map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn set_game_hidden(app: AppHandle, id: i64, hidden: bool) -> CmdResult<()> {
+    app.state::<AppState>()
+        .set_game_hidden(id, hidden)
+        .map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn set_show_hidden_games(app: AppHandle, on: bool) -> CmdResult<()> {
+    app.state::<AppState>()
+        .set_show_hidden_games(on)
+        .map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn cover_from(app: AppHandle, id: i64, kind: MediaKind) -> CmdResult<()> {
+    app.state::<AppState>().cover_from(id, kind).map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn scrape(
+    app: AppHandle,
+    scope: ScrapeScope,
+    overwrite: Option<bool>,
+    kinds: Option<Vec<MediaKind>>,
+) -> CmdResult<usize> {
+    app.state::<AppState>()
+        .scrape(scope, overwrite, kinds)
+        .map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn scraper_status(app: AppHandle) -> ScrapeStatus {
+    app.state::<AppState>().scrape_status()
+}
+
+#[tauri::command(async)]
+pub fn scraper_pause(app: AppHandle, paused: bool) {
+    app.state::<AppState>().set_scrape_paused(paused)
+}
+
+#[tauri::command(async)]
+pub fn scraper_clear(app: AppHandle) -> CmdResult<usize> {
+    app.state::<AppState>().clear_scrape().map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn scraper_set_account(app: AppHandle, login: String, password: String) -> CmdResult<()> {
+    app.state::<AppState>()
+        .set_scraper_account(&login, &password)
+        .map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn scraper_set_overwrite(app: AppHandle, on: bool) -> CmdResult<()> {
+    app.state::<AppState>()
+        .set_scrape_overwrite(on)
+        .map_err(err)
+}
 /// Imports in a background thread, then tells the interface.
 pub fn start_import(app: AppHandle) {
     std::thread::spawn(move || {

@@ -9,6 +9,14 @@ export type MenuAction =
   | "add_to_collection"
   | "remove_from_collection"
   | "emulator"
+  | "edit"
+  | "scrape_game"
+  | "hide_game"
+  | "unhide_game"
+  | "scrape_system"
+  | "scraper"
+  | "show_hidden_games"
+  | "hide_hidden_games"
   | "rename"
   | "delete"
   | "move_up"
@@ -26,7 +34,9 @@ export type MenuAction =
 /** What the quick menu is about. */
 export type MenuCtx = {
   mode: Mode;
-  game?: { id: number; name: string; collections: number };
+  game?: { id: number; name: string; collections: number; hidden?: boolean };
+  /** System page shown. */
+  system?: { id: string; name: string };
   /** Custom collection whose page is shown and holds `game`. */
   inCollection?: { id: number; name: string };
   collection?: { id: number; kind: string; hidden: boolean };
@@ -34,6 +44,7 @@ export type MenuCtx = {
   list?: { sort: SortBy };
   collectionsTab: boolean;
   showHidden: boolean;
+  showHiddenGames?: boolean;
   hasCode: boolean;
 };
 
@@ -45,13 +56,15 @@ export function menuEntries(c: MenuCtx): MenuAction[] {
   if (full && c.game) {
     out.push("add_to_collection");
     if (c.inCollection) out.push("remove_from_collection");
-    out.push("emulator");
+    out.push("emulator", "edit", "scrape_game", c.game.hidden ? "unhide_game" : "hide_game");
   }
+  if (full && c.system) out.push("scrape_system");
   if (full && c.collection) {
     if (c.collection.kind !== "auto") out.push("rename", "delete", "move_up", "move_down");
     out.push("group", c.collection.hidden ? "unhide" : "hide");
   }
   if (full && c.collectionsTab) out.push(c.showHidden ? "hide_hidden" : "show_hidden");
+  if (full) out.push(c.showHiddenGames ? "hide_hidden_games" : "show_hidden_games", "scraper");
   out.push("screensaver", "mode");
   if (full) out.push("code");
   out.push("quit");

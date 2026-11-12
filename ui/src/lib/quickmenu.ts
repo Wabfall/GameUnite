@@ -19,19 +19,24 @@ export type MenuTarget = {
 
 export async function openQuickMenu(target: MenuTarget): Promise<void> {
   const ctl = listOf(target.view);
-  const [cols, mode, gameDetail] = await Promise.all([
+  const top = ui.top;
+  const [cols, mode, gameDetail, systems] = await Promise.all([
     api.collections(true).catch(() => [] as CollectionRow[]),
     api.modeState().catch(() => null),
     target.game ? api.game(target.game.id).catch(() => null) : Promise.resolve(null),
+    top?.kind === "system" ? api.systems().catch(() => []) : Promise.resolve([]),
   ]);
-  const top = ui.top;
   const pageCol = top?.kind === "collection" ? cols.find((c) => c.id === top.id) : undefined;
   const focusedCol = target.colId !== undefined ? cols.find((c) => c.id === target.colId) : undefined;
   const gameCols = gameDetail?.collections.map((c) => c.id) ?? [];
   const collection = focusedCol ?? (target.game ? undefined : pageCol);
   const ctx: MenuCtx = {
     mode: ui.mode,
-    game: target.game ? { ...target.game, collections: gameCols.length } : undefined,
+    game: target.game
+      ? { ...target.game, collections: gameCols.length, hidden: gameDetail?.summary.hidden ?? false }
+      : undefined,
+    system: top?.kind === "system" ? { id: top.id, name: systems.find((s) => s.id === top.id)?.name ?? top.id } : undefined,
+    showHiddenGames: ui.showHiddenGames,
     inCollection:
       target.game && pageCol?.kind === "custom" && gameCols.includes(pageCol.id)
         ? { id: pageCol.id, name: pageCol.name }
@@ -49,6 +54,7 @@ export async function openQuickMenu(target: MenuTarget): Promise<void> {
 
 function label(id: MenuAction, c: MenuCtx): string {
   if (id === "remove_from_collection") return t("menu.remove_from_collection", { name: c.inCollection?.name ?? "" });
+  if (id === "scrape_system") return t("menu.scrape_system", { name: c.system?.name ?? "" });
   if (id === "code") return t(c.hasCode ? "menu.code.change" : "menu.code.set");
   return t(`menu.${id}`);
 }
@@ -100,6 +106,36 @@ async function run(a: MenuAction, c: MenuCtx, ctl: ListCtl | null, col: Collecti
       return;
     case "emulator":
       if (c.game) await ui.pickEmulator(c.game.id, c.game.name);
+      return;
+    case "edit":
+      await ui.closeModal();
+      if (c.game) await ui.open({ kind: "edit", id: c.game.id });
+      return;
+    case "scrape_game":
+      await ui.closeModal();
+      if (c.game) await ui.scrape({ kind: "game", id: c.game.id }, c.game.name);
+      return;
+    case "hide_game":
+    case "unhide_game":
+      await ui.closeModal();
+      if (c.game) {
+        const top = ui.top;
+        await ui.setHidden(c.game.id, c.game.name, a === "hide_game");
+        if (a === "hide_game" && !ui.showHiddenGames && top?.kind === "game" && top.id === c.game.id) await ui.back();
+      }
+      return;
+    case "scrape_system":
+      await ui.closeModal();
+      if (c.system) await ui.scrape({ kind: "system", id: c.system.id }, c.system.name);
+      return;
+    case "scraper":
+      await ui.closeModal();
+      await ui.open({ kind: "scraper" });
+      return;
+    case "show_hidden_games":
+    case "hide_hidden_games":
+      await ui.closeModal();
+      await ui.setShowHiddenGames(a === "show_hidden_games");
       return;
     case "rename":
       if (col) await rename(col);

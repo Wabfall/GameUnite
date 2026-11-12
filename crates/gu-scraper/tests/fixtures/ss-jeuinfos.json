@@ -1,0 +1,39 @@
+{
+  "header": { "success": "true" },
+  "response": {
+    "ssuser": { "id": "me", "requeststoday": "120", "maxrequestsperday": "20000" },
+    "jeu": {
+      "id": "3",
+      "noms": [
+        { "region": "ss", "text": "Super Metroid" },
+        { "region": "fr", "text": "Super Metroid (FR)" }
+      ],
+      "synopsis": [
+        { "langue": "en", "text": "The last Metroid is in captivity." },
+        { "langue": "fr", "text": "Le dernier Metroid est captif." }
+      ],
+      "dates": [
+        { "region": "us", "text": "1994-04-18" },
+        { "region": "eu", "text": "1994-07-28" }
+      ],
+      "developpeur": { "id": "1", "text": "Nintendo R&D1" },
+      "editeur": { "id": "2", "text": "Nintendo" },
+      "genres": [
+        { "id": "1", "principale": "1", "noms": [ { "langue": "en", "text": "Action" }, { "langue": "fr", "text": "Action" } ] },
+        { "id": "2", "noms": [ { "langue": "en", "text": "Platform" }, { "langue": "fr", "text": "Plates-formes" } ] }
+      ],
+      "joueurs": { "text": "1" },
+      "note": { "text": "18" },
+      "classifications": [ { "type": "ESRB", "text": "E" }, { "type": "PEGI", "text": "7" } ],
+      "rom": { "romcrc": "3610a686" },
+      "medias": [
+        { "type": "box-2D", "region": "us", "url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?media=box-2D(us)", "format": "png" },
+        { "type": "box-2D", "region": "eu", "url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?media=box-2D(eu)", "format": "png" },
+        { "type": "ss", "region": "wor", "url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?media=ss", "format": "jpg" },
+        { "type": "wheel", "region": "wor", "url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?media=wheel", "format": "png" },
+        { "type": "video-normalized", "url": "https://neoclone.screenscraper.fr/api2/mediaVideoJeu.php?media=video-normalized", "format": "mp4" },
+        { "type": "manuel", "region": "eu", "url": "https://neoclone.screenscraper.fr/api2/mediaManuelJeu.php?media=manuel", "format": "pdf" }
+      ]
+    }
+  }
+}

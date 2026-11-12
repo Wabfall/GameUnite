@@ -6,7 +6,8 @@ const base: MenuCtx = { mode: "full", collectionsTab: false, showHidden: false, 
 describe("quick menu", () => {
   it("a game in a list, Full mode", () => {
     expect(menuEntries({ ...base, game: { id: 1, name: "Zelda", collections: 2 }, list: { sort: "name" } })).toEqual([
-      "surprise", "filter", "letter", "add_to_collection", "emulator", "screensaver", "mode", "code", "quit",
+      "surprise", "filter", "letter", "add_to_collection", "emulator", "edit", "scrape_game", "hide_game",
+      "show_hidden_games", "scraper", "screensaver", "mode", "code", "quit",
     ]);
   });
 
@@ -22,13 +23,30 @@ describe("quick menu", () => {
 
   it("collections", () => {
     expect(menuEntries({ ...base, collection: { id: 1, kind: "auto", hidden: false }, collectionsTab: true })).toEqual([
-      "surprise", "group", "hide", "show_hidden", "screensaver", "mode", "code", "quit",
+      "surprise", "group", "hide", "show_hidden", "show_hidden_games", "scraper", "screensaver", "mode", "code", "quit",
     ]);
     expect(
       menuEntries({ ...base, collection: { id: 2, kind: "custom", hidden: true }, collectionsTab: true, showHidden: true }),
     ).toEqual([
-      "surprise", "rename", "delete", "move_up", "move_down", "group", "unhide", "hide_hidden", "screensaver", "mode", "code", "quit",
+      "surprise", "rename", "delete", "move_up", "move_down", "group", "unhide", "hide_hidden", "show_hidden_games", "scraper", "screensaver", "mode", "code", "quit",
     ]);
+  });
+
+  it("offers the sheet, the scraper and hidden games in Full mode only", () => {
+    const base = { mode: "full" as const, collectionsTab: false, showHidden: false, hasCode: true };
+    const e = menuEntries({
+      ...base,
+      game: { id: 1, name: "Zelda", collections: 0, hidden: true },
+      system: { id: "snes", name: "Super Nintendo" },
+    });
+    expect(e.slice(e.indexOf("emulator"), e.indexOf("emulator") + 4)).toEqual([
+      "emulator", "edit", "scrape_game", "unhide_game",
+    ]);
+    expect(e).toContain("scrape_system");
+    expect(e.slice(e.indexOf("show_hidden_games"))).toEqual(["show_hidden_games", "scraper", "screensaver", "mode", "code", "quit"]);
+    expect(menuEntries({ ...base, showHiddenGames: true })).toContain("hide_hidden_games");
+    const kid = menuEntries({ ...base, mode: "kid", game: { id: 1, name: "Zelda", collections: 0 } });
+    for (const a of ["edit", "scrape_game", "hide_game", "scraper", "show_hidden_games"]) expect(kid).not.toContain(a);
   });
 
   it("Kiosk and Kid modes keep only what changes nothing", () => {

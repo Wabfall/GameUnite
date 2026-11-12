@@ -1,23 +1,30 @@
 //! Everything the commands, the media protocol and the game thread share.
 
-use crate::events::{ModeChange, ModeView, PadChanged, Screensaver, UiSettings};
+use crate::events::{
+    ModeChange, ModeView, PadChanged, QuotaView, ScrapeStatus, Screensaver, UiSettings,
+};
 use anyhow::Context;
 use gu_app::cli::{launch_target, CliCommand};
+use gu_app::credentials::{self as creds, KeyringSecrets, Secrets};
 use gu_app::esde_sync::{self, FlushReport, ESDE_PROCESS};
 use gu_app::home::load_home;
+use gu_app::media_files::{copy_as_cover, media_root};
 use gu_app::modes::{self, valid_code, CodeCheck, CodeGate};
 use gu_app::pipeline::{load_sources, run_import, Sources};
 use gu_app::play::{self, Ended, FailureKind, LaunchFailure, PlayConfig, Running, Started};
 use gu_app::resolve::{self, EmulatorChoice};
+use gu_app::scrape_run::{build_engine, run_next, JobResult, ScrapeCtx};
 use gu_app::settings::{load_settings, save_settings, ScreensaverKind, Settings, UiMode};
 use gu_core::{AppPaths, GameId, MediaKind};
 use gu_events::{Event, Outcome};
 use gu_launcher::RealEnv;
 use gu_library::{
-    CollectionRow, GameDetail, GameFilter, GameQuery, GameSummary, GenreCount, HomeRow,
-    ImportReport, Library, SortBy, SystemRow,
+    CollectionRow, EditField, EditValue, GameDetail, GameFields, GameFilter, GameQuery,
+    GameSummary, GenreCount, HomeRow, ImportReport, Library, ScrapeScope, SortBy, SystemRow,
 };
 use gu_media::ThumbCache;
+use gu_scraper::engine::Engine;
+use gu_scraper::http::{Http, ReqwestHttp};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, Mutex, MutexGuard, RwLock};
@@ -53,6 +60,12 @@ pub struct AppState {
     start_hidden: AtomicBool,
     gate: Mutex<CodeGate>,
     pad: Mutex<Option<PadChanged>>,
+    scrape: Mutex<ScrapeStatus>,
+    /// Built on first use; dropped when the account or the settings change.
+    scrape_engine: Mutex<Option<Engine>>,
+    scrape_waker: Mutex<Option<mpsc::Sender<()>>>,
+    secrets: Box<dyn Secrets>,
+    http: Mutex<Option<Arc<dyn Http>>>,
 }
 
 fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -82,6 +95,11 @@ impl AppState {
             start_hidden: AtomicBool::new(false),
             gate: Mutex::new(CodeGate::default()),
             pad: Mutex::new(None),
+            scrape: Mutex::new(ScrapeStatus::default()),
+            scrape_engine: Mutex::new(None),
+            scrape_waker: Mutex::new(None),
+            secrets: Box::new(KeyringSecrets),
+            http: Mutex::new(None),
         })
     }
 
@@ -126,6 +144,7 @@ impl AppState {
             pause_interface: s.launch.pause_interface,
             mode: s.interface.mode.as_str().into(),
             screensaver_delay_min: s.screensaver.delay_min,
+            show_hidden_games: s.library.show_hidden_games,
         }
     }
 
@@ -317,6 +336,215 @@ impl AppState {
         Ok(locked(&self.lib).set_disc_choice(id, disc)?)
     }
 
+    #[cfg(test)]
+    pub fn set_secrets(&mut self, s: Box<dyn Secrets>) {
+        self.secrets = s;
+    }
+
+    #[cfg(test)]
+    pub fn set_http(&self, h: Arc<dyn Http>) {
+        *locked(&self.http) = Some(h);
+    }
+
+    fn http(&self) -> anyhow::Result<Arc<dyn Http>> {
+        let mut h = locked(&self.http);
+        if h.is_none() {
+            *h = Some(Arc::new(
+                ReqwestHttp::new().map_err(|e| anyhow::anyhow!(e))?,
+            ));
+        }
+        Ok(h.clone().expect("set"))
+    }
+
+    pub fn game_fields(&self, id: GameId) -> anyhow::Result<Option<GameFields>> {
+        Ok(locked(&self.lib).game_fields(id)?)
+    }
+
+    pub fn edit_game(&self, id: GameId, field: EditField, value: EditValue) -> anyhow::Result<()> {
+        self.edit(|l| l.edit_game(id, field, value))
+    }
+
+    pub fn reset_field(&self, id: GameId, field: EditField) -> anyhow::Result<()> {
+        self.edit(|l| l.reset_field(id, field))
+    }
+
+    pub fn set_game_hidden(&self, id: GameId, hidden: bool) -> anyhow::Result<()> {
+        self.edit(|l| l.set_hidden(id, hidden))
+    }
+
+    pub fn set_show_hidden_games(&self, on: bool) -> anyhow::Result<()> {
+        self.require_full()?;
+        let next = self.update_settings(|s| s.library.show_hidden_games = on)?;
+        locked(&self.lib).set_restriction(gu_app::modes::restriction(&next));
+        Ok(())
+    }
+
+    /// Another image of the game becomes its cover.
+    pub fn cover_from(&self, id: GameId, kind: MediaKind) -> anyhow::Result<()> {
+        self.require_full()?;
+        let system = locked(&self.lib)
+            .game(id)?
+            .context("unknown game")?
+            .summary
+            .system_id;
+        let root = media_root(
+            &self.sources(),
+            self.settings().esde.write_back,
+            &self.paths.media_dir(),
+            &system,
+        );
+        copy_as_cover(&mut locked(&self.lib), &root, id, kind)?;
+        Ok(())
+    }
+
+    pub fn set_scrape_waker(&self, tx: mpsc::Sender<()>) {
+        *locked(&self.scrape_waker) = Some(tx);
+    }
+
+    pub fn wake_scraper(&self) {
+        if let Some(tx) = locked(&self.scrape_waker).as_ref() {
+            let _ = tx.send(());
+        }
+    }
+
+    /// Queues games; `overwrite` defaults to the setting. Refused outside Full mode.
+    pub fn scrape(
+        &self,
+        scope: ScrapeScope,
+        overwrite: Option<bool>,
+        kinds: Option<Vec<MediaKind>>,
+    ) -> anyhow::Result<usize> {
+        let ow = overwrite.unwrap_or(self.settings().scraper.overwrite);
+        let now = chrono::Utc::now().timestamp();
+        let n = self.edit(|l| l.enqueue_scrape(&scope, ow, kinds.as_deref(), now))?;
+        self.wake_scraper();
+        Ok(n)
+    }
+
+    pub fn scrape_status(&self) -> ScrapeStatus {
+        let mut st = locked(&self.scrape).clone();
+        let now = chrono::Utc::now().timestamp();
+        {
+            let lib = locked(&self.lib);
+            st.queued = lib.scrape_queue_len().unwrap_or(0);
+            if let Ok(Some(q)) = lib.quota("screenscraper") {
+                st.quota = Some(QuotaView {
+                    used: q.used,
+                    max: q.max,
+                });
+                st.waiting_until = q.blocked_until.filter(|b| *b > now);
+            }
+        }
+        let s = self.settings();
+        st.overwrite = s.scraper.overwrite;
+        st.sources = s.scraper.sources.clone();
+        st.account = creds::user(self.secrets.as_ref()).map(|c| c.id);
+        st.has_dev = creds::dev(self.secrets.as_ref()).is_some();
+        st
+    }
+
+    pub fn set_scrape_paused(&self, paused: bool) {
+        locked(&self.scrape).paused = paused;
+        self.wake_scraper();
+    }
+
+    pub fn clear_scrape(&self) -> anyhow::Result<usize> {
+        self.require_full()?;
+        let n = locked(&self.lib).clear_scrape_jobs()?;
+        locked(&self.scrape).done = 0;
+        Ok(n)
+    }
+
+    pub fn set_scraper_account(&self, login: &str, password: &str) -> anyhow::Result<()> {
+        self.require_full()?;
+        creds::set_user(self.secrets.as_ref(), login, password)?;
+        *locked(&self.scrape_engine) = None;
+        self.wake_scraper();
+        Ok(())
+    }
+
+    pub fn set_scrape_overwrite(&self, on: bool) -> anyhow::Result<()> {
+        self.require_full()?;
+        self.update_settings(|s| s.scraper.overwrite = on)?;
+        Ok(())
+    }
+
+    pub fn in_game(&self) -> bool {
+        locked(&self.active).is_some()
+    }
+
+    /// The scraper may work now: not paused, not during a game, queue not empty, no quota wait.
+    pub fn scrape_ready(&self, now: i64) -> bool {
+        if locked(&self.scrape).paused || (self.in_game() && !self.settings().scraper.during_game) {
+            return false;
+        }
+        let lib = locked(&self.lib);
+        let blocked = lib
+            .quota("screenscraper")
+            .ok()
+            .flatten()
+            .and_then(|q| q.blocked_until)
+            .is_some_and(|b| b > now);
+        lib.scrape_queue_len().unwrap_or(0) > 0 && !blocked
+    }
+
+    /// Does the next job of the queue.
+    pub fn scrape_step(&self, now: i64) -> anyhow::Result<JobResult> {
+        let http = self.http()?;
+        let s = self.settings();
+        let mut engine = locked(&self.scrape_engine);
+        if engine.is_none() {
+            let (e, warnings) = build_engine(
+                &s.scraper,
+                http.clone(),
+                &self.paths.scraper_cache_dir(),
+                self.secrets.as_ref(),
+            );
+            for w in &warnings {
+                tracing::warn!("scraper: {w}");
+            }
+            locked(&self.scrape).warnings = warnings;
+            *engine = Some(e);
+        }
+        let current = {
+            let l = locked(&self.lib);
+            l.next_scrape_job()?
+                .and_then(|j| l.summary(j.game_id).ok().flatten())
+                .map(|g| g.name)
+        };
+        {
+            let mut st = locked(&self.scrape);
+            st.running = true;
+            st.current = current;
+        }
+        let ctx = ScrapeCtx {
+            settings: s.scraper.clone(),
+            write_back: s.esde.write_back,
+            sources: self.sources(),
+            gu_media: self.paths.media_dir(),
+            http,
+        };
+        let r = run_next(&ctx, engine.as_mut().expect("built"), &self.lib, now);
+        drop(engine);
+        let mut st = locked(&self.scrape);
+        st.running = false;
+        st.current = None;
+        match &r {
+            Ok(JobResult::Done(line)) => {
+                st.done += 1;
+                st.recent.insert(0, line.clone());
+                st.recent.truncate(20);
+                if !line.fields.is_empty() {
+                    drop(st);
+                    self.wake_esde_writer();
+                }
+            }
+            Ok(JobResult::Empty) => st.done = 0,
+            _ => {}
+        }
+        r
+    }
+
     /// Edits are refused in Kiosk and Kid modes.
     fn require_full(&self) -> anyhow::Result<()> {
         if self.settings().interface.mode != UiMode::Full {
@@ -332,6 +560,7 @@ impl AppState {
         f(&mut next);
         save_settings(&self.paths.settings_path(), &next)?;
         *guard = next.clone();
+        *locked(&self.scrape_engine) = None;
         Ok(next)
     }
 
@@ -788,5 +1017,78 @@ mod tests {
             get("gu://localhost/abc/cover".into()).status(),
             StatusCode::BAD_REQUEST
         );
+    }
+
+    #[test]
+    fn edits_through_the_state_and_their_modes() {
+        use gu_library::{EditField, EditValue};
+        let (_tmp, s) = state();
+        let id = actraiser(&s);
+        s.edit_game(
+            id,
+            EditField::Name,
+            EditValue::Text(Some("ActRaiser VF".into())),
+        )
+        .unwrap();
+        assert_eq!(
+            s.game_fields(id).unwrap().unwrap().locked,
+            vec![EditField::Name]
+        );
+        s.reset_field(id, EditField::Name).unwrap();
+        s.set_game_hidden(id, true).unwrap();
+        assert!(
+            s.game(id).unwrap().is_some(),
+            "a hidden game still has its page"
+        );
+        assert!(s.search("actraiser", 0, 5).unwrap().is_empty());
+        s.set_show_hidden_games(true).unwrap();
+        assert!(s.ui_settings().show_hidden_games);
+        assert_eq!(s.search("actraiser", 0, 5).unwrap().len(), 1);
+        s.update_settings(|x| x.interface.mode = gu_app::settings::UiMode::Kiosk)
+            .unwrap();
+        let err = s.set_game_hidden(id, false).unwrap_err();
+        assert_eq!(format!("{err:#}"), "mode_locked");
+        assert!(s.scrape(gu_library::ScrapeScope::All, None, None).is_err());
+    }
+
+    #[test]
+    fn scraper_through_the_state() {
+        use gu_app::credentials::{set_dev, MemSecrets};
+        use gu_scraper::http::FakeHttp;
+        let (_tmp, mut s) = state();
+        let secrets = MemSecrets::default();
+        set_dev(&secrets, "dev", "pw").unwrap();
+        s.set_secrets(Box::new(secrets));
+        let http = Arc::new(FakeHttp::new());
+        http.on("jeuInfos.php", 404, "");
+        s.set_http(http.clone());
+        // Media into GameUnite's folder: the fixture must not be written to.
+        s.update_settings(|x| {
+            x.esde.write_back = false;
+            x.scraper.sources = vec!["screenscraper".into()];
+        })
+        .unwrap();
+        let id = actraiser(&s);
+        assert_eq!(
+            s.scrape(gu_library::ScrapeScope::Game { id }, None, None)
+                .unwrap(),
+            1
+        );
+        let now = chrono::Utc::now().timestamp();
+        assert!(s.scrape_ready(now));
+        s.set_scrape_paused(true);
+        assert!(!s.scrape_ready(now));
+        s.set_scrape_paused(false);
+        let JobResult::Done(line) = s.scrape_step(now).unwrap() else {
+            panic!()
+        };
+        assert_eq!(line.status, gu_app::scrape_run::LineStatus::NotFound);
+        let st = s.scrape_status();
+        assert_eq!(
+            (st.queued, st.recent.len(), st.has_dev, st.account.is_none()),
+            (0, 1, true, true)
+        );
+        s.set_scraper_account("me", "pw").unwrap();
+        assert_eq!(s.scrape_status().account.as_deref(), Some("me"));
     }
 }

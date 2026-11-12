@@ -65,9 +65,11 @@ impl CodeGate {
 
 /// What the library lets through in the configured mode.
 pub fn restriction(settings: &Settings) -> Restriction {
+    let full = settings.interface.mode == UiMode::Full;
     Restriction {
         kid_only: settings.interface.mode == UiMode::Kid,
         max_age: settings.kid.max_age,
+        show_hidden_games: full && settings.library.show_hidden_games,
     }
 }
 
@@ -129,10 +131,20 @@ mod tests {
             restriction(&s),
             Restriction {
                 kid_only: true,
-                max_age: Some(7)
+                max_age: Some(7),
+                show_hidden_games: false,
             }
         );
         s.interface.mode = UiMode::Kiosk;
         assert!(!restriction(&s).kid_only);
+    }
+
+    #[test]
+    fn hidden_games_only_in_full_mode() {
+        let mut s = Settings::default();
+        s.library.show_hidden_games = true;
+        assert!(restriction(&s).show_hidden_games);
+        s.interface.mode = UiMode::Kiosk;
+        assert!(!restriction(&s).show_hidden_games);
     }
 }

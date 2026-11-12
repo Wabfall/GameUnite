@@ -25,9 +25,12 @@
   import TopBar from "./components/TopBar.svelte";
   import CollectionPage from "./views/CollectionPage.svelte";
   import Collections from "./views/Collections.svelte";
+  import Editor from "./views/Editor.svelte";
   import Favorites from "./views/Favorites.svelte";
   import Game from "./views/Game.svelte";
   import Home from "./views/Home.svelte";
+  import Manual from "./views/Manual.svelte";
+  import Scraper from "./views/Scraper.svelte";
   import Search from "./views/Search.svelte";
   import SystemPage from "./views/SystemPage.svelte";
   import Systems from "./views/Systems.svelte";
@@ -192,6 +195,7 @@
       return;
     }
     if (ui.modal && !["up", "down", "left", "right", "accept", "back"].includes(n)) return;
+    if (!ui.modal && ui.navHook?.(n)) return;
     switch (n) {
       case "up":
       case "down":
@@ -241,6 +245,22 @@
 
   const DIRS: Record<string, Dir> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
 
+  /** Keys a view with its own commands (editor, manual) can use. */
+  const KEY_NAV: Record<string, Nav> = {
+    ArrowLeft: "left",
+    ArrowRight: "right",
+    ArrowUp: "up",
+    ArrowDown: "down",
+    Enter: "accept",
+    PageUp: "tab_prev",
+    PageDown: "tab_next",
+    "+": "page_next",
+    "-": "page_prev",
+    x: "sound",
+    X: "sound",
+    Delete: "sound",
+  };
+
   function onKey(e: KeyboardEvent) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (ui.saver) {
@@ -274,7 +294,7 @@
     if (ui.modal?.kind === "text" && !DIRS[e.key] && e.key !== "Enter" && e.key !== "Escape") {
       e.preventDefault();
       if (e.key === "Backspace") ui.text = ui.text.slice(0, -1);
-      else if (e.key.length === 1) ui.text = (ui.text + e.key).slice(0, 60);
+      else if (e.key.length === 1) ui.text = (ui.text + e.key).slice(0, ui.modal.max ?? 60);
       return;
     }
     if (ui.modal) {
@@ -288,6 +308,11 @@
         e.preventDefault();
         void back();
       }
+      return;
+    }
+    const hooked = KEY_NAV[e.key];
+    if (hooked && ui.navHook?.(hooked)) {
+      e.preventDefault();
       return;
     }
     const inSearch = ui.tab === "search" && ui.pages.length === 0;
@@ -414,6 +439,7 @@
       }),
       events.launchFailed((f) => void ui.openModal({ kind: "launch_error", view: failureView(f) })),
       events.toast((m) => ui.notify(m)),
+      events.scrapeProgress((x) => (ui.scrapeStatus = x)),
     ];
     document.addEventListener("pointermove", onPointerMove);
     document.addEventListener("click", onClickCapture, true);
@@ -481,11 +507,20 @@
     </section>
   {/each}
   {#each ui.pages as p, i (p.key)}
-    <section class="view {p.kind === 'game' ? 'game' : 'page sub'}" hidden={i !== ui.pages.length - 1}>
+    <section
+      class="view {p.kind === 'game' ? 'game' : p.kind === 'manual' ? 'manual-view' : 'page sub'}"
+      hidden={i !== ui.pages.length - 1}
+    >
       {#if p.kind === "system"}
         <SystemPage id={p.id} />
       {:else if p.kind === "collection"}
         <CollectionPage id={p.id} />
+      {:else if p.kind === "edit"}
+        <Editor id={p.id} active={i === ui.pages.length - 1} />
+      {:else if p.kind === "scraper"}
+        <Scraper />
+      {:else if p.kind === "manual"}
+        <Manual id={p.id} active={i === ui.pages.length - 1} />
       {:else}
         <Game id={p.id} active={i === ui.pages.length - 1} />
       {/if}

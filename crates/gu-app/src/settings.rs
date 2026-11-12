@@ -21,6 +21,7 @@ pub struct Settings {
     pub interface: InterfaceSettings,
     pub kid: KidSettings,
     pub screensaver: ScreensaverSettings,
+    pub scraper: ScraperSettings,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -28,12 +29,15 @@ pub struct Settings {
 pub struct LibrarySettings {
     /// A game missing from its folder is deleted, with its data, after this many days.
     pub purge_missing_after_days: u32,
+    /// Hidden games come back in lists, greyed (Full mode only).
+    pub show_hidden_games: bool,
 }
 
 impl Default for LibrarySettings {
     fn default() -> Self {
         Self {
             purge_missing_after_days: 30,
+            show_hidden_games: false,
         }
     }
 }
@@ -208,6 +212,52 @@ impl Default for ScreensaverSettings {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ScraperSettings {
+    /// `screenscraper`, `launchbox`, `libretro`, asked in this order.
+    pub sources: Vec<String>,
+    /// `fr`, `eu`, `us`, `wor`, `jp`: names, dates and images.
+    pub regions: Vec<String>,
+    /// Descriptions and genres.
+    pub languages: Vec<String>,
+    pub media: Vec<gu_core::MediaKind>,
+    pub fields: Vec<gu_library::ScrapeField>,
+    /// Replace values already there (never locked ones).
+    pub overwrite: bool,
+    /// Also work while a game runs.
+    pub during_game: bool,
+    /// A source that did not find a game is asked again after this many days.
+    pub retry_days: u32,
+}
+
+impl Default for ScraperSettings {
+    fn default() -> Self {
+        use gu_core::MediaKind as K;
+        Self {
+            sources: ["screenscraper", "launchbox", "libretro"]
+                .map(String::from)
+                .to_vec(),
+            regions: ["fr", "eu", "us", "wor", "jp"].map(String::from).to_vec(),
+            languages: ["fr", "en"].map(String::from).to_vec(),
+            media: vec![
+                K::Cover,
+                K::Screenshot,
+                K::Titlescreen,
+                K::Marquee,
+                K::Fanart,
+                K::Box3d,
+                K::Video,
+                K::Manual,
+            ],
+            fields: gu_library::ScrapeField::ALL.to_vec(),
+            overwrite: false,
+            during_game: false,
+            retry_days: 30,
+        }
+    }
+}
+
 pub fn load_settings(path: &Path) -> anyhow::Result<Settings> {
     match std::fs::read_to_string(path) {
         Ok(s) => Ok(serde_json::from_str(&s)?),
@@ -265,7 +315,26 @@ mod tests {
     fn library_defaults() {
         let s: Settings = serde_json::from_str("{}").unwrap();
         assert_eq!(s.library.purge_missing_after_days, 30);
+        assert!(!s.library.show_hidden_games);
         assert!(s.esde.write_back);
+    }
+
+    #[test]
+    fn scraper_defaults() {
+        use gu_core::MediaKind;
+        let s: Settings =
+            serde_json::from_str(r#"{"scraper":{"overwrite":true,"fields":["genre"]}}"#).unwrap();
+        assert_eq!(
+            s.scraper.sources,
+            vec!["screenscraper", "launchbox", "libretro"]
+        );
+        assert_eq!(s.scraper.regions[0], "fr");
+        assert_eq!(s.scraper.languages, vec!["fr", "en"]);
+        assert!(s.scraper.media.contains(&MediaKind::Video));
+        assert!(!s.scraper.media.contains(&MediaKind::Miximage));
+        assert_eq!(s.scraper.fields, vec![gu_library::ScrapeField::Genre]);
+        assert!(s.scraper.overwrite && !s.scraper.during_game);
+        assert_eq!(s.scraper.retry_days, 30);
     }
 
     #[test]

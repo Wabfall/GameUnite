@@ -1,18 +1,24 @@
 //! The GameUnite library: SQLite database, import and queries.
 
 pub mod collections;
+pub mod edit;
 pub mod home;
 pub mod import;
 pub mod query;
+pub mod scrape;
 pub mod search;
 pub mod user;
 
 pub use collections::{valid_collection_name, DirtyCollection, DirtyCollections, ORDER_ONLY};
+pub use edit::{EditField, EditValue, GameFields, PlayerRange};
 pub use home::{HomeRow, HomeSpec, RowFilter, RowSpec, Shape};
 pub use import::{ImportBatch, ImportCollection, ImportGame, ImportReport, ImportSystem, SeedUser};
 pub use query::{
     CollectionRef, CollectionRow, GameDetail, GameFilter, GameQuery, GameSummary, GenreCount,
     Restriction, SortBy, SystemRow,
+};
+pub use scrape::{
+    QuotaRow, ScrapeField, ScrapeJob, ScrapeScope, ScrapeTarget, ScrapedFields, SourceState,
 };
 pub use user::{DirtyGame, EsdeDirty, LaunchPrefs, SessionEnd};
 
@@ -37,6 +43,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0002_install_dir.sql"),
     include_str!("../migrations/0003_launch.sql"),
     include_str!("../migrations/0004_collections.sql"),
+    include_str!("../migrations/0005_manage.sql"),
 ];
 
 pub struct Library {
@@ -164,6 +171,7 @@ fn fold(c: char) -> char {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rusqlite::OptionalExtension;
 
     #[test]
     fn excerpt_cuts_at_a_word() {
@@ -278,5 +286,37 @@ mod tests {
             )
             .unwrap();
         assert_eq!(n, 1, "diacritics are folded");
+    }
+
+    #[test]
+    fn migration_5_tables() {
+        let lib = Library::open_in_memory().unwrap();
+        lib.conn
+            .execute_batch(
+                "INSERT INTO systems (id, name, full_name, rom_dir, extensions, platform_ids) VALUES ('snes', 's', 's', '', '', '');
+                 INSERT INTO games (id, system_id, path, name, sort_name, source, added_at, updated_at)
+                   VALUES (1, 'snes', 'A.zip', 'A', 'a', 'esde', 0, 0);
+                 INSERT INTO game_locks (game_id, field, original) VALUES (1, 'name', '\"A\"');
+                 INSERT INTO esde_dirty (game_id, field) VALUES (1, 'meta:name'), (1, 'favorite');
+                 INSERT INTO scrape_jobs (game_id, queued_at, seq) VALUES (1, 0, 1);
+                 INSERT INTO scrape_quota (source, used, max) VALUES ('screenscraper', 1, 10000);",
+            )
+            .unwrap();
+        assert!(
+            lib.conn
+                .execute(
+                    "INSERT INTO esde_dirty (game_id, field) VALUES (1, 'bogus')",
+                    []
+                )
+                .is_err(),
+            "unknown groups are still refused"
+        );
+        let detail: Option<String> = lib
+            .conn
+            .query_row("SELECT detail FROM scrape_state LIMIT 1", [], |r| r.get(0))
+            .optional()
+            .unwrap()
+            .flatten();
+        assert_eq!(detail, None);
     }
 }

@@ -65,6 +65,16 @@ impl AppPaths {
         self.config_dir.join("scripts")
     }
 
+    /// Media written by GameUnite when ES-DE does not take them (spec §9).
+    pub fn media_dir(&self) -> PathBuf {
+        self.config_dir.join("media")
+    }
+
+    /// Scraper caches (LaunchBox index, libretro and title lists).
+    pub fn scraper_cache_dir(&self) -> PathBuf {
+        self.cache_dir.join("scraper")
+    }
+
     pub fn ensure_dirs(&self) -> std::io::Result<()> {
         for dir in [&self.config_dir, &self.cache_dir, &self.log_dir] {
             std::fs::create_dir_all(dir)?;
@@ -98,6 +108,7 @@ mod tests {
             p.scripts_dir(),
             Path::new(r"C:\Apps\GameUnite\data\scripts")
         );
+        assert_eq!(p.media_dir(), Path::new(r"C:\Apps\GameUnite\data\media"));
     }
 
     #[test]

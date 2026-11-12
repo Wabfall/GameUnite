@@ -1,9 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { CollectionRow } from "./bindings/CollectionRow";
+import type { EditField } from "./bindings/EditField";
+import type { EditValue } from "./bindings/EditValue";
 import type { EmulatorChoice } from "./bindings/EmulatorChoice";
 import type { Ended } from "./bindings/Ended";
 import type { GameDetail } from "./bindings/GameDetail";
+import type { GameFields } from "./bindings/GameFields";
 import type { GameFilter } from "./bindings/GameFilter";
 import type { GameQuery } from "./bindings/GameQuery";
 import type { GameSummary } from "./bindings/GameSummary";
@@ -11,10 +14,13 @@ import type { GenreCount } from "./bindings/GenreCount";
 import type { HomeRow } from "./bindings/HomeRow";
 import type { LaunchFailure } from "./bindings/LaunchFailure";
 import type { LibraryChanged } from "./bindings/LibraryChanged";
+import type { MediaKind } from "./bindings/MediaKind";
 import type { ModeChange } from "./bindings/ModeChange";
 import type { ModeView } from "./bindings/ModeView";
 import type { Nav } from "./bindings/Nav";
 import type { PadChanged } from "./bindings/PadChanged";
+import type { ScrapeScope } from "./bindings/ScrapeScope";
+import type { ScrapeStatus } from "./bindings/ScrapeStatus";
 import type { Screensaver } from "./bindings/Screensaver";
 import type { SortBy } from "./bindings/SortBy";
 import type { Started } from "./bindings/Started";
@@ -60,6 +66,19 @@ export const api = {
   setDisc: (id: number, disc: string | null) => invoke<void>("set_disc", { id, disc }),
   openLog: () => invoke<void>("open_log"),
   reimport: () => invoke<void>("reimport"),
+  gameFields: (id: number) => invoke<GameFields | null>("game_fields", { id }),
+  editGame: (id: number, field: EditField, value: EditValue) => invoke<void>("edit_game", { id, field, value }),
+  resetField: (id: number, field: EditField) => invoke<void>("reset_field", { id, field }),
+  setGameHidden: (id: number, hidden: boolean) => invoke<void>("set_game_hidden", { id, hidden }),
+  setShowHiddenGames: (on: boolean) => invoke<void>("set_show_hidden_games", { on }),
+  coverFrom: (id: number, kind: MediaKind) => invoke<void>("cover_from", { id, kind }),
+  scrape: (scope: ScrapeScope, overwrite: boolean | null = null, kinds: MediaKind[] | null = null) =>
+    invoke<number>("scrape", { scope, overwrite, kinds }),
+  scraperStatus: () => invoke<ScrapeStatus>("scraper_status"),
+  scraperPause: (paused: boolean) => invoke<void>("scraper_pause", { paused }),
+  scraperClear: () => invoke<number>("scraper_clear"),
+  scraperSetAccount: (login: string, password: string) => invoke<void>("scraper_set_account", { login, password }),
+  scraperSetOverwrite: (on: boolean) => invoke<void>("scraper_set_overwrite", { on }),
 };
 
 const on =
@@ -75,4 +94,5 @@ export const events = {
   gameEnded: on<Ended>("game_ended"),
   launchFailed: on<LaunchFailure>("launch_failed"),
   toast: on<string>("toast"),
+  scrapeProgress: on<ScrapeStatus>("scrape_progress"),
 };

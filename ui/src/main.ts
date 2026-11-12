@@ -20,6 +20,7 @@ async function start(): Promise<void> {
   ui.startHidden = settings?.startHidden ?? false;
   ui.mode = (settings?.mode as typeof ui.mode | undefined) ?? "full";
   ui.saverDelayMin = settings?.screensaverDelayMin ?? 10;
+  ui.showHiddenGames = settings?.showHiddenGames ?? false;
   const pad = await api.padState().catch(() => null);
   if (pad?.connected) ui.pad = { kind: pad.kind, name: pad.name };
   else

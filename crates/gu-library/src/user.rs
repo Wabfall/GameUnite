@@ -61,7 +61,17 @@ pub struct DirtyGame {
     pub last_played: Option<i64>,
     /// GameUnite's choice, else ES-DE's.
     pub altemulator: Option<String>,
-    /// Queued groups of fields, sorted: `emulator`, `favorite`, `play`.
+    pub description: Option<String>,
+    /// `YYYY-MM-DD`
+    pub release_date: Option<String>,
+    pub developer: Option<String>,
+    pub publisher: Option<String>,
+    pub genre: Option<String>,
+    pub players: Option<(u8, u8)>,
+    pub rating: Option<f64>,
+    pub kid_friendly: bool,
+    pub hidden: bool,
+    /// Queued groups, sorted: `emulator`, `favorite`, `meta:<element>`…, `play`.
     pub fields: Vec<String>,
 }
 
@@ -251,7 +261,9 @@ impl Library {
             "SELECT g.id, g.system_id, g.path, g.name, g.folderlink IS NOT NULL, \
              COALESCE(u.favorite, 0), COALESCE(u.play_count, 0), COALESCE(u.playtime_s, 0), \
              u.last_played, COALESCE(u.emulator_override, g.alt_emulator), \
-             (SELECT group_concat(d.field, ',') FROM esde_dirty d WHERE d.game_id = g.id) \
+             (SELECT group_concat(d.field, ',') FROM esde_dirty d WHERE d.game_id = g.id), \
+             g.description, g.release_date, g.developer, g.publisher, g.genre, \
+             g.players_min, g.players_max, g.rating, g.kid_friendly, g.hidden \
              FROM games g LEFT JOIN game_user u ON u.game_id = g.id \
              WHERE g.id IN (SELECT game_id FROM esde_dirty) ORDER BY g.system_id, g.path",
         )?;
@@ -268,6 +280,18 @@ impl Library {
                     playtime_s: r.get(7)?,
                     last_played: r.get(8)?,
                     altemulator: r.get(9)?,
+                    description: r.get(11)?,
+                    release_date: r.get(12)?,
+                    developer: r.get(13)?,
+                    publisher: r.get(14)?,
+                    genre: r.get(15)?,
+                    players: match (r.get::<_, Option<i64>>(16)?, r.get::<_, Option<i64>>(17)?) {
+                        (min, Some(max)) => Some((min.unwrap_or(1) as u8, max as u8)),
+                        _ => None,
+                    },
+                    rating: r.get(18)?,
+                    kid_friendly: r.get(19)?,
+                    hidden: r.get(20)?,
                     fields: {
                         let s: String = r.get(10)?;
                         let mut f: Vec<String> = s.split(',').map(String::from).collect();

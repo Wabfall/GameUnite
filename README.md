@@ -19,6 +19,8 @@ Pile : Tauri 2 (cœur Rust, WebView2), Svelte 5 + TypeScript, SQLite. Cible v1 :
 - `gameunite --launch <système>/<fichier>` ou `--launch steam:<appid>` (`epic:…`, `ubisoft:…`).
 - `gameunite --resolve <jeu>` : la commande, l'émulateur et la règle, sans lancer.
 - `gameunite --import` : import ES-DE et jeux PC sans interface.
+- `gameunite --scrape all|system:<id>|<système>/<fichier> [--overwrite]` : lance le scraper sans interface.
+- `gameunite --scraper-login [--dev]` : enregistre un compte ScreenScraper (identifiant puis mot de passe sur deux lignes) ; `--dev` pour les identifiants de développeur.
 - `gameunite --list recent|favorites|collection:<nom>|search:<texte> [--limit N] --json` : pour des outils externes (`launch` = argument de `--launch`, `cover` = jaquette).
 
 Depuis `cmd.exe`, la sortie s'affiche après l'invite (programme fenêtré) : utiliser PowerShell, une redirection ou `start /wait`.
@@ -35,3 +37,13 @@ Depuis `cmd.exe`, la sortie s'affiche après l'invite (programme fenêtré) : ut
 - Modes dans `settings.json` : `interface.mode` (`full`, `kiosk`, `kid`) et `interface.code` (4 touches) ; `kid.maxAge` et `kid.collections` limitent le mode Enfant. Les éditions sont refusées en Kiosque et Enfant ; sortir de ces modes demande le code (3 erreurs bloquent 30 s).
 - Écran de veille : `screensaver.delayMin` (10 ; 0 = jamais), `kind` (`video` ou `slideshow`) et `source` (`all`, `favorites`, `collection:<nom>`).
 - Commandes : Menu (options), Select (Surprends-moi), LT / RT (lettres) ; clavier F10, R, Page précédente / suivante.
+
+## Gestion de la bibliothèque
+
+- **Éditeur de fiche** : Menu → « Modifier la fiche… » sur un jeu. Nom, genre, joueurs, note (demi-étoiles), date (`JJ MM AAAA` ou année seule), développeur, éditeur, description, adapté aux enfants et masqué. Un champ modifié est verrouillé (✎) : un réimport ou le scraper n'y touchent plus ; X le rétablit.
+- **Jeux masqués** : « Masquer ce jeu » dans le menu rapide ou l'éditeur ; « Afficher les jeux masqués » les remontre grisés, avec la mention « Masqué » sur leur fiche. Jamais en mode Kiosque ni Enfant.
+- **Jaquette** : « Changer la jaquette… » copie une capture, un écran titre, une illustration… ou « Récupérer depuis le scraper » (jaquette seule, en écrasant). L'ancienne image est gardée en `.bak-gameunite`.
+- **Scraper** : Menu → « Scraper… » ou « Récupérer les infos » sur un jeu / une console. Sources `scraper.sources` (défaut `screenscraper`, `launchbox`, `libretro`), régions `scraper.regions` (`fr`, `eu`, `us`, `wor`, `jp`), langues `scraper.languages` (`fr`, `en`), champs et médias `scraper.fields` / `scraper.media`, `scraper.overwrite`, `scraper.duringGame`, `scraper.retryDays` (30). Quota ScreenScraper respecté (arrêt à 15 requêtes du maximum) et reprise le lendemain ; la file reprend après une partie.
+- **Compte ScreenScraper** : écran Scraper ou `gameunite --scraper-login` (utilisateur), `--scraper-login --dev` (identifiants de développeur). Stockés dans le gestionnaire d'identifiants de Windows, jamais dans `settings.json` ni dans le journal.
+- **Médias** : écrits dans `downloaded_media` d'ES-DE quand la compatibilité est active, sinon dans `%APPDATA%\GameUnite\media\` (toujours pour les jeux des boutiques).
+- **Manuels** : bouton « Manuel » quand le jeu a un PDF. LB / RB et ← → tournent les pages, LT / RT zooment (1 à 3), A bascule page entière / pleine largeur, les directions font défiler, B ferme. Clavier : flèches, Page précédente / suivante, `+` / `-`, Entrée, Échap.

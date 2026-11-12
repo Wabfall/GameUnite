@@ -9,8 +9,17 @@ const BASE =
     ? "http://gu.localhost/"
     : "gu://localhost/";
 
+/** Games whose images changed in this session: their URLs change so the WebView reloads them. */
+const versions = new Map<number, number>();
+
+export function bumpMedia(id: number): void {
+  versions.set(id, (versions.get(id) ?? 0) + 1);
+}
+
 export function mediaUrl(id: number, want: Want, size?: Size): string {
-  return `${BASE}${id}/${want}${size ? `?s=${size}` : ""}`;
+  const v = versions.get(id);
+  const q = [size ? `s=${size}` : "", v ? `v=${v}` : ""].filter(Boolean).join("&");
+  return `${BASE}${id}/${want}${q ? `?${q}` : ""}`;
 }
 
 export interface WithMedia {

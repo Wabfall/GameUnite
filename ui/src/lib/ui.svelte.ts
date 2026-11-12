@@ -2,11 +2,16 @@ import { tick } from "svelte";
 import { api } from "./api";
 import type { Ended } from "./bindings/Ended";
 import type { GameSummary } from "./bindings/GameSummary";
+import type { MediaKind } from "./bindings/MediaKind";
 import type { ModeChange } from "./bindings/ModeChange";
+import type { Nav } from "./bindings/Nav";
 import type { PadKind } from "./bindings/PadKind";
+import type { ScrapeScope } from "./bindings/ScrapeScope";
+import type { ScrapeStatus } from "./bindings/ScrapeStatus";
 import { t } from "./i18n";
 import { emulatorOptions, failureView, isFailure, type ChoiceOption, type LaunchErrorView } from "./launch";
 import { listOf, type ListCtl } from "./listctl";
+import { bumpMedia } from "./media";
 import type { Mode } from "./menu";
 
 export type Tab = "home" | "systems" | "collections" | "favorites" | "search";
@@ -15,7 +20,10 @@ export const TABS: Tab[] = ["home", "systems", "collections", "favorites", "sear
 export type NewPage =
   | { kind: "system"; id: string }
   | { kind: "collection"; id: number }
-  | { kind: "game"; id: number };
+  | { kind: "game"; id: number }
+  | { kind: "edit"; id: number }
+  | { kind: "scraper" }
+  | { kind: "manual"; id: number };
 export type Page = NewPage & { key: number };
 
 export type Modal =
@@ -28,7 +36,21 @@ export type Modal =
       keep?: string;
     }
   | { kind: "launch_error"; view: LaunchErrorView }
-  | { kind: "text"; title: string; ok: (value: string) => void | Promise<void> }
+  | {
+      kind: "text";
+      title: string;
+      ok: (value: string) => void | Promise<void>;
+      /** Characters at most (60 by default). */
+      max?: number;
+      /** OK with nothing typed (clears a field). */
+      allowEmpty?: boolean;
+      /** Long text: shown on several lines. */
+      multiline?: boolean;
+      /** Shown under the title. */
+      hint?: string;
+      /** Shown as dots (password). */
+      secret?: boolean;
+    }
   | { kind: "filter"; ctl: ListCtl }
   | { kind: "code"; eyebrow: string; title: string; done: (code: string[]) => void | Promise<void> };
 
@@ -71,10 +93,18 @@ class Ui {
   /** Collections changed (created, renamed, filled…): the views listing them reload. */
   collectionsVersion = $state(0);
   showHiddenCollections = $state(false);
+  /** Hidden games come back in lists, greyed (Full mode only). */
+  showHiddenGames = $state(false);
+  /** Bumped after a game was edited: its page reloads. */
+  editVersion = $state(0);
+  /** A view that reads the gamepad itself (editor, manual): true when it used the command. */
+  navHook: ((n: Nav) => boolean) | null = null;
   /** The focused list is sorted by name: LT / RT jump between letters. */
   letters = $state(false);
   saver = $state<{ video: boolean; games: GameSummary[]; i: number } | null>(null);
   saverDelayMin = 10;
+  /** Latest scraper progress, for the discreet indicator. */
+  scrapeStatus = $state<ScrapeStatus | null>(null);
   /** Set by App: gives the focus to an element. */
   focusEl: (el: HTMLElement) => void = () => {};
   /** Set by App: starts the screensaver now. */
@@ -148,9 +178,51 @@ class Ui {
     }
   }
 
-  async askText(title: string, value: string, ok: (v: string) => void | Promise<void>): Promise<void> {
+  async askText(
+    title: string,
+    value: string,
+    ok: (v: string) => void | Promise<void>,
+    opts: { max?: number; allowEmpty?: boolean; multiline?: boolean; hint?: string; secret?: boolean } = {},
+  ): Promise<void> {
     this.text = value;
-    await this.openModal({ kind: "text", title, ok });
+    await this.openModal({ kind: "text", title, ok, ...opts });
+  }
+
+  /** A game changed (sheet, images): pages and lists reload, its images too. */
+  edited(id: number): void {
+    bumpMedia(id);
+    this.editVersion++;
+    this.libraryVersion++;
+  }
+
+  async setHidden(id: number, name: string, hidden: boolean): Promise<void> {
+    try {
+      await api.setGameHidden(id, hidden);
+      this.edited(id);
+      this.notify(t(hidden ? "toast.hidden" : "toast.unhidden", { name }));
+    } catch (e) {
+      this.notify(this.errorText(e));
+    }
+  }
+
+  async setShowHiddenGames(on: boolean): Promise<void> {
+    try {
+      await api.setShowHiddenGames(on);
+      this.showHiddenGames = on;
+      this.libraryVersion++;
+    } catch (e) {
+      this.notify(this.errorText(e));
+    }
+  }
+
+  /** Queues games for the scraper; a message says how many. */
+  async scrape(scope: ScrapeScope, name: string, opts: { overwrite?: boolean; kinds?: MediaKind[] } = {}): Promise<void> {
+    try {
+      const n = await api.scrape(scope, opts.overwrite ?? null, opts.kinds ?? null);
+      this.notify(t("toast.scrape.queued", { n, name }));
+    } catch (e) {
+      this.notify(this.errorText(e));
+    }
   }
 
   async askCode(eyebrow: string, title: string, done: (code: string[]) => void | Promise<void>): Promise<void> {
