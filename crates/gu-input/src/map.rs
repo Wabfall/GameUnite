@@ -1,9 +1,9 @@
 //! From physical buttons (by position) to navigation commands.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum Nav {
@@ -24,12 +24,53 @@ pub enum Nav {
 }
 
 impl Nav {
+    pub const ALL: [Nav; 14] = [
+        Nav::Up,
+        Nav::Down,
+        Nav::Left,
+        Nav::Right,
+        Nav::Accept,
+        Nav::Back,
+        Nav::Favorite,
+        Nav::Sound,
+        Nav::TabPrev,
+        Nav::TabNext,
+        Nav::PagePrev,
+        Nav::PageNext,
+        Nav::Menu,
+        Nav::Select,
+    ];
+
     pub fn repeats(self) -> bool {
         matches!(self, Nav::Up | Nav::Down | Nav::Left | Nav::Right)
     }
+
+    /// Name used in `settings.json` and by the interface.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Nav::Up => "up",
+            Nav::Down => "down",
+            Nav::Left => "left",
+            Nav::Right => "right",
+            Nav::Accept => "accept",
+            Nav::Back => "back",
+            Nav::Favorite => "favorite",
+            Nav::Sound => "sound",
+            Nav::TabPrev => "tab_prev",
+            Nav::TabNext => "tab_next",
+            Nav::PagePrev => "page_prev",
+            Nav::PageNext => "page_next",
+            Nav::Menu => "menu",
+            Nav::Select => "select",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Nav> {
+        Nav::ALL.into_iter().find(|n| n.as_str() == s)
+    }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
 #[ts(export)]
 pub enum PadKind {
@@ -39,8 +80,32 @@ pub enum PadKind {
     Generic,
 }
 
+impl PadKind {
+    pub const ALL: [PadKind; 4] = [
+        PadKind::Xbox,
+        PadKind::PlayStation,
+        PadKind::Nintendo,
+        PadKind::Generic,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            PadKind::Xbox => "xbox",
+            PadKind::PlayStation => "playstation",
+            PadKind::Nintendo => "nintendo",
+            PadKind::Generic => "generic",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<PadKind> {
+        PadKind::ALL.into_iter().find(|k| k.as_str() == s)
+    }
+}
+
 /// Buttons by position, whatever is printed on them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
 pub enum Btn {
     South,
     East,
@@ -56,6 +121,65 @@ pub enum Btn {
     Down,
     Left,
     Right,
+    L3,
+    R3,
+}
+
+impl Btn {
+    pub const ALL: [Btn; 16] = [
+        Btn::South,
+        Btn::East,
+        Btn::West,
+        Btn::North,
+        Btn::Lb,
+        Btn::Rb,
+        Btn::Lt,
+        Btn::Rt,
+        Btn::Start,
+        Btn::Select,
+        Btn::Up,
+        Btn::Down,
+        Btn::Left,
+        Btn::Right,
+        Btn::L3,
+        Btn::R3,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Btn::South => "south",
+            Btn::East => "east",
+            Btn::West => "west",
+            Btn::North => "north",
+            Btn::Lb => "lb",
+            Btn::Rb => "rb",
+            Btn::Lt => "lt",
+            Btn::Rt => "rt",
+            Btn::Start => "start",
+            Btn::Select => "select",
+            Btn::Up => "up",
+            Btn::Down => "down",
+            Btn::Left => "left",
+            Btn::Right => "right",
+            Btn::L3 => "l3",
+            Btn::R3 => "r3",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Btn> {
+        Btn::ALL.into_iter().find(|b| b.as_str() == s)
+    }
+
+    /// Cross directions: always navigation, never remapped.
+    pub fn direction(self) -> Option<Nav> {
+        match self {
+            Btn::Up => Some(Nav::Up),
+            Btn::Down => Some(Nav::Down),
+            Btn::Left => Some(Nav::Left),
+            Btn::Right => Some(Nav::Right),
+            _ => None,
+        }
+    }
 }
 
 pub fn pad_kind(vendor: Option<u16>, name: &str) -> PadKind {
@@ -83,9 +207,10 @@ pub fn pad_kind(vendor: Option<u16>, name: &str) -> PadKind {
     }
 }
 
-pub fn nav_for(btn: Btn, kind: PadKind, nintendo_confirm_east: bool) -> Nav {
+/// Default action of a button; L3 and R3 have none.
+pub fn nav_for(btn: Btn, kind: PadKind, nintendo_confirm_east: bool) -> Option<Nav> {
     let swap = kind == PadKind::Nintendo && nintendo_confirm_east;
-    match btn {
+    Some(match btn {
         Btn::South if swap => Nav::Back,
         Btn::East if swap => Nav::Accept,
         Btn::South => Nav::Accept,
@@ -102,7 +227,8 @@ pub fn nav_for(btn: Btn, kind: PadKind, nintendo_confirm_east: bool) -> Nav {
         Btn::Down => Nav::Down,
         Btn::Left => Nav::Left,
         Btn::Right => Nav::Right,
-    }
+        Btn::L3 | Btn::R3 => return None,
+    })
 }
 
 #[cfg(test)]
@@ -131,29 +257,47 @@ mod tests {
 
     #[test]
     fn nintendo_swaps_confirm_and_back() {
-        assert_eq!(nav_for(Btn::South, PadKind::Xbox, true), Nav::Accept);
-        assert_eq!(nav_for(Btn::East, PadKind::Xbox, true), Nav::Back);
-        assert_eq!(nav_for(Btn::East, PadKind::Nintendo, true), Nav::Accept);
-        assert_eq!(nav_for(Btn::South, PadKind::Nintendo, true), Nav::Back);
-        assert_eq!(nav_for(Btn::South, PadKind::Nintendo, false), Nav::Accept);
-        assert_eq!(nav_for(Btn::North, PadKind::Nintendo, true), Nav::Favorite);
-        assert_eq!(nav_for(Btn::West, PadKind::PlayStation, true), Nav::Sound);
-        assert_eq!(nav_for(Btn::Lb, PadKind::Xbox, true), Nav::TabPrev);
-        assert_eq!(nav_for(Btn::Rt, PadKind::Xbox, true), Nav::PageNext);
-        assert_eq!(nav_for(Btn::Start, PadKind::Xbox, true), Nav::Menu);
-        assert_eq!(nav_for(Btn::Up, PadKind::Xbox, true), Nav::Up);
+        let n = |b, k, e| nav_for(b, k, e).unwrap();
+        assert_eq!(n(Btn::South, PadKind::Xbox, true), Nav::Accept);
+        assert_eq!(n(Btn::East, PadKind::Xbox, true), Nav::Back);
+        assert_eq!(n(Btn::East, PadKind::Nintendo, true), Nav::Accept);
+        assert_eq!(n(Btn::South, PadKind::Nintendo, true), Nav::Back);
+        assert_eq!(n(Btn::South, PadKind::Nintendo, false), Nav::Accept);
+        assert_eq!(n(Btn::North, PadKind::Nintendo, true), Nav::Favorite);
+        assert_eq!(n(Btn::West, PadKind::PlayStation, true), Nav::Sound);
+        assert_eq!(n(Btn::Lb, PadKind::Xbox, true), Nav::TabPrev);
+        assert_eq!(n(Btn::Rt, PadKind::Xbox, true), Nav::PageNext);
+        assert_eq!(n(Btn::Start, PadKind::Xbox, true), Nav::Menu);
+        assert_eq!(n(Btn::Up, PadKind::Xbox, true), Nav::Up);
+        assert_eq!(nav_for(Btn::L3, PadKind::Xbox, true), None);
     }
 
     #[test]
-    fn nav_serializes_in_snake_case() {
-        assert_eq!(
-            serde_json::to_string(&Nav::TabPrev).unwrap(),
-            "\"tab_prev\""
-        );
-        assert_eq!(
-            serde_json::to_string(&PadKind::PlayStation).unwrap(),
-            "\"playstation\""
-        );
+    fn names_round_trip() {
+        for b in Btn::ALL {
+            assert_eq!(Btn::parse(b.as_str()), Some(b));
+            assert_eq!(
+                serde_json::to_string(&b).unwrap(),
+                format!("\"{}\"", b.as_str())
+            );
+        }
+        for n in Nav::ALL {
+            assert_eq!(Nav::parse(n.as_str()), Some(n));
+            assert_eq!(
+                serde_json::to_string(&n).unwrap(),
+                format!("\"{}\"", n.as_str())
+            );
+        }
+        for k in PadKind::ALL {
+            assert_eq!(PadKind::parse(k.as_str()), Some(k));
+            assert_eq!(
+                serde_json::to_string(&k).unwrap(),
+                format!("\"{}\"", k.as_str())
+            );
+        }
+        assert_eq!(Btn::parse("x"), None);
+        assert_eq!(Btn::Left.direction(), Some(Nav::Left));
+        assert_eq!(Btn::Start.direction(), None);
     }
 
     #[test]
