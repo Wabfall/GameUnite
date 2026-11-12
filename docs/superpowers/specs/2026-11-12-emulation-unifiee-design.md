@@ -85,7 +85,7 @@ Non-objectifs :
 | `gu-quality` | Matériel (DXGI, écran), cible d'affichage, niveau, intentions de qualité par émulateur, améliorations par jeu | `gu-core`, `gu-emu` |
 | `gu-cheevos` | Compte, API web, `rc_hash` (C), correspondance jeu ↔ RetroAchievements, cache, intentions de connexion des émulateurs | `gu-core`, `gu-emu`, `gu-library` |
 
-Toutes sont sans Tauri et testées seules. Le réseau passe par un trait `Http` (celui de `gu-scraper`, déplacé dans `gu-core::http` pour être partagé), SDL par un trait `PadSource`, DXGI par un trait `HardwareProbe` : les tests n'ont besoin ni de réseau, ni de manette, ni de carte graphique.
+Toutes sont sans Tauri et testées seules. Le réseau passe par le trait `Http` de `gu-scraper`, déplacé dans une petite crate `gu-http` (réexportée par `gu-scraper` sous le même nom `http`, rien ne change pour lui) et complété d'un POST de formulaire et d'un téléchargement avec reprise, SDL par un trait `PadSource`, DXGI par un trait `HardwareProbe` : les tests n'ont besoin ni de réseau, ni de manette, ni de carte graphique.
 
 ### 4.2 Intentions et application
 
@@ -134,12 +134,13 @@ Budget : moins de 50 ms hors première identification d'un jeu pour les succès 
 
 ### 4.5 Ligne de commande
 
-- `gameunite emulators list | install <id> | update [<id>] | remove <id> [--keep-data] | bios [<système>]`
-- `gameunite pads` (manettes vues, joueurs, GUID par pilote)
-- `gameunite prepare <système/jeu> [--dry-run]` (intentions et rapport, sans lancer)
-- `gameunite release <id> [--domain pads|quality|cheevos]` (rendre la main)
-- `gameunite display set 1920x1080@60 | clear` (cible d'affichage temporaire, pour un script de streaming)
-- `gameunite cheevos login | logout | status`
+Options de `gameunite.exe`, dans le style de celles de la v1 (`--import`, `--resolve`…) :
+- `--emulators` (liste et état), `--install <id>`, `--update [<id>]`, `--uninstall <id> [--keep-data]`, `--bios [<système>]` ;
+- `--pads` (manettes vues, joueurs, GUID par pilote) ;
+- `--prepare <système/jeu> [--dry-run]` (intentions et rapport, sans lancer) ;
+- `--release <id> [--domain pads|quality|cheevos]` (rendre la main) ;
+- `--display 1920x1080@60` et `--display clear` (cible d'affichage temporaire, pour un script de streaming) ;
+- `--cheevos-login` (nom, clé d'API web et mot de passe lus sur l'entrée standard), `--cheevos-logout`, `--cheevos-status`.
 
 ### 4.6 Fichiers
 
@@ -276,7 +277,7 @@ Chaque adaptateur est testé sur des fichiers réels (copies anonymisées des co
 
 - Carte graphique par DXGI (`IDXGIFactory6::EnumAdapterByGpuPreference`, haute performance) : nom, fabricant, mémoire vidéo dédiée.
 - Écran : celui de la fenêtre de GameUnite (`MonitorFromWindow`, `EnumDisplaySettings`) : définition et fréquence.
-- Cible temporaire (streaming) : `gameunite display set 1920x1080@60`, effacée par `display clear` ou au redémarrage de GameUnite. Chez Wabfall, `mode-jeu.py debut/fin` l'appellera avec la définition du client Moonlight à la place de ses `ECHELLES`.
+- Cible temporaire (streaming) : `gameunite --display 1920x1080@60`, effacée par `--display clear` ou au redémarrage de GameUnite. Chez Wabfall, `mode-jeu.py debut/fin` appellera `--display` avec la définition du client Moonlight à la place de ses `ECHELLES`.
 
 ### 7.2 Niveau
 
@@ -398,7 +399,7 @@ CREATE TABLE ra_hash (
 
 Chaque jalon a son plan (`docs/superpowers/plans/2026-11-12-emulation-e<N>-*.md`) et se termine par une version utilisable et une liste de vérifications manuelles.
 
-- **E0 — Socle** : `gu-core::http` (déplacé de `gu-scraper`), `gu-emu` (émulateurs connus, détection, éditeurs, `apply`, registre, rendre la main), `window.rs`/`logs.rs` rebranchés sur la table, `gu-app::prepare` (sans domaine encore), commandes `prepare --dry-run` et `release`. *Critère : `gameunite prepare` reconnaît l'émulateur de chaque console chez Wabfall ; une intention de test écrite puis rendue laisse les fichiers identiques à l'octet.*
+- **E0 — Socle** : `gu-http` (déplacé de `gu-scraper`), `gu-emu` (émulateurs connus, détection, éditeurs, `apply`, registre, rendre la main), `window.rs`/`logs.rs` rebranchés sur la table, `gu-app::prepare` (sans domaine encore), options `--prepare` et `--release`. *Critère : `gameunite prepare` reconnaît l'émulateur de chaque console chez Wabfall ; une intention de test écrite puis rendue laisse les fichiers identiques à l'octet.*
 - **E1 — Installation** : catalogue et `catalog-refresh`, téléchargement et installation, mises à jour, désinstallation, guide, cœurs RetroArch, règles de recherche GameUnite, fichiers système, assistant, écrans. *Critère : sur un Windows neuf avec seulement des ROMs, chaque console qui a des jeux se lance après « Tout installer » et l'import des BIOS depuis un dossier.*
 - **E2 — Manettes** : `gu-pads`, adaptateurs, joueurs, raccourcis communs, écran Joueurs. *Critère : Xbox, PS4, Switch Pro et manette Moonlight marchent sans réglage dans chaque émulateur géré ; deux manettes = deux joueurs dans Dolphin, PCSX2 et RetroArch.*
 - **E3 — Qualité** : `gu-quality`, niveaux, définition, améliorations, réglage par jeu, cible d'affichage, écrans. *Critère : sur le PC de Wabfall, les réglages calculés valent ceux de `emulateurs-boost.ps1` (à un cran près) ; en streaming 1080p, ceux de `ECHELLES`.*
@@ -414,6 +415,6 @@ Chaque jalon a son plan (`docs/superpowers/plans/2026-11-12-emulation-e<N>-*.md`
 
 Ce que GameUnite reprend de ref-configs, une fois chaque jalon vérifié (le domaine désactivé dans GameUnite tant que ce n'est pas le cas) :
 - E2 remplace `pc/manette-bascule.py` (et sa surveillance), `pc/dolphin-manettes.py` pour les profils de base ; les profils Wiimote par jeu (`JEUX_WIIMOTE`) restent dans ref-configs tant que GameUnite n'a pas de réglages de manette par jeu ;
-- E3 remplace `pc/emulateurs-boost.ps1` pour la qualité et les `ECHELLES` de `pc/mode-jeu.py` (qui appellera `gameunite display set`) ; restent dans ref-configs : Mega Bezel, packs de textures, mods Switch, packs Cemu, patchs 60 fps choisis à la main ;
+- E3 remplace `pc/emulateurs-boost.ps1` pour la qualité et les `ECHELLES` de `pc/mode-jeu.py` (qui appellera `gameunite --display`) ; restent dans ref-configs : Mega Bezel, packs de textures, mods Switch, packs Cemu, patchs 60 fps choisis à la main ;
 - E4 remplace la connexion manuelle dans chaque émulateur ;
 - E1 ne change rien à son installation Scoop : ses émulateurs sont trouvés comme aujourd'hui et réglés en disposition Scoop.
