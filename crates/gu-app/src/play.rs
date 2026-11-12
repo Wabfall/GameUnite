@@ -6,6 +6,7 @@ use crate::settings::Settings;
 use gu_core::{AppPaths, GameId};
 use gu_events::{Event, GameArgs};
 use gu_launcher::logs::{default_logs, find_log, tail};
+use gu_launcher::window::{self, WindowMode, RETROARCH_WINDOW_CFG};
 use gu_launcher::{open_uri, LaunchError, Status, Tracked, Watch};
 use gu_library::Library;
 use serde::Serialize;
@@ -87,6 +88,10 @@ pub struct PlayConfig {
     pub quick_exit: Duration,
     pub appear_timeout: Duration,
     pub poll: Duration,
+    /// Full screen or window for the emulator; `None`: left to the emulator.
+    pub window: Option<WindowMode>,
+    /// File RetroArch appends to its configuration for a window.
+    pub retroarch_window_cfg: PathBuf,
 }
 
 impl PlayConfig {
@@ -109,6 +114,8 @@ impl PlayConfig {
             quick_exit: Duration::from_secs(3),
             appear_timeout: Duration::from_secs(180),
             poll: Duration::from_secs(2),
+            window: s.launch.emulator_window.mode(),
+            retroarch_window_cfg: paths.cache_dir.join("retroarch-fenetre.cfg"),
         }
     }
 }
@@ -184,11 +191,28 @@ pub struct Running {
 }
 
 /// Runs the game-start scripts, starts the game and opens its session.
+/// Options of the full screen or window setting added to the emulator command.
+fn apply_window(cfg: &PlayConfig, target: &mut Target) {
+    let (Some(mode), Plan::Command(r)) = (cfg.window, &mut target.plan) else {
+        return;
+    };
+    let cfg_file = (mode == WindowMode::Windowed)
+        .then(|| {
+            let ok = std::fs::read_to_string(&cfg.retroarch_window_cfg)
+                .is_ok_and(|c| c == RETROARCH_WINDOW_CFG)
+                || std::fs::write(&cfg.retroarch_window_cfg, RETROARCH_WINDOW_CFG).is_ok();
+            ok.then_some(cfg.retroarch_window_cfg.as_path())
+        })
+        .flatten();
+    window::apply(r, mode, cfg_file);
+}
+
 pub fn start(
     lib: &Mutex<Library>,
     cfg: &PlayConfig,
-    target: Target,
+    mut target: Target,
 ) -> Result<(Running, Started), LaunchFailure> {
+    apply_window(cfg, &mut target);
     let (id, name) = (target.id, target.name.clone());
     let fail = move |kind, msg: String| LaunchFailure::new(id, &name, kind, msg);
     let (label, emulator, background) = match &target.plan {

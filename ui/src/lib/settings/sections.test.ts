@@ -9,7 +9,7 @@ export const noActions = new Proxy({}, { get: () => () => undefined }) as Action
 
 export const settings = {
   language: null,
-  interface: { mode: "full", code: [], startFullscreen: false, startWithWindows: false, previews: true, previewDelayMs: 1300, previewSound: "auto" },
+  interface: { mode: "full", code: [], startFullscreen: true, startWithWindows: false, previews: true, previewDelayMs: 1300, previewSound: "auto" },
   screensaver: { delayMin: 10, kind: "video", source: "all" },
 } as unknown as Settings;
 
@@ -37,7 +37,7 @@ describe("settings sections", () => {
   it("Launching, Library, Events and About have their lines", () => {
     const full = {
       ...settings,
-      launch: { exitCombo: true, killAfterS: 6, pcKillAfterS: 12, selfExitEmulators: ["retroarch"], pauseInterface: true, minimizeOnLaunch: false, returnToFront: true, trackPlaytime: true, emulatorLogs: {} },
+      launch: { emulatorWindow: "fullscreen", exitCombo: true, killAfterS: 6, pcKillAfterS: 12, selfExitEmulators: ["retroarch"], pauseInterface: true, minimizeOnLaunch: false, returnToFront: true, trackPlaytime: true, emulatorLogs: {} },
       esde: { writeBack: true },
       esdeDataDir: null,
       esdeInstallDir: null,
@@ -59,6 +59,7 @@ describe("settings sections", () => {
     };
     const ids = (id: Parameters<typeof sectionItems>[0]) => sectionItems(id, full, ctx, noActions).map((i) => i.id);
     expect(ids("launch")).toContain("killAfterS");
+    expect(ids("launch")[0]).toBe("emulatorWindow");
     expect(ids("launch")).toContain("writeBack");
     const lib = sectionItems("library", full, ctx, noActions);
     expect(lib.find((i) => i.id === "systems")).toMatchObject({ value: "1 / 2" });
