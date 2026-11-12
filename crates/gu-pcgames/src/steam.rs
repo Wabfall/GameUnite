@@ -89,7 +89,7 @@ pub fn library_dirs(steam_dir: &Path) -> Vec<PathBuf> {
             for (_, lib) in lf.entries() {
                 if let Some(p) = lib.get("path").and_then(Vdf::str) {
                     let p = PathBuf::from(p);
-                    if !dirs.iter().any(|d| same_dir(d, &p)) {
+                    if !dirs.iter().any(|d| crate::same_dir(d, &p)) {
                         dirs.push(p);
                     }
                 }
@@ -130,16 +130,6 @@ pub fn library_images(steam_dir: &Path, appid: &str) -> Vec<(MediaKind, PathBuf)
                 .map(|p| (*kind, p))
         })
         .collect()
-}
-
-fn same_dir(a: &Path, b: &Path) -> bool {
-    let norm = |p: &Path| {
-        p.to_string_lossy()
-            .replace('/', "\\")
-            .trim_end_matches('\\')
-            .to_lowercase()
-    };
-    norm(a) == norm(b)
 }
 
 pub fn steam_games(steam_dir: &Path) -> Vec<PcGame> {

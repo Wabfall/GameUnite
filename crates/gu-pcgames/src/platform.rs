@@ -131,3 +131,37 @@ pub fn uninstall_entries() -> Vec<crate::uninstall::UninstallEntry> {
 pub fn uninstall_entries() -> Vec<crate::uninstall::UninstallEntry> {
     Vec::new()
 }
+
+/// `<drive>:\XboxGames` on every fixed drive that has one.
+pub fn xbox_roots() -> Vec<PathBuf> {
+    ('C'..='Z')
+        .map(|d| PathBuf::from(format!(r"{d}:\XboxGames")))
+        .filter(|p| p.is_dir())
+        .collect()
+}
+
+#[cfg(windows)]
+pub fn appx_packages() -> Vec<(String, PathBuf)> {
+    use winreg::{enums::HKEY_CURRENT_USER, RegKey};
+    let Ok(key) = RegKey::predef(HKEY_CURRENT_USER).open_subkey(
+        r"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages",
+    ) else {
+        return Vec::new();
+    };
+    key.enum_keys()
+        .flatten()
+        .filter_map(|full| {
+            let root: String = key
+                .open_subkey(&full)
+                .ok()?
+                .get_value("PackageRootFolder")
+                .ok()?;
+            Some((full, PathBuf::from(root)))
+        })
+        .collect()
+}
+
+#[cfg(not(windows))]
+pub fn appx_packages() -> Vec<(String, PathBuf)> {
+    Vec::new()
+}

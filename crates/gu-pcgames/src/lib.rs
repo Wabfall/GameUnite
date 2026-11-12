@@ -10,9 +10,10 @@ pub mod steam;
 pub mod ubisoft;
 pub mod uninstall;
 pub mod vdf;
+pub mod xbox;
 
 use gu_core::MediaKind;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Store {
@@ -97,6 +98,17 @@ pub fn merge_owned(installed: Vec<PcGame>, owned: Vec<PcGame>) -> Vec<PcGame> {
     }
     out.sort_by_key(|g| g.name.to_lowercase());
     out
+}
+
+/// Same folder, whatever the case and the separators.
+pub(crate) fn same_dir(a: &Path, b: &Path) -> bool {
+    let norm = |p: &Path| {
+        p.to_string_lossy()
+            .replace('/', "\\")
+            .trim_end_matches('\\')
+            .to_lowercase()
+    };
+    norm(a) == norm(b)
 }
 
 /// Which stores to read.
