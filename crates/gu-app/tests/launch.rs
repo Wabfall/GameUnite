@@ -116,7 +116,11 @@ fn an_uninstalled_store_game_is_not_launched() {
     let err = prepare(&f.src, &lib, id, None, &RealEnv).unwrap_err();
     assert!(err.to_string().contains("not installed"), "{err}");
     assert_eq!(
-        lib.launch_prefs(id).unwrap().unwrap().install_uri.as_deref(),
+        lib.launch_prefs(id)
+            .unwrap()
+            .unwrap()
+            .install_uri
+            .as_deref(),
         Some("steam://install/2")
     );
 }

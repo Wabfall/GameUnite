@@ -9,7 +9,9 @@ fn first_content_id(xml: &str) -> Option<String> {
     let mut inside = false;
     loop {
         match reader.read_event().ok()? {
-            quick_xml::events::Event::Start(e) if e.name().as_ref() == b"contentID" => inside = true,
+            quick_xml::events::Event::Start(e) if e.name().as_ref() == b"contentID" => {
+                inside = true
+            }
             quick_xml::events::Event::Text(t) if inside => {
                 let id = t.unescape().ok()?.trim().to_string();
                 return (!id.is_empty()).then_some(id);

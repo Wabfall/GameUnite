@@ -164,9 +164,7 @@ pub fn parse_flags(args: &[String]) -> anyhow::Result<Option<CliCommand>> {
             "--cheevos-login" => cmd = Some(CliCommand::CheevosLogin),
             "--cheevos-logout" => cmd = Some(CliCommand::CheevosLogout),
             "--cheevos-status" => cmd = Some(CliCommand::CheevosStatus),
-            "--steam-connect" => {
-                cmd = Some(CliCommand::SteamConnect(value(&mut it, a)?))
-            }
+            "--steam-connect" => cmd = Some(CliCommand::SteamConnect(value(&mut it, a)?)),
             "--steam-disconnect" => cmd = Some(CliCommand::SteamDisconnect),
             "--stores-refresh" => cmd = Some(CliCommand::StoresRefresh),
             "--limit" => limit = value(&mut it, a)?.parse().context("--limit")?,
@@ -192,17 +190,7 @@ pub fn parse_flags(args: &[String]) -> anyhow::Result<Option<CliCommand>> {
 /// `<system>/<file>`, or `steam:<appid>`, `epic:<app>`, `gog:<id>`…
 pub fn split_game(arg: &str) -> anyhow::Result<(&str, &str)> {
     if let Some((store, _)) = arg.split_once(':') {
-        if [
-            "steam",
-            "epic",
-            "ubisoft",
-            "gog",
-            "ea",
-            "battlenet",
-            "xbox",
-        ]
-        .contains(&store)
-        {
+        if ["steam", "epic", "ubisoft", "gog", "ea", "battlenet", "xbox"].contains(&store) {
             return Ok((PC_SYSTEM, arg));
         }
     }
@@ -689,11 +677,10 @@ pub fn run_console(
             Ok(out)
         }
         CliCommand::SteamConnect(key) => {
+            let id = crate::stores::steam_id(settings.pc_games.steam_id.as_deref()).ok_or_else(
+                || anyhow!("no Steam account found: sign in to Steam or set the SteamID"),
+            )?;
             credentials::set_steam_key(&KeyringSecrets, key)?;
-            let id = crate::stores::steam_id(settings.pc_games.steam_id.as_deref())
-                .ok_or_else(|| {
-                    anyhow!("no Steam account found: sign in to Steam or set the SteamID")
-                })?;
             let http = ReqwestHttp::new().map_err(|e| anyhow!(e))?;
             match crate::stores::refresh_steam(
                 &paths.cache_dir,

@@ -68,12 +68,14 @@ mod tests {
     #[test]
     fn battlenet_games_from_the_uninstall_list() {
         let tmp = tempfile::tempdir().unwrap();
-        let entry = |name: &str, uid: &str| UninstallEntry {
+        let entry = |name: &str, uid: &str| {
+            UninstallEntry {
             display_name: name.into(),
             install_location: Some(tmp.path().to_path_buf()),
             uninstall_string: Some(format!(
                 "\"C:\\ProgramData\\Battle.net\\Agent\\Blizzard Uninstaller.exe\" --lang=enUS --uid={uid} --displayname=\"{name}\""
             )),
+        }
         };
         let games = battlenet_games(&[
             entry("Diablo IV", "fenris"),

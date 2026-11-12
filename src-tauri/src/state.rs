@@ -262,9 +262,11 @@ impl AppState {
 
     /// Saves the key, asks Steam once; a wrong key or a private profile is not kept.
     pub fn steam_connect(&self, key: &str) -> anyhow::Result<usize> {
-        creds::set_steam_key(self.secrets.as_ref(), key)?;
         let id = gu_app::stores::steam_id(self.settings().pc_games.steam_id.as_deref())
-            .ok_or_else(|| anyhow!("no Steam account found: sign in to Steam or set the SteamID"))?;
+            .ok_or_else(|| {
+                anyhow!("no Steam account found: sign in to Steam or set the SteamID")
+            })?;
+        creds::set_steam_key(self.secrets.as_ref(), key)?;
         let http = self.http()?;
         match gu_app::stores::refresh_steam(
             &self.paths.cache_dir,

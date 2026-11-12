@@ -182,12 +182,24 @@ mod tests {
     fn owned_games_from_legendary_metadata() {
         let tmp = tempfile::tempdir().unwrap();
         let d = tmp.path();
-        fs::write(d.join("Min.json"), r#"{"app_name":"Min","app_title":"Hades",
-            "metadata":{"categories":[{"path":"games"},{"path":"applications"}]}}"#).unwrap();
-        fs::write(d.join("Dlc1.json"), r#"{"app_name":"Dlc1","app_title":"Hades DLC",
-            "metadata":{"categories":[{"path":"addons"}],"mainGameItem":{"id":"x"}}}"#).unwrap();
-        fs::write(d.join("Tool.json"), r#"{"app_name":"Tool","app_title":"Unreal Engine",
-            "metadata":{"categories":[{"path":"engines"}]}}"#).unwrap();
+        fs::write(
+            d.join("Min.json"),
+            r#"{"app_name":"Min","app_title":"Hades",
+            "metadata":{"categories":[{"path":"games"},{"path":"applications"}]}}"#,
+        )
+        .unwrap();
+        fs::write(
+            d.join("Dlc1.json"),
+            r#"{"app_name":"Dlc1","app_title":"Hades DLC",
+            "metadata":{"categories":[{"path":"addons"}],"mainGameItem":{"id":"x"}}}"#,
+        )
+        .unwrap();
+        fs::write(
+            d.join("Tool.json"),
+            r#"{"app_name":"Tool","app_title":"Unreal Engine",
+            "metadata":{"categories":[{"path":"engines"}]}}"#,
+        )
+        .unwrap();
         fs::write(d.join("bad.json"), "{").unwrap();
         let games = epic_owned(&[d.to_path_buf(), d.join("missing")]);
         assert_eq!(games.len(), 1);

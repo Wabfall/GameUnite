@@ -93,7 +93,10 @@ pub fn prepare(
     let p = prefs_of(lib, id)?;
     if p.system_id == PC_SYSTEM {
         if !p.installed {
-            bail!("{} is not installed: install it from its store first", p.name);
+            bail!(
+                "{} is not installed: install it from its store first",
+                p.name
+            );
         }
         let uri = p.launch_uri.clone().context("no launch URI")?;
         return Ok(Target {

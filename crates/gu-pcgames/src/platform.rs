@@ -66,7 +66,8 @@ pub fn legendary_metadata_dirs() -> Vec<PathBuf> {
 #[cfg(windows)]
 pub fn gog_installs() -> Vec<crate::gog::GogInstall> {
     use winreg::{enums::HKEY_LOCAL_MACHINE, RegKey};
-    let Ok(key) = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey(r"SOFTWARE\WOW6432Node\GOG.com\Games")
+    let Ok(key) =
+        RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey(r"SOFTWARE\WOW6432Node\GOG.com\Games")
     else {
         return Vec::new();
     };

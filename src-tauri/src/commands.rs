@@ -482,16 +482,20 @@ pub async fn steam_connect(app: AppHandle, key: String) -> CmdResult<usize> {
 #[tauri::command]
 pub async fn steam_disconnect(app: AppHandle) -> CmdResult<()> {
     let state_app = app.clone();
-    blocking(move || state_app.state::<AppState>().steam_disconnect().map_err(err)).await?;
+    blocking(move || {
+        state_app
+            .state::<AppState>()
+            .steam_disconnect()
+            .map_err(err)
+    })
+    .await?;
     start_import(app);
     Ok(())
 }
 
 #[tauri::command(async)]
 pub fn install_store_game(app: AppHandle, id: i64) -> CmdResult<()> {
-    app.state::<AppState>()
-        .install_store_game(id)
-        .map_err(err)
+    app.state::<AppState>().install_store_game(id).map_err(err)
 }
 
 #[tauri::command]

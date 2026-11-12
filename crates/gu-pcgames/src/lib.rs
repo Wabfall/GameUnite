@@ -219,7 +219,10 @@ mod tests {
 
     #[test]
     fn owned_lists_are_merged_and_sorted() {
-        let owned = vec![game(Store::Steam, "2", false), game(Store::Steam, "1", false)];
+        let owned = vec![
+            game(Store::Steam, "2", false),
+            game(Store::Steam, "1", false),
+        ];
         let all = detect_all(PcSources::default(), &owned);
         let ids: Vec<_> = all.iter().map(|g| g.id.as_str()).collect();
         assert_eq!(ids, vec!["1", "2"]);

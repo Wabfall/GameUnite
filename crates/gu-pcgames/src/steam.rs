@@ -308,7 +308,10 @@ mod tests {
         let hades = games.iter().find(|g| g.id == "1145360").unwrap();
         assert!(!hades.installed);
         assert_eq!(hades.launch_uri, "steam://rungameid/1145360");
-        assert_eq!(hades.install_uri.as_deref(), Some("steam://install/1145360"));
+        assert_eq!(
+            hades.install_uri.as_deref(),
+            Some("steam://install/1145360")
+        );
         assert_eq!(hades.playtime_s, Some(7200));
         assert_eq!(hades.last_played, Some(1_700_000_000));
         let never = games.iter().find(|g| g.id == "42").unwrap();
