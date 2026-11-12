@@ -85,42 +85,56 @@ impl Ini {
 impl Doc for Ini {
     fn get(&self, key: &KeyPath) -> Option<Value> {
         let (section, k) = split(key).ok()?;
-        let i = self.find(section, k)?;
-        key_value(&self.text.lines[i]).map(|(_, v, _)| Value::str(v))
+        let (a, b) = self.body(section).ok()?;
+        let vals: Vec<String> = (a..b)
+            .filter_map(|i| {
+                key_value(&self.text.lines[i])
+                    .filter(|(kk, _, _)| *kk == k)
+                    .map(|(_, v, _)| v.to_string())
+            })
+            .collect();
+        match vals.len() {
+            0 => None,
+            1 => Some(Value::Str(vals.into_iter().next().unwrap())),
+            _ => Some(Value::Many(vals)),
+        }
     }
 
     fn set(&mut self, key: &KeyPath, value: &Value) -> Result<(), EditError> {
         let (section, k) = split(key)?;
-        let Some(text) = value.text() else {
-            while let Some(i) = self.find(section, k) {
-                self.text.lines.remove(i);
-            }
-            return Ok(());
+        let values: Vec<String> = match value {
+            Value::Absent => Vec::new(),
+            Value::Many(v) => v.clone(),
+            other => vec![other.text().expect("not absent")],
         };
-        if let Some(i) = self.find(section, k) {
-            let sep = key_value(&self.text.lines[i]).map_or(self.sep, |(_, _, s)| s);
-            self.text.lines[i] = self.line(k, &text, sep);
+        let first = self.find(section, k);
+        let sep = first
+            .and_then(|i| key_value(&self.text.lines[i]).map(|(_, _, s)| s))
+            .unwrap_or(self.sep);
+        while let Some(i) = self.find(section, k) {
+            self.text.lines.remove(i);
+        }
+        if values.is_empty() {
             return Ok(());
         }
-        let new = self.line(k, &text, self.sep);
-        match self.body(section) {
-            Ok((a, b)) => {
-                // After the last non-blank line of the body (blank lines stay before the next
-                // section).
-                let at = (a..b)
-                    .rev()
-                    .find(|&i| !self.text.lines[i].trim().is_empty())
-                    .map_or(a, |i| i + 1);
-                self.text.lines.insert(at, new);
-            }
-            Err(()) => {
+        let lines: Vec<String> = values.iter().map(|v| self.line(k, v, sep)).collect();
+        let at = match (first, self.body(section)) {
+            (Some(i), _) => i,
+            (None, Ok((a, b))) => (a..b)
+                .rev()
+                .find(|&i| !self.text.lines[i].trim().is_empty())
+                .map_or(a, |i| i + 1),
+            (None, Err(())) => {
                 let s = section.expect("the root body always exists");
                 if self.text.lines.last().is_some_and(|l| !l.trim().is_empty()) {
                     self.text.lines.push(String::new());
                 }
                 self.text.lines.push(format!("[{s}]"));
-                self.text.lines.push(new);
+                self.text.lines.len()
             }
+        };
+        for (n, l) in lines.into_iter().enumerate() {
+            self.text.lines.insert(at + n, l);
         }
         Ok(())
     }
@@ -223,6 +237,22 @@ mod tests {
         let mut i = Ini::parse("", Sep::Tight);
         i.set(&k(&["Controls", "x"]), &Value::str("y")).unwrap();
         assert_eq!(i.render(), "[Controls]\nx=y\n");
+    }
+
+    #[test]
+    fn repeated_keys_read_and_write_as_one_value() {
+        let text = "[Hotkeys]\nSaveStateToSlot = A\nSaveStateToSlot = B\nOther = x\n";
+        let mut i = Ini::parse(text, Sep::Spaced);
+        let k = KeyPath::new(&["Hotkeys", "SaveStateToSlot"]);
+        assert_eq!(i.get(&k), Some(Value::Many(vec!["A".into(), "B".into()])));
+        i.set(&k, &Value::Many(vec!["C".into(), "D".into(), "E".into()]))
+            .unwrap();
+        assert_eq!(
+            i.render(),
+            "[Hotkeys]\nSaveStateToSlot = C\nSaveStateToSlot = D\nSaveStateToSlot = E\nOther = x\n"
+        );
+        i.set(&k, &Value::str("F")).unwrap();
+        assert_eq!(i.render(), "[Hotkeys]\nSaveStateToSlot = F\nOther = x\n");
     }
 
     #[test]

@@ -36,6 +36,7 @@
   import Home from "./views/Home.svelte";
   import HomeEditor from "./views/HomeEditor.svelte";
   import Manual from "./views/Manual.svelte";
+  import Players from "./views/Players.svelte";
   import Scraper from "./views/Scraper.svelte";
   import Search from "./views/Search.svelte";
   import Settings from "./views/Settings.svelte";
@@ -591,6 +592,8 @@
         <HomeEditor />
       {:else if p.kind === "systems_editor"}
         <SystemsEditor />
+      {:else if p.kind === "players"}
+        <Players />
       {:else}
         <Game id={p.id} pkey={p.key} active={i === ui.pages.length - 1} />
       {/if}

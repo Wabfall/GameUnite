@@ -96,6 +96,8 @@ pub struct InputSettings {
     pub keyboard: BTreeMap<String, Vec<String>>,
     /// Pressed together twice within 3 s: leave the game.
     pub exit_buttons: Vec<String>,
+    /// Common shortcuts written in the emulators (spec emulation §6.3).
+    pub game_hotkeys: gu_pads::Hotkeys,
 }
 
 impl Default for InputSettings {
@@ -106,6 +108,7 @@ impl Default for InputSettings {
             profiles: BTreeMap::new(),
             keyboard: BTreeMap::new(),
             exit_buttons: vec!["select".into(), "start".into()],
+            game_hotkeys: gu_pads::Hotkeys::default(),
         }
     }
 }

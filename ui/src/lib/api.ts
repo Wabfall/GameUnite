@@ -27,6 +27,7 @@ import type { ModeView } from "./bindings/ModeView";
 import type { Nav } from "./bindings/Nav";
 import type { PadButton } from "./bindings/PadButton";
 import type { PadChanged } from "./bindings/PadChanged";
+import type { Player } from "./bindings/Player";
 import type { ScriptReport } from "./bindings/ScriptReport";
 import type { ScrapeScope } from "./bindings/ScrapeScope";
 import type { ScrapeStatus } from "./bindings/ScrapeStatus";
@@ -45,6 +46,8 @@ import type { UpdateInfo } from "./bindings/UpdateInfo";
 export const api = {
   uiSettings: () => invoke<UiSettings>("ui_settings"),
   padState: () => invoke<PadChanged | null>("pad_state"),
+  pads: () => invoke<Player[]>("pads"),
+  setPlayerOne: (key: string) => invoke<Player[]>("set_player_one", { key }),
   homeRows: () => invoke<HomeRow[]>("home_rows"),
   listGames: (query: Partial<GameQuery>) => invoke<GameSummary[]>("list_games", { query }),
   countGames: (query: Partial<GameQuery>) => invoke<number>("count_games", { query }),

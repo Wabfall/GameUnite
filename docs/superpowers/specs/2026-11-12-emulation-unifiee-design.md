@@ -433,3 +433,19 @@ Ce que GameUnite reprend de ref-configs, une fois chaque jalon vérifié (le dom
 - Crit�re du jalon : � Windows neuf avec ES-DE et des ROMs, sans �mulateur � (GameUnite lit les syst�mes d'ES-DE ; sans ES-DE, il n'a pas de syst�mes).
 - Le catalogue distant sign� est pr�t mais d�sactiv� (`REMOTE_URL` vide) tant que le d�p�t est priv�.
 - Installation guid�e : `portable.txt` pos� pour l'�mulateur install� (DuckStation lit ses r�glages � c�t� de lui).
+
+## 17. Décisions prises pendant E2
+
+- `Value::Many` représente les clés INI répétées : PCSX2 et DuckStation écrivent un même raccourci plusieurs fois (manette puis clavier). Les éditeurs TOML et JSON refusent cette valeur (`NotScalar`).
+- Les parties numériques d'un chemin JSON indexent les tableaux : Ryujinx range ses joueurs dans `input_config`, un tableau (`input_config › 0 › id`, etc.).
+- Les adaptateurs sont écrits à partir des configurations vérifiées de ref-configs. Les gabarits sont dans `crates/gu-pads/templates/` ; les tests travaillent sur des copies des fichiers réels dans `crates/gu-pads/tests/fixtures/`.
+- Passes SDL : RetroArch, RPCS3 et xemu s'appuient sur la passe RawInput ; Eden prend le GUID de la passe XInput sans CRC ; Azahar, Cemu et Ryujinx prennent le GUID brut de la passe RawInput ; PCSX2, DuckStation et RetroArch écrivent l'index SDL. Dolphin écrit `XInput/<emplacement>/Gamepad` pour une manette XInput, sinon `SDL/0/<nom>`. RPCS3 écrit le nom vu par SDL (« XInput Controller » pour Microsoft) suivi de son rang.
+- Ryujinx : `id = "<rang parmi les manettes de même GUID>-<GUID brut au format .NET Guid>"` ; le GUID brut garde son CRC et les trois premiers groupes sont inversés comme le fait .NET (`SDL2GamepadDriver.GenerateGamepadId`).
+- xemu : `gamepad_id` se trouve dans `[input] gamepad_mappings = [ { gamepad_id = '…' } ]`, un tableau de tables en ligne que l'éditeur TOML de gu-emu ne sait pas adresser. GameUnite écrit donc seulement `[input.bindings] portN` (GUID brut) et laisse `gamepad_id` tel quel ; un TODO le reprendra quand l'éditeur saura modifier un tableau de tables.
+- Cemu : le gabarit SDL vient de la sauvegarde vérifiée `controller0.xml.bak-20261027-sdl` (API `SDLController`, uuid `<index>_<GUID>`), pas du profil courant, qui est en DSU + XInput. Les joueurs 2 à 4 utilisent un second gabarit « Wii U Pro Controller ».
+- DuckStation : son `settings.ini` de test est presque vide (seulement `[Main]` et `[AutoUpdater]`), donc les noms de raccourcis (`FastForward`, `Rewind`, `SaveSelectedSaveState`…) n'ont pas été vérifiés sur un fichier réel ; les tests ne contrôlent que la forme écrite.
+- Dolphin : `SIDevice0` est absent du `Dolphin.ini` par défaut et ajouté par GameUnite ; les profils fournis contiennent déjà `SIDevice1` à `SIDevice3` dans `[Core]`. `BackgroundInput` est écrit dans `[Input]`.
+- Azahar n'a qu'un joueur : toutes les lignes `guid:` de `[Controls]` prennent le GUID brut de la manette 1. Eden écrit `player_N_type = 0` et une ligne `\default=false` pour chaque clé du gabarit.
+- RPCS3 : seuls `Handler: SDL` et `Device` sont écrits ; les correspondances (`Config:`) restent celles que RPCS3 a écrites. Un bloc `Player N Input` absent n'est pas créé par l'éditeur YAML.
+- Les confirmations de fermeture sont désactivées pour PCSX2, DuckStation, Dolphin, Eden et Azahar ; RetroArch gère sa propre sortie.
+- Les profils Wiimote par jeu (Nunchuk, Horizontale, MotionPlus) restent dans ref-configs.

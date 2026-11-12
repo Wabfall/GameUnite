@@ -21,6 +21,7 @@ gu-events = { path = "crates/gu-events" }
 gu-http = { path = "crates/gu-http" }
 gu-emu = { path = "crates/gu-emu" }
 gu-install = { path = "crates/gu-install" }
+gu-pads = { path = "crates/gu-pads" }
 toml_edit = "0.22"
 gu-scraper = { path = "crates/gu-scraper" }
 anyhow = "1"
@@ -35,6 +36,7 @@ gilrs = { version = "0.11", default-features = false, features = ["xinput"] }
 glob = "0.3"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 keyring = { version = "3", features = ["windows-native"] }
+libloading = "0.8"
 md-5 = "0.10"
 quick-xml = "0.37"
 regex = "1"

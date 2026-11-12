@@ -548,6 +548,16 @@ pub fn open_path(app: AppHandle, path: String) -> CmdResult<()> {
     app.state::<AppState>().open_path(&path).map_err(err)
 }
 
+#[tauri::command(async)]
+pub fn pads(app: AppHandle) -> Vec<gu_pads::Player> {
+    app.state::<AppState>().players()
+}
+
+#[tauri::command(async)]
+pub fn set_player_one(app: AppHandle, key: String) -> CmdResult<Vec<gu_pads::Player>> {
+    app.state::<AppState>().set_player_one(&key).map_err(err)
+}
+
 /// Imports in a background thread, then tells the interface.
 pub fn start_import(app: AppHandle) {
     std::thread::spawn(move || {

@@ -367,6 +367,8 @@ function controlsItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
       }),
       run: () => a.pickExitButtons(labels, REMAP_BUTTONS),
     },
+    { kind: "sep", id: "sep3" },
+    { kind: "action", id: "players", label: t("set.controls.players"), run: a.openPlayers },
   ];
 }
 

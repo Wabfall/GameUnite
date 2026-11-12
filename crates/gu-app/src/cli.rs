@@ -12,6 +12,7 @@ use anyhow::{anyhow, bail, Context};
 use gu_core::{AppPaths, GameId, MediaKind};
 use gu_launcher::RealEnv;
 use gu_library::{GameQuery, GameSummary, Library, SortBy};
+use gu_pads::sdl::PadSource;
 use gu_scraper::http::{Http, ReqwestHttp};
 use serde::Serialize;
 use std::path::Path;
@@ -54,6 +55,8 @@ pub enum CliCommand {
     },
     Bios(Option<String>),
     BiosImport(String),
+    /// Pads seen by SDL now, in player order.
+    Pads,
 }
 
 impl CliCommand {
@@ -138,6 +141,7 @@ pub fn parse_flags(args: &[String]) -> anyhow::Result<Option<CliCommand>> {
                 cmd = Some(CliCommand::Bios(next));
             }
             "--bios-import" => cmd = Some(CliCommand::BiosImport(value(&mut it, a)?)),
+            "--pads" => cmd = Some(CliCommand::Pads),
             "--limit" => limit = value(&mut it, a)?.parse().context("--limit")?,
             "--json" => {}
             other if other.starts_with("--") => bail!("unknown option {other}"),
@@ -463,6 +467,32 @@ pub fn run_console(
             home,
             Path::new(dir),
         )),
+        CliCommand::Pads => {
+            let file = paths.emulators_config_dir().join("players.json");
+            let players = gu_pads::players::assign(
+                &gu_pads::sdl::Sdl3::locate().pads(),
+                &gu_pads::players::load(&file),
+            );
+            let mut out = String::new();
+            for p in players {
+                let slot = p
+                    .pad
+                    .xinput_slot
+                    .map(|s| s.to_string())
+                    .unwrap_or_else(|| "-".into());
+                out.push_str(&format!(
+                    "P{}  {}  raw={} xinput={} index={} slot={} sensors={}\n",
+                    p.n,
+                    p.pad.name,
+                    p.pad.guid_raw,
+                    p.pad.guid_xinput,
+                    p.pad.index,
+                    slot,
+                    p.pad.sensors
+                ));
+            }
+            Ok(out)
+        }
         CliCommand::Launch(_) | CliCommand::Continue => bail!("this command opens the interface"),
     }
 }
@@ -653,5 +683,7 @@ mod tests {
                 domain: Some("quality".into())
             })
         );
+        assert_eq!(parse_flags(&a("--pads")).unwrap(), Some(CliCommand::Pads));
+        assert!(CliCommand::Pads.is_console());
     }
 }

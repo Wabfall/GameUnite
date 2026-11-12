@@ -48,6 +48,8 @@ enum Cmd {
         #[arg(long)]
         dev: bool,
     },
+    /// Pads seen by SDL 3 now, in player order.
+    Pads,
 }
 
 fn main() -> anyhow::Result<()> {
@@ -65,6 +67,7 @@ fn main() -> anyhow::Result<()> {
         Cmd::List { what, limit } => console(CliCommand::List { what, limit })?,
         Cmd::Scrape { scope, overwrite } => console(CliCommand::Scrape { scope, overwrite })?,
         Cmd::ScraperLogin { dev } => console(CliCommand::ScraperLogin { dev })?,
+        Cmd::Pads => console(CliCommand::Pads)?,
         Cmd::Launch { game } => {
             let e = play_blocking(&paths, &settings, &home, &CliCommand::Launch(game))?;
             println!("{}", serde_json::to_string_pretty(&e)?);

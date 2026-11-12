@@ -53,10 +53,14 @@ pub trait IntentSource: Send + Sync {
 
 /// The intent sources of the domains. Empty in E0; E2, E3 and E4 add theirs here.
 pub fn sources(
-    _settings: &crate::settings::Settings,
-    _paths: &AppPaths,
+    settings: &crate::settings::Settings,
+    paths: &AppPaths,
 ) -> Vec<Arc<dyn IntentSource>> {
-    Vec::new()
+    vec![Arc::new(crate::pads::PadsSource {
+        pads: Arc::new(gu_pads::sdl::Sdl3::locate()),
+        players_file: paths.emulators_config_dir().join("players.json"),
+        hotkeys: settings.input.game_hotkeys.clone(),
+    })]
 }
 
 /// Runs the intent sources for one emulator.
@@ -119,6 +123,15 @@ impl Preparer {
         gu_emu::apply::write_atomic(&self.state_path(), &text)
     }
 
+    /// The user has been asked about this emulator: never ask again.
+    pub fn mark_asked(&self, id: &str) {
+        let mut s = self.state();
+        s.emulators.entry(id.to_string()).or_default().asked = true;
+        if let Err(e) = self.save_state(&s) {
+            tracing::warn!("asked state: {e}");
+        }
+    }
+
     /// `None`: not an emulator GameUnite knows. Errors of a source are reported, not raised.
     pub fn run(
         &self,
@@ -165,6 +178,9 @@ impl Preparer {
             },
         );
         report.errors.extend(errors);
+        if !managed.asked {
+            report.ask = Some(det.def.id.to_string());
+        }
         if !dry_run && !report.written.is_empty() {
             if let Err(e) = reg.save(&reg_path) {
                 report.errors.push(format!("{}: {e}", reg_path.display()));
@@ -314,6 +330,29 @@ mod tests {
                 false
             )
             .is_none());
+    }
+
+    #[test]
+    fn an_unasked_emulator_is_reported_once() {
+        let t = tempfile::tempdir().unwrap();
+        let exe = pcsx2(t.path());
+        let mut s = EmuState::default();
+        s.emulators.insert(
+            "pcsx2".into(),
+            Managed {
+                quality: true,
+                ..Managed::default()
+            },
+        );
+        let p = preparer(t.path(), s);
+        let r = p.run(&exe, "ps2", Path::new("g.iso"), 1, false).unwrap();
+        assert_eq!(r.ask.as_deref(), Some("pcsx2"));
+        p.mark_asked("pcsx2");
+        let r = p.run(&exe, "ps2", Path::new("g.iso"), 1, false).unwrap();
+        assert_eq!(r.ask, None);
+        let m = &p.state().emulators["pcsx2"];
+        assert!(m.asked);
+        assert!(m.quality, "other flags are kept");
     }
 
     #[test]

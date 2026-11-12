@@ -36,6 +36,8 @@ pub struct Report {
     pub errors: Vec<String>,
     /// Set when nothing was done (the emulator runs).
     pub refused: Option<String>,
+    /// Emulator id to ask the user about once (domains still off for it).
+    pub ask: Option<String>,
 }
 
 fn read(path: &Path) -> Option<String> {

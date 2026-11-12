@@ -11,6 +11,7 @@ pub enum Value {
     Float(f64),
     Bool(bool),
     Absent,
+    Many(Vec<String>),
 }
 
 impl Value {
@@ -26,6 +27,7 @@ impl Value {
             Value::Float(f) => Some(f.to_string()),
             Value::Bool(b) => Some(b.to_string()),
             Value::Absent => None,
+            Value::Many(v) => Some(v.join("\n")),
         }
     }
 }
@@ -151,6 +153,14 @@ mod tests {
             let s = serde_json::to_string(&v).unwrap();
             assert_eq!(serde_json::from_str::<Value>(&s).unwrap(), v);
         }
+    }
+
+    #[test]
+    fn many_compares_as_lines() {
+        assert_eq!(
+            Value::Many(vec!["a".into(), "b".into()]).text().as_deref(),
+            Some("a\nb")
+        );
     }
 
     #[test]

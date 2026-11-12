@@ -39,6 +39,9 @@ impl Doc for Toml {
     }
 
     fn set(&mut self, key: &KeyPath, value: &Value) -> Result<(), EditError> {
+        if matches!(value, Value::Many(_)) {
+            return Err(EditError::NotScalar(key.joined()));
+        }
         let Some((last, parents)) = key.0.split_last() else {
             return Err(EditError::BadPath(key.joined()));
         };
@@ -57,6 +60,7 @@ impl Doc for Toml {
             Value::Int(i) => table[last.as_str()] = toml_edit::value(*i),
             Value::Float(f) => table[last.as_str()] = toml_edit::value(*f),
             Value::Bool(b) => table[last.as_str()] = toml_edit::value(*b),
+            Value::Many(_) => return Err(EditError::NotScalar(key.joined())),
         }
         Ok(())
     }

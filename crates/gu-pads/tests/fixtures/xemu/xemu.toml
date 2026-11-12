@@ -1,0 +1,33 @@
+[general]
+show_welcome = false
+skip_boot_anim = true
+
+[input]
+gamepad_mappings = [
+    { gamepad_id = '0300b9695e0400008e02000000007200'}
+    ]
+
+[input.bindings]
+port1_driver = 'usb-xbox-gamepad'
+port1 = '0300b9695e0400008e02000000007200'
+
+[display]
+renderer = 'VULKAN'
+
+[display.vulkan]
+preferred_physical_device = 'NVIDIA GeForce RTX 5070'
+
+[display.quality]
+surface_scale = 4
+
+[display.window]
+fullscreen_on_startup = true
+last_width = 3440
+last_height = 1360
+
+[sys.files]
+bootrom_path = 'C:\Users\Wabfall\scoop\apps\xemu\current\bootrom\mcpx_1.0.bin'
+flashrom_path = 'C:\Users\Wabfall\scoop\apps\xemu\current\flashrom\Complex_4627.bin'
+eeprom_path = 'C:\Users\Wabfall\scoop\apps\xemu\current\eeprom\eeprom.bin'
+hdd_path = 'C:\Users\Wabfall\scoop\apps\xemu\current\hdd\xbox_hdd.qcow2'
+

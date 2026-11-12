@@ -175,6 +175,8 @@ fn main() {
             commands::system_files,
             commands::import_system_files,
             commands::open_path,
+            commands::pads,
+            commands::set_player_one,
         ])
         .setup(move |app| {
             let handle = app.handle().clone();

@@ -30,6 +30,7 @@ use gu_library::{
     SystemEntry, SystemRow,
 };
 use gu_media::ThumbCache;
+use gu_pads::sdl::PadSource;
 use gu_scraper::engine::Engine;
 use gu_scraper::http::{Http, ReqwestHttp};
 use std::collections::VecDeque;
@@ -1222,6 +1223,26 @@ impl AppState {
 
     pub fn pad_state(&self) -> Option<PadChanged> {
         locked(&self.pad).clone()
+    }
+
+    fn players_file(&self) -> PathBuf {
+        self.paths.emulators_config_dir().join("players.json")
+    }
+
+    /// Pads seen by SDL, player 1 first as saved in `players.json`.
+    pub fn players(&self) -> Vec<gu_pads::Player> {
+        gu_pads::players::assign(
+            &gu_pads::sdl::Sdl3::locate().pads(),
+            &gu_pads::players::load(&self.players_file()),
+        )
+    }
+
+    /// The pad of `key` becomes player 1 at the next launch.
+    pub fn set_player_one(&self, key: &str) -> anyhow::Result<Vec<gu_pads::Player>> {
+        let path = self.players_file();
+        let saved = gu_pads::players::load(&path);
+        gu_pads::players::save(&path, &gu_pads::players::make_first(&saved, key))?;
+        Ok(self.players())
     }
 
     pub fn wake_esde_writer(&self) {

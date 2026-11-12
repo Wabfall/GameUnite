@@ -76,7 +76,7 @@ describe("settings sections", () => {
     } as unknown as Settings;
     const map = { profiles: { xbox: { accept: "south", favorite: "north" } }, customized: [] };
     const ids = sectionItems("controls", s, { ...emptyContext(), inputMap: map }, noActions).map((i) => i.id);
-    expect(ids).toEqual(["glyphs", "confirmEast", "sep1", "pad:xbox", "pad:playstation", "pad:nintendo", "pad:generic", "keyboard", "sep2", "exitCombo", "exitButtons"]);
+    expect(ids).toEqual(["glyphs", "confirmEast", "sep1", "pad:xbox", "pad:playstation", "pad:nintendo", "pad:generic", "keyboard", "sep2", "exitCombo", "exitButtons", "sep3", "players"]);
     const pad = subItems("pad:xbox", s, map, noActions);
     expect(pad.filter((i) => i.kind === "action" && i.id.startsWith("act:")).length).toBe(10);
     expect(pad.find((i) => i.id === "act:accept")).toMatchObject({ value: "A" });

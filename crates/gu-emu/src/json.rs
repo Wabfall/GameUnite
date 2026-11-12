@@ -31,6 +31,29 @@ fn to_json(v: &Value) -> J {
         Value::Float(f) => J::from(*f),
         Value::Bool(b) => J::Bool(*b),
         Value::Absent => J::Null,
+        Value::Many(_) => J::Null,
+    }
+}
+
+fn child_mut<'a>(j: &'a mut J, part: &str, key: &KeyPath) -> Result<&'a mut J, EditError> {
+    match j {
+        J::Array(a) => {
+            let idx = part
+                .parse::<usize>()
+                .map_err(|_| EditError::NotScalar(key.joined()))?;
+            while a.len() <= idx {
+                a.push(J::Object(Default::default()));
+            }
+            Ok(&mut a[idx])
+        }
+        _ => {
+            let obj = j
+                .as_object_mut()
+                .ok_or_else(|| EditError::NotScalar(key.joined()))?;
+            Ok(obj
+                .entry(part.to_string())
+                .or_insert_with(|| J::Object(Default::default())))
+        }
     }
 }
 
@@ -38,7 +61,10 @@ impl Doc for Json {
     fn get(&self, key: &KeyPath) -> Option<Value> {
         let mut j = &self.root;
         for p in &key.0 {
-            j = j.get(p)?;
+            j = match j {
+                J::Array(_) => j.get(p.parse::<usize>().ok()?)?,
+                _ => j.get(p.as_str())?,
+            };
         }
         match j {
             J::String(s) => Some(Value::str(s)),
@@ -52,17 +78,31 @@ impl Doc for Json {
     }
 
     fn set(&mut self, key: &KeyPath, value: &Value) -> Result<(), EditError> {
+        if matches!(value, Value::Many(_)) {
+            return Err(EditError::NotScalar(key.joined()));
+        }
         let Some((last, parents)) = key.0.split_last() else {
             return Err(EditError::BadPath(key.joined()));
         };
         let mut j = &mut self.root;
         for p in parents {
-            let obj = j
-                .as_object_mut()
-                .ok_or_else(|| EditError::NotScalar(key.joined()))?;
-            j = obj
-                .entry(p.clone())
-                .or_insert_with(|| J::Object(Default::default()));
+            j = child_mut(j, p, key)?;
+        }
+        if let J::Array(a) = j {
+            let Some(idx) = last.parse::<usize>().ok() else {
+                return Err(EditError::NotScalar(key.joined()));
+            };
+            if *value == Value::Absent {
+                if idx < a.len() {
+                    a.remove(idx);
+                }
+                return Ok(());
+            }
+            while a.len() <= idx {
+                a.push(J::Null);
+            }
+            a[idx] = to_json(value);
+            return Ok(());
         }
         let obj = j
             .as_object_mut()
@@ -106,5 +146,14 @@ mod tests {
     fn arrays_and_objects_are_not_single_values() {
         let j = Json::parse("{\"a\": [1]}").unwrap();
         assert_eq!(j.get(&KeyPath::new(&["a"])), None);
+    }
+
+    #[test]
+    fn numeric_parts_index_arrays() {
+        let mut j = Json::parse("{\"a\": [{\"b\": 1}]}").unwrap();
+        assert_eq!(j.get(&KeyPath::new(&["a", "0", "b"])), Some(Value::Int(1)));
+        j.set(&KeyPath::new(&["a", "1", "b"]), &Value::Int(2))
+            .unwrap();
+        assert_eq!(j.get(&KeyPath::new(&["a", "1", "b"])), Some(Value::Int(2)));
     }
 }

@@ -261,6 +261,13 @@ pub fn start(
                 tracing::warn!("prepare: {e}");
             }
             prep_messages = prepare_messages(&report);
+            if let Some(id) = &report.ask {
+                let name = gu_emu::by_id(id).map(|d| d.name).unwrap_or(id.as_str());
+                prep_messages.push(format!(
+                    "« GameUnite peut régler les manettes de {name} : Réglages › Émulateurs »"
+                ));
+                p.mark_asked(id);
+            }
         }
     }
     let (id, name) = (target.id, target.name.clone());

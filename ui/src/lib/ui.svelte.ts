@@ -41,7 +41,8 @@ export type NewPage =
   | { kind: "settings" }
   | { kind: "settings_sub"; sub: string; title: string }
   | { kind: "home_editor" }
-  | { kind: "systems_editor" };
+  | { kind: "systems_editor" }
+  | { kind: "players" };
 export type Page = NewPage & { key: number };
 
 export type Modal =
