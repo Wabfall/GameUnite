@@ -24,8 +24,8 @@ async function enterMode(gu: Gu, label: "Kiosque" | "Enfant"): Promise<void> {
   await expect(gu.modal).toHaveCount(0);
 }
 
-test.describe("éditeur de fiche", () => {
-  test("renommer : verrou ✎, nom réécrit dans le gamelist, X rétablit", async ({ gu }) => {
+test.describe("metadata editor", () => {
+  test("rename: ✎ lock, name rewritten in the gamelist, X restores", async ({ gu }) => {
     await menu(gu, "Modifier la fiche…");
     const name = gu.page.locator('.editor .mi[data-field="name"]');
     await expect(name).toContainText("ActRaiser");
@@ -34,7 +34,7 @@ test.describe("éditeur de fiche", () => {
     await expect(name).toContainText("ActRaiser VF");
     await expect(name).toHaveClass(/\blocked\b/);
     await expect.poll(() => gu.gamelist("snes"), { timeout: 10_000 }).toContain("<name>ActRaiser VF</name>");
-    // Un réimport ne touche pas un champ verrouillé.
+    // A re-import does not touch a locked field.
     await gu.invoke("reimport");
     await gu.page.waitForTimeout(1500);
     await expect(name).toContainText("ActRaiser VF");
@@ -45,7 +45,7 @@ test.describe("éditeur de fiche", () => {
     await expect(name).not.toHaveClass(/\blocked\b/);
   });
 
-  test("adapté aux enfants : la bascule s'enregistre", async ({ gu }) => {
+  test("kid-friendly: the toggle is saved", async ({ gu }) => {
     await gu.nav("right");
     await menu(gu, "Modifier la fiche…");
     const kid = gu.page.locator('.editor .mi[data-field="kid_friendly"] .toggle');
@@ -56,8 +56,8 @@ test.describe("éditeur de fiche", () => {
   });
 });
 
-test.describe("jeux masqués", () => {
-  test("masquer depuis le menu rapide, puis afficher les jeux masqués", async ({ gu }) => {
+test.describe("hidden games", () => {
+  test("hide from the quick menu, then show hidden games", async ({ gu }) => {
     await gu.nav("right");
     await menu(gu, "Masquer ce jeu");
     await expect(gu.toast).toContainText("« Super Metroid » masqué");
@@ -73,7 +73,7 @@ test.describe("jeux masqués", () => {
 });
 
 test.describe("modes", () => {
-  test("Kiosque : plus d'édition ; en sortir demande le code", async ({ gu }) => {
+  test("Kiosk: no more editing; leaving asks for the code", async ({ gu }) => {
     await enterMode(gu, "Kiosque");
     await gu.nav("menu");
     await expect(gu.modal).not.toContainText("Modifier la fiche…");
@@ -88,7 +88,7 @@ test.describe("modes", () => {
     await expect(gu.toast).toContainText("Mode Complet");
   });
 
-  test("trois codes faux bloquent la saisie", async ({ gu }) => {
+  test("three wrong codes lock the input", async ({ gu }) => {
     await enterMode(gu, "Kiosque");
     await menu(gu, "Mode…");
     await gu.pick("Complet");
@@ -103,7 +103,7 @@ test.describe("modes", () => {
     expect((gu.settings().interface as { mode: string }).mode).toBe("kiosk");
   });
 
-  test("Enfant : seuls les jeux adaptés aux enfants", async ({ gu }) => {
+  test("Kid: kid-friendly games only", async ({ gu }) => {
     await enterMode(gu, "Enfant");
     await gu.tab("systems");
     await gu.view.locator('.fx[data-sys="snes"]').click();
@@ -114,8 +114,8 @@ test.describe("modes", () => {
   });
 });
 
-test.describe("écran de veille", () => {
-  test("lancé depuis le menu : un jeu s'affiche, un bouton revient", async ({ gu }) => {
+test.describe("screensaver", () => {
+  test("started from the menu: a game is shown, a button goes back", async ({ gu }) => {
     await menu(gu, "Écran de veille");
     await expect(gu.page.locator(".saver .saver-name")).toBeVisible();
     await gu.nav("down");
@@ -123,7 +123,7 @@ test.describe("écran de veille", () => {
     await gu.expectFocusName("ActRaiser");
   });
 
-  test("A lance le jeu affiché", async ({ gu }) => {
+  test("A launches the game shown", async ({ gu }) => {
     await menu(gu, "Écran de veille");
     const name = await gu.page.locator(".saver .saver-name").textContent();
     await gu.nav("accept");

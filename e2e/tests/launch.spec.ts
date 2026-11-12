@@ -9,13 +9,13 @@ async function openGame(gu: Gu, system: string, name: string): Promise<void> {
   await expect(gu.page.locator("[data-gpage]")).toHaveAttribute("data-name", name);
 }
 
-test.describe("lancement", () => {
-  test("Jouer : la partie tourne, fin de session, temps de jeu compté et écrit pour ES-DE", async ({ gu }) => {
+test.describe("launching", () => {
+  test("Play: the game runs, the session ends, play time is counted and written for ES-DE", async ({ gu }) => {
     await gu.nav("accept");
     await expect(gu.page.locator("[data-gpage]")).toHaveAttribute("data-name", "ActRaiser");
     await gu.nav("accept");
     await expect(gu.toast).toContainText("Lancement de ActRaiser");
-    // La manette ne fait plus bouger l'interface pendant la partie.
+    // The controller no longer moves the UI during the game.
     await expect(gu.page.locator("body")).toHaveClass(/in-game|paused/, { timeout: 5_000 }).catch(() => {});
     await expect(gu.page.locator(".session-end.on")).toContainText("Session terminée", { timeout: 20_000 });
     const d = await gu.invoke<{ summary: { playCount: number; playtimeS: number } }>("game", {
@@ -30,7 +30,7 @@ test.describe("lancement", () => {
       .toBe(true);
   });
 
-  test("un second lancement pendant la partie est refusé", async ({ gu }) => {
+  test("a second launch during a game is refused", async ({ gu }) => {
     await gu.nav("accept", "accept");
     await expect(gu.toast).toContainText("Lancement de ActRaiser");
     const id = Number(await gu.page.locator("[data-gpage]").getAttribute("data-g"));
@@ -39,19 +39,19 @@ test.describe("lancement", () => {
     await expect(gu.page.locator(".session-end.on")).toBeVisible({ timeout: 20_000 });
   });
 
-  test("fermeture en moins de 3 s : écran d'erreur avec le code et l'émulateur alternatif", async ({ gu }) => {
+  test("closing within 3 s: error screen with the exit code and the alternative emulator", async ({ gu }) => {
     const name = SYSTEMS.find((s) => s.id === "n64")!.games[0].name;
     await openGame(gu, "n64", name);
     await gu.page.locator('[data-act="play"]').click();
     await expect(gu.modal).toContainText(`${name} n'a pas démarré`, { timeout: 15_000 });
     await expect(gu.modal).toContainText("Code de sortie 3");
-    // « Essayer avec » lance avec l'autre commande, sans changer le choix enregistré.
+    // "Try with" launches with the other command, without changing the saved choice.
     await gu.modal.locator("button", { hasText: "Essayer avec Joue 5 s" }).click();
     await expect(gu.page.locator(".session-end.on")).toContainText("Session terminée", { timeout: 20_000 });
     await expect(gu.view.locator('[data-act="emu"]')).toContainText("Émulateur : Plante");
   });
 
-  test("émulateur introuvable : écran d'erreur avec les chemins essayés", async ({ gu }) => {
+  test("missing emulator: error screen with the paths tried", async ({ gu }) => {
     const name = SYSTEMS.find((s) => s.id === "psx")!.games[0].name;
     await openGame(gu, "psx", name);
     await gu.page.locator('[data-act="play"]').click();
@@ -59,12 +59,12 @@ test.describe("lancement", () => {
     await expect(gu.modal).toContainText("Émulateur introuvable");
   });
 
-  test("choisir l'émulateur d'un jeu : enregistré, écrit en altemulator, puis Par défaut", async ({ gu }) => {
+  test("choosing a game's emulator: saved, written as altemulator, then Default", async ({ gu }) => {
     await gu.nav("accept");
     const emu = gu.view.locator('[data-act="emu"]');
     await expect(emu).toContainText("Émulateur : Joue 5 s");
     await emu.click();
-    // Un émulateur introuvable est proposé grisé, sans pouvoir être choisi.
+    // A missing emulator is listed greyed out and cannot be chosen.
     await expect(gu.modal.locator(".opt.off", { hasText: "Absent" })).toBeVisible();
     await gu.pick(/^Joue 2 s/);
     await expect(emu).toContainText("Émulateur : Joue 2 s");
@@ -75,7 +75,7 @@ test.describe("lancement", () => {
   });
 });
 
-test.describe("scripts d'événements", () => {
+test.describe("event scripts", () => {
   test.use({
     files: {
       "scripts/game-start/prepare.bat": "@echo gameunite-toast: mode jeu activé\r\n",
@@ -83,18 +83,18 @@ test.describe("scripts d'événements", () => {
     },
   });
 
-  test("game-start et game-end : leurs messages s'affichent", async ({ gu }) => {
+  test("game-start and game-end: their messages are shown", async ({ gu }) => {
     await gu.nav("accept", "accept");
     await expect(gu.toast).toContainText("mode jeu activé", { timeout: 10_000 });
-    // Les messages de game-end vont dans le panneau de fin de partie.
+    // game-end messages go to the end-of-game panel.
     await expect(gu.page.locator(".session-end.on")).toContainText("sauvegarde synchronisée ActRaiser", { timeout: 20_000 });
   });
 });
 
-test.describe("script game-start bloquant", () => {
+test.describe("blocking game-start script", () => {
   test.use({ files: { "scripts/game-start/check.bat": "@echo gameunite-toast: NAS injoignable\r\n@exit /b 2\r\n" } });
 
-  test("un script qui sort avec le code 2 annule le lancement", async ({ gu }) => {
+  test("a script that exits with code 2 cancels the launch", async ({ gu }) => {
     await gu.nav("accept", "accept");
     await expect(gu.modal).toContainText("Lancement annulé par un script : NAS injoignable");
     const id = Number(await gu.page.locator("[data-gpage]").getAttribute("data-g"));

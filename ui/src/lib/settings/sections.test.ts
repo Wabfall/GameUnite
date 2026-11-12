@@ -54,7 +54,7 @@ describe("settings sections", () => {
         { id: "snes", fullName: "Super Nintendo", manufacturer: "Nintendo", gameCount: 3, hidden: false },
         { id: "nes", fullName: "NES", manufacturer: "Nintendo", gameCount: 1, hidden: true },
       ],
-      scripts: [{ event: "game-start", scripts: ["mode-jeu.bat"] }],
+      scripts: [{ event: "game-start", scripts: ["game-mode.bat"] }],
       about: { version: "0.1.0", configDir: "C:\\cfg", logDir: "C:\\logs", portable: false, updatesReady: false },
     };
     const ids = (id: Parameters<typeof sectionItems>[0]) => sectionItems(id, full, ctx, noActions).map((i) => i.id);

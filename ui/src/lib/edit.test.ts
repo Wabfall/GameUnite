@@ -8,7 +8,7 @@ const fields: GameFields = {
   systemName: "Super Nintendo",
   path: "A.zip",
   name: "Île Paisible",
-  description: "Un jeu très calme sur une île.",
+  description: "A very calm game on an island.",
   genre: null,
   players: { min: 1, max: 4 },
   rating: 0.75,
