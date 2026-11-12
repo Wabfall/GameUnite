@@ -439,6 +439,8 @@
       }),
       events.launchFailed((f) => void ui.openModal({ kind: "launch_error", view: failureView(f) })),
       events.toast((m) => ui.notify(m)),
+      events.homeChanged(() => ui.homeVersion++),
+      events.updateAvailable((u) => ui.notify(t("update.available", { v: u.version }))),
       events.scrapeProgress((x) => (ui.scrapeStatus = x)),
     ];
     document.addEventListener("pointermove", onPointerMove);

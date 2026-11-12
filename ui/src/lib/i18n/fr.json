@@ -311,5 +311,15 @@
   "saver.play": "Jouer · n'importe quel bouton pour revenir",
   "page.empty.filter": "Aucun jeu ne correspond au filtre.",
   "pad.connected": "Manette : {name}",
-  "pad.keyboard": "Flèches · Entrée · Échap · F favori · Tab onglets"
+  "pad.keyboard": "Flèches · Entrée · Échap · F favori · Tab onglets",
+  "theme.broken": "Thème illisible : Salon est utilisé à la place",
+  "update.available": "GameUnite {v} est disponible (Réglages › À propos)",
+  "error.setting_invalid": "Valeur refusée",
+  "error.setting_unknown": "Réglage inconnu",
+  "error.setting_locked": "Ce réglage se change par Mode… et le code",
+  "error.theme_invalid": "Thème invalide",
+  "error.theme_builtin": "Les thèmes fournis ne se modifient pas : duplique-le d'abord",
+  "error.theme_name_invalid": "Nom de thème refusé (1 à 40 caractères)",
+  "error.updates_off": "Mises à jour désactivées",
+  "error.update_none": "GameUnite est à jour"
 }

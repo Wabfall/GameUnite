@@ -2,17 +2,23 @@ import { tick } from "svelte";
 import { api } from "./api";
 import type { Ended } from "./bindings/Ended";
 import type { GameSummary } from "./bindings/GameSummary";
+import type { InputMap } from "./bindings/InputMap";
 import type { MediaKind } from "./bindings/MediaKind";
 import type { ModeChange } from "./bindings/ModeChange";
 import type { Nav } from "./bindings/Nav";
 import type { PadKind } from "./bindings/PadKind";
+import type { PreviewSound } from "./bindings/PreviewSound";
 import type { ScrapeScope } from "./bindings/ScrapeScope";
 import type { ScrapeStatus } from "./bindings/ScrapeStatus";
+import type { Settings } from "./bindings/Settings";
+import type { ThemeView } from "./bindings/ThemeView";
+import { applyDisplay } from "./display";
 import { t } from "./i18n";
 import { emulatorOptions, failureView, isFailure, type ChoiceOption, type LaunchErrorView } from "./launch";
 import { listOf, type ListCtl } from "./listctl";
 import { bumpMedia } from "./media";
 import type { Mode } from "./menu";
+import { applyTheme } from "./theme";
 
 export type Tab = "home" | "systems" | "collections" | "favorites" | "search";
 export const TABS: Tab[] = ["home", "systems", "collections", "favorites", "search"];
@@ -103,6 +109,14 @@ class Ui {
   letters = $state(false);
   saver = $state<{ video: boolean; games: GameSummary[]; i: number } | null>(null);
   saverDelayMin = 10;
+  /** settings.json as the core has it (null until read). */
+  settings = $state<Settings | null>(null);
+  inputMap = $state<InputMap | null>(null);
+  theme = $state<ThemeView | null>(null);
+  /** home.json changed (editor or by hand): the home reloads. */
+  homeVersion = $state(0);
+  /** Lists of the settings screen to read again (themes, collections…). */
+  settingsVersion = $state(0);
   /** Latest scraper progress, for the discreet indicator. */
   scrapeStatus = $state<ScrapeStatus | null>(null);
   /** Set by App: gives the focus to an element. */
@@ -259,11 +273,15 @@ class Ui {
     });
   }
 
-  /** A refusal code from the core (`name_taken`…) in words; any other error as it is. */
+  /** A refusal code from the core (`name_taken`, `setting_invalid:<path>`…) in words; any
+   * other error as it is. */
   errorText(e: unknown): string {
     const s = String(e);
-    const text = t(`error.${s}`);
-    return text === `error.${s}` ? s : text;
+    for (const k of [s, s.split(":")[0]]) {
+      const text = t(`error.${k}`);
+      if (text !== `error.${k}`) return text;
+    }
+    return s;
   }
 
   /** After a mode change: every view is built again from the home. */
@@ -380,6 +398,65 @@ class Ui {
       }
       await this.closeModal();
     });
+  }
+
+  /** Preview videos: the setting and the theme both allow them. */
+  get previewsOn(): boolean {
+    return (this.settings?.interface.previews ?? true) && (this.theme?.videos ?? true);
+  }
+
+  get previewDelay(): number {
+    return this.settings?.interface.previewDelayMs ?? 1300;
+  }
+
+  /** Settings read from the core: what the interface uses at once. */
+  applySettings(s: Settings): void {
+    const before = this.settings;
+    this.settings = s;
+    this.confirmEast = s.input.nintendoConfirmEast;
+    this.pauseInterface = s.launch.pauseInterface;
+    this.saverDelayMin = s.screensaver.delayMin;
+    this.showHiddenGames = s.library.showHiddenGames;
+    applyDisplay(s.display);
+    if (!before || before.interface.previewSound !== s.interface.previewSound) this.initSound(s.interface.previewSound);
+  }
+
+  /** `always` / `never` decide now; `auto` waits for the first action (WebView rule). */
+  initSound(policy: PreviewSound): void {
+    if (policy === "auto") {
+      this.soundChosen = false;
+      return;
+    }
+    this.soundChosen = true;
+    this.sound = policy === "always";
+  }
+
+  async reloadTheme(): Promise<void> {
+    try {
+      const v = await api.theme();
+      applyTheme(v);
+      this.theme = v;
+      if (v.warning) this.notify(t("theme.broken"));
+      this.homeVersion++;
+    } catch (e) {
+      this.notify(this.errorText(e));
+    }
+  }
+
+  /** One setting; the interface follows at once. False when refused (the reason is shown). */
+  async setSetting(path: string, value: unknown): Promise<boolean> {
+    try {
+      const r = await api.setSetting(path, value);
+      this.applySettings(r.settings);
+      if (r.reimport) this.importing = true;
+      if (path.startsWith("input.")) this.inputMap = await api.inputMap();
+      if (path === "display.theme") await this.reloadTheme();
+      if (path === "language") location.reload();
+      return true;
+    } catch (e) {
+      this.notify(this.errorText(e));
+      return false;
+    }
   }
 
   /** First user action: preview sound becomes allowed (spec §7.4). */

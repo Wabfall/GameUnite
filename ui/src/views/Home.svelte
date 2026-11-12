@@ -50,6 +50,7 @@
   // On start and after each import.
   $effect(() => {
     void ui.libraryVersion;
+    void ui.homeVersion;
     void ui.collectionsVersion;
     void load();
   });

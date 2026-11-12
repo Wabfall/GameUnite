@@ -311,5 +311,15 @@
   "saver.play": "Play · any button to come back",
   "page.empty.filter": "No game matches the filter.",
   "pad.connected": "Gamepad: {name}",
-  "pad.keyboard": "Arrows · Enter · Esc · F favorite · Tab tabs"
+  "pad.keyboard": "Arrows · Enter · Esc · F favorite · Tab tabs",
+  "theme.broken": "Unreadable theme: Salon is used instead",
+  "update.available": "GameUnite {v} is available (Settings › About)",
+  "error.setting_invalid": "Value refused",
+  "error.setting_unknown": "Unknown setting",
+  "error.setting_locked": "This setting changes through Mode… and the code",
+  "error.theme_invalid": "Invalid theme",
+  "error.theme_builtin": "Built-in themes cannot be changed: duplicate it first",
+  "error.theme_name_invalid": "Theme name refused (1 to 40 characters)",
+  "error.updates_off": "Updates are switched off",
+  "error.update_none": "GameUnite is up to date"
 }
