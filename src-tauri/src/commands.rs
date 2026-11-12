@@ -249,7 +249,7 @@ pub fn set_system_emulator(app: AppHandle, system: String, label: Option<String>
 pub fn quality_info(app: AppHandle) -> CmdResult<gu_app::quality::QualityInfo> {
     let state = app.state::<AppState>();
     Ok(gu_app::quality::quality_info(
-        &gu_quality::hardware::DxgiProbe,
+        &gu_quality::hardware::Probe,
         &state.paths.cache_dir.join("display-target.json"),
         &state.settings().quality,
         0,
