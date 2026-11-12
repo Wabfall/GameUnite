@@ -20,7 +20,6 @@ fn emulator_of(template: &str) -> Option<String> {
 
 /// An ES-DE system as a catalog entry; `previous` keeps the fields ES-DE does not have.
 pub fn from_esde(def: &SystemDef, previous: Option<&System>) -> System {
-    let known = gu_esde::known::known(&def.name);
     let commands = def
         .commands
         .iter()
@@ -42,15 +41,10 @@ pub fn from_esde(def: &SystemDef, previous: Option<&System>) -> System {
         id: def.name.clone(),
         name: previous
             .map(|p| p.name.clone())
-            .or_else(|| known.as_ref().map(|k| k.name.to_string()))
             .unwrap_or_else(|| def.full_name.clone()),
         full_name: def.full_name.clone(),
-        manufacturer: previous
-            .and_then(|p| p.manufacturer.clone())
-            .or_else(|| known.as_ref().map(|k| k.manufacturer.to_string())),
-        year: previous
-            .and_then(|p| p.year)
-            .or_else(|| known.as_ref().and_then(|k| k.year)),
+        manufacturer: previous.and_then(|p| p.manufacturer.clone()),
+        year: previous.and_then(|p| p.year),
         kind: previous.map(|p| p.kind).unwrap_or(Kind::Console),
         extensions: def.extensions.clone(),
         aliases,

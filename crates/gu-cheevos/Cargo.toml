@@ -9,6 +9,7 @@ build = "build.rs"
 [dependencies]
 gu-emu.workspace = true
 gu-http.workspace = true
+gu-systems.workspace = true
 chd.workspace = true
 serde.workspace = true
 serde_json.workspace = true

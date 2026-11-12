@@ -6,7 +6,6 @@ use gu_esde::collections::read_collections;
 use gu_esde::detect::{default_candidates, detect, EsdeLocation};
 use gu_esde::find_rules::{parse_find_rules, FindRules};
 use gu_esde::gamelist::{parse_gamelist, GamelistEntry};
-use gu_esde::known::system_info;
 use gu_esde::m3u::{is_m3u, m3u_discs};
 use gu_esde::media::MediaIndex;
 use gu_esde::scan::{scan_system, RomFile};
@@ -74,6 +73,25 @@ pub fn expand_path(raw: &str, espath: Option<&Path>, home: &Path) -> PathBuf {
 
 pub fn system_dir(def: &SystemDef, rom_root: &Path) -> PathBuf {
     PathBuf::from(def.path.replace("%ROMPATH%", &rom_root.to_string_lossy()))
+}
+
+/// The library row of a system: names, manufacturer and year come from the catalog.
+fn catalog_system_info(def: &SystemDef, rom_dir: PathBuf, sort_order: i64) -> SystemInfo {
+    let cat = gu_systems::catalog().get(&def.name);
+    SystemInfo {
+        id: def.name.clone(),
+        name: cat
+            .map(|s| s.name.clone())
+            .unwrap_or_else(|| def.full_name.clone()),
+        full_name: def.full_name.clone(),
+        manufacturer: cat.and_then(|s| s.manufacturer.clone()),
+        year: cat.and_then(|s| s.year),
+        rom_dir,
+        extensions: def.extensions.clone(),
+        platform_ids: def.platforms.clone(),
+        sort_order,
+        hidden: false,
+    }
 }
 
 pub fn load_sources(settings: &Settings, home: &Path) -> Sources {
@@ -399,7 +417,7 @@ pub fn build_batch(
             continue;
         }
         systems.push(ImportSystem {
-            info: system_info(def, dir, order as i64),
+            info: catalog_system_info(def, dir, order as i64),
             alt_emulator: gamelist.alternative_emulator.clone(),
             games,
         });

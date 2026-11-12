@@ -17,7 +17,7 @@
         ".zip"
       ],
       "aliases": [
-        "3do"
+        "3DO Interactive Multiplayer"
       ],
       "platforms": [
         "3do"
@@ -31,10 +31,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
-        "retroachievements": null
+        "screenscraper": 29,
+        "launchbox": [
+          "3DO Interactive Multiplayer"
+        ],
+        "libretro": [
+          "The 3DO Company - 3DO"
+        ],
+        "retroachievements": 43
       }
     },
     {
@@ -43,7 +47,7 @@
       "fullName": "Coleco Adam",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".1dd",
         ".bin",
@@ -65,9 +69,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "adam"
-      ],
+      "aliases": [],
       "platforms": [
         "adam"
       ],
@@ -116,14 +118,12 @@
       "fullName": "Adventure Game Studio Game Engine",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "other",
       "extensions": [
         ".bat",
         ".lnk"
       ],
-      "aliases": [
-        "ags"
-      ],
+      "aliases": [],
       "platforms": [
         "pcwindows"
       ],
@@ -148,7 +148,7 @@
       "fullName": "Commodore Amiga",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".adf",
         ".adz",
@@ -171,7 +171,7 @@
         ".zip"
       ],
       "aliases": [
-        "amiga"
+        "Commodore Amiga"
       ],
       "platforms": [
         "amiga"
@@ -209,9 +209,13 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
+        "screenscraper": 64,
+        "launchbox": [
+          "Commodore Amiga"
+        ],
+        "libretro": [
+          "Commodore - Amiga"
+        ],
         "retroachievements": null
       }
     },
@@ -221,7 +225,7 @@
       "fullName": "Commodore Amiga 1200",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".adf",
         ".adz",
@@ -243,9 +247,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "amiga1200"
-      ],
+      "aliases": [],
       "platforms": [
         "amiga"
       ],
@@ -294,7 +296,7 @@
       "fullName": "Commodore Amiga 600",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".adf",
         ".adz",
@@ -316,9 +318,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "amiga600"
-      ],
+      "aliases": [],
       "platforms": [
         "amiga"
       ],
@@ -367,7 +367,7 @@
       "fullName": "Commodore Amiga CD32",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".adf",
         ".adz",
@@ -389,9 +389,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "amigacd32"
-      ],
+      "aliases": [],
       "platforms": [
         "amigacd32"
       ],
@@ -440,7 +438,7 @@
       "fullName": "Amstrad CPC",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".cdt",
         ".cpr",
@@ -454,9 +452,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "amstradcpc"
-      ],
+      "aliases": [],
       "platforms": [
         "amstradcpc"
       ],
@@ -493,9 +489,13 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
+        "screenscraper": 65,
+        "launchbox": [
+          "Amstrad CPC"
+        ],
+        "libretro": [
+          "Amstrad - CPC"
+        ],
         "retroachievements": null
       }
     },
@@ -505,13 +505,11 @@
       "fullName": "Google Android",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "other",
       "extensions": [
         ".lnk"
       ],
-      "aliases": [
-        "android"
-      ],
+      "aliases": [],
       "platforms": [
         "android"
       ],
@@ -536,14 +534,12 @@
       "fullName": "Android Apps",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "other",
       "extensions": [
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "androidapps"
-      ],
+      "aliases": [],
       "platforms": [
         "android"
       ],
@@ -568,14 +564,12 @@
       "fullName": "Android Games",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "other",
       "extensions": [
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "androidgames"
-      ],
+      "aliases": [],
       "platforms": [
         "android"
       ],
@@ -600,7 +594,7 @@
       "fullName": "Apple II",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".do",
         ".dsk",
@@ -609,9 +603,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "apple2"
-      ],
+      "aliases": [],
       "platforms": [
         "apple2"
       ],
@@ -666,15 +658,13 @@
       "fullName": "Apple IIGS",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".2mg",
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "apple2gs"
-      ],
+      "aliases": [],
       "platforms": [
         "apple2gs"
       ],
@@ -723,7 +713,7 @@
       "fullName": "Arcade",
       "manufacturer": "Arcade",
       "year": null,
-      "kind": "console",
+      "kind": "arcade",
       "extensions": [
         ".acgame",
         ".arcadedef",
@@ -736,9 +726,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "arcade"
-      ],
+      "aliases": [],
       "platforms": [
         "arcade"
       ],
@@ -913,10 +901,15 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
-        "retroachievements": null
+        "screenscraper": 75,
+        "launchbox": [
+          "Arcade"
+        ],
+        "libretro": [
+          "MAME",
+          "FBNeo - Arcade Games"
+        ],
+        "retroachievements": 27
       }
     },
     {
@@ -932,9 +925,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "arcadia"
-      ],
+      "aliases": [],
       "platforms": [
         "arcadia"
       ],
@@ -977,7 +968,7 @@
       "fullName": "Acorn Archimedes",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".1dd",
         ".360",
@@ -1011,9 +1002,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "archimedes"
-      ],
+      "aliases": [],
       "platforms": [
         "archimedes"
       ],
@@ -1056,16 +1045,14 @@
       "fullName": "Arduboy Miniature Game System",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "handheld",
       "extensions": [
         ".arduboy",
         ".hex",
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "arduboy"
-      ],
+      "aliases": [],
       "platforms": [
         "arduboy"
       ],
@@ -1101,9 +1088,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "astrocde"
-      ],
+      "aliases": [],
       "platforms": [
         "astrocde"
       ],
@@ -1141,9 +1126,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "atari2600"
-      ],
+      "aliases": [],
       "platforms": [
         "atari2600"
       ],
@@ -1192,10 +1175,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
-        "retroachievements": null
+        "screenscraper": 26,
+        "launchbox": [
+          "Atari 2600"
+        ],
+        "libretro": [
+          "Atari - 2600"
+        ],
+        "retroachievements": 25
       }
     },
     {
@@ -1220,9 +1207,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "atari5200"
-      ],
+      "aliases": [],
       "platforms": [
         "atari5200"
       ],
@@ -1253,9 +1238,13 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
+        "screenscraper": 40,
+        "launchbox": [
+          "Atari 5200"
+        ],
+        "libretro": [
+          "Atari - 5200"
+        ],
         "retroachievements": null
       }
     },
@@ -1272,9 +1261,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "atari7800"
-      ],
+      "aliases": [],
       "platforms": [
         "atari7800"
       ],
@@ -1305,10 +1292,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
-        "retroachievements": null
+        "screenscraper": 41,
+        "launchbox": [
+          "Atari 7800"
+        ],
+        "libretro": [
+          "Atari - 7800"
+        ],
+        "retroachievements": 51
       }
     },
     {
@@ -1317,7 +1308,7 @@
       "fullName": "Atari 800",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".a52",
         ".atr",
@@ -1333,9 +1324,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "atari800"
-      ],
+      "aliases": [],
       "platforms": [
         "atari800"
       ],
@@ -1388,7 +1377,7 @@
         ".zip"
       ],
       "aliases": [
-        "atarijaguar"
+        "Jaguar"
       ],
       "platforms": [
         "atarijaguar"
@@ -1414,10 +1403,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
-        "retroachievements": null
+        "screenscraper": 27,
+        "launchbox": [
+          "Atari Jaguar"
+        ],
+        "libretro": [
+          "Atari - Jaguar"
+        ],
+        "retroachievements": 17
       }
     },
     {
@@ -1439,9 +1432,7 @@
         ".prg",
         ".rom"
       ],
-      "aliases": [
-        "atarijaguarcd"
-      ],
+      "aliases": [],
       "platforms": [
         "atarijaguarcd"
       ],
@@ -1472,7 +1463,7 @@
       "fullName": "Atari Lynx",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "handheld",
       "extensions": [
         ".lnx",
         ".lyx",
@@ -1481,7 +1472,7 @@
         ".zip"
       ],
       "aliases": [
-        "atarilynx"
+        "Lynx"
       ],
       "platforms": [
         "atarilynx"
@@ -1519,10 +1510,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
-        "retroachievements": null
+        "screenscraper": 28,
+        "launchbox": [
+          "Atari Lynx"
+        ],
+        "libretro": [
+          "Atari - Lynx"
+        ],
+        "retroachievements": 13
       }
     },
     {
@@ -1531,7 +1526,7 @@
       "fullName": "Atari ST",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".st",
         ".msa",
@@ -1542,9 +1537,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "atarist"
-      ],
+      "aliases": [],
       "platforms": [
         "atarist"
       ],
@@ -1581,7 +1574,7 @@
       "fullName": "Atari XE",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".a52",
         ".atr",
@@ -1597,9 +1590,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "atarixe"
-      ],
+      "aliases": [],
       "platforms": [
         "atarixe"
       ],
@@ -1636,7 +1627,7 @@
       "fullName": "Sammy Corporation Atomiswave",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "arcade",
       "extensions": [
         ".bin",
         ".dat",
@@ -1645,9 +1636,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "atomiswave"
-      ],
+      "aliases": [],
       "platforms": [
         "arcade"
       ],
@@ -1690,7 +1679,7 @@
       "fullName": "Acorn Computers BBC Micro",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".dsd",
         ".img",
@@ -1698,9 +1687,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "bbcmicro"
-      ],
+      "aliases": [],
       "platforms": [
         "bbcmicro"
       ],
@@ -1737,7 +1724,7 @@
       "fullName": "Commodore 64",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".bin",
         ".cmd",
@@ -1773,7 +1760,7 @@
         ".zip"
       ],
       "aliases": [
-        "c64"
+        "Commodore 64"
       ],
       "platforms": [
         "c64"
@@ -1817,9 +1804,13 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
+        "screenscraper": 66,
+        "launchbox": [
+          "Commodore 64"
+        ],
+        "libretro": [
+          "Commodore - 64"
+        ],
         "retroachievements": null
       }
     },
@@ -1829,15 +1820,13 @@
       "fullName": "Philips CD-i",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".chd",
         ".cue",
         ".iso"
       ],
-      "aliases": [
-        "cdimono1"
-      ],
+      "aliases": [],
       "platforms": [
         "cdimono1"
       ],
@@ -1874,7 +1863,7 @@
       "fullName": "Commodore CDTV",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".adf",
         ".adz",
@@ -1896,9 +1885,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "cdtv"
-      ],
+      "aliases": [],
       "platforms": [
         "cdtv"
       ],
@@ -1947,16 +1934,14 @@
       "fullName": "ChaiLove Game Engine",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "other",
       "extensions": [
         ".chai",
         ".chailove",
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "chailove"
-      ],
+      "aliases": [],
       "platforms": [
         "love"
       ],
@@ -1988,9 +1973,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "channelf"
-      ],
+      "aliases": [],
       "platforms": [
         "channelf"
       ],
@@ -2027,16 +2010,14 @@
       "fullName": "Tandy Color Computer",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".cas",
         ".ccc",
         ".dsk",
         ".rom"
       ],
-      "aliases": [
-        "coco"
-      ],
+      "aliases": [],
       "platforms": [
         "coco"
       ],
@@ -2097,9 +2078,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "colecovision"
-      ],
+      "aliases": [],
       "platforms": [
         "colecovision"
       ],
@@ -2160,10 +2139,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
-        "retroachievements": null
+        "screenscraper": 48,
+        "launchbox": [
+          "ColecoVision"
+        ],
+        "libretro": [
+          "Coleco - ColecoVision"
+        ],
+        "retroachievements": 44
       }
     },
     {
@@ -2172,7 +2155,7 @@
       "fullName": "Console Arcade Systems",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "arcade",
       "extensions": [
         ".acgame",
         ".arcadedef",
@@ -2184,9 +2167,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "consolearcade"
-      ],
+      "aliases": [],
       "platforms": [
         "arcade"
       ],
@@ -2325,14 +2306,12 @@
       "fullName": "Capcom Play System",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "arcade",
       "extensions": [
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "cps"
-      ],
+      "aliases": [],
       "platforms": [
         "arcade"
       ],
@@ -2423,14 +2402,12 @@
       "fullName": "Capcom Play System I",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "arcade",
       "extensions": [
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "cps1"
-      ],
+      "aliases": [],
       "platforms": [
         "arcade"
       ],
@@ -2497,9 +2474,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
+        "screenscraper": 6,
+        "launchbox": [
+          "Arcade"
+        ],
+        "libretro": [
+          "MAME",
+          "FBNeo - Arcade Games"
+        ],
         "retroachievements": null
       }
     },
@@ -2509,14 +2491,12 @@
       "fullName": "Capcom Play System II",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "arcade",
       "extensions": [
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "cps2"
-      ],
+      "aliases": [],
       "platforms": [
         "arcade"
       ],
@@ -2583,9 +2563,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
+        "screenscraper": 7,
+        "launchbox": [
+          "Arcade"
+        ],
+        "libretro": [
+          "MAME",
+          "FBNeo - Arcade Games"
+        ],
         "retroachievements": null
       }
     },
@@ -2595,14 +2580,12 @@
       "fullName": "Capcom Play System III",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "arcade",
       "extensions": [
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "cps3"
-      ],
+      "aliases": [],
       "platforms": [
         "arcade"
       ],
@@ -2669,9 +2652,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
+        "screenscraper": 8,
+        "launchbox": [
+          "Arcade"
+        ],
+        "libretro": [
+          "MAME",
+          "FBNeo - Arcade Games"
+        ],
         "retroachievements": null
       }
     },
@@ -2688,9 +2676,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "crvision"
-      ],
+      "aliases": [],
       "platforms": [
         "crvision"
       ],
@@ -2727,7 +2713,7 @@
       "fullName": "Daphne Arcade LaserDisc Emulator",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "arcade",
       "extensions": [
         ".daphne",
         ".dirksimple",
@@ -2737,9 +2723,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "daphne"
-      ],
+      "aliases": [],
       "platforms": [
         "daphne",
         "arcade"
@@ -2801,14 +2785,12 @@
       "fullName": "Desktop Applications",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "other",
       "extensions": [
         ".bat",
         ".lnk"
       ],
-      "aliases": [
-        "desktop"
-      ],
+      "aliases": [],
       "platforms": [
         "pcwindows"
       ],
@@ -2839,7 +2821,7 @@
       "fullName": "Doom",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "other",
       "extensions": [
         ".bat",
         ".ipk3",
@@ -2850,9 +2832,7 @@
         ".pwad",
         ".wad"
       ],
-      "aliases": [
-        "doom"
-      ],
+      "aliases": [],
       "platforms": [
         "pc",
         "pcwindows"
@@ -2902,7 +2882,7 @@
       "fullName": "DOS (PC)",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".bat",
         ".com",
@@ -2915,9 +2895,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "dos"
-      ],
+      "aliases": [],
       "platforms": [
         "dos"
       ],
@@ -2984,7 +2962,7 @@
       "fullName": "Dragon Data Dragon 32",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".cas",
         ".ccc",
@@ -2993,9 +2971,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "dragon32"
-      ],
+      "aliases": [],
       "platforms": [
         "dragon32"
       ],
@@ -3065,7 +3041,7 @@
         ".zip"
       ],
       "aliases": [
-        "dreamcast"
+        "Sega Dreamcast"
       ],
       "platforms": [
         "dreamcast"
@@ -3103,10 +3079,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
-        "retroachievements": null
+        "screenscraper": 23,
+        "launchbox": [
+          "Sega Dreamcast"
+        ],
+        "libretro": [
+          "Sega - Dreamcast"
+        ],
+        "retroachievements": 40
       }
     },
     {
@@ -3115,14 +3095,12 @@
       "fullName": "EasyRPG Game Engine",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "other",
       "extensions": [
         ".easyrpg",
         ".zip"
       ],
-      "aliases": [
-        "easyrpg"
-      ],
+      "aliases": [],
       "platforms": [
         "easyrpg"
       ],
@@ -3153,7 +3131,7 @@
       "fullName": "Acorn Electron",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".1dd",
         ".adf",
@@ -3183,9 +3161,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "electron"
-      ],
+      "aliases": [],
       "platforms": [
         "electron"
       ],
@@ -3222,14 +3198,12 @@
       "fullName": "Emulators",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "other",
       "extensions": [
         ".bat",
         ".lnk"
       ],
-      "aliases": [
-        "emulators"
-      ],
+      "aliases": [],
       "platforms": [
         "pcwindows"
       ],
@@ -3260,15 +3234,13 @@
       "fullName": "Epic Games Store",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "other",
       "extensions": [
         ".bat",
         ".lnk",
         ".url"
       ],
-      "aliases": [
-        "epic"
-      ],
+      "aliases": [],
       "platforms": [
         "pcwindows"
       ],
@@ -3304,7 +3276,7 @@
         ".zip"
       ],
       "aliases": [
-        "famicom"
+        "Nintendo Famicom"
       ],
       "platforms": [
         "famicom"
@@ -3390,10 +3362,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
-        "retroachievements": null
+        "screenscraper": 3,
+        "launchbox": [
+          "Nintendo Entertainment System"
+        ],
+        "libretro": [
+          "Nintendo - Nintendo Entertainment System"
+        ],
+        "retroachievements": 7
       }
     },
     {
@@ -3402,15 +3378,13 @@
       "fullName": "FinalBurn Alpha",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "arcade",
       "extensions": [
         ".iso",
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "fba"
-      ],
+      "aliases": [],
       "platforms": [
         "arcade"
       ],
@@ -3459,13 +3433,13 @@
       "fullName": "FinalBurn Neo",
       "manufacturer": "Arcade",
       "year": null,
-      "kind": "console",
+      "kind": "arcade",
       "extensions": [
         ".7z",
         ".zip"
       ],
       "aliases": [
-        "fbneo"
+        "FinalBurn Neo"
       ],
       "platforms": [
         "arcade"
@@ -3485,9 +3459,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
+        "screenscraper": 75,
+        "launchbox": [
+          "Arcade"
+        ],
+        "libretro": [
+          "FBNeo - Arcade Games",
+          "MAME"
+        ],
         "retroachievements": null
       }
     },
@@ -3507,7 +3486,7 @@
         ".zip"
       ],
       "aliases": [
-        "fds"
+        "Famicom Disk System"
       ],
       "platforms": [
         "fds"
@@ -3563,9 +3542,13 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
+        "screenscraper": 106,
+        "launchbox": [
+          "Nintendo Famicom Disk System"
+        ],
+        "libretro": [
+          "Nintendo - Family Computer Disk System"
+        ],
         "retroachievements": null
       }
     },
@@ -3575,14 +3558,12 @@
       "fullName": "Adobe Flash",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "other",
       "extensions": [
         ".ruf",
         ".swf"
       ],
-      "aliases": [
-        "flash"
-      ],
+      "aliases": [],
       "platforms": [
         "flash"
       ],
@@ -3613,7 +3594,7 @@
       "fullName": "Fujitsu FM-7",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".1dd",
         ".cqi",
@@ -3632,9 +3613,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "fm7"
-      ],
+      "aliases": [],
       "platforms": [
         "fm7"
       ],
@@ -3689,7 +3668,7 @@
       "fullName": "Fujitsu FM Towns",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".cdr",
         ".chd",
@@ -3697,9 +3676,7 @@
         ".gdi",
         ".iso"
       ],
-      "aliases": [
-        "fmtowns"
-      ],
+      "aliases": [],
       "platforms": [
         "fmtowns"
       ],
@@ -3740,9 +3717,7 @@
       "extensions": [
         ".fpt"
       ],
-      "aliases": [
-        "fpinball"
-      ],
+      "aliases": [],
       "platforms": [
         "fpinball"
       ],
@@ -3773,15 +3748,13 @@
       "fullName": "Bit Corporation Gamate",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "handheld",
       "extensions": [
         ".bin",
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "gamate"
-      ],
+      "aliases": [],
       "platforms": [
         "gamate"
       ],
@@ -3812,15 +3785,13 @@
       "fullName": "Nintendo Game and Watch",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "handheld",
       "extensions": [
         ".mgw",
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "gameandwatch"
-      ],
+      "aliases": [],
       "platforms": [
         "gameandwatch"
       ],
@@ -3863,15 +3834,13 @@
       "fullName": "Tiger Electronics Game.com",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "handheld",
       "extensions": [
         ".tgc",
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "gamecom"
-      ],
+      "aliases": [],
       "platforms": [
         "gamecom"
       ],
@@ -3902,7 +3871,7 @@
       "fullName": "Sega Game Gear",
       "manufacturer": "Sega",
       "year": 1990,
-      "kind": "console",
+      "kind": "handheld",
       "extensions": [
         ".68k",
         ".bin",
@@ -3925,7 +3894,7 @@
         ".zip"
       ],
       "aliases": [
-        "gamegear"
+        "Sega Game Gear"
       ],
       "platforms": [
         "gamegear"
@@ -4011,10 +3980,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
-        "retroachievements": null
+        "screenscraper": 21,
+        "launchbox": [
+          "Sega Game Gear"
+        ],
+        "libretro": [
+          "Sega - Game Gear"
+        ],
+        "retroachievements": 15
       }
     },
     {
@@ -4023,7 +3996,7 @@
       "fullName": "Nintendo Game Boy",
       "manufacturer": "Nintendo",
       "year": 1989,
-      "kind": "console",
+      "kind": "handheld",
       "extensions": [
         ".bs",
         ".cgb",
@@ -4038,7 +4011,8 @@
         ".zip"
       ],
       "aliases": [
-        "gb"
+        "Game Boy",
+        "Nintendo - Game Boy"
       ],
       "platforms": [
         "gb"
@@ -4178,10 +4152,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
-        "retroachievements": null
+        "screenscraper": 9,
+        "launchbox": [
+          "Nintendo Game Boy"
+        ],
+        "libretro": [
+          "Nintendo - Game Boy"
+        ],
+        "retroachievements": 4
       }
     },
     {
@@ -4190,7 +4168,7 @@
       "fullName": "Nintendo Game Boy Advance",
       "manufacturer": "Nintendo",
       "year": 2001,
-      "kind": "console",
+      "kind": "handheld",
       "extensions": [
         ".agb",
         ".bin",
@@ -4205,7 +4183,7 @@
         ".zip"
       ],
       "aliases": [
-        "gba"
+        "Game Boy Advance"
       ],
       "platforms": [
         "gba"
@@ -4297,10 +4275,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
-        "retroachievements": null
+        "screenscraper": 12,
+        "launchbox": [
+          "Nintendo Game Boy Advance"
+        ],
+        "libretro": [
+          "Nintendo - Game Boy Advance"
+        ],
+        "retroachievements": 5
       }
     },
     {
@@ -4309,7 +4291,7 @@
       "fullName": "Nintendo Game Boy Color",
       "manufacturer": "Nintendo",
       "year": 1998,
-      "kind": "console",
+      "kind": "handheld",
       "extensions": [
         ".bs",
         ".cgb",
@@ -4324,7 +4306,7 @@
         ".zip"
       ],
       "aliases": [
-        "gbc"
+        "Game Boy Color"
       ],
       "platforms": [
         "gbc"
@@ -4464,10 +4446,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
-        "retroachievements": null
+        "screenscraper": 10,
+        "launchbox": [
+          "Nintendo Game Boy Color"
+        ],
+        "libretro": [
+          "Nintendo - Game Boy Color"
+        ],
+        "retroachievements": 6
       }
     },
     {
@@ -4496,7 +4482,8 @@
         ".zip"
       ],
       "aliases": [
-        "gc"
+        "GameCube",
+        "Nintendo GameCube"
       ],
       "platforms": [
         "gc"
@@ -4528,10 +4515,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
-        "retroachievements": null
+        "screenscraper": 13,
+        "launchbox": [
+          "Nintendo GameCube"
+        ],
+        "libretro": [
+          "Nintendo - GameCube"
+        ],
+        "retroachievements": 16
       }
     },
     {
@@ -4562,7 +4553,7 @@
         ".zip"
       ],
       "aliases": [
-        "genesis"
+        "Sega Genesis"
       ],
       "platforms": [
         "genesis"
@@ -4624,10 +4615,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
-        "retroachievements": null
+        "screenscraper": 1,
+        "launchbox": [
+          "Sega Genesis"
+        ],
+        "libretro": [
+          "Sega - Mega Drive - Genesis"
+        ],
+        "retroachievements": 1
       }
     },
     {
@@ -4636,15 +4631,13 @@
       "fullName": "Hartung Game Master",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "handheld",
       "extensions": [
         ".bin",
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "gmaster"
-      ],
+      "aliases": [],
       "platforms": [
         "gmaster"
       ],
@@ -4690,9 +4683,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "gx4000"
-      ],
+      "aliases": [],
       "platforms": [
         "gx4000"
       ],
@@ -4737,9 +4728,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "intellivision"
-      ],
+      "aliases": [],
       "platforms": [
         "intellivision"
       ],
@@ -4767,7 +4756,7 @@
         "screenscraper": null,
         "launchbox": [],
         "libretro": [],
-        "retroachievements": null
+        "retroachievements": 45
       }
     },
     {
@@ -4776,15 +4765,13 @@
       "fullName": "Java 2 Micro Edition (J2ME)",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "handheld",
       "extensions": [
         ".jar",
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "j2me"
-      ],
+      "aliases": [],
       "platforms": [
         "j2me"
       ],
@@ -4815,14 +4802,12 @@
       "fullName": "Kodi Home Theatre Software",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "other",
       "extensions": [
         ".bat",
         ".lnk"
       ],
-      "aliases": [
-        "kodi"
-      ],
+      "aliases": [],
       "platforms": [
         "pcwindows"
       ],
@@ -4847,7 +4832,7 @@
       "fullName": "LaserDisc Games",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "arcade",
       "extensions": [
         ".daphne",
         ".dirksimple",
@@ -4857,9 +4842,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "laserdisc"
-      ],
+      "aliases": [],
       "platforms": [
         "daphne",
         "arcade"
@@ -4927,9 +4910,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "lcdgames"
-      ],
+      "aliases": [],
       "platforms": [
         "lcdgames",
         "gameandwatch"
@@ -4977,9 +4958,7 @@
       "extensions": [
         ".nx"
       ],
-      "aliases": [
-        "lowresnx"
-      ],
+      "aliases": [],
       "platforms": [
         "lowresnx"
       ],
@@ -5004,14 +4983,12 @@
       "fullName": "Lutris Open Gaming Platform",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "other",
       "extensions": [
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "lutris"
-      ],
+      "aliases": [],
       "platforms": [
         "pc"
       ],
@@ -5036,16 +5013,14 @@
       "fullName": "Lutro Game Engine",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "other",
       "extensions": [
         ".lua",
         ".lutro",
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "lutro"
-      ],
+      "aliases": [],
       "platforms": [
         "lutro"
       ],
@@ -5070,15 +5045,13 @@
       "fullName": "Apple Macintosh",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".dsk",
         ".game",
         ".img"
       ],
-      "aliases": [
-        "macintosh"
-      ],
+      "aliases": [],
       "platforms": [
         "macintosh"
       ],
@@ -5139,7 +5112,7 @@
       "fullName": "Multiple Arcade Machine Emulator",
       "manufacturer": "Arcade",
       "year": null,
-      "kind": "console",
+      "kind": "arcade",
       "extensions": [
         ".acgame",
         ".arcadedef",
@@ -5152,9 +5125,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "mame"
-      ],
+      "aliases": [],
       "platforms": [
         "arcade"
       ],
@@ -5329,9 +5300,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
+        "screenscraper": 75,
+        "launchbox": [
+          "Arcade"
+        ],
+        "libretro": [
+          "MAME",
+          "FBNeo - Arcade Games"
+        ],
         "retroachievements": null
       }
     },
@@ -5341,14 +5317,12 @@
       "fullName": "AdvanceMAME",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "arcade",
       "extensions": [
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "mame-advmame"
-      ],
+      "aliases": [],
       "platforms": [
         "arcade"
       ],
@@ -5395,9 +5369,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "mark3"
-      ],
+      "aliases": [],
       "platforms": [
         "mastersystem"
       ],
@@ -5517,7 +5489,7 @@
         ".zip"
       ],
       "aliases": [
-        "mastersystem"
+        "Sega Master System"
       ],
       "platforms": [
         "mastersystem"
@@ -5603,10 +5575,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
-        "retroachievements": null
+        "screenscraper": 2,
+        "launchbox": [
+          "Sega Master System"
+        ],
+        "libretro": [
+          "Sega - Master System - Mark III"
+        ],
+        "retroachievements": 11
       }
     },
     {
@@ -5635,9 +5611,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "megacd"
-      ],
+      "aliases": [],
       "platforms": [
         "segacd"
       ],
@@ -5692,10 +5666,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
-        "retroachievements": null
+        "screenscraper": 20,
+        "launchbox": [
+          "Sega CD"
+        ],
+        "libretro": [
+          "Sega - Mega-CD - Sega CD"
+        ],
+        "retroachievements": 9
       }
     },
     {
@@ -5724,9 +5702,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "megacdjp"
-      ],
+      "aliases": [],
       "platforms": [
         "segacd"
       ],
@@ -5815,7 +5791,7 @@
         ".zip"
       ],
       "aliases": [
-        "megadrive"
+        "Sega Mega Drive"
       ],
       "platforms": [
         "megadrive"
@@ -5877,10 +5853,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
-        "retroachievements": null
+        "screenscraper": 1,
+        "launchbox": [
+          "Sega Genesis"
+        ],
+        "libretro": [
+          "Sega - Mega Drive - Genesis"
+        ],
+        "retroachievements": 1
       }
     },
     {
@@ -5910,9 +5890,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "megadrivejp"
-      ],
+      "aliases": [],
       "platforms": [
         "megadrive"
       ],
@@ -5985,15 +5963,13 @@
       "fullName": "Creatronic Mega Duck",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "handheld",
       "extensions": [
         ".bin",
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "megaduck"
-      ],
+      "aliases": [],
       "platforms": [
         "megaduck"
       ],
@@ -6036,9 +6012,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "mess"
-      ],
+      "aliases": [],
       "platforms": [
         "mess"
       ],
@@ -6063,14 +6037,12 @@
       "fullName": "Sega Model 2",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "arcade",
       "extensions": [
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "model2"
-      ],
+      "aliases": [],
       "platforms": [
         "arcade"
       ],
@@ -6113,14 +6085,12 @@
       "fullName": "Sega Model 3",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "arcade",
       "extensions": [
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "model3"
-      ],
+      "aliases": [],
       "platforms": [
         "arcade"
       ],
@@ -6180,9 +6150,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "moto"
-      ],
+      "aliases": [],
       "platforms": [
         "moto"
       ],
@@ -6207,7 +6175,7 @@
       "fullName": "MSX",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".cas",
         ".col",
@@ -6231,7 +6199,7 @@
         ".zip"
       ],
       "aliases": [
-        "msx"
+        "Microsoft MSX"
       ],
       "platforms": [
         "msx"
@@ -6275,9 +6243,13 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
+        "screenscraper": 113,
+        "launchbox": [
+          "Microsoft MSX"
+        ],
+        "libretro": [
+          "Microsoft - MSX"
+        ],
         "retroachievements": null
       }
     },
@@ -6287,7 +6259,7 @@
       "fullName": "MSX1",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".cas",
         ".col",
@@ -6310,9 +6282,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "msx1"
-      ],
+      "aliases": [],
       "platforms": [
         "msx"
       ],
@@ -6367,7 +6337,7 @@
       "fullName": "MSX2",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".cas",
         ".col",
@@ -6390,9 +6360,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "msx2"
-      ],
+      "aliases": [],
       "platforms": [
         "msx2"
       ],
@@ -6447,7 +6415,7 @@
       "fullName": "MSX Turbo R",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".cas",
         ".col",
@@ -6470,9 +6438,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "msxturbor"
-      ],
+      "aliases": [],
       "platforms": [
         "msxturbor"
       ],
@@ -6509,13 +6475,11 @@
       "fullName": "M.U.G.E.N Game Engine",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "other",
       "extensions": [
         ".lnk"
       ],
-      "aliases": [
-        "mugen"
-      ],
+      "aliases": [],
       "platforms": [
         "mugen"
       ],
@@ -6550,9 +6514,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "multivision"
-      ],
+      "aliases": [],
       "platforms": [
         "sg-1000"
       ],
@@ -6583,7 +6545,7 @@
       "fullName": "Nintendo 3DS",
       "manufacturer": "Nintendo",
       "year": 2011,
-      "kind": "console",
+      "kind": "handheld",
       "extensions": [
         ".3ds",
         ".3dsx",
@@ -6600,7 +6562,9 @@
         ".zip"
       ],
       "aliases": [
-        "n3ds"
+        "Nintendo 3DS",
+        "3DS",
+        "Nintendo - Nintendo 3DS"
       ],
       "platforms": [
         "n3ds"
@@ -6668,9 +6632,13 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
+        "screenscraper": 17,
+        "launchbox": [
+          "Nintendo 3DS"
+        ],
+        "libretro": [
+          "Nintendo - Nintendo 3DS"
+        ],
         "retroachievements": null
       }
     },
@@ -6695,7 +6663,8 @@
         ".zip"
       ],
       "aliases": [
-        "n64"
+        "Nintendo 64",
+        "Nintendo - Nintendo 64"
       ],
       "platforms": [
         "n64"
@@ -6769,10 +6738,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
-        "retroachievements": null
+        "screenscraper": 14,
+        "launchbox": [
+          "Nintendo 64"
+        ],
+        "libretro": [
+          "Nintendo - Nintendo 64"
+        ],
+        "retroachievements": 2
       }
     },
     {
@@ -6793,9 +6766,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "n64dd"
-      ],
+      "aliases": [],
       "platforms": [
         "n64"
       ],
@@ -6838,7 +6809,7 @@
       "fullName": "Sega NAOMI",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "arcade",
       "extensions": [
         ".bin",
         ".dat",
@@ -6848,7 +6819,7 @@
         ".zip"
       ],
       "aliases": [
-        "naomi"
+        "Sega Naomi"
       ],
       "platforms": [
         "arcade"
@@ -6880,9 +6851,13 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
+        "screenscraper": 56,
+        "launchbox": [
+          "Sega Naomi"
+        ],
+        "libretro": [
+          "Sega - Naomi"
+        ],
         "retroachievements": null
       }
     },
@@ -6892,7 +6867,7 @@
       "fullName": "Sega NAOMI 2",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "arcade",
       "extensions": [
         ".bin",
         ".dat",
@@ -6901,9 +6876,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "naomi2"
-      ],
+      "aliases": [],
       "platforms": [
         "arcade"
       ],
@@ -6946,7 +6919,7 @@
       "fullName": "Sega NAOMI GD-ROM",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "arcade",
       "extensions": [
         ".bin",
         ".dat",
@@ -6955,9 +6928,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "naomigd"
-      ],
+      "aliases": [],
       "platforms": [
         "arcade"
       ],
@@ -6994,7 +6965,7 @@
       "fullName": "Nintendo DS",
       "manufacturer": "Nintendo",
       "year": 2004,
-      "kind": "console",
+      "kind": "handheld",
       "extensions": [
         ".app",
         ".bin",
@@ -7005,7 +6976,9 @@
         ".zip"
       ],
       "aliases": [
-        "nds"
+        "Nintendo DS",
+        "DS",
+        "Nintendo - Nintendo DS"
       ],
       "platforms": [
         "nds"
@@ -7067,10 +7040,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
-        "retroachievements": null
+        "screenscraper": 15,
+        "launchbox": [
+          "Nintendo DS"
+        ],
+        "libretro": [
+          "Nintendo - Nintendo DS"
+        ],
+        "retroachievements": 18
       }
     },
     {
@@ -7079,14 +7056,14 @@
       "fullName": "SNK Neo Geo",
       "manufacturer": "SNK",
       "year": 1990,
-      "kind": "console",
+      "kind": "arcade",
       "extensions": [
         ".neo",
         ".7z",
         ".zip"
       ],
       "aliases": [
-        "neogeo"
+        "SNK Neo Geo"
       ],
       "platforms": [
         "neogeo"
@@ -7124,9 +7101,16 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
+        "screenscraper": 142,
+        "launchbox": [
+          "SNK Neo Geo AES",
+          "Arcade"
+        ],
+        "libretro": [
+          "SNK - Neo Geo",
+          "MAME",
+          "FBNeo - Arcade Games"
+        ],
         "retroachievements": null
       }
     },
@@ -7141,9 +7125,7 @@
         ".chd",
         ".cue"
       ],
-      "aliases": [
-        "neogeocd"
-      ],
+      "aliases": [],
       "platforms": [
         "neogeocd"
       ],
@@ -7180,10 +7162,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
-        "retroachievements": null
+        "screenscraper": 70,
+        "launchbox": [
+          "SNK Neo Geo CD"
+        ],
+        "libretro": [
+          "SNK - Neo Geo CD"
+        ],
+        "retroachievements": 56
       }
     },
     {
@@ -7197,9 +7183,7 @@
         ".chd",
         ".cue"
       ],
-      "aliases": [
-        "neogeocdjp"
-      ],
+      "aliases": [],
       "platforms": [
         "neogeocd"
       ],
@@ -7259,7 +7243,8 @@
         ".zip"
       ],
       "aliases": [
-        "nes"
+        "Nintendo Entertainment System",
+        "Nintendo - Nintendo Entertainment System"
       ],
       "platforms": [
         "nes"
@@ -7345,10 +7330,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
-        "retroachievements": null
+        "screenscraper": 3,
+        "launchbox": [
+          "Nintendo Entertainment System"
+        ],
+        "libretro": [
+          "Nintendo - Nintendo Entertainment System"
+        ],
+        "retroachievements": 7
       }
     },
     {
@@ -7357,14 +7346,12 @@
       "fullName": "Nokia N-Gage",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "handheld",
       "extensions": [
         ".ngage",
         ".zip"
       ],
-      "aliases": [
-        "ngage"
-      ],
+      "aliases": [],
       "platforms": [
         "ngage"
       ],
@@ -7395,7 +7382,7 @@
       "fullName": "SNK Neo Geo Pocket",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "handheld",
       "extensions": [
         ".ngc",
         ".ngp",
@@ -7405,7 +7392,7 @@
         ".zip"
       ],
       "aliases": [
-        "ngp"
+        "Neo Geo Pocket"
       ],
       "platforms": [
         "ngp"
@@ -7437,10 +7424,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
-        "retroachievements": null
+        "screenscraper": 25,
+        "launchbox": [
+          "SNK Neo Geo Pocket"
+        ],
+        "libretro": [
+          "SNK - Neo Geo Pocket"
+        ],
+        "retroachievements": 14
       }
     },
     {
@@ -7449,7 +7440,7 @@
       "fullName": "SNK Neo Geo Pocket Color",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "handheld",
       "extensions": [
         ".ngc",
         ".ngp",
@@ -7459,7 +7450,7 @@
         ".zip"
       ],
       "aliases": [
-        "ngpc"
+        "Neo Geo Pocket Color"
       ],
       "platforms": [
         "ngpc"
@@ -7491,10 +7482,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
-        "retroachievements": null
+        "screenscraper": 82,
+        "launchbox": [
+          "SNK Neo Geo Pocket Color"
+        ],
+        "libretro": [
+          "SNK - Neo Geo Pocket Color"
+        ],
+        "retroachievements": 14
       }
     },
     {
@@ -7509,9 +7504,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "odyssey2"
-      ],
+      "aliases": [],
       "platforms": [
         "odyssey2"
       ],
@@ -7548,14 +7541,12 @@
       "fullName": "OpenBOR Game Engine",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "other",
       "extensions": [
         ".exe",
         ".lnk"
       ],
-      "aliases": [
-        "openbor"
-      ],
+      "aliases": [],
       "platforms": [
         "openbor"
       ],
@@ -7580,16 +7571,14 @@
       "fullName": "Tangerine Computer Systems Oric",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".dsk",
         ".ort",
         ".tap",
         ".wav"
       ],
-      "aliases": [
-        "oric"
-      ],
+      "aliases": [],
       "platforms": [
         "oric"
       ],
@@ -7628,9 +7617,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "palm"
-      ],
+      "aliases": [],
       "platforms": [
         "palm"
       ],
@@ -7655,7 +7642,7 @@
       "fullName": "IBM PC",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".bat",
         ".com",
@@ -7669,7 +7656,7 @@
         ".zip"
       ],
       "aliases": [
-        "pc"
+        "MS-DOS"
       ],
       "platforms": [
         "pc"
@@ -7725,9 +7712,13 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
+        "screenscraper": 135,
+        "launchbox": [
+          "MS-DOS"
+        ],
+        "libretro": [
+          "DOS"
+        ],
         "retroachievements": null
       }
     },
@@ -7737,7 +7728,7 @@
       "fullName": "NEC PC-8800 Series",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".88d",
         ".cmt",
@@ -7746,9 +7737,7 @@
         ".t88",
         ".u88"
       ],
-      "aliases": [
-        "pc88"
-      ],
+      "aliases": [],
       "platforms": [
         "pc88"
       ],
@@ -7779,7 +7768,7 @@
       "fullName": "NEC PC-9800 Series",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".2hd",
         ".88d",
@@ -7802,9 +7791,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "pc98"
-      ],
+      "aliases": [],
       "platforms": [
         "pc98"
       ],
@@ -7835,15 +7822,13 @@
       "fullName": "PC Arcade Systems",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "arcade",
       "extensions": [
         ".bat",
         ".lindbergh",
         ".lnk"
       ],
-      "aliases": [
-        "pcarcade"
-      ],
+      "aliases": [],
       "platforms": [
         "arcade"
       ],
@@ -7889,9 +7874,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "pcengine"
-      ],
+      "aliases": [],
       "platforms": [
         "pcengine"
       ],
@@ -7952,10 +7935,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
-        "retroachievements": null
+        "screenscraper": 31,
+        "launchbox": [
+          "NEC TurboGrafx-16"
+        ],
+        "libretro": [
+          "NEC - PC Engine - TurboGrafx 16"
+        ],
+        "retroachievements": 8
       }
     },
     {
@@ -7979,7 +7966,7 @@
         ".zip"
       ],
       "aliases": [
-        "pcenginecd"
+        "TurboGrafx-CD"
       ],
       "platforms": [
         "pcenginecd"
@@ -8041,10 +8028,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
-        "retroachievements": null
+        "screenscraper": 114,
+        "launchbox": [
+          "NEC TurboGrafx-CD"
+        ],
+        "libretro": [
+          "NEC - PC Engine CD - TurboGrafx-CD"
+        ],
+        "retroachievements": 76
       }
     },
     {
@@ -8058,15 +8049,12 @@
         ".ccd",
         ".chd",
         ".cue",
-        "cue",
         ".m3u",
         ".toc",
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "pcfx"
-      ],
+      "aliases": [],
       "platforms": [
         "pcfx"
       ],
@@ -8097,14 +8085,12 @@
       "fullName": "PICO-8 Fantasy Console",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "other",
       "extensions": [
         ".p8",
         ".png"
       ],
-      "aliases": [
-        "pico8"
-      ],
+      "aliases": [],
       "platforms": [
         "pico8"
       ],
@@ -8141,7 +8127,7 @@
       "fullName": "Commodore Plus/4",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".bin",
         ".cmd",
@@ -8176,9 +8162,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "plus4"
-      ],
+      "aliases": [],
       "platforms": [
         "plus4"
       ],
@@ -8209,15 +8193,13 @@
       "fullName": "Nintendo Pokémon Mini",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "handheld",
       "extensions": [
         ".min",
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "pokemini"
-      ],
+      "aliases": [],
       "platforms": [
         "pokemini"
       ],
@@ -8230,9 +8212,13 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
+        "screenscraper": 211,
+        "launchbox": [
+          "Nintendo Pokemon Mini"
+        ],
+        "libretro": [
+          "Nintendo - Pokemon Mini"
+        ],
         "retroachievements": null
       }
     },
@@ -8242,7 +8228,7 @@
       "fullName": "Ports",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "other",
       "extensions": [
         ".bat",
         ".exe",
@@ -8251,9 +8237,7 @@
         ".phd",
         ".psx"
       ],
-      "aliases": [
-        "ports"
-      ],
+      "aliases": [],
       "platforms": [
         "pc",
         "pcwindows"
@@ -8347,7 +8331,8 @@
         ".zso"
       ],
       "aliases": [
-        "ps2"
+        "PlayStation 2",
+        "Sony PlayStation 2"
       ],
       "platforms": [
         "ps2"
@@ -8397,10 +8382,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
-        "retroachievements": null
+        "screenscraper": 58,
+        "launchbox": [
+          "Sony Playstation 2"
+        ],
+        "libretro": [
+          "Sony - PlayStation 2"
+        ],
+        "retroachievements": 21
       }
     },
     {
@@ -8417,7 +8406,8 @@
         ".ps3dir"
       ],
       "aliases": [
-        "ps3"
+        "PlayStation 3",
+        "Sony PlayStation 3"
       ],
       "platforms": [
         "ps3"
@@ -8449,9 +8439,13 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
+        "screenscraper": 59,
+        "launchbox": [
+          "Sony Playstation 3"
+        ],
+        "libretro": [
+          "Sony - PlayStation 3"
+        ],
         "retroachievements": null
       }
     },
@@ -8468,7 +8462,8 @@
         ".ps4"
       ],
       "aliases": [
-        "ps4"
+        "PlayStation 4",
+        "Sony PlayStation 4"
       ],
       "platforms": [
         "ps4"
@@ -8506,8 +8501,10 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
+        "screenscraper": 60,
+        "launchbox": [
+          "Sony Playstation 4"
+        ],
         "libretro": [],
         "retroachievements": null
       }
@@ -8518,7 +8515,7 @@
       "fullName": "Sony PlayStation Portable",
       "manufacturer": "Sony",
       "year": 2004,
-      "kind": "console",
+      "kind": "handheld",
       "extensions": [
         ".chd",
         ".cso",
@@ -8530,7 +8527,8 @@
         ".zip"
       ],
       "aliases": [
-        "psp"
+        "PlayStation Portable",
+        "Sony PSP"
       ],
       "platforms": [
         "psp"
@@ -8550,10 +8548,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
-        "retroachievements": null
+        "screenscraper": 61,
+        "launchbox": [
+          "Sony PSP"
+        ],
+        "libretro": [
+          "Sony - PlayStation Portable"
+        ],
+        "retroachievements": 41
       }
     },
     {
@@ -8562,12 +8564,13 @@
       "fullName": "Sony PlayStation Vita",
       "manufacturer": "Sony",
       "year": 2011,
-      "kind": "console",
+      "kind": "handheld",
       "extensions": [
         ".psvita"
       ],
       "aliases": [
-        "psvita"
+        "Vita",
+        "PlayStation Vita"
       ],
       "platforms": [
         "psvita"
@@ -8581,9 +8584,13 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
+        "screenscraper": 62,
+        "launchbox": [
+          "Sony Playstation Vita"
+        ],
+        "libretro": [
+          "Sony - PlayStation Vita"
+        ],
         "retroachievements": null
       }
     },
@@ -8618,7 +8625,9 @@
         ".zip"
       ],
       "aliases": [
-        "psx"
+        "PlayStation",
+        "Sony PlayStation",
+        "PS1"
       ],
       "platforms": [
         "psx"
@@ -8668,10 +8677,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
-        "retroachievements": null
+        "screenscraper": 57,
+        "launchbox": [
+          "Sony Playstation"
+        ],
+        "libretro": [
+          "Sony - PlayStation"
+        ],
+        "retroachievements": 12
       }
     },
     {
@@ -8686,9 +8699,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "pv1000"
-      ],
+      "aliases": [],
       "platforms": [
         "pv1000"
       ],
@@ -8719,16 +8730,14 @@
       "fullName": "Quake",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "other",
       "extensions": [
         ".bat",
         ".lnk",
         ".pak",
         ".pk3"
       ],
-      "aliases": [
-        "quake"
-      ],
+      "aliases": [],
       "platforms": [
         "pc",
         "pcwindows"
@@ -8790,7 +8799,7 @@
       "fullName": "MGT SAM Coupé",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".dsk",
         ".mgt",
@@ -8799,9 +8808,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "samcoupe"
-      ],
+      "aliases": [],
       "platforms": [
         "samcoupe"
       ],
@@ -8838,9 +8845,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "satellaview"
-      ],
+      "aliases": [],
       "platforms": [
         "satellaview"
       ],
@@ -8925,9 +8930,13 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
+        "screenscraper": 107,
+        "launchbox": [
+          "Nintendo Satellaview"
+        ],
+        "libretro": [
+          "Nintendo - Satellaview"
+        ],
         "retroachievements": null
       }
     },
@@ -8951,7 +8960,7 @@
         ".zip"
       ],
       "aliases": [
-        "saturn"
+        "Sega Saturn"
       ],
       "platforms": [
         "saturn"
@@ -9013,10 +9022,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
-        "retroachievements": null
+        "screenscraper": 22,
+        "launchbox": [
+          "Sega Saturn"
+        ],
+        "libretro": [
+          "Sega - Saturn"
+        ],
+        "retroachievements": 39
       }
     },
     {
@@ -9038,9 +9051,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "saturnjp"
-      ],
+      "aliases": [],
       "platforms": [
         "saturn"
       ],
@@ -9113,14 +9124,12 @@
       "fullName": "ScummVM Game Engine",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "other",
       "extensions": [
         ".scummvm",
         ".svm"
       ],
-      "aliases": [
-        "scummvm"
-      ],
+      "aliases": [],
       "platforms": [
         "scummvm"
       ],
@@ -9164,9 +9173,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "scv"
-      ],
+      "aliases": [],
       "platforms": [
         "scv"
       ],
@@ -9214,7 +9221,7 @@
         ".zip"
       ],
       "aliases": [
-        "sega32x"
+        "32X"
       ],
       "platforms": [
         "sega32x"
@@ -9246,10 +9253,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
-        "retroachievements": null
+        "screenscraper": 19,
+        "launchbox": [
+          "Sega 32X"
+        ],
+        "libretro": [
+          "Sega - 32X"
+        ],
+        "retroachievements": 10
       }
     },
     {
@@ -9274,9 +9285,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "sega32xjp"
-      ],
+      "aliases": [],
       "platforms": [
         "sega32x"
       ],
@@ -9335,9 +9344,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "sega32xna"
-      ],
+      "aliases": [],
       "platforms": [
         "sega32x"
       ],
@@ -9400,9 +9407,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "segacd"
-      ],
+      "aliases": [],
       "platforms": [
         "segacd"
       ],
@@ -9457,10 +9462,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
-        "retroachievements": null
+        "screenscraper": 20,
+        "launchbox": [
+          "Sega CD"
+        ],
+        "libretro": [
+          "Sega - Mega-CD - Sega CD"
+        ],
+        "retroachievements": 9
       }
     },
     {
@@ -9488,7 +9497,7 @@
         ".zip"
       ],
       "aliases": [
-        "sfc"
+        "Super Famicom"
       ],
       "platforms": [
         "snes"
@@ -9598,10 +9607,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
-        "retroachievements": null
+        "screenscraper": 4,
+        "launchbox": [
+          "Super Nintendo Entertainment System"
+        ],
+        "libretro": [
+          "Nintendo - Super Nintendo Entertainment System"
+        ],
+        "retroachievements": 3
       }
     },
     {
@@ -9633,7 +9646,7 @@
         ".zip"
       ],
       "aliases": [
-        "sg-1000"
+        "Sega SG-1000"
       ],
       "platforms": [
         "sg-1000"
@@ -9689,9 +9702,13 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
+        "screenscraper": 109,
+        "launchbox": [
+          "Sega SG-1000"
+        ],
+        "libretro": [
+          "Sega - SG-1000"
+        ],
         "retroachievements": null
       }
     },
@@ -9709,9 +9726,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "sgb"
-      ],
+      "aliases": [],
       "platforms": [
         "sgb"
       ],
@@ -9785,10 +9800,10 @@
         ".zip"
       ],
       "aliases": [
-        "snes",
-        "sfc",
         "super nintendo",
-        "Nintendo - Super Nintendo Entertainment System"
+        "Nintendo - Super Nintendo Entertainment System",
+        "Super NES",
+        "Super Nintendo Entertainment System"
       ],
       "platforms": [
         "snes"
@@ -9932,9 +9947,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "snesna"
-      ],
+      "aliases": [],
       "platforms": [
         "snes"
       ],
@@ -10055,13 +10068,11 @@
       "fullName": "Solarus Game Engine",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "other",
       "extensions": [
         ".solarus"
       ],
-      "aliases": [
-        "solarus"
-      ],
+      "aliases": [],
       "platforms": [
         "solarus"
       ],
@@ -10086,7 +10097,7 @@
       "fullName": "Spectravideo",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".cas",
         ".col",
@@ -10101,9 +10112,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "spectravideo"
-      ],
+      "aliases": [],
       "platforms": [
         "spectravideo"
       ],
@@ -10128,15 +10137,13 @@
       "fullName": "Valve Steam",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "other",
       "extensions": [
         ".bat",
         ".lnk",
         ".url"
       ],
-      "aliases": [
-        "steam"
-      ],
+      "aliases": [],
       "platforms": [
         "steam"
       ],
@@ -10161,14 +10168,12 @@
       "fullName": "Sega Titan Video Game System",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "arcade",
       "extensions": [
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "stv"
-      ],
+      "aliases": [],
       "platforms": [
         "arcade"
       ],
@@ -10222,9 +10227,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "sufami"
-      ],
+      "aliases": [],
       "platforms": [
         "sufami"
       ],
@@ -10315,7 +10318,7 @@
         ".zip"
       ],
       "aliases": [
-        "supergrafx"
+        "PC Engine SuperGrafx"
       ],
       "platforms": [
         "supergrafx"
@@ -10371,9 +10374,13 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
+        "screenscraper": 105,
+        "launchbox": [
+          "PC Engine SuperGrafx"
+        ],
+        "libretro": [
+          "NEC - PC Engine SuperGrafx"
+        ],
         "retroachievements": null
       }
     },
@@ -10383,16 +10390,14 @@
       "fullName": "Watara Supervision",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "handheld",
       "extensions": [
         ".bin",
         ".sv",
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "supervision"
-      ],
+      "aliases": [],
       "platforms": [
         "supervision"
       ],
@@ -10435,9 +10440,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "supracan"
-      ],
+      "aliases": [],
       "platforms": [
         "supracan"
       ],
@@ -10477,9 +10480,7 @@
         ".nsp",
         ".xci"
       ],
-      "aliases": [
-        "switch"
-      ],
+      "aliases": [],
       "platforms": [
         "switch"
       ],
@@ -10504,8 +10505,10 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
+        "screenscraper": 225,
+        "launchbox": [
+          "Nintendo Switch"
+        ],
         "libretro": [],
         "retroachievements": null
       }
@@ -10516,15 +10519,13 @@
       "fullName": "Symbian",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "handheld",
       "extensions": [
         ".sis",
         ".sisx",
         ".symbian"
       ],
-      "aliases": [
-        "symbian"
-      ],
+      "aliases": [],
       "platforms": [
         "ngage"
       ],
@@ -10576,9 +10577,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "tanodragon"
-      ],
+      "aliases": [],
       "platforms": [
         "dragon32"
       ],
@@ -10631,7 +10630,7 @@
         ".zip"
       ],
       "aliases": [
-        "tg16"
+        "TurboGrafx-16"
       ],
       "platforms": [
         "pcengine"
@@ -10693,10 +10692,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
-        "retroachievements": null
+        "screenscraper": 31,
+        "launchbox": [
+          "NEC TurboGrafx-16"
+        ],
+        "libretro": [
+          "NEC - PC Engine - TurboGrafx 16"
+        ],
+        "retroachievements": 8
       }
     },
     {
@@ -10719,9 +10722,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "tg-cd"
-      ],
+      "aliases": [],
       "platforms": [
         "pcenginecd"
       ],
@@ -10782,9 +10783,13 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
+        "screenscraper": 114,
+        "launchbox": [
+          "NEC TurboGrafx-CD"
+        ],
+        "libretro": [
+          "NEC - PC Engine CD - TurboGrafx-CD"
+        ],
         "retroachievements": null
       }
     },
@@ -10794,15 +10799,13 @@
       "fullName": "Texas Instruments TI-99",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".rpk",
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "ti99"
-      ],
+      "aliases": [],
       "platforms": [
         "ti99"
       ],
@@ -10833,14 +10836,12 @@
       "fullName": "TIC-80 Fantasy Computer",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "other",
       "extensions": [
         ".png",
         ".tic"
       ],
-      "aliases": [
-        "tic80"
-      ],
+      "aliases": [],
       "platforms": [
         "tic80"
       ],
@@ -10871,7 +10872,7 @@
       "fullName": "Thomson TO8",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".fd",
         ".k7",
@@ -10882,9 +10883,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "to8"
-      ],
+      "aliases": [],
       "platforms": [
         "moto"
       ],
@@ -10909,7 +10908,7 @@
       "fullName": "Namco-Sega-Nintendo Triforce",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "arcade",
       "extensions": [
         ".ciso",
         ".dff",
@@ -10928,9 +10927,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "triforce"
-      ],
+      "aliases": [],
       "platforms": [
         "arcade"
       ],
@@ -10967,14 +10964,12 @@
       "fullName": "Tandy TRS-80",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".cmd",
         ".dsk"
       ],
-      "aliases": [
-        "trs-80"
-      ],
+      "aliases": [],
       "platforms": [
         "trs-80"
       ],
@@ -11011,14 +11006,12 @@
       "fullName": "Taito Type X",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "arcade",
       "extensions": [
         ".bat",
         ".lnk"
       ],
-      "aliases": [
-        "type-x"
-      ],
+      "aliases": [],
       "platforms": [
         "arcade"
       ],
@@ -11049,9 +11042,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "uzebox"
-      ],
+      "aliases": [],
       "platforms": [
         "uzebox"
       ],
@@ -11085,9 +11076,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "vectrex"
-      ],
+      "aliases": [],
       "platforms": [
         "vectrex"
       ],
@@ -11115,7 +11104,7 @@
         "screenscraper": null,
         "launchbox": [],
         "libretro": [],
-        "retroachievements": null
+        "retroachievements": 46
       }
     },
     {
@@ -11124,7 +11113,7 @@
       "fullName": "Commodore VIC-20",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".a0",
         ".b0",
@@ -11162,9 +11151,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "vic20"
-      ],
+      "aliases": [],
       "platforms": [
         "vic20"
       ],
@@ -11201,9 +11188,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "videopac"
-      ],
+      "aliases": [],
       "platforms": [
         "odyssey2"
       ],
@@ -11240,15 +11225,13 @@
       "fullName": "Vircon32 Virtual Console",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "other",
       "extensions": [
         ".v32",
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "vircon32"
-      ],
+      "aliases": [],
       "platforms": [
         "vircon32"
       ],
@@ -11287,9 +11270,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "virtualboy"
-      ],
+      "aliases": [],
       "platforms": [
         "virtualboy"
       ],
@@ -11308,10 +11289,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
-        "retroachievements": null
+        "screenscraper": 11,
+        "launchbox": [
+          "Nintendo Virtual Boy"
+        ],
+        "libretro": [
+          "Nintendo - Virtual Boy"
+        ],
+        "retroachievements": 28
       }
     },
     {
@@ -11325,9 +11310,7 @@
         ".vpt",
         ".vpx"
       ],
-      "aliases": [
-        "vpinball"
-      ],
+      "aliases": [],
       "platforms": [
         "vpinball"
       ],
@@ -11358,9 +11341,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "vsmile"
-      ],
+      "aliases": [],
       "platforms": [
         "vsmile"
       ],
@@ -11397,15 +11378,13 @@
       "fullName": "WASM-4 Fantasy Console",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "other",
       "extensions": [
         ".wasm",
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "wasm4"
-      ],
+      "aliases": [],
       "platforms": [
         "wasm4"
       ],
@@ -11450,7 +11429,7 @@
         ".zip"
       ],
       "aliases": [
-        "wii"
+        "Nintendo Wii"
       ],
       "platforms": [
         "wii"
@@ -11476,10 +11455,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
-        "retroachievements": null
+        "screenscraper": 16,
+        "launchbox": [
+          "Nintendo Wii"
+        ],
+        "libretro": [
+          "Nintendo - Wii"
+        ],
+        "retroachievements": 19
       }
     },
     {
@@ -11499,7 +11482,7 @@
         ".wux"
       ],
       "aliases": [
-        "wiiu"
+        "Nintendo Wii U"
       ],
       "platforms": [
         "wiiu"
@@ -11519,9 +11502,13 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
+        "screenscraper": 18,
+        "launchbox": [
+          "Nintendo Wii U"
+        ],
+        "libretro": [
+          "Nintendo - Wii U"
+        ],
         "retroachievements": null
       }
     },
@@ -11531,13 +11518,13 @@
       "fullName": "Microsoft Windows",
       "manufacturer": "PC",
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".bat",
         ".lnk"
       ],
       "aliases": [
-        "windows"
+        "PC Windows"
       ],
       "platforms": [
         "pcwindows"
@@ -11557,8 +11544,10 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
+        "screenscraper": 138,
+        "launchbox": [
+          "Windows"
+        ],
         "libretro": [],
         "retroachievements": null
       }
@@ -11569,7 +11558,7 @@
       "fullName": "Microsoft Windows 3.x",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".bat",
         ".dosz",
@@ -11577,9 +11566,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "windows3x"
-      ],
+      "aliases": [],
       "platforms": [
         "windows3x"
       ],
@@ -11628,7 +11615,7 @@
       "fullName": "Microsoft Windows 9x",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".bat",
         ".dosz",
@@ -11636,9 +11623,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "windows9x"
-      ],
+      "aliases": [],
       "platforms": [
         "pcwindows"
       ],
@@ -11687,16 +11672,14 @@
       "fullName": "Bandai WonderSwan",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "handheld",
       "extensions": [
         ".pc2",
         ".ws",
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "wonderswan"
-      ],
+      "aliases": [],
       "platforms": [
         "wonderswan"
       ],
@@ -11739,10 +11722,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
-        "retroachievements": null
+        "screenscraper": 45,
+        "launchbox": [
+          "WonderSwan"
+        ],
+        "libretro": [
+          "Bandai - WonderSwan"
+        ],
+        "retroachievements": 53
       }
     },
     {
@@ -11751,7 +11738,7 @@
       "fullName": "Bandai WonderSwan Color",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "handheld",
       "extensions": [
         ".pc2",
         ".ws",
@@ -11759,9 +11746,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "wonderswancolor"
-      ],
+      "aliases": [],
       "platforms": [
         "wonderswancolor"
       ],
@@ -11798,10 +11783,14 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
-        "retroachievements": null
+        "screenscraper": 46,
+        "launchbox": [
+          "WonderSwan Color"
+        ],
+        "libretro": [
+          "Bandai - WonderSwan Color"
+        ],
+        "retroachievements": 53
       }
     },
     {
@@ -11810,7 +11799,7 @@
       "fullName": "Sharp X1",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".2d",
         ".2hd",
@@ -11826,9 +11815,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "x1"
-      ],
+      "aliases": [],
       "platforms": [
         "x1"
       ],
@@ -11865,7 +11852,7 @@
       "fullName": "Sharp X68000",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".2hd",
         ".88d",
@@ -11881,9 +11868,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "x68000"
-      ],
+      "aliases": [],
       "platforms": [
         "x68000"
       ],
@@ -11934,7 +11919,7 @@
         ".xiso"
       ],
       "aliases": [
-        "xbox"
+        "Microsoft Xbox"
       ],
       "platforms": [
         "xbox"
@@ -11960,9 +11945,13 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
+        "screenscraper": 32,
+        "launchbox": [
+          "Microsoft Xbox"
+        ],
+        "libretro": [
+          "Microsoft - Xbox"
+        ],
         "retroachievements": null
       }
     },
@@ -11981,7 +11970,7 @@
         ".zar"
       ],
       "aliases": [
-        "xbox360"
+        "Microsoft Xbox 360"
       ],
       "platforms": [
         "xbox360"
@@ -12007,9 +11996,13 @@
         }
       ],
       "ids": {
-        "screenscraper": null,
-        "launchbox": [],
-        "libretro": [],
+        "screenscraper": 33,
+        "launchbox": [
+          "Microsoft Xbox 360"
+        ],
+        "libretro": [
+          "Microsoft - Xbox 360"
+        ],
         "retroachievements": null
       }
     },
@@ -12025,7 +12018,7 @@
         ".zip"
       ],
       "aliases": [
-        "xboxone"
+        "Microsoft Xbox One"
       ],
       "platforms": [
         "xboxone"
@@ -12051,7 +12044,7 @@
       "fullName": "Infocom Z-machine",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "other",
       "extensions": [
         ".dat",
         ".z1",
@@ -12065,9 +12058,7 @@
         ".zlb",
         ".zblorb"
       ],
-      "aliases": [
-        "zmachine"
-      ],
+      "aliases": [],
       "platforms": [
         "zmachine"
       ],
@@ -12098,16 +12089,14 @@
       "fullName": "Sinclair ZX81",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".p",
         ".tzx",
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "zx81"
-      ],
+      "aliases": [],
       "platforms": [
         "zx81"
       ],
@@ -12132,14 +12121,12 @@
       "fullName": "Sinclair ZX Spectrum Next",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".nex",
         ".sna"
       ],
-      "aliases": [
-        "zxnext"
-      ],
+      "aliases": [],
       "platforms": [
         "zxnext"
       ],
@@ -12170,7 +12157,7 @@
       "fullName": "Sinclair ZX Spectrum",
       "manufacturer": null,
       "year": null,
-      "kind": "console",
+      "kind": "computer",
       "extensions": [
         ".dsk",
         ".gz",
@@ -12189,9 +12176,7 @@
         ".7z",
         ".zip"
       ],
-      "aliases": [
-        "zxspectrum"
-      ],
+      "aliases": [],
       "platforms": [
         "zxspectrum"
       ],
