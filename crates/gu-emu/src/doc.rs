@@ -29,6 +29,8 @@ pub fn open(format: Format, text: &str) -> Result<Box<dyn Doc>, EditError> {
     Ok(match format {
         Format::Ini(sep) => Box::new(crate::ini::Ini::parse(text, sep)),
         Format::RetroArchCfg => Box::new(crate::cfg::Cfg::parse(text)),
+        Format::Toml => Box::new(crate::toml::Toml::parse(text)?),
+        Format::Json => Box::new(crate::json::Json::parse(text)?),
         _ => unreachable!("format added by a later task"),
     })
 }
