@@ -50,7 +50,10 @@ pub fn parse_manifest(text: &str) -> Result<SteamState, String> {
         .and_then(Vdf::str)
         .and_then(|f| f.trim().parse().ok())
         .unwrap_or(0);
-    let (to_download, downloaded) = (number(app, "BytesToDownload"), number(app, "BytesDownloaded"));
+    let (to_download, downloaded) = (
+        number(app, "BytesToDownload"),
+        number(app, "BytesDownloaded"),
+    );
     let (to_stage, staged) = (number(app, "BytesToStage"), number(app, "BytesStaged"));
     let nothing_left = downloaded >= to_download && staged >= to_stage;
     Ok(SteamState {
@@ -150,9 +153,11 @@ mod tests {
 
     #[test]
     fn a_finished_install_is_complete() {
-        assert!(parse_manifest(include_str!("../tests/fixtures/steam/done.acf"))
-            .unwrap()
-            .complete);
+        assert!(
+            parse_manifest(include_str!("../tests/fixtures/steam/done.acf"))
+                .unwrap()
+                .complete
+        );
     }
 
     #[test]

@@ -41,7 +41,9 @@ pub enum State {
     WaitingForClient,
     Running,
     Paused,
-    Failed { reason: String },
+    Failed {
+        reason: String,
+    },
     Done,
 }
 

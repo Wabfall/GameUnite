@@ -369,7 +369,10 @@ impl AppState {
         let started = {
             let mut m = locked(&self.downloads);
             // A failed entry can be retried; a running one is queued once.
-            if matches!(m.queue.get(&p.path).map(|d| &d.state), Some(State::Failed { .. })) {
+            if matches!(
+                m.queue.get(&p.path).map(|d| &d.state),
+                Some(State::Failed { .. })
+            ) {
                 m.remove(&p.path);
             }
             m.start(&spec, now).map_err(anyhow::Error::msg)?
@@ -435,8 +438,7 @@ impl AppState {
     }
 
     pub fn resume_download(&self, key: &str) {
-        locked(&self.downloads)
-            .resume_one(key, chrono::Utc::now().timestamp());
+        locked(&self.downloads).resume_one(key, chrono::Utc::now().timestamp());
         self.save_downloads();
         self.wake_downloads();
     }
@@ -453,7 +455,10 @@ impl AppState {
         let items = self.downloads().items;
         let mut m = locked(&self.downloads);
         for d in items {
-            if matches!(d.state, State::Queued | State::WaitingForClient | State::Running) {
+            if matches!(
+                d.state,
+                State::Queued | State::WaitingForClient | State::Running
+            ) {
                 m.resume(&d);
             }
         }

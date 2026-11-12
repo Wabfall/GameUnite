@@ -265,7 +265,10 @@ pub fn start(app: AppHandle) {
                         tracing::warn!("import after {key}: {e:#}");
                     }
                     // Another import may be running: the tile turns installed on the next one.
-                    let _ = app.emit("library_changed", crate::events::LibraryChanged::refreshed());
+                    let _ = app.emit(
+                        "library_changed",
+                        crate::events::LibraryChanged::refreshed(),
+                    );
                     let _ = app.emit(
                         "download-finished",
                         DownloadFinished {
@@ -323,10 +326,7 @@ mod tests {
         }
     }
 
-    fn manager(
-        runs: Vec<Vec<State>>,
-        opened: Arc<Mutex<Vec<String>>>,
-    ) -> Manager {
+    fn manager(runs: Vec<Vec<State>>, opened: Arc<Mutex<Vec<String>>>) -> Manager {
         let mut runs = VecDeque::from(runs);
         Manager::new(
             Queue::default(),
@@ -355,7 +355,14 @@ mod tests {
         let opened = Arc::new(Mutex::new(Vec::new()));
         let mut m = manager(vec![vec![State::WaitingForClient]], opened.clone());
         assert!(m
-            .start(&spec("steam:1145360", Backend::Steam, Some("steam://install/1145360")), 10)
+            .start(
+                &spec(
+                    "steam:1145360",
+                    Backend::Steam,
+                    Some("steam://install/1145360")
+                ),
+                10
+            )
             .unwrap());
         assert_eq!(
             opened.lock().unwrap().as_slice(),
@@ -365,7 +372,14 @@ mod tests {
         assert_eq!(d.backend, Backend::Steam);
         assert_eq!(d.state, State::WaitingForClient);
         assert!(!m
-            .start(&spec("steam:1145360", Backend::Steam, Some("steam://install/1145360")), 11)
+            .start(
+                &spec(
+                    "steam:1145360",
+                    Backend::Steam,
+                    Some("steam://install/1145360")
+                ),
+                11
+            )
             .unwrap());
         assert_eq!(opened.lock().unwrap().len(), 1, "a game is queued once");
     }
@@ -374,8 +388,11 @@ mod tests {
     fn a_client_game_queues_a_client_download() {
         let opened = Arc::new(Mutex::new(Vec::new()));
         let mut m = manager(vec![vec![State::WaitingForClient]], opened.clone());
-        m.start(&spec("ubisoft:720", Backend::Client, Some("uplay://install/720")), 10)
-            .unwrap();
+        m.start(
+            &spec("ubisoft:720", Backend::Client, Some("uplay://install/720")),
+            10,
+        )
+        .unwrap();
         assert_eq!(m.queue.get("ubisoft:720").unwrap().backend, Backend::Client);
         assert_eq!(opened.lock().unwrap().len(), 1);
     }

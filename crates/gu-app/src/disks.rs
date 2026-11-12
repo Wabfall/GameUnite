@@ -32,7 +32,9 @@ pub fn free_space(path: &Path) -> Option<u64> {
     let mut best: Option<&sysinfo::Disk> = None;
     for d in &disks {
         if target.starts_with(d.mount_point())
-            && best.is_none_or(|b| d.mount_point().as_os_str().len() > b.mount_point().as_os_str().len())
+            && best.is_none_or(|b| {
+                d.mount_point().as_os_str().len() > b.mount_point().as_os_str().len()
+            })
         {
             best = Some(d);
         }

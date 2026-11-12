@@ -102,8 +102,14 @@ mod tests {
 
     #[test]
     fn gives_up_after_a_day_without_seeing_the_game() {
-        let mut t = tracker(Arc::new(AtomicBool::new(false)), Arc::new(AtomicUsize::new(0)));
+        let mut t = tracker(
+            Arc::new(AtomicBool::new(false)),
+            Arc::new(AtomicUsize::new(0)),
+        );
         assert_eq!(t.poll_at(1000 + GIVE_UP_S - 1).0, State::WaitingForClient);
-        assert!(matches!(t.poll_at(1000 + GIVE_UP_S).0, State::Failed { .. }));
+        assert!(matches!(
+            t.poll_at(1000 + GIVE_UP_S).0,
+            State::Failed { .. }
+        ));
     }
 }
