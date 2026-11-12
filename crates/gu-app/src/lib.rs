@@ -24,3 +24,4 @@ pub mod settings_edit;
 pub mod steam;
 pub mod stores;
 pub mod themes;
+pub mod watch;

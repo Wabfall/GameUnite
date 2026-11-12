@@ -130,6 +130,8 @@ pub struct AppState {
     install_status: Mutex<InstallProgress>,
     secrets: Arc<dyn Secrets>,
     http: Mutex<Option<Arc<dyn Http>>>,
+    /// Local game folders are watched; network roots are rescanned on a timer.
+    rom_watch: Mutex<Option<gu_app::watch::Watcher>>,
 }
 
 fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -185,6 +187,7 @@ impl AppState {
             }),
             secrets: test_secrets(),
             http: Mutex::new(None),
+            rom_watch: Mutex::new(None),
         })
     }
 
@@ -569,6 +572,25 @@ impl AppState {
 
     pub fn play_config(&self) -> PlayConfig {
         PlayConfig::from_settings(&self.settings(), &self.paths, self.secrets.clone())
+    }
+
+    /// The roots and system folders the folder watcher uses.
+    pub fn folder_watch(
+        &self,
+    ) -> (
+        Vec<gu_app::roots::LibraryRoot>,
+        Vec<gu_app::roots::SystemDir>,
+        u32,
+    ) {
+        let settings = self.settings();
+        let src = self.sources();
+        let roots = gu_app::roots::effective_roots(&settings, &src.rom_root);
+        (roots, src.dirs.clone(), settings.library.rescan_minutes)
+    }
+
+    /// Keeps the new watcher alive and stops the previous one.
+    pub(crate) fn replace_rom_watch(&self, watcher: Option<gu_app::watch::Watcher>) {
+        *locked(&self.rom_watch) = watcher;
     }
 
     /// Prepares and starts a game; one at a time. `emulator`: for this launch only.

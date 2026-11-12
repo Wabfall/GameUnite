@@ -8,6 +8,7 @@ mod foreground;
 mod input;
 mod install;
 mod protocol;
+mod rom_watch;
 mod scraper;
 mod session;
 mod sleep;
@@ -201,6 +202,7 @@ fn main() {
         .setup(move |app| {
             let handle = app.handle().clone();
             commands::start_import(handle.clone());
+            rom_watch::restart(&handle);
             input::start(handle.clone());
             writer::start(handle.clone());
             watch::start(handle.clone());

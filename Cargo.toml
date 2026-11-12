@@ -43,6 +43,8 @@ gilrs = { version = "0.11", default-features = false, features = ["xinput"] }
 glob = "0.3"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 keyring = { version = "3", features = ["windows-native"] }
+notify = "8"
+notify-debouncer-full = "0.5"
 libloading = "0.8"
 md-5 = "0.10"
 quick-xml = "0.37"
@@ -71,6 +73,7 @@ windows = { version = "0.62", features = [
     "Win32_Graphics_Dxgi_Common",
     "Win32_Graphics_Gdi",
     "Win32_Security",
+    "Win32_Storage_FileSystem",
     "Win32_System_Console",
     "Win32_System_Diagnostics_Debug",
     "Win32_System_Diagnostics_ToolHelp",
