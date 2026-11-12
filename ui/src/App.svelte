@@ -14,6 +14,7 @@
   import { Idle, shouldStart } from "./lib/screensaver";
   import { TABS, ui, type Tab } from "./lib/ui.svelte";
   import ChoiceModal from "./components/ChoiceModal.svelte";
+  import CaptureModal from "./components/CaptureModal.svelte";
   import CodeModal from "./components/CodeModal.svelte";
   import FilterModal from "./components/FilterModal.svelte";
   import Hints from "./components/Hints.svelte";
@@ -35,6 +36,7 @@
   import Scraper from "./views/Scraper.svelte";
   import Search from "./views/Search.svelte";
   import Settings from "./views/Settings.svelte";
+  import SettingsSub from "./views/SettingsSub.svelte";
   import SystemPage from "./views/SystemPage.svelte";
   import Systems from "./views/Systems.svelte";
   import SystemsEditor from "./views/SystemsEditor.svelte";
@@ -522,6 +524,8 @@
         <Manual id={p.id} active={i === ui.pages.length - 1} />
       {:else if p.kind === "settings"}
         <Settings />
+      {:else if p.kind === "settings_sub"}
+        <SettingsSub sub={p.sub} title={p.title} />
       {:else if p.kind === "systems_editor"}
         <SystemsEditor />
       {:else}
@@ -537,7 +541,7 @@
 {#if ui.modal}
   {@const m = ui.modal}
   <div id="modal" class="modal-wrap">
-    {#if m.kind === "choice"}<ChoiceModal {m} />{:else if m.kind === "text"}<TextModal {m} />{:else if m.kind === "code"}<CodeModal {m} />{:else if m.kind === "filter"}<FilterModal {m} />{:else if m.kind === "report"}<ReportModal {m} />{:else if m.kind === "launch_error"}<LaunchError view={m.view} />{/if}
+    {#if m.kind === "choice"}<ChoiceModal {m} />{:else if m.kind === "text"}<TextModal {m} />{:else if m.kind === "code"}<CodeModal {m} />{:else if m.kind === "filter"}<FilterModal {m} />{:else if m.kind === "capture"}<CaptureModal {m} />{:else if m.kind === "report"}<ReportModal {m} />{:else if m.kind === "launch_error"}<LaunchError view={m.view} />{/if}
   </div>
 {/if}
 {#if ui.saver}<Screensaver />{/if}

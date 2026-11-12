@@ -1,6 +1,10 @@
 import { api } from "../api";
+import type { Btn } from "../bindings/Btn";
+import type { PadKind } from "../bindings/PadKind";
 import type { SystemEntry } from "../bindings/SystemEntry";
+import { buttonLabel } from "../glyphs";
 import { plural, t } from "../i18n";
+import { assignKey, keyMap, type KeyAction } from "../keymap";
 import { emulatorOptions } from "../launch";
 import { ui } from "../ui.svelte";
 
@@ -20,6 +24,56 @@ export const actions = {
   },
   notify: (text: string) => ui.notify(text),
   openSystemsEditor: () => ui.open({ kind: "systems_editor" }),
+  openSub: (sub: string, title: string) => ui.open({ kind: "settings_sub", sub, title }),
+  /** The next button pressed on any pad does `action` on this kind of pad (swapped). */
+  capturePad: (kind: PadKind, action: string) =>
+    ui.openModal({
+      kind: "capture",
+      title: t("capture.pad", { action: t(`set.action.${action}`) }),
+      target: "pad",
+      done: async (btn) => {
+        try {
+          ui.inputMap = await api.remapPad(kind, action, btn);
+        } catch (e) {
+          ui.notify(ui.errorText(e));
+        }
+      },
+    }),
+  resetPad: async (kind: PadKind) => {
+    try {
+      ui.inputMap = await api.resetPad(kind);
+      ui.notify(t("set.pad.reset.done"));
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
+  },
+  /** The next key typed does `action` alone. */
+  captureKey: (action: KeyAction) =>
+    ui.openModal({
+      kind: "capture",
+      title: t("capture.key", { action: t(`set.action.${action}`) }),
+      target: "key",
+      done: async (key) => {
+        await ui.setSetting("input.keyboard", assignKey(keyMap(ui.settings?.input.keyboard), action, key));
+      },
+    }),
+  resetKeys: () => ui.setSetting("input.keyboard", {}),
+  /** Two distinct buttons, one after the other. */
+  pickExitButtons: async (labels: PadKind, buttons: Btn[]) => {
+    const pick = (title: string, without: Btn | null, done: (b: Btn) => void | Promise<void>) =>
+      ui.openModal({
+        kind: "choice",
+        title,
+        options: buttons.filter((b) => b !== without).map((b) => ({ id: b, label: buttonLabel(labels, b) })),
+        pick: (id) => done(id as Btn),
+      });
+    await pick(t("set.exitButtons.first"), null, (a) =>
+      pick(t("set.exitButtons.second"), a, async (b) => {
+        await ui.closeModal();
+        await ui.setSetting("input.exitButtons", [a, b]);
+      }),
+    );
+  },
   reimport: async () => {
     await api.reimport();
     ui.importing = true;

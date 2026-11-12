@@ -34,6 +34,7 @@ export type NewPage =
   | { kind: "scraper" }
   | { kind: "manual"; id: number }
   | { kind: "settings" }
+  | { kind: "settings_sub"; sub: string; title: string }
   | { kind: "systems_editor" };
 export type Page = NewPage & { key: number };
 

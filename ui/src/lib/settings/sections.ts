@@ -1,13 +1,18 @@
 import { api } from "../api";
 import type { About } from "../bindings/About";
+import type { Btn } from "../bindings/Btn";
 import type { CollectionRow } from "../bindings/CollectionRow";
 import type { EventScripts } from "../bindings/EventScripts";
 import type { HomeSpec } from "../bindings/HomeSpec";
+import type { InputMap } from "../bindings/InputMap";
+import type { PadKind } from "../bindings/PadKind";
 import type { Settings } from "../bindings/Settings";
 import type { SystemEntry } from "../bindings/SystemEntry";
 import type { ThemeEntry } from "../bindings/ThemeEntry";
 import { collectionName } from "../collections";
-import { locale, plural, t } from "../i18n";
+import { buttonLabel, defaultActions } from "../glyphs";
+import { plural, locale, t } from "../i18n";
+import { KEY_ACTIONS, keyMap, prettyKey } from "../keymap";
 import type { Actions } from "./actions";
 import { seconds, type Item, type SectionId } from "./items";
 
@@ -20,6 +25,7 @@ export type SectionCtx = {
   about: About | null;
   warnings: string[];
   home: HomeSpec | null;
+  inputMap: InputMap | null;
   /** A code exists (Kiosk and Kid modes). */
   hasCode: boolean;
 };
@@ -32,11 +38,12 @@ export const emptyContext = (): SectionCtx => ({
   about: null,
   warnings: [],
   home: null,
+  inputMap: null,
   hasCode: false,
 });
 
 export async function loadContext(): Promise<SectionCtx> {
-  const [themes, systems, collections, scripts, about, warnings, home, mode] = await Promise.all([
+  const [themes, systems, collections, scripts, about, warnings, home, mode, inputMap] = await Promise.all([
     api.themes().catch(() => []),
     api.systemList().catch(() => []),
     api.collections(true).catch(() => []),
@@ -45,8 +52,9 @@ export async function loadContext(): Promise<SectionCtx> {
     api.importWarnings().catch(() => []),
     api.homeSpec().catch(() => null),
     api.modeState().catch(() => null),
+    api.inputMap().catch(() => null),
   ]);
-  return { themes, systems, collections, scripts, about, warnings, home, hasCode: mode?.hasCode ?? false };
+  return { themes, systems, collections, scripts, about, warnings, home, inputMap, hasCode: mode?.hasCode ?? false };
 }
 
 const toggle = (id: string, label: string, path: string): Item => ({ kind: "toggle", id, label, path });
@@ -264,11 +272,94 @@ function aboutItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
   ];
 }
 
+const PADS: PadKind[] = ["xbox", "playstation", "nintendo", "generic"];
+const REMAP_ACTIONS = ["accept", "back", "favorite", "sound", "tab_prev", "tab_next", "page_prev", "page_next", "menu", "select"];
+export const REMAP_BUTTONS: Btn[] = ["south", "east", "west", "north", "lb", "rb", "lt", "rt", "start", "select", "l3", "r3"];
+
+/** Whose button names to print for `kind` (the glyph style can force one). */
+function labelsFor(s: Settings, kind: PadKind): PadKind {
+  return s.input.glyphs === "auto" ? kind : s.input.glyphs;
+}
+
+function controlsItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
+  const labels = labelsFor(s, "xbox");
+  return [
+    {
+      kind: "choice",
+      id: "glyphs",
+      label: t("set.glyphs"),
+      path: "input.glyphs",
+      options: (["auto", "xbox", "playstation", "nintendo", "generic"] as const).map((v) => ({ value: v, label: t(`set.glyphs.${v}`) })),
+    },
+    toggle("confirmEast", t("set.confirmEast"), "input.nintendoConfirmEast"),
+    { kind: "sep", id: "sep1" },
+    ...PADS.map(
+      (k): Item => ({
+        kind: "action",
+        id: `pad:${k}`,
+        label: t(`set.pad.${k}`),
+        value: t(c.inputMap?.customized.includes(k) ? "set.pad.custom" : "set.pad.default"),
+        run: () => a.openSub(`pad:${k}`, t(`set.pad.${k}`)),
+      }),
+    ),
+    { kind: "action", id: "keyboard", label: t("set.keyboard"), run: () => a.openSub("keyboard", t("set.keyboard")) },
+    { kind: "sep", id: "sep2" },
+    toggle("exitCombo", t("set.exitCombo"), "launch.exitCombo"),
+    {
+      kind: "action",
+      id: "exitButtons",
+      label: t("set.exitButtons"),
+      value: t("set.exitButtons.value", {
+        a: buttonLabel(labels, s.input.exitButtons[0] as Btn),
+        b: buttonLabel(labels, s.input.exitButtons[1] as Btn),
+      }),
+      run: () => a.pickExitButtons(labels, REMAP_BUTTONS),
+    },
+  ];
+}
+
+/** Sub-pages of the settings (`pad:<kind>`, `keyboard`). */
+export function subItems(sub: string, s: Settings, map: InputMap | null, a: Actions): Item[] {
+  if (sub === "keyboard") {
+    const keys = keyMap(s.input.keyboard);
+    return [
+      ...KEY_ACTIONS.map(
+        (k): Item => ({
+          kind: "action",
+          id: `key:${k}`,
+          label: t(`set.action.${k}`),
+          value: keys[k].map(prettyKey).join(" · ") || t("set.none"),
+          run: () => void a.captureKey(k),
+        }),
+      ),
+      { kind: "sep", id: "sep" },
+      { kind: "action", id: "reset", label: t("set.keys.reset"), run: () => void a.resetKeys() },
+    ];
+  }
+  const kind = sub.slice(4) as PadKind;
+  const actions = map?.profiles[kind] ?? defaultActions(kind, s.input.nintendoConfirmEast);
+  const labels = labelsFor(s, kind);
+  return [
+    ...REMAP_ACTIONS.map(
+      (n): Item => ({
+        kind: "action",
+        id: `act:${n}`,
+        label: t(`set.action.${n}`),
+        value: actions[n] ? buttonLabel(labels, actions[n] as Btn) : "—",
+        run: () => a.capturePad(kind, n),
+      }),
+    ),
+    { kind: "sep", id: "sep" },
+    { kind: "action", id: "reset", label: t("set.pad.reset"), run: () => a.resetPad(kind) },
+  ];
+}
+
 type Builder = (s: Settings, c: SectionCtx, a: Actions) => Item[];
 
 /** Filled section by section (tasks 14 to 18). */
 const BUILDERS: Partial<Record<SectionId, Builder>> = {
   interface: interfaceItems,
+  controls: controlsItems,
   launch: launchItems,
   library: libraryItems,
   saver: saverItems,

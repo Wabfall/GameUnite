@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { setLanguage } from "../i18n";
 import type { Actions } from "./actions";
-import { emptyContext, sectionItems } from "./sections";
+import { emptyContext, sectionItems, subItems } from "./sections";
 import type { Settings } from "../bindings/Settings";
 
 /** Every action does nothing: only the shape of the sections is tested. */
@@ -65,5 +65,20 @@ describe("settings sections", () => {
     expect(ids("events")).toEqual(["ev:game-start", "timeout", "folder"]);
     expect(ids("about")[0]).toBe("version");
     expect(ids("parental")).toEqual(["mode", "code", "maxAge", "kidCollections"]);
+  });
+
+  it("Controls: glyphs, pads, keyboard, exit combo; a pad lists its 10 actions", () => {
+    const s = {
+      ...settings,
+      input: { nintendoConfirmEast: true, glyphs: "auto", profiles: {}, keyboard: {}, exitButtons: ["select", "start"] },
+      launch: { exitCombo: true },
+    } as unknown as Settings;
+    const map = { profiles: { xbox: { accept: "south", favorite: "north" } }, customized: [] };
+    const ids = sectionItems("controls", s, { ...emptyContext(), inputMap: map }, noActions).map((i) => i.id);
+    expect(ids).toEqual(["glyphs", "confirmEast", "sep1", "pad:xbox", "pad:playstation", "pad:nintendo", "pad:generic", "keyboard", "sep2", "exitCombo", "exitButtons"]);
+    const pad = subItems("pad:xbox", s, map, noActions);
+    expect(pad.filter((i) => i.kind === "action" && i.id.startsWith("act:")).length).toBe(10);
+    expect(pad.find((i) => i.id === "act:accept")).toMatchObject({ value: "A" });
+    expect(subItems("keyboard", s, map, noActions).find((i) => i.id === "key:favorite")).toMatchObject({ value: "F" });
   });
 });
