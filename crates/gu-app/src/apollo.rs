@@ -13,7 +13,7 @@ pub const STREAM_SESSION_FLAG: &str = "--stream-session";
 pub const GAMEUNITE_ICON: &[u8] = include_bytes!("../../../src-tauri/icons/32x32.png");
 
 /// What Settings › Remote play shows about Apollo/Sunshine.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct ApolloStatus {
@@ -22,18 +22,6 @@ pub struct ApolloStatus {
     pub service_running: bool,
     pub apps_path: Option<String>,
     pub app_present: bool,
-}
-
-impl Default for ApolloStatus {
-    fn default() -> Self {
-        Self {
-            installed: false,
-            service: None,
-            service_running: false,
-            apps_path: None,
-            app_present: false,
-        }
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -165,7 +153,7 @@ pub fn ensure_app_with_icon(apps_json: &str, exe: &Path, icon: Option<&Path>) ->
         }
         apps.push(Value::Object(app));
     }
-    Some(serde_json::to_string_pretty(&root).ok()?)
+    serde_json::to_string_pretty(&root).ok()
 }
 
 /// Writes the app into the real `apps.json` (one UAC prompt) and restarts the service.

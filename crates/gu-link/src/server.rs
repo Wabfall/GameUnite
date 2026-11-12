@@ -550,10 +550,11 @@ mod tests {
                 .status(),
             reqwest::StatusCode::ACCEPTED
         );
-        let played = host.played.lock().unwrap();
-        assert_eq!(played[0].game, "7");
-        assert_eq!(played[0].client_id.len(), 16);
-        drop(played);
+        {
+            let played = host.played.lock().unwrap();
+            assert_eq!(played[0].game, "7");
+            assert_eq!(played[0].client_id.len(), 16);
+        }
 
         assert_eq!(
             client
