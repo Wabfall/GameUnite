@@ -89,6 +89,12 @@ pub fn serve_file(path: &Path, range: Option<&str>) -> Response<Vec<u8>> {
 
 pub fn respond(state: &AppState, req: &Request<Vec<u8>>) -> Response<Vec<u8>> {
     let uri = req.uri();
+    if let Some(name) = uri.path().trim_start_matches('/').strip_prefix("theme/") {
+        return match state.theme_file(name) {
+            Some(p) => serve_file(&p, None),
+            None => status(StatusCode::NOT_FOUND),
+        };
+    }
     let Some(m) = parse_media_path(uri.path(), uri.query()) else {
         return status(StatusCode::BAD_REQUEST);
     };

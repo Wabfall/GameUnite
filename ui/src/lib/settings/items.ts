@@ -1,0 +1,53 @@
+import type { ChoiceOption } from "../launch";
+
+/** Sections of the settings screen (spec §11), in order. */
+export const SECTIONS = ["interface", "home", "theme", "controls", "launch", "library", "scraper", "saver", "parental", "events", "about"] as const;
+export type SectionId = (typeof SECTIONS)[number];
+
+export type Opt = { value: unknown; label: string; detail?: string };
+
+/** One line of a settings list. `toggle` and `choice` change a key of settings.json; `action`
+ * runs something (sub-page, dialog); `info` only shows. */
+export type Item =
+  | { kind: "toggle"; id: string; label: string; path: string; detail?: string }
+  | { kind: "choice"; id: string; label: string; path: string; options: Opt[]; title?: string }
+  | { kind: "action"; id: string; label: string; value?: string; danger?: boolean; run: () => void | Promise<void> }
+  | { kind: "info"; id: string; label: string; value: string }
+  | { kind: "sep"; id: string };
+
+export function getPath(obj: unknown, path: string): unknown {
+  return path
+    .split(".")
+    .reduce<unknown>((o, k) => (o !== null && typeof o === "object" ? (o as Record<string, unknown>)[k] : undefined), obj);
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+/** Text on the right of a line. */
+export function valueText(item: Item, s: unknown, on: string, off: string): string {
+  switch (item.kind) {
+    case "toggle":
+      return getPath(s, item.path) ? on : off;
+    case "choice": {
+      const v = getPath(s, item.path);
+      return item.options.find((o) => same(o.value, v))?.label ?? String(v ?? "");
+    }
+    case "action":
+      return item.value ?? "";
+    case "info":
+      return item.value;
+    default:
+      return "";
+  }
+}
+
+/** The options of a choice, the current one ticked; ids are indexes. */
+export function choiceOptions(item: Extract<Item, { kind: "choice" }>, s: unknown): ChoiceOption[] {
+  const v = getPath(s, item.path);
+  return item.options.map((o, i) => ({ id: String(i), label: o.label, detail: o.detail, on: same(o.value, v) }));
+}
+
+/** `1300` → `1,3 s` in French. */
+export function seconds(ms: number, locale: string): string {
+  return `${(ms / 1000).toLocaleString(locale, { maximumFractionDigits: 1 })} s`;
+}

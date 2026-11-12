@@ -1,10 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import type { About } from "./bindings/About";
 import type { CollectionRow } from "./bindings/CollectionRow";
 import type { EditField } from "./bindings/EditField";
 import type { EditValue } from "./bindings/EditValue";
 import type { EmulatorChoice } from "./bindings/EmulatorChoice";
 import type { Ended } from "./bindings/Ended";
+import type { EventScripts } from "./bindings/EventScripts";
 import type { GameDetail } from "./bindings/GameDetail";
 import type { GameFields } from "./bindings/GameFields";
 import type { GameFilter } from "./bindings/GameFilter";
@@ -12,20 +14,30 @@ import type { GameQuery } from "./bindings/GameQuery";
 import type { GameSummary } from "./bindings/GameSummary";
 import type { GenreCount } from "./bindings/GenreCount";
 import type { HomeRow } from "./bindings/HomeRow";
+import type { HomeSpec } from "./bindings/HomeSpec";
+import type { InputMap } from "./bindings/InputMap";
 import type { LaunchFailure } from "./bindings/LaunchFailure";
 import type { LibraryChanged } from "./bindings/LibraryChanged";
 import type { MediaKind } from "./bindings/MediaKind";
 import type { ModeChange } from "./bindings/ModeChange";
 import type { ModeView } from "./bindings/ModeView";
 import type { Nav } from "./bindings/Nav";
+import type { PadButton } from "./bindings/PadButton";
 import type { PadChanged } from "./bindings/PadChanged";
+import type { ScriptReport } from "./bindings/ScriptReport";
 import type { ScrapeScope } from "./bindings/ScrapeScope";
 import type { ScrapeStatus } from "./bindings/ScrapeStatus";
 import type { Screensaver } from "./bindings/Screensaver";
+import type { Settings } from "./bindings/Settings";
+import type { SettingsChanged } from "./bindings/SettingsChanged";
 import type { SortBy } from "./bindings/SortBy";
 import type { Started } from "./bindings/Started";
+import type { SystemEntry } from "./bindings/SystemEntry";
 import type { SystemRow } from "./bindings/SystemRow";
+import type { ThemeEntry } from "./bindings/ThemeEntry";
+import type { ThemeView } from "./bindings/ThemeView";
 import type { UiSettings } from "./bindings/UiSettings";
+import type { UpdateInfo } from "./bindings/UpdateInfo";
 
 export const api = {
   uiSettings: () => invoke<UiSettings>("ui_settings"),
@@ -66,6 +78,31 @@ export const api = {
   setDisc: (id: number, disc: string | null) => invoke<void>("set_disc", { id, disc }),
   openLog: () => invoke<void>("open_log"),
   reimport: () => invoke<void>("reimport"),
+  settings: () => invoke<Settings>("settings_get"),
+  /** One setting by its path in settings.json (`launch.killAfterS`). */
+  setSetting: (path: string, value: unknown) => invoke<SettingsChanged>("settings_set", { path, value }),
+  resetSettings: () => invoke<SettingsChanged>("settings_reset"),
+  inputMap: () => invoke<InputMap>("input_map"),
+  inputCapture: (on: boolean) => invoke<void>("input_capture", { on }),
+  remapPad: (kind: string, action: string, btn: string) => invoke<InputMap>("remap_pad", { kind, action, btn }),
+  resetPad: (kind: string) => invoke<InputMap>("reset_pad", { kind }),
+  systemList: () => invoke<SystemEntry[]>("system_list"),
+  homeSpec: () => invoke<HomeSpec>("home_spec"),
+  setHomeSpec: (spec: HomeSpec) => invoke<void>("set_home_spec", { spec }),
+  resetHome: () => invoke<void>("reset_home"),
+  themes: () => invoke<ThemeEntry[]>("themes"),
+  theme: () => invoke<ThemeView>("theme"),
+  duplicateTheme: (from: string, name: string) => invoke<string>("duplicate_theme", { from, name }),
+  setThemeValue: (id: string, path: string, value: unknown) =>
+    invoke<ThemeView>("set_theme_value", { id, path, value }),
+  deleteTheme: (id: string) => invoke<void>("delete_theme", { id }),
+  eventScripts: () => invoke<EventScripts[]>("event_scripts"),
+  testEvent: (event: string) => invoke<ScriptReport[]>("test_event", { event }),
+  about: () => invoke<About>("about"),
+  openFolder: (which: "config" | "logs" | "scripts" | "themes") => invoke<void>("open_folder", { which }),
+  importWarnings: () => invoke<string[]>("import_warnings"),
+  checkUpdate: () => invoke<UpdateInfo | null>("check_update"),
+  installUpdate: () => invoke<void>("install_update"),
   gameFields: (id: number) => invoke<GameFields | null>("game_fields", { id }),
   editGame: (id: number, field: EditField, value: EditValue) => invoke<void>("edit_game", { id, field, value }),
   resetField: (id: number, field: EditField) => invoke<void>("reset_field", { id, field }),
@@ -94,5 +131,8 @@ export const events = {
   gameEnded: on<Ended>("game_ended"),
   launchFailed: on<LaunchFailure>("launch_failed"),
   toast: on<string>("toast"),
+  padButton: on<PadButton>("pad_button"),
+  homeChanged: on<null>("home_changed"),
+  updateAvailable: on<UpdateInfo>("update_available"),
   scrapeProgress: on<ScrapeStatus>("scrape_progress"),
 };

@@ -1,17 +1,19 @@
 //! Tauri commands: thin wrappers over `AppState`, run off the main thread.
 
 use crate::events::{
-    LibraryChanged, ModeChange, ModeView, PadChanged, ScrapeStatus, Screensaver, UiSettings,
+    About, EventScripts, InputMap, LibraryChanged, ModeChange, ModeView, PadChanged, ScrapeStatus,
+    Screensaver, ScriptReport, SettingsChanged, UiSettings, UpdateInfo,
 };
 use crate::state::AppState;
 use gu_app::play::LaunchFailure;
 use gu_app::resolve::EmulatorChoice;
-use gu_app::settings::UiMode;
+use gu_app::settings::{Settings, UiMode};
+use gu_app::themes::{ThemeEntry, ThemeView};
 use gu_core::MediaKind;
 use gu_events::Event;
 use gu_library::{
     CollectionRow, EditField, EditValue, GameDetail, GameFields, GameFilter, GameQuery,
-    GameSummary, GenreCount, HomeRow, ScrapeScope, SortBy, SystemRow,
+    GameSummary, GenreCount, HomeRow, HomeSpec, ScrapeScope, SortBy, SystemEntry, SystemRow,
 };
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -235,6 +237,151 @@ pub fn open_log(app: AppHandle) -> CmdResult<()> {
     gu_launcher::open_uri(&path.to_string_lossy())
         .map(|_| ())
         .map_err(|e| e.to_string())
+}
+
+#[tauri::command(async)]
+pub fn settings_get(app: AppHandle) -> Settings {
+    app.state::<AppState>().settings()
+}
+
+/// One setting by its path; starts an import when the sources or consoles changed.
+#[tauri::command(async)]
+pub fn settings_set(
+    app: AppHandle,
+    path: String,
+    value: serde_json::Value,
+) -> CmdResult<SettingsChanged> {
+    let r = app
+        .state::<AppState>()
+        .settings_set(&path, value)
+        .map_err(err)?;
+    if r.reimport {
+        start_import(app.clone());
+    }
+    Ok(r)
+}
+
+#[tauri::command(async)]
+pub fn settings_reset(app: AppHandle) -> CmdResult<SettingsChanged> {
+    let r = app.state::<AppState>().settings_reset().map_err(err)?;
+    if r.reimport {
+        start_import(app.clone());
+    }
+    Ok(r)
+}
+
+#[tauri::command(async)]
+pub fn input_map(app: AppHandle) -> InputMap {
+    app.state::<AppState>().input_map()
+}
+
+#[tauri::command(async)]
+pub fn input_capture(app: AppHandle, on: bool) {
+    app.state::<AppState>().set_capture(on);
+}
+
+#[tauri::command(async)]
+pub fn remap_pad(app: AppHandle, kind: String, action: String, btn: String) -> CmdResult<InputMap> {
+    app.state::<AppState>()
+        .remap_pad(&kind, &action, &btn)
+        .map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn reset_pad(app: AppHandle, kind: String) -> CmdResult<InputMap> {
+    app.state::<AppState>().reset_pad(&kind).map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn system_list(app: AppHandle) -> CmdResult<Vec<SystemEntry>> {
+    app.state::<AppState>().system_list().map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn home_spec(app: AppHandle) -> HomeSpec {
+    app.state::<AppState>().home_spec()
+}
+
+#[tauri::command(async)]
+pub fn set_home_spec(app: AppHandle, spec: HomeSpec) -> CmdResult<()> {
+    app.state::<AppState>().set_home_spec(&spec).map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn reset_home(app: AppHandle) -> CmdResult<()> {
+    app.state::<AppState>().reset_home().map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn themes(app: AppHandle) -> Vec<ThemeEntry> {
+    app.state::<AppState>().themes()
+}
+
+#[tauri::command(async)]
+pub fn theme(app: AppHandle) -> ThemeView {
+    app.state::<AppState>().theme_view()
+}
+
+#[tauri::command(async)]
+pub fn duplicate_theme(app: AppHandle, from: String, name: String) -> CmdResult<String> {
+    app.state::<AppState>()
+        .duplicate_theme(&from, &name)
+        .map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn set_theme_value(
+    app: AppHandle,
+    id: String,
+    path: String,
+    value: serde_json::Value,
+) -> CmdResult<ThemeView> {
+    app.state::<AppState>()
+        .set_theme_value(&id, &path, value)
+        .map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn delete_theme(app: AppHandle, id: String) -> CmdResult<()> {
+    app.state::<AppState>().delete_theme(&id).map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn event_scripts(app: AppHandle) -> Vec<EventScripts> {
+    app.state::<AppState>().event_scripts()
+}
+
+#[tauri::command(async)]
+pub fn test_event(app: AppHandle, event: String) -> CmdResult<Vec<ScriptReport>> {
+    app.state::<AppState>().test_event(&event).map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn about(app: AppHandle) -> About {
+    app.state::<AppState>().about()
+}
+
+#[tauri::command(async)]
+pub fn open_folder(app: AppHandle, which: String) -> CmdResult<()> {
+    let p = app.state::<AppState>().folder(&which).map_err(err)?;
+    gu_launcher::open_uri(&p.to_string_lossy())
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command(async)]
+pub fn import_warnings(app: AppHandle) -> Vec<String> {
+    app.state::<AppState>().import_warnings()
+}
+
+#[tauri::command]
+pub async fn check_update(app: AppHandle) -> CmdResult<Option<UpdateInfo>> {
+    crate::updates::check(&app).await
+}
+
+#[tauri::command]
+pub async fn install_update(app: AppHandle) -> CmdResult<()> {
+    crate::updates::install(&app).await
 }
 
 #[tauri::command(async)]

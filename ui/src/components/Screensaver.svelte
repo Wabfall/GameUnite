@@ -50,5 +50,5 @@
     </div>
   </div>
   <div class="saver-clock">{clock}</div>
-  <div class="saver-hint"><b>{glyph(ui.pad?.kind ?? "keyboard", "accept", ui.confirmEast)}</b>{t("saver.play")}</div>
+  <div class="saver-hint"><b>{glyph(ui.glyphs, "accept")}</b>{t("saver.play")}</div>
 </div>

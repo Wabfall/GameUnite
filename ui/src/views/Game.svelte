@@ -62,11 +62,11 @@
   });
 
   $effect(() => {
-    const ok = active && !ui.inGame && !!g && has(g, "video");
+    const ok = active && !ui.inGame && ui.previewsOn && !!g && has(g, "video");
     const pl = player;
     if (!pl) return;
     untrack(() => {
-      if (ok) pl.play(id, 800, ui.sound);
+      if (ok) pl.play(id, Math.min(800, ui.previewDelay), ui.sound);
       else pl.stop();
     });
   });

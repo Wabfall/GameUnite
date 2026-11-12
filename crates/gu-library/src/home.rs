@@ -14,8 +14,9 @@ pub enum Shape {
     Wide,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default, rename_all = "camelCase")]
+#[ts(export)]
 pub struct RowFilter {
     /// Any of these, matched inside the genre text, case-insensitive.
     pub genre: Vec<String>,
@@ -25,8 +26,9 @@ pub struct RowFilter {
     pub min_players: Option<u8>,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default, rename_all = "camelCase")]
+#[ts(export)]
 pub struct RowSpec {
     #[serde(rename = "type")]
     pub kind: String,
@@ -48,10 +50,63 @@ pub struct RowSpec {
     pub reshuffle: Option<String>,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default)]
+#[ts(export)]
 pub struct HomeSpec {
     pub rows: Vec<RowSpec>,
+}
+
+/// Row types understood by `home_rows` (spec §10.1).
+pub const ROW_TYPES: [&str; 12] = [
+    "continue",
+    "favorites",
+    "because_you_played",
+    "systems",
+    "top_rated",
+    "collection",
+    "collections",
+    "never_played",
+    "random",
+    "filter",
+    "system",
+    "recently_added",
+];
+
+pub const MAX_ROWS: usize = 30;
+
+impl HomeSpec {
+    /// Refusals: `home_empty`, `home_too_many`, then `<code>:<row index>` with `row_type`,
+    /// `row_collection`, `row_system`, `row_filter`, `row_limit` (1 to 60), `row_rating` (0 to 1).
+    pub fn check(&self) -> std::result::Result<(), String> {
+        if self.rows.is_empty() {
+            return Err("home_empty".into());
+        }
+        if self.rows.len() > MAX_ROWS {
+            return Err("home_too_many".into());
+        }
+        for (i, r) in self.rows.iter().enumerate() {
+            let e = |code: &str| Err(format!("{code}:{i}"));
+            if !ROW_TYPES.contains(&r.kind.as_str()) {
+                return e("row_type");
+            }
+            let blank = |v: &Option<String>| v.as_deref().is_none_or(|s| s.trim().is_empty());
+            match r.kind.as_str() {
+                "collection" if blank(&r.collection) => return e("row_collection"),
+                "system" if blank(&r.system) => return e("row_system"),
+                "filter" if r.filter.is_none() => return e("row_filter"),
+                _ => {}
+            }
+            if r.limit.is_some_and(|l| !(1..=60).contains(&l)) {
+                return e("row_limit");
+            }
+            let out = |x: Option<f32>| x.is_some_and(|v| !(0.0..=1.0).contains(&v));
+            if out(r.min_rating) || out(r.filter.as_ref().and_then(|f| f.min_rating)) {
+                return e("row_rating");
+            }
+        }
+        Ok(())
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -517,5 +572,41 @@ mod tests {
             .home_rows(&spec(r#"{"rows":[{"type":"random","limit":2}]}"#), 2000)
             .unwrap();
         assert_eq!(rows[0].games.len(), 2);
+    }
+
+    #[test]
+    fn spec_check_refuses_broken_rows() {
+        assert_eq!(spec(r#"{"rows":[{"type":"favorites"}]}"#).check(), Ok(()));
+        assert_eq!(spec(r#"{"rows":[]}"#).check(), Err("home_empty".into()));
+        assert_eq!(
+            spec(r#"{"rows":[{"type":"x"}]}"#).check(),
+            Err("row_type:0".into())
+        );
+        assert_eq!(
+            spec(r#"{"rows":[{"type":"favorites"},{"type":"collection"}]}"#).check(),
+            Err("row_collection:1".into())
+        );
+        assert_eq!(
+            spec(r#"{"rows":[{"type":"system","system":""}]}"#).check(),
+            Err("row_system:0".into())
+        );
+        assert_eq!(
+            spec(r#"{"rows":[{"type":"filter"}]}"#).check(),
+            Err("row_filter:0".into())
+        );
+        assert_eq!(
+            spec(r#"{"rows":[{"type":"random","limit":0}]}"#).check(),
+            Err("row_limit:0".into())
+        );
+        assert_eq!(
+            spec(r#"{"rows":[{"type":"filter","filter":{"minRating":4}}]}"#).check(),
+            Err("row_rating:0".into())
+        );
+        let many = format!(
+            r#"{{"rows":[{}]}}"#,
+            vec![r#"{"type":"random"}"#; 31].join(",")
+        );
+        assert_eq!(spec(&many).check(), Err("home_too_many".into()));
+        assert_eq!(ROW_TYPES.len(), 12);
     }
 }

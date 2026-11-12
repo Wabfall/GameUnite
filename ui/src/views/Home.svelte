@@ -50,6 +50,7 @@
   // On start and after each import.
   $effect(() => {
     void ui.libraryVersion;
+    void ui.homeVersion;
     void ui.collectionsVersion;
     void load();
   });
@@ -85,7 +86,7 @@
       hero = { kind: "game", g };
       const a = art(g, "backdrop");
       if (a) ui.backdrop = a;
-      ui.preview = has(g, "video") ? { id: g.id, delay: 1300 } : null;
+      ui.preview = ui.previewsOn && has(g, "video") ? { id: g.id, delay: ui.previewDelay } : null;
     } else if (d.sys) {
       const s = systems.get(d.sys);
       if (!s) return;

@@ -4,7 +4,7 @@ export type Size = "poster" | "wide" | "backdrop";
 export type Want = MediaKind | "art";
 
 /** WebView2 exposes custom schemes as http://<scheme>.localhost. */
-const BASE =
+export const MEDIA_BASE =
   typeof navigator !== "undefined" && /Windows/.test(navigator.userAgent)
     ? "http://gu.localhost/"
     : "gu://localhost/";
@@ -19,7 +19,7 @@ export function bumpMedia(id: number): void {
 export function mediaUrl(id: number, want: Want, size?: Size): string {
   const v = versions.get(id);
   const q = [size ? `s=${size}` : "", v ? `v=${v}` : ""].filter(Boolean).join("&");
-  return `${BASE}${id}/${want}${q ? `?${q}` : ""}`;
+  return `${MEDIA_BASE}${id}/${want}${q ? `?${q}` : ""}`;
 }
 
 export interface WithMedia {

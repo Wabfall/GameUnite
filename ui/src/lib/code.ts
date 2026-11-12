@@ -1,5 +1,5 @@
-import type { PadKind } from "./bindings/PadKind";
-import { glyph, type Action } from "./glyphs";
+import type { Btn } from "./bindings/Btn";
+import { buttonLabel, glyph, type Action, type GlyphCtx } from "./glyphs";
 
 /** Same list as the core (`gu_app::modes::CODE_KEYS`). */
 export const CODE_KEYS = ["up", "down", "left", "right", "accept", "favorite", "sound", "tab_prev", "tab_next"] as const;
@@ -9,15 +9,15 @@ export const isCodeKey = (k: string): k is CodeKey => (CODE_KEYS as readonly str
 
 const ARROWS: Partial<Record<CodeKey, string>> = { up: "↑", down: "↓", left: "←", right: "→" };
 
-export function codeGlyph(k: CodeKey, kind: PadKind | "keyboard", confirmEast: boolean): string {
+export function codeGlyph(k: CodeKey, c: GlyphCtx): string {
   const arrow = ARROWS[k];
   if (arrow) return arrow;
   if (k === "tab_prev" || k === "tab_next") {
-    if (kind === "keyboard") return k === "tab_prev" ? "⇧Tab" : "Tab";
-    const [l, r] = glyph(kind, "tabs", confirmEast).split(" ");
-    return k === "tab_prev" ? l : (r ?? l);
+    if (c.kind === "keyboard") return k === "tab_prev" ? "⇧Tab" : "Tab";
+    const b = c.actions[k];
+    return b ? buttonLabel(c.labels, b as Btn) : "—";
   }
-  return glyph(kind, k as Action, confirmEast);
+  return glyph(c, k as Action);
 }
 
 /** Keyboard keys of the code entry. */

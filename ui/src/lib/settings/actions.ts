@@ -1,0 +1,332 @@
+import { api } from "../api";
+import type { Btn } from "../bindings/Btn";
+import type { PadKind } from "../bindings/PadKind";
+import type { SystemEntry } from "../bindings/SystemEntry";
+import { buttonLabel } from "../glyphs";
+import { plural, t } from "../i18n";
+import { assignKey, keyMap, type KeyAction } from "../keymap";
+import { emulatorOptions } from "../launch";
+import { applyTheme } from "../theme";
+import { ui } from "../ui.svelte";
+
+/** What the lines of the settings screen do besides changing a value. */
+export const actions = {
+  changeMode: () => ui.changeMode(),
+  newCode: () => ui.newCode(),
+  startSaver: () => ui.startSaver(),
+  /** A dialog with lines of text (scripts report, unreadable files). */
+  report: (title: string, text: string, lines: string[]) => ui.openModal({ kind: "report", title, text, lines }),
+  openFolder: async (which: "config" | "logs" | "scripts" | "themes") => {
+    try {
+      await api.openFolder(which);
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
+  },
+  notify: (text: string) => ui.notify(text),
+  openSystemsEditor: () => ui.open({ kind: "systems_editor" }),
+  openHomeEditor: () => ui.open({ kind: "home_editor" }),
+  openScraper: () => ui.open({ kind: "scraper" }),
+  /** An ordered list (sources, regions, languages): A moves the entry picked to the top. */
+  reorderList: async (path: string, title: string, current: string[], label: (v: string) => string) => {
+    const show = async (list: string[]): Promise<void> => {
+      await ui.openModal({
+        kind: "choice",
+        title,
+        options: list.map((v, i) => ({ id: v, label: `${i + 1}. ${label(v)}`, detail: i ? t("set.list.top") : undefined })),
+        pick: async (id) => {
+          const next = [id, ...list.filter((x) => x !== id)];
+          if (await ui.setSetting(path, next)) await show(next);
+        },
+      });
+    };
+    await show(current);
+  },
+  /** A set of words (media kinds, fields): A ticks or unticks. */
+  toggleList: async (path: string, title: string, all: { value: string; label: string }[], current: string[]) => {
+    const show = async (cur: string[], keep?: string): Promise<void> => {
+      await ui.openModal({
+        kind: "choice",
+        title,
+        keep,
+        options: all.map((o) => ({ id: o.value, label: o.label, on: cur.includes(o.value) })),
+        pick: async (id) => {
+          const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+          if (await ui.setSetting(path, next)) await show(next, id);
+        },
+      });
+    };
+    await show(current);
+  },
+  resetHome: async () => {
+    if (!(await ui.confirm(t("homeedit.reset.confirm"), t("homeedit.reset")))) return;
+    try {
+      await api.resetHome();
+      ui.homeVersion++;
+      ui.settingsVersion++;
+      ui.notify(t("homeedit.reset.done"));
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
+  },
+  openSub: (sub: string, title: string) => ui.open({ kind: "settings_sub", sub, title }),
+  /** A copy of the active theme, then switched to it. */
+  duplicateTheme: (from: string, name: string) =>
+    ui.askText(
+      t("theme.dup.title"),
+      t("theme.dup.name", { name }),
+      async (v) => {
+        try {
+          const id = await api.duplicateTheme(from, v);
+          await ui.closeModal();
+          if (await ui.setSetting("display.theme", id)) {
+            ui.settingsVersion++;
+            ui.notify(t("theme.dup.done", { name: v }));
+          }
+        } catch (e) {
+          ui.notify(ui.errorText(e));
+        }
+      },
+      40,
+    ),
+  /** One value of the active (user) theme; the interface follows at once. */
+  themeValue: async (path: string, value: unknown) => {
+    const id = ui.theme?.id;
+    if (!id) return;
+    try {
+      const v = await api.setThemeValue(id, path, value);
+      applyTheme(v);
+      ui.theme = v;
+      ui.homeVersion++;
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
+  },
+  /** A list of values for a theme line; `set` applies the one picked. */
+  themeChoice: (title: string, options: { value: unknown; label: string; on: boolean }[], set: (v: unknown) => Promise<void>) =>
+    ui.openModal({
+      kind: "choice",
+      title,
+      options: options.map((o, i) => ({ id: String(i), label: o.label, on: o.on })),
+      pick: async (id) => {
+        await ui.closeModal();
+        await set(options[Number(id)].value);
+      },
+    }),
+  deleteTheme: async (id: string, name: string) => {
+    if (!(await ui.confirm(t("theme.delete.confirm", { name }), t("theme.delete.yes")))) return;
+    try {
+      await api.deleteTheme(id);
+      ui.applySettings(await api.settings());
+      await ui.reloadTheme();
+      ui.settingsVersion++;
+      ui.notify(t("theme.delete.done", { name }));
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
+  },
+  /** The next button pressed on any pad does `action` on this kind of pad (swapped). */
+  capturePad: (kind: PadKind, action: string) =>
+    ui.openModal({
+      kind: "capture",
+      title: t("capture.pad", { action: t(`set.action.${action}`) }),
+      target: "pad",
+      done: async (btn) => {
+        try {
+          ui.inputMap = await api.remapPad(kind, action, btn);
+        } catch (e) {
+          ui.notify(ui.errorText(e));
+        }
+      },
+    }),
+  resetPad: async (kind: PadKind) => {
+    try {
+      ui.inputMap = await api.resetPad(kind);
+      ui.notify(t("set.pad.reset.done"));
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
+  },
+  /** The next key typed does `action` alone. */
+  captureKey: (action: KeyAction) =>
+    ui.openModal({
+      kind: "capture",
+      title: t("capture.key", { action: t(`set.action.${action}`) }),
+      target: "key",
+      done: async (key) => {
+        await ui.setSetting("input.keyboard", assignKey(keyMap(ui.settings?.input.keyboard), action, key));
+      },
+    }),
+  resetKeys: () => ui.setSetting("input.keyboard", {}),
+  /** Two distinct buttons, one after the other. */
+  pickExitButtons: async (labels: PadKind, buttons: Btn[]) => {
+    const pick = (title: string, without: Btn | null, done: (b: Btn) => void | Promise<void>) =>
+      ui.openModal({
+        kind: "choice",
+        title,
+        options: buttons.filter((b) => b !== without).map((b) => ({ id: b, label: buttonLabel(labels, b) })),
+        pick: (id) => done(id as Btn),
+      });
+    await pick(t("set.exitButtons.first"), null, (a) =>
+      pick(t("set.exitButtons.second"), a, async (b) => {
+        await ui.closeModal();
+        await ui.setSetting("input.exitButtons", [a, b]);
+      }),
+    );
+  },
+  reimport: async () => {
+    await api.reimport();
+    ui.importing = true;
+    ui.notify(t("set.reimport.started"));
+  },
+  /** A list of words in settings.json (`launch.selfExitEmulators`): A removes, "Add…" types. */
+  editList: async (path: string, title: string, current: string[], canAdd = true) => {
+    const show = async (list: string[]): Promise<void> => {
+      await ui.openModal({
+        kind: "choice",
+        title,
+        options: [
+          ...list.map((v) => ({ id: `x:${v}`, label: v, detail: t("set.list.remove") })),
+          ...(canAdd ? [{ id: "add", label: t("set.list.add") }] : []),
+        ],
+        pick: async (id) => {
+          if (id === "add") {
+            await ui.askText(title, "", async (v) => {
+              const next = [...list.filter((x) => x !== v.toLowerCase()), v.toLowerCase()];
+              if (await ui.setSetting(path, next)) await show(next);
+            });
+            return;
+          }
+          const next = list.filter((x) => x !== id.slice(2));
+          if (await ui.setSetting(path, next)) await show(next);
+        },
+      });
+    };
+    await show(current);
+  },
+  /** A folder typed with the keyboard, or "detect automatically" (null). */
+  editPath: async (path: string, title: string, current: string | null) => {
+    await ui.openModal({
+      kind: "choice",
+      title,
+      options: [
+        { id: "type", label: t("set.path.type"), detail: current ?? undefined },
+        { id: "auto", label: t("set.path.auto"), on: current === null },
+      ],
+      pick: async (id) => {
+        if (id === "auto") {
+          await ui.closeModal();
+          await ui.setSetting(path, null);
+          return;
+        }
+        await ui.askText(
+          title,
+          current ?? "",
+          async (v) => {
+            if (await ui.setSetting(path, v)) await ui.closeModal();
+          },
+          260,
+        );
+      },
+    });
+  },
+  /** Settings › Launching › Emulators per console: a console, then its emulator. */
+  systemEmulators: async (systems: SystemEntry[]) => {
+    await ui.openModal({
+      kind: "choice",
+      title: t("set.emulators"),
+      options: systems.filter((s) => !s.hidden).map((s) => ({ id: s.id, label: s.fullName })),
+      pick: async (id) => {
+        const choice = await api.systemEmulatorChoice(id).catch(() => null);
+        if (!choice) {
+          ui.notify(t("set.emulators.none"));
+          return;
+        }
+        await ui.openModal({
+          kind: "choice",
+          title: t("set.emulators.for", { name: systems.find((s) => s.id === id)?.fullName ?? id }),
+          options: emulatorOptions(choice),
+          pick: async (label) => {
+            try {
+              await api.setSystemEmulator(id, label || null);
+            } catch (e) {
+              ui.notify(ui.errorText(e));
+            }
+            await ui.closeModal();
+          },
+        });
+      },
+    });
+  },
+  /** Collections shown in Kid mode: A ticks or unticks; none ticked = all. */
+  kidCollections: async (all: { name: string; label: string }[], current: string[]) => {
+    const show = async (list: string[], keep?: string): Promise<void> => {
+      await ui.openModal({
+        kind: "choice",
+        title: t("set.kid.collections"),
+        keep,
+        options: all.map((c) => ({ id: c.name, label: c.label, on: list.includes(c.name) })),
+        pick: async (name) => {
+          const next = list.includes(name) ? list.filter((x) => x !== name) : [...list, name];
+          if (await ui.setSetting("kid.collections", next)) await show(next, name);
+        },
+      });
+    };
+    await show(current);
+  },
+  /** Runs the scripts of an event now (after a confirmation) and shows what they did. */
+  testEvent: async (event: string, scripts: string[]) => {
+    if (!scripts.length) {
+      ui.notify(t("set.events.none"));
+      return;
+    }
+    if (!(await ui.confirm(t("set.events.confirm", { n: scripts.length, event }), t("set.events.run")))) return;
+    try {
+      const runs = await api.testEvent(event);
+      const lines = runs.map((r) =>
+        [
+          r.script,
+          r.error ? t("set.events.error", { e: r.error }) : r.timedOut ? t("set.events.timeout") : t("set.events.code", { c: r.exitCode ?? "?" }),
+          ...r.toasts.map((m) => `  « ${m} »`),
+        ].join(" · "),
+      );
+      await ui.openModal({ kind: "report", title: t("set.events.report", { event }), text: "", lines });
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
+  },
+  checkUpdate: async () => {
+    try {
+      const u = await api.checkUpdate();
+      if (!u) {
+        ui.notify(t("error.update_none"));
+        return;
+      }
+      if (await ui.confirm(t("set.update.found", { v: u.version }), t("set.update.install"))) {
+        ui.notify(t("set.update.installing"));
+        await api.installUpdate();
+      }
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
+  },
+  resetSettings: async () => {
+    if (!(await ui.confirm(t("set.reset.confirm"), t("set.reset.yes")))) return;
+    try {
+      const before = ui.settings?.language;
+      const r = await api.resetSettings();
+      ui.applySettings(r.settings);
+      ui.inputMap = await api.inputMap();
+      await ui.reloadTheme();
+      if (r.reimport) ui.importing = true;
+      ui.notify(t("set.reset.done"));
+      if (before !== r.settings.language) location.reload();
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
+  },
+  plural,
+  t,
+};
+
+export type Actions = typeof actions;

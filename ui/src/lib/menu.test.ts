@@ -7,8 +7,14 @@ describe("quick menu", () => {
   it("a game in a list, Full mode", () => {
     expect(menuEntries({ ...base, game: { id: 1, name: "Zelda", collections: 2 }, list: { sort: "name" } })).toEqual([
       "surprise", "filter", "letter", "add_to_collection", "emulator", "edit", "scrape_game", "hide_game",
-      "show_hidden_games", "scraper", "screensaver", "mode", "code", "quit",
+      "show_hidden_games", "scraper", "settings", "screensaver", "mode", "code", "quit",
     ]);
+  });
+
+  it("a PC game can be excluded", () => {
+    const e = menuEntries({ ...base, game: { id: 1, name: "Hades", collections: 0, pc: "steam:1145360" } });
+    expect(e.slice(0, 4)).toEqual(["surprise", "add_to_collection", "emulator", "exclude_pc"]);
+    expect(menuEntries({ ...base, mode: "kiosk", game: { id: 1, name: "Hades", collections: 0, pc: "steam:1" } })).not.toContain("exclude_pc");
   });
 
   it("a game on its custom collection's page", () => {
@@ -23,12 +29,12 @@ describe("quick menu", () => {
 
   it("collections", () => {
     expect(menuEntries({ ...base, collection: { id: 1, kind: "auto", hidden: false }, collectionsTab: true })).toEqual([
-      "surprise", "group", "hide", "show_hidden", "show_hidden_games", "scraper", "screensaver", "mode", "code", "quit",
+      "surprise", "group", "hide", "show_hidden", "show_hidden_games", "scraper", "settings", "screensaver", "mode", "code", "quit",
     ]);
     expect(
       menuEntries({ ...base, collection: { id: 2, kind: "custom", hidden: true }, collectionsTab: true, showHidden: true }),
     ).toEqual([
-      "surprise", "rename", "delete", "move_up", "move_down", "group", "unhide", "hide_hidden", "show_hidden_games", "scraper", "screensaver", "mode", "code", "quit",
+      "surprise", "rename", "delete", "move_up", "move_down", "group", "unhide", "hide_hidden", "show_hidden_games", "scraper", "settings", "screensaver", "mode", "code", "quit",
     ]);
   });
 
@@ -43,7 +49,7 @@ describe("quick menu", () => {
       "emulator", "edit", "scrape_game", "unhide_game",
     ]);
     expect(e).toContain("scrape_system");
-    expect(e.slice(e.indexOf("show_hidden_games"))).toEqual(["show_hidden_games", "scraper", "screensaver", "mode", "code", "quit"]);
+    expect(e.slice(e.indexOf("show_hidden_games"))).toEqual(["show_hidden_games", "scraper", "settings", "screensaver", "mode", "code", "quit"]);
     expect(menuEntries({ ...base, showHiddenGames: true })).toContain("hide_hidden_games");
     const kid = menuEntries({ ...base, mode: "kid", game: { id: 1, name: "Zelda", collections: 0 } });
     for (const a of ["edit", "scrape_game", "hide_game", "scraper", "show_hidden_games"]) expect(kid).not.toContain(a);

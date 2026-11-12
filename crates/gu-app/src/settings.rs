@@ -1,14 +1,19 @@
-//! `settings.json` (milestone 1a subset).
+//! `settings.json`: every setting of GameUnite (spec §11), exported to TypeScript.
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use ts_rs::TS;
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default, rename_all = "camelCase")]
+#[ts(export)]
 pub struct Settings {
+    #[ts(type = "string | null")]
     pub esde_data_dir: Option<PathBuf>,
+    #[ts(type = "string | null")]
     pub esde_install_dir: Option<PathBuf>,
+    #[ts(type = "string | null")]
     pub rom_dir: Option<PathBuf>,
     pub pc_games: PcGamesSettings,
     /// `fr` or `en`; `None` follows the system language.
@@ -21,16 +26,23 @@ pub struct Settings {
     pub interface: InterfaceSettings,
     pub kid: KidSettings,
     pub screensaver: ScreensaverSettings,
+    pub display: DisplaySettings,
+    pub updates: UpdateSettings,
     pub scraper: ScraperSettings,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default, rename_all = "camelCase")]
+#[ts(export)]
 pub struct LibrarySettings {
     /// A game missing from its folder is deleted, with its data, after this many days.
     pub purge_missing_after_days: u32,
     /// Hidden games come back in lists, greyed (Full mode only).
     pub show_hidden_games: bool,
+    /// Consoles not shown, games included.
+    pub hidden_systems: Vec<String>,
+    /// Consoles shown first, in this order; the others follow in ES-DE's order.
+    pub system_order: Vec<String>,
 }
 
 impl Default for LibrarySettings {
@@ -38,12 +50,15 @@ impl Default for LibrarySettings {
         Self {
             purge_missing_after_days: 30,
             show_hidden_games: false,
+            hidden_systems: Vec::new(),
+            system_order: Vec::new(),
         }
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default, rename_all = "camelCase")]
+#[ts(export)]
 pub struct EsdeCompat {
     /// Write favorites, play counts, play time and emulator choices back to ES-DE gamelists.
     pub write_back: bool,
@@ -55,23 +70,49 @@ impl Default for EsdeCompat {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum GlyphStyle {
+    /// From the gamepad plugged in.
+    #[default]
+    Auto,
+    Xbox,
+    Playstation,
+    Nintendo,
+    Generic,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default, rename_all = "camelCase")]
+#[ts(export)]
 pub struct InputSettings {
     /// Nintendo pads: the right button (A) confirms and the bottom one (B) goes back.
     pub nintendo_confirm_east: bool,
+    pub glyphs: GlyphStyle,
+    /// Pad kind (`xbox`…) → whole profile `button → action`; absent: the default.
+    pub profiles: BTreeMap<String, BTreeMap<String, String>>,
+    /// Action → keys (`Enter`, `Shift+Tab`, `f`…); absent: the default keys.
+    pub keyboard: BTreeMap<String, Vec<String>>,
+    /// Pressed together twice within 3 s: leave the game.
+    pub exit_buttons: Vec<String>,
 }
 
 impl Default for InputSettings {
     fn default() -> Self {
         Self {
             nintendo_confirm_east: true,
+            glyphs: GlyphStyle::Auto,
+            profiles: BTreeMap::new(),
+            keyboard: BTreeMap::new(),
+            exit_buttons: vec!["select".into(), "start".into()],
         }
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default, rename_all = "camelCase")]
+#[ts(export)]
 pub struct PcGamesSettings {
     pub steam: bool,
     pub epic: bool,
@@ -94,8 +135,9 @@ impl Default for PcGamesSettings {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default, rename_all = "camelCase")]
+#[ts(export)]
 pub struct LaunchSettings {
     pub minimize_on_launch: bool,
     /// Videos stopped and gamepads ignored by the interface during a game.
@@ -105,7 +147,9 @@ pub struct LaunchSettings {
     /// Select + Start twice closes the game.
     pub exit_combo: bool,
     /// Seconds between the close request and the forced stop.
+    #[ts(type = "number")]
     pub kill_after_s: u64,
+    #[ts(type = "number")]
     pub pc_kill_after_s: u64,
     /// Executable names (start, lower case) of emulators that handle the exit themselves.
     pub self_exit_emulators: Vec<String>,
@@ -129,10 +173,12 @@ impl Default for LaunchSettings {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default, rename_all = "camelCase")]
+#[ts(export)]
 pub struct EventSettings {
     /// A script still running after this many seconds is stopped.
+    #[ts(type = "number")]
     pub timeout_s: u64,
 }
 
@@ -142,8 +188,9 @@ impl Default for EventSettings {
     }
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
+#[ts(export)]
 pub enum UiMode {
     #[default]
     Full,
@@ -167,16 +214,49 @@ impl UiMode {
     }
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum PreviewSound {
+    /// Muted until the first action (WebView rule), then on.
+    #[default]
+    Auto,
+    Always,
+    Never,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default, rename_all = "camelCase")]
+#[ts(export)]
 pub struct InterfaceSettings {
     pub mode: UiMode,
     /// Four of `up`, `down`, `left`, `right`, `accept`, `favorite`, `sound`, `tab_prev`, `tab_next`.
     pub code: Vec<String>,
+    pub start_fullscreen: bool,
+    pub start_with_windows: bool,
+    /// Preview videos on the home and the game page.
+    pub previews: bool,
+    pub preview_delay_ms: u32,
+    pub preview_sound: PreviewSound,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+impl Default for InterfaceSettings {
+    fn default() -> Self {
+        Self {
+            mode: UiMode::Full,
+            code: Vec::new(),
+            start_fullscreen: false,
+            start_with_windows: false,
+            previews: true,
+            preview_delay_ms: 1300,
+            preview_sound: PreviewSound::Auto,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default, rename_all = "camelCase")]
+#[ts(export)]
 pub struct KidSettings {
     /// Games rated for this age or less are allowed too (when the scraper filled the rating).
     pub max_age: Option<u8>,
@@ -184,16 +264,18 @@ pub struct KidSettings {
     pub collections: Vec<String>,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
+#[ts(export)]
 pub enum ScreensaverKind {
     #[default]
     Video,
     Slideshow,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default, rename_all = "camelCase")]
+#[ts(export)]
 pub struct ScreensaverSettings {
     /// Minutes without any action; 0: never.
     pub delay_min: u32,
@@ -212,8 +294,55 @@ impl Default for ScreensaverSettings {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum Density {
+    /// Compact under 820 px of height, normal otherwise.
+    #[default]
+    Auto,
+    Compact,
+    Normal,
+    Large,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default, rename_all = "camelCase")]
+#[ts(export)]
+pub struct DisplaySettings {
+    /// `salon` or a folder of `<configuration>\themes\`.
+    pub theme: String,
+    pub density: Density,
+    /// Percent, 80 to 140.
+    pub text_scale: u32,
+    /// Safe margins for TVs that crop the picture, percent, 0 to 5.
+    pub overscan: u32,
+}
+
+impl Default for DisplaySettings {
+    fn default() -> Self {
+        Self {
+            theme: "salon".into(),
+            density: Density::Auto,
+            text_scale: 100,
+            overscan: 0,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(default, rename_all = "camelCase")]
+#[ts(export)]
+pub struct UpdateSettings {
+    /// Off while the repository is private (spec §13).
+    pub enabled: bool,
+    /// `https://…/latest.json` of the updater; empty: none.
+    pub endpoint: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(default, rename_all = "camelCase")]
+#[ts(export)]
 pub struct ScraperSettings {
     /// `screenscraper`, `launchbox`, `libretro`, asked in this order.
     pub sources: Vec<String>,
@@ -256,6 +385,113 @@ impl Default for ScraperSettings {
             retry_days: 30,
         }
     }
+}
+
+/// Actions of the remappable keyboard (`input.keyboard`).
+pub const KEY_ACTIONS: [&str; 11] = [
+    "accept",
+    "back",
+    "favorite",
+    "sound",
+    "tab_prev",
+    "tab_next",
+    "page_prev",
+    "page_next",
+    "menu",
+    "select",
+    "fullscreen",
+];
+
+/// A theme folder name: 1 to 40 of `a-z`, `0-9`, `-`.
+pub fn valid_theme_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 40
+        && id
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+
+/// Values out of range: `setting_invalid:<path>` with the path of `settings.json`.
+pub fn validate(s: &Settings) -> Result<(), String> {
+    let bad = |what: &str| Err(format!("setting_invalid:{what}"));
+    if s.language
+        .as_deref()
+        .is_some_and(|l| l != "fr" && l != "en")
+    {
+        return bad("language");
+    }
+    if !(1..=120).contains(&s.launch.kill_after_s) {
+        return bad("launch.killAfterS");
+    }
+    if !(1..=300).contains(&s.launch.pc_kill_after_s) {
+        return bad("launch.pcKillAfterS");
+    }
+    if !(1..=600).contains(&s.events.timeout_s) {
+        return bad("events.timeoutS");
+    }
+    if !(1..=3650).contains(&s.library.purge_missing_after_days) {
+        return bad("library.purgeMissingAfterDays");
+    }
+    if s.screensaver.delay_min > 240 {
+        return bad("screensaver.delayMin");
+    }
+    let src = s.screensaver.source.as_str();
+    if !(src == "all"
+        || src == "favorites"
+        || src
+            .strip_prefix("collection:")
+            .is_some_and(|n| !n.trim().is_empty()))
+    {
+        return bad("screensaver.source");
+    }
+    if s.kid.max_age.is_some_and(|a| a > 18) {
+        return bad("kid.maxAge");
+    }
+    if s.interface.preview_delay_ms > 10_000 {
+        return bad("interface.previewDelayMs");
+    }
+    if !valid_theme_id(&s.display.theme) {
+        return bad("display.theme");
+    }
+    if !(80..=140).contains(&s.display.text_scale) {
+        return bad("display.textScale");
+    }
+    if s.display.overscan > 5 {
+        return bad("display.overscan");
+    }
+    if gu_input::check_exit_buttons(&s.input.exit_buttons).is_err() {
+        return bad("input.exitButtons");
+    }
+    if s.input.profiles.iter().any(|(kind, p)| {
+        gu_input::PadKind::parse(kind).is_none() || gu_input::Profile::check(p).is_err()
+    }) {
+        return bad("input.profiles");
+    }
+    let mut keys: Vec<&String> = Vec::new();
+    for (action, list) in &s.input.keyboard {
+        if !KEY_ACTIONS.contains(&action.as_str())
+            || list.iter().any(|k| k.is_empty() || keys.contains(&k))
+        {
+            return bad("input.keyboard");
+        }
+        keys.extend(list);
+    }
+    if !(1..=365).contains(&s.scraper.retry_days) {
+        return bad("scraper.retryDays");
+    }
+    if !s.updates.endpoint.is_empty() && !s.updates.endpoint.starts_with("https://") {
+        return bad("updates.endpoint");
+    }
+    Ok(())
+}
+
+/// What the gamepad thread needs from the settings.
+pub fn input_config(s: &Settings) -> gu_input::InputConfig {
+    gu_input::InputConfig::new(
+        s.input.nintendo_confirm_east,
+        &s.input.profiles,
+        &s.input.exit_buttons,
+    )
 }
 
 pub fn load_settings(path: &Path) -> anyhow::Result<Settings> {
@@ -374,5 +610,89 @@ mod tests {
         assert!(s.launch.exit_combo && s.launch.return_to_front && !s.launch.minimize_on_launch);
         assert_eq!(s.launch.self_exit_emulators, vec!["retroarch"]);
         assert_eq!(s.events.timeout_s, 5);
+    }
+
+    #[test]
+    fn milestone_5_defaults() {
+        let s: Settings = serde_json::from_str("{}").unwrap();
+        assert_eq!(s.display.theme, "salon");
+        assert_eq!(s.display.density, Density::Auto);
+        assert_eq!((s.display.text_scale, s.display.overscan), (100, 0));
+        assert!(
+            s.interface.previews
+                && !s.interface.start_fullscreen
+                && !s.interface.start_with_windows
+        );
+        assert_eq!(s.interface.preview_delay_ms, 1300);
+        assert_eq!(s.interface.preview_sound, PreviewSound::Auto);
+        assert_eq!(s.input.glyphs, GlyphStyle::Auto);
+        assert_eq!(s.input.exit_buttons, vec!["select", "start"]);
+        assert!(s.input.profiles.is_empty() && s.input.keyboard.is_empty());
+        assert!(s.library.hidden_systems.is_empty() && s.library.system_order.is_empty());
+        assert!(!s.updates.enabled && s.updates.endpoint.is_empty());
+        assert_eq!(validate(&s), Ok(()));
+    }
+
+    #[test]
+    fn validation_refuses_out_of_range_values() {
+        let ok = Settings::default();
+        let bad = |f: &dyn Fn(&mut Settings), what: &str| {
+            let mut s = ok.clone();
+            f(&mut s);
+            assert_eq!(validate(&s), Err(format!("setting_invalid:{what}")));
+        };
+        bad(&|s| s.language = Some("de".into()), "language");
+        bad(&|s| s.launch.kill_after_s = 0, "launch.killAfterS");
+        bad(&|s| s.display.overscan = 6, "display.overscan");
+        bad(&|s| s.display.text_scale = 200, "display.textScale");
+        bad(&|s| s.display.theme = "../x".into(), "display.theme");
+        bad(
+            &|s| s.screensaver.source = "collection:".into(),
+            "screensaver.source",
+        );
+        bad(
+            &|s| s.input.exit_buttons = vec!["start".into()],
+            "input.exitButtons",
+        );
+        bad(
+            &|s| {
+                s.input.profiles.insert(
+                    "xbox".into(),
+                    [("south".to_string(), "accept".to_string())].into(),
+                );
+            },
+            "input.profiles",
+        );
+        bad(
+            &|s| {
+                s.input.keyboard.insert("jump".into(), vec!["j".into()]);
+            },
+            "input.keyboard",
+        );
+        bad(
+            &|s| s.updates.endpoint = "http://x".into(),
+            "updates.endpoint",
+        );
+    }
+
+    #[test]
+    fn input_config_follows_the_settings() {
+        let mut s = Settings::default();
+        s.input.exit_buttons = vec!["lb".into(), "rb".into()];
+        s.input.nintendo_confirm_east = false;
+        let c = input_config(&s);
+        assert_eq!(c.exit, [gu_input::Btn::Lb, gu_input::Btn::Rb]);
+        assert_eq!(
+            c.profile(gu_input::PadKind::Nintendo)
+                .nav(gu_input::Btn::South),
+            Some(gu_input::Nav::Accept)
+        );
+    }
+
+    #[test]
+    fn theme_ids() {
+        assert!(valid_theme_id("salon") && valid_theme_id("mon-theme-2"));
+        assert!(!valid_theme_id("") && !valid_theme_id("Salon") && !valid_theme_id("a.b"));
+        assert!(!valid_theme_id(&"x".repeat(41)));
     }
 }

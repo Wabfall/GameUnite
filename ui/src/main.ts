@@ -9,11 +9,18 @@ import "./styles/salon.css";
 import { mount } from "svelte";
 import App from "./App.svelte";
 import { api } from "./lib/api";
-import { setLanguage } from "./lib/i18n";
+import { applyDisplay } from "./lib/display";
+import { setLanguage, t } from "./lib/i18n";
+import { applyTheme } from "./lib/theme";
 import { ui } from "./lib/ui.svelte";
 
 async function start(): Promise<void> {
-  const settings = await api.uiSettings().catch(() => null);
+  const [settings, full, theme, map] = await Promise.all([
+    api.uiSettings().catch(() => null),
+    api.settings().catch(() => null),
+    api.theme().catch(() => null),
+    api.inputMap().catch(() => null),
+  ]);
   setLanguage(settings?.language);
   ui.confirmEast = settings?.nintendoConfirmEast ?? true;
   ui.pauseInterface = settings?.pauseInterface ?? true;
@@ -21,6 +28,12 @@ async function start(): Promise<void> {
   ui.mode = (settings?.mode as typeof ui.mode | undefined) ?? "full";
   ui.saverDelayMin = settings?.screensaverDelayMin ?? 10;
   ui.showHiddenGames = settings?.showHiddenGames ?? false;
+  if (full) ui.applySettings(full);
+  if (theme) {
+    applyTheme(theme);
+    ui.theme = theme;
+  }
+  if (map) ui.inputMap = map;
   const pad = await api.padState().catch(() => null);
   if (pad?.connected) ui.pad = { kind: pad.kind, name: pad.name };
   else
@@ -29,6 +42,10 @@ async function start(): Promise<void> {
       if (p?.connected) ui.pad = { kind: p.kind, name: p.name };
     }, 1000);
   mount(App, { target: document.getElementById("app")! });
+  if (theme?.warning) ui.notify(t("theme.broken"));
+  window.addEventListener("resize", () => {
+    if (ui.settings) applyDisplay(ui.settings.display);
+  });
 }
 
 void start();

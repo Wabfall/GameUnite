@@ -9,6 +9,8 @@ mod protocol;
 mod scraper;
 mod session;
 mod state;
+mod updates;
+mod watch;
 mod writer;
 
 use gu_core::AppPaths;
@@ -67,6 +69,7 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             session::on_second_instance(app, &argv)
         }))
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(state)
         .register_asynchronous_uri_scheme_protocol("gu", protocol::handler)
         .invoke_handler(tauri::generate_handler![
@@ -105,6 +108,29 @@ fn main() {
             commands::discs,
             commands::set_disc,
             commands::open_log,
+            commands::settings_get,
+            commands::settings_set,
+            commands::settings_reset,
+            commands::input_map,
+            commands::input_capture,
+            commands::remap_pad,
+            commands::reset_pad,
+            commands::system_list,
+            commands::home_spec,
+            commands::set_home_spec,
+            commands::reset_home,
+            commands::themes,
+            commands::theme,
+            commands::duplicate_theme,
+            commands::set_theme_value,
+            commands::delete_theme,
+            commands::event_scripts,
+            commands::test_event,
+            commands::about,
+            commands::open_folder,
+            commands::import_warnings,
+            commands::check_update,
+            commands::install_update,
             commands::game_fields,
             commands::edit_game,
             commands::reset_field,
@@ -123,7 +149,16 @@ fn main() {
             commands::start_import(handle.clone());
             input::start(handle.clone());
             writer::start(handle.clone());
+            watch::start(handle.clone());
+            updates::check_at_startup(handle.clone());
             scraper::start(handle.clone());
+            let state = handle.state::<AppState>();
+            state.sync_autostart();
+            if state.settings().interface.start_fullscreen {
+                if let Some(w) = handle.get_webview_window("main") {
+                    let _ = w.set_fullscreen(true);
+                }
+            }
             let h = handle.clone();
             std::thread::spawn(move || {
                 let out = h.state::<AppState>().run_event(Event::Startup);

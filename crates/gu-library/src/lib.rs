@@ -7,11 +7,12 @@ pub mod import;
 pub mod query;
 pub mod scrape;
 pub mod search;
+pub mod systems;
 pub mod user;
 
 pub use collections::{valid_collection_name, DirtyCollection, DirtyCollections, ORDER_ONLY};
 pub use edit::{EditField, EditValue, GameFields, PlayerRange};
-pub use home::{HomeRow, HomeSpec, RowFilter, RowSpec, Shape};
+pub use home::{HomeRow, HomeSpec, RowFilter, RowSpec, Shape, MAX_ROWS, ROW_TYPES};
 pub use import::{ImportBatch, ImportCollection, ImportGame, ImportReport, ImportSystem, SeedUser};
 pub use query::{
     CollectionRef, CollectionRow, GameDetail, GameFilter, GameQuery, GameSummary, GenreCount,
@@ -20,6 +21,7 @@ pub use query::{
 pub use scrape::{
     QuotaRow, ScrapeField, ScrapeJob, ScrapeScope, ScrapeTarget, ScrapedFields, SourceState,
 };
+pub use systems::SystemEntry;
 pub use user::{DirtyGame, EsdeDirty, LaunchPrefs, SessionEnd};
 
 use rusqlite::Connection;

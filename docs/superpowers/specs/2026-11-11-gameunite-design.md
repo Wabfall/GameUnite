@@ -459,3 +459,21 @@ GameUnite/
 - Fil `scraper` dans l'application, jamais pendant une partie (`scraper.duringGame`) ; `library_changed` tous les 20 jeux changés et à la fin. Ligne de commande : `--scrape all|system:<id>|<jeu> [--overwrite]`, `--scraper-login [--dev]`.
 - Manuels : pdf.js 4.10.38, une page dessinée à la fois ; LB / RB et ← → pages, LT / RT zoom (1 à 3), A page entière ↔ pleine largeur ; CSP élargie (`connect-src` gu, `wasm-unsafe-eval`, worker).
 - Réglages du scraper autres que « champs vides seulement » et le compte : `settings.json` seulement jusqu'au jalon 5.
+
+## 22. Décisions prises pendant le jalon 5
+
+- Écran Réglages (menu rapide, mode Complet seulement) : rubriques à gauche, réglages à droite, LB / RB changent de rubrique ; chaque ligne est une clé de `settings.json` changée par son chemin (`launch.killAfterS`), avec contrôle de type, bornes et effets.
+- Langue : le changement recharge l'interface (`location.reload()`).
+- Aperçus : `interface.previews`, `interface.previewDelayMs` (1300, la fiche plafonne à 800 ms) et `interface.previewSound` (`auto`, `always`, `never`) ; un thème peut couper les vidéos.
+- Démarrage : `interface.startFullscreen` et `interface.startWithWindows` (valeur `GameUnite` de `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, réécrite au lancement si l'exécutable a bougé).
+- Consoles : `library.hiddenSystems` et `library.systemOrder` appliqués après chaque import (`apply_system_prefs`), sans migration ; changer l'un des deux relance un import.
+- Accueil : `home.json` exporté et validé (`HomeSpec::check`), enregistrement compact avec `home.json.bak`, relecture à chaud toutes les 2 s (`home_changed`).
+- Thèmes : dossier `themes\<id>\` avec `theme.json`, `theme.css` et polices ; Salon intégré (`include_str!`), thèmes utilisateur dans `<configuration>\themes\`, traduits en variables CSS ; dupliquer, modifier et supprimer (dossier renommé, jamais effacé).
+- Affichage : densité (`auto`, `compact`, `normal`, `large`), texte 80 à 140 % (`--fs`), marges de sécurité 0 à 5 % (`body.overscan` et `#app` en `transform`).
+- Manettes : un profil complet par type (`input.profiles`), assigner une action à un bouton échange avec le bouton qui l'avait ; croix et stick gauche restent la navigation ; profil absent = défaut.
+- Capture : mode capture du cœur (8 s au plus), bouton ou touche envoyé tel quel ; clavier remappable (`input.keyboard`), Échap, Entrée et flèches toujours actifs.
+- Glyphes : `input.glyphs` (`auto` ou style forcé) ; les aides affichent le bouton réellement associé (`input_map`).
+- Combo de sortie : `launch.exitCombo` et `input.exitButtons` (deux boutons distincts, Select + Start par défaut), deux appuis en 3 s ; un appui avec LB / RB hors combo ne compte pas.
+- Reportés : « Dossiers d'émulateurs supplémentaires » (couverts par un `es_find_rules.xml` d'ES-DE) et « Sons de l'interface » (aucun son en v1).
+- Mise à jour : `tauri-plugin-updater` branché avec clé de signature, mais `updates.enabled` faux et `updates.endpoint` vide tant que le dépôt est privé ; artefacts de mise à jour non produits.
+- Installateur : NSIS par utilisateur (`currentUser`, sans droits d'administrateur), français et anglais, WebView2 amorcé s'il manque, publié comme artefact par la CI.

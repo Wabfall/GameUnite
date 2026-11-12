@@ -2,17 +2,26 @@ import { tick } from "svelte";
 import { api } from "./api";
 import type { Ended } from "./bindings/Ended";
 import type { GameSummary } from "./bindings/GameSummary";
+import type { InputMap } from "./bindings/InputMap";
 import type { MediaKind } from "./bindings/MediaKind";
 import type { ModeChange } from "./bindings/ModeChange";
 import type { Nav } from "./bindings/Nav";
 import type { PadKind } from "./bindings/PadKind";
+import type { PreviewSound } from "./bindings/PreviewSound";
 import type { ScrapeScope } from "./bindings/ScrapeScope";
 import type { ScrapeStatus } from "./bindings/ScrapeStatus";
+import type { Settings } from "./bindings/Settings";
+import type { ThemeView } from "./bindings/ThemeView";
+import { applyDisplay } from "./display";
+import { defaultActions, type Action, type GlyphCtx } from "./glyphs";
 import { t } from "./i18n";
+import { keyMap } from "./keymap";
 import { emulatorOptions, failureView, isFailure, type ChoiceOption, type LaunchErrorView } from "./launch";
 import { listOf, type ListCtl } from "./listctl";
 import { bumpMedia } from "./media";
 import type { Mode } from "./menu";
+import { SECTIONS, type SectionId } from "./settings/items";
+import { applyTheme } from "./theme";
 
 export type Tab = "home" | "systems" | "collections" | "favorites" | "search";
 export const TABS: Tab[] = ["home", "systems", "collections", "favorites", "search"];
@@ -23,7 +32,11 @@ export type NewPage =
   | { kind: "game"; id: number }
   | { kind: "edit"; id: number }
   | { kind: "scraper" }
-  | { kind: "manual"; id: number };
+  | { kind: "manual"; id: number }
+  | { kind: "settings" }
+  | { kind: "settings_sub"; sub: string; title: string }
+  | { kind: "home_editor" }
+  | { kind: "systems_editor" };
 export type Page = NewPage & { key: number };
 
 export type Modal =
@@ -52,6 +65,8 @@ export type Modal =
       secret?: boolean;
     }
   | { kind: "filter"; ctl: ListCtl }
+  | { kind: "report"; title: string; text: string; lines: string[] }
+  | { kind: "capture"; title: string; target: "pad" | "key"; done: (value: string) => void | Promise<void> }
   | { kind: "code"; eyebrow: string; title: string; done: (code: string[]) => void | Promise<void> };
 
 let nextKey = 1;
@@ -99,10 +114,23 @@ class Ui {
   editVersion = $state(0);
   /** A view that reads the gamepad itself (editor, manual): true when it used the command. */
   navHook: ((n: Nav) => boolean) | null = null;
+  /** Capture dialog: receives the next key typed. */
+  captureKey: ((e: KeyboardEvent) => void) | null = null;
   /** The focused list is sorted by name: LT / RT jump between letters. */
   letters = $state(false);
   saver = $state<{ video: boolean; games: GameSummary[]; i: number } | null>(null);
   saverDelayMin = 10;
+  /** settings.json as the core has it (null until read). */
+  settings = $state<Settings | null>(null);
+  inputMap = $state<InputMap | null>(null);
+  theme = $state<ThemeView | null>(null);
+  /** home.json changed (editor or by hand): the home reloads. */
+  homeVersion = $state(0);
+  /** Lists of the settings screen to read again (themes, collections…). */
+  settingsVersion = $state(0);
+  settingsSection = $state<SectionId>("interface");
+  /** Extra hints a view adds while it is open. */
+  extraHints = $state<[Action, string][]>([]);
   /** Latest scraper progress, for the discreet indicator. */
   scrapeStatus = $state<ScrapeStatus | null>(null);
   /** Set by App: gives the focus to an element. */
@@ -182,10 +210,10 @@ class Ui {
     title: string,
     value: string,
     ok: (v: string) => void | Promise<void>,
-    opts: { max?: number; allowEmpty?: boolean; multiline?: boolean; hint?: string; secret?: boolean } = {},
+    opts: number | { max?: number; allowEmpty?: boolean; multiline?: boolean; hint?: string; secret?: boolean } = {},
   ): Promise<void> {
     this.text = value;
-    await this.openModal({ kind: "text", title, ok, ...opts });
+    await this.openModal({ kind: "text", title, ok, ...(typeof opts === "number" ? { max: opts } : opts) });
   }
 
   /** A game changed (sheet, images): pages and lists reload, its images too. */
@@ -259,11 +287,15 @@ class Ui {
     });
   }
 
-  /** A refusal code from the core (`name_taken`…) in words; any other error as it is. */
+  /** A refusal code from the core (`name_taken`, `setting_invalid:<path>`…) in words; any
+   * other error as it is. */
   errorText(e: unknown): string {
     const s = String(e);
-    const text = t(`error.${s}`);
-    return text === `error.${s}` ? s : text;
+    for (const k of [s, s.split(":")[0]]) {
+      const text = t(`error.${k}`);
+      if (text !== `error.${k}`) return text;
+    }
+    return s;
   }
 
   /** After a mode change: every view is built again from the home. */
@@ -380,6 +412,84 @@ class Ui {
       }
       await this.closeModal();
     });
+  }
+
+  /** Preview videos: the setting and the theme both allow them. */
+  get previewsOn(): boolean {
+    return (this.settings?.interface.previews ?? true) && (this.theme?.videos ?? true);
+  }
+
+  get previewDelay(): number {
+    return this.settings?.interface.previewDelayMs ?? 1300;
+  }
+
+  /** What the hints print: the pad plugged in (or the keyboard), its remapped buttons, the
+   * glyph style chosen. */
+  get glyphs(): GlyphCtx {
+    const kind = this.pad?.kind ?? "keyboard";
+    const style = this.settings?.input.glyphs ?? "auto";
+    const labels = style === "auto" ? (kind === "keyboard" ? "xbox" : kind) : style;
+    const actions = kind === "keyboard" ? {} : (this.inputMap?.profiles[kind] ?? defaultActions(kind, this.confirmEast));
+    return { kind, labels, actions, keys: keyMap(this.settings?.input.keyboard) };
+  }
+
+  /** Settings read from the core: what the interface uses at once. */
+  applySettings(s: Settings): void {
+    const before = this.settings;
+    this.settings = s;
+    this.confirmEast = s.input.nintendoConfirmEast;
+    this.pauseInterface = s.launch.pauseInterface;
+    this.saverDelayMin = s.screensaver.delayMin;
+    this.showHiddenGames = s.library.showHiddenGames;
+    applyDisplay(s.display);
+    if (!before || before.interface.previewSound !== s.interface.previewSound) this.initSound(s.interface.previewSound);
+  }
+
+  /** `always` / `never` decide now; `auto` waits for the first action (WebView rule). */
+  initSound(policy: PreviewSound): void {
+    if (policy === "auto") {
+      this.soundChosen = false;
+      return;
+    }
+    this.soundChosen = true;
+    this.sound = policy === "always";
+  }
+
+  async reloadTheme(): Promise<void> {
+    try {
+      const v = await api.theme();
+      applyTheme(v);
+      this.theme = v;
+      if (v.warning) this.notify(t("theme.broken"));
+      this.homeVersion++;
+    } catch (e) {
+      this.notify(this.errorText(e));
+    }
+  }
+
+  /** LB / RB on the settings screen. */
+  async cycleSection(step: number): Promise<void> {
+    const i = SECTIONS.indexOf(this.settingsSection);
+    this.settingsSection = SECTIONS[(i + step + SECTIONS.length) % SECTIONS.length];
+    await tick();
+    const el = document.querySelector<HTMLElement>(`#views .view:not([hidden]) [data-sec="${this.settingsSection}"]`);
+    if (el) this.focusEl(el);
+  }
+
+  /** One setting; the interface follows at once. False when refused (the reason is shown). */
+  async setSetting(path: string, value: unknown): Promise<boolean> {
+    try {
+      const r = await api.setSetting(path, value);
+      this.applySettings(r.settings);
+      if (r.reimport) this.importing = true;
+      if (path.startsWith("input.")) this.inputMap = await api.inputMap();
+      if (path === "display.theme") await this.reloadTheme();
+      if (path === "language") location.reload();
+      return true;
+    } catch (e) {
+      this.notify(this.errorText(e));
+      return false;
+    }
   }
 
   /** First user action: preview sound becomes allowed (spec §7.4). */

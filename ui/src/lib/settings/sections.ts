@@ -1,0 +1,539 @@
+import { api } from "../api";
+import type { About } from "../bindings/About";
+import type { Btn } from "../bindings/Btn";
+import type { CollectionRow } from "../bindings/CollectionRow";
+import type { EventScripts } from "../bindings/EventScripts";
+import type { HomeSpec } from "../bindings/HomeSpec";
+import type { InputMap } from "../bindings/InputMap";
+import type { PadKind } from "../bindings/PadKind";
+import type { Settings } from "../bindings/Settings";
+import type { SystemEntry } from "../bindings/SystemEntry";
+import type { ThemeEntry } from "../bindings/ThemeEntry";
+import type { ThemeView } from "../bindings/ThemeView";
+import { collectionName } from "../collections";
+import { buttonLabel, defaultActions } from "../glyphs";
+import { plural, locale, t } from "../i18n";
+import { KEY_ACTIONS, keyMap, prettyKey } from "../keymap";
+import { textOn } from "../theme";
+import type { Actions } from "./actions";
+import { seconds, type Item, type SectionId } from "./items";
+
+/** What the sections show besides settings.json, read when the screen opens. */
+export type SectionCtx = {
+  themes: ThemeEntry[];
+  systems: SystemEntry[];
+  collections: CollectionRow[];
+  scripts: EventScripts[];
+  about: About | null;
+  warnings: string[];
+  home: HomeSpec | null;
+  inputMap: InputMap | null;
+  theme: ThemeView | null;
+  /** A code exists (Kiosk and Kid modes). */
+  hasCode: boolean;
+};
+
+export const emptyContext = (): SectionCtx => ({
+  themes: [],
+  systems: [],
+  collections: [],
+  scripts: [],
+  about: null,
+  warnings: [],
+  home: null,
+  inputMap: null,
+  theme: null,
+  hasCode: false,
+});
+
+export async function loadContext(): Promise<SectionCtx> {
+  const [themes, systems, collections, scripts, about, warnings, home, mode, inputMap] = await Promise.all([
+    api.themes().catch(() => []),
+    api.systemList().catch(() => []),
+    api.collections(true).catch(() => []),
+    api.eventScripts().catch(() => []),
+    api.about().catch(() => null),
+    api.importWarnings().catch(() => []),
+    api.homeSpec().catch(() => null),
+    api.modeState().catch(() => null),
+    api.inputMap().catch(() => null),
+  ]);
+  return { themes, systems, collections, scripts, about, warnings, home, inputMap, theme: null, hasCode: mode?.hasCode ?? false };
+}
+
+const toggle = (id: string, label: string, path: string): Item => ({ kind: "toggle", id, label, path });
+
+function interfaceItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
+  const loc = locale();
+  return [
+    {
+      kind: "choice",
+      id: "language",
+      label: t("set.language"),
+      path: "language",
+      options: [
+        { value: null, label: t("set.language.system") },
+        { value: "fr", label: "Français" },
+        { value: "en", label: "English" },
+      ],
+    },
+    { kind: "action", id: "mode", label: t("set.mode"), value: t(`mode.${s.interface.mode}`), run: a.changeMode },
+    { kind: "action", id: "code", label: t(c.hasCode ? "menu.code.change" : "menu.code.set"), run: a.newCode },
+    { kind: "sep", id: "sep1" },
+    toggle("startFullscreen", t("set.startFullscreen"), "interface.startFullscreen"),
+    toggle("startWithWindows", t("set.startWithWindows"), "interface.startWithWindows"),
+    { kind: "sep", id: "sep2" },
+    toggle("previews", t("set.previews"), "interface.previews"),
+    {
+      kind: "choice",
+      id: "previewDelay",
+      label: t("set.previewDelay"),
+      path: "interface.previewDelayMs",
+      options: [800, 1300, 2000, 3000].map((ms) => ({ value: ms, label: seconds(ms, loc) })),
+    },
+    {
+      kind: "choice",
+      id: "previewSound",
+      label: t("set.previewSound"),
+      path: "interface.previewSound",
+      options: (["auto", "always", "never"] as const).map((v) => ({ value: v, label: t(`set.previewSound.${v}`) })),
+    },
+  ];
+}
+
+function saverItems(_s: Settings, c: SectionCtx, a: Actions): Item[] {
+  const cols = c.collections.filter((x) => !x.hidden);
+  return [
+    {
+      kind: "choice",
+      id: "delay",
+      label: t("set.saver.delay"),
+      path: "screensaver.delayMin",
+      options: [0, 5, 10, 15, 30, 60].map((n) => ({ value: n, label: n ? t("set.minutes", { n }) : t("set.never") })),
+    },
+    {
+      kind: "choice",
+      id: "kind",
+      label: t("set.saver.kind"),
+      path: "screensaver.kind",
+      options: (["video", "slideshow"] as const).map((v) => ({ value: v, label: t(`set.saver.kind.${v}`) })),
+    },
+    {
+      kind: "choice",
+      id: "source",
+      label: t("set.saver.source"),
+      path: "screensaver.source",
+      options: [
+        { value: "all", label: t("set.saver.source.all") },
+        { value: "favorites", label: t("set.saver.source.favorites") },
+        ...cols.map((x) => ({ value: `collection:${x.name}`, label: collectionName(x) })),
+      ],
+    },
+    { kind: "action", id: "start", label: t("menu.screensaver"), run: a.startSaver },
+  ];
+}
+
+function launchItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
+  const secs = (list: number[]) => list.map((n) => ({ value: n, label: `${n} s` }));
+  return [
+    toggle("exitCombo", t("set.exitCombo"), "launch.exitCombo"),
+    { kind: "choice", id: "killAfterS", label: t("set.killAfter"), path: "launch.killAfterS", options: secs([3, 6, 10, 15, 30]) },
+    { kind: "choice", id: "pcKillAfterS", label: t("set.pcKillAfter"), path: "launch.pcKillAfterS", options: secs([6, 12, 20, 30, 60]) },
+    {
+      kind: "action",
+      id: "selfExit",
+      label: t("set.selfExit"),
+      value: s.launch.selfExitEmulators.join(", ") || t("set.none"),
+      run: () => a.editList("launch.selfExitEmulators", t("set.selfExit"), s.launch.selfExitEmulators),
+    },
+    { kind: "sep", id: "sep1" },
+    toggle("pauseInterface", t("set.pauseInterface"), "launch.pauseInterface"),
+    toggle("minimizeOnLaunch", t("set.minimizeOnLaunch"), "launch.minimizeOnLaunch"),
+    toggle("returnToFront", t("set.returnToFront"), "launch.returnToFront"),
+    toggle("trackPlaytime", t("set.trackPlaytime"), "launch.trackPlaytime"),
+    toggle("writeBack", t("set.writeBack"), "esde.writeBack"),
+    { kind: "sep", id: "sep2" },
+    {
+      kind: "action",
+      id: "emulators",
+      label: t("set.emulators"),
+      value: plural("meta.systems", c.systems.filter((x) => !x.hidden).length),
+      run: () => a.systemEmulators(c.systems),
+    },
+  ];
+}
+
+function libraryItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
+  const path = (id: string, key: "esdeDataDir" | "esdeInstallDir" | "romDir"): Item => ({
+    kind: "action",
+    id,
+    label: t(`set.${key}`),
+    value: s[key] ?? t("set.path.auto"),
+    run: () => a.editPath(key, t(`set.${key}`), s[key]),
+  });
+  const shown = c.systems.filter((x) => !s.library.hiddenSystems.includes(x.id)).length;
+  return [
+    path("esdeDataDir", "esdeDataDir"),
+    path("esdeInstallDir", "esdeInstallDir"),
+    path("romDir", "romDir"),
+    { kind: "action", id: "systems", label: t("set.systems"), value: `${shown} / ${c.systems.length}`, run: a.openSystemsEditor },
+    { kind: "sep", id: "sep1" },
+    toggle("steam", "Steam", "pcGames.steam"),
+    toggle("epic", "Epic Games", "pcGames.epic"),
+    toggle("ubisoft", "Ubisoft Connect", "pcGames.ubisoft"),
+    toggle("dupes", t("set.hideEsdeDuplicates"), "pcGames.hideEsdeDuplicates"),
+    toggle("showHidden", t("set.showHiddenGames"), "library.showHiddenGames"),
+    {
+      kind: "action",
+      id: "exclude",
+      label: t("set.pcExclude"),
+      value: plural("meta.games", s.pcGames.exclude.length),
+      run: () => a.editList("pcGames.exclude", t("set.pcExclude"), s.pcGames.exclude, false),
+    },
+    { kind: "sep", id: "sep2" },
+    {
+      kind: "choice",
+      id: "purge",
+      label: t("set.purge"),
+      path: "library.purgeMissingAfterDays",
+      options: [7, 30, 90, 365].map((n) => ({ value: n, label: t("set.days", { n }) })),
+    },
+    { kind: "action", id: "reimport", label: t("set.reimport"), run: a.reimport },
+    {
+      kind: "action",
+      id: "warnings",
+      label: t("set.warnings"),
+      value: String(c.warnings.length),
+      run: () => a.report(t("set.warnings"), c.warnings.length ? "" : t("set.warnings.none"), c.warnings.slice(0, 200)),
+    },
+  ];
+}
+
+function parentalItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
+  const cols = c.collections.filter((x) => !x.hidden).map((x) => ({ name: x.name, label: collectionName(x) }));
+  return [
+    { kind: "action", id: "mode", label: t("set.mode"), value: t(`mode.${s.interface.mode}`), run: a.changeMode },
+    { kind: "action", id: "code", label: t(c.hasCode ? "menu.code.change" : "menu.code.set"), run: a.newCode },
+    {
+      kind: "choice",
+      id: "maxAge",
+      label: t("set.kid.maxAge"),
+      path: "kid.maxAge",
+      options: [
+        { value: null, label: t("set.kid.maxAge.none") },
+        ...[3, 7, 12, 16].map((n) => ({ value: n, label: t("set.kid.maxAge.n", { n }) })),
+      ],
+    },
+    {
+      kind: "action",
+      id: "kidCollections",
+      label: t("set.kid.collections"),
+      value: s.kid.collections.length ? String(s.kid.collections.length) : t("set.all"),
+      run: () => a.kidCollections(cols, s.kid.collections),
+    },
+    {
+      kind: "action",
+      id: "kidRows",
+      label: t("set.kid.rows"),
+      value: c.home ? String(c.home.rows.filter((r) => r.visibleInKidMode).length) : "",
+      run: a.openHomeEditor,
+    },
+  ];
+}
+
+function homeItems(_s: Settings, c: SectionCtx, a: Actions): Item[] {
+  return [
+    {
+      kind: "action",
+      id: "rows",
+      label: t("homeedit.title"),
+      value: c.home ? plural("homeedit.rows", c.home.rows.length) : "",
+      run: a.openHomeEditor,
+    },
+    { kind: "action", id: "reset", label: t("homeedit.reset"), run: a.resetHome },
+  ];
+}
+
+function eventsItems(_s: Settings, c: SectionCtx, a: Actions): Item[] {
+  return [
+    ...c.scripts.map(
+      (e): Item => ({
+        kind: "action",
+        id: `ev:${e.event}`,
+        label: e.event,
+        value: e.scripts.length ? plural("set.scripts", e.scripts.length) : t("set.none"),
+        run: () => a.testEvent(e.event, e.scripts),
+      }),
+    ),
+    {
+      kind: "choice",
+      id: "timeout",
+      label: t("set.events.timeoutS"),
+      path: "events.timeoutS",
+      options: [5, 10, 20, 30, 60].map((n) => ({ value: n, label: `${n} s` })),
+    },
+    { kind: "action", id: "folder", label: t("set.events.folder"), run: () => a.openFolder("scripts") },
+  ];
+}
+
+function aboutItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
+  const ab = c.about;
+  return [
+    { kind: "info", id: "version", label: "GameUnite", value: ab ? `${ab.version}${ab.portable ? ` · ${t("set.portable")}` : ""}` : "" },
+    { kind: "action", id: "config", label: t("set.openConfig"), value: ab?.configDir ?? "", run: () => a.openFolder("config") },
+    { kind: "action", id: "logs", label: t("set.openLogs"), run: () => a.openFolder("logs") },
+    { kind: "sep", id: "sep1" },
+    toggle("updates", t("set.updates"), "updates.enabled"),
+    {
+      kind: "action",
+      id: "endpoint",
+      label: t("set.updates.endpoint"),
+      value: s.updates.endpoint || t("set.none"),
+      run: () => a.editPath("updates.endpoint", t("set.updates.endpoint"), s.updates.endpoint || null),
+    },
+    { kind: "action", id: "check", label: t("set.update.check"), value: ab?.updatesReady ? "" : t("error.updates_off"), run: a.checkUpdate },
+    { kind: "sep", id: "sep2" },
+    { kind: "action", id: "reset", label: t("set.reset"), danger: true, run: a.resetSettings },
+  ];
+}
+
+const PADS: PadKind[] = ["xbox", "playstation", "nintendo", "generic"];
+const REMAP_ACTIONS = ["accept", "back", "favorite", "sound", "tab_prev", "tab_next", "page_prev", "page_next", "menu", "select"];
+export const REMAP_BUTTONS: Btn[] = ["south", "east", "west", "north", "lb", "rb", "lt", "rt", "start", "select", "l3", "r3"];
+
+/** Whose button names to print for `kind` (the glyph style can force one). */
+function labelsFor(s: Settings, kind: PadKind): PadKind {
+  return s.input.glyphs === "auto" ? kind : s.input.glyphs;
+}
+
+function controlsItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
+  const labels = labelsFor(s, "xbox");
+  return [
+    {
+      kind: "choice",
+      id: "glyphs",
+      label: t("set.glyphs"),
+      path: "input.glyphs",
+      options: (["auto", "xbox", "playstation", "nintendo", "generic"] as const).map((v) => ({ value: v, label: t(`set.glyphs.${v}`) })),
+    },
+    toggle("confirmEast", t("set.confirmEast"), "input.nintendoConfirmEast"),
+    { kind: "sep", id: "sep1" },
+    ...PADS.map(
+      (k): Item => ({
+        kind: "action",
+        id: `pad:${k}`,
+        label: t(`set.pad.${k}`),
+        value: t(c.inputMap?.customized.includes(k) ? "set.pad.custom" : "set.pad.default"),
+        run: () => a.openSub(`pad:${k}`, t(`set.pad.${k}`)),
+      }),
+    ),
+    { kind: "action", id: "keyboard", label: t("set.keyboard"), run: () => a.openSub("keyboard", t("set.keyboard")) },
+    { kind: "sep", id: "sep2" },
+    toggle("exitCombo", t("set.exitCombo"), "launch.exitCombo"),
+    {
+      kind: "action",
+      id: "exitButtons",
+      label: t("set.exitButtons"),
+      value: t("set.exitButtons.value", {
+        a: buttonLabel(labels, s.input.exitButtons[0] as Btn),
+        b: buttonLabel(labels, s.input.exitButtons[1] as Btn),
+      }),
+      run: () => a.pickExitButtons(labels, REMAP_BUTTONS),
+    },
+  ];
+}
+
+/** Sub-pages of the settings (`pad:<kind>`, `keyboard`). */
+export function subItems(sub: string, s: Settings, map: InputMap | null, a: Actions): Item[] {
+  if (sub === "keyboard") {
+    const keys = keyMap(s.input.keyboard);
+    return [
+      ...KEY_ACTIONS.map(
+        (k): Item => ({
+          kind: "action",
+          id: `key:${k}`,
+          label: t(`set.action.${k}`),
+          value: keys[k].map(prettyKey).join(" · ") || t("set.none"),
+          run: () => void a.captureKey(k),
+        }),
+      ),
+      { kind: "sep", id: "sep" },
+      { kind: "action", id: "reset", label: t("set.keys.reset"), run: () => void a.resetKeys() },
+    ];
+  }
+  const kind = sub.slice(4) as PadKind;
+  const actions = map?.profiles[kind] ?? defaultActions(kind, s.input.nintendoConfirmEast);
+  const labels = labelsFor(s, kind);
+  return [
+    ...REMAP_ACTIONS.map(
+      (n): Item => ({
+        kind: "action",
+        id: `act:${n}`,
+        label: t(`set.action.${n}`),
+        value: actions[n] ? buttonLabel(labels, actions[n] as Btn) : "—",
+        run: () => a.capturePad(kind, n),
+      }),
+    ),
+    { kind: "sep", id: "sep" },
+    { kind: "action", id: "reset", label: t("set.pad.reset"), run: () => a.resetPad(kind) },
+  ];
+}
+
+const ACCENTS: [string, string][] = [
+  ["#f4f5f7", "white"], ["#4da3ff", "blue"], ["#3ddc84", "green"], ["#ffd23f", "yellow"],
+  ["#ff8a3d", "orange"], ["#ff5a6e", "red"], ["#b18cff", "purple"], ["#ff7ac6", "pink"],
+];
+const BACKGROUNDS: [string, string][] = [
+  ["#0b0c10", "night"], ["#161a22", "slate"], ["#0b1426", "navy"], ["#0d1a14", "forest"], ["#1c0d12", "wine"], ["#1e1f24", "grey"],
+];
+
+function themeItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
+  const v = c.theme;
+  const pct = (n: number) => `${n} %`;
+  const same = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y);
+  const items: Item[] = [
+    {
+      kind: "choice",
+      id: "theme",
+      label: t("set.theme"),
+      path: "display.theme",
+      options: c.themes.map((x) => ({ value: x.id, label: x.name, detail: x.builtin ? t("set.theme.builtin") : undefined })),
+    },
+    { kind: "action", id: "duplicate", label: t("set.theme.duplicate"), run: () => a.duplicateTheme(s.display.theme, v?.name ?? "Salon") },
+  ];
+  if (v && !v.builtin) {
+    const tm = v.theme;
+    const line = (id: string, label: string, list: { value: unknown; label: string }[], current: unknown, set: (x: unknown) => Promise<void>): Item => ({
+      kind: "action",
+      id,
+      label,
+      value: list.find((o) => same(o.value, current))?.label ?? String(current),
+      run: () => a.themeChoice(label, list.map((o) => ({ ...o, on: same(o.value, current) })), set),
+    });
+    const colors = (list: [string, string][]) => list.map(([hex, name]) => ({ value: hex, label: t(`color.${name}`) }));
+    items.push(
+      { kind: "sep", id: "sep1" },
+      line("accent", t("set.theme.accent"), colors(ACCENTS), tm.colors.accent, async (x) => {
+        await a.themeValue("colors.accent", x);
+        await a.themeValue("colors.accentText", textOn(String(x)));
+      }),
+      line("background", t("set.theme.background"), colors(BACKGROUNDS), tm.colors.background, (x) => a.themeValue("colors.background", x)),
+      line("favorite", t("set.theme.favorite"), colors(ACCENTS), tm.colors.favorite, (x) => a.themeValue("colors.favorite", x)),
+      line("sizes", t("set.theme.sizes"), [80, 90, 100, 115, 130].map((n) => ({ value: n, label: pct(n) })), tm.sizes.tile, async (x) => {
+        for (const k of ["tile", "poster", "system"]) await a.themeValue(`sizes.${k}`, x);
+      }),
+      line("radius", t("set.theme.radius"), [0, 50, 100, 150].map((n) => ({ value: n, label: pct(n) })), tm.radius, (x) => a.themeValue("radius", x)),
+      line("blur", t("set.theme.blur"), [0, 10, 18, 30].map((n) => ({ value: n, label: `${n} px` })), tm.backdrop.blur, (x) => a.themeValue("backdrop.blur", x)),
+      line("dim", t("set.theme.dim"), [0.5, 0.65, 0.75, 0.85].map((n) => ({ value: n, label: pct(Math.round(n * 100)) })), tm.backdrop.dim, (x) => a.themeValue("backdrop.dim", x)),
+      line("anchor", t("set.theme.anchor"), [45, 55, 65].map((n) => ({ value: n, label: pct(n) })), tm.anchor, (x) => a.themeValue("anchor", x)),
+      line("videos", t("set.theme.videos"), [{ value: true, label: t("common.on") }, { value: false, label: t("common.off") }], tm.videos, (x) => a.themeValue("videos", x)),
+      line(
+        "animations",
+        t("set.theme.animations"),
+        (["normal", "reduced"] as const).map((x) => ({ value: x, label: t(`set.theme.animations.${x}`) })),
+        tm.animations,
+        (x) => a.themeValue("animations", x),
+      ),
+      { kind: "action", id: "delete", label: t("set.theme.delete"), danger: true, run: () => a.deleteTheme(v.id, v.name) },
+    );
+  }
+  items.push(
+    { kind: "sep", id: "sep2" },
+    {
+      kind: "choice",
+      id: "density",
+      label: t("set.density"),
+      path: "display.density",
+      options: (["auto", "compact", "normal", "large"] as const).map((d) => ({ value: d, label: t(`set.density.${d}`) })),
+    },
+    { kind: "choice", id: "textScale", label: t("set.textScale"), path: "display.textScale", options: [85, 100, 115, 130].map((n) => ({ value: n, label: pct(n) })) },
+    {
+      kind: "choice",
+      id: "overscan",
+      label: t("set.overscan"),
+      path: "display.overscan",
+      options: [0, 1, 2, 3, 4, 5].map((n) => ({ value: n, label: n ? pct(n) : t("set.none") })),
+    },
+  );
+  return items;
+}
+
+const SOURCES = ["screenscraper", "launchbox", "libretro"];
+const REGIONS = ["fr", "eu", "us", "wor", "jp"];
+const LANGUAGES = ["fr", "en"];
+const MEDIA = ["cover", "back", "fanart", "screenshot", "titlescreen", "marquee", "3dbox", "physical", "video", "manual", "miximage"];
+
+function scraperItems(s: Settings, _c: SectionCtx, a: Actions): Item[] {
+  const sc = s.scraper;
+  return [
+    { kind: "action", id: "screen", label: t("set.scraper.screen"), run: a.openScraper },
+    {
+      kind: "choice",
+      id: "overwrite",
+      label: t("set.scraper.fill"),
+      path: "scraper.overwrite",
+      options: [
+        { value: false, label: t("set.scraper.fill.empty") },
+        { value: true, label: t("set.scraper.fill.all") },
+      ],
+    },
+    toggle("duringGame", t("set.scraper.duringGame"), "scraper.duringGame"),
+    {
+      kind: "choice",
+      id: "retryDays",
+      label: t("set.scraper.retryDays"),
+      path: "scraper.retryDays",
+      options: [7, 30, 90].map((n) => ({ value: n, label: t("set.days", { n }) })),
+    },
+    { kind: "sep", id: "sep1" },
+    {
+      kind: "action",
+      id: "sources",
+      label: t("set.scraper.sources"),
+      value: sc.sources.map((x) => t(`set.scraper.source.${x}`)).join(" › "),
+      run: () => a.reorderList("scraper.sources", t("set.scraper.sources"), sc.sources.length ? sc.sources : SOURCES, (x) => t(`set.scraper.source.${x}`)),
+    },
+    {
+      kind: "action",
+      id: "regions",
+      label: t("set.scraper.regions"),
+      value: sc.regions.join(" › "),
+      run: () => a.reorderList("scraper.regions", t("set.scraper.regions"), sc.regions.length ? sc.regions : REGIONS, (x) => t(`set.scraper.region.${x}`)),
+    },
+    {
+      kind: "action",
+      id: "languages",
+      label: t("set.scraper.languages"),
+      value: sc.languages.join(" › "),
+      run: () => a.reorderList("scraper.languages", t("set.scraper.languages"), sc.languages.length ? sc.languages : LANGUAGES, (x) => (x === "fr" ? "Français" : "English")),
+    },
+    {
+      kind: "action",
+      id: "media",
+      label: t("set.scraper.media"),
+      value: String(sc.media.length),
+      run: () => a.toggleList("scraper.media", t("set.scraper.media"), MEDIA.map((m) => ({ value: m, label: t(`media.${m}`) })), sc.media),
+    },
+  ];
+}
+
+type Builder = (s: Settings, c: SectionCtx, a: Actions) => Item[];
+
+/** Filled section by section (tasks 14 to 18). */
+const BUILDERS: Partial<Record<SectionId, Builder>> = {
+  interface: interfaceItems,
+  home: homeItems,
+  controls: controlsItems,
+  launch: launchItems,
+  library: libraryItems,
+  scraper: scraperItems,
+  saver: saverItems,
+  theme: themeItems,
+  parental: parentalItems,
+  events: eventsItems,
+  about: aboutItems,
+};
+
+export function sectionItems(id: SectionId, s: Settings, c: SectionCtx, a: Actions): Item[] {
+  return BUILDERS[id]?.(s, c, a) ?? [];
+}

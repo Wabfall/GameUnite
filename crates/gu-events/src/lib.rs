@@ -23,6 +23,20 @@ pub enum Event {
 }
 
 impl Event {
+    pub const ALL: [Event; 7] = [
+        Event::Startup,
+        Event::Quit,
+        Event::GameStart,
+        Event::GameEnd,
+        Event::ScreensaverStart,
+        Event::ScreensaverEnd,
+        Event::LibraryUpdated,
+    ];
+
+    pub fn parse(s: &str) -> Option<Event> {
+        Event::ALL.into_iter().find(|e| e.dir_name() == s)
+    }
+
     /// Folder name under `scripts\`, as in ES-DE.
     pub fn dir_name(self) -> &'static str {
         match self {

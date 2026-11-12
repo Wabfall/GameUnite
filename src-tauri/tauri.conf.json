@@ -23,12 +23,32 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; img-src 'self' data: blob: http://gu.localhost gu:; media-src http://gu.localhost gu:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src ipc: http://ipc.localhost http://gu.localhost gu:"
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; img-src 'self' data: blob: http://gu.localhost gu:; media-src http://gu.localhost gu:; style-src 'self' 'unsafe-inline'; font-src 'self' data: http://gu.localhost gu:; connect-src ipc: http://ipc.localhost http://gu.localhost gu:"
     }
   },
   "bundle": {
     "active": true,
     "targets": ["nsis"],
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"]
+    "publisher": "GameUnite",
+    "copyright": "© 2026 Wabfall",
+    "category": "Game",
+    "shortDescription": "Interface de salon pour lancer ses jeux à la manette",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"],
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper" },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["French", "English"],
+        "displayLanguageSelector": false,
+        "startMenuFolder": "GameUnite"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEY4NUE5NDQyODVFMDgzMDkKUldRSmcrQ0ZRcFJhK0t1b3dmVlZ4bjdLd1JubEwzZjV3cThVcWxnWFVsNXJWSlBNV2RVQ0c2aHMK",
+      "endpoints": [],
+      "windows": { "installMode": "passive" }
+    }
   }
 }
