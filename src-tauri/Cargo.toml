@@ -20,6 +20,7 @@ gu-launcher.workspace = true
 gu-library.workspace = true
 gu-media.workspace = true
 gu-pads.workspace = true
+gu-quality.workspace = true
 gu-scraper.workspace = true
 anyhow.workspace = true
 chrono.workspace = true

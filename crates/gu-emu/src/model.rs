@@ -89,11 +89,15 @@ pub enum Sep {
 pub enum Format {
     /// INI; Qt files (`qt-config.ini`) are `Ini(Sep::Tight)`.
     Ini(Sep),
+    /// Sections whose body is a list of bare lines (Dolphin's `[OnFrame_Enabled]`).
+    IniList,
     /// RetroArch: `key = "value"`.
     RetroArchCfg,
     Toml,
     Json,
     Yaml,
+    /// YAML that creates the missing parents of a new key (RPCS3's `patch_config.yml`).
+    YamlCreate,
     Xml,
     /// The whole file is one value.
     Whole,
@@ -104,6 +108,8 @@ pub enum Format {
 pub struct Intent {
     /// Role of the file in the emulator's definition (`main`, `gfx`, `gcpad`…).
     pub role: &'static str,
+    /// Game id of a per-game file (a role whose paths contain `{GAME}`).
+    pub game: Option<String>,
     pub key: KeyPath,
     pub value: Value,
     pub domain: Domain,
@@ -121,11 +127,18 @@ impl Intent {
     ) -> Self {
         Self {
             role,
+            game: None,
             key,
             value,
             domain,
             reason: reason.into(),
         }
+    }
+
+    /// The same intent for one game's file.
+    pub fn with_game(mut self, game: impl Into<String>) -> Self {
+        self.game = Some(game.into());
+        self
     }
 }
 

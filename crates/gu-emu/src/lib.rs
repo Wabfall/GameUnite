@@ -8,6 +8,7 @@ pub mod cfg;
 pub mod detect;
 pub mod doc;
 pub mod ini;
+pub mod inilist;
 pub mod json;
 pub mod known;
 pub mod model;

@@ -226,6 +226,39 @@ pub fn set_system_emulator(app: AppHandle, system: String, label: Option<String>
 }
 
 #[tauri::command(async)]
+pub fn quality_info(app: AppHandle) -> CmdResult<gu_app::quality::QualityInfo> {
+    let state = app.state::<AppState>();
+    Ok(gu_app::quality::quality_info(
+        &gu_quality::hardware::DxgiProbe,
+        &state.paths.cache_dir.join("display-target.json"),
+        &state.settings().quality,
+        0,
+    ))
+}
+
+#[tauri::command(async)]
+pub fn game_quality(app: AppHandle, id: i64) -> CmdResult<gu_library::GameQuality> {
+    app.state::<AppState>().game_quality(id).map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn set_game_quality(app: AppHandle, id: i64, q: gu_library::GameQuality) -> CmdResult<()> {
+    app.state::<AppState>()
+        .set_game_quality(id, &q)
+        .map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn game_quality_options(
+    app: AppHandle,
+    id: i64,
+) -> CmdResult<gu_app::quality::GameQualityOptions> {
+    app.state::<AppState>()
+        .game_quality_options(id)
+        .map_err(err)
+}
+
+#[tauri::command(async)]
 pub fn discs(app: AppHandle, id: i64) -> CmdResult<Vec<String>> {
     app.state::<AppState>().discs(id).map_err(err)
 }

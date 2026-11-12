@@ -62,16 +62,24 @@ pub fn apply(det: &Detected, intents: &[Intent], reg: &mut Registry, o: &ApplyOp
         return report;
     }
     let mut work = reg.clone();
-    let mut by_role: BTreeMap<&str, Vec<&Intent>> = BTreeMap::new();
+    let mut by_role: BTreeMap<(&str, Option<&str>), Vec<&Intent>> = BTreeMap::new();
     for i in intents {
-        by_role.entry(i.role).or_default().push(i);
+        by_role
+            .entry((i.role, i.game.as_deref()))
+            .or_default()
+            .push(i);
     }
-    for (role, list) in by_role {
-        let (Some(fdef), Some(path)) = (det.file_def(role), det.file_path_in(role, o.env)) else {
+    for ((role, game), list) in by_role {
+        let (Some(fdef), Some(path)) = (det.file_def(role), det.file_path_for(role, game, o.env))
+        else {
             report
                 .errors
                 .push(format!("{}: no file {role}", det.def.name));
             continue;
+        };
+        let reg_role = match game {
+            Some(g) => format!("{role}:{g}"),
+            None => role.to_string(),
         };
         let original = read(&path);
         let mut doc = match open(fdef.format, original.as_deref().unwrap_or("")) {
@@ -81,13 +89,13 @@ pub fn apply(det: &Detected, intents: &[Intent], reg: &mut Registry, o: &ApplyOp
                 continue;
             }
         };
-        let owned_file = work.files.entry(role.to_string()).or_default();
+        let owned_file = work.files.entry(reg_role.clone()).or_default();
         let mut changed = false;
         for i in list {
             let key = i.key.joined();
             let current = doc.get(&i.key);
             let change = |from, to| Change {
-                role: role.to_string(),
+                role: reg_role.clone(),
                 key: key.clone(),
                 from,
                 to,
@@ -141,6 +149,15 @@ pub fn apply(det: &Detected, intents: &[Intent], reg: &mut Registry, o: &ApplyOp
     report
 }
 
+/// A registry role is `role` or `role:game`; the game form is used only when the base role is
+/// still known (old role-only entries keep working).
+fn split_registry_role<'a>(det: &Detected, role: &'a str) -> (&'a str, Option<&'a str>) {
+    match role.split_once(':') {
+        Some((base, game)) if det.file_def(base).is_some() => (base, Some(game)),
+        _ => (role, None),
+    }
+}
+
 /// Puts back the origin of every owned key (of `domain`, or all). A key changed by hand keeps
 /// its value. Owned keys are forgotten either way.
 pub fn release(
@@ -156,7 +173,9 @@ pub fn release(
     }
     let mut work = reg.clone();
     for (role, keys) in work.files.iter_mut() {
-        let (Some(fdef), Some(path)) = (det.file_def(role), det.file_path_in(role, o.env)) else {
+        let (base, game) = split_registry_role(det, role);
+        let (Some(fdef), Some(path)) = (det.file_def(base), det.file_path_for(base, game, o.env))
+        else {
             continue;
         };
         let original = read(&path);
@@ -372,6 +391,76 @@ mod tests {
         assert_eq!(r.written.len(), 1);
         assert_eq!(std::fs::read(&ini).unwrap(), before);
         assert!(reg.is_empty());
+    }
+
+    fn dolphin_with_two_games() -> (tempfile::TempDir, Detected, PathBuf, PathBuf) {
+        let dir = tempfile::tempdir().unwrap();
+        let exe = dir.path().join("Dolphin.exe");
+        std::fs::write(&exe, b"").unwrap();
+        let settings = dir.path().join("User").join("GameSettings");
+        std::fs::create_dir_all(&settings).unwrap();
+        let a = settings.join("GMSE01.ini");
+        let b = settings.join("GSAE01.ini");
+        std::fs::write(&a, "[Core]\r\nEnableCheats = False\r\n").unwrap();
+        std::fs::write(&b, "[Core]\r\nEnableCheats = False\r\n").unwrap();
+        let d = detect(&exe, &RealDirs).unwrap();
+        (dir, d, a, b)
+    }
+
+    fn cheat(game: &str) -> Intent {
+        Intent::new(
+            "game",
+            KeyPath::new(&["Core", "EnableCheats"]),
+            Value::Bool(true),
+            Domain::Test,
+            "test",
+        )
+        .with_game(game)
+    }
+
+    #[test]
+    fn each_game_gets_its_own_file_and_registry_entry() {
+        let (_t, d, a, b) = dolphin_with_two_games();
+        let mut reg = Registry::default();
+        let r = apply(
+            &d,
+            &[cheat("GMSE01"), cheat("GSAE01")],
+            &mut reg,
+            &opts(false, NOT_RUNNING),
+        );
+        assert_eq!(r.written.len(), 2, "{r:?}");
+        assert!(reg.files.contains_key("game:GMSE01"), "{reg:?}");
+        assert!(reg.files.contains_key("game:GSAE01"), "{reg:?}");
+        assert!(!reg.files.contains_key("game"));
+        assert!(std::fs::read_to_string(&a)
+            .unwrap()
+            .contains("EnableCheats = true"));
+        assert!(std::fs::read_to_string(&b)
+            .unwrap()
+            .contains("EnableCheats = true"));
+        let r = release(&d, &mut reg, None, &opts(false, NOT_RUNNING));
+        assert_eq!(r.written.len(), 2, "{r:?}");
+        assert_eq!(
+            std::fs::read_to_string(&a).unwrap(),
+            "[Core]\r\nEnableCheats = False\r\n"
+        );
+        assert_eq!(
+            std::fs::read_to_string(&b).unwrap(),
+            "[Core]\r\nEnableCheats = False\r\n"
+        );
+        assert!(reg.is_empty());
+    }
+
+    #[test]
+    fn old_role_only_registry_entries_still_release() {
+        let (_t, d, ini) = setup();
+        let before = std::fs::read(&ini).unwrap();
+        let mut reg = Registry::default();
+        apply(&d, &[scale(6)], &mut reg, &opts(false, NOT_RUNNING));
+        assert!(reg.files.contains_key("main"));
+        let r = release(&d, &mut reg, None, &opts(false, NOT_RUNNING));
+        assert_eq!(r.written.len(), 1, "{r:?}");
+        assert_eq!(std::fs::read(&ini).unwrap(), before);
     }
 
     #[test]

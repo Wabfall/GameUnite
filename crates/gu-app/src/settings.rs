@@ -27,6 +27,7 @@ pub struct Settings {
     pub kid: KidSettings,
     pub screensaver: ScreensaverSettings,
     pub display: DisplaySettings,
+    pub quality: QualitySettings,
     pub updates: UpdateSettings,
     pub scraper: ScraperSettings,
 }
@@ -363,6 +364,26 @@ impl Default for DisplaySettings {
     }
 }
 
+/// Graphics quality of the emulators.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(default, rename_all = "camelCase")]
+#[ts(export)]
+pub struct QualitySettings {
+    /// `None`: automatic from the GPU.
+    pub forced_tier: Option<gu_quality::Tier>,
+    /// Widescreen patches on where they exist, unless the game says no.
+    pub widescreen: bool,
+}
+
+impl Default for QualitySettings {
+    fn default() -> Self {
+        Self {
+            forced_tier: None,
+            widescreen: true,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default, rename_all = "camelCase")]
 #[ts(export)]
@@ -668,6 +689,19 @@ mod tests {
         assert!(s.library.hidden_systems.is_empty() && s.library.system_order.is_empty());
         assert!(!s.updates.enabled && s.updates.endpoint.is_empty());
         assert_eq!(validate(&s), Ok(()));
+    }
+
+    #[test]
+    fn quality_defaults() {
+        let s: Settings = serde_json::from_str("{}").unwrap();
+        assert_eq!(s.quality, QualitySettings::default());
+        assert_eq!(s.quality.forced_tier, None);
+        assert!(s.quality.widescreen);
+        let s: Settings =
+            serde_json::from_str(r#"{"quality":{"forcedTier":"high","widescreen":false}}"#)
+                .unwrap();
+        assert_eq!(s.quality.forced_tier, Some(gu_quality::Tier::High));
+        assert!(!s.quality.widescreen);
     }
 
     #[test]

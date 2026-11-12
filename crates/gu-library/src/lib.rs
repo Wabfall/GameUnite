@@ -22,7 +22,7 @@ pub use scrape::{
     QuotaRow, ScrapeField, ScrapeJob, ScrapeScope, ScrapeTarget, ScrapedFields, SourceState,
 };
 pub use systems::SystemEntry;
-pub use user::{DirtyGame, EsdeDirty, LaunchPrefs, SessionEnd};
+pub use user::{DirtyGame, EsdeDirty, GameQuality, LaunchPrefs, SessionEnd};
 
 use rusqlite::Connection;
 use std::path::{Path, PathBuf};
@@ -51,6 +51,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0003_launch.sql"),
     include_str!("../migrations/0004_collections.sql"),
     include_str!("../migrations/0005_manage.sql"),
+    include_str!("../migrations/0006_quality.sql"),
 ];
 
 pub struct Library {

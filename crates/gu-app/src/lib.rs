@@ -12,6 +12,7 @@ pub mod pads;
 pub mod pipeline;
 pub mod play;
 pub mod prepare;
+pub mod quality;
 pub mod resolve;
 pub mod scrape_run;
 pub mod settings;

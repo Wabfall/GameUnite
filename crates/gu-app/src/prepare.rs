@@ -56,11 +56,24 @@ pub fn sources(
     settings: &crate::settings::Settings,
     paths: &AppPaths,
 ) -> Vec<Arc<dyn IntentSource>> {
-    vec![Arc::new(crate::pads::PadsSource {
-        pads: Arc::new(gu_pads::sdl::Sdl3::locate()),
-        players_file: paths.emulators_config_dir().join("players.json"),
-        hotkeys: settings.input.game_hotkeys.clone(),
-    })]
+    vec![
+        Arc::new(crate::pads::PadsSource {
+            pads: Arc::new(gu_pads::sdl::Sdl3::locate()),
+            players_file: paths.emulators_config_dir().join("players.json"),
+            hotkeys: settings.input.game_hotkeys.clone(),
+        }),
+        Arc::new(crate::quality::QualitySource {
+            probe: Arc::new(gu_quality::hardware::DxgiProbe),
+            override_file: paths.cache_dir.join("display-target.json"),
+            settings: settings.quality.clone(),
+            db: paths.db_path(),
+            cache_dir: paths.cache_dir.join("quality"),
+            ids: Default::default(),
+            http: gu_http::ReqwestHttp::new()
+                .ok()
+                .map(|h| Arc::new(h) as Arc<dyn gu_http::Http>),
+        }),
+    ]
 }
 
 /// Runs the intent sources for one emulator.

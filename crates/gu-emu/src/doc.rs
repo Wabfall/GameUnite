@@ -28,10 +28,12 @@ pub trait Doc {
 pub fn open(format: Format, text: &str) -> Result<Box<dyn Doc>, EditError> {
     Ok(match format {
         Format::Ini(sep) => Box::new(crate::ini::Ini::parse(text, sep)),
+        Format::IniList => Box::new(crate::inilist::IniList::parse(text)),
         Format::RetroArchCfg => Box::new(crate::cfg::Cfg::parse(text)),
         Format::Toml => Box::new(crate::toml::Toml::parse(text)?),
         Format::Json => Box::new(crate::json::Json::parse(text)?),
         Format::Yaml => Box::new(crate::yaml::Yaml::parse(text)),
+        Format::YamlCreate => Box::new(crate::yaml::Yaml::parse_create(text)),
         Format::Xml => Box::new(crate::xml::Xml::parse(text)),
         Format::Whole => Box::new(crate::whole::Whole::parse(text)),
     })

@@ -22,6 +22,7 @@ gu-http = { path = "crates/gu-http" }
 gu-emu = { path = "crates/gu-emu" }
 gu-install = { path = "crates/gu-install" }
 gu-pads = { path = "crates/gu-pads" }
+gu-quality = { path = "crates/gu-quality" }
 toml_edit = "0.22"
 gu-scraper = { path = "crates/gu-scraper" }
 anyhow = "1"
@@ -60,6 +61,9 @@ tracing-subscriber = "0.3"
 ts-rs = "10"
 windows = { version = "0.62", features = [
     "Win32_Foundation",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Gdi",
     "Win32_Security",
     "Win32_System_Console",
     "Win32_System_Diagnostics_Debug",

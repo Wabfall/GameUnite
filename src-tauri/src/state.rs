@@ -25,9 +25,9 @@ use gu_events::{Event, Outcome};
 use gu_input::{Btn, InputHandle, Nav, PadKind, REMAP_ACTIONS, REMAP_BUTTONS};
 use gu_launcher::RealEnv;
 use gu_library::{
-    CollectionRow, EditField, EditValue, GameDetail, GameFields, GameFilter, GameQuery,
-    GameSummary, GenreCount, HomeRow, HomeSpec, ImportReport, Library, ScrapeScope, SortBy,
-    SystemEntry, SystemRow,
+    CollectionRow, EditField, EditValue, GameDetail, GameFields, GameFilter, GameQuality,
+    GameQuery, GameSummary, GenreCount, HomeRow, HomeSpec, ImportReport, Library, ScrapeScope,
+    SortBy, SystemEntry, SystemRow,
 };
 use gu_media::ThumbCache;
 use gu_pads::sdl::PadSource;
@@ -383,6 +383,40 @@ impl AppState {
         locked(&self.lib).set_game_emulator(id, label)?;
         self.wake_esde_writer();
         Ok(())
+    }
+
+    pub fn game_quality(&self, id: GameId) -> anyhow::Result<GameQuality> {
+        Ok(locked(&self.lib).game_quality(id)?)
+    }
+
+    /// GameUnite only: the ES-DE writer never carries quality preferences.
+    pub fn set_game_quality(&self, id: GameId, q: &GameQuality) -> anyhow::Result<()> {
+        self.require_full()?;
+        Ok(locked(&self.lib).set_game_quality(id, q)?)
+    }
+
+    /// Enhancements the game's emulator base offers (no file is written).
+    pub fn game_quality_options(
+        &self,
+        id: GameId,
+    ) -> anyhow::Result<gu_app::quality::GameQualityOptions> {
+        let src = self.sources();
+        let lib = locked(&self.lib);
+        let t = resolve::prepare(&src, &lib, id, None, &RealEnv)?;
+        let resolve::Plan::Command(r) = t.plan else {
+            return Ok(gu_app::quality::GameQualityOptions {
+                widescreen: false,
+                fps60: false,
+            });
+        };
+        let det = gu_emu::detect(&r.program, &gu_emu::RealDirs)
+            .ok_or_else(|| anyhow!("{} is not an emulator GameUnite knows", r.program.display()))?;
+        Ok(gu_app::quality::game_options_for(
+            &det,
+            &t.system_id,
+            std::path::Path::new(&t.script_path),
+            &self.paths.cache_dir.join("quality"),
+        ))
     }
 
     pub fn system_emulator_choice(&self, system: &str) -> anyhow::Result<Option<EmulatorChoice>> {

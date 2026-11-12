@@ -54,11 +54,18 @@ pub static KNOWN: &[EmulatorDef] = &[
         esde_rules: &["RETROARCH"],
         portable: &[(Marker::Always, "")],
         installed: None,
-        files: &[FileDef {
-            role: "main",
-            format: Format::RetroArchCfg,
-            rel: &["retroarch.cfg"],
-        }],
+        files: &[
+            FileDef {
+                role: "main",
+                format: Format::RetroArchCfg,
+                rel: &["retroarch.cfg"],
+            },
+            FileDef {
+                role: "core-options",
+                format: Format::RetroArchCfg,
+                rel: &["retroarch-core-options.cfg"],
+            },
+        ],
     },
     EmulatorDef {
         id: "pcsx2",
@@ -129,6 +136,11 @@ pub static KNOWN: &[EmulatorDef] = &[
                 role: "cheevos",
                 format: SP,
                 rel: &[r"Config\RetroAchievements.ini"],
+            },
+            FileDef {
+                role: "game",
+                format: SP,
+                rel: &[r"GameSettings\{GAME}.ini"],
             },
         ],
     },
@@ -249,6 +261,16 @@ pub static KNOWN: &[EmulatorDef] = &[
                     r"config\input_configs\global\Default.yml",
                     r"input_configs\global\Default.yml",
                 ],
+            },
+            FileDef {
+                role: "patches",
+                format: Format::YamlCreate,
+                rel: &[r"config\patch_config.yml", "patch_config.yml"],
+            },
+            FileDef {
+                role: "patches-root",
+                format: Format::YamlCreate,
+                rel: &["patch_config.yml"],
             },
         ],
     },
@@ -406,5 +428,27 @@ mod tests {
     fn lookup_by_id() {
         assert_eq!(by_id("cemu").unwrap().name, "Cemu");
         assert!(by_id("nope").is_none());
+    }
+
+    #[test]
+    fn e3_roles_are_declared() {
+        let f = by_id("retroarch").unwrap().file("core-options").unwrap();
+        assert_eq!(f.format, Format::RetroArchCfg);
+        assert_eq!(f.rel, ["retroarch-core-options.cfg"].as_slice());
+
+        let f = by_id("dolphin").unwrap().file("game").unwrap();
+        assert_eq!(f.format, Format::Ini(Sep::Spaced));
+        assert_eq!(f.rel, [r"GameSettings\{GAME}.ini"].as_slice());
+
+        let r = by_id("rpcs3").unwrap();
+        let f = r.file("patches").unwrap();
+        assert_eq!(f.format, Format::YamlCreate);
+        assert_eq!(
+            f.rel,
+            [r"config\patch_config.yml", "patch_config.yml"].as_slice()
+        );
+        let f = r.file("patches-root").unwrap();
+        assert_eq!(f.format, Format::YamlCreate);
+        assert_eq!(f.rel, ["patch_config.yml"].as_slice());
     }
 }

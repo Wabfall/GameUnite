@@ -57,6 +57,10 @@ pub enum CliCommand {
     BiosImport(String),
     /// Pads seen by SDL now, in player order.
     Pads,
+    /// Screen a script wants the game on: `WxH[@Hz]`, or `clear`.
+    Display(String),
+    /// Hardware, screen and tiers, for the console.
+    Quality,
 }
 
 impl CliCommand {
@@ -142,6 +146,8 @@ pub fn parse_flags(args: &[String]) -> anyhow::Result<Option<CliCommand>> {
             }
             "--bios-import" => cmd = Some(CliCommand::BiosImport(value(&mut it, a)?)),
             "--pads" => cmd = Some(CliCommand::Pads),
+            "--display" => cmd = Some(CliCommand::Display(value(&mut it, a)?)),
+            "--quality" => cmd = Some(CliCommand::Quality),
             "--limit" => limit = value(&mut it, a)?.parse().context("--limit")?,
             "--json" => {}
             other if other.starts_with("--") => bail!("unknown option {other}"),
@@ -254,6 +260,15 @@ pub fn list(lib: &Library, what: &str, limit: u32) -> anyhow::Result<Vec<ListIte
             })
         })
         .collect()
+}
+
+fn tier_name(t: gu_quality::Tier) -> &'static str {
+    match t {
+        gu_quality::Tier::Light => "Léger",
+        gu_quality::Tier::Medium => "Moyen",
+        gu_quality::Tier::High => "Élevé",
+        gu_quality::Tier::VeryHigh => "Très élevé",
+    }
 }
 
 /// Output of a console command (`is_console`).
@@ -493,6 +508,79 @@ pub fn run_console(
             }
             Ok(out)
         }
+        CliCommand::Display(arg) => {
+            let file = paths.cache_dir.join("display-target.json");
+            if arg == "clear" {
+                gu_quality::target::set_override(&file, None)?;
+                Ok("cible d'affichage : effacée (écran du PC)\n".into())
+            } else {
+                let d = gu_quality::target::parse(arg)
+                    .ok_or_else(|| anyhow!("--display: expected WxH[@Hz] or clear, got {arg}"))?;
+                gu_quality::target::set_override(&file, Some(d))?;
+                Ok(format!(
+                    "cible d'affichage : {}×{} @ {} Hz\n",
+                    d.width, d.height, d.hz
+                ))
+            }
+        }
+        CliCommand::Quality => {
+            let info = crate::quality::quality_info(
+                &gu_quality::hardware::DxgiProbe,
+                &paths.cache_dir.join("display-target.json"),
+                &settings.quality,
+                0,
+            );
+            let mut out = String::new();
+            out.push_str(&format!(
+                "Carte graphique : {}\n",
+                info.gpu
+                    .as_ref()
+                    .map(|g| g.name.as_str())
+                    .unwrap_or("inconnue")
+            ));
+            out.push_str(&format!(
+                "Écran : {}×{} @ {} Hz\n",
+                info.display.width, info.display.height, info.display.hz
+            ));
+            if let Some(d) = info.display_override {
+                out.push_str(&format!(
+                    "Cible imposée : {}×{} @ {} Hz\n",
+                    d.width, d.height, d.hz
+                ));
+            }
+            out.push_str(&format!(
+                "Niveau automatique : {}\n",
+                tier_name(info.auto_tier)
+            ));
+            out.push_str(&format!("Niveau effectif : {}\n", tier_name(info.tier)));
+
+            let mut src = load_sources(settings, home);
+            crate::emulators::add_installed(
+                &mut src.rules,
+                &crate::emulators::installed(paths),
+                &paths.emulators_dir(),
+            );
+            let mut found: std::collections::BTreeMap<&'static str, Vec<String>> =
+                std::collections::BTreeMap::new();
+            for (system, exe) in crate::resolve::default_programs(&src, &RealEnv) {
+                if let Some(det) = gu_emu::detect(&exe, &gu_emu::RealDirs) {
+                    found.entry(det.def.id).or_default().push(system);
+                }
+            }
+            for (id, systems) in found {
+                let Some(system) = systems
+                    .iter()
+                    .find(|s| gu_quality::scale::native_height(s.as_str()).is_some())
+                else {
+                    continue;
+                };
+                let cap = gu_quality::scale::cap(id, info.tier);
+                let f = gu_quality::scale::factor(system, info.display.height, info.tier, cap);
+                let name = gu_emu::by_id(id).map(|d| d.name).unwrap_or(id);
+                out.push_str(&format!("{name} ({system}) : ×{f}\n"));
+            }
+            Ok(out)
+        }
         CliCommand::Launch(_) | CliCommand::Continue => bail!("this command opens the interface"),
     }
 }
@@ -685,5 +773,25 @@ mod tests {
         );
         assert_eq!(parse_flags(&a("--pads")).unwrap(), Some(CliCommand::Pads));
         assert!(CliCommand::Pads.is_console());
+    }
+
+    #[test]
+    fn parses_the_quality_flags() {
+        let a = |s: &str| s.split(' ').map(String::from).collect::<Vec<_>>();
+        assert_eq!(
+            parse_flags(&a("--display 1920x1080@60")).unwrap(),
+            Some(CliCommand::Display("1920x1080@60".into()))
+        );
+        assert_eq!(
+            parse_flags(&a("--display clear")).unwrap(),
+            Some(CliCommand::Display("clear".into()))
+        );
+        assert_eq!(
+            parse_flags(&a("--quality")).unwrap(),
+            Some(CliCommand::Quality)
+        );
+        assert!(parse_flags(&a("--display")).is_err());
+        assert!(CliCommand::Display("clear".into()).is_console());
+        assert!(CliCommand::Quality.is_console());
     }
 }

@@ -1471,6 +1471,7 @@ dependencies = [
  "gu-library",
  "gu-media",
  "gu-pads",
+ "gu-quality",
  "gu-scraper",
  "serde",
  "serde_json",
@@ -1838,6 +1839,7 @@ dependencies = [
  "gu-media",
  "gu-pads",
  "gu-pcgames",
+ "gu-quality",
  "gu-scraper",
  "keyring",
  "serde",
@@ -1989,6 +1991,21 @@ dependencies = [
  "serde_json",
  "tempfile",
  "winreg 0.55.0",
+]
+
+[[package]]
+name = "gu-quality"
+version = "0.1.0"
+dependencies = [
+ "gu-emu",
+ "gu-http",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "ts-rs",
+ "windows",
 ]
 
 [[package]]

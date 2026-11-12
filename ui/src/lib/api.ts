@@ -12,6 +12,8 @@ import type { EventScripts } from "./bindings/EventScripts";
 import type { GameDetail } from "./bindings/GameDetail";
 import type { GameFields } from "./bindings/GameFields";
 import type { GameFilter } from "./bindings/GameFilter";
+import type { GameQuality } from "./bindings/GameQuality";
+import type { GameQualityOptions } from "./bindings/GameQualityOptions";
 import type { GameQuery } from "./bindings/GameQuery";
 import type { GameSummary } from "./bindings/GameSummary";
 import type { GenreCount } from "./bindings/GenreCount";
@@ -28,6 +30,7 @@ import type { Nav } from "./bindings/Nav";
 import type { PadButton } from "./bindings/PadButton";
 import type { PadChanged } from "./bindings/PadChanged";
 import type { Player } from "./bindings/Player";
+import type { QualityInfo } from "./bindings/QualityInfo";
 import type { ScriptReport } from "./bindings/ScriptReport";
 import type { ScrapeScope } from "./bindings/ScrapeScope";
 import type { ScrapeStatus } from "./bindings/ScrapeStatus";
@@ -83,6 +86,10 @@ export const api = {
     invoke<void>("set_system_emulator", { system, label }),
   discs: (id: number) => invoke<string[]>("discs", { id }),
   setDisc: (id: number, disc: string | null) => invoke<void>("set_disc", { id, disc }),
+  qualityInfo: () => invoke<QualityInfo>("quality_info"),
+  gameQuality: (id: number) => invoke<GameQuality>("game_quality", { id }),
+  setGameQuality: (id: number, q: GameQuality) => invoke<void>("set_game_quality", { id, q }),
+  gameQualityOptions: (id: number) => invoke<GameQualityOptions>("game_quality_options", { id }),
   openLog: () => invoke<void>("open_log"),
   reimport: () => invoke<void>("reimport"),
   settings: () => invoke<Settings>("settings_get"),

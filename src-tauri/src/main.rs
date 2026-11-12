@@ -70,6 +70,11 @@ fn main() {
         console::attach();
         std::process::exit(console::run(cmd, &paths));
     }
+    if let Err(e) =
+        gu_quality::target::set_override(&paths.cache_dir.join("display-target.json"), None)
+    {
+        tracing::warn!("clearing display target: {e}");
+    }
     let _log = init_logging(&paths.log_dir);
     tracing::info!("GameUnite {} starting", env!("CARGO_PKG_VERSION"));
     let state = match AppState::load(paths) {
@@ -171,6 +176,10 @@ fn main() {
             commands::install_core,
             commands::install_progress,
             commands::set_emulator_domain,
+            commands::quality_info,
+            commands::game_quality,
+            commands::set_game_quality,
+            commands::game_quality_options,
             commands::release_emulator,
             commands::system_files,
             commands::import_system_files,

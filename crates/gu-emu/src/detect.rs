@@ -87,8 +87,30 @@ impl Detected {
 
     /// Path of a file role: the first candidate that exists, else the first.
     pub fn file_path_in(&self, role: &str, env: &dyn DirEnv) -> Option<PathBuf> {
+        self.file_path_for(role, None, env)
+    }
+
+    /// Path of a file role for one game: a `{GAME}` candidate is filled with `game` (and
+    /// skipped, never left literal, when there is no game).
+    pub fn file_path_for(
+        &self,
+        role: &str,
+        game: Option<&str>,
+        env: &dyn DirEnv,
+    ) -> Option<PathBuf> {
         let f = self.def.file(role)?;
-        let all: Vec<PathBuf> = f.rel.iter().map(|r| self.root.join(r)).collect();
+        let game = game.filter(|g| !g.is_empty());
+        let mut all = Vec::with_capacity(f.rel.len());
+        for r in f.rel {
+            if r.contains("{GAME}") {
+                let Some(g) = game else {
+                    continue;
+                };
+                all.push(self.root.join(r.replace("{GAME}", g)));
+            } else {
+                all.push(self.root.join(r));
+            }
+        }
         all.iter()
             .find(|p| env.exists(p))
             .cloned()
@@ -199,5 +221,34 @@ mod tests {
         let d = detect(Path::new(r"C:\M\melonDS.exe"), &f).unwrap();
         assert_eq!(d.layout, Layout::Portable);
         assert_eq!(d.root, PathBuf::from(r"C:\M"));
+    }
+
+    #[test]
+    fn a_game_id_fills_the_game_path() {
+        let mut f = fake();
+        f.dirs.insert(PathBuf::from(r"C:\Emu\Dolphin\User"));
+        let d = detect(Path::new(r"C:\Emu\Dolphin\Dolphin.exe"), &f).unwrap();
+        assert_eq!(
+            d.file_path_for("game", Some("GMSE01"), &f).unwrap(),
+            PathBuf::from(r"C:\Emu\Dolphin\User\GameSettings\GMSE01.ini")
+        );
+        assert!(d.file_path_for("game", None, &f).is_none());
+        assert!(d.file_path_for("game", Some(""), &f).is_none());
+        assert!(!d
+            .file_path_for("game", Some("GMSE01"), &f)
+            .unwrap()
+            .to_string_lossy()
+            .contains("{GAME}"));
+    }
+
+    #[test]
+    fn per_game_candidates_prefer_the_existing_file() {
+        let mut f = fake();
+        f.files.insert(PathBuf::from(r"C:\R\patch_config.yml"));
+        let d = detect(Path::new(r"C:\R\rpcs3.exe"), &f).unwrap();
+        assert_eq!(
+            d.file_path_for("patches", None, &f).unwrap(),
+            PathBuf::from(r"C:\R\patch_config.yml")
+        );
     }
 }

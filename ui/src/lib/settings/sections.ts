@@ -6,8 +6,10 @@ import type { EventScripts } from "../bindings/EventScripts";
 import type { HomeSpec } from "../bindings/HomeSpec";
 import type { InputMap } from "../bindings/InputMap";
 import type { PadKind } from "../bindings/PadKind";
+import type { QualityInfo } from "../bindings/QualityInfo";
 import type { Settings } from "../bindings/Settings";
 import type { SystemEntry } from "../bindings/SystemEntry";
+import type { Tier } from "../bindings/Tier";
 import type { ThemeEntry } from "../bindings/ThemeEntry";
 import type { ThemeView } from "../bindings/ThemeView";
 import { collectionName } from "../collections";
@@ -29,6 +31,7 @@ export type SectionCtx = {
   home: HomeSpec | null;
   inputMap: InputMap | null;
   theme: ThemeView | null;
+  quality: QualityInfo | null;
   /** A code exists (Kiosk and Kid modes). */
   hasCode: boolean;
 };
@@ -43,11 +46,12 @@ export const emptyContext = (): SectionCtx => ({
   home: null,
   inputMap: null,
   theme: null,
+  quality: null,
   hasCode: false,
 });
 
 export async function loadContext(): Promise<SectionCtx> {
-  const [themes, systems, collections, scripts, about, warnings, home, mode, inputMap] = await Promise.all([
+  const [themes, systems, collections, scripts, about, warnings, home, mode, inputMap, quality] = await Promise.all([
     api.themes().catch(() => []),
     api.systemList().catch(() => []),
     api.collections(true).catch(() => []),
@@ -57,8 +61,9 @@ export async function loadContext(): Promise<SectionCtx> {
     api.homeSpec().catch(() => null),
     api.modeState().catch(() => null),
     api.inputMap().catch(() => null),
+    api.qualityInfo().catch(() => null),
   ]);
-  return { themes, systems, collections, scripts, about, warnings, home, inputMap, theme: null, hasCode: mode?.hasCode ?? false };
+  return { themes, systems, collections, scripts, about, warnings, home, inputMap, quality, theme: null, hasCode: mode?.hasCode ?? false };
 }
 
 const toggle = (id: string, label: string, path: string): Item => ({ kind: "toggle", id, label, path });
@@ -187,6 +192,33 @@ function emulatorsItems(_s: Settings, _c: SectionCtx, a: Actions): Item[] {
   return [
     { kind: "action", id: "list", label: t("set.emulators.open"), run: a.openEmulators },
     { kind: "action", id: "bios", label: t("set.emulators.bios"), run: a.openSystemFiles },
+  ];
+}
+
+const TIERS: Tier[] = ["light", "medium", "high", "very_high"];
+const tierLabel = (tier: Tier): string => t(`quality.tier.${tier}`);
+
+function qualityItems(_s: Settings, c: SectionCtx, _a: Actions): Item[] {
+  const q = c.quality;
+  const auto = q?.autoTier ?? "medium";
+  const d = q?.display;
+  const screen = d ? `${d.width} × ${d.height} @ ${d.hz} Hz${q?.override ? ` (${t("quality.override")})` : ""}` : "-";
+  const gpu = q?.gpu ? `${q.gpu.name}${q.gpu.vramMb ? ` · ${q.gpu.vramMb} MB` : ""}` : "-";
+  return [
+    { kind: "info", id: "gpu", label: t("quality.gpu"), value: gpu },
+    { kind: "info", id: "screen", label: t("quality.screen"), value: screen },
+    { kind: "info", id: "tierAuto", label: t("quality.tier"), value: t("quality.tier.auto", { tier: tierLabel(auto) }) },
+    {
+      kind: "choice",
+      id: "forcedTier",
+      label: t("quality.forcedTier"),
+      path: "quality.forcedTier",
+      options: [
+        { value: null, label: t("quality.tier.auto", { tier: tierLabel(auto) }) },
+        ...TIERS.map((x) => ({ value: x, label: tierLabel(x) })),
+      ],
+    },
+    toggle("widescreenDefault", t("quality.widescreen.default"), "quality.widescreen"),
   ];
 }
 
@@ -555,6 +587,7 @@ const BUILDERS: Partial<Record<SectionId, Builder>> = {
   controls: controlsItems,
   launch: launchItems,
   emulators: emulatorsItems,
+  quality: qualityItems,
   library: libraryItems,
   scraper: scraperItems,
   saver: saverItems,

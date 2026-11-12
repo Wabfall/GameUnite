@@ -427,12 +427,12 @@ Ce que GameUnite reprend de ref-configs, une fois chaque jalon vérifié (le dom
 - JSON réécrit en ordre alphabétique des clés (Ryujinx l'accepte) ; les autres formats ne changent que les lignes touchées.
 - Domaines désactivés par défaut pour tout émulateur (`etat.json`) ; E1 les active à l'installation, E2 pose la question pour les émulateurs déjà là.
 
-## 16. D�cisions prises pendant E1
+## 16. D�cisions prises pendant E1
 
-- Les �mulateurs install�s sont ajout�s en t�te des r�gles de recherche d'ES-DE au chargement des sources : `gu-launcher` n'a pas chang�.
-- Crit�re du jalon : � Windows neuf avec ES-DE et des ROMs, sans �mulateur � (GameUnite lit les syst�mes d'ES-DE ; sans ES-DE, il n'a pas de syst�mes).
-- Le catalogue distant sign� est pr�t mais d�sactiv� (`REMOTE_URL` vide) tant que le d�p�t est priv�.
-- Installation guid�e : `portable.txt` pos� pour l'�mulateur install� (DuckStation lit ses r�glages � c�t� de lui).
+- Les �mulateurs install�s sont ajout�s en t�te des r�gles de recherche d'ES-DE au chargement des sources : `gu-launcher` n'a pas chang�.
+- Crit�re du jalon : � Windows neuf avec ES-DE et des ROMs, sans �mulateur � (GameUnite lit les syst�mes d'ES-DE ; sans ES-DE, il n'a pas de syst�mes).
+- Le catalogue distant sign� est pr�t mais d�sactiv� (`REMOTE_URL` vide) tant que le d�p�t est priv�.
+- Installation guid�e : `portable.txt` pos� pour l'�mulateur install� (DuckStation lit ses r�glages � c�t� de lui).
 
 ## 17. Décisions prises pendant E2
 
@@ -449,3 +449,16 @@ Ce que GameUnite reprend de ref-configs, une fois chaque jalon vérifié (le dom
 - RPCS3 : seuls `Handler: SDL` et `Device` sont écrits ; les correspondances (`Config:`) restent celles que RPCS3 a écrites. Un bloc `Player N Input` absent n'est pas créé par l'éditeur YAML.
 - Les confirmations de fermeture sont désactivées pour PCSX2, DuckStation, Dolphin, Eden et Azahar ; RetroArch gère sa propre sortie.
 - Les profils Wiimote par jeu (Nunchuk, Horizontale, MotionPlus) restent dans ref-configs.
+
+## 18. Décisions prises pendant E3
+
+- Maximums par niveau calés sur les valeurs vérifiées de ref-configs : PCSX2 6x, Dolphin 5x, Eden 3x, Azahar jusqu'à 9x ; les tests de `scale.rs` encodent ces valeurs.
+- Azahar reste à 1 pour 1 sur l'écran du haut quel que soit le niveau : son preset calcule avec le sur-échantillonnage « Moyen » (`ceil(h/240)`).
+- Seul l'écran principal est lu (GDI), pas l'écran de la fenêtre : `--display` couvre le streaming.
+- Dolphin : les codes sont écrits dans `[OnFrame_Enabled]` avec une ligne nue `$<nom>` ; cela demande `Format::IniList` dans `gu-emu` (Bool(true) = ligne présente, Absent = retirée). Vérifié sur le format de `Sys/GameSettings` et les fichiers `GameSettings` de ref-configs.
+- Le YAML garde deux modes : `Format::Yaml` (E0/E2) refuse toujours un parent absent, pour ne pas créer de bloc `Player N Input` partiel dans les manettes RPCS3 ; `Format::YamlCreate` (E3) crée les parents des clés de `patch_config.yml` et met les clés entre guillemets quand RPCS3 l'exige.
+- Source de `patch.yml` retenue : API officielle `https://rpcs3.net/compatibility?patch&api=v1&v=1.2`, SHA-256 du champ JSON vérifié, cache d'une semaine dans `cache/quality/rpcs3-patch.yml` ; repli sur la copie que RPCS3 télécharge lui-même dans `<rpcs3>/patches/patch.yml`. Le HTTP est optionnel : sans réseau, le lancement utilise le repli et ne bloque jamais.
+- PCSX2 sans patch 60 fps en v1 : ses patchs 60 fps vivent dans `patches.zip`, hors de la base `patch.yml` de RPCS3 ; le menu rapide ne propose que l'écran large.
+- Sur-échantillonnage en streaming : il est conservé (Très élevé en 1080p donne PCSX2 ×5, contre ×4 dans `ECHELLES`). « Plus fluide » sur le jeu, ou un niveau forcé Élevé, redonne ×4 sans changer de règle ; le critère E3 tolère un cran d'écart.
+- Préférences par jeu dans `games` (`quality_bias`, `widescreen`, `fps_patch`) : elles survivent aux réimports et ne passent pas par l'écrivain ES-DE.
+- Les fichiers par jeu de Dolphin utilisent un rôle `game` avec `{GAME}` dans `FileDef.rel` et le registre `game:<id>` ; `release` reconnaît les anciennes entrées sans suffixe.
