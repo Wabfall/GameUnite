@@ -1,1 +1,246 @@
-//! (filled in by a later task)
+//! The emulators GameUnite knows (spec emulation §4.3).
+
+use crate::model::{Format, Sep};
+use std::path::Path;
+
+/// How to tell a portable install, checked in order; the first match gives the data root
+/// (relative to the executable's folder).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Marker {
+    Always,
+    File(&'static str),
+    Dir(&'static str),
+    /// Portable unless this file exists (PPSSPP's `installed.txt`).
+    UnlessFile(&'static str),
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct FileDef {
+    pub role: &'static str,
+    pub format: Format,
+    /// Candidates relative to the data root; the first existing wins, else the first.
+    pub rel: &'static [&'static str],
+}
+
+#[derive(Debug)]
+pub struct EmulatorDef {
+    pub id: &'static str,
+    pub name: &'static str,
+    /// Starts of executable names, lower case.
+    pub exe_starts: &'static [&'static str],
+    /// ES-DE find-rule names (`es_find_rules.xml`) that point to this emulator.
+    pub esde_rules: &'static [&'static str],
+    /// `(marker, data root relative to the executable's folder)`.
+    pub portable: &'static [(Marker, &'static str)],
+    /// Data root of a non-portable install: `%APPDATA%`, `%LOCALAPPDATA%`, `%DOCUMENTS%`.
+    pub installed: Option<&'static str>,
+    pub files: &'static [FileDef],
+}
+
+impl EmulatorDef {
+    pub fn file(&self, role: &str) -> Option<&FileDef> {
+        self.files.iter().find(|f| f.role == role)
+    }
+}
+
+const SP: Format = Format::Ini(Sep::Spaced);
+const QT: Format = Format::Ini(Sep::Tight);
+
+pub static KNOWN: &[EmulatorDef] = &[
+    EmulatorDef {
+        id: "retroarch",
+        name: "RetroArch",
+        exe_starts: &["retroarch"],
+        esde_rules: &["RETROARCH"],
+        portable: &[(Marker::Always, "")],
+        installed: None,
+        files: &[FileDef { role: "main", format: Format::RetroArchCfg, rel: &["retroarch.cfg"] }],
+    },
+    EmulatorDef {
+        id: "pcsx2",
+        name: "PCSX2",
+        exe_starts: &["pcsx2"],
+        esde_rules: &["PCSX2"],
+        portable: &[(Marker::File("portable.ini"), ""), (Marker::File("portable.txt"), "")],
+        installed: Some(r"%DOCUMENTS%\PCSX2"),
+        files: &[FileDef { role: "main", format: SP, rel: &[r"inis\PCSX2.ini"] }],
+    },
+    EmulatorDef {
+        id: "duckstation",
+        name: "DuckStation",
+        exe_starts: &["duckstation"],
+        esde_rules: &["DUCKSTATION"],
+        portable: &[(Marker::File("portable.txt"), "")],
+        installed: Some(r"%DOCUMENTS%\DuckStation"),
+        files: &[FileDef { role: "main", format: SP, rel: &["settings.ini"] }],
+    },
+    EmulatorDef {
+        id: "dolphin",
+        name: "Dolphin",
+        exe_starts: &["dolphin"],
+        esde_rules: &["DOLPHIN"],
+        portable: &[(Marker::File("portable.txt"), "User"), (Marker::Dir("User"), "User")],
+        installed: Some(r"%APPDATA%\Dolphin Emulator"),
+        files: &[
+            FileDef { role: "main", format: SP, rel: &[r"Config\Dolphin.ini"] },
+            FileDef { role: "gfx", format: SP, rel: &[r"Config\GFX.ini"] },
+            FileDef { role: "gcpad", format: SP, rel: &[r"Config\GCPadNew.ini"] },
+            FileDef { role: "wiimote", format: SP, rel: &[r"Config\WiimoteNew.ini"] },
+            FileDef { role: "hotkeys", format: SP, rel: &[r"Config\Hotkeys.ini"] },
+            FileDef { role: "cheevos", format: SP, rel: &[r"Config\RetroAchievements.ini"] },
+        ],
+    },
+    EmulatorDef {
+        id: "ppsspp",
+        name: "PPSSPP",
+        exe_starts: &["ppsspp"],
+        esde_rules: &["PPSSPP"],
+        portable: &[(Marker::UnlessFile("installed.txt"), "memstick")],
+        installed: Some(r"%DOCUMENTS%\PPSSPP"),
+        files: &[
+            FileDef { role: "main", format: SP, rel: &[r"PSP\SYSTEM\ppsspp.ini"] },
+            FileDef { role: "cheevos-token", format: Format::Whole, rel: &[r"PSP\SYSTEM\ppsspp_retroachievements.dat"] },
+        ],
+    },
+    EmulatorDef {
+        id: "azahar",
+        name: "Azahar",
+        exe_starts: &["azahar", "citra", "lime3ds"],
+        esde_rules: &["AZAHAR", "CITRA", "LIME3DS"],
+        portable: &[(Marker::Dir("user"), "user")],
+        installed: Some(r"%APPDATA%\Azahar"),
+        files: &[FileDef { role: "main", format: QT, rel: &[r"config\qt-config.ini"] }],
+    },
+    EmulatorDef {
+        id: "eden",
+        name: "Eden",
+        exe_starts: &["eden", "yuzu", "suyu", "citron", "sudachi", "torzu"],
+        esde_rules: &["EDEN"],
+        portable: &[(Marker::Dir("user"), "user")],
+        installed: Some(r"%APPDATA%\eden"),
+        files: &[FileDef { role: "main", format: QT, rel: &[r"config\qt-config.ini"] }],
+    },
+    EmulatorDef {
+        id: "ryujinx",
+        name: "Ryujinx",
+        exe_starts: &["ryujinx"],
+        esde_rules: &["RYUJINX"],
+        portable: &[(Marker::Dir("portable"), "portable")],
+        installed: Some(r"%APPDATA%\Ryujinx"),
+        files: &[FileDef { role: "main", format: Format::Json, rel: &["Config.json"] }],
+    },
+    EmulatorDef {
+        id: "cemu",
+        name: "Cemu",
+        exe_starts: &["cemu"],
+        esde_rules: &["CEMU"],
+        portable: &[(Marker::Dir("portable"), "portable"), (Marker::File("settings.xml"), "")],
+        installed: Some(r"%APPDATA%\Cemu"),
+        files: &[
+            FileDef { role: "main", format: Format::Xml, rel: &["settings.xml"] },
+            FileDef { role: "controller0", format: Format::Whole, rel: &[r"controllerProfiles\controller0.xml"] },
+            FileDef { role: "controller1", format: Format::Whole, rel: &[r"controllerProfiles\controller1.xml"] },
+            FileDef { role: "controller2", format: Format::Whole, rel: &[r"controllerProfiles\controller2.xml"] },
+            FileDef { role: "controller3", format: Format::Whole, rel: &[r"controllerProfiles\controller3.xml"] },
+        ],
+    },
+    EmulatorDef {
+        id: "rpcs3",
+        name: "RPCS3",
+        exe_starts: &["rpcs3"],
+        esde_rules: &["RPCS3"],
+        portable: &[(Marker::Always, "")],
+        installed: None,
+        files: &[
+            FileDef { role: "main", format: Format::Yaml, rel: &[r"config\config.yml", "config.yml"] },
+            FileDef { role: "input", format: Format::Yaml, rel: &[r"config\input_configs\global\Default.yml", r"input_configs\global\Default.yml"] },
+        ],
+    },
+    EmulatorDef {
+        id: "xemu",
+        name: "xemu",
+        exe_starts: &["xemu"],
+        esde_rules: &["XEMU"],
+        portable: &[(Marker::File("xemu.toml"), "")],
+        installed: Some(r"%APPDATA%\xemu\xemu"),
+        files: &[FileDef { role: "main", format: Format::Toml, rel: &["xemu.toml"] }],
+    },
+    EmulatorDef {
+        id: "xenia",
+        name: "Xenia Canary",
+        exe_starts: &["xenia"],
+        esde_rules: &["XENIA"],
+        portable: &[(Marker::File("portable.txt"), "")],
+        installed: Some(r"%DOCUMENTS%\Xenia"),
+        files: &[FileDef { role: "main", format: Format::Toml, rel: &["xenia-canary.config.toml", "xenia.config.toml"] }],
+    },
+    EmulatorDef { id: "melonds", name: "melonDS", exe_starts: &["melonds"], esde_rules: &["MELONDS"], portable: &[(Marker::Always, "")], installed: None, files: &[] },
+    EmulatorDef { id: "flycast", name: "Flycast", exe_starts: &["flycast"], esde_rules: &["FLYCAST"], portable: &[(Marker::Always, "")], installed: None, files: &[] },
+    EmulatorDef { id: "mame", name: "MAME", exe_starts: &["mame"], esde_rules: &["MAME"], portable: &[(Marker::Always, "")], installed: None, files: &[] },
+    EmulatorDef { id: "vita3k", name: "Vita3K", exe_starts: &["vita3k"], esde_rules: &["VITA3K"], portable: &[(Marker::Always, "")], installed: None, files: &[] },
+    EmulatorDef { id: "shadps4", name: "shadPS4", exe_starts: &["shadps4"], esde_rules: &["SHADPS4"], portable: &[(Marker::Always, "")], installed: None, files: &[] },
+];
+
+/// The emulator of an executable, from the longest matching start of its name.
+pub fn identify(exe: &Path) -> Option<&'static EmulatorDef> {
+    let stem = exe.file_stem()?.to_string_lossy().to_lowercase();
+    KNOWN
+        .iter()
+        .flat_map(|e| e.exe_starts.iter().map(move |s| (e, *s)))
+        .filter(|(_, s)| stem.starts_with(s))
+        .max_by_key(|(_, s)| s.len())
+        .map(|(e, _)| e)
+}
+
+pub fn by_id(id: &str) -> Option<&'static EmulatorDef> {
+    KNOWN.iter().find(|e| e.id == id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashSet;
+
+    #[test]
+    fn ids_are_unique_and_lower_case() {
+        let mut seen = HashSet::new();
+        for e in KNOWN {
+            assert!(seen.insert(e.id), "{} twice", e.id);
+            assert_eq!(e.id, e.id.to_lowercase());
+            assert!(e.exe_starts.iter().all(|s| *s == s.to_lowercase()));
+        }
+    }
+
+    #[test]
+    fn identifies_by_the_start_of_the_executable_name() {
+        assert_eq!(identify(Path::new(r"C:\x\pcsx2-qt.exe")).unwrap().id, "pcsx2");
+        assert_eq!(identify(Path::new(r"C:\x\Dolphin.exe")).unwrap().id, "dolphin");
+        assert_eq!(identify(Path::new(r"C:\x\retroarch.exe")).unwrap().id, "retroarch");
+        assert_eq!(identify(Path::new(r"C:\x\PPSSPPWindows64.exe")).unwrap().id, "ppsspp");
+        assert_eq!(identify(Path::new(r"C:\x\xenia_canary.exe")).unwrap().id, "xenia");
+        assert!(identify(Path::new(r"C:\x\notepad.exe")).is_none());
+    }
+
+    #[test]
+    fn longest_start_wins() {
+        // "duckstation-qt" must not be taken for something shorter, and "rpcs3" not for "rpc".
+        assert_eq!(identify(Path::new(r"C:\x\duckstation-qt-x64-ReleaseLTCG.exe")).unwrap().id, "duckstation");
+    }
+
+    #[test]
+    fn roles_are_unique_per_emulator() {
+        for e in KNOWN {
+            let mut seen = HashSet::new();
+            for f in e.files {
+                assert!(seen.insert(f.role), "{}: role {} twice", e.id, f.role);
+                assert!(!f.rel.is_empty());
+            }
+        }
+    }
+
+    #[test]
+    fn lookup_by_id() {
+        assert_eq!(by_id("cemu").unwrap().name, "Cemu");
+        assert!(by_id("nope").is_none());
+    }
+}
