@@ -1,5 +1,6 @@
 //! Configuration, cache and log folders.
 
+use crate::platform::{self, Platform};
 use std::path::{Path, PathBuf};
 
 /// Environment variable: data folder used instead of the usual ones.
@@ -15,7 +16,9 @@ pub struct AppPaths {
 
 impl AppPaths {
     /// Portable when `portable.txt` sits next to the executable,
-    /// otherwise `%APPDATA%\GameUnite` and `%LOCALAPPDATA%\GameUnite`.
+    /// otherwise `%APPDATA%\GameUnite` and `%LOCALAPPDATA%\GameUnite` on Windows,
+    /// `~/Library/Application Support/GameUnite` on macOS and
+    /// `$XDG_CONFIG_HOME/gameunite` and `$XDG_DATA_HOME/gameunite` on Linux.
     ///
     /// `GAMEUNITE_DATA_DIR` puts everything in that folder instead (end-to-end tests, a second
     /// library beside the usual one).
@@ -29,6 +32,56 @@ impl AppPaths {
         if let Some(dir) = exe_dir.filter(|d| d.join("portable.txt").is_file()) {
             return Self::portable(&dir);
         }
+        if cfg!(windows) {
+            return Self::detect_windows();
+        }
+        let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("."));
+        let xdg_config = std::env::var_os("XDG_CONFIG_HOME")
+            .filter(|d| !d.is_empty())
+            .map(PathBuf::from);
+        let xdg_data = std::env::var_os("XDG_DATA_HOME")
+            .filter(|d| !d.is_empty())
+            .map(PathBuf::from);
+        Self::for_platform(
+            platform::current(),
+            &home,
+            xdg_config.as_deref(),
+            xdg_data.as_deref(),
+        )
+    }
+
+    /// The folders of `platform`, with `XDG_CONFIG_HOME` and `XDG_DATA_HOME` for Linux. Android
+    /// is given the app's files folder through `in_dir` (A0).
+    pub fn for_platform(
+        platform: Platform,
+        home: &Path,
+        xdg_config: Option<&Path>,
+        xdg_data: Option<&Path>,
+    ) -> Self {
+        match platform {
+            Platform::Windows => Self::detect_windows(),
+            Platform::MacOs => Self::from_dirs(
+                home.join("Library/Application Support/GameUnite"),
+                home.join("Library/Caches/GameUnite"),
+            ),
+            Platform::Linux => Self::from_dirs(
+                xdg_config
+                    .map(Path::to_path_buf)
+                    .unwrap_or_else(|| home.join(".config"))
+                    .join("gameunite"),
+                xdg_data
+                    .map(Path::to_path_buf)
+                    .unwrap_or_else(|| home.join(".cache"))
+                    .join("gameunite"),
+            ),
+            Platform::Android => Self::from_dirs(
+                home.join("gameunite"),
+                home.join("gameunite").join("cache"),
+            ),
+        }
+    }
+
+    fn detect_windows() -> Self {
         let config = dirs::config_dir()
             .unwrap_or_else(|| PathBuf::from("."))
             .join("GameUnite");
@@ -39,6 +92,15 @@ impl AppPaths {
             config_dir: config,
             cache_dir: local.join("cache"),
             log_dir: local.join("logs"),
+            portable: false,
+        }
+    }
+
+    fn from_dirs(config_dir: PathBuf, cache_dir: PathBuf) -> Self {
+        Self {
+            log_dir: cache_dir.join("logs"),
+            config_dir,
+            cache_dir,
             portable: false,
         }
     }
@@ -126,9 +188,49 @@ impl AppPaths {
     }
 }
 
+/// Where the games are when nothing else says: `~/ROMs`, as in ES-DE (Windows keeps its
+/// current rule too).
+pub fn default_rom_root(_platform: Platform, home: &Path) -> PathBuf {
+    home.join("ROMs")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn default_folders_per_platform() {
+        let home = Path::new("/home/u");
+        let p = AppPaths::for_platform(Platform::Linux, home, None, None);
+        assert_eq!(p.config_dir, home.join(".config/gameunite"));
+        assert_eq!(p.cache_dir, home.join(".cache/gameunite"));
+        let p = AppPaths::for_platform(
+            Platform::Linux,
+            home,
+            Some(Path::new("/x/conf")),
+            Some(Path::new("/x/data")),
+        );
+        assert_eq!(p.config_dir, Path::new("/x/conf/gameunite"));
+        let p = AppPaths::for_platform(Platform::MacOs, Path::new("/Users/u"), None, None);
+        assert_eq!(
+            p.config_dir,
+            Path::new("/Users/u/Library/Application Support/GameUnite")
+        );
+        assert_eq!(p.cache_dir, Path::new("/Users/u/Library/Caches/GameUnite"));
+        assert_eq!(p.log_dir, Path::new("/Users/u/Library/Caches/GameUnite/logs"));
+    }
+
+    #[test]
+    fn default_rom_root_is_roms_in_home_outside_windows() {
+        assert_eq!(
+            default_rom_root(Platform::MacOs, Path::new("/Users/u")),
+            Path::new("/Users/u/ROMs")
+        );
+        assert_eq!(
+            default_rom_root(Platform::Linux, Path::new("/home/u")),
+            Path::new("/home/u/ROMs")
+        );
+    }
 
     #[test]
     fn portable_layout_is_next_to_exe() {
