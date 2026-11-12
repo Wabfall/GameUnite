@@ -2012,7 +2012,7 @@ impl AppState {
 
     /// "Start with Windows" follows the setting; also at startup (the executable may have moved).
     pub fn sync_autostart(&self) {
-        // A test library never touches the user's Windows start entry.
+        // A test library never touches the user's start entry.
         if std::env::var_os(gu_core::paths::DATA_DIR_ENV).is_some_and(|d| !d.is_empty()) {
             return;
         }
@@ -2024,6 +2024,13 @@ impl AppState {
             });
             if let Err(e) = r {
                 tracing::warn!("start with Windows: {e}");
+            }
+        }
+        #[cfg(target_os = "macos")]
+        {
+            let want = self.settings().interface.start_with_windows;
+            if let Err(e) = gu_app::autostart::sync_login(&gu_app::autostart::AppLoginItem, want) {
+                tracing::warn!("start with macOS: {e}");
             }
         }
     }

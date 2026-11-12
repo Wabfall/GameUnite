@@ -48,6 +48,9 @@ winreg.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 keyring = { workspace = true, features = ["apple-native"] }
+objc2.workspace = true
+objc2-foundation = { workspace = true, features = ["NSString"] }
+objc2-service-management = { workspace = true, features = ["SMAppService", "objc2"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 keyring = { workspace = true, features = ["sync-secret-service", "crypto-rust"] }

@@ -72,6 +72,54 @@ impl RunKey for UserRunKey {
     }
 }
 
+/// A login item (macOS `SMAppService`, Linux XDG entry in L1): enabled or not, register and
+/// unregister. Tested with a fake.
+pub trait LoginItem {
+    fn is_enabled(&self) -> bool;
+    fn register(&self) -> std::io::Result<()>;
+    fn unregister(&self) -> std::io::Result<()>;
+}
+
+/// Makes the login item follow the setting; true when it changed.
+pub fn sync_login(item: &dyn LoginItem, want: bool) -> std::io::Result<bool> {
+    if item.is_enabled() == want {
+        return Ok(false);
+    }
+    if want {
+        item.register()?;
+    } else {
+        item.unregister()?;
+    }
+    Ok(true)
+}
+
+/// The macOS Login Item (System Settings › General › Login Items), macOS 13+.
+#[cfg(target_os = "macos")]
+pub struct AppLoginItem;
+
+#[cfg(target_os = "macos")]
+impl LoginItem for AppLoginItem {
+    fn is_enabled(&self) -> bool {
+        use objc2_service_management::{SMAppService, SMAppServiceStatus};
+        let service = unsafe { SMAppService::mainAppService() };
+        (unsafe { service.status() }) == SMAppServiceStatus::Enabled
+    }
+
+    fn register(&self) -> std::io::Result<()> {
+        use objc2_service_management::SMAppService;
+        let service = unsafe { SMAppService::mainAppService() };
+        unsafe { service.registerAndReturnError() }
+            .map_err(|e| std::io::Error::other(e.to_string()))
+    }
+
+    fn unregister(&self) -> std::io::Result<()> {
+        use objc2_service_management::SMAppService;
+        let service = unsafe { SMAppService::mainAppService() };
+        unsafe { service.unregisterAndReturnError() }
+            .map_err(|e| std::io::Error::other(e.to_string()))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -93,6 +141,34 @@ mod tests {
             *self.0.borrow_mut() = None;
             Ok(())
         }
+    }
+
+    #[derive(Default)]
+    struct FakeLogin(RefCell<bool>);
+
+    impl LoginItem for FakeLogin {
+        fn is_enabled(&self) -> bool {
+            *self.0.borrow()
+        }
+        fn register(&self) -> std::io::Result<()> {
+            *self.0.borrow_mut() = true;
+            Ok(())
+        }
+        fn unregister(&self) -> std::io::Result<()> {
+            *self.0.borrow_mut() = false;
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn follows_the_login_item_setting() {
+        let item = FakeLogin::default();
+        assert!(sync_login(&item, true).unwrap());
+        assert!(item.is_enabled());
+        assert!(!sync_login(&item, true).unwrap(), "already on");
+        assert!(sync_login(&item, false).unwrap());
+        assert!(!item.is_enabled());
+        assert!(!sync_login(&item, false).unwrap());
     }
 
     #[test]
