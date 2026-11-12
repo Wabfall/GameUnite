@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { About } from "./bindings/About";
 import type { Achievement } from "./bindings/Achievement";
+import type { ApolloStatus } from "./bindings/ApolloStatus";
 import type { BiosLine } from "./bindings/BiosLine";
 import type { CollectionRow } from "./bindings/CollectionRow";
 import type { DeviceView } from "./bindings/DeviceView";
@@ -164,6 +165,8 @@ export const api = {
   remoteStatus: () => invoke<RemoteStatus>("remote_status"),
   remoteDevices: () => invoke<DeviceView[]>("remote_devices"),
   remoteRevoke: (id: string) => invoke<void>("remote_revoke", { id }),
+  remoteApolloStatus: () => invoke<ApolloStatus>("remote_apollo_status"),
+  remoteAddApollo: () => invoke<ApolloStatus>("remote_add_apollo"),
 };
 
 const on =

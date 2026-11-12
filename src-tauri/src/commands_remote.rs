@@ -1,8 +1,9 @@
 //! Remote play commands (R1): paired devices and the host server state.
 
 use crate::remote;
+use crate::state::AppState;
 use serde::Serialize;
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 use ts_rs::TS;
 
 type CmdResult<T> = Result<T, String>;
@@ -61,6 +62,26 @@ pub fn remote_devices(app: AppHandle) -> Vec<DeviceView> {
 pub fn remote_revoke(app: AppHandle, id: String) -> CmdResult<()> {
     remote::revoke(&app, &id).map_err(|e| {
         tracing::warn!("revoking a remote device: {e:#}");
+        format!("{e:#}")
+    })
+}
+
+#[tauri::command(async)]
+pub fn remote_apollo_status() -> gu_app::apollo::ApolloStatus {
+    gu_app::apollo::status()
+}
+
+/// Adds the "GameUnite" app to Apollo/Sunshine (one administrator prompt).
+#[tauri::command(async)]
+pub fn remote_add_apollo(app: AppHandle) -> CmdResult<gu_app::apollo::ApolloStatus> {
+    let state = app.state::<AppState>();
+    let dir = state.paths.config_dir.join("remote");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let icon = dir.join("gameunite.png");
+    std::fs::write(&icon, gu_app::apollo::GAMEUNITE_ICON).map_err(|e| e.to_string())?;
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    gu_app::apollo::add_gameunite(&exe, Some(&icon)).map_err(|e| {
+        tracing::warn!("adding GameUnite to Apollo: {e:#}");
         format!("{e:#}")
     })
 }

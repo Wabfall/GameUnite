@@ -726,5 +726,14 @@
   "set.remote.remove.confirm": "Remove {name}? It will have to pair again.",
   "set.remote.removed": "{name} removed",
   "set.remote.code.title": "Pairing code for {client}",
-  "set.remote.code.hint": "Type it on the other device. It expires in two minutes."
+  "set.remote.code.hint": "Type it on the other device. It expires in two minutes.",
+  "set.remote.apollo": "Apollo / Sunshine",
+  "set.remote.apollo.running": "Installed and running",
+  "set.remote.apollo.stopped": "Installed, service stopped",
+  "set.remote.apollo.missing": "Not installed",
+  "set.remote.apollo.add": "Add GameUnite to Apollo",
+  "set.remote.apollo.present": "App present",
+  "set.remote.apollo.confirm": "Add the GameUnite app to Apollo/Sunshine? Windows asks for administrator rights once, then restarts the streaming service.",
+  "set.remote.apollo.done": "GameUnite added: Moonlight now lists it",
+  "set.remote.apollo.notdone": "The GameUnite app is still missing from Apollo"
 }

@@ -137,6 +137,8 @@ pub struct AppState {
     pub(crate) pending_plays: gu_app::remote_host::PendingPlays,
     /// The host server and its mDNS announcement, when the setting is on.
     pub(crate) remote: Mutex<Option<crate::remote::RunningHost>>,
+    /// The local endpoint `gameunite --stream-session` talks to.
+    pub(crate) local_session: Mutex<Option<gu_link::local::LocalHandle>>,
 }
 
 fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -195,6 +197,7 @@ impl AppState {
             last_session: Mutex::new(None),
             pending_plays: gu_app::remote_host::PendingPlays::default(),
             remote: Mutex::new(None),
+            local_session: Mutex::new(None),
         })
     }
 
@@ -1724,6 +1727,11 @@ impl AppState {
     pub fn set_startup(&self, cmd: Option<CliCommand>) {
         self.start_hidden.store(cmd.is_some(), Ordering::SeqCst);
         *locked(&self.startup) = cmd;
+    }
+
+    /// `--hidden`: the window waits for the interface to be asked for (stream session).
+    pub fn set_start_hidden(&self, hidden: bool) {
+        self.start_hidden.store(hidden, Ordering::SeqCst);
     }
 
     pub fn take_startup(&self) -> Option<CliCommand> {

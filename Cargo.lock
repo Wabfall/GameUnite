@@ -1712,6 +1712,9 @@ dependencies = [
  "gu-quality",
  "gu-scraper",
  "gu-systems",
+ "hex",
+ "rand 0.9.5",
+ "reqwest 0.12.28",
  "serde",
  "serde_json",
  "tauri",
@@ -2064,6 +2067,7 @@ name = "gu-app"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "base64 0.22.1",
  "chrono",
  "clap",
  "dirs 6.0.0",

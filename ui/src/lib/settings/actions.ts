@@ -204,6 +204,17 @@ export const actions = {
       ui.notify(ui.errorText(e));
     }
   },
+  /** Adds the "GameUnite" app to Apollo/Sunshine: one Windows administrator prompt. */
+  addToApollo: async () => {
+    if (!(await ui.confirm(t("set.remote.apollo.confirm"), t("set.remote.apollo.add")))) return;
+    try {
+      const st = await api.remoteAddApollo();
+      ui.settingsVersion++;
+      ui.notify(t(st.appPresent ? "set.remote.apollo.done" : "set.remote.apollo.notdone"));
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
+  },
   /** A list of words in settings.json (`launch.selfExitEmulators`): A removes, "Add…" types. */
   editList: async (path: string, title: string, current: string[], canAdd = true) => {
     const show = async (list: string[]): Promise<void> => {

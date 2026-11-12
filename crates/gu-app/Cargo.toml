@@ -28,6 +28,7 @@ gu-pads.workspace = true
 gu-quality.workspace = true
 gu-scraper.workspace = true
 anyhow.workspace = true
+base64.workspace = true
 chrono.workspace = true
 clap.workspace = true
 dirs.workspace = true

@@ -29,6 +29,9 @@ gu-systems.workspace = true
 anyhow.workspace = true
 chrono.workspace = true
 dirs.workspace = true
+hex.workspace = true
+rand.workspace = true
+reqwest = { workspace = true, features = ["json"] }
 serde.workspace = true
 serde_json.workspace = true
 tauri.workspace = true

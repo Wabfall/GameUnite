@@ -726,5 +726,14 @@
   "set.remote.remove.confirm": "Retirer {name} ? Il devra s'associer à nouveau.",
   "set.remote.removed": "{name} retiré",
   "set.remote.code.title": "Code d'association pour {client}",
-  "set.remote.code.hint": "Saisis-le sur l'autre appareil. Il expire dans deux minutes."
+  "set.remote.code.hint": "Saisis-le sur l'autre appareil. Il expire dans deux minutes.",
+  "set.remote.apollo": "Apollo / Sunshine",
+  "set.remote.apollo.running": "Installé et démarré",
+  "set.remote.apollo.stopped": "Installé, service arrêté",
+  "set.remote.apollo.missing": "Non installé",
+  "set.remote.apollo.add": "Ajouter GameUnite à Apollo",
+  "set.remote.apollo.present": "Application présente",
+  "set.remote.apollo.confirm": "Ajouter l'application GameUnite à Apollo/Sunshine ? Windows demande les droits d'administrateur une fois, puis le service de streaming redémarre.",
+  "set.remote.apollo.done": "GameUnite ajouté : Moonlight le propose maintenant",
+  "set.remote.apollo.notdone": "L'application GameUnite manque encore dans Apollo"
 }

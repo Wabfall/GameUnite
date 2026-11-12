@@ -262,3 +262,78 @@ impl HostApi for RemoteHost {
         let _ = self.app.emit("remote_devices_changed", ());
     }
 }
+
+/// The local endpoint of the running instance (Task 4).
+struct LocalSession {
+    app: AppHandle,
+}
+
+impl gu_link::local::SessionApi for LocalSession {
+    fn session(&self) -> gu_link::local::SessionReply {
+        use gu_link::local::SessionReply;
+        let state = self.app.state::<AppState>();
+        if let Some(pending) = state
+            .pending_plays
+            .take_pending(chrono::Utc::now().timestamp())
+        {
+            let played_s = pending
+                .game
+                .parse::<i64>()
+                .ok()
+                .and_then(|id| crate::session::launch_blocking(&self.app, id).ok())
+                .map(|ended| ended.duration_s.max(0) as u64)
+                .unwrap_or(0);
+            return SessionReply::Played { played_s };
+        }
+        // No game asked: the stream shows the interface, which stays until the user quits it.
+        if let Some(w) = self.app.get_webview_window("main") {
+            let _ = w.show();
+            let _ = w.set_fullscreen(true);
+        }
+        crate::foreground::bring_to_front(&self.app);
+        SessionReply::Ui
+    }
+}
+
+/// Starts the local endpoint and writes `local.json` for `--stream-session`.
+pub fn start_local(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let mut slot = state
+        .local_session
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    if slot.is_some() {
+        return;
+    }
+    let mut bytes = [0u8; 32];
+    {
+        use rand::RngCore;
+        rand::rng().fill_bytes(&mut bytes);
+    }
+    let secret = hex::encode(bytes);
+    match gu_link::local::start(&secret, Arc::new(LocalSession { app: app.clone() })) {
+        Ok(handle) => {
+            let info = gu_link::local::LocalInfo {
+                port: handle.port,
+                secret,
+            };
+            if let Err(e) = gu_link::local::write_info(&remote_dir(app), &info) {
+                tracing::warn!("local session: {e:#}");
+            }
+            tracing::info!("local session on 127.0.0.1:{}", handle.port);
+            *slot = Some(handle);
+        }
+        Err(e) => tracing::warn!("local session not started: {e:#}"),
+    }
+}
+
+pub fn stop_local(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let handle = state
+        .local_session
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .take();
+    drop(handle);
+    gu_link::local::remove_info(&remote_dir(app));
+}

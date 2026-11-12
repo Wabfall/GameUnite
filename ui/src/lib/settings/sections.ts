@@ -1,5 +1,6 @@
 import { api } from "../api";
 import type { About } from "../bindings/About";
+import type { ApolloStatus } from "../bindings/ApolloStatus";
 import type { Btn } from "../bindings/Btn";
 import type { CollectionRow } from "../bindings/CollectionRow";
 import type { DeviceView } from "../bindings/DeviceView";
@@ -40,6 +41,7 @@ export type SectionCtx = {
   stores: StoresStatus | null;
   remoteDevices: DeviceView[];
   remoteStatus: RemoteStatus | null;
+  apollo: ApolloStatus | null;
   /** A code exists (Kiosk and Kid modes). */
   hasCode: boolean;
 };
@@ -59,11 +61,12 @@ export const emptyContext = (): SectionCtx => ({
   stores: null,
   remoteDevices: [],
   remoteStatus: null,
+  apollo: null,
   hasCode: false,
 });
 
 export async function loadContext(): Promise<SectionCtx> {
-  const [themes, systems, collections, scripts, about, warnings, home, mode, inputMap, quality, cheevosUser, stores, remoteDevices, remoteStatus] = await Promise.all([
+  const [themes, systems, collections, scripts, about, warnings, home, mode, inputMap, quality, cheevosUser, stores, remoteDevices, remoteStatus, apollo] = await Promise.all([
     api.themes().catch(() => []),
     api.systemList().catch(() => []),
     api.collections(true).catch(() => []),
@@ -78,8 +81,9 @@ export async function loadContext(): Promise<SectionCtx> {
     api.storesStatus().catch(() => null),
     api.remoteDevices().catch(() => []),
     api.remoteStatus().catch(() => null),
+    api.remoteApolloStatus().catch(() => null),
   ]);
-  return { themes, systems, collections, scripts, about, warnings, home, inputMap, quality, cheevosUser, stores, remoteDevices, remoteStatus, theme: null, hasCode: mode?.hasCode ?? false };
+  return { themes, systems, collections, scripts, about, warnings, home, inputMap, quality, cheevosUser, stores, remoteDevices, remoteStatus, apollo, theme: null, hasCode: mode?.hasCode ?? false };
 }
 
 const toggle = (id: string, label: string, path: string): Item => ({ kind: "toggle", id, label, path });
@@ -426,6 +430,24 @@ function remoteItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
       value: c.remoteStatus?.running ? c.remoteStatus.fingerprint ?? "" : t("set.remote.stopped"),
     });
   }
+  const apollo = c.apollo;
+  items.push({
+    kind: "info",
+    id: "remoteApollo",
+    label: t("set.remote.apollo"),
+    value: apollo?.installed
+      ? apollo.serviceRunning
+        ? t("set.remote.apollo.running")
+        : t("set.remote.apollo.stopped")
+      : t("set.remote.apollo.missing"),
+  });
+  items.push({
+    kind: "action",
+    id: "remoteApolloAdd",
+    label: t("set.remote.apollo.add"),
+    value: apollo?.appPresent ? t("set.remote.apollo.present") : "",
+    run: () => a.addToApollo(),
+  });
   items.push({ kind: "sep", id: "remoteSep" });
   if (c.remoteDevices.length) {
     for (const d of c.remoteDevices) {

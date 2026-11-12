@@ -1,5 +1,6 @@
 //! GameUnite application layer: settings, import pipeline, game resolution.
 
+pub mod apollo;
 pub mod autostart;
 pub mod cheevos;
 pub mod cli;
