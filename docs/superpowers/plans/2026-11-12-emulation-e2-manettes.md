@@ -1773,8 +1773,8 @@ GameUnite's exit combo (Select + Start twice) closes the emulator with `WM_CLOSE
         let get = |id: &str| no_quit_confirmation(id).into_iter().map(|i| (i.key.joined(), i.value.text().unwrap_or_default())).collect::<Vec<_>>();
         assert_eq!(get("pcsx2"), vec![("UI › ConfirmShutdown".to_string(), "false".to_string())]);
         assert_eq!(get("dolphin"), vec![("Interface › ConfirmStop".to_string(), "False".to_string())]);
-        assert_eq!(get("eden"), vec![("UI › confirmStop".to_string(), "2".to_string()), ("UI › confirmStop\default".to_string(), "false".to_string())]);
-        assert_eq!(get("azahar"), vec![("UI › confirmClose".to_string(), "false".to_string()), ("UI › confirmClose\default".to_string(), "false".to_string())]);
+        assert_eq!(get("eden"), vec![("UI › confirmStop".to_string(), "2".to_string()), ("UI › confirmStop\\default".to_string(), "false".to_string())]);
+        assert_eq!(get("azahar"), vec![("UI › confirmClose".to_string(), "false".to_string()), ("UI › confirmClose\\default".to_string(), "false".to_string())]);
         assert!(get("retroarch").is_empty(), "RetroArch handles its own exit");
     }
 ```
@@ -1795,8 +1795,8 @@ pub fn no_quit_confirmation(id: &str) -> Vec<Intent> {
         "pcsx2" => vec![i("UI", "ConfirmShutdown", "false")],
         "duckstation" => vec![i("Main", "ConfirmPowerOff", "false")],
         "dolphin" => vec![i("Interface", "ConfirmStop", "False")],
-        "eden" => vec![i("UI", "confirmStop", "2"), i("UI", "confirmStop\default", "false")],
-        "azahar" => vec![i("UI", "confirmClose", "false"), i("UI", "confirmClose\default", "false")],
+        "eden" => vec![i("UI", "confirmStop", "2"), i("UI", "confirmStop\\default", "false")],
+        "azahar" => vec![i("UI", "confirmClose", "false"), i("UI", "confirmClose\\default", "false")],
         _ => Vec::new(),
     }
 }
