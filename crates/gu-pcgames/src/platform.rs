@@ -1,6 +1,8 @@
 //! Windows registry and well-known folders.
 
-use std::path::{Path, PathBuf};
+#[cfg(target_os = "macos")]
+use std::path::Path;
+use std::path::PathBuf;
 
 /// Steam folder used instead of the one in the registry (tests, portable setups).
 pub const STEAM_DIR_ENV: &str = "GAMEUNITE_STEAM_DIR";
