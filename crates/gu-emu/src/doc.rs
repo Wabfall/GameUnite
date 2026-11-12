@@ -31,6 +31,8 @@ pub fn open(format: Format, text: &str) -> Result<Box<dyn Doc>, EditError> {
         Format::RetroArchCfg => Box::new(crate::cfg::Cfg::parse(text)),
         Format::Toml => Box::new(crate::toml::Toml::parse(text)?),
         Format::Json => Box::new(crate::json::Json::parse(text)?),
-        _ => unreachable!("format added by a later task"),
+        Format::Yaml => Box::new(crate::yaml::Yaml::parse(text)),
+        Format::Xml => Box::new(crate::xml::Xml::parse(text)),
+        Format::Whole => Box::new(crate::whole::Whole::parse(text)),
     })
 }
