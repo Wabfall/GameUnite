@@ -3,4 +3,4 @@
 /**
  * The filter panel's state and the content of a `filter` collection.
  */
-export type GameFilter = { genres: Array<string>, systems: Array<string>, minPlayers: number | null, minRating: number | null, favoritesOnly: boolean, neverPlayed: boolean, text: string | null, };
+export type GameFilter = { genres: Array<string>, systems: Array<string>, minPlayers: number | null, minRating: number | null, favoritesOnly: boolean, neverPlayed: boolean, installedOnly: boolean, text: string | null, };
