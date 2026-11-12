@@ -1,14 +1,17 @@
 //! Between catalog entries and ES-DE's `SystemDef` (what the launcher reads).
 
 use crate::{Command, Kind, System};
+use gu_core::Platform;
 use gu_esde::systems::{CommandDef, SystemDef};
 use regex::Regex;
 use std::sync::LazyLock;
 
 static RE_EMU: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"%EMULATOR_([A-Za-z0-9_\-!]+)%").unwrap());
-static RE_CORE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"%CORE_RETROARCH%[\\/]([A-Za-z0-9_\-]+)_libretro\.dll").unwrap());
+static RE_CORE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"%CORE_RETROARCH%[\\/]([A-Za-z0-9_\-]+)_libretro(?:_android)?\.(?:dll|dylib|so)")
+        .unwrap()
+});
 
 fn emulator_of(template: &str) -> Option<String> {
     let rule = RE_EMU.captures(template)?.get(1)?.as_str().to_uppercase();
@@ -18,9 +21,10 @@ fn emulator_of(template: &str) -> Option<String> {
         .map(|d| d.id.to_string())
 }
 
-/// An ES-DE system as a catalog entry; `previous` keeps the fields ES-DE does not have.
-pub fn from_esde(def: &SystemDef, previous: Option<&System>) -> System {
-    let commands = def
+/// An ES-DE system as a catalog entry; `previous` keeps the fields ES-DE does not have and
+/// the commands of the other platforms.
+pub fn from_esde(def: &SystemDef, previous: Option<&System>, platform: Platform) -> System {
+    let commands: Vec<Command> = def
         .commands
         .iter()
         .map(|c| Command {
@@ -37,6 +41,14 @@ pub fn from_esde(def: &SystemDef, previous: Option<&System>) -> System {
     {
         aliases.insert(0, def.name.clone());
     }
+    let mut by_platform = previous.map(|p| p.commands.clone()).unwrap_or_default();
+    by_platform.insert(platform.key().to_string(), commands);
+    let mut platforms = previous.map(|p| p.platforms.clone()).unwrap_or_default();
+    for p in &def.platforms {
+        if !platforms.contains(p) {
+            platforms.push(p.clone());
+        }
+    }
     System {
         id: def.name.clone(),
         name: previous
@@ -48,21 +60,27 @@ pub fn from_esde(def: &SystemDef, previous: Option<&System>) -> System {
         kind: previous.map(|p| p.kind).unwrap_or(Kind::Console),
         extensions: def.extensions.clone(),
         aliases,
-        platforms: def.platforms.clone(),
-        commands,
+        platforms,
+        commands: by_platform,
         ids: previous.map(|p| p.ids.clone()).unwrap_or_default(),
     }
 }
 
-/// What the launcher and the import read. The folder is `%ROMPATH%\<id>` (S1 changes the root).
-pub fn to_def(s: &System) -> SystemDef {
+/// What the launcher and the import read, with the commands of `platform`. The folder is
+/// `%ROMPATH%\<id>` on Windows and `%ROMPATH%/<id>` elsewhere (S1 changes the root).
+pub fn to_def(s: &System, platform: Platform) -> SystemDef {
+    let sep = if platform == Platform::Windows {
+        '\\'
+    } else {
+        '/'
+    };
     SystemDef {
         name: s.id.clone(),
         full_name: s.full_name.clone(),
-        path: format!("%ROMPATH%\\{}", s.id),
+        path: format!("%ROMPATH%{sep}{}", s.id),
         extensions: s.extensions.clone(),
         commands: s
-            .commands
+            .commands_for(platform)
             .iter()
             .map(|c| CommandDef {
                 label: c.label.clone(),
@@ -107,16 +125,16 @@ mod tests {
                 ),
             ]),
             None,
+            Platform::Windows,
         );
+        let commands = s.commands_for(Platform::Windows);
         assert_eq!(s.id, "ps2");
         assert_eq!(s.aliases, vec!["ps2".to_string()]);
-        assert_eq!(s.commands[0].emulator.as_deref(), Some("pcsx2"));
-        assert_eq!(
-            s.commands[1].emulator, None,
-            "Play! is not a gu-emu emulator"
-        );
-        assert_eq!(s.commands[2].emulator.as_deref(), Some("retroarch"));
-        assert_eq!(s.commands[2].core.as_deref(), Some("pcsx2"));
+        assert_eq!(commands[0].emulator.as_deref(), Some("pcsx2"));
+        assert_eq!(commands[1].emulator, None, "Play! is not a gu-emu emulator");
+        assert_eq!(commands[2].emulator.as_deref(), Some("retroarch"));
+        assert_eq!(commands[2].core.as_deref(), Some("pcsx2"));
+        assert!(s.commands_for(Platform::Linux).is_empty());
     }
 
     #[test]
@@ -124,6 +142,7 @@ mod tests {
         let mut old = from_esde(
             &esde(&[("PCSX2 (Standalone)", "%EMULATOR_PCSX2% %ROM%")]),
             None,
+            Platform::Windows,
         );
         old.aliases.push("PlayStation 2".into());
         old.ids.screenscraper = Some(58);
@@ -135,9 +154,10 @@ mod tests {
                 "%EMULATOR_PCSX2% -batch -fullscreen %ROM%",
             )]),
             Some(&old),
+            Platform::Windows,
         );
         assert_eq!(
-            new.commands[0].template,
+            new.commands_for(Platform::Windows)[0].template,
             "%EMULATOR_PCSX2% -batch -fullscreen %ROM%"
         );
         assert!(new.aliases.contains(&"PlayStation 2".to_string()));
@@ -149,11 +169,35 @@ mod tests {
         let s = from_esde(
             &esde(&[("PCSX2 (Standalone)", "%EMULATOR_PCSX2% %ROM%")]),
             None,
+            Platform::Windows,
         );
-        let d = to_def(&s);
+        let d = to_def(&s, Platform::Windows);
         assert_eq!(d.path, "%ROMPATH%\\ps2");
         assert_eq!(d.commands[0].label.as_deref(), Some("PCSX2 (Standalone)"));
         assert_eq!(d.commands[0].template, "%EMULATOR_PCSX2% %ROM%");
         assert_eq!(d.extensions, s.extensions);
+        assert_eq!(to_def(&s, Platform::Linux).path, "%ROMPATH%/ps2");
+    }
+
+    #[test]
+    fn commands_per_platform() {
+        let c = crate::Catalog::parse(
+            r#"{"catalogVersion":3,"systems":[{"id":"snes","name":"SNES","fullName":"SNES",
+                "extensions":[".sfc"],"commands":{
+                  "windows":[{"label":"Snes9x","template":"%EMULATOR_RETROARCH% -L %CORE_RETROARCH%\\snes9x_libretro.dll %ROM%"}],
+                  "macos":[{"label":"Snes9x","template":"%EMULATOR_RETROARCH% -L %CORE_RETROARCH%/snes9x_libretro.dylib %ROM%"}]}}]}"#,
+        )
+        .unwrap();
+        let s = c.get("snes").unwrap();
+        assert!(s.commands_for(Platform::MacOs)[0]
+            .template
+            .contains(".dylib"));
+        assert!(
+            s.commands_for(Platform::Linux).is_empty(),
+            "no Linux command: the system is not offered there"
+        );
+        assert!(to_def(s, Platform::Windows).commands[0]
+            .template
+            .contains(".dll"));
     }
 }

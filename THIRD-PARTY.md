@@ -7,7 +7,8 @@ Bibliothèques incluses ou liées : voir `cargo about` / `npm ls` pour la liste 
 ## ES-DE system definitions and find rules
 
 `catalog/systems.json` (the launch commands, labels and extensions) and
-`catalog/es_find_rules.xml` are derived from ES-DE 3.5.0's Windows system definitions.
+`catalog/find_rules/{windows,macos,linux,android}.xml` are derived from ES-DE 3.5.0's system
+definitions for Windows, macOS, Linux and Android.
 
 Copyright (c) 2024-2026 Northwestern Software AB
 Copyright (c) 2020-2024 Leon Styhre
