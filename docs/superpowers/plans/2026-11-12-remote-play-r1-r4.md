@@ -50,7 +50,7 @@ docs/manual-tests/remote-r1.md … remote-r4.md
 **Files:**
 - Create: `crates/gu-link/Cargo.toml`, `src/lib.rs`, `src/pairing.rs`
 
-- [ ] **Step 1: Write the failing tests** in `pairing.rs`:
+- [x] **Step 1: Write the failing tests** in `pairing.rs`:
 
 ```rust
 #[cfg(test)]
@@ -93,8 +93,8 @@ mod tests {
 }
 ```
 
-- [ ] **Step 2: Run them to verify they fail.** Run: `cargo test -p gu-link`. Expected: FAIL.
-- [ ] **Step 3: Implement.** `Pairing { pending: Option<Pending { code, name, started, attempts }>, devices: Vec<Device { id, name, token_hash, paired_at, last_seen }> }`; tokens are 32 random bytes in hex, only their SHA-256 is stored; `check(token) -> Option<&Device>` compares hashes in constant time; `start` uses an injected RNG (`rand::RngCore`) so tests are deterministic (`fixed_rng(seed)` = `StdRng::seed_from_u64`). Persisted by the host in `config_dir/remote/devices.json`. Protocol types in `lib.rs` (`#[derive(Serialize, Deserialize, TS)]`):
+- [x] **Step 2: Run them to verify they fail.** Run: `cargo test -p gu-link`. Expected: FAIL.
+- [x] **Step 3: Implement.** `Pairing { pending: Option<Pending { code, name, started, attempts }>, devices: Vec<Device { id, name, token_hash, paired_at, last_seen }> }`; tokens are 32 random bytes in hex, only their SHA-256 is stored; `check(token) -> Option<&Device>` compares hashes in constant time; `start` uses an injected RNG (`rand::RngCore`) so tests are deterministic (`fixed_rng(seed)` = `StdRng::seed_from_u64`). Persisted by the host in `config_dir/remote/devices.json`. Protocol types in `lib.rs` (`#[derive(Serialize, Deserialize, TS)]`):
 
 ```rust
 pub struct Info { pub id: String, pub name: String, pub version: String, pub platform: String, pub macs: Vec<String>, pub moonlight_app: String }
@@ -104,22 +104,22 @@ pub struct Status { pub running: Option<String>, pub session_started: Option<i64
 ```
 
 `LibraryItem.id` is the host's game id (stable: the library row id), `key` the store key for PC games (used by the client to merge with a local copy), `images` are `(kind, url path on the host)`.
-- [ ] **Step 4: Run the tests.** Expected: PASS.
-- [ ] **Step 5: Commit** `feat(link): protocol types and pairing with codes`.
+- [x] **Step 4: Run the tests.** Expected: PASS.
+- [x] **Step 5: Commit** `feat(link): protocol types and pairing with codes`.
 
 ### Task 2: Certificate, mDNS and the server
 
 **Files:**
 - Create: `crates/gu-link/src/cert.rs`, `mdns.rs`, `server.rs`
 
-- [ ] **Step 1: Write the failing tests**:
+- [x] **Step 1: Write the failing tests**:
   - `cert.rs`: `ensure(dir)` creates `cert.pem`/`key.pem` once (10 years, CN `GameUnite <host name>`) and returns the same fingerprint on the second call; `fingerprint(pem)` is the SHA-256 of the DER in hex.
   - `server.rs` (tokio test, server on `127.0.0.1:0` with a fake `HostApi` trait: `info()`, `library()`, `image(game, kind) -> Option<PathBuf>`, `play(req) -> Result<()>`, `quit()`, `status()`): `GET /v1/info` works without a token; `GET /v1/library` without a token is 401, with a paired token 200 with the fake's items; `POST /v1/pair/start {"name"}` returns 202 and calls `HostApi::show_code(code)`; `POST /v1/pair/finish {"code"}` returns the token; `GET /v1/image/<game>/<kind>` serves only paths returned by the fake (never a path from the request); `POST /v1/play` calls the fake and returns 202.
   - `mdns.rs`: `announce` and `browse` on the same machine find each other within 3 s (ignored test on CI runners without multicast: `#[ignore]`, run by hand).
-- [ ] **Step 2: Run them to verify they fail.** Expected: FAIL.
-- [ ] **Step 3: Implement** with `rcgen`, `mdns-sd` (service `_gameunite._tcp.local.`, TXT `id`, `name`, `version`, `fp` = certificate fingerprint), `axum` + `axum-server` with `rustls` on a fixed default port (`47998`, setting; check it does not clash with Moonlight/Sunshine's ports 47984–48010: if it does, pick `47800`). Request bodies limited to 64 KiB; image route resolves the game and kind through `HostApi` only.
-- [ ] **Step 4: Run the tests.** Expected: PASS.
-- [ ] **Step 5: Commit** `feat(link): HTTPS server with pairing, library, images, play and status; mDNS`.
+- [x] **Step 2: Run them to verify they fail.** Expected: FAIL.
+- [x] **Step 3: Implement** with `rcgen`, `mdns-sd` (service `_gameunite._tcp.local.`, TXT `id`, `name`, `version`, `fp` = certificate fingerprint), `axum` + `axum-server` with `rustls` on a fixed default port (`47998`, setting; check it does not clash with Moonlight/Sunshine's ports 47984–48010: if it does, pick `47800`). Request bodies limited to 64 KiB; image route resolves the game and kind through `HostApi` only.
+- [x] **Step 4: Run the tests.** Expected: PASS.
+- [x] **Step 5: Commit** `feat(link): HTTPS server with pairing, library, images, play and status; mDNS`.
 
 ### Task 3: What the host shares and how it plays
 
@@ -127,9 +127,9 @@ pub struct Status { pub running: Option<String>, pub session_started: Option<i64
 - Create: `crates/gu-app/src/remote_host.rs`
 - Modify: `crates/gu-app/src/settings.rs` (`RemoteSettings { host_enabled: false, host_name: None, port: 47998, shared_systems: ["pcgames","ps3","switch","wiiu","xbox360"], clients_paired: … }`), `src-tauri/src/remote.rs`, `src-tauri/src/state.rs`
 
-- [ ] **Step 1: Write the failing tests**: `shared_items(lib, settings)` returns installed PC games and the games of shared systems that have an emulator (not hidden, not missing), with their images as `(kind, "/v1/image/<id>/<kind>")`; a pending play request (`PendingPlay { game, at }`) is consumed by `take_pending(now)` only within 60 s; `play(game)` refuses when a game is already running (409 with its name).
-- [ ] **Step 2: Implement** `HostApi` for the app: `play` stores the pending request and returns at once (the actual launch happens when the stream session starts, Task 4), `quit` ends the running game through the existing stop path (same as the exit combo), `status` from the running session, `show_code` emits an event the UI shows as a full-screen card on the host ("Pairing code for <client>: 482 913"; also a Windows notification when the window is hidden). `remote.rs` starts or stops the server when `host_enabled` changes; Settings › Remote play (host side): toggle, the PC's name, shared systems, paired devices with "Remove".
-- [ ] **Step 3: Commit** `feat(remote): the host shares its library and accepts play requests`.
+- [x] **Step 1: Write the failing tests**: `shared_items(lib, settings)` returns installed PC games and the games of shared systems that have an emulator (not hidden, not missing), with their images as `(kind, "/v1/image/<id>/<kind>")`; a pending play request (`PendingPlay { game, at }`) is consumed by `take_pending(now)` only within 60 s; `play(game)` refuses when a game is already running (409 with its name).
+- [x] **Step 2: Implement** `HostApi` for the app: `play` stores the pending request and returns at once (the actual launch happens when the stream session starts, Task 4), `quit` ends the running game through the existing stop path (same as the exit combo), `status` from the running session, `show_code` emits an event the UI shows as a full-screen card on the host ("Pairing code for <client>: 482 913"; also a Windows notification when the window is hidden). `remote.rs` starts or stops the server when `host_enabled` changes; Settings › Remote play (host side): toggle, the PC's name, shared systems, paired devices with "Remove".
+- [x] **Step 3: Commit** `feat(remote): the host shares its library and accepts play requests`.
 
 ### Task 4: `--stream-session` and the Apollo / Sunshine app
 
@@ -139,21 +139,21 @@ pub struct Status { pub running: Option<String>, pub session_started: Option<i64
 
 The process Apollo starts must live exactly as long as the game. GameUnite is usually already running on the host (single instance), so `--stream-session` does not start a second interface: it is handled in `main` before Tauri, as a small client of a **local** endpoint of the running GameUnite (`127.0.0.1`, random port written in `config_dir/remote/local.json` with a random secret).
 
-- [ ] **Step 1: Write the failing tests**:
+- [x] **Step 1: Write the failing tests**:
   - `apollo.rs`: `ensure_app(apps_json_text, exe) -> Option<String>` adds `{"name":"GameUnite","cmd":"\"<exe>\" --stream-session","auto-detach":"false","wait-all":"true","exit-timeout":"5","image-path":"<icon>"}` to `apps` when missing, updates `cmd` when the exe moved, returns `None` when nothing changes; keeps every other app and key untouched (round-trip test on a real `apps.json` copied from Wabfall's Apollo, anonymised).
   - local session endpoint (tokio test): `POST /local/session` with the secret: with a pending request, it starts the game (fake play flow) and the response stream stays open until the fake game ends, then returns `{"played_s": N}`; without a pending request it answers `{"ui": true}` at once.
-- [ ] **Step 2: Implement.**
+- [x] **Step 2: Implement.**
   - `apollo.rs`: config file candidates `C:\Program Files\Apollo\config\apps.json`, `C:\Program Files\Sunshine\config\apps.json` (and `sunshine.conf`'s `file_apps` if set); writing needs administrator rights: GameUnite writes a temp file and runs an elevated copy (`ShellExecuteW` with `runas` on `cmd /c copy`), then restarts the service (`ApolloService` / `SunshineService`) in the same elevated command; the user sees one UAC prompt, done once from Settings › Remote play › "Add GameUnite to Apollo".
   - `main.rs`: if the first argument is `--stream-session`, read `local.json`; if GameUnite is not running, start it (`gameunite --hidden`) and wait up to 15 s for `local.json`; call `/local/session`; exit when it returns. With `{"ui": true}`: ask the running GameUnite to show its window full screen and wait until the user quits it or 6 hours pass (so browsing the host from any Moonlight client works).
   - The running GameUnite, on `/local/session` with a pending request: hides its window (no flash of the interface in the stream: the stream shows the desktop's black background until the game window appears; set the window to a black full-screen "Starting <game>…" card instead if the desktop shows), starts the game with the existing play flow, waits for its end, records the session as usual.
-- [ ] **Step 3: Check by hand** on the PC with Moonlight on the S24 or the Mac: pick the "GameUnite" app in Moonlight directly → the GameUnite interface shows in the stream; with a pending request made with `curl` → the game starts directly and the stream ends with the game.
-- [ ] **Step 4: Commit** `feat(remote): stream session process and the GameUnite app in Apollo/Sunshine`.
+- [x] **Step 3: Check by hand** on the PC with Moonlight on the S24 or the Mac: pick the "GameUnite" app in Moonlight directly → the GameUnite interface shows in the stream; with a pending request made with `curl` → the game starts directly and the stream ends with the game.
+- [x] **Step 4: Commit** `feat(remote): stream session process and the GameUnite app in Apollo/Sunshine`.
 
 ### Task 5: Wake-on-LAN data and the host checklist
 
-- [ ] **Step 1: Failing test** in `gu-link/src/wake.rs`: `magic_packet("A8:A1:59:15:9F:2D")` is 102 bytes (6×`FF` then 16× the MAC); bad MAC → error.
-- [ ] **Step 2: Implement** the packet and `send(mac, targets)` (UDP 9 to the broadcast address and to the host's last known IP). `Info.macs`: the host's physical interfaces with a MAC (`mac_address`/`sysinfo` networks), so the client can wake it later. Settings › Remote play (host) shows a checklist: Apollo or Sunshine installed and running, GameUnite app present, Wake-on-LAN reminder (BIOS and network adapter settings cannot be checked from software: a link to explanations).
-- [ ] **Step 3: Manual test** `docs/manual-tests/remote-r1.md` (pair a test client with `curl` or the CLI of Task 6, list, play through Moonlight on any client, quit, revoke) and PR "feat: GameUnite as a remote play host (R1)".
+- [x] **Step 1: Failing test** in `gu-link/src/wake.rs`: `magic_packet("A8:A1:59:15:9F:2D")` is 102 bytes (6×`FF` then 16× the MAC); bad MAC → error.
+- [x] **Step 2: Implement** the packet and `send(mac, targets)` (UDP 9 to the broadcast address and to the host's last known IP). `Info.macs`: the host's physical interfaces with a MAC (`mac_address`/`sysinfo` networks), so the client can wake it later. Settings › Remote play (host) shows a checklist: Apollo or Sunshine installed and running, GameUnite app present, Wake-on-LAN reminder (BIOS and network adapter settings cannot be checked from software: a link to explanations).
+- [x] **Step 3: Manual test** `docs/manual-tests/remote-r1.md` (pair a test client with `curl` or the CLI of Task 6, list, play through Moonlight on any client, quit, revoke) and PR "feat: GameUnite as a remote play host (R1)".
 
 ---
 

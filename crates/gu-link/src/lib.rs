@@ -5,6 +5,7 @@ pub mod local;
 pub mod mdns;
 pub mod pairing;
 pub mod server;
+pub mod wake;
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;

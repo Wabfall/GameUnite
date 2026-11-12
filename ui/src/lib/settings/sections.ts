@@ -448,6 +448,12 @@ function remoteItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
     value: apollo?.appPresent ? t("set.remote.apollo.present") : "",
     run: () => a.addToApollo(),
   });
+  items.push({
+    kind: "info",
+    id: "remoteWol",
+    label: t("set.remote.wol"),
+    value: t("set.remote.wol.hint"),
+  });
   items.push({ kind: "sep", id: "remoteSep" });
   if (c.remoteDevices.length) {
     for (const d of c.remoteDevices) {

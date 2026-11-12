@@ -735,5 +735,7 @@
   "set.remote.apollo.present": "Application présente",
   "set.remote.apollo.confirm": "Ajouter l'application GameUnite à Apollo/Sunshine ? Windows demande les droits d'administrateur une fois, puis le service de streaming redémarre.",
   "set.remote.apollo.done": "GameUnite ajouté : Moonlight le propose maintenant",
-  "set.remote.apollo.notdone": "L'application GameUnite manque encore dans Apollo"
+  "set.remote.apollo.notdone": "L'application GameUnite manque encore dans Apollo",
+  "set.remote.wol": "Wake-on-LAN",
+  "set.remote.wol.hint": "À activer dans le BIOS et les réglages de la carte réseau ; le PC doit rester en veille, pas être éteint."
 }
