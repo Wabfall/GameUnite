@@ -1,4 +1,4 @@
-//! ScreenScraper accounts in the Windows credential manager (spec §12): never in
+//! ScreenScraper accounts in the platform credential manager (spec §12): never in
 //! `settings.json` nor in the log. Entries `GameUnite` / `screenscraper` (the user's account)
 //! and `GameUnite` / `screenscraper-dev` (GameUnite's developer account, unless built in).
 
