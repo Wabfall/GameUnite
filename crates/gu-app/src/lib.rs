@@ -8,6 +8,7 @@ pub mod emulators;
 pub mod esde_sync;
 pub mod home;
 pub mod media_files;
+pub mod migrate_systems;
 pub mod modes;
 pub mod pads;
 pub mod pipeline;

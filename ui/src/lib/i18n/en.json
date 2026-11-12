@@ -687,6 +687,8 @@
   "set.scraper.region.jp": "Japan",
   "set.scraper.languages": "Languages, in order",
   "set.scraper.media": "Images and media fetched",
+  "systems.source.override": "Custom",
+  "systems.source.esde": "ES-DE",
   "filter.installed": "Installed",
   "settings.sec.stores": "Stores",
   "set.section.stores": "Stores",

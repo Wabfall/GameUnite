@@ -287,6 +287,8 @@ mod tests {
             rom_root: tmp.path().join("roms"),
             media_root: tmp.path().join("media"),
             systems: vec![],
+            catalog: vec![],
+            system_sources: Default::default(),
             rules: FindRules::default(),
             warnings: vec![],
         };

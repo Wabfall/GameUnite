@@ -687,6 +687,8 @@
   "set.scraper.region.jp": "Japon",
   "set.scraper.languages": "Langues, dans l'ordre",
   "set.scraper.media": "Images et médias récupérés",
+  "systems.source.override": "Personnalisé",
+  "systems.source.esde": "ES-DE",
   "filter.installed": "Installés",
   "settings.sec.stores": "Magasins",
   "set.section.stores": "Magasins",

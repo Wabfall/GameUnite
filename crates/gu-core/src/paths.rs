@@ -78,6 +78,11 @@ impl AppPaths {
         self.config_dir.join("scripts")
     }
 
+    /// User system overrides, `systems\*.json` (S0).
+    pub fn systems_dir(&self) -> PathBuf {
+        self.config_dir.join("systems")
+    }
+
     /// The user's themes, `themes\<id>\theme.json` (spec §10.2).
     pub fn themes_dir(&self) -> PathBuf {
         self.config_dir.join("themes")
@@ -140,6 +145,10 @@ mod tests {
         assert_eq!(
             p.scripts_dir(),
             Path::new(r"C:\Apps\GameUnite\data\scripts")
+        );
+        assert_eq!(
+            p.systems_dir(),
+            Path::new(r"C:\Apps\GameUnite\data\systems")
         );
         assert_eq!(p.themes_dir(), Path::new(r"C:\Apps\GameUnite\data\themes"));
         assert_eq!(p.media_dir(), Path::new(r"C:\Apps\GameUnite\data\media"));

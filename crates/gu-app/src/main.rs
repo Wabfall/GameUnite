@@ -78,7 +78,7 @@ fn main() -> anyhow::Result<()> {
         }
         Cmd::CheckSystems => {
             let lib = Library::open(&paths.db_path())?;
-            let mut src = load_sources(&settings, &home);
+            let mut src = load_sources(&settings, &home, &paths.systems_dir());
             gu_app::emulators::add_installed(
                 &mut src.rules,
                 &gu_app::emulators::installed(&paths),

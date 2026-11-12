@@ -38,18 +38,15 @@ pub fn fake_esde(command: &str) -> Fake {
     let sysdir = app.join("resources/systems/windows");
     std::fs::create_dir_all(&sysdir).unwrap();
     std::fs::write(app.join("ES-DE.exe"), "").unwrap();
-    std::fs::write(
-        sysdir.join("es_systems.xml"),
-        format!(
-            r#"<?xml version="1.0"?>
+    let systems_xml = format!(
+        r#"<?xml version="1.0"?>
 <systemList><system><name>test</name><fullname>Test System</fullname><path>%ROMPATH%\test</path>
 <extension>.txt .m3u</extension>
 <command label="Shell">{command}</command>
 <command label="Missing">%EMULATOR_NOPE% %ROM%</command>
 <platform>test</platform><theme>test</theme></system></systemList>"#
-        ),
-    )
-    .unwrap();
+    );
+    std::fs::write(sysdir.join("es_systems.xml"), &systems_xml).unwrap();
     std::fs::write(
         sysdir.join("es_find_rules.xml"),
         r#"<?xml version="1.0"?><ruleList><emulator name="OS-SHELL"><rule type="systempath"><entry>cmd.exe</entry></rule></emulator></ruleList>"#,
@@ -57,6 +54,9 @@ pub fn fake_esde(command: &str) -> Fake {
     .unwrap();
     let data = tmp.path().join("ES-DE");
     std::fs::create_dir_all(data.join("gamelists")).unwrap();
+    // S0 replaces ES-DE's bundled systems with the catalog: the fixture's system is custom.
+    std::fs::create_dir_all(data.join("custom_systems")).unwrap();
+    std::fs::write(data.join("custom_systems/es_systems.xml"), &systems_xml).unwrap();
     let roms = tmp.path().join("roms/test");
     std::fs::create_dir_all(roms.join("discs")).unwrap();
     std::fs::write(roms.join("Game.txt"), "").unwrap();
@@ -84,7 +84,7 @@ pub fn fake_esde(command: &str) -> Fake {
         },
         ..Settings::default()
     };
-    let src = load_sources(&settings, tmp.path());
+    let src = load_sources(&settings, tmp.path(), &tmp.path().join("systems"));
     let (batch, _) = build_batch(&src, &[], true, &tmp.path().join("gu-media"));
     let mut lib = Library::open_in_memory().unwrap();
     lib.apply_import(&batch, 1).unwrap();

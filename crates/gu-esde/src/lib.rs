@@ -4,7 +4,6 @@ pub mod collections;
 pub mod detect;
 pub mod find_rules;
 pub mod gamelist;
-pub mod known;
 pub mod m3u;
 pub mod media;
 pub mod scan;

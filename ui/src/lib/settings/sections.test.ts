@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { setLanguage } from "../i18n";
 import type { Actions } from "./actions";
 import { emptyContext, sectionItems, subItems } from "./sections";
+import type { SectionCtx } from "./sections";
 import type { Settings } from "../bindings/Settings";
 
 /** Every action does nothing: only the shape of the sections is tested. */
@@ -48,11 +49,11 @@ describe("settings sections", () => {
       events: { timeoutS: 10 },
       updates: { enabled: false, endpoint: "" },
     } as unknown as Settings;
-    const ctx = {
+    const ctx: SectionCtx = {
       ...emptyContext(),
       systems: [
-        { id: "snes", fullName: "Super Nintendo", manufacturer: "Nintendo", gameCount: 3, hidden: false },
-        { id: "nes", fullName: "NES", manufacturer: "Nintendo", gameCount: 1, hidden: true },
+        { id: "snes", fullName: "Super Nintendo", manufacturer: "Nintendo", gameCount: 3, hidden: false, source: "builtIn" },
+        { id: "nes", fullName: "NES", manufacturer: "Nintendo", gameCount: 1, hidden: true, source: "override" },
       ],
       scripts: [{ event: "game-start", scripts: ["game-mode.bat"] }],
       about: { version: "0.1.0", configDir: "C:\\cfg", logDir: "C:\\logs", portable: false, updatesReady: false },

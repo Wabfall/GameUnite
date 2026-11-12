@@ -27,7 +27,7 @@ use gu_launcher::RealEnv;
 use gu_library::{
     CollectionRow, EditField, EditValue, GameDetail, GameFields, GameFilter, GameQuality,
     GameQuery, GameSummary, GenreCount, HomeRow, HomeSpec, ImportReport, Library, ScrapeScope,
-    SortBy, SystemEntry, SystemRow,
+    SortBy, SystemEntry, SystemRow, SystemSource,
 };
 use gu_media::ThumbCache;
 use gu_pads::sdl::PadSource;
@@ -198,7 +198,30 @@ impl AppState {
         if locked(&state.http).is_none() {
             tracing::warn!("could not create the HTTP client");
         }
+        state.run_system_migration();
         Ok(state)
+    }
+
+    /// S0: once, turns an ES-DE setup's differences from the catalog into user overrides.
+    fn run_system_migration(&self) {
+        let settings = self.settings();
+        if settings.systems.migrated_from_esde {
+            return;
+        }
+        match gu_app::migrate_systems::migrate(&self.paths, &settings, &self.home) {
+            Ok(lines) => {
+                for line in &lines {
+                    tracing::info!("systems migration: {line}");
+                }
+                if !lines.is_empty() {
+                    locked(&self.warnings).extend(lines);
+                }
+                if let Err(e) = self.update_settings(|s| s.systems.migrated_from_esde = true) {
+                    tracing::warn!("systems migration flag not saved: {e:#}");
+                }
+            }
+            Err(e) => tracing::warn!("systems migration: {e:#}"),
+        }
     }
 
     pub fn settings(&self) -> Settings {
@@ -508,7 +531,7 @@ impl AppState {
         let mut cached = locked(&self.sources);
         cached
             .get_or_insert_with(|| {
-                let mut src = load_sources(&self.settings(), &self.home);
+                let mut src = load_sources(&self.settings(), &self.home, &self.paths.systems_dir());
                 gu_app::emulators::add_installed(
                     &mut src.rules,
                     &gu_app::emulators::installed(&self.paths),
@@ -1253,7 +1276,16 @@ impl AppState {
     }
 
     pub fn system_list(&self) -> anyhow::Result<Vec<SystemEntry>> {
-        Ok(locked(&self.lib).all_systems()?)
+        let src = self.sources();
+        let mut list = locked(&self.lib).all_systems()?;
+        for e in &mut list {
+            e.source = match src.system_sources.get(&e.id) {
+                Some(gu_systems::Source::Override) => SystemSource::Override,
+                Some(gu_systems::Source::Esde) => SystemSource::Esde,
+                _ => SystemSource::BuiltIn,
+            };
+        }
+        Ok(list)
     }
 
     /// Réglages › Émulateurs: every catalogued emulator, with the systems that have games.
@@ -1730,13 +1762,14 @@ mod tests {
         let id = actraiser(&s);
         let c = s.emulator_choice(id).unwrap().unwrap();
         assert_eq!(c.current.as_deref(), Some("Snes9x - Current"));
-        assert_eq!(
+        assert!(
             s.system_emulator_choice("snes")
                 .unwrap()
                 .unwrap()
                 .options
-                .len(),
-            2
+                .len()
+                >= 2,
+            "the catalog lists every ES-DE command"
         );
         s.set_system_emulator("snes", Some("Snes9x (Standalone)"))
             .unwrap();

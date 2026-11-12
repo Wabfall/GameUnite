@@ -12,10 +12,11 @@ import type { PcGamesSettings } from "./PcGamesSettings";
 import type { QualitySettings } from "./QualitySettings";
 import type { ScraperSettings } from "./ScraperSettings";
 import type { ScreensaverSettings } from "./ScreensaverSettings";
+import type { SystemsSettings } from "./SystemsSettings";
 import type { UpdateSettings } from "./UpdateSettings";
 
 export type Settings = { esdeDataDir: string | null, esdeInstallDir: string | null, romDir: string | null, pcGames: PcGamesSettings, 
 /**
  * `fr` or `en`; `None` follows the system language.
  */
-language: string | null, input: InputSettings, library: LibrarySettings, esde: EsdeCompat, launch: LaunchSettings, events: EventSettings, interface: InterfaceSettings, kid: KidSettings, screensaver: ScreensaverSettings, display: DisplaySettings, quality: QualitySettings, updates: UpdateSettings, scraper: ScraperSettings, cheevos: CheevosSettings, };
+language: string | null, input: InputSettings, library: LibrarySettings, systems: SystemsSettings, esde: EsdeCompat, launch: LaunchSettings, events: EventSettings, interface: InterfaceSettings, kid: KidSettings, screensaver: ScreensaverSettings, display: DisplaySettings, quality: QualitySettings, updates: UpdateSettings, scraper: ScraperSettings, cheevos: CheevosSettings, };

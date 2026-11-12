@@ -6,17 +6,17 @@ use gu_esde::collections::read_collections;
 use gu_esde::detect::{default_candidates, detect, EsdeLocation};
 use gu_esde::find_rules::{parse_find_rules, FindRules};
 use gu_esde::gamelist::{parse_gamelist, GamelistEntry};
-use gu_esde::known::system_info;
 use gu_esde::m3u::{is_m3u, m3u_discs};
 use gu_esde::media::MediaIndex;
 use gu_esde::scan::{scan_system, RomFile};
 use gu_esde::settings::{parse_settings, EsdeSettings};
-use gu_esde::systems::{merge_systems, parse_systems, SystemDef};
+use gu_esde::systems::{parse_systems, SystemDef};
 use gu_esde::{read_to_string, EsdeError};
 use gu_library::{
     ImportBatch, ImportCollection, ImportGame, ImportReport, ImportSystem, Library, SeedUser,
 };
 use gu_pcgames::PcGame;
+use gu_systems::overrides::SystemOverride;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
@@ -29,7 +29,12 @@ pub struct Sources {
     pub esde_settings: EsdeSettings,
     pub rom_root: PathBuf,
     pub media_root: PathBuf,
+    /// The launcher's definitions (catalog + ES-DE custom systems + user overrides).
     pub systems: Vec<SystemDef>,
+    /// The merged catalog entries behind `systems` (names, kinds, aliases).
+    pub catalog: Vec<gu_systems::System>,
+    /// Which layer last touched each overridden or ES-DE system.
+    pub system_sources: HashMap<String, gu_systems::Source>,
     pub rules: FindRules,
     pub warnings: Vec<String>,
 }
@@ -76,7 +81,61 @@ pub fn system_dir(def: &SystemDef, rom_root: &Path) -> PathBuf {
     PathBuf::from(def.path.replace("%ROMPATH%", &rom_root.to_string_lossy()))
 }
 
-pub fn load_sources(settings: &Settings, home: &Path) -> Sources {
+/// The library row of a system: names, manufacturer and year come from the merged catalog.
+fn catalog_system_info(
+    src: &Sources,
+    def: &SystemDef,
+    rom_dir: PathBuf,
+    sort_order: i64,
+) -> SystemInfo {
+    let cat = src.catalog.iter().find(|s| s.id == def.name);
+    SystemInfo {
+        id: def.name.clone(),
+        name: cat
+            .map(|s| s.name.clone())
+            .unwrap_or_else(|| def.full_name.clone()),
+        full_name: def.full_name.clone(),
+        manufacturer: cat.and_then(|s| s.manufacturer.clone()),
+        year: cat.and_then(|s| s.year),
+        rom_dir,
+        extensions: def.extensions.clone(),
+        platform_ids: def.platforms.clone(),
+        sort_order,
+        hidden: false,
+    }
+}
+
+/// Adds `more` rules to `base`; `front` makes them tried before the existing ones.
+fn layer_rules(base: &mut FindRules, more: FindRules, front: bool) {
+    for (name, rules) in more.emulators {
+        match base.emulators.get_mut(&name) {
+            Some(existing) if front => {
+                let mut merged = rules;
+                merged.append(existing);
+                *existing = merged;
+            }
+            Some(existing) => existing.extend(rules),
+            None => {
+                base.emulators.insert(name, rules);
+            }
+        }
+    }
+    for (name, rules) in more.cores {
+        match base.cores.get_mut(&name) {
+            Some(existing) if front => {
+                let mut merged = rules;
+                merged.append(existing);
+                *existing = merged;
+            }
+            Some(existing) => existing.extend(rules),
+            None => {
+                base.cores.insert(name, rules);
+            }
+        }
+    }
+}
+
+pub fn load_sources(settings: &Settings, home: &Path, systems_dir: &Path) -> Sources {
     let (mut data_c, mut inst_c) = default_candidates(home);
     if let Some(d) = &settings.esde_data_dir {
         data_c.insert(0, d.clone());
@@ -117,13 +176,6 @@ pub fn load_sources(settings: &Settings, home: &Path) -> Sources {
         .unwrap_or_else(|| home.join("ES-DE/downloaded_media"));
 
     let bundled = location.as_ref().and_then(EsdeLocation::systems_dir);
-    if location.is_some() && bundled.is_none() {
-        warnings.push("ES-DE install folder not found: only custom systems are used".into());
-    }
-    let base_systems = bundled
-        .as_ref()
-        .and_then(|d| read_xml(&d.join("es_systems.xml"), parse_systems, &mut warnings))
-        .unwrap_or_default();
     let custom_systems = data_dir
         .as_ref()
         .and_then(|d| {
@@ -134,26 +186,40 @@ pub fn load_sources(settings: &Settings, home: &Path) -> Sources {
             )
         })
         .unwrap_or_default();
-    let base_rules = bundled
-        .as_ref()
-        .and_then(|d| {
-            read_xml(
-                &d.join("es_find_rules.xml"),
-                parse_find_rules,
-                &mut warnings,
-            )
-        })
-        .unwrap_or_default();
-    let custom_rules = data_dir
-        .as_ref()
-        .and_then(|d| {
-            read_xml(
-                &d.join("custom_systems/es_find_rules.xml"),
-                parse_find_rules,
-                &mut warnings,
-            )
-        })
-        .unwrap_or_default();
+    let custom: Vec<SystemOverride> = custom_systems
+        .iter()
+        .map(SystemOverride::from_esde)
+        .collect();
+    let (user, more) = gu_systems::overrides::load_dir(systems_dir);
+    warnings.extend(more);
+    let (catalog, system_sources) = gu_systems::overrides::merge(
+        gu_systems::catalog().systems.clone(),
+        &[
+            (gu_systems::Source::Esde, custom),
+            (gu_systems::Source::Override, user),
+        ],
+    );
+    let systems = catalog.iter().map(gu_systems::convert::to_def).collect();
+
+    let mut rules = parse_find_rules(gu_systems::FIND_RULES_XML).unwrap_or_default();
+    if let Some(esde_rules) = bundled.as_ref().and_then(|d| {
+        read_xml(
+            &d.join("es_find_rules.xml"),
+            parse_find_rules,
+            &mut warnings,
+        )
+    }) {
+        layer_rules(&mut rules, esde_rules, false);
+    }
+    if let Some(custom_rules) = data_dir.as_ref().and_then(|d| {
+        read_xml(
+            &d.join("custom_systems/es_find_rules.xml"),
+            parse_find_rules,
+            &mut warnings,
+        )
+    }) {
+        layer_rules(&mut rules, custom_rules, true);
+    }
 
     if !rom_root.is_dir() {
         warnings.push(format!("ROM folder not found: {}", rom_root.display()));
@@ -164,8 +230,10 @@ pub fn load_sources(settings: &Settings, home: &Path) -> Sources {
         esde_settings,
         rom_root,
         media_root,
-        systems: merge_systems(base_systems, custom_systems),
-        rules: base_rules.merge(custom_rules),
+        systems,
+        catalog,
+        system_sources,
+        rules,
         warnings,
     }
 }
@@ -408,7 +476,7 @@ pub fn build_batch(
             continue;
         }
         systems.push(ImportSystem {
-            info: system_info(def, dir, order as i64),
+            info: catalog_system_info(src, def, dir, order as i64),
             alt_emulator: gamelist.alternative_emulator.clone(),
             games,
         });
@@ -458,7 +526,7 @@ pub fn run_import(
     settings: &Settings,
     home: &Path,
 ) -> anyhow::Result<(ImportReport, Vec<String>)> {
-    let src = load_sources(settings, home);
+    let src = load_sources(settings, home, &paths.systems_dir());
     let pc_settings = &settings.pc_games;
     let owned = if pc_settings.show_owned && pc_settings.steam {
         let steam_dir = gu_pcgames::platform::steam_dir().unwrap_or_default();
@@ -524,6 +592,8 @@ mod tests {
                 commands: vec![],
                 platforms: vec!["snes".into()],
             }],
+            catalog: Vec::new(),
+            system_sources: HashMap::new(),
             rules: FindRules::default(),
             warnings: vec![],
         };
@@ -567,6 +637,8 @@ mod tests {
                 commands: Vec::new(),
                 platforms: vec!["snes".into()],
             }],
+            catalog: Vec::new(),
+            system_sources: HashMap::new(),
             rules: FindRules::default(),
             warnings: Vec::new(),
         };
@@ -609,6 +681,8 @@ mod tests {
                 commands: Vec::new(),
                 platforms: vec!["psx".into()],
             }],
+            catalog: Vec::new(),
+            system_sources: HashMap::new(),
             rules: FindRules::default(),
             warnings: Vec::new(),
         };
@@ -692,6 +766,8 @@ start \"\" \"steam://rungameid/812140\"
             rom_root: tmp.path().join("roms"),
             media_root: tmp.path().join("media"),
             systems: Vec::new(),
+            catalog: Vec::new(),
+            system_sources: HashMap::new(),
             rules: FindRules::default(),
             warnings: Vec::new(),
         };
