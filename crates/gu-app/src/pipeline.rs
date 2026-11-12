@@ -262,6 +262,16 @@ fn pc_system(games: &[PcGame], order: usize, gu_media: &MediaIndex) -> ImportSys
             .iter()
             .map(|p| {
                 let mut g = ImportGame::new(p.key(), p.name.clone(), p.store.prefix());
+                if let Some(m) = &p.meta {
+                    g.meta.description = m.description.clone();
+                    g.meta.release_date = m.release_date.clone();
+                    g.meta.developer = m.developer.clone();
+                    g.meta.publisher = m.publisher.clone();
+                    g.meta.genre = m.genre.clone();
+                    g.meta.players_min = m.players_min;
+                    g.meta.players_max = m.players_max;
+                    g.meta.rating = m.rating;
+                }
                 g.launch_uri = Some(p.launch_uri.clone());
                 g.install_dir = p.install_dir.clone();
                 g.media = merged_media(&[gu_media], &p.key().replace(':', "_"), true);
@@ -449,9 +459,20 @@ pub fn run_import(
     settings: &Settings,
     home: &Path,
 ) -> anyhow::Result<(ImportReport, Vec<String>)> {
+    run_import_with_steam(paths, settings, home, None)
+}
+
+/// Same, with Steam images and `appdetails` fetched through `http` when given; without it only
+/// already-cached files are used.
+pub fn run_import_with_steam(
+    paths: &AppPaths,
+    settings: &Settings,
+    home: &Path,
+    http: Option<&dyn gu_http::Http>,
+) -> anyhow::Result<(ImportReport, Vec<String>)> {
     let src = load_sources(settings, home);
     let pc_settings = &settings.pc_games;
-    let pc: Vec<PcGame> = gu_pcgames::detect_all(PcSources {
+    let mut pc: Vec<PcGame> = gu_pcgames::detect_all(PcSources {
         steam: pc_settings.steam,
         epic: pc_settings.epic,
         ubisoft: pc_settings.ubisoft,
@@ -459,6 +480,12 @@ pub fn run_import(
     .into_iter()
     .filter(|g| !pc_settings.exclude.contains(&g.key()))
     .collect();
+    crate::steam::enrich(
+        &mut pc,
+        http,
+        &paths.steam_cache_dir(),
+        settings.language.as_deref(),
+    );
     let (batch, more) = build_batch(
         &src,
         &pc,
@@ -617,6 +644,7 @@ mod tests {
             install_dir: None,
             launch_uri: String::new(),
             images: Vec::new(),
+            meta: None,
         }
     }
 

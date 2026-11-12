@@ -11,7 +11,7 @@ use gu_app::esde_sync::{self, FlushReport, ESDE_PROCESS};
 use gu_app::home::{load_home, reset_home, save_home};
 use gu_app::media_files::{copy_as_cover, media_root};
 use gu_app::modes::{self, valid_code, CodeCheck, CodeGate};
-use gu_app::pipeline::{load_sources, run_import, Sources};
+use gu_app::pipeline::{load_sources, Sources};
 use gu_app::play::{self, Ended, FailureKind, LaunchFailure, PlayConfig, Running, Started};
 use gu_app::resolve::{self, EmulatorChoice};
 use gu_app::scrape_run::{build_engine, run_next, JobResult, ScrapeCtx};
@@ -215,7 +215,14 @@ impl AppState {
         if self.importing.swap(true, Ordering::SeqCst) {
             return Ok(None);
         }
-        let result = run_import(&self.paths, &self.settings(), &self.home);
+        let settings = self.settings();
+        let http = self.http().ok();
+        let result = gu_app::pipeline::run_import_with_steam(
+            &self.paths,
+            &settings,
+            &self.home,
+            http.as_deref(),
+        );
         self.importing.store(false, Ordering::SeqCst);
         let (report, warnings) = result?;
         for w in &warnings {
@@ -1318,7 +1325,7 @@ impl AppState {
         if !allowed {
             bail!("unknown folder {path}");
         }
-        let _ = gu_launcher::open_uri(path)?;
+        gu_launcher::open_uri(path)?;
         Ok(())
     }
 

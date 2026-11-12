@@ -6,7 +6,7 @@ pub mod steam;
 pub mod ubisoft;
 pub mod vdf;
 
-use gu_core::MediaKind;
+use gu_core::{GameMeta, MediaKind};
 use std::path::PathBuf;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -35,6 +35,8 @@ pub struct PcGame {
     pub launch_uri: String,
     /// Local images (Steam's library cache); empty for Epic and Ubisoft.
     pub images: Vec<(MediaKind, PathBuf)>,
+    /// Description and facts from the store (Steam `appdetails`), when known.
+    pub meta: Option<GameMeta>,
 }
 
 impl PcGame {

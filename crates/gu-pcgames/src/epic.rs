@@ -60,6 +60,7 @@ pub fn epic_games(manifests_dir: &Path) -> Vec<PcGame> {
             name: item.display_name,
             id: item.app_name,
             images: Vec::new(),
+            meta: None,
         });
     }
     out

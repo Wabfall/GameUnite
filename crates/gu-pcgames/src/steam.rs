@@ -33,14 +33,186 @@ pub fn library_dirs(steam_dir: &Path) -> Vec<PathBuf> {
     dirs
 }
 
+/// Images of a game on Steam's CDN (`library_600x900`, `library_hero`, `logo`).
+pub const CDN: &str = "https://cdn.cloudflare.steamstatic.com/steam/apps/";
+pub const IMAGE_FILES: [(&str, MediaKind); 3] = [
+    ("library_600x900.jpg", MediaKind::Cover),
+    ("library_hero.jpg", MediaKind::Fanart),
+    ("logo.png", MediaKind::Marquee),
+];
+
+pub fn cdn_image_url(appid: &str, file: &str) -> String {
+    format!("{CDN}{appid}/{file}")
+}
+
+/// Steam images already downloaded into GameUnite's cache.
+pub fn cached_images(cache_root: &Path, appid: &str) -> Vec<(MediaKind, PathBuf)> {
+    let dir = cache_root.join(appid);
+    IMAGE_FILES
+        .iter()
+        .filter_map(|(file, kind)| {
+            let p = dir.join(file);
+            p.is_file().then_some((*kind, p))
+        })
+        .collect()
+}
+
+/// Local files first; a cached download only fills the missing kinds.
+pub fn merge_images(
+    local: impl IntoIterator<Item = (MediaKind, PathBuf)>,
+    cached: impl IntoIterator<Item = (MediaKind, PathBuf)>,
+) -> Vec<(MediaKind, PathBuf)> {
+    let mut out: Vec<(MediaKind, PathBuf)> = Vec::new();
+    for (kind, path) in local.into_iter().chain(cached) {
+        if !out.iter().any(|(k, _)| *k == kind) {
+            out.push((kind, path));
+        }
+    }
+    out
+}
+
+/// What the Steam store says about a game (spec �5.5).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SteamDetails {
+    pub name: String,
+    pub description: Option<String>,
+    /// `YYYY-MM-DD`
+    pub release_date: Option<String>,
+    pub developer: Option<String>,
+    pub publisher: Option<String>,
+    pub genre: Option<String>,
+    /// 0.0 to 1.0 (Metacritic score / 100).
+    pub rating: Option<f32>,
+}
+
+impl SteamDetails {
+    pub fn into_meta(self, fallback_name: &str) -> gu_core::GameMeta {
+        gu_core::GameMeta {
+            name: if self.name.is_empty() {
+                fallback_name.to_string()
+            } else {
+                self.name
+            },
+            description: self.description,
+            release_date: self.release_date,
+            developer: self.developer,
+            publisher: self.publisher,
+            genre: self.genre,
+            rating: self.rating,
+            ..gu_core::GameMeta::default()
+        }
+    }
+}
+
+/// `appdetails` answer of one appid; `None` when the store did not answer for it.
+pub fn parse_appdetails(body: &[u8], appid: &str) -> Option<SteamDetails> {
+    let json: serde_json::Value = serde_json::from_slice(body).ok()?;
+    let entry = json.get(appid)?;
+    if !entry.get("success")?.as_bool()? {
+        return None;
+    }
+    let d = entry.get("data")?;
+    let text = |key: &str| d.get(key).and_then(|v| v.as_str()).map(plain);
+    let join = |key: &str| {
+        d.get(key)
+            .and_then(|v| v.as_array())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|x| x.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            })
+            .filter(|s| !s.is_empty())
+    };
+    Some(SteamDetails {
+        name: d.get("name")?.as_str()?.to_string(),
+        description: text("detailed_description")
+            .or_else(|| text("about_the_game"))
+            .or_else(|| text("short_description")),
+        release_date: d
+            .get("release_date")
+            .and_then(|r| r.get("date"))
+            .and_then(|v| v.as_str())
+            .and_then(iso_date),
+        developer: join("developers"),
+        publisher: join("publishers"),
+        genre: d
+            .get("genres")
+            .and_then(|v| v.as_array())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|g| g.get("description").and_then(|v| v.as_str()))
+                    .take(3)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            })
+            .filter(|s| !s.is_empty()),
+        rating: d
+            .get("metacritic")
+            .and_then(|m| m.get("score"))
+            .and_then(|v| v.as_f64())
+            .map(|s| (s / 100.0).clamp(0.0, 1.0) as f32),
+    })
+}
+
+/// `17 Sep, 2020` or `Sep 17, 2020` ? `2020-09-17`; `2020` and odd forms are dropped.
+fn iso_date(s: &str) -> Option<String> {
+    const MONTHS: [&str; 12] = [
+        "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
+    ];
+    let parts: Vec<&str> = s
+        .split(|c: char| c == ',' || c.is_whitespace())
+        .filter(|p| !p.is_empty())
+        .collect();
+    let month_number = |p: &str| {
+        let p = p.to_lowercase();
+        MONTHS.iter().position(|m| p.starts_with(m)).map(|i| i + 1)
+    };
+    let (day, month, year) = match parts.as_slice() {
+        [day, month, year] if year.len() == 4 => (
+            day.parse::<u32>().ok()?,
+            month_number(month)?,
+            year.parse::<u32>().ok()?,
+        ),
+        [month, day, year] if year.len() == 4 => (
+            day.parse::<u32>().ok()?,
+            month_number(month)?,
+            year.parse::<u32>().ok()?,
+        ),
+        _ => return None,
+    };
+    (1..=31)
+        .contains(&day)
+        .then(|| format!("{year:04}-{month:02}-{day:02}"))
+}
+
+/// HTML of a store description, as text (the interface shows plain text).
+fn plain(html: &str) -> String {
+    let mut out = String::with_capacity(html.len());
+    let mut tag = false;
+    for c in html.chars() {
+        match c {
+            '<' => tag = true,
+            '>' => {
+                tag = false;
+                out.push(' ');
+            }
+            _ if !tag => out.push(c),
+            _ => {}
+        }
+    }
+    let out = out
+        .replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&nbsp;", " ");
+    out.split_whitespace().collect::<Vec<_>>().join(" ")
+}
 /// Images Steam keeps for its library view: `appcache/librarycache/<appid>/<file>`,
 /// sometimes one folder deeper (`<appid>/<hash>/<file>`).
 pub fn library_images(steam_dir: &Path, appid: &str) -> Vec<(MediaKind, PathBuf)> {
-    const FILES: [(&str, MediaKind); 3] = [
-        ("library_600x900.jpg", MediaKind::Cover),
-        ("library_hero.jpg", MediaKind::Fanart),
-        ("logo.png", MediaKind::Marquee),
-    ];
     let dir = steam_dir.join("appcache/librarycache").join(appid);
     if !dir.is_dir() {
         return Vec::new();
@@ -54,7 +226,7 @@ pub fn library_images(steam_dir: &Path, appid: &str) -> Vec<(MediaKind, PathBuf)
         })
         .unwrap_or_default();
     subdirs.sort();
-    FILES
+    IMAGE_FILES
         .iter()
         .filter_map(|(file, kind)| {
             std::iter::once(dir.clone())
@@ -131,6 +303,7 @@ fn read_manifest(path: &Path, apps: &Path) -> Option<PcGame> {
         name,
         install_dir: Some(install_dir),
         images: Vec::new(),
+        meta: None,
     })
 }
 

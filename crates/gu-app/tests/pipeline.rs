@@ -36,6 +36,7 @@ fn imports_the_fixture_and_resolves_commands() {
             MediaKind::Cover,
             PathBuf::from(r"D:\Steam\cache\1145360\library_600x900.jpg"),
         )],
+        meta: None,
     }];
     let (batch, warnings) = build_batch(&src, &pc, true, &home.path().join("gu-media"));
     assert!(warnings.is_empty(), "{warnings:?}");
