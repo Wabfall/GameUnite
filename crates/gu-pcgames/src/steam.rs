@@ -3,6 +3,7 @@
 use crate::vdf::{self, Vdf};
 use crate::{PcGame, Store};
 use gu_core::MediaKind;
+use serde::Deserialize;
 use std::path::{Path, PathBuf};
 
 /// Runtimes, redistributables and tools that are not games.
@@ -11,6 +12,71 @@ const EXCLUDED_APPIDS: &[&str] = &[
 ];
 const EXCLUDED_PREFIXES: &[&str] = &["Proton", "Steam Linux Runtime", "Steamworks"];
 const STATE_FULLY_INSTALLED: u32 = 4;
+
+pub(crate) fn is_excluded(appid: &str, name: &str) -> bool {
+    EXCLUDED_APPIDS.contains(&appid) || EXCLUDED_PREFIXES.iter().any(|p| name.starts_with(p))
+}
+
+/// SteamID64 of the account last signed in to the Steam client (`config/loginusers.vdf`).
+pub fn logged_in_user(steam_dir: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(steam_dir.join("config/loginusers.vdf")).ok()?;
+    let root = vdf::parse(&text).ok()?;
+    let users = root.get("users")?.entries();
+    users
+        .iter()
+        .find(|(_, u)| u.get("MostRecent").and_then(Vdf::str) == Some("1"))
+        .or_else(|| users.first())
+        .map(|(id, _)| id.to_string())
+}
+
+#[derive(Deserialize)]
+struct OwnedAnswer {
+    response: OwnedResponse,
+}
+
+#[derive(Deserialize)]
+struct OwnedResponse {
+    games: Option<Vec<OwnedGame>>,
+}
+
+#[derive(Deserialize)]
+struct OwnedGame {
+    appid: u64,
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    playtime_forever: u64,
+    #[serde(default)]
+    rtime_last_played: i64,
+}
+
+/// `IPlayerService/GetOwnedGames` answer (with `include_appinfo=1`) → owned games, not
+/// installed. An answer without `games` means a private profile or a wrong key.
+pub fn owned_from_api(json: &str, steam_dir: &Path) -> Result<Vec<PcGame>, String> {
+    let answer: OwnedAnswer = serde_json::from_str(json).map_err(|e| e.to_string())?;
+    let games = answer
+        .response
+        .games
+        .ok_or("no games in the answer: the profile's game details are private")?;
+    Ok(games
+        .into_iter()
+        .filter(|g| !g.name.is_empty())
+        .map(|g| (g.appid.to_string(), g))
+        .filter(|(id, g)| !is_excluded(id, &g.name))
+        .map(|(id, g)| PcGame {
+            store: Store::Steam,
+            launch_uri: format!("steam://rungameid/{id}"),
+            install_uri: Some(format!("steam://install/{id}")),
+            installed: false,
+            install_dir: None,
+            playtime_s: (g.playtime_forever > 0).then_some(g.playtime_forever * 60),
+            last_played: (g.rtime_last_played > 0).then_some(g.rtime_last_played),
+            images: library_images(steam_dir, &id),
+            name: g.name,
+            id,
+        })
+        .collect())
+}
 
 pub fn library_dirs(steam_dir: &Path) -> Vec<PathBuf> {
     let mut dirs = vec![steam_dir.to_path_buf()];
@@ -111,10 +177,7 @@ fn read_manifest(path: &Path, apps: &Path) -> Option<PcGame> {
         .and_then(Vdf::str)
         .and_then(|f| f.parse().ok())
         .unwrap_or(0);
-    if flags & STATE_FULLY_INSTALLED == 0
-        || EXCLUDED_APPIDS.contains(&appid.as_str())
-        || EXCLUDED_PREFIXES.iter().any(|p| name.starts_with(p))
-    {
+    if flags & STATE_FULLY_INSTALLED == 0 || is_excluded(&appid, &name) {
         return None;
     }
     // Orphan manifests outlive deleted game folders.
@@ -223,5 +286,49 @@ mod tests {
             Some(steam.join("steamapps/common/Hades"))
         );
         assert_eq!(games[1].key(), "steam:1145360");
+    }
+
+    #[test]
+    fn most_recent_steam_user() {
+        let tmp = tempfile::tempdir().unwrap();
+        fs::create_dir_all(tmp.path().join("config")).unwrap();
+        fs::write(
+            tmp.path().join("config/loginusers.vdf"),
+            "\"users\" { \"76561190000000001\" { \"AccountName\" \"user1\" \"MostRecent\" \"0\" } \
+             \"76561190000000002\" { \"AccountName\" \"user2\" \"MostRecent\" \"1\" } }",
+        )
+        .unwrap();
+        assert_eq!(
+            logged_in_user(tmp.path()).as_deref(),
+            Some("76561190000000002")
+        );
+        assert_eq!(logged_in_user(&tmp.path().join("none")), None);
+    }
+
+    #[test]
+    fn owned_games_from_the_web_api() {
+        let json = r#"{"response":{"game_count":3,"games":[
+            {"appid":1145360,"name":"Hades","playtime_forever":120,"rtime_last_played":1700000000},
+            {"appid":42,"name":"Never played","playtime_forever":0,"rtime_last_played":0},
+            {"appid":228980,"name":"Steamworks Common Redistributables","playtime_forever":0}
+        ]}}"#;
+        let tmp = tempfile::tempdir().unwrap();
+        let games = owned_from_api(json, tmp.path()).unwrap();
+        assert_eq!(games.len(), 2, "tools are excluded");
+        let hades = games.iter().find(|g| g.id == "1145360").unwrap();
+        assert!(!hades.installed);
+        assert_eq!(hades.launch_uri, "steam://rungameid/1145360");
+        assert_eq!(hades.install_uri.as_deref(), Some("steam://install/1145360"));
+        assert_eq!(hades.playtime_s, Some(7200));
+        assert_eq!(hades.last_played, Some(1_700_000_000));
+        let never = games.iter().find(|g| g.id == "42").unwrap();
+        assert_eq!((never.playtime_s, never.last_played), (None, None));
+    }
+
+    #[test]
+    fn a_private_profile_is_an_error() {
+        let tmp = tempfile::tempdir().unwrap();
+        assert!(owned_from_api(r#"{"response":{}}"#, tmp.path()).is_err());
+        assert!(owned_from_api("<html>", tmp.path()).is_err());
     }
 }
