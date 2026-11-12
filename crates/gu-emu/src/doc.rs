@@ -28,6 +28,7 @@ pub trait Doc {
 pub fn open(format: Format, text: &str) -> Result<Box<dyn Doc>, EditError> {
     Ok(match format {
         Format::Ini(sep) => Box::new(crate::ini::Ini::parse(text, sep)),
+        Format::RetroArchCfg => Box::new(crate::cfg::Cfg::parse(text)),
         _ => unreachable!("format added by a later task"),
     })
 }
