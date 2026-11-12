@@ -37,7 +37,9 @@
   import Home from "./views/Home.svelte";
   import HomeEditor from "./views/HomeEditor.svelte";
   import Manual from "./views/Manual.svelte";
+  import Organise from "./views/Organise.svelte";
   import Players from "./views/Players.svelte";
+  import Roots from "./views/Roots.svelte";
   import Scraper from "./views/Scraper.svelte";
   import Search from "./views/Search.svelte";
   import Settings from "./views/Settings.svelte";
@@ -46,6 +48,7 @@
   import SystemPage from "./views/SystemPage.svelte";
   import Systems from "./views/Systems.svelte";
   import SystemsEditor from "./views/SystemsEditor.svelte";
+  import Unrecognised from "./views/Unrecognised.svelte";
 
   let topEl = $state<HTMLElement>();
   const activeView = () => document.querySelector<HTMLElement>("#views > .view:not([hidden])");
@@ -625,6 +628,12 @@
         <HomeEditor />
       {:else if p.kind === "systems_editor"}
         <SystemsEditor />
+      {:else if p.kind === "roots"}
+        <Roots />
+      {:else if p.kind === "unrecognised"}
+        <Unrecognised />
+      {:else if p.kind === "organise"}
+        <Organise rootId={p.rootId} />
       {:else if p.kind === "players"}
         <Players />
       {:else if p.kind === "downloads"}

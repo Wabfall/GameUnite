@@ -285,6 +285,8 @@ mod tests {
             }),
             esde_settings: EsdeSettings::default(),
             rom_root: tmp.path().join("roms"),
+            dirs: Vec::new(),
+            unrecognised: Vec::new(),
             media_root: tmp.path().join("media"),
             systems: vec![],
             catalog: vec![],

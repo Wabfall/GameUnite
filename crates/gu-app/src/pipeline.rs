@@ -1,5 +1,6 @@
 //! From ES-DE and PC stores to an import batch.
 
+use crate::roots::{self, SystemDir};
 use crate::settings::Settings;
 use gu_core::{AppPaths, GameMeta, MediaKind, SystemInfo};
 use gu_esde::collections::read_collections;
@@ -14,6 +15,7 @@ use gu_esde::systems::{parse_systems, SystemDef};
 use gu_esde::{read_to_string, EsdeError};
 use gu_library::{
     ImportBatch, ImportCollection, ImportGame, ImportReport, ImportSystem, Library, SeedUser,
+    UnrecognisedEntry,
 };
 use gu_pcgames::PcGame;
 use gu_systems::overrides::SystemOverride;
@@ -28,6 +30,10 @@ pub struct Sources {
     pub location: Option<EsdeLocation>,
     pub esde_settings: EsdeSettings,
     pub rom_root: PathBuf,
+    /// The system folders resolved from `library.roots` (`rom_root` is their main root).
+    pub dirs: Vec<SystemDir>,
+    /// `(root_id, path, is_dir, guess)` of what the scan could not recognise.
+    pub unrecognised: Vec<UnrecognisedEntry>,
     pub media_root: PathBuf,
     /// The launcher's definitions (catalog + ES-DE custom systems + user overrides).
     pub systems: Vec<SystemDef>,
@@ -208,6 +214,29 @@ pub fn load_sources(settings: &Settings, home: &Path, systems_dir: &Path) -> Sou
         .map(|s| gu_systems::convert::to_def(s, platform))
         .collect();
 
+    let roots = roots::effective_roots(settings, &rom_root);
+    let merged = gu_systems::Catalog {
+        catalog_version: gu_systems::catalog().catalog_version,
+        systems: catalog.clone(),
+    };
+    let resolved = roots::resolve(&roots, &merged, &settings.library.folder_systems);
+    let mut unrecognised = Vec::new();
+    for path in &resolved.unknown_folders {
+        if let Some(root) = roots.iter().rev().find(|r| path.starts_with(&r.path)) {
+            unrecognised.push((root.id.clone(), path.clone(), true, None));
+        }
+    }
+    for path in &resolved.unrecognised {
+        if let Some(root) = roots.iter().rev().find(|r| path.starts_with(&r.path)) {
+            unrecognised.push((root.id.clone(), path.clone(), false, None));
+        }
+    }
+    unrecognised.retain(|(_, path, _, _)| {
+        let text = path.to_string_lossy();
+        !settings.library.ignored.iter().any(|i| i == &text)
+    });
+    let dirs = resolved.dirs;
+
     let mut rules = parse_find_rules(gu_systems::find_rules_xml(platform)).unwrap_or_default();
     if let Some(esde_rules) = bundled.as_ref().and_then(|d| {
         read_xml(
@@ -236,6 +265,8 @@ pub fn load_sources(settings: &Settings, home: &Path, systems_dir: &Path) -> Sou
         location,
         esde_settings,
         rom_root,
+        dirs,
+        unrecognised,
         media_root,
         systems,
         catalog,
@@ -425,8 +456,8 @@ pub fn build_batch(
             ));
             continue;
         }
-        let dir = system_dir(def, &src.rom_root);
-        if !dir.is_dir() {
+        let dirs: Vec<&SystemDir> = src.dirs.iter().filter(|d| d.system == def.name).collect();
+        if dirs.is_empty() {
             continue;
         }
         let gamelist = src
@@ -467,33 +498,43 @@ pub fn build_batch(
         let gu_media = MediaIndex::build(gu_media_root, &def.name);
         let dedupe =
             hide_store_duplicates && def.name == ESDE_WINDOWS_SYSTEM && !pc_games.is_empty();
-        let roms = scan_system(&dir, &def.extensions, &skip, &folder_games);
-        // The `.m3u` is the game: the discs it lists are not (spec §6.1).
-        let discs: HashSet<String> = roms
-            .iter()
-            .filter(|r| !r.is_dir && is_m3u(&r.rel_path))
-            .filter_map(|r| std::fs::read(dir.join(&r.rel_path)).ok().map(|b| (r, b)))
-            .flat_map(|(r, b)| m3u_discs(&String::from_utf8_lossy(&b), &r.rel_path))
-            .map(|p| p.to_lowercase())
-            .collect();
-        let games: Vec<ImportGame> = roms
-            .iter()
-            .filter(|rom| !discs.contains(&rom.rel_path.to_lowercase()))
-            .map(|rom| {
-                esde_game(
+        let mut games: Vec<ImportGame> = Vec::new();
+        for d in &dirs {
+            let mut roms = scan_system(&d.dir, &def.extensions, &skip, &folder_games);
+            if let Some(only) = &d.only {
+                let only: HashSet<&str> = only.iter().map(String::as_str).collect();
+                roms.retain(|r| only.contains(r.rel_path.as_str()));
+            }
+            // The `.m3u` is the game: the discs it lists are not (spec §6.1).
+            let discs: HashSet<String> = roms
+                .iter()
+                .filter(|r| !r.is_dir && is_m3u(&r.rel_path))
+                .filter_map(|r| std::fs::read(d.dir.join(&r.rel_path)).ok().map(|b| (r, b)))
+                .flat_map(|(r, b)| m3u_discs(&String::from_utf8_lossy(&b), &r.rel_path))
+                .map(|p| p.to_lowercase())
+                .collect();
+            for rom in &roms {
+                if discs.contains(&rom.rel_path.to_lowercase()) {
+                    continue;
+                }
+                let mut g = esde_game(
                     rom,
                     by_path.get(&rom.rel_path.to_lowercase()).copied(),
                     &[&gu_media, &media],
                     &def.extensions,
-                )
-            })
-            .filter(|g| !(dedupe && is_store_duplicate(&dir.join(&g.path), &g.meta.name, pc_games)))
-            .collect();
+                );
+                if dedupe && is_store_duplicate(&d.dir.join(&g.path), &g.meta.name, pc_games) {
+                    continue;
+                }
+                g.root_id = d.root_id.clone();
+                games.push(g);
+            }
+        }
         if games.is_empty() {
             continue;
         }
         systems.push(ImportSystem {
-            info: catalog_system_info(src, def, dir, order as i64),
+            info: catalog_system_info(src, def, dirs[0].dir.clone(), order as i64),
             alt_emulator: gamelist.alternative_emulator.clone(),
             games,
         });
@@ -585,6 +626,7 @@ pub fn run_import_with_steam(
     let mut lib = Library::open(&paths.db_path())?;
     let now = chrono::Utc::now().timestamp();
     let mut report = lib.apply_import(&batch, now)?;
+    lib.replace_unrecognised(&src.unrecognised, now)?;
     lib.apply_system_prefs(
         &settings.library.hidden_systems,
         &settings.library.system_order,
@@ -617,6 +659,14 @@ mod tests {
             }),
             esde_settings: EsdeSettings::default(),
             rom_root: tmp.path().join("roms"),
+            dirs: vec![SystemDir {
+                root_id: "main".into(),
+                root: tmp.path().join("roms"),
+                system: "snes".into(),
+                dir: tmp.path().join("roms/snes"),
+                only: None,
+            }],
+            unrecognised: Vec::new(),
             media_root: data.join("downloaded_media"),
             systems: vec![SystemDef {
                 name: "snes".into(),
@@ -662,6 +712,14 @@ mod tests {
             }),
             esde_settings: EsdeSettings::default(),
             rom_root: tmp.path().join("roms"),
+            dirs: vec![SystemDir {
+                root_id: "main".into(),
+                root: tmp.path().join("roms"),
+                system: "snes".into(),
+                dir: tmp.path().join("roms/snes"),
+                only: None,
+            }],
+            unrecognised: Vec::new(),
             media_root: tmp.path().join("media"),
             systems: vec![SystemDef {
                 name: "snes".into(),
@@ -706,6 +764,14 @@ mod tests {
             }),
             esde_settings: EsdeSettings::default(),
             rom_root: tmp.path().join("roms"),
+            dirs: vec![SystemDir {
+                root_id: "main".into(),
+                root: tmp.path().join("roms"),
+                system: "psx".into(),
+                dir: tmp.path().join("roms/psx"),
+                only: None,
+            }],
+            unrecognised: Vec::new(),
             media_root: tmp.path().join("media"),
             systems: vec![SystemDef {
                 name: "psx".into(),
@@ -799,6 +865,8 @@ start \"\" \"steam://rungameid/812140\"
             location: None,
             esde_settings: EsdeSettings::default(),
             rom_root: tmp.path().join("roms"),
+            dirs: Vec::new(),
+            unrecognised: Vec::new(),
             media_root: tmp.path().join("media"),
             systems: Vec::new(),
             catalog: Vec::new(),

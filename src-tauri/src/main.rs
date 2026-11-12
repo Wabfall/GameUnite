@@ -2,6 +2,7 @@
 
 mod commands;
 mod commands_downloads;
+mod commands_roots;
 mod commands_saves;
 mod console;
 mod downloads;
@@ -10,6 +11,7 @@ mod foreground;
 mod input;
 mod install;
 mod protocol;
+mod rom_watch;
 mod scraper;
 mod session;
 mod sleep;
@@ -146,6 +148,17 @@ fn main() {
             commands::remap_pad,
             commands::reset_pad,
             commands::system_list,
+            commands_roots::roots_list,
+            commands_roots::root_add,
+            commands_roots::root_remove,
+            commands_roots::root_set_watch,
+            commands_roots::unrecognised_list,
+            commands_roots::unrecognised_fix,
+            commands_roots::unrecognised_ignore,
+            commands_roots::list_dirs,
+            commands_roots::organise_plan,
+            commands_roots::organise_apply,
+            commands_roots::organise_undo,
             commands::home_spec,
             commands::set_home_spec,
             commands::reset_home,
@@ -216,6 +229,7 @@ fn main() {
         .setup(move |app| {
             let handle = app.handle().clone();
             commands::start_import(handle.clone());
+            rom_watch::restart(&handle);
             commands::start_discovery(handle.clone());
             input::start(handle.clone());
             writer::start(handle.clone());

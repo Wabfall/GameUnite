@@ -5,6 +5,7 @@ import type { Achievement } from "./bindings/Achievement";
 import type { BiosLine } from "./bindings/BiosLine";
 import type { Capabilities } from "./bindings/Capabilities";
 import type { CollectionRow } from "./bindings/CollectionRow";
+import type { DirRow } from "./bindings/DirRow";
 import type { DownloadFinished } from "./bindings/DownloadFinished";
 import type { EditField } from "./bindings/EditField";
 import type { EditValue } from "./bindings/EditValue";
@@ -32,12 +33,14 @@ import type { MediaKind } from "./bindings/MediaKind";
 import type { ModeChange } from "./bindings/ModeChange";
 import type { ModeView } from "./bindings/ModeView";
 import type { Nav } from "./bindings/Nav";
+import type { OrganisePlanView } from "./bindings/OrganisePlanView";
 import type { PadButton } from "./bindings/PadButton";
 import type { PadChanged } from "./bindings/PadChanged";
 import type { Player } from "./bindings/Player";
 import type { QualityInfo } from "./bindings/QualityInfo";
 import type { Queue } from "./bindings/Queue";
 import type { ResumeInfo } from "./bindings/ResumeInfo";
+import type { RootRow } from "./bindings/RootRow";
 import type { ScriptReport } from "./bindings/ScriptReport";
 import type { ScrapeScope } from "./bindings/ScrapeScope";
 import type { ScrapeStatus } from "./bindings/ScrapeStatus";
@@ -52,6 +55,7 @@ import type { SystemRow } from "./bindings/SystemRow";
 import type { ThemeEntry } from "./bindings/ThemeEntry";
 import type { ThemeView } from "./bindings/ThemeView";
 import type { UiSettings } from "./bindings/UiSettings";
+import type { UnrecognisedRow } from "./bindings/UnrecognisedRow";
 import type { UpdateInfo } from "./bindings/UpdateInfo";
 
 export const api = {
@@ -132,6 +136,18 @@ export const api = {
   remapPad: (kind: string, action: string, btn: string) => invoke<InputMap>("remap_pad", { kind, action, btn }),
   resetPad: (kind: string) => invoke<InputMap>("reset_pad", { kind }),
   systemList: () => invoke<SystemEntry[]>("system_list"),
+  rootsList: () => invoke<RootRow[]>("roots_list"),
+  rootAdd: (path: string, system: string | null) => invoke<string>("root_add", { path, system }),
+  rootRemove: (id: string) => invoke<void>("root_remove", { id }),
+  rootSetWatch: (id: string, on: boolean) => invoke<void>("root_set_watch", { id, on }),
+  unrecognisedList: () => invoke<UnrecognisedRow[]>("unrecognised_list"),
+  unrecognisedFix: (path: string, system: string, scope: "folder" | "root") =>
+    invoke<void>("unrecognised_fix", { path, system, scope }),
+  unrecognisedIgnore: (path: string) => invoke<void>("unrecognised_ignore", { path }),
+  listDirs: (path: string | null) => invoke<DirRow[]>("list_dirs", { path }),
+  organisePlan: (rootId: string) => invoke<OrganisePlanView>("organise_plan", { rootId }),
+  organiseApply: (rootId: string) => invoke<void>("organise_apply", { rootId }),
+  organiseUndo: (rootId: string) => invoke<boolean>("organise_undo", { rootId }),
   homeSpec: () => invoke<HomeSpec>("home_spec"),
   setHomeSpec: (spec: HomeSpec) => invoke<void>("set_home_spec", { spec }),
   resetHome: () => invoke<void>("reset_home"),

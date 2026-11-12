@@ -8,6 +8,8 @@ import type { HomeSpec } from "../bindings/HomeSpec";
 import type { InputMap } from "../bindings/InputMap";
 import type { PadKind } from "../bindings/PadKind";
 import type { QualityInfo } from "../bindings/QualityInfo";
+import type { RootRow } from "../bindings/RootRow";
+import type { UnrecognisedRow } from "../bindings/UnrecognisedRow";
 import type { Settings } from "../bindings/Settings";
 import type { StoresStatus } from "../bindings/StoresStatus";
 import type { SystemEntry } from "../bindings/SystemEntry";
@@ -37,6 +39,8 @@ export type SectionCtx = {
   quality: QualityInfo | null;
   cheevosUser: string | null;
   stores: StoresStatus | null;
+  roots: RootRow[];
+  unrecognised: UnrecognisedRow[];
   /** A code exists (Kiosk and Kid modes). */
   hasCode: boolean;
 };
@@ -54,11 +58,13 @@ export const emptyContext = (): SectionCtx => ({
   quality: null,
   cheevosUser: null,
   stores: null,
+  roots: [],
+  unrecognised: [],
   hasCode: false,
 });
 
 export async function loadContext(): Promise<SectionCtx> {
-  const [themes, systems, collections, scripts, about, warnings, home, mode, inputMap, quality, cheevosUser, stores] = await Promise.all([
+  const [themes, systems, collections, scripts, about, warnings, home, mode, inputMap, quality, cheevosUser, stores, roots, unrecognised] = await Promise.all([
     api.themes().catch(() => []),
     api.systemList().catch(() => []),
     api.collections(true).catch(() => []),
@@ -71,8 +77,10 @@ export async function loadContext(): Promise<SectionCtx> {
     api.qualityInfo().catch(() => null),
     api.cheevosAccount().catch(() => null),
     api.storesStatus().catch(() => null),
+    api.rootsList().catch(() => []),
+    api.unrecognisedList().catch(() => []),
   ]);
-  return { themes, systems, collections, scripts, about, warnings, home, inputMap, quality, cheevosUser, stores, theme: null, hasCode: mode?.hasCode ?? false };
+  return { themes, systems, collections, scripts, about, warnings, home, inputMap, quality, cheevosUser, stores, roots, unrecognised, theme: null, hasCode: mode?.hasCode ?? false };
 }
 
 const toggle = (id: string, label: string, path: string, needs?: Need): Item => ({ kind: "toggle", id, label, path, needs });
@@ -286,6 +294,21 @@ function libraryItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
   });
   const shown = c.systems.filter((x) => !s.library.hiddenSystems.includes(x.id)).length;
   return [
+    {
+      kind: "action",
+      id: "roots",
+      label: t("roots.title"),
+      value: plural("roots.folders", c.roots.length),
+      run: a.openRoots,
+    },
+    {
+      kind: "action",
+      id: "unrecognised",
+      label: t("roots.unrecognised.title"),
+      value: String(c.unrecognised.length),
+      run: a.openUnrecognised,
+    },
+    { kind: "sep", id: "sep0" },
     path("romDir", "romDir"),
     path("esdeDataDir", "esdeDataDir"),
     path("esdeInstallDir", "esdeInstallDir"),

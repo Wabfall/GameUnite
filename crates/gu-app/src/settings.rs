@@ -48,6 +48,16 @@ pub struct LibrarySettings {
     pub hidden_systems: Vec<String>,
     /// Consoles shown first, in this order; the others follow in ES-DE's order.
     pub system_order: Vec<String>,
+    /// Folders that contain games (spec 5.1). Empty: `romDir`, ES-DE's ROMDirectory or ~/ROMs,
+    /// as before, through `roots::effective_roots`.
+    pub roots: Vec<crate::roots::LibraryRoot>,
+    /// Folder name (folded, see `gu_systems::recognise::folder_key`) → system, written by the
+    /// "Not recognised" screen.
+    pub folder_systems: std::collections::BTreeMap<String, String>,
+    /// Network roots are rescanned this often (minutes); 0 = only on demand.
+    pub rescan_minutes: u32,
+    /// Absolute paths the user told "Not recognised" to ignore.
+    pub ignored: Vec<String>,
 }
 
 impl Default for LibrarySettings {
@@ -57,6 +67,10 @@ impl Default for LibrarySettings {
             show_hidden_games: false,
             hidden_systems: Vec::new(),
             system_order: Vec::new(),
+            roots: Vec::new(),
+            folder_systems: std::collections::BTreeMap::new(),
+            rescan_minutes: 60,
+            ignored: Vec::new(),
         }
     }
 }

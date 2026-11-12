@@ -1,7 +1,10 @@
 //! GameUnite's own system definitions (`catalog/systems.json`), embedded at build time.
 
 pub mod convert;
+pub mod debris;
 pub mod overrides;
+pub mod recognise;
+pub mod sniff;
 
 use gu_core::Platform;
 use serde::{Deserialize, Deserializer, Serialize};

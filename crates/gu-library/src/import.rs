@@ -15,6 +15,12 @@ pub struct SeedUser {
     pub last_played: Option<i64>,
 }
 
+/// `(root_id, absolute path, is_dir, guess)` of a "Not recognised" row.
+pub type UnrecognisedEntry = (String, PathBuf, bool, Option<String>);
+
+/// The same row as text, for the interface.
+pub type UnrecognisedRow = (String, String, bool, Option<String>);
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ImportGame {
     /// Relative to the system folder (`/` separators), or `steam:<appid>`… for PC games.
@@ -32,6 +38,8 @@ pub struct ImportGame {
     pub installed: bool,
     /// Opens the store client on a game the user owns but has not installed.
     pub install_uri: Option<String>,
+    /// The library root the file was found in (`main` when there is only one root).
+    pub root_id: String,
     pub media: Vec<(MediaKind, PathBuf)>,
     pub seed_user: Option<SeedUser>,
 }
@@ -49,6 +57,7 @@ impl ImportGame {
             install_dir: None,
             installed: true,
             install_uri: None,
+            root_id: "main".into(),
             media: Vec::new(),
             seed_user: None,
         }
@@ -87,6 +96,8 @@ pub struct ImportReport {
     pub reattached: usize,
     /// Games missing for too long, deleted with their data.
     pub purged: usize,
+    /// The same `(system, path)` found in a later root of the same batch.
+    pub duplicates: usize,
 }
 
 const META_FIELDS: [&str; 11] = [
@@ -118,7 +129,7 @@ fn update_sql() -> String {
     format!(
         "UPDATE games SET {}, sort_name = CASE WHEN {} THEN sort_name ELSE ?13 END, \
          is_dir = ?14, source = ?15, launch_uri = ?16, alt_emulator = ?17, folderlink = ?18, install_dir = ?20, \
-         installed = ?21, install_uri = ?22, missing_since = NULL, updated_at = ?19 \
+         installed = ?21, install_uri = ?22, root_id = ?23, missing_since = NULL, updated_at = ?19 \
          WHERE id = ?1",
         sets.join(", "),
         locked("name")
@@ -127,8 +138,8 @@ fn update_sql() -> String {
 
 const INSERT_SQL: &str = "INSERT INTO games (system_id, path, name, description, release_date, developer, publisher, \
     genre, players_min, players_max, rating, kid_friendly, hidden, sort_name, is_dir, source, launch_uri, \
-    alt_emulator, folderlink, install_dir, installed, install_uri, added_at, updated_at) \
-    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?21, ?22, ?23, ?20, ?20)";
+    alt_emulator, folderlink, install_dir, installed, install_uri, root_id, added_at, updated_at) \
+    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?21, ?22, ?23, ?24, ?20, ?20)";
 
 impl Library {
     pub fn apply_import(&mut self, batch: &ImportBatch, now: i64) -> Result<ImportReport> {
@@ -143,8 +154,13 @@ impl Library {
             upsert_system(&tx, &sys.info, sys.alt_emulator.as_deref(), order as i64)?;
             let existing = existing_games(&tx, &sys.info.id)?;
             let mut seen = HashSet::new();
+            let mut paths = HashSet::new();
             let mut new_games: Vec<(i64, String)> = Vec::new();
             for g in &sys.games {
+                if !paths.insert(g.path.as_str()) {
+                    report.duplicates += 1;
+                    continue;
+                }
                 let id = match existing.get(&g.path) {
                     Some(&id) => {
                         update_game(&tx, &update, id, g, now)?;
@@ -204,6 +220,50 @@ impl Library {
             "DELETE FROM games WHERE missing_since IS NOT NULL AND missing_since < ?1",
             [before],
         )?)
+    }
+
+    /// Replaces the "Not recognised" list with what the last scan found.
+    pub fn replace_unrecognised(&mut self, rows: &[UnrecognisedEntry], now: i64) -> Result<()> {
+        let tx = self
+            .conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        tx.execute("DELETE FROM unrecognised", [])?;
+        {
+            let mut stmt = tx.prepare(
+                "INSERT OR REPLACE INTO unrecognised (root_id, path, is_dir, guess, seen_at) \
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+            )?;
+            for (root_id, path, is_dir, guess) in rows {
+                stmt.execute(params![
+                    root_id,
+                    path.to_string_lossy().into_owned(),
+                    is_dir,
+                    guess,
+                    now
+                ])?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// `(root_id, system_id, count)` of the games not missing.
+    pub fn root_counts(&self) -> Result<Vec<(String, String, i64)>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT root_id, system_id, count(*) FROM games WHERE missing_since IS NULL \
+             GROUP BY root_id, system_id",
+        )?;
+        let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// `(root_id, absolute path, is_dir, guess)` of what the last scan could not recognise.
+    pub fn unrecognised_rows(&self) -> Result<Vec<UnrecognisedRow>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT root_id, path, is_dir, guess FROM unrecognised ORDER BY root_id, path",
+        )?;
+        let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 }
 
@@ -273,7 +333,8 @@ fn insert_game(tx: &Transaction, system: &str, g: &ImportGame, now: i64) -> Resu
         now,
         dir_text(&g.install_dir),
         g.installed,
-        g.install_uri
+        g.install_uri,
+        g.root_id
     ])?;
     Ok(tx.last_insert_rowid())
 }
@@ -302,7 +363,8 @@ fn update_game(tx: &Transaction, sql: &str, id: i64, g: &ImportGame, now: i64) -
         now,
         dir_text(&g.install_dir),
         g.installed,
-        g.install_uri
+        g.install_uri,
+        g.root_id
     ])?;
     Ok(())
 }
@@ -563,6 +625,24 @@ mod tests {
             lib.game(id).unwrap().unwrap().install_dir.as_deref(),
             Some(r"E:\Hades")
         );
+    }
+
+    #[test]
+    fn root_id_is_kept_and_duplicates_counted() {
+        let mut lib = Library::open_in_memory().unwrap();
+        let mut first = game("A.zip", "A");
+        first.root_id = "r1".into();
+        let mut copy = game("A.zip", "A copy");
+        copy.root_id = "r2".into();
+        let batch = ImportBatch {
+            systems: vec![system("snes", vec![first, copy, game("B.zip", "B")])],
+            collections: vec![],
+        };
+        let report = lib.apply_import(&batch, 1).unwrap();
+        assert_eq!(report.duplicates, 1);
+        assert_eq!(count(&lib, "SELECT count(*) FROM games"), 2);
+        let id = lib.game_id("snes", "A.zip").unwrap().unwrap();
+        assert_eq!(lib.launch_prefs(id).unwrap().unwrap().root_id, "r1");
     }
 
     #[test]

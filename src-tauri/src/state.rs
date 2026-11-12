@@ -132,6 +132,8 @@ pub struct AppState {
     downloads_waker: Mutex<Option<mpsc::Sender<()>>>,
     secrets: Arc<dyn Secrets>,
     http: Mutex<Option<Arc<dyn Http>>>,
+    /// Local game folders are watched; network roots are rescanned on a timer.
+    rom_watch: Mutex<Option<gu_app::watch::Watcher>>,
 }
 
 fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -190,6 +192,7 @@ impl AppState {
             downloads_waker: Mutex::new(None),
             secrets: test_secrets(),
             http: Mutex::new(None),
+            rom_watch: Mutex::new(None),
         };
         state.resume_downloads();
         Ok(state)
@@ -208,7 +211,22 @@ impl AppState {
             tracing::warn!("could not create the HTTP client");
         }
         state.run_system_migration();
+        state.run_rom_dir_migration();
         Ok(state)
+    }
+
+    /// S1: once, turns the old single ROM folder into the main library root.
+    fn run_rom_dir_migration(&self) {
+        if !self.settings().library.roots.is_empty() {
+            return;
+        }
+        let rom_root =
+            load_sources(&self.settings(), &self.home, &self.paths.systems_dir()).rom_root;
+        if let Err(e) = self.update_settings(|s| {
+            gu_app::roots::migrate_rom_dir(&mut s.library, Some(&rom_root));
+        }) {
+            tracing::warn!("library roots migration: {e:#}");
+        }
     }
 
     /// S0: once, turns an ES-DE setup's differences from the catalog into user overrides.
@@ -764,6 +782,59 @@ impl AppState {
 
     pub fn play_config(&self) -> PlayConfig {
         PlayConfig::from_settings(&self.settings(), &self.paths, self.secrets.clone())
+    }
+
+    /// The roots and system folders the folder watcher uses.
+    pub fn folder_watch(
+        &self,
+    ) -> (
+        Vec<gu_app::roots::LibraryRoot>,
+        Vec<gu_app::roots::SystemDir>,
+        u32,
+    ) {
+        let settings = self.settings();
+        let src = self.sources();
+        let roots = gu_app::roots::effective_roots(&settings, &src.rom_root);
+        (roots, src.dirs.clone(), settings.library.rescan_minutes)
+    }
+
+    /// Keeps the new watcher alive and stops the previous one.
+    pub(crate) fn replace_rom_watch(&self, watcher: Option<gu_app::watch::Watcher>) {
+        *locked(&self.rom_watch) = watcher;
+    }
+
+    /// The roots in use (the legacy folder when `library.roots` is empty).
+    pub fn library_roots(&self) -> Vec<gu_app::roots::LibraryRoot> {
+        let settings = self.settings();
+        gu_app::roots::effective_roots(&settings, &self.sources().rom_root)
+    }
+
+    pub fn root_path(&self, id: &str) -> Option<PathBuf> {
+        self.library_roots()
+            .into_iter()
+            .find(|r| r.id == id)
+            .map(|r| r.path)
+    }
+
+    /// `(root_id, system_id, game count)` of the library.
+    pub fn root_counts(&self) -> anyhow::Result<Vec<(String, String, i64)>> {
+        Ok(locked(&self.lib).root_counts()?)
+    }
+
+    /// `(root_id, path, is_dir, guess)` of the "Not recognised" list.
+    pub fn unrecognised(&self) -> anyhow::Result<Vec<gu_library::UnrecognisedRow>> {
+        Ok(locked(&self.lib).unrecognised_rows()?)
+    }
+
+    /// Changes settings and forgets the cached sources (roots, systems, aliases).
+    pub(crate) fn change_settings(
+        &self,
+        f: impl FnOnce(&mut Settings),
+    ) -> anyhow::Result<Settings> {
+        self.require_full()?;
+        let next = self.update_settings(f)?;
+        *locked(&self.sources) = None;
+        Ok(next)
     }
 
     /// Prepares and starts a game; one at a time. `emulator`: for this launch only.

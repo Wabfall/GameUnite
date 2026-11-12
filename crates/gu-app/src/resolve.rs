@@ -71,6 +71,21 @@ fn prefs_of(lib: &Library, id: GameId) -> anyhow::Result<LaunchPrefs> {
         .ok_or_else(|| anyhow!("game {id} is not in the library"))
 }
 
+/// The system folder and the root of a game, from the library roots.
+fn launch_dirs(src: &Sources, p: &LaunchPrefs, def: &SystemDef) -> (PathBuf, PathBuf) {
+    if let Some(d) = src
+        .dirs
+        .iter()
+        .find(|d| d.root_id == p.root_id && d.system == p.system_id)
+    {
+        return (d.dir.clone(), d.root.clone());
+    }
+    if let Some(d) = src.dirs.iter().find(|d| d.system == p.system_id) {
+        return (d.dir.clone(), d.root.clone());
+    }
+    (system_dir(def, &src.rom_root), src.rom_root.clone())
+}
+
 /// Path given to the command, and folder of the gamelist entry when it is a folder.
 fn launch_path(p: &LaunchPrefs, dir: &Path) -> (String, Option<PathBuf>) {
     if let Some(link) = &p.folderlink {
@@ -122,7 +137,7 @@ pub fn prepare(
         prefs.push(Some(label));
     }
     let cmd = choose_command(def, &prefs)?;
-    let dir = system_dir(def, &src.rom_root);
+    let (dir, rom_root) = launch_dirs(src, &p, def);
     let (game_path, entry_dir) = launch_path(&p, &dir);
     let started = if entry_dir.is_none() {
         dir.join(&game_path).to_string_lossy().into_owned()
@@ -130,7 +145,7 @@ pub fn prepare(
         String::new()
     };
     let ctx = LaunchContext {
-        rom_root: &src.rom_root,
+        rom_root: &rom_root,
         system_dir: &dir,
         game_path: &game_path,
         entry_dir: entry_dir.as_deref(),
@@ -312,7 +327,7 @@ pub fn discs(src: &Sources, lib: &Library, id: GameId) -> anyhow::Result<Vec<Str
     if p.system_id == PC_SYSTEM || !is_m3u(&p.path) {
         return Ok(Vec::new());
     }
-    let dir = system_dir(system_def(src, &p.system_id)?, &src.rom_root);
+    let dir = launch_dirs(src, &p, system_def(src, &p.system_id)?).0;
     let text = std::fs::read(dir.join(&p.path))
         .map(|b| String::from_utf8_lossy(&b).into_owned())
         .unwrap_or_default();
@@ -378,6 +393,14 @@ mod tests {
             location: None,
             esde_settings: gu_esde::settings::EsdeSettings::default(),
             rom_root: root.join("roms"),
+            dirs: vec![crate::roots::SystemDir {
+                root_id: "main".into(),
+                root: root.join("roms"),
+                system: "snes".into(),
+                dir: root.join("roms/snes"),
+                only: None,
+            }],
+            unrecognised: Vec::new(),
             media_root: root.join("media"),
             systems: vec![SystemDef {
                 name: "snes".into(),
