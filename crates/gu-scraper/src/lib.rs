@@ -2,7 +2,7 @@
 //! thumbnails, and merges what they know. Writing into the library is `gu-library`'s job.
 
 pub mod engine;
-pub mod http;
+pub use gu_http as http;
 pub mod identity;
 pub mod launchbox;
 pub mod libretro;

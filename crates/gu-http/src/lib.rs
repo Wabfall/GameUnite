@@ -25,6 +25,18 @@ pub trait Http: Send + Sync {
         }
         Ok(r.status)
     }
+
+    /// POST of an `application/x-www-form-urlencoded` body. URLs and bodies are never logged.
+    fn post_form(&self, _url: &str, _form: &[(&str, &str)]) -> Result<Response, String> {
+        Err("POST is not supported here".into())
+    }
+
+    /// Appends to `dest` from byte `offset` (HTTP `Range`). Returns 206 when the server resumed,
+    /// 200 when it sent the whole file again (then `dest` is rewritten from the start).
+    fn download_from(&self, url: &str, dest: &Path, offset: u64) -> Result<u16, String> {
+        let _ = offset;
+        self.download(url, dest)
+    }
 }
 
 pub struct ReqwestHttp {
@@ -71,6 +83,37 @@ impl Http for ReqwestHttp {
         }
         Ok(status)
     }
+
+    fn post_form(&self, url: &str, form: &[(&str, &str)]) -> Result<Response, String> {
+        let r = self
+            .client
+            .post(url)
+            .form(form)
+            .send()
+            .map_err(|e| e.without_url().to_string())?;
+        let status = r.status().as_u16();
+        let body = r.bytes().map_err(|e| e.without_url().to_string())?.to_vec();
+        Ok(Response { status, body })
+    }
+
+    fn download_from(&self, url: &str, dest: &Path, offset: u64) -> Result<u16, String> {
+        use std::io::Write;
+        let mut req = self.client.get(url);
+        if offset > 0 {
+            req = req.header(reqwest::header::RANGE, format!("bytes={offset}-"));
+        }
+        let mut r = req.send().map_err(|e| e.without_url().to_string())?;
+        let status = r.status().as_u16();
+        let mut f = match status {
+            206 => std::fs::OpenOptions::new().append(true).open(dest),
+            200 => std::fs::File::create(dest),
+            _ => return Ok(status),
+        }
+        .map_err(|e| e.to_string())?;
+        r.copy_to(&mut f).map_err(|e| e.without_url().to_string())?;
+        f.flush().map_err(|e| e.to_string())?;
+        Ok(status)
+    }
 }
 
 /// Test double: answers by part of URL (the route added last wins), 404 otherwise.
@@ -114,6 +157,43 @@ impl Http for FakeHttp {
                 status: 404,
                 body: Vec::new(),
             }))
+    }
+
+    fn post_form(&self, url: &str, form: &[(&str, &str)]) -> Result<Response, String> {
+        let body: Vec<String> = form.iter().map(|(k, v)| format!("{k}={v}")).collect();
+        self.calls
+            .lock()
+            .unwrap()
+            .push(format!("POST {url} {}", body.join("&")));
+        let routes = self.routes.lock().unwrap();
+        Ok(routes
+            .iter()
+            .rev()
+            .find(|(part, _, _)| url.contains(part.as_str()))
+            .map(|(_, status, body)| Response {
+                status: *status,
+                body: body.clone(),
+            })
+            .unwrap_or(Response {
+                status: 404,
+                body: Vec::new(),
+            }))
+    }
+
+    fn download_from(&self, url: &str, dest: &Path, offset: u64) -> Result<u16, String> {
+        use std::io::Write;
+        let r = self.get(url)?;
+        if r.status != 200 {
+            return Ok(r.status);
+        }
+        let start = (offset as usize).min(r.body.len());
+        let mut f = std::fs::OpenOptions::new()
+            .append(true)
+            .create(true)
+            .open(dest)
+            .map_err(|e| e.to_string())?;
+        f.write_all(&r.body[start..]).map_err(|e| e.to_string())?;
+        Ok(if offset > 0 { 206 } else { 200 })
     }
 }
 
@@ -186,5 +266,28 @@ mod tests {
         assert!(cached(&http, &tmp.path().join("none"), "https://x/b", MONTH).is_err());
         assert_eq!(http.calls().len(), 3);
         assert_eq!(enc("Zelda & co/é"), "Zelda%20%26%20co%2F%C3%A9");
+    }
+
+    #[test]
+    fn fake_post_form_answers_by_url_and_records_the_body() {
+        let http = FakeHttp::new();
+        http.on("dorequest.php", 200, b"{\"Success\":true}".to_vec());
+        let r = http
+            .post_form("https://x/dorequest.php", &[("r", "login2"), ("u", "me")])
+            .unwrap();
+        assert_eq!(r.status, 200);
+        assert_eq!(http.calls(), vec!["POST https://x/dorequest.php r=login2&u=me"]);
+    }
+
+    #[test]
+    fn fake_download_from_skips_the_bytes_already_there() {
+        let http = FakeHttp::new();
+        http.on("file.7z", 200, b"0123456789".to_vec());
+        let dir = tempfile::tempdir().unwrap();
+        let dest = dir.path().join("file.part");
+        std::fs::write(&dest, b"0123").unwrap();
+        let status = http.download_from("https://x/file.7z", &dest, 4).unwrap();
+        assert_eq!(status, 206);
+        assert_eq!(std::fs::read(&dest).unwrap(), b"0123456789");
     }
 }

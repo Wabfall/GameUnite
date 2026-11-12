@@ -18,6 +18,9 @@ gu-launcher = { path = "crates/gu-launcher" }
 gu-input = { path = "crates/gu-input" }
 gu-app = { path = "crates/gu-app" }
 gu-events = { path = "crates/gu-events" }
+gu-http = { path = "crates/gu-http" }
+gu-emu = { path = "crates/gu-emu" }
+toml_edit = "0.22"
 gu-scraper = { path = "crates/gu-scraper" }
 anyhow = "1"
 blake3 = "1"

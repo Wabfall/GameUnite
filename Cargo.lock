@@ -1778,6 +1778,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "gu-http"
+version = "0.1.0"
+dependencies = [
+ "reqwest 0.12.28",
+ "tempfile",
+]
+
+[[package]]
 name = "gu-input"
 version = "0.1.0"
 dependencies = [
@@ -1843,6 +1851,7 @@ dependencies = [
  "chrono",
  "crc32fast",
  "gu-core",
+ "gu-http",
  "gu-library",
  "md-5",
  "quick-xml 0.37.5",
