@@ -169,6 +169,66 @@ impl Preparer {
         }
         Some(report)
     }
+
+    /// `--release`: finds the emulator's executable among the default programs of the systems.
+    pub fn release(
+        &self,
+        id: &str,
+        domain: Option<Domain>,
+        exe: &Path,
+    ) -> anyhow::Result<Report> {
+        let det = detect(exe, &gu_emu::RealDirs)
+            .filter(|d| d.def.id == id)
+            .ok_or_else(|| anyhow::anyhow!("{id} not found at {}", exe.display()))?;
+        let reg_path = self.registry_path(id);
+        let mut reg = Registry::load(&reg_path);
+        let running = self.is_running.clone();
+        let is_running = move |p: &Path| running(p);
+        let r = gu_emu::release(
+            &det,
+            &mut reg,
+            domain,
+            &ApplyOpts {
+                dry_run: false,
+                is_running: &is_running,
+                env: &gu_emu::RealDirs,
+                now: chrono::Utc::now().timestamp(),
+            },
+        );
+        reg.save(&reg_path)?;
+        Ok(r)
+    }
+}
+
+/// Text of a report for the command line.
+pub fn report_text(r: &Report) -> String {
+    let mut s = String::new();
+    if let Some(why) = &r.refused {
+        s.push_str(&format!("refused: {why}\n"));
+    }
+    for c in &r.written {
+        s.push_str(&format!(
+            "write {} › {}: {} → {}  ({})\n",
+            c.role,
+            c.key,
+            c.from.as_deref().unwrap_or("∅"),
+            c.to.as_deref().unwrap_or("∅"),
+            c.reason
+        ));
+    }
+    for c in &r.by_hand {
+        s.push_str(&format!(
+            "by hand {} › {}: kept {}\n",
+            c.role,
+            c.key,
+            c.from.as_deref().unwrap_or("∅")
+        ));
+    }
+    for e in &r.errors {
+        s.push_str(&format!("error: {e}\n"));
+    }
+    s.push_str(&format!("{} unchanged\n", r.unchanged));
+    s
 }
 
 #[cfg(test)]

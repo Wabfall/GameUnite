@@ -36,6 +36,16 @@ pub enum CliCommand {
     ScraperLogin {
         dev: bool,
     },
+    /// Emulators found for the systems of the library, with their data folders.
+    Emulators,
+    Prepare {
+        game: String,
+        dry_run: bool,
+    },
+    Release {
+        id: String,
+        domain: Option<String>,
+    },
 }
 
 impl CliCommand {
@@ -57,6 +67,8 @@ pub fn parse_flags(args: &[String]) -> anyhow::Result<Option<CliCommand>> {
     let mut limit = 50;
     let mut overwrite = false;
     let mut dev = false;
+    let mut dry_run = false;
+    let mut domain = None;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
@@ -79,6 +91,21 @@ pub fn parse_flags(args: &[String]) -> anyhow::Result<Option<CliCommand>> {
             "--overwrite" => overwrite = true,
             "--scraper-login" => cmd = Some(CliCommand::ScraperLogin { dev: false }),
             "--dev" => dev = true,
+            "--emulators" => cmd = Some(CliCommand::Emulators),
+            "--prepare" => {
+                cmd = Some(CliCommand::Prepare {
+                    game: value(&mut it, a)?,
+                    dry_run: false,
+                })
+            }
+            "--dry-run" => dry_run = true,
+            "--release" => {
+                cmd = Some(CliCommand::Release {
+                    id: value(&mut it, a)?,
+                    domain: None,
+                })
+            }
+            "--domain" => domain = Some(value(&mut it, a)?),
             "--limit" => limit = value(&mut it, a)?.parse().context("--limit")?,
             "--json" => {}
             other if other.starts_with("--") => bail!("unknown option {other}"),
@@ -91,6 +118,8 @@ pub fn parse_flags(args: &[String]) -> anyhow::Result<Option<CliCommand>> {
     match &mut cmd {
         Some(CliCommand::Scrape { overwrite: o, .. }) => *o = overwrite,
         Some(CliCommand::ScraperLogin { dev: d }) => *d = dev,
+        Some(CliCommand::Prepare { dry_run: d, .. }) => *d = dry_run,
+        Some(CliCommand::Release { domain: d, .. }) => *d = domain.clone(),
         _ => {}
     }
     Ok(cmd)
@@ -285,6 +314,61 @@ pub fn run_console(
             }
             .into())
         }
+        CliCommand::Emulators => {
+            let src = load_sources(settings, home);
+            let mut out = String::new();
+            for (system, exe) in crate::resolve::default_programs(&src, &RealEnv) {
+                match gu_emu::detect(&exe, &gu_emu::RealDirs) {
+                    Some(d) => out.push_str(&format!(
+                        "{system}: {} ({:?}) {}\n",
+                        d.def.name,
+                        d.layout,
+                        d.root.display()
+                    )),
+                    None => out.push_str(&format!("{system}: {} (unknown)\n", exe.display())),
+                }
+            }
+            Ok(out)
+        }
+        CliCommand::Prepare { game, dry_run } => {
+            let lib = Library::open(&paths.db_path())?;
+            let src = load_sources(settings, home);
+            let id = game_ref(&lib, game)?;
+            let target = prepare(&src, &lib, id, None, &RealEnv)?;
+            let crate::resolve::Plan::Command(r) = &target.plan else {
+                bail!("{game} is a store game: no emulator");
+            };
+            let p = crate::prepare::Preparer::from_paths(
+                paths,
+                crate::prepare::sources(settings, paths),
+            );
+            let report = p
+                .run(
+                    &r.program,
+                    &target.system_id,
+                    Path::new(&target.script_path),
+                    id,
+                    *dry_run,
+                )
+                .ok_or_else(|| {
+                    anyhow!(
+                        "{} is not an emulator GameUnite knows",
+                        r.program.display()
+                    )
+                })?;
+            Ok(crate::prepare::report_text(&report))
+        }
+        CliCommand::Release { id, domain } => {
+            let src = load_sources(settings, home);
+            let exe = crate::resolve::default_programs(&src, &RealEnv)
+                .into_iter()
+                .map(|(_, exe)| exe)
+                .find(|exe| gu_emu::identify(exe).is_some_and(|d| d.id == id))
+                .ok_or_else(|| anyhow!("no system uses {id}"))?;
+            let p = crate::prepare::Preparer::from_paths(paths, Vec::new());
+            let report = p.release(id, domain.as_deref().and_then(gu_emu::Domain::parse), &exe)?;
+            Ok(crate::prepare::report_text(&report))
+        }
         CliCommand::Launch(_) | CliCommand::Continue => bail!("this command opens the interface"),
     }
 }
@@ -415,5 +499,28 @@ mod tests {
             overwrite: false
         }
         .is_console());
+    }
+
+    #[test]
+    fn parses_the_emulation_flags() {
+        let a = |s: &str| s.split(' ').map(String::from).collect::<Vec<_>>();
+        assert_eq!(
+            parse_flags(&a("--emulators")).unwrap(),
+            Some(CliCommand::Emulators)
+        );
+        assert_eq!(
+            parse_flags(&a("--prepare ps2/Okami.chd --dry-run")).unwrap(),
+            Some(CliCommand::Prepare {
+                game: "ps2/Okami.chd".into(),
+                dry_run: true
+            })
+        );
+        assert_eq!(
+            parse_flags(&a("--release pcsx2 --domain quality")).unwrap(),
+            Some(CliCommand::Release {
+                id: "pcsx2".into(),
+                domain: Some("quality".into())
+            })
+        );
     }
 }
