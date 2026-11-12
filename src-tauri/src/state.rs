@@ -870,6 +870,13 @@ impl AppState {
         }
     }
 
+    /// Slower gamepad polling while the interface sleeps (a game runs).
+    pub fn set_input_idle(&self, on: bool) {
+        if let Some(h) = locked(&self.input).as_ref() {
+            h.set_idle(on);
+        }
+    }
+
     /// Settings › Controls: buttons are reported instead of navigating.
     pub fn set_capture(&self, on: bool) {
         if let Some(h) = locked(&self.input).as_ref() {

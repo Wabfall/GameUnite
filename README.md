@@ -54,6 +54,16 @@ Les **Réglages** s'ouvrent par Menu → Réglages… (mode Complet seulement) :
 
 `settings.json` et `home.json` vivent dans `%APPDATA%\GameUnite\` (ou dans `data\` à côté de l'exécutable en mode portable). `home.json` peut être modifié à la main : l'accueil le relit en 2 secondes. Un fichier refusé est signalé et l'ancien accueil reste ; `home.json.bak` garde la version précédente.
 
+### Sons, aperçus et veille
+
+- **Sons de l'interface** : petits bruitages synthétisés (déplacement, butée en bout de rangée, validation, retour, onglet, menu, favori, lancement, erreur). `interface.uiSounds` (actifs par défaut) et `interface.uiSoundVolume` (0 à 100, 60).
+- **Aperçu repris par la fiche** : A sur un jeu dont la vidéo joue sur l'accueil ouvre la fiche sans couper ni relancer la vidéo ; elle continue aussi au retour sur l'accueil.
+- **Fenêtre en arrière-plan** : quand une autre fenêtre passe devant, GameUnite coupe le son de ses aperçus et de ses bruitages (pas de double son avec un jeu).
+- **Veille pendant une partie** (avec `launch.pauseInterface`) : 1,5 s après que le jeu est passé devant, le moteur de la WebView2 est suspendu (ni script, ni vidéo, ni son ; mémoire réduite), le processus passe en mode efficacité (EcoQoS) et la manette n'est plus lue qu'à 20 Hz, ce qui suffit au combo de sortie. Revenir sur GameUnite pendant la partie le réveille ; la fin de la partie aussi, avant que la fenêtre ne réapparaisse.
+
+- **Quitter** : B (rond) depuis l'accueil remonte à la barre d'onglets, puis demande « Quitter GameUnite ? » (Annuler en premier) ; aussi Menu → Quitter GameUnite.
+- **Combo de sortie** (Select + Start deux fois en 3 s) : suivi bouton par bouton, un appui bref compte ; bip Windows au premier appui pendant une partie. Le jeu reçoit une demande de fermeture, puis est arrêté au bout de `launch.killAfterS` secondes, et GameUnite revient devant. Revenu sur GameUnite pendant une partie, Menu → « Fermer le jeu » fait de même.
+
 ### Thèmes
 
 Un thème est un dossier `themes\<id>\` (dans le dossier de configuration) avec :

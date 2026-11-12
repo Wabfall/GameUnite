@@ -15,7 +15,7 @@
   import GameMeta from "../components/GameMeta.svelte";
   import Poster from "../components/Poster.svelte";
 
-  let { id, active }: { id: number; active: boolean } = $props();
+  let { id, pkey, active }: { id: number; pkey: number; active: boolean } = $props();
   let d = $state<GameDetail | null>(null);
   let sim = $state<GameSummary[]>([]);
   let failed = $state(false);
@@ -30,6 +30,10 @@
   const g = $derived(d?.summary);
   const bg = $derived(g ? art(g, "backdrop") : null);
   const fav = $derived(g ? ui.isFav(g) : false);
+  /** Opened while the home video of this game played: that video goes on behind the page. */
+  const adopted = $derived(ui.handoff === pkey && ui.preview?.id === id);
+  /** The home video shows through (until it ends: then the page's own backdrop). */
+  const through = $derived(adopted && ui.previewPlaying);
 
   async function load() {
     failed = false;
@@ -49,7 +53,7 @@
     void id;
     void ui.editVersion;
     untrack(() => {
-      ui.preview = null;
+      if (!adopted) ui.preview = null;
       void load();
     });
   });
@@ -62,17 +66,17 @@
   });
 
   $effect(() => {
-    const ok = active && !ui.inGame && ui.previewsOn && !!g && has(g, "video");
+    const ok = active && !adopted && !ui.inGame && ui.previewsOn && !!g && has(g, "video");
     const pl = player;
     if (!pl) return;
     untrack(() => {
-      if (ok) pl.play(id, Math.min(800, ui.previewDelay), ui.sound);
+      if (ok) pl.play(id, Math.min(800, ui.previewDelay), ui.audible);
       else pl.stop();
     });
   });
 
   $effect(() => {
-    const s = ui.sound;
+    const s = ui.audible;
     untrack(() => player)?.setSound(s);
   });
 
@@ -120,7 +124,7 @@
   }
 </script>
 
-<div class="g-bg">
+<div class="g-bg" class:through>
   {#if bg}
     <img src={bg.url} alt="" class:soft={bg.soft} class:ld={bgLoaded} onload={() => (bgLoaded = true)} />
   {/if}

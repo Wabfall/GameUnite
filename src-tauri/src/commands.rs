@@ -189,6 +189,16 @@ pub fn launch(app: AppHandle, id: i64, emulator: Option<String>) -> Result<(), L
     crate::session::launch(&app, id, emulator)
 }
 
+/// Closes the running game, as the exit combo does. False when no game runs.
+#[tauri::command(async)]
+pub fn stop_game(app: AppHandle) -> bool {
+    let ok = app.state::<AppState>().request_stop();
+    if ok {
+        tracing::info!("closing the game (asked by the interface)");
+    }
+    ok
+}
+
 #[tauri::command(async)]
 pub fn emulator_choice(app: AppHandle, id: i64) -> CmdResult<Option<EmulatorChoice>> {
     app.state::<AppState>().emulator_choice(id).map_err(err)

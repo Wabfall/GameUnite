@@ -11,6 +11,12 @@ describe("quick menu", () => {
     ]);
   });
 
+  it("a game running: closing it comes first, in every mode", () => {
+    expect(menuEntries({ ...base, playing: "Zelda" })[0]).toBe("stop_game");
+    expect(menuEntries({ ...base, mode: "kid", playing: "Zelda" })[0]).toBe("stop_game");
+    expect(menuEntries(base)).not.toContain("stop_game");
+  });
+
   it("a PC game can be excluded", () => {
     const e = menuEntries({ ...base, game: { id: 1, name: "Hades", collections: 0, pc: "steam:1145360" } });
     expect(e.slice(0, 4)).toEqual(["surprise", "add_to_collection", "emulator", "exclude_pc"]);

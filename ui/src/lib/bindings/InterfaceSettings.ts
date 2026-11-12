@@ -10,4 +10,12 @@ code: Array<string>, startFullscreen: boolean, startWithWindows: boolean,
 /**
  * Preview videos on the home and the game page.
  */
-previews: boolean, previewDelayMs: number, previewSound: PreviewSound, };
+previews: boolean, previewDelayMs: number, previewSound: PreviewSound, 
+/**
+ * Short console-like sounds when moving, confirming, going back, launching.
+ */
+uiSounds: boolean, 
+/**
+ * Their volume, 0 to 100.
+ */
+uiSoundVolume: number, };

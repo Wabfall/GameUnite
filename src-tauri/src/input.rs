@@ -7,7 +7,7 @@ use gu_input::InputEvent;
 use tauri::{AppHandle, Emitter, Manager};
 
 #[cfg(windows)]
-fn focused(app: &AppHandle) -> bool {
+pub(crate) fn focused(app: &AppHandle) -> bool {
     use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
     let Some(w) = app.get_webview_window("main") else {
         return false;
@@ -20,11 +20,24 @@ fn focused(app: &AppHandle) -> bool {
 }
 
 #[cfg(not(windows))]
-fn focused(app: &AppHandle) -> bool {
+pub(crate) fn focused(app: &AppHandle) -> bool {
     app.get_webview_window("main")
         .and_then(|w| w.is_focused().ok())
         .unwrap_or(false)
 }
+
+/// The sound Windows plays for a notification: the first press of the exit combo was heard
+/// (the game has the screen, GameUnite sleeps).
+#[cfg(windows)]
+fn beep() {
+    use windows::Win32::System::Diagnostics::Debug::MessageBeep;
+    use windows::Win32::UI::WindowsAndMessaging::MB_OK;
+    // SAFETY: plain call, no pointer.
+    let _ = unsafe { MessageBeep(MB_OK) };
+}
+
+#[cfg(not(windows))]
+fn beep() {}
 
 pub fn start(app: AppHandle) {
     let state = app.state::<AppState>();
@@ -36,10 +49,22 @@ pub fn start(app: AppHandle) {
                 let _ = handle.emit("nav", nav);
             }
         }
+        InputEvent::ExitArmed => {
+            let state = handle.state::<AppState>();
+            if state.settings().launch.exit_combo && state.in_game() {
+                tracing::info!("exit combo: first press, again within 3 s to close the game");
+                beep();
+            }
+        }
         InputEvent::ExitCombo => {
             let state = handle.state::<AppState>();
-            if state.settings().launch.exit_combo && state.request_stop() {
+            if !state.settings().launch.exit_combo {
+                return;
+            }
+            if state.request_stop() {
                 tracing::info!("exit combo: closing the game");
+            } else if state.in_game() {
+                tracing::warn!("exit combo: the game is still starting, not closed");
             }
         }
         InputEvent::PadChanged {

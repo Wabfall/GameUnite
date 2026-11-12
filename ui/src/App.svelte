@@ -12,6 +12,7 @@
   import { listOf } from "./lib/listctl";
   import { openQuickMenu } from "./lib/quickmenu";
   import { Idle, shouldStart } from "./lib/screensaver";
+  import { sfx } from "./lib/sfx";
   import { TABS, ui, type Tab } from "./lib/ui.svelte";
   import ChoiceModal from "./components/ChoiceModal.svelte";
   import CaptureModal from "./components/CaptureModal.svelte";
@@ -125,6 +126,11 @@
 
   const idle = new Idle();
 
+  /** A focus move with its tick, or a thud when nothing is that way. */
+  function move(dir: Dir) {
+    sfx.play(engine.move(dir) ? "move" : "bump");
+  }
+
   async function startSaver() {
     if (ui.saver || ui.session) return;
     try {
@@ -150,6 +156,7 @@
   ui.startSaver = () => void startSaver();
 
   async function back() {
+    sfx.play("back");
     if (ui.modal) {
       await ui.closeModal();
       return;
@@ -162,10 +169,14 @@
     if (ui.tab !== "home") {
       await ui.switchTab("home");
       engine.set(topEl?.querySelector<HTMLElement>('[data-tab="home"]') ?? null);
+      return;
     }
+    // Nothing left to go back to: B (circle) offers to quit, like a console's home.
+    await ui.quitApp();
   }
 
   function cycleTab(step: number) {
+    if (ui.top?.kind === "settings" || !ui.pages.length) sfx.play("tab");
     if (ui.top?.kind === "settings") {
       void ui.cycleSection(step);
       return;
@@ -177,7 +188,9 @@
 
   function favKey() {
     const el = engine.cur?.dataset.g ? engine.cur : activeView()?.querySelector<HTMLElement>("[data-gpage]");
-    if (el?.dataset.g) void ui.toggleFavorite(Number(el.dataset.g), el.dataset.name ?? "");
+    if (!el?.dataset.g) return;
+    sfx.play("toggle");
+    void ui.toggleFavorite(Number(el.dataset.g), el.dataset.name ?? "");
   }
 
   /** The quick menu is about the focused game or collection, else the game page shown. */
@@ -215,9 +228,11 @@
       case "down":
       case "left":
       case "right":
-        engine.move(n);
+        move(n);
         break;
       case "accept":
+        // The play button has its own chime (ui.launch).
+        if (engine.cur?.dataset.act !== "play") sfx.play("accept");
         engine.activate();
         break;
       case "back":
@@ -236,12 +251,15 @@
         cycleTab(1);
         break;
       case "page_prev":
+        sfx.play("move");
         listOf(activeView())?.jump(-1);
         break;
       case "page_next":
+        sfx.play("move");
         listOf(activeView())?.jump(1);
         break;
       case "select":
+        sfx.play("accept");
         void ui.surprise(activeView());
         break;
       case "menu":
@@ -324,7 +342,7 @@
     if (m) {
       if (DIRS[e.key]) {
         e.preventDefault();
-        engine.move(DIRS[e.key]);
+        move(DIRS[e.key]);
       } else if (action === "accept" || action === "back") {
         e.preventDefault();
         handleNav(action);
@@ -392,7 +410,11 @@
     wake();
     ui.firstGesture();
     const el = (e.target as Element | null)?.closest<HTMLElement>(".fx");
-    if (el && engine.inRoots(el)) engine.set(el, true);
+    if (el && engine.inRoots(el)) {
+      // A synthetic click (A on the pad) already played its sound.
+      if (e.detail > 0 && el.dataset.act !== "play") sfx.play("accept");
+      engine.set(el, true);
+    }
   }
 
   let lastWheel = 0;
@@ -403,7 +425,7 @@
     const now = Date.now();
     if (now - lastWheel < 260) return;
     lastWheel = now;
-    engine.move(e.deltaY > 0 ? "down" : "up");
+    move(e.deltaY > 0 ? "down" : "up");
   }
 
   let touchY: number | null = null;
@@ -415,7 +437,7 @@
     if (touchY === null || !activeView()?.classList.contains("home")) return;
     const dy = e.changedTouches[0].clientY - touchY;
     touchY = null;
-    if (Math.abs(dy) > 50) engine.move(dy < 0 ? "down" : "up");
+    if (Math.abs(dy) > 50) move(dy < 0 ? "down" : "up");
   }
 
   onMount(() => {
@@ -453,7 +475,13 @@
       events.homeChanged(() => ui.homeVersion++),
       events.updateAvailable((u) => ui.notify(t("update.available", { v: u.version }))),
       events.scrapeProgress((x) => (ui.scrapeStatus = x)),
+      // Another window in front (a game, a browser): GameUnite goes quiet.
+      getCurrentWindow().onFocusChanged(({ payload }) => (ui.focused = payload)),
     ];
+    void getCurrentWindow()
+      .isFocused()
+      .then((f) => (ui.focused = f))
+      .catch(() => {});
     document.addEventListener("pointermove", onPointerMove);
     document.addEventListener("click", onClickCapture, true);
     document.addEventListener("wheel", onWheel, { passive: false });
@@ -485,13 +513,28 @@
     };
   });
 
-  // The home preview stops as soon as the home is not shown.
+  // The home preview stops as soon as the home is not shown, unless the game page shown took
+  // it over (OK while its video played).
   $effect(() => {
+    const top = ui.top;
+    const kept = top?.kind === "game" && top.key === ui.handoff && ui.preview?.id === top.id;
+    if (!kept) ui.handoff = null;
+    if (kept) return;
     if (ui.tab !== "home" || ui.pages.length) ui.preview = null;
   });
 
   $effect(() => {
     document.body.classList.toggle("ingame", ui.inGame);
+    // During a game the interface sleeps: no sound, the audio device is let go.
+    sfx.sleep(ui.inGame);
+  });
+
+  $effect(() => {
+    sfx.allowed = ui.focused && !ui.inGame;
+  });
+
+  $effect(() => {
+    document.body.classList.toggle("handoff", ui.handoff !== null && ui.previewPlaying && ui.top?.key === ui.handoff);
   });
 
   const veilOn = $derived(ui.pages.length ? ui.top?.kind !== "game" : ui.tab !== "home");
@@ -549,7 +592,7 @@
       {:else if p.kind === "systems_editor"}
         <SystemsEditor />
       {:else}
-        <Game id={p.id} active={i === ui.pages.length - 1} />
+        <Game id={p.id} pkey={p.key} active={i === ui.pages.length - 1} />
       {/if}
     </section>
   {/each}

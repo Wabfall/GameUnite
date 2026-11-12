@@ -72,6 +72,7 @@ export const api = {
   toggleFavorite: (id: number) => invoke<boolean>("toggle_favorite", { id }),
   /** Rejects with a `LaunchFailure`. `emulator`: for this launch only. */
   launch: (id: number, emulator: string | null = null) => invoke<void>("launch", { id, emulator }),
+  stopGame: () => invoke<boolean>("stop_game"),
   emulatorChoice: (id: number) => invoke<EmulatorChoice | null>("emulator_choice", { id }),
   setGameEmulator: (id: number, label: string | null) => invoke<void>("set_game_emulator", { id, label }),
   systemEmulatorChoice: (system: string) => invoke<EmulatorChoice | null>("system_emulator_choice", { system }),

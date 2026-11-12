@@ -22,6 +22,8 @@ pub enum InputEvent {
     /// The exit buttons pressed together twice: leave the running game. Sent whatever window
     /// has the focus.
     ExitCombo,
+    /// The exit buttons pressed together once: again within 3 s to leave the game.
+    ExitArmed,
     /// Capture mode: a remappable button was pressed.
     Button {
         btn: Btn,
@@ -55,9 +57,15 @@ const STICK: f32 = 0.6;
 pub struct InputHandle {
     config: Arc<RwLock<InputConfig>>,
     capture: Arc<AtomicBool>,
+    idle: Arc<AtomicBool>,
 }
 
 impl InputHandle {
+    /// While a game runs: the thread polls at 20 Hz instead of 60 (the exit combo still works).
+    pub fn set_idle(&self, on: bool) {
+        self.idle.store(on, Ordering::SeqCst);
+    }
+
     pub fn set_config(&self, c: InputConfig) {
         *self.config.write().unwrap_or_else(|e| e.into_inner()) = c;
     }
@@ -104,6 +112,7 @@ pub fn spawn(
     let handle = InputHandle {
         config: Arc::new(RwLock::new(config)),
         capture: Arc::new(AtomicBool::new(false)),
+        idle: Arc::new(AtomicBool::new(false)),
     };
     let h = handle.clone();
     std::thread::Builder::new()
@@ -132,6 +141,29 @@ fn run(h: InputHandle, on_event: impl Fn(InputEvent)) {
             let connected = match ev.event {
                 EventType::Connected => true,
                 EventType::Disconnected => false,
+                // The exit combo follows each button event: gilrs's state is then the one of
+                // that event. Sampled once a frame, a short press (pressed and released between
+                // two frames, ~80 ms) was missed.
+                EventType::ButtonPressed(..) | EventType::ButtonReleased(..) => {
+                    let exit = h.config.read().unwrap_or_else(|e| e.into_inner()).exit;
+                    let gp = gilrs.gamepad(ev.id);
+                    let held = |b: Btn| {
+                        BUTTONS
+                            .iter()
+                            .any(|(gb, bb)| *bb == b && gp.is_pressed(*gb))
+                    };
+                    let shoulder = [Btn::Lb, Btn::Rb]
+                        .into_iter()
+                        .any(|b| !exit.contains(&b) && held(b));
+                    let combo = combos.entry(usize::from(ev.id)).or_default();
+                    let before = combo.armed_since();
+                    if combo.update(held(exit[0]), held(exit[1]), shoulder, Instant::now()) {
+                        on_event(InputEvent::ExitCombo);
+                    } else if combo.armed_since().is_some() && combo.armed_since() != before {
+                        on_event(InputEvent::ExitArmed);
+                    }
+                    continue;
+                }
                 _ => continue,
             };
             let id = usize::from(ev.id);
@@ -170,18 +202,6 @@ fn run(h: InputHandle, on_event: impl Fn(InputEvent)) {
                 .map(|(_, b)| *b)
                 .collect();
             let prev = before.insert(id, held.clone()).unwrap_or_default();
-            let shoulder = held
-                .iter()
-                .any(|b| matches!(b, Btn::Lb | Btn::Rb) && !cfg.exit.contains(b));
-            let combo = combos.entry(id).or_default();
-            if combo.update(
-                held.contains(&cfg.exit[0]),
-                held.contains(&cfg.exit[1]),
-                shoulder,
-                now,
-            ) {
-                on_event(InputEvent::ExitCombo);
-            }
             if capture {
                 for &btn in held
                     .iter()
@@ -214,7 +234,8 @@ fn run(h: InputHandle, on_event: impl Fn(InputEvent)) {
                 on_event(InputEvent::Nav(nav));
             }
         }
-        std::thread::sleep(Duration::from_millis(16));
+        let idle = h.idle.load(Ordering::SeqCst);
+        std::thread::sleep(Duration::from_millis(if idle { 50 } else { 16 }));
     }
 }
 

@@ -1,4 +1,6 @@
 import { tick } from "svelte";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { sfx } from "./sfx";
 import { api } from "./api";
 import type { Ended } from "./bindings/Ended";
 import type { GameSummary } from "./bindings/GameSummary";
@@ -91,6 +93,10 @@ class Ui {
   backdrop = $state<{ url: string; soft: boolean } | null>(null);
   preview = $state<{ id: number; delay: number } | null>(null);
   previewPlaying = $state(false);
+  /** Key of the game page that took over the home preview (it keeps playing, no restart). */
+  handoff = $state<number | null>(null);
+  /** The GameUnite window is the one in front: sounds only then. */
+  focused = $state(true);
   pad = $state<{ kind: PadKind; name: string } | null>(null);
   confirmEast = $state(true);
   inGame = $state(false);
@@ -166,8 +172,16 @@ class Ui {
     this.afterChange("tab", focusContent);
   }
 
+  /** Preview sound allowed and the window in front (no double sound with a game). */
+  get audible(): boolean {
+    return this.sound && this.focused && !this.inGame;
+  }
+
   async open(page: NewPage): Promise<void> {
-    this.pages = [...this.pages, { ...page, key: nextKey++ }];
+    const key = nextKey++;
+    // OK on a home tile whose video plays: the game page goes on with that video.
+    if (page.kind === "game" && !this.pages.length && this.previewPlaying && this.preview?.id === page.id) this.handoff = key;
+    this.pages = [...this.pages, { ...page, key }];
     await tick();
     this.afterChange("push", true);
   }
@@ -186,6 +200,7 @@ class Ui {
   }
 
   async openModal(m: Modal): Promise<void> {
+    if (m.kind !== "capture" && m.kind !== "code") sfx.play(m.kind === "launch_error" ? "error" : "open");
     this.modal = m;
     await tick();
     this.afterChange("modal", true);
@@ -273,6 +288,12 @@ class Ui {
   }
 
   /** Yes or no; B closes the dialog and nothing happens. */
+  /** B on the home tabs, or Menu › Quit: asks first, Cancel has the focus. */
+  async quitApp(): Promise<void> {
+    if (!(await this.confirm(t("quit.confirm"), t("quit.yes")))) return;
+    await getCurrentWindow().close();
+  }
+
   confirm(title: string, yes: string): Promise<boolean> {
     return new Promise((resolve) => {
       void this.openModal({
@@ -445,6 +466,8 @@ class Ui {
     this.saverDelayMin = s.screensaver.delayMin;
     this.showHiddenGames = s.library.showHiddenGames;
     applyDisplay(s.display);
+    sfx.enabled = s.interface.uiSounds;
+    sfx.volume = s.interface.uiSoundVolume / 100;
     if (!before || before.interface.previewSound !== s.interface.previewSound) this.initSound(s.interface.previewSound);
   }
 
@@ -509,6 +532,7 @@ class Ui {
   }
 
   async launch(id: number, name: string, emulator: string | null = null): Promise<void> {
+    sfx.play("launch");
     this.notify(t("toast.launching", { name }));
     try {
       await api.launch(id, emulator);
