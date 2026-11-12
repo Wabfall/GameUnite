@@ -1,0 +1,30 @@
+{
+  "catalogVersion": 1,
+  "systems": [
+    {
+      "id": "snes",
+      "name": "Super Nintendo",
+      "fullName": "Nintendo SNES (Super Nintendo)",
+      "manufacturer": "Nintendo",
+      "year": 1990,
+      "kind": "console",
+      "extensions": [".sfc", ".smc", ".zip"],
+      "aliases": ["snes", "sfc", "super nintendo", "Nintendo - Super Nintendo Entertainment System"],
+      "platforms": ["snes"],
+      "commands": [
+        {
+          "label": "Snes9x - Current",
+          "emulator": "retroarch",
+          "core": "snes9x",
+          "template": "%EMULATOR_RETROARCH% -L %CORE_RETROARCH%\\snes9x_libretro.dll %ROM%"
+        }
+      ],
+      "ids": {
+        "screenscraper": 4,
+        "launchbox": "Super Nintendo Entertainment System",
+        "libretro": "Nintendo - Super Nintendo Entertainment System",
+        "retroachievements": 3
+      }
+    }
+  ]
+}

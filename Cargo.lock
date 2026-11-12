@@ -2104,6 +2104,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "gu-systems"
+version = "0.1.0"
+dependencies = [
+ "gu-emu",
+ "gu-esde",
+ "regex",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "ts-rs",
+]
+
+[[package]]
 name = "hashbrown"
 version = "0.12.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
