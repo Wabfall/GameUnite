@@ -112,28 +112,56 @@ pub(crate) fn same_dir(a: &Path, b: &Path) -> bool {
 }
 
 /// Which stores to read.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct PcSources {
     pub steam: bool,
     pub epic: bool,
     pub ubisoft: bool,
+    pub gog: bool,
+    pub ea: bool,
+    pub battlenet: bool,
+    pub xbox: bool,
 }
 
-pub fn detect_all(sources: PcSources) -> Vec<PcGame> {
-    let mut out = Vec::new();
+/// Installed games of the enabled stores, plus the owned lists the caller already has
+/// (Steam Web API cache: the network stays in `gu-app`). Offline owned lists (Epic through
+/// Legendary, GOG Galaxy) are read here.
+pub fn detect_all(sources: PcSources, owned: &[PcGame]) -> Vec<PcGame> {
+    let mut installed = Vec::new();
+    let mut local_owned = Vec::new();
     if sources.steam {
         if let Some(dir) = platform::steam_dir() {
-            out.extend(steam::steam_games(&dir));
+            installed.extend(steam::steam_games(&dir));
         }
     }
     if sources.epic {
-        out.extend(epic::epic_games(&platform::epic_manifests_dir()));
+        installed.extend(epic::epic_games(&platform::epic_manifests_dir()));
+        local_owned.extend(epic::epic_owned(&platform::legendary_metadata_dirs()));
     }
     if sources.ubisoft {
-        out.extend(ubisoft::ubisoft_games(&platform::ubisoft_installs()));
+        installed.extend(ubisoft::ubisoft_games(&platform::ubisoft_installs()));
     }
-    out.sort_by_key(|g| g.name.to_lowercase());
-    out
+    if sources.gog {
+        installed.extend(gog::gog_installed(&platform::gog_installs()));
+        local_owned.extend(gog::gog_owned(&platform::galaxy_db()));
+    }
+    if sources.ea || sources.battlenet {
+        let entries = platform::uninstall_entries();
+        if sources.ea {
+            installed.extend(ea::ea_games(&entries));
+        }
+        if sources.battlenet {
+            installed.extend(battlenet::battlenet_games(&entries));
+        }
+    }
+    if sources.xbox {
+        installed.extend(xbox::xbox_games(
+            &platform::xbox_roots(),
+            &platform::appx_packages(),
+        ));
+    }
+    local_owned.extend(owned.iter().cloned());
+    merge_owned(installed, local_owned)
 }
 
 #[cfg(test)]
@@ -181,5 +209,19 @@ mod tests {
         assert_eq!(Store::Ea.prefix(), "ea");
         assert_eq!(Store::Battlenet.prefix(), "battlenet");
         assert_eq!(Store::Xbox.prefix(), "xbox");
+    }
+
+    #[test]
+    fn nothing_is_read_when_every_source_is_off() {
+        let none = PcSources::default();
+        assert!(detect_all(none, &[]).is_empty());
+    }
+
+    #[test]
+    fn owned_lists_are_merged_and_sorted() {
+        let owned = vec![game(Store::Steam, "2", false), game(Store::Steam, "1", false)];
+        let all = detect_all(PcSources::default(), &owned);
+        let ids: Vec<_> = all.iter().map(|g| g.id.as_str()).collect();
+        assert_eq!(ids, vec!["1", "2"]);
     }
 }

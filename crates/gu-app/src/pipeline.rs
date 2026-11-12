@@ -451,11 +451,15 @@ pub fn run_import(
 ) -> anyhow::Result<(ImportReport, Vec<String>)> {
     let src = load_sources(settings, home);
     let pc_settings = &settings.pc_games;
-    let pc: Vec<PcGame> = gu_pcgames::detect_all(PcSources {
-        steam: pc_settings.steam,
-        epic: pc_settings.epic,
-        ubisoft: pc_settings.ubisoft,
-    })
+    let pc: Vec<PcGame> = gu_pcgames::detect_all(
+        PcSources {
+            steam: pc_settings.steam,
+            epic: pc_settings.epic,
+            ubisoft: pc_settings.ubisoft,
+            ..PcSources::default()
+        },
+        &[],
+    )
     .into_iter()
     .filter(|g| !pc_settings.exclude.contains(&g.key()))
     .collect();
