@@ -21,6 +21,8 @@ pub struct Settings {
     pub input: InputSettings,
     pub library: LibrarySettings,
     pub systems: SystemsSettings,
+    /// Emulators already on the machine (S2): the user's choice and extra folders to search.
+    pub emulators: EmulatorSettings,
     pub esde: EsdeCompat,
     pub launch: LaunchSettings,
     pub events: EventSettings,
@@ -66,6 +68,19 @@ impl Default for LibrarySettings {
 pub struct SystemsSettings {
     /// The one-time conversion of an ES-DE setup's differences to overrides was done.
     pub migrated_from_esde: bool,
+}
+
+/// Emulators already on the machine (S2).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(default, rename_all = "camelCase")]
+#[ts(export)]
+pub struct EmulatorSettings {
+    /// Emulator id → executable the user chose when several installs were found.
+    #[ts(type = "Record<string, string>")]
+    pub paths: BTreeMap<String, PathBuf>,
+    /// Folders searched in addition to the common ones.
+    #[ts(type = "string[]")]
+    pub extra_dirs: Vec<PathBuf>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -750,6 +765,21 @@ mod tests {
                 .unwrap();
         assert_eq!(s.quality.forced_tier, Some(gu_quality::Tier::High));
         assert!(!s.quality.widescreen);
+    }
+
+    #[test]
+    fn emulator_discovery_settings_default_and_partial() {
+        let s: Settings = serde_json::from_str("{}").unwrap();
+        assert!(s.emulators.paths.is_empty() && s.emulators.extra_dirs.is_empty());
+        let s: Settings = serde_json::from_str(
+            r#"{"emulators":{"paths":{"pcsx2":"D:\\PCSX2\\pcsx2-qt.exe"},"extraDirs":["D:\\Emu"]}}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            s.emulators.paths.get("pcsx2").unwrap(),
+            &PathBuf::from(r"D:\PCSX2\pcsx2-qt.exe")
+        );
+        assert_eq!(s.emulators.extra_dirs, vec![PathBuf::from(r"D:\Emu")]);
     }
 
     #[test]

@@ -547,6 +547,10 @@ impl AppState {
                     &gu_app::emulators::installed(&self.paths),
                     &self.paths.emulators_dir(),
                 );
+                gu_app::discover::add_found(
+                    &mut src.rules,
+                    &gu_app::discover::chosen(&self.paths, &self.settings()),
+                );
                 Arc::new(src)
             })
             .clone()
@@ -1349,6 +1353,60 @@ impl AppState {
             };
         }
         Ok(list)
+    }
+
+    /// S2: the cache is missing or older than a week.
+    pub fn discovery_stale(&self) -> bool {
+        let now = chrono::Utc::now().timestamp();
+        gu_app::discover::load(&self.paths.emulators_config_dir())
+            .map_or(true, |f| now - f.at > 7 * 86_400)
+    }
+
+    /// S2: finds the emulators already on the machine and refreshes the rules.
+    pub fn run_discovery(&self) -> anyhow::Result<usize> {
+        let src = self.sources();
+        let found = gu_app::discover::run(&self.paths, &self.settings(), &src.rules, src.espath());
+        let n = found.candidates.len();
+        gu_app::discover::save(&self.paths.emulators_config_dir(), &found)?;
+        *locked(&self.sources) = None;
+        Ok(n)
+    }
+
+    /// S2: the start-up run, only when the cache is stale.
+    pub fn refresh_discovery_if_stale(&self) -> anyhow::Result<Option<usize>> {
+        if !self.discovery_stale() {
+            return Ok(None);
+        }
+        self.run_discovery().map(Some)
+    }
+
+    /// S2: the user's install for one emulator (`None`: back to the recommendation).
+    pub fn choose_emulator_path(&self, id: &str, path: Option<&Path>) -> anyhow::Result<()> {
+        self.require_full()?;
+        self.update_settings(|s| match path {
+            Some(p) => {
+                s.emulators.paths.insert(id.to_string(), p.to_path_buf());
+            }
+            None => {
+                s.emulators.paths.remove(id);
+            }
+        })?;
+        *locked(&self.sources) = None;
+        Ok(())
+    }
+
+    /// S2: one more folder to search, then a new discovery.
+    pub fn add_emulator_dir(&self, path: &Path) -> anyhow::Result<usize> {
+        self.require_full()?;
+        if !path.is_dir() {
+            anyhow::bail!("not a folder: {}", path.display());
+        }
+        self.update_settings(|s| {
+            if !s.emulators.extra_dirs.iter().any(|d| d == path) {
+                s.emulators.extra_dirs.push(path.to_path_buf());
+            }
+        })?;
+        self.run_discovery()
     }
 
     /// Réglages › Émulateurs: every catalogued emulator, with the systems that have games.

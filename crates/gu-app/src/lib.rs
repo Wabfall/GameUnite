@@ -4,6 +4,7 @@ pub mod autostart;
 pub mod cheevos;
 pub mod cli;
 pub mod credentials;
+pub mod discover;
 pub mod emulators;
 pub mod esde_sync;
 pub mod home;
