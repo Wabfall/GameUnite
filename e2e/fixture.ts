@@ -64,6 +64,7 @@ export const SYSTEMS: FixtureSystem[] = [
     ext: ".zip",
     commands: [
       ["Joue 5 s", play(5)],
+      ["Joue 2 s", play(2)],
       ["Absent", "%EMULATOR_NOPE% %ROM%"],
     ],
     games: [

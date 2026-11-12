@@ -274,7 +274,9 @@
   };
 
   function onKey(e: KeyboardEvent) {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // AltGr (Ctrl + Alt under Windows) types @ # { [ | on a French keyboard: a character, not a shortcut.
+    const altGr = e.ctrlKey && e.altKey && !e.metaKey && e.key.length === 1;
+    if (!altGr && (e.ctrlKey || e.metaKey || e.altKey)) return;
     if (ui.modal?.kind === "capture") {
       e.preventDefault();
       if (ui.captureKey) ui.captureKey(e);
