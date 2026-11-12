@@ -1519,6 +1519,7 @@ dependencies = [
  "gu-app",
  "gu-cheevos",
  "gu-core",
+ "gu-downloads",
  "gu-emu",
  "gu-events",
  "gu-http",
