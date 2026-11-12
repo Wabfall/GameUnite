@@ -28,7 +28,9 @@ pub fn create<S: AsRef<str>>(
                     def.name,
                     def.extensions.join(" ")
                 ),
-                None => format!("{id}\n\nPut the {id} games here.\nThis file is ignored by GameUnite.\n"),
+                None => format!(
+                    "{id}\n\nPut the {id} games here.\nThis file is ignored by GameUnite.\n"
+                ),
             };
             std::fs::write(info, text)?;
         }

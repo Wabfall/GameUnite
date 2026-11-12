@@ -1,4 +1,4 @@
-﻿//! First-run setup commands (standalone S3): state, per-step information and actions.
+//! First-run setup commands (standalone S3): state, per-step information and actions.
 
 use crate::state::AppState;
 use gu_app::setup::probe;
@@ -57,7 +57,10 @@ fn present_emulators(state: &AppState) -> BTreeSet<String> {
         &gu_app::emulators::installed(&state.paths),
         &state.paths.emulators_dir(),
     );
-    gu_app::discover::add_found(&mut src.rules, &gu_app::discover::chosen(&state.paths, &settings));
+    gu_app::discover::add_found(
+        &mut src.rules,
+        &gu_app::discover::chosen(&state.paths, &settings),
+    );
     for (_, exe) in gu_app::resolve::default_programs(&src, &gu_launcher::RealEnv) {
         if let Some(d) = gu_emu::identify(&exe) {
             out.insert(d.id.to_string());
@@ -175,7 +178,12 @@ fn step_info(state: &AppState, step: Step) -> anyhow::Result<serde_json::Value> 
             let location = src.location.as_ref().map(|l| l.data_dir.clone());
             let games = state.count_games(&GameQuery::default()).unwrap_or(0) as u32;
             let used = location.as_deref().and_then(last_used);
-            serde_json::to_value(steps::existing_info(location.as_deref(), games, used, now()))?
+            serde_json::to_value(steps::existing_info(
+                location.as_deref(),
+                games,
+                used,
+                now(),
+            ))?
         }
         Step::Stores => {
             let st = state.stores_status();
@@ -293,9 +301,7 @@ fn apply_step(app: &AppHandle, step: Step, answers: &serde_json::Value) -> anyho
         }
         Step::Stores => {
             if let Some(map) = value_at(answers, "stores").and_then(|v| v.as_object()) {
-                for key in [
-                    "steam", "epic", "ubisoft", "gog", "ea", "battlenet", "xbox",
-                ] {
+                for key in ["steam", "epic", "ubisoft", "gog", "ea", "battlenet", "xbox"] {
                     if let Some(on) = map.get(key).and_then(|v| v.as_bool()) {
                         state.settings_set(&format!("pcGames.{key}"), serde_json::json!(on))?;
                     }
@@ -311,11 +317,7 @@ fn apply_step(app: &AppHandle, step: Step, answers: &serde_json::Value) -> anyho
                     } else {
                         systems
                     };
-                    let root = scratch::create(
-                        Path::new(drive),
-                        &systems,
-                        gu_systems::catalog(),
-                    )?;
+                    let root = scratch::create(Path::new(drive), &systems, gu_systems::catalog())?;
                     state.change_settings(|s| {
                         gu_app::roots::add_root(&mut s.library, root, None);
                     })?;
@@ -401,11 +403,7 @@ pub fn setup_step_info(app: AppHandle, step: Step) -> CmdResult<serde_json::Valu
 }
 
 #[tauri::command(async)]
-pub fn setup_step_apply(
-    app: AppHandle,
-    step: Step,
-    answers: serde_json::Value,
-) -> CmdResult<()> {
+pub fn setup_step_apply(app: AppHandle, step: Step, answers: serde_json::Value) -> CmdResult<()> {
     match apply_step(&app, step, &answers) {
         Ok(()) => record(&app, step, StepStatus::Done),
         Err(e) => {
@@ -429,4 +427,3 @@ pub fn setup_reset(app: AppHandle) -> CmdResult<()> {
         Err(e) => Err(e.to_string()),
     }
 }
-

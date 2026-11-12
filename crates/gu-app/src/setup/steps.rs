@@ -78,7 +78,12 @@ pub struct ExistingInfo {
     pub sync: bool,
 }
 
-pub fn existing_info(location: Option<&Path>, games: u32, last_used: Option<i64>, now: i64) -> ExistingInfo {
+pub fn existing_info(
+    location: Option<&Path>,
+    games: u32,
+    last_used: Option<i64>,
+    now: i64,
+) -> ExistingInfo {
     let recent = last_used.is_some_and(|at| now - at <= 30 * 86_400 && now - at >= -86_400);
     ExistingInfo {
         found: location.is_some(),
@@ -324,11 +329,7 @@ mod tests {
     fn emulators_are_present_installable_guided_or_manual() {
         let cat = gu_install::Catalog::embedded();
         let found = BTreeSet::from(["pcsx2".to_string()]);
-        let info = emulators_info(
-            &["ps2".to_string(), "switch".to_string()],
-            &found,
-            &cat,
-        );
+        let info = emulators_info(&["ps2".to_string(), "switch".to_string()], &found, &cat);
         let ps2 = info.systems.iter().find(|s| s.system == "ps2").unwrap();
         assert!(ps2.present && !ps2.install);
         assert_eq!(ps2.emulator.as_deref(), Some("pcsx2"));

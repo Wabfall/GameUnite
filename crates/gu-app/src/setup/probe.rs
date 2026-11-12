@@ -194,11 +194,7 @@ fn candidate_for(
     None
 }
 
-fn count_games(
-    dir: &Path,
-    system: &str,
-    catalog: &gu_systems::Catalog,
-) -> usize {
+fn count_games(dir: &Path, system: &str, catalog: &gu_systems::Catalog) -> usize {
     let extensions: Vec<String> = catalog
         .get(system)
         .map(|def| def.extensions.clone())

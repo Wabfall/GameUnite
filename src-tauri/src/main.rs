@@ -106,7 +106,8 @@ fn main() {
     };
     if !opens_setup {
         commands_setup::ensure_state(&state, had_settings);
-    }    state.set_startup(match cli {
+    }
+    state.set_startup(match cli {
         Some(gu_app::cli::CliCommand::Setup) => None,
         other => other,
     });
