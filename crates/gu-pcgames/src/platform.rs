@@ -2,8 +2,14 @@
 
 use std::path::PathBuf;
 
+/// Steam folder used instead of the one in the registry (tests, portable setups).
+pub const STEAM_DIR_ENV: &str = "GAMEUNITE_STEAM_DIR";
+
 #[cfg(windows)]
 pub fn steam_dir() -> Option<PathBuf> {
+    if let Some(dir) = std::env::var_os(STEAM_DIR_ENV) {
+        return Some(PathBuf::from(dir));
+    }
     use winreg::{enums::HKEY_CURRENT_USER, RegKey};
     let key = RegKey::predef(HKEY_CURRENT_USER)
         .open_subkey(r"Software\Valve\Steam")
@@ -31,7 +37,7 @@ pub fn ubisoft_installs() -> Vec<(String, PathBuf)> {
 
 #[cfg(not(windows))]
 pub fn steam_dir() -> Option<PathBuf> {
-    None
+    std::env::var_os(STEAM_DIR_ENV).map(PathBuf::from)
 }
 
 #[cfg(not(windows))]
