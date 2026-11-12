@@ -1,26 +1,33 @@
 //! Everything the commands, the media protocol and the game thread share.
 
 use crate::events::{
-    ModeChange, ModeView, PadChanged, QuotaView, ScrapeStatus, Screensaver, UiSettings,
+    About, EventScripts, InputMap, ModeChange, ModeView, PadChanged, QuotaView, ScrapeStatus,
+    Screensaver, ScriptReport, SettingsChanged, UiSettings,
 };
-use anyhow::Context;
+use anyhow::{anyhow, bail, Context};
 use gu_app::cli::{launch_target, CliCommand};
 use gu_app::credentials::{self as creds, KeyringSecrets, Secrets};
 use gu_app::esde_sync::{self, FlushReport, ESDE_PROCESS};
-use gu_app::home::load_home;
+use gu_app::home::{load_home, reset_home, save_home};
 use gu_app::media_files::{copy_as_cover, media_root};
 use gu_app::modes::{self, valid_code, CodeCheck, CodeGate};
 use gu_app::pipeline::{load_sources, run_import, Sources};
 use gu_app::play::{self, Ended, FailureKind, LaunchFailure, PlayConfig, Running, Started};
 use gu_app::resolve::{self, EmulatorChoice};
 use gu_app::scrape_run::{build_engine, run_next, JobResult, ScrapeCtx};
-use gu_app::settings::{load_settings, save_settings, ScreensaverKind, Settings, UiMode};
+use gu_app::settings::{
+    input_config, load_settings, save_settings, ScreensaverKind, Settings, UiMode,
+};
+use gu_app::settings_edit::{apply_setting, reset, Effect};
+use gu_app::themes::{self, ThemeEntry, ThemeView};
 use gu_core::{AppPaths, GameId, MediaKind};
 use gu_events::{Event, Outcome};
+use gu_input::{Btn, InputHandle, Nav, PadKind, REMAP_ACTIONS, REMAP_BUTTONS};
 use gu_launcher::RealEnv;
 use gu_library::{
     CollectionRow, EditField, EditValue, GameDetail, GameFields, GameFilter, GameQuery,
-    GameSummary, GenreCount, HomeRow, ImportReport, Library, ScrapeScope, SortBy, SystemRow,
+    GameSummary, GenreCount, HomeRow, HomeSpec, ImportReport, Library, ScrapeScope, SortBy,
+    SystemEntry, SystemRow,
 };
 use gu_media::ThumbCache;
 use gu_scraper::engine::Engine;
@@ -59,6 +66,9 @@ pub struct AppState {
     startup: Mutex<Option<CliCommand>>,
     start_hidden: AtomicBool,
     gate: Mutex<CodeGate>,
+    input: Mutex<Option<InputHandle>>,
+    /// Unreadable files of the last import (Settings › Library).
+    warnings: Mutex<Vec<String>>,
     pad: Mutex<Option<PadChanged>>,
     scrape: Mutex<ScrapeStatus>,
     /// Built on first use; dropped when the account or the settings change.
@@ -94,6 +104,8 @@ impl AppState {
             startup: Mutex::new(None),
             start_hidden: AtomicBool::new(false),
             gate: Mutex::new(CodeGate::default()),
+            input: Mutex::new(None),
+            warnings: Mutex::new(Vec::new()),
             pad: Mutex::new(None),
             scrape: Mutex::new(ScrapeStatus::default()),
             scrape_engine: Mutex::new(None),
@@ -128,9 +140,10 @@ impl AppState {
         let result = run_import(&self.paths, &self.settings(), &self.home);
         self.importing.store(false, Ordering::SeqCst);
         let (report, warnings) = result?;
-        for w in warnings {
+        for w in &warnings {
             tracing::warn!("import: {w}");
         }
+        *locked(&self.warnings) = warnings;
         *locked(&self.sources) = None;
         Ok(Some(report))
     }
@@ -149,9 +162,15 @@ impl AppState {
     }
 
     pub fn home_rows(&self) -> anyhow::Result<Vec<HomeRow>> {
-        let (spec, warning) = load_home(&self.paths.home_path());
+        let (mut spec, warning) = load_home(&self.paths.home_path());
         if let Some(w) = warning {
             tracing::warn!("home.json ignored: {w}");
+        }
+        let shapes = self.theme_view().theme.shapes;
+        for r in &mut spec.rows {
+            if r.shape.is_none() {
+                r.shape = shapes.get(&r.kind).copied();
+            }
         }
         Ok(locked(&self.lib).home_rows(&spec, chrono::Utc::now().timestamp())?)
     }
@@ -546,7 +565,7 @@ impl AppState {
     }
 
     /// Edits are refused in Kiosk and Kid modes.
-    fn require_full(&self) -> anyhow::Result<()> {
+    pub(crate) fn require_full(&self) -> anyhow::Result<()> {
         if self.settings().interface.mode != UiMode::Full {
             anyhow::bail!("mode_locked");
         }
@@ -720,6 +739,259 @@ impl AppState {
         }
     }
 
+    pub fn set_input(&self, h: InputHandle) {
+        *locked(&self.input) = Some(h);
+    }
+
+    fn apply_input(&self) {
+        if let Some(h) = locked(&self.input).as_ref() {
+            h.set_config(input_config(&self.settings()));
+        }
+    }
+
+    /// Settings › Controls: buttons are reported instead of navigating.
+    pub fn set_capture(&self, on: bool) {
+        if let Some(h) = locked(&self.input).as_ref() {
+            h.set_capture(on);
+        }
+    }
+
+    pub fn input_map(&self) -> InputMap {
+        let s = self.settings();
+        let cfg = input_config(&s);
+        InputMap {
+            profiles: PadKind::ALL
+                .iter()
+                .map(|k| (k.as_str().to_string(), cfg.profile(*k).actions()))
+                .collect(),
+            customized: s.input.profiles.keys().cloned().collect(),
+        }
+    }
+
+    /// "Start with Windows" follows the setting; also at startup (the executable may have moved).
+    pub fn sync_autostart(&self) {
+        #[cfg(windows)]
+        {
+            let want = self.settings().interface.start_with_windows;
+            let r = std::env::current_exe().and_then(|exe| {
+                gu_app::autostart::sync(&gu_app::autostart::UserRunKey, want, &exe)
+            });
+            if let Err(e) = r {
+                tracing::warn!("start with Windows: {e}");
+            }
+        }
+    }
+
+    /// Redoes what a change needs; true when an import must run.
+    fn apply_effects(&self, effects: &[Effect]) -> bool {
+        let mut reimport = false;
+        for e in effects {
+            match e {
+                Effect::Input => self.apply_input(),
+                Effect::Autostart => self.sync_autostart(),
+                Effect::Restriction => {
+                    locked(&self.lib).set_restriction(modes::restriction(&self.settings()))
+                }
+                Effect::Reimport => {
+                    *locked(&self.sources) = None;
+                    reimport = true;
+                }
+            }
+        }
+        reimport
+    }
+
+    /// One setting by its path in `settings.json` (Full mode only).
+    pub fn settings_set(
+        &self,
+        path: &str,
+        value: serde_json::Value,
+    ) -> anyhow::Result<SettingsChanged> {
+        self.require_full()?;
+        let (next, effects) =
+            apply_setting(&self.settings(), path, value).map_err(anyhow::Error::msg)?;
+        let saved = self.update_settings(|s| *s = next)?;
+        let reimport = self.apply_effects(&effects);
+        tracing::info!("setting {path} changed");
+        Ok(SettingsChanged {
+            settings: saved,
+            reimport,
+        })
+    }
+
+    /// Default settings, mode and code kept.
+    pub fn settings_reset(&self) -> anyhow::Result<SettingsChanged> {
+        self.require_full()?;
+        let saved = self.update_settings(|s| {
+            let r = reset(s);
+            *s = r;
+        })?;
+        let reimport = self.apply_effects(&[
+            Effect::Input,
+            Effect::Autostart,
+            Effect::Restriction,
+            Effect::Reimport,
+        ]);
+        Ok(SettingsChanged {
+            settings: saved,
+            reimport,
+        })
+    }
+
+    /// `btn` now does `action` on this kind of pad (swapped with the button that did it).
+    pub fn remap_pad(&self, kind: &str, action: &str, btn: &str) -> anyhow::Result<InputMap> {
+        let invalid = || anyhow!("setting_invalid:input.profiles");
+        let k = PadKind::parse(kind).ok_or_else(invalid)?;
+        let n = Nav::parse(action)
+            .filter(|n| REMAP_ACTIONS.contains(n))
+            .ok_or_else(invalid)?;
+        let b = Btn::parse(btn)
+            .filter(|b| REMAP_BUTTONS.contains(b))
+            .ok_or_else(invalid)?;
+        let s = self.settings();
+        let mut p = input_config(&s).profile(k).clone();
+        p.assign(b, n);
+        let mut profiles = s.input.profiles;
+        profiles.insert(kind.to_string(), p.to_stored());
+        self.settings_set("input.profiles", serde_json::to_value(profiles)?)?;
+        Ok(self.input_map())
+    }
+
+    /// Back to the default profile of this kind of pad.
+    pub fn reset_pad(&self, kind: &str) -> anyhow::Result<InputMap> {
+        let mut profiles = self.settings().input.profiles;
+        profiles.remove(kind);
+        self.settings_set("input.profiles", serde_json::to_value(profiles)?)?;
+        Ok(self.input_map())
+    }
+
+    pub fn system_list(&self) -> anyhow::Result<Vec<SystemEntry>> {
+        Ok(locked(&self.lib).all_systems()?)
+    }
+
+    /// `home.json` as used (the default when absent or broken).
+    pub fn home_spec(&self) -> HomeSpec {
+        load_home(&self.paths.home_path()).0
+    }
+
+    pub fn set_home_spec(&self, spec: &HomeSpec) -> anyhow::Result<()> {
+        self.require_full()?;
+        save_home(&self.paths.home_path(), spec).map_err(anyhow::Error::msg)
+    }
+
+    pub fn reset_home(&self) -> anyhow::Result<()> {
+        self.require_full()?;
+        Ok(reset_home(&self.paths.home_path())?)
+    }
+
+    pub fn themes(&self) -> Vec<ThemeEntry> {
+        themes::list(&self.paths.themes_dir())
+    }
+
+    pub fn theme_view(&self) -> ThemeView {
+        themes::load(&self.paths.themes_dir(), &self.settings().display.theme)
+    }
+
+    pub fn duplicate_theme(&self, from: &str, name: &str) -> anyhow::Result<String> {
+        self.require_full()?;
+        themes::duplicate(&self.paths.themes_dir(), from, name).map_err(anyhow::Error::msg)
+    }
+
+    pub fn set_theme_value(
+        &self,
+        id: &str,
+        path: &str,
+        value: serde_json::Value,
+    ) -> anyhow::Result<ThemeView> {
+        self.require_full()?;
+        themes::set_value(&self.paths.themes_dir(), id, path, value).map_err(anyhow::Error::msg)
+    }
+
+    /// The active theme deleted: back to Salon.
+    pub fn delete_theme(&self, id: &str) -> anyhow::Result<()> {
+        self.require_full()?;
+        themes::delete(&self.paths.themes_dir(), id).map_err(anyhow::Error::msg)?;
+        if self.settings().display.theme == id {
+            self.update_settings(|s| s.display.theme = themes::SALON.into())?;
+        }
+        Ok(())
+    }
+
+    /// A file of the active theme (fonts), for the media protocol.
+    pub fn theme_file(&self, name: &str) -> Option<PathBuf> {
+        themes::file(
+            &self.paths.themes_dir(),
+            &self.settings().display.theme,
+            name,
+        )
+    }
+
+    pub fn event_scripts(&self) -> Vec<EventScripts> {
+        let root = self.paths.scripts_dir();
+        Event::ALL
+            .iter()
+            .map(|e| EventScripts {
+                event: e.dir_name().into(),
+                scripts: gu_events::scripts(&root, *e)
+                    .iter()
+                    .filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
+                    .collect(),
+            })
+            .collect()
+    }
+
+    /// Runs the scripts of an event now, without a game (`GU_TEST=1`).
+    pub fn test_event(&self, name: &str) -> anyhow::Result<Vec<ScriptReport>> {
+        self.require_full()?;
+        let ev = Event::parse(name).ok_or_else(|| anyhow!("unknown event {name}"))?;
+        let timeout = Duration::from_secs(self.settings().events.timeout_s);
+        let env = [("GU_TEST".to_string(), "1".to_string())];
+        let out = gu_events::run(&self.paths.scripts_dir(), ev, None, &env, timeout);
+        Ok(out
+            .runs
+            .into_iter()
+            .map(|r| ScriptReport {
+                script: r
+                    .script
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default(),
+                exit_code: r.exit_code,
+                timed_out: r.timed_out,
+                error: r.error,
+                toasts: r.toasts,
+            })
+            .collect())
+    }
+
+    pub fn about(&self) -> About {
+        let u = self.settings().updates;
+        About {
+            version: env!("CARGO_PKG_VERSION").into(),
+            config_dir: self.paths.config_dir.display().to_string(),
+            log_dir: self.paths.log_dir.display().to_string(),
+            portable: self.paths.portable,
+            updates_ready: u.enabled && !u.endpoint.is_empty(),
+        }
+    }
+
+    /// `config`, `logs`, `scripts` or `themes`, created when missing.
+    pub fn folder(&self, which: &str) -> anyhow::Result<PathBuf> {
+        let p = match which {
+            "config" => self.paths.config_dir.clone(),
+            "logs" => self.paths.log_dir.clone(),
+            "scripts" => self.paths.scripts_dir(),
+            "themes" => self.paths.themes_dir(),
+            _ => bail!("unknown folder {which}"),
+        };
+        std::fs::create_dir_all(&p)?;
+        Ok(p)
+    }
+
+    pub fn import_warnings(&self) -> Vec<String> {
+        locked(&self.warnings).clone()
+    }
+
     /// Log of the last game that closed at once (launch error screen).
     pub fn last_log(&self) -> Option<PathBuf> {
         locked(&self.last_log).clone()
@@ -786,6 +1058,7 @@ impl AppState {
 mod tests {
     use super::*;
     use gu_app::settings::PcGamesSettings;
+    use serde_json::json;
 
     fn fixture() -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../tests/fixtures/esde-basic")
@@ -1090,5 +1363,155 @@ mod tests {
         );
         s.set_scraper_account("me", "pw").unwrap();
         assert_eq!(s.scrape_status().account.as_deref(), Some("me"));
+    }
+
+    #[test]
+    fn settings_change_by_path_and_hidden_consoles() {
+        let (_tmp, s) = state();
+        let r = s.settings_set("launch.killAfterS", json!(9)).unwrap();
+        assert_eq!(r.settings.launch.kill_after_s, 9);
+        assert!(!r.reimport);
+        assert_eq!(
+            load_settings(&s.paths.settings_path())
+                .unwrap()
+                .launch
+                .kill_after_s,
+            9
+        );
+        assert_eq!(
+            format!(
+                "{:#}",
+                s.settings_set("interface.mode", json!("kid")).unwrap_err()
+            ),
+            "setting_locked"
+        );
+        let r = s
+            .settings_set("library.hiddenSystems", json!(["snes"]))
+            .unwrap();
+        assert!(r.reimport);
+        s.import_now().unwrap();
+        assert!(!s.systems().unwrap().iter().any(|x| x.id == "snes"));
+        assert!(
+            s.search("actraiser", 0, 5).unwrap().is_empty(),
+            "its games are hidden too"
+        );
+        assert!(s
+            .system_list()
+            .unwrap()
+            .iter()
+            .any(|x| x.id == "snes" && x.hidden));
+        let r = s.settings_reset().unwrap();
+        assert_eq!(r.settings.launch.kill_after_s, 6);
+        assert!(r.reimport);
+    }
+
+    #[test]
+    fn remapping_a_pad_swaps_buttons() {
+        let (_tmp, s) = state();
+        let m = s.remap_pad("xbox", "favorite", "west").unwrap();
+        assert_eq!(m.profiles["xbox"]["favorite"], "west");
+        assert_eq!(m.profiles["xbox"]["sound"], "north");
+        assert_eq!(m.customized, vec!["xbox"]);
+        let m = s.reset_pad("xbox").unwrap();
+        assert_eq!(m.profiles["xbox"]["favorite"], "north");
+        assert!(m.customized.is_empty());
+        assert!(s.remap_pad("xbox", "up", "west").is_err());
+        assert!(s.remap_pad("ps9", "favorite", "west").is_err());
+    }
+
+    #[test]
+    fn home_spec_themes_events_and_about() {
+        let (_tmp, s) = state();
+        let mut spec = s.home_spec();
+        spec.rows.truncate(2);
+        s.set_home_spec(&spec).unwrap();
+        assert_eq!(s.home_spec().rows.len(), 2);
+        spec.rows.clear();
+        assert_eq!(
+            format!("{:#}", s.set_home_spec(&spec).unwrap_err()),
+            "home_empty"
+        );
+        s.reset_home().unwrap();
+        assert_eq!(s.home_spec(), gu_app::home::default_home());
+        let id = s.duplicate_theme("salon", "Mon thème").unwrap();
+        assert_eq!(id, "mon-theme");
+        s.settings_set("display.theme", json!(id)).unwrap();
+        let v = s
+            .set_theme_value(&id, "colors.accent", json!("#ff8800"))
+            .unwrap();
+        assert_eq!(v.vars["--accent"], "#ff8800");
+        assert_eq!(s.theme_view().id, "mon-theme");
+        assert!(s.themes().iter().any(|t| t.id == "mon-theme"));
+        s.delete_theme(&id).unwrap();
+        assert_eq!(s.settings().display.theme, "salon");
+        assert!(s.event_scripts().iter().any(|e| e.event == "game-start"));
+        assert!(
+            s.test_event("game-start").unwrap().is_empty(),
+            "no script in the fixture"
+        );
+        assert!(s.test_event("nope").is_err());
+        assert_eq!(s.about().version, env!("CARGO_PKG_VERSION"));
+        assert!(!s.about().updates_ready);
+        assert!(s.folder("themes").unwrap().is_dir());
+        assert!(s.folder("x").is_err());
+    }
+
+    #[test]
+    fn theme_shapes_fill_the_rows_without_one() {
+        let (_tmp, s) = state();
+        let id = s.duplicate_theme("salon", "Larges").unwrap();
+        s.set_theme_value(&id, "shapes", json!({"favorites": "wide"}))
+            .unwrap();
+        s.settings_set("display.theme", json!(id)).unwrap();
+        let fav = s
+            .home_rows()
+            .unwrap()
+            .into_iter()
+            .find(|r| r.kind == "favorites");
+        if let Some(r) = fav {
+            assert_eq!(
+                r.shape,
+                gu_library::Shape::Poster,
+                "home.json gives poster explicitly"
+            );
+        }
+        let mut spec = s.home_spec();
+        spec.rows
+            .retain(|r| r.kind == "favorites" || r.kind == "systems");
+        for r in &mut spec.rows {
+            r.shape = None;
+        }
+        s.set_home_spec(&spec).unwrap();
+        if let Some(r) = s
+            .home_rows()
+            .unwrap()
+            .into_iter()
+            .find(|r| r.kind == "favorites")
+        {
+            assert_eq!(r.shape, gu_library::Shape::Wide);
+        }
+    }
+
+    #[test]
+    fn theme_fonts_through_the_media_protocol() {
+        use crate::protocol::respond;
+        use tauri::http::{Request, StatusCode};
+        let (_tmp, s) = state();
+        let id = s.duplicate_theme("salon", "Police").unwrap();
+        std::fs::write(s.paths.themes_dir().join(&id).join("titre.woff2"), b"font").unwrap();
+        s.settings_set("display.theme", json!(id)).unwrap();
+        let get = |u: &str| respond(&s, &Request::builder().uri(u).body(Vec::new()).unwrap());
+        assert_eq!(
+            get("gu://localhost/theme/titre.woff2").status(),
+            StatusCode::OK
+        );
+        assert_eq!(
+            get("gu://localhost/theme/..%2Fsettings.json").status(),
+            StatusCode::NOT_FOUND
+        );
+        assert_eq!(
+            get("gu://localhost/theme/absent.woff2").status(),
+            StatusCode::NOT_FOUND
+        );
     }
 }

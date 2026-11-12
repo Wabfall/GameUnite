@@ -1,7 +1,7 @@
 //! Gamepad thread → `nav` and `pad_changed` events. Commands are sent only while the
 //! GameUnite window has the focus (a game in front keeps its gamepad to itself).
 
-use crate::events::PadChanged;
+use crate::events::{PadButton, PadChanged};
 use crate::state::AppState;
 use gu_input::InputEvent;
 use tauri::{AppHandle, Emitter, Manager};
@@ -27,12 +27,8 @@ fn focused(app: &AppHandle) -> bool {
 }
 
 pub fn start(app: AppHandle) {
-    let confirm_east = app.state::<AppState>().ui_settings().nintendo_confirm_east;
-    let config = gu_input::InputConfig::new(
-        confirm_east,
-        &Default::default(),
-        &["select".into(), "start".into()],
-    );
+    let state = app.state::<AppState>();
+    let config = gu_app::settings::input_config(&state.settings());
     let handle = app.clone();
     let started = gu_input::spawn(config, move |ev| match ev {
         InputEvent::Nav(nav) => {
@@ -60,9 +56,12 @@ pub fn start(app: AppHandle) {
             handle.state::<AppState>().set_pad(payload.clone());
             let _ = handle.emit("pad_changed", payload);
         }
-        InputEvent::Button { .. } => {}
+        InputEvent::Button { btn, kind } => {
+            let _ = handle.emit("pad_button", PadButton { btn, kind });
+        }
     });
-    if let Err(e) = started {
-        tracing::warn!("gamepads unavailable: {e}");
+    match started {
+        Ok(h) => state.set_input(h),
+        Err(e) => tracing::warn!("gamepads unavailable: {e}"),
     }
 }

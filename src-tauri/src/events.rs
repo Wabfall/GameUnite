@@ -128,3 +128,71 @@ pub struct ScrapeStatus {
     pub overwrite: bool,
     pub sources: Vec<String>,
 }
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SettingsChanged {
+    pub settings: gu_app::settings::Settings,
+    /// An import was started (sources or consoles changed).
+    pub reimport: bool,
+}
+
+/// Pad kind → action → button, for the glyphs and the Controls section.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct InputMap {
+    pub profiles: std::collections::BTreeMap<String, std::collections::BTreeMap<String, String>>,
+    /// Kinds with a profile of their own.
+    pub customized: Vec<String>,
+}
+
+/// Capture mode: a button pressed.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PadButton {
+    pub btn: gu_input::Btn,
+    pub kind: PadKind,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct EventScripts {
+    /// Folder name: `game-start`…
+    pub event: String,
+    pub scripts: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ScriptReport {
+    pub script: String,
+    pub exit_code: Option<i32>,
+    pub timed_out: bool,
+    pub error: Option<String>,
+    pub toasts: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct About {
+    pub version: String,
+    pub config_dir: String,
+    pub log_dir: String,
+    pub portable: bool,
+    /// Updates switched on with an endpoint.
+    pub updates_ready: bool,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct UpdateInfo {
+    pub version: String,
+    pub notes: Option<String>,
+}
