@@ -166,13 +166,10 @@ systems = ["psvita"]
 license = "GPL-2.0-or-later"
 license_url = "https://github.com/Vita3K/Vita3K/blob/master/COPYING.txt"
 homepage = "https://vita3k.org"
-policy = "direct"
-policy_note = "GPL-2.0; GitHub releases (continuous build)"
-github = "Vita3K/Vita3K"
-asset = '^windows-latest\.zip$'
-prerelease = true
-archive = "zip"
-exe = "Vita3K.exe"
+policy = "guided"
+policy_note = "Vita3K only publishes a rolling build (the same file name replaced on every commit): no fixed SHA-256 can be checked, so GameUnite opens the official page and installs the file you download."
+download_page = "https://github.com/Vita3K/Vita3K/releases/tag/continuous"
+asset_pattern = '^windows-latest( \(\d+\))?\.zip$'
 
 [shadps4]
 name = "shadPS4"
@@ -209,7 +206,7 @@ homepage = "https://www.duckstation.org"
 policy = "guided"
 policy_note = "Its author does not allow repackaging or third-party distribution: GameUnite opens the official page and installs the file you download."
 download_page = "https://github.com/stenzek/duckstation/releases/latest"
-asset_pattern = '^duckstation-windows-x64-release\.zip$'
+asset_pattern = '^duckstation-windows-x64-release( \(\d+\))?\.zip$'
 
 [eden]
 name = "Eden"

@@ -83,7 +83,7 @@ fn latest(src: &Source, http: &dyn Http) -> Result<(String, String), String> {
             }
             for rel in releases.iter().filter(|r| src.prerelease || !r.prerelease) {
                 if let Some(a) = rel.assets.iter().find(|a| re.is_match(&a.name)) {
-                    let v = rel.tag_name.trim_start_matches('v').to_string();
+                    let v = rel.tag_name.trim_start_matches(['v', '.']).to_string();
                     return Ok((v, a.browser_download_url.clone()));
                 }
             }

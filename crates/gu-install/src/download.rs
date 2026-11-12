@@ -49,9 +49,16 @@ pub fn fetch(
     }
     let part = dir.join(format!("{name}.part"));
     let offset = std::fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
-    let status = http
+    let mut status = http
         .download_from(url, &part, offset)
         .map_err(DownloadError::Http)?;
+    if status == 416 && offset > 0 {
+        // The partial file is already as long as (or longer than) the file: start over.
+        let _ = std::fs::remove_file(&part);
+        status = http
+            .download_from(url, &part, 0)
+            .map_err(DownloadError::Http)?;
+    }
     if status != 200 && status != 206 {
         return Err(DownloadError::Status(status));
     }

@@ -102,7 +102,7 @@
       "policy": "guided",
       "policyNote": "Its author does not allow repackaging or third-party distribution: GameUnite opens the official page and installs the file you download.",
       "downloadPage": "https://github.com/stenzek/duckstation/releases/latest",
-      "assetPattern": "^duckstation-windows-x64-release\\.zip$",
+      "assetPattern": "^duckstation-windows-x64-release( \\(\\d+\\))?\\.zip$",
       "windows-x64": null
     },
     {
@@ -347,7 +347,7 @@
       "downloadPage": null,
       "assetPattern": null,
       "windows-x64": {
-        "version": ".0.21.0",
+        "version": "0.21.0",
         "url": "https://github.com/shadps4-emu/shadPS4/releases/download/v.0.21.0/shadps4-win64-sdl-0.21.0.zip",
         "sha256": "95295b8f109663f70c2dac685e6232aa97be1353f6ed0a5d5e0c5dd24a797d88",
         "size": 31725856,
@@ -367,20 +367,11 @@
       "licenseUrl": "https://github.com/Vita3K/Vita3K/blob/master/COPYING.txt",
       "homepage": "https://vita3k.org",
       "donateUrl": null,
-      "policy": "direct",
-      "policyNote": "GPL-2.0; GitHub releases (continuous build)",
-      "downloadPage": null,
-      "assetPattern": null,
-      "windows-x64": {
-        "version": "continuous",
-        "url": "https://github.com/Vita3K/Vita3K/releases/download/continuous/windows-latest.zip",
-        "sha256": "61c27a05c24d27d9f2237dcaacd55a74828947cf51715658ad58b6844f149c9c",
-        "size": 38166912,
-        "archive": "zip",
-        "root": "",
-        "exe": "Vita3K.exe",
-        "portable": []
-      }
+      "policy": "guided",
+      "policyNote": "Vita3K only publishes a rolling build (the same file name replaced on every commit): no fixed SHA-256 can be checked, so GameUnite opens the official page and installs the file you download.",
+      "downloadPage": "https://github.com/Vita3K/Vita3K/releases/tag/continuous",
+      "assetPattern": "^windows-latest( \\(\\d+\\))?\\.zip$",
+      "windows-x64": null
     },
     {
       "id": "xemu",
