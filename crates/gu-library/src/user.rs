@@ -180,7 +180,9 @@ impl Library {
 
     /// Counts a launch (ES-DE counts at launch too) and opens a session. Returns its id.
     pub fn session_start(&mut self, id: GameId, emulator: Option<&str>, now: i64) -> Result<i64> {
-        let tx = self.conn.transaction()?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         tx.execute(
             "INSERT INTO game_user (game_id, play_count, last_played) VALUES (?1, 1, ?2) \
              ON CONFLICT(game_id) DO UPDATE SET play_count = play_count + 1, last_played = ?2",
@@ -207,7 +209,9 @@ impl Library {
         exit_code: Option<i32>,
         count_playtime: bool,
     ) -> Result<SessionEnd> {
-        let tx = self.conn.transaction()?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let (game_id, started): (i64, i64) = tx.query_row(
             "SELECT game_id, started_at FROM play_sessions WHERE id = ?1",
             [session],
@@ -312,7 +316,9 @@ impl Library {
     }
 
     pub fn clear_esde_dirty(&mut self, games: &[GameId], systems: &[String]) -> Result<()> {
-        let tx = self.conn.transaction()?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         for g in games {
             tx.execute("DELETE FROM esde_dirty WHERE game_id = ?1", [g])?;
         }

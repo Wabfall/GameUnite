@@ -20,7 +20,9 @@ pub struct SystemEntry {
 impl Library {
     /// `hidden`: consoles not shown, their games neither; `order`: these first, in this order.
     pub fn apply_system_prefs(&mut self, hidden: &[String], order: &[String]) -> Result<()> {
-        let tx = self.conn.transaction()?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         for id in hidden {
             tx.execute("UPDATE systems SET hidden = 1 WHERE id = ?1", [id])?;
         }

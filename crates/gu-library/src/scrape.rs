@@ -200,7 +200,9 @@ impl Library {
         now: i64,
     ) -> Result<usize> {
         let kinds = kinds.map(|k| serde_json::to_string(k).expect("media kinds"));
-        let tx = self.conn.transaction()?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let ids: Vec<GameId> = match scope {
             ScrapeScope::Game { id } => tx
                 .query_row(
@@ -411,7 +413,9 @@ impl Library {
         let t = self
             .scrape_target(id)?
             .ok_or(LibraryError::Invalid("not_found"))?;
-        let tx = self.conn.transaction()?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let mut filled = Vec::new();
         for &field in allowed {
             if t.locked.contains(&field)
