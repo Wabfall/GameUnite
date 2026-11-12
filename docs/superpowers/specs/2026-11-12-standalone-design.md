@@ -204,7 +204,7 @@ Order (section 14): **S4 first**, right after the emulation work, since it does 
 
 ## 14. Decisions (12 November 2026)
 
-1. **Layout for users starting from scratch**: ES-DE folder names (`<drive>\Gamesoms\<system>`), the de facto standard shared with EmuDeck and RetroBat.
+1. **Layout for users starting from scratch**: ES-DE folder names (`<drive>\Games\roms\<system>`), the de facto standard shared with EmuDeck and RetroBat.
 2. **Saves and states**: GameUnite manages one `saves` root for the emulators it installs (easy to back up or sync); opt-in for emulators that were already installed.
 3. **Stores**: S4 (all stores of section 8) comes first after E0 to E4, before S0.
 4. **Checksum databases**: downloaded at runtime from official sources whose terms allow free, non-commercial use; never bundled (section 11).
