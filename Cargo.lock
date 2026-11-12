@@ -1940,6 +1940,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "gu-downloads"
+version = "0.1.0"
+dependencies = [
+ "gu-pcgames",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "ts-rs",
+]
+
+[[package]]
 name = "gu-emu"
 version = "0.1.0"
 dependencies = [
