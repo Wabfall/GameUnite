@@ -201,7 +201,22 @@ impl AppState {
             tracing::warn!("could not create the HTTP client");
         }
         state.run_system_migration();
+        state.run_rom_dir_migration();
         Ok(state)
+    }
+
+    /// S1: once, turns the old single ROM folder into the main library root.
+    fn run_rom_dir_migration(&self) {
+        if !self.settings().library.roots.is_empty() {
+            return;
+        }
+        let rom_root =
+            load_sources(&self.settings(), &self.home, &self.paths.systems_dir()).rom_root;
+        if let Err(e) = self.update_settings(|s| {
+            gu_app::roots::migrate_rom_dir(&mut s.library, Some(&rom_root));
+        }) {
+            tracing::warn!("library roots migration: {e:#}");
+        }
     }
 
     /// S0: once, turns an ES-DE setup's differences from the catalog into user overrides.
