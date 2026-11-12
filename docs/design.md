@@ -8,18 +8,18 @@ Mockups:
 
 ## 1. Summary
 
-GameUnite is a couch interface for launching games: emulators and PC games, with a controller, on a TV, a desktop monitor or over game streaming (Moonlight). Its style is the Apple TV's: a full-screen backdrop of whatever has the focus, video previews, horizontal rows and a game page. It replaces ES-DE, reading its files and covering its most used features, without depending on it.
+GameUnite is a standalone couch launcher for emulators and PC games, used with a controller on a TV, a desktop monitor or over game streaming (Moonlight). Its interface is built around a full-screen backdrop of whatever has the focus, video previews, horizontal rows and a game page. It has its own library database, scraper, collections, themes and launcher; an existing ES-DE library can be imported and, optionally, kept in sync.
 
-It is generic software: it must work on any Windows PC, with or without ES-DE. Personal setups (NAS, save synchronisation, game-streaming hosts, helper scripts) plug in through event scripts and the command line, never through hard-coded behavior.
+It is generic software: it must work on any Windows PC, whether or not ES-DE was ever installed. Personal setups (NAS, save synchronisation, game-streaming hosts, helper scripts) plug in through event scripts and the command line, never through hard-coded behavior.
 
 ## 2. Goals and non-goals
 
 v1 goals:
 - browse 3,000 games at 60 fps, start in under 2 s with a cached database;
 - do everything with a controller (Xbox, PlayStation, Switch Pro), with keyboard and mouse working too;
-- read an existing ES-DE install without losing or breaking anything, and allow going back to ES-DE;
-- launch games exactly like ES-DE (same emulator rules, same variables) and PC games (Steam, Epic, Ubisoft);
-- cover ES-DE's most used features (section 8);
+- launch PC games (Steam, Epic, Ubisoft) and emulated games, with per-system and per-game emulator choice;
+- offer the library features people expect from a frontend (section 8);
+- import an existing ES-DE library without losing or breaking anything, launch its games with the same emulator rules and variables, and optionally write changes back so both frontends stay usable;
 - be adaptable: composable home screen, themes, controls, display density, event scripts.
 
 v1 non-goals:
@@ -37,7 +37,7 @@ v1 non-goals:
 | UI | Svelte 5 + TypeScript + Vite, CSS without a framework, CSS variables for themes |
 | Controllers | Read in the Rust core (`gilrs`), also in the background; the UI does not use the Gamepad API |
 | Database | Local SQLite (`rusqlite`, bundled), source of truth for GameUnite's data |
-| ES-DE | Read natively (gamelists, media, collections, systems, emulator rules); optional write-back to gamelists (on by default) |
+| ES-DE | Optional import (gamelists, media, collections, systems, emulator rules); write-back to gamelists, on by default when an ES-DE library is found |
 | Language | Code, identifiers, commits and docs in English; UI in French and English from v1 |
 | Platform v1 | Windows 10/11 x64 |
 | Repository | GitHub `Wabfall/GameUnite`, dual licensed MIT OR Apache-2.0 |
@@ -53,15 +53,15 @@ v1 non-goals:
 │        │ (request → response)        ▼ (core → UI)            │
 │  Rust core (src-tauri)                                        │
 │   app ─┬─ library (SQLite)        ┌─ input (gilrs, combos)    │
-│        ├─ esde (read / write)     ├─ media (cache, protocol)  │
-│        ├─ pcgames (Steam, Epic,   ├─ scraper                  │
-│        │   Ubisoft)               ├─ events (scripts)         │
-│        └─ launcher (commands,     └─ settings, i18n, logs     │
-│            processes, play time)                              │
+│        ├─ pcgames (Steam, Epic,   ├─ media (cache, protocol)  │
+│        │   Ubisoft)               ├─ scraper                  │
+│        ├─ launcher (commands,     ├─ events (scripts)         │
+│        │   processes, play time)  └─ settings, i18n, logs     │
+│        └─ esde (optional import / sync)                       │
 └───────────────────────────────────────────────────────────────┘
-        │ reads / writes                      │ launches
-   ES-DE (gamelists, media,             emulators, Steam,
-   es_systems, es_find_rules)           Epic, Ubisoft
+        │ launches                            │ imports (optional)
+   emulators, Steam,                    an ES-DE library
+   Epic, Ubisoft
 ```
 
 ### 4.1 Rust crates
@@ -72,7 +72,7 @@ One Cargo workspace; each crate has a single responsibility and its own tests. T
 |---|---|---|
 | `gu-core` | Shared types (`GameId`, `System`, `Game`, `MediaKind`…), errors, configuration paths | — |
 | `gu-library` | SQLite database: schema, migrations, queries (lists, filters, search, home rows) | `gu-core` |
-| `gu-esde` | Reading and writing ES-DE formats | `gu-core` |
+| `gu-esde` | Optional ES-DE import and sync: reading and writing ES-DE formats | `gu-core` |
 | `gu-pcgames` | Steam, Epic and Ubisoft game detection | `gu-core` |
 | `gu-launcher` | Command resolution, launching, process monitoring, forced quit | `gu-core`, `gu-esde` |
 | `gu-media` | Thumbnails, disk cache, image and video path resolution | `gu-core` |
@@ -134,7 +134,7 @@ An unreadable XML file or a corrupt image is skipped and logged; the rest of the
 
 Full import on first start, then incremental: folder watching (`notify`) and comparison of modification dates at start-up. An import never touches `game_user` or locked fields.
 
-### 5.4 Writing back to ES-DE ("Stay ES-DE compatible" option, on by default)
+### 5.4 Writing back to ES-DE ("Sync changes back to ES-DE" option, on by default when an ES-DE library is imported)
 
 Favorite, hidden, kid-friendly, play count, last played, play time, per-game alternative emulator and fields changed in the editor are written back to the system's `gamelist.xml`, and custom collections to their `custom-<name>.cfg`. Rules:
 - never while ES-DE is running (`ES-DE.exe` process detected): writes wait and are grouped;
@@ -153,7 +153,8 @@ Favorite, hidden, kid-friendly, play count, last played, play time, per-game alt
 
 ### 6.1 Command resolution
 
-Same behavior as ES-DE:
+Emulated systems and their commands use the ES-DE file format (`es_systems.xml`, `es_find_rules.xml`), so they behave exactly as they would in ES-DE. In v1 these definitions come from an ES-DE install or a `custom_systems` folder; built-in definitions are a natural next step for a fully standalone setup.
+
 - a system provides one or more `<command label="…">`; the first one is the default; the gamelist's `<alternativeEmulator>` changes the system default, `<altemulator>` a game's, and the choice made in GameUnite (`emulator_override`) takes precedence over everything;
 - `%EMULATOR_<NAME>%` is looked up with the `es_find_rules.xml` rules: `winregistrypath`, `winregistryvalue`, `systempath`, `staticpath` (with `%ESPATH%`), in rule order; `%CORE_<NAME>%<file>` through the `corepath` rule (`%EMUPATH%` = emulator folder);
 - supported variables: `%ROM%`, `%ROMRAW%`, `%ROMPATH%`, `%BASENAME%`, `%FILENAME%`, `%ESPATH%`, `%EMUDIR%`, `%GAMEDIR%`, `%STARTDIR%`, `%RUNINBACKGROUND%`, `%HIDEWINDOW%`, `%INJECT%`, `%ESCAPESPECIALS%`; an unknown variable is an explicit error (never a silently wrong launch);
@@ -173,7 +174,7 @@ Every resolution can be tested without launching: `gameunite --resolve <system/g
 
 ### 6.3 Event scripts
 
-Like ES-DE: `scripts\<event>\*` (`.bat`, `.cmd`, `.ps1`, `.py`, `.exe`), run in alphabetical order, without a window, with a timeout (10 s, configurable; beyond that, logged and ignored). Events: `startup`, `quit`, `game-start`, `game-end`, `screensaver-start`, `screensaver-end`, `library-updated`. Arguments: game path, name, system, full system name (like ES-DE), plus the environment variables `GU_GAME_ID`, `GU_SYSTEM`, `GU_EMULATOR`, `GU_PLAYTIME_S` (end of game). A `gameunite-toast: <message>` line written by a script to its output is shown in the UI. `game-start` can block the launch by exiting with code 2 (and a message), for a preparation script that fails.
+Scripts live in `scripts\<event>\*` (`.bat`, `.cmd`, `.ps1`, `.py`, `.exe`; the same layout as ES-DE, so existing scripts can be reused) and run in alphabetical order, without a window, with a timeout (10 s, configurable; beyond that, logged and ignored). Events: `startup`, `quit`, `game-start`, `game-end`, `screensaver-start`, `screensaver-end`, `library-updated`. Arguments: game path, name, system, full system name (like ES-DE), plus the environment variables `GU_GAME_ID`, `GU_SYSTEM`, `GU_EMULATOR`, `GU_PLAYTIME_S` (end of game). A `gameunite-toast: <message>` line written by a script to its output is shown in the UI. `game-start` can block the launch by exiting with code 2 (and a message), for a preparation script that fails.
 
 This is how personal setups plug in (switching power plans, controller remapping tools, save synchronisation…) without GameUnite knowing about them.
 
@@ -234,7 +235,7 @@ On the home screen, the focused game's video starts after 1.3 s, fading in over 
 - List data paginated by the core; search through FTS5.
 - Budget: 60 fps while navigating on a high-end PC (RTX 5070) and on a modest reference PC (Intel UHD 630 iGPU); UI memory under 400 MB.
 
-## 8. Features taken from ES-DE
+## 8. Library features
 
 | Feature | Behavior in GameUnite | Milestone |
 |---|---|---|
@@ -261,7 +262,7 @@ On the home screen, the focused game's video starts after 1.3 s, fading in over 
 - Fields: everything on the game page (section 5.2), including the age rating; media: box art, back, artwork, screenshot, title screen, logo, 3D box, physical media, video, manual (configurable types).
 - Only fills empty fields and missing images, unless explicitly asked; never a locked field.
 - Quota: tracked from ScreenScraper's responses; when the quota runs out, work stops and resumes the next day where it stopped, without marking anything as "not found". A game that really cannot be found is retried after 30 days.
-- Media written to `downloaded_media` in ES-DE format when ES-DE compatibility is on (otherwise to GameUnite's media folder), so that ES-DE benefits too.
+- Media written to GameUnite's media folder, or to ES-DE's `downloaded_media` when ES-DE sync is on, so that ES-DE benefits too.
 - Runs in the background, followed on the Scraper screen and through a discreet indicator elsewhere; never during a game (configurable).
 
 ## 10. Adaptability
@@ -312,8 +313,8 @@ Sections (mockup 5), all also stored in `settings.json`:
 - **Home**: row editor.
 - **Theme**: choice, duplication, personal theme settings, density, overscan.
 - **Controls**: controller and keyboard mapping, glyphs, Nintendo A/B swap, exit combo.
-- **Launching**: emulators per system, extra emulator folders, forced-kill delay, emulators that handle exiting, UI pause, return to the front, play time, ES-DE compatibility.
-- **Library**: ES-DE folder, ROM folder, systems shown and their order, PC games (sources, exclusions), show hidden games, re-import.
+- **Launching**: emulators per system, extra emulator folders, forced-kill delay, emulators that handle exiting, UI pause, return to the front, play time, ES-DE sync.
+- **Library**: ROM folder, ES-DE folder to import, systems shown and their order, PC games (sources, exclusions), show hidden games, re-import.
 - **Scraper**: sources and order, ScreenScraper account, language and region, media types, fields to fill.
 - **Screensaver**: delay, type, source.
 - **Modes and parental controls**: rows and collections visible in Kid mode, age rule.
@@ -385,7 +386,7 @@ GameUnite replaces common ES-DE companion scripts through generic features:
 - "game mode" scripts (power plan, notifications, launchers) → `game-start` / `game-end` event scripts (or the streaming host's own preparation commands);
 - "recently added" collections → the `recently_added` home row.
 
-Keep ES-DE installed until GameUnite has served you for a while: ES-DE compatibility lets you go back at any time.
+If you come from ES-DE, the optional write-back keeps your ES-DE library up to date, so you can switch between the two.
 
 ## 17. Decisions taken during milestone 1a
 

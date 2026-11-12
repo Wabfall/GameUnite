@@ -49,7 +49,7 @@ body:
   - type: dropdown
     id: esde
     attributes:
-      label: Do you use ES-DE?
+      label: Did you import an ES-DE library?
       options:
         - "Yes"
         - "No"

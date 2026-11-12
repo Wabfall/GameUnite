@@ -193,9 +193,9 @@ function libraryItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
   });
   const shown = c.systems.filter((x) => !s.library.hiddenSystems.includes(x.id)).length;
   return [
+    path("romDir", "romDir"),
     path("esdeDataDir", "esdeDataDir"),
     path("esdeInstallDir", "esdeInstallDir"),
-    path("romDir", "romDir"),
     { kind: "action", id: "systems", label: t("set.systems"), value: `${shown} / ${c.systems.length}`, run: a.openSystemsEditor },
     { kind: "sep", id: "sep1" },
     toggle("steam", "Steam", "pcGames.steam"),
