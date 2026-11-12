@@ -1,5 +1,7 @@
 <script lang="ts">
   import type { GameSummary } from "../lib/bindings/GameSummary";
+  import DownloadRing from "./DownloadRing.svelte";
+  import { queued, tileState } from "../lib/downloads";
   import { HEART } from "../lib/icons";
   import { t } from "../lib/i18n";
   import { art, has, mediaUrl } from "../lib/media";
@@ -7,6 +9,12 @@
 
   let { g, sub }: { g: GameSummary; sub?: string } = $props();
   const a = $derived(art(g, "wide"));
+  const dl = $derived(queued(ui.downloads, g.key));
+  const tile = $derived(tileState(g, dl));
+  const fraction = $derived(
+    dl?.state.kind === "running" && dl.progress.total ? dl.progress.done / dl.progress.total : null,
+  );
+  const place = $derived(ui.downloads.items.findIndex((d) => d.key === g.key) + 1);
   let loaded = $state(false);
   let failed = $state(false);
   let logoLoaded = $state(false);
@@ -18,6 +26,9 @@
   class:fav={ui.isFav(g)}
   class:hid={g.hidden}
   class:uninstalled={g.installed === false}
+  class:downloading={tile === "downloading"}
+  class:queued={tile === "queued"}
+  class:dlfailed={tile === "failed"}
   data-g={g.id}
   data-name={g.name}
   data-video={has(g, "video") ? "1" : undefined}
@@ -39,7 +50,16 @@
     <div class="tname">{g.name}</div>
   {/if}
   <span class="heart"><svg viewBox="0 0 24 24"><path d={HEART} /></svg></span>
-  {#if g.installed === false}<span class="not-installed">{t("store.notInstalled")}</span>{/if}
+  {#if tile === "downloading"}
+    <div class="dl-veil"></div>
+    <span class="dl-ring"><DownloadRing fraction={fraction} size={54} label={g.name} showPercent /></span>
+  {:else if tile === "queued"}
+    <span class="dl-queue">{t("download.in_queue", { n: place })}</span>
+  {:else if tile === "failed"}
+    <span class="dl-failed">{t("download.failed")}</span>
+  {:else if g.installed === false}
+    <span class="not-installed">{t("store.notInstalled")}</span>
+  {/if}
   <div class="glare"></div>
   <div class="cap">{sub || `${g.name} · ${g.systemName}`}</div>
 </button>

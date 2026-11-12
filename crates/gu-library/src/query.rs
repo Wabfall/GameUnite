@@ -70,6 +70,8 @@ pub struct GameSummary {
     pub hidden: bool,
     /// False for an owned PC game that is not installed.
     pub installed: bool,
+    /// Path (`steam:<appid>` for a store game): matches the download queue.
+    pub key: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -294,7 +296,7 @@ pub(crate) const SUMMARY_SELECT: &str = "SELECT g.id, g.system_id, s.name, g.nam
     CAST(substr(g.release_date, 1, 4) AS INTEGER), g.genre, g.rating, g.players_max, \
     COALESCE(u.favorite, 0), u.last_played, COALESCE(u.playtime_s, 0), COALESCE(u.play_count, 0), \
     (SELECT group_concat(kind, ',') FROM media m WHERE m.game_id = g.id), \
-    substr(g.description, 1, 400), g.hidden, g.installed \
+    substr(g.description, 1, 400), g.hidden, g.installed, g.path \
     FROM games g JOIN systems s ON s.id = g.system_id LEFT JOIN game_user u ON u.game_id = g.id";
 
 pub(crate) fn summary_from_row(r: &Row) -> rusqlite::Result<GameSummary> {
@@ -325,6 +327,7 @@ pub(crate) fn summary_from_row(r: &Row) -> rusqlite::Result<GameSummary> {
             .filter(|d| !d.is_empty()),
         hidden: r.get(14)?,
         installed: r.get(15)?,
+        key: r.get(16)?,
     })
 }
 

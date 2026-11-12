@@ -24,4 +24,8 @@ hidden: boolean,
 /**
  * False for an owned PC game that is not installed.
  */
-installed: boolean, };
+installed: boolean, 
+/**
+ * Path (`steam:<appid>` for a store game): matches the download queue.
+ */
+key: string, };
