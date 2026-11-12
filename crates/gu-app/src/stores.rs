@@ -86,6 +86,19 @@ pub fn disconnect_steam(cache_dir: &Path, secrets: &dyn Secrets) -> anyhow::Resu
     Ok(())
 }
 
+/// Opens the store client on an owned game so the user can install it.
+pub fn open_install(lib: &gu_library::Library, id: gu_core::GameId) -> anyhow::Result<()> {
+    let p = lib
+        .launch_prefs(id)?
+        .ok_or_else(|| anyhow::anyhow!("game {id} is not in the library"))?;
+    let uri = p
+        .install_uri
+        .clone()
+        .ok_or_else(|| anyhow::anyhow!("{} cannot be installed from GameUnite", p.name))?;
+    gu_launcher::spawn::open_uri(&uri)?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

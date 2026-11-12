@@ -1528,6 +1528,7 @@ dependencies = [
  "gu-library",
  "gu-media",
  "gu-pads",
+ "gu-pcgames",
  "gu-quality",
  "gu-scraper",
  "serde",
