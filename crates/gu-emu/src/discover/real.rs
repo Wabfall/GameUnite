@@ -95,7 +95,7 @@ impl DiscoverEnv for RealDiscoverEnv {
                 return true;
             };
             let host = rest.split('\\').next().unwrap_or("");
-            !(!computer.is_empty() && host == computer)
+            computer.is_empty() || host != computer
         });
         out
     }

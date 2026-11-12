@@ -195,7 +195,7 @@ pub fn rows(
                 .map(|c| CandidateRow {
                     exe: c.exe.to_string_lossy().into_owned(),
                     version: c.version.clone(),
-                    source: serde_json::to_value(&c.source)
+                    source: serde_json::to_value(c.source)
                         .ok()
                         .and_then(|v| v.as_str().map(String::from))
                         .unwrap_or_default(),

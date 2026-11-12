@@ -728,16 +728,17 @@ pub fn set_player_one(app: AppHandle, key: String) -> CmdResult<Vec<gu_pads::Pla
 
 /// S2: searches the machine at start-up when the cache is stale, then reloads the interface.
 pub fn start_discovery(app: AppHandle) {
+    // The end-to-end tests show a fake machine: never read the real one.
+    if std::env::var_os(gu_core::paths::DATA_DIR_ENV).is_some_and(|d| !d.is_empty()) {
+        return;
+    }
     std::thread::spawn(move || {
         let started = std::time::Instant::now();
         match app.state::<AppState>().refresh_discovery_if_stale() {
-            Ok(Some(n)) => {
-                tracing::info!(
-                    "emulator discovery: {n} candidate(s) in {:.1} s",
-                    started.elapsed().as_secs_f32()
-                );
-                let _ = app.emit("library_changed", LibraryChanged::refreshed());
-            }
+            Ok(Some(n)) => tracing::info!(
+                "emulator discovery: {n} candidate(s) in {:.1} s",
+                started.elapsed().as_secs_f32()
+            ),
             Ok(None) => {}
             Err(e) => tracing::warn!("emulator discovery: {e:#}"),
         }

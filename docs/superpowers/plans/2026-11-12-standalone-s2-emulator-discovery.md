@@ -39,7 +39,7 @@ docs/manual-tests/standalone-s2.md      NEW
 - Create: `crates/gu-emu/src/discover/mod.rs`, `sources.rs`, `pick.rs`
 - Modify: `crates/gu-emu/src/lib.rs` (`pub mod discover; pub mod version;`)
 
-- [ ] **Step 1: Write the failing test** in `discover/mod.rs`:
+- [x] **Step 1: Write the failing test** in `discover/mod.rs`:
 
 ```rust
 #[cfg(test)]
@@ -94,9 +94,9 @@ pub(crate) mod tests {
 
 Write the `FakeEnv` impl fully (it is test code, keep it simple: `list_dir(p)` returns the direct children of `p` among the keys and their ancestors).
 
-- [ ] **Step 2: Run it to verify it fails.** Run: `cargo test -p gu-emu discover`. Expected: FAIL.
+- [x] **Step 2: Run it to verify it fails.** Run: `cargo test -p gu-emu discover`. Expected: FAIL.
 
-- [ ] **Step 3: Implement** `mod.rs`:
+- [x] **Step 3: Implement** `mod.rs`:
 
 ```rust
 //! Emulators already on the machine (standalone spec section 6).
@@ -193,9 +193,9 @@ fn same_file(a: &Path, b: &Path) -> bool {
 
 `pick.rs` stays empty until Task 3. Run `cargo fmt`.
 
-- [ ] **Step 4: Run the tests.** Run: `cargo test -p gu-emu`. Expected: PASS.
+- [x] **Step 4: Run the tests.** Run: `cargo test -p gu-emu`. Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/gu-emu
@@ -210,7 +210,7 @@ git commit -m "feat(emu): discover emulators already on the machine"
 - Create: `crates/gu-emu/src/discover/real.rs`, `crates/gu-emu/src/version.rs`
 - Modify: `crates/gu-emu/Cargo.toml` (`winreg`, `windows` with `Win32_Storage_FileSystem`, `lnk` from crates.io: check its licence is MIT or Apache-2.0 and pin the version)
 
-- [ ] **Step 1: Write the failing test** (Windows only) in `version.rs`:
+- [x] **Step 1: Write the failing test** (Windows only) in `version.rs`:
 
 ```rust
 #[cfg(all(test, windows))]
@@ -223,9 +223,9 @@ mod tests {
 }
 ```
 
-- [ ] **Step 2: Run it to verify it fails.** Run: `cargo test -p gu-emu version`. Expected: FAIL.
+- [x] **Step 2: Run it to verify it fails.** Run: `cargo test -p gu-emu version`. Expected: FAIL.
 
-- [ ] **Step 3: Implement.** `version.rs`: `pub fn file_version(exe: &Path) -> Option<String>` with `GetFileVersionInfoSizeW`, `GetFileVersionInfoW`, `VerQueryValueW` on `\` (`VS_FIXEDFILEINFO`, `dwFileVersionMS/LS` → `a.b.c.d`, trailing `.0` parts removed); when the fixed version is `0.0.0.0`, read `\StringFileInfo\<lang><codepage>\ProductVersion` from `\VarFileInfo\Translation`. Emulators that ship no version resource return `None` (the UI then shows the file date). `#[cfg(not(windows))]` returns `None`.
+- [x] **Step 3: Implement.** `version.rs`: `pub fn file_version(exe: &Path) -> Option<String>` with `GetFileVersionInfoSizeW`, `GetFileVersionInfoW`, `VerQueryValueW` on `\` (`VS_FIXEDFILEINFO`, `dwFileVersionMS/LS` → `a.b.c.d`, trailing `.0` parts removed); when the fixed version is `0.0.0.0`, read `\StringFileInfo\<lang><codepage>\ProductVersion` from `\VarFileInfo\Translation`. Emulators that ship no version resource return `None` (the UI then shows the file date). `#[cfg(not(windows))]` returns `None`.
 
 `real.rs`: `RealDiscoverEnv` implements `DirEnv` by delegating to `crate::detect::RealDirs`, and:
 - `uninstall_entries`: the three uninstall roots (as in S4's `platform::uninstall_entries`; if S4 is merged, move that function to a small shared crate `gu-winreg` or into `gu-core::platform` and use it from both: do not copy it a second time);
@@ -236,9 +236,9 @@ mod tests {
 - `common_dirs`: those that exist among `C:\Emulators`, `C:\Emulation`, `<each fixed drive>:\Emulation`, `%USERPROFILE%\Emulation`, `%USERPROFILE%\Games`, `C:\RetroBat\emulators`, `<drive>:\RetroBat\emulators`, `%USERPROFILE%\LaunchBox\Emulators`, `<drive>:\LaunchBox\Emulators`, `%APPDATA%\EmuDeck\Emulators` (EmuDeck for Windows: check the real folder on a machine with EmuDeck and fix this entry), and the user's extra folders from the settings (Task 4).
 - `file_version`: `crate::version::file_version`.
 
-- [ ] **Step 4: Run** `cargo test -p gu-emu` and, on the dev PC, an ignored test that prints `discover(&RealDiscoverEnv, &[])` (`cargo test -p gu-emu real_machine -- --ignored --nocapture`): check that the emulators of the machine are listed, paste the output (paths anonymised) in the PR.
+- [x] **Step 4: Run** `cargo test -p gu-emu` and, on the dev PC, an ignored test that prints `discover(&RealDiscoverEnv, &[])` (`cargo test -p gu-emu real_machine -- --ignored --nocapture`): check that the emulators of the machine are listed, paste the output (paths anonymised) in the PR.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add Cargo.toml Cargo.lock crates
@@ -252,7 +252,7 @@ git commit -m "feat(emu): Windows sources for emulator discovery and file versio
 **Files:**
 - Modify: `crates/gu-emu/src/discover/pick.rs`
 
-- [ ] **Step 1: Write the failing tests**:
+- [x] **Step 1: Write the failing tests**:
 
 ```rust
 #[cfg(test)]
@@ -289,13 +289,13 @@ mod tests {
 }
 ```
 
-- [ ] **Step 2: Run them to verify they fail.** Run: `cargo test -p gu-emu pick`. Expected: FAIL.
+- [x] **Step 2: Run them to verify they fail.** Run: `cargo test -p gu-emu pick`. Expected: FAIL.
 
-- [ ] **Step 3: Implement**: `pub fn pick<'a>(list: &'a [Candidate], chosen: Option<&Path>, user_files: &dyn Fn(&Path) -> usize) -> Option<&'a Candidate>`: the chosen path if it is in the list; else the candidate whose data root holds the most user files (`user_files` counts files in its saves and memory card folders: the caller computes it from E0's file roles); else GameUnite's own install; else the newest version (`newer` compares dot-separated numbers, missing parts as 0); else the first. `pub fn conflicts(list) -> Vec<&str>`: ids with more than one candidate.
+- [x] **Step 3: Implement**: `pub fn pick<'a>(list: &'a [Candidate], chosen: Option<&Path>, user_files: &dyn Fn(&Path) -> usize) -> Option<&'a Candidate>`: the chosen path if it is in the list; else the candidate whose data root holds the most user files (`user_files` counts files in its saves and memory card folders: the caller computes it from E0's file roles); else GameUnite's own install; else the newest version (`newer` compares dot-separated numbers, missing parts as 0); else the first. `pub fn conflicts(list) -> Vec<&str>`: ids with more than one candidate.
 
-- [ ] **Step 4: Run the tests.** Expected: PASS.
+- [x] **Step 4: Run the tests.** Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/gu-emu
@@ -311,7 +311,7 @@ git commit -m "feat(emu): recommend one install when an emulator is found severa
 - Modify: `crates/gu-app/src/settings.rs`, `crates/gu-app/src/pipeline.rs` (`load_sources` adds the chosen executables to the rules), `crates/gu-app/src/emulators.rs`
 - Modify: `src-tauri/src/state.rs` (run at start-up in the background, then when the user asks)
 
-- [ ] **Step 1: Write the failing tests** in `discover.rs`:
+- [x] **Step 1: Write the failing tests** in `discover.rs`:
 
 ```rust
 #[cfg(test)]
@@ -345,18 +345,18 @@ mod tests {
 }
 ```
 
-- [ ] **Step 2: Run them to verify they fail.** Run: `cargo test -p gu-app discover`. Expected: FAIL.
+- [x] **Step 2: Run them to verify they fail.** Run: `cargo test -p gu-app discover`. Expected: FAIL.
 
-- [ ] **Step 3: Implement.**
+- [x] **Step 3: Implement.**
   - Settings: `EmulatorSettings { paths: BTreeMap<String, PathBuf>, extra_dirs: Vec<PathBuf> }` under `settings.emulators` (check whether E1 already has an `emulators` settings struct and extend it rather than adding a second one).
   - `discover.rs`: `Found { at: i64, candidates: Vec<Candidate> }` saved as `emulators_config_dir()/found.json`; `run(paths, settings) -> Found` builds `already` from E1's installs (`Source::GameUnite`) and from resolving each emulator's ES-DE rule names with the current rules (`Source::EsdeRules`), runs `discover` with `RealDiscoverEnv` (extra dirs added to `common_dirs`), saves; `chosen(found, settings) -> Vec<Candidate>` applies `pick` per id; `add_found(rules, chosen)` inserts a `StaticPath` rule with the executable at index 0 of every ES-DE name of the emulator (`def.esde_rules`), like `emulators::add_installed`.
   - `load_sources`: after the existing rules are built, `add_installed` then `add_found` (so the order of rules is: chosen > GameUnite install > ES-DE rules > built-in). A user who chose a path for an emulator sees it win even over GameUnite's own copy.
   - `state.rs`: at start-up, if `found.json` is older than 7 days or missing, run discovery on a background thread, then invalidate the cached `Sources` (as `import_now` does with `*locked(&self.sources) = None`).
   - `EmulatorRow`: `found` becomes `candidates: Vec<CandidateRow>` (exe, version, source, portable, chosen, recommended) — keep `found` (the chosen exe) for compatibility with the existing UI code until Task 6.
 
-- [ ] **Step 4: Run the tests.** Run: `cargo test --workspace`. Expected: PASS.
+- [x] **Step 4: Run the tests.** Run: `cargo test --workspace`. Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates src-tauri
@@ -370,11 +370,11 @@ git commit -m "feat(app): use the emulators found on the machine, user choice fi
 **Files:**
 - Modify: `crates/gu-app/src/resolve.rs`
 
-- [ ] **Step 1: Write the failing test** (copy the setup of the module's command-choice tests): a system with commands `A` (`%EMULATOR_PCSX2% …`) and `B` (`%EMULATOR_RETROARCH% …`), only RetroArch present in the fake `HostEnv`, no user or ES-DE choice: `prepare` picks `B`. With a user choice of `A`, `A` is picked even if PCSX2 is missing (the launch error screen then offers to install it, as today).
-- [ ] **Step 2: Run it to verify it fails.** Run: `cargo test -p gu-app resolve`. Expected: FAIL (picks `A`).
-- [ ] **Step 3: Implement**: in `prepare`, after `prefs.extend(p.emulator_prefs())`, push `first_present(def, &src.rules, env)`: the label of the first command whose `%EMULATOR_X%` is found by `gu_launcher::find::find_emulator` (no core check: a missing core is installed on demand by E1). `choose_command` already falls back to the first command when no preference matches.
-- [ ] **Step 4: Run the tests.** Expected: PASS.
-- [ ] **Step 5: Commit**
+- [x] **Step 1: Write the failing test** (copy the setup of the module's command-choice tests): a system with commands `A` (`%EMULATOR_PCSX2% …`) and `B` (`%EMULATOR_RETROARCH% …`), only RetroArch present in the fake `HostEnv`, no user or ES-DE choice: `prepare` picks `B`. With a user choice of `A`, `A` is picked even if PCSX2 is missing (the launch error screen then offers to install it, as today).
+- [x] **Step 2: Run it to verify it fails.** Run: `cargo test -p gu-app resolve`. Expected: FAIL (picks `A`).
+- [x] **Step 3: Implement**: in `prepare`, after `prefs.extend(p.emulator_prefs())`, push `first_present(def, &src.rules, env)`: the label of the first command whose `%EMULATOR_X%` is found by `gu_launcher::find::find_emulator` (no core check: a missing core is installed on demand by E1). `choose_command` already falls back to the first command when no preference matches.
+- [x] **Step 4: Run the tests.** Expected: PASS.
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/gu-app
@@ -389,11 +389,11 @@ git commit -m "feat(app): a system's default command uses the first emulator pre
 - Modify: `src-tauri/src/commands.rs`, `state.rs` (`discover_now`, `choose_emulator_path(id, path | null)`, `add_emulator_dir(path)`)
 - Modify: `ui/src/views/Emulators.svelte`, `ui/src/lib/emulators.ts`, `ui/src/lib/emulators.test.ts`, i18n files
 
-- [ ] **Step 1: Write the failing Vitest tests** in `emulators.test.ts`: the status line of a row ("Installed by GameUnite · 2.2.0", "Found: D:\Emulation\PCSX2 · 2.2.0 · portable", "Found twice: choose" when `candidates.length > 1` and no choice), and the order of candidates in the choice (recommended first, then by version).
-- [ ] **Step 2: Run them to verify they fail.** Run: `npm --prefix ui run test`. Expected: FAIL.
-- [ ] **Step 3: Implement**: the row shows the status line; A on a row with several candidates opens a `ChoiceModal` (existing component) listing them with their source and version and "Recommended" on the first; choosing calls `choose_emulator_path`. A "Search again" action at the top runs `discover_now` with a spinner; "Add a folder to search" uses S1's `FolderPicker` if S1 is merged, else a text field (on-screen keyboard). i18n keys under `emu.found.*`.
-- [ ] **Step 4: Run** `npm --prefix ui run test && npm --prefix ui run check`. Expected: PASS.
-- [ ] **Step 5: Commit**
+- [x] **Step 1: Write the failing Vitest tests** in `emulators.test.ts`: the status line of a row ("Installed by GameUnite · 2.2.0", "Found: D:\Emulation\PCSX2 · 2.2.0 · portable", "Found twice: choose" when `candidates.length > 1` and no choice), and the order of candidates in the choice (recommended first, then by version).
+- [x] **Step 2: Run them to verify they fail.** Run: `npm --prefix ui run test`. Expected: FAIL.
+- [x] **Step 3: Implement**: the row shows the status line; A on a row with several candidates opens a `ChoiceModal` (existing component) listing them with their source and version and "Recommended" on the first; choosing calls `choose_emulator_path`. A "Search again" action at the top runs `discover_now` with a spinner; "Add a folder to search" uses S1's `FolderPicker` if S1 is merged, else a text field (on-screen keyboard). i18n keys under `emu.found.*`.
+- [x] **Step 4: Run** `npm --prefix ui run test && npm --prefix ui run check`. Expected: PASS.
+- [x] **Step 5: Commit**
 
 ```bash
 git add src-tauri ui
@@ -407,14 +407,14 @@ git commit -m "feat(ui): emulators found on the machine, choice between several 
 **Files:**
 - Create: `docs/manual-tests/standalone-s2.md`
 
-- [ ] **Step 1: Manual test**:
+- [x] **Step 1: Manual test**:
   1. PC with a portable RetroArch in `D:\Emulation`, PCSX2 from Scoop, Dolphin from its installer, RetroArch from Steam: all found, right source and version; games launch with them without installing anything.
   2. Two PCSX2 (old in `C:\Emulators`, new from Scoop), saves only in the old one: the old one is recommended; choosing the new one is remembered after a restart.
   3. A RetroBat or LaunchBox install: its emulators are found.
   4. Nothing on the PC: nothing found, E1's install offers unchanged.
   5. Discovery time on the dev PC (target: under 5 s; write it in the PR).
-- [ ] **Step 2: Full check**: `cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && npm --prefix ui run test && npm --prefix ui run check && npm run e2e`. Expected: PASS.
-- [ ] **Step 3: Commit and open the PR** "feat: emulator discovery (standalone S2)".
+- [x] **Step 2: Full check**: `cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && npm --prefix ui run test && npm --prefix ui run check && npm run e2e`. Expected: PASS.
+- [x] **Step 3: Commit and open the PR** "feat: emulator discovery (standalone S2)".
 
 ---
 

@@ -24,10 +24,10 @@ fn top_level(env: &dyn DiscoverEnv, dir: &Path) -> Vec<PathBuf> {
 pub fn uninstall(env: &dyn DiscoverEnv) -> Vec<PathBuf> {
     let mut out = Vec::new();
     for (_name, location, icon) in env.uninstall_entries() {
-        let from_icon = icon.and_then(|p| {
+        let from_icon = icon.map(|p| {
             let raw = p.to_string_lossy();
             let cut = raw.split(',').next().unwrap_or("").trim().trim_matches('"');
-            Some(PathBuf::from(cut))
+            PathBuf::from(cut)
         });
         if let Some(icon) = from_icon.filter(|p| recognised(p)) {
             out.push(icon);

@@ -1359,7 +1359,7 @@ impl AppState {
     pub fn discovery_stale(&self) -> bool {
         let now = chrono::Utc::now().timestamp();
         gu_app::discover::load(&self.paths.emulators_config_dir())
-            .map_or(true, |f| now - f.at > 7 * 86_400)
+            .is_none_or(|f| now - f.at > 7 * 86_400)
     }
 
     /// S2: finds the emulators already on the machine and refreshes the rules.

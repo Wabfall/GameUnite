@@ -189,15 +189,17 @@ pub(crate) mod tests {
 
     #[test]
     fn finds_a_portable_folder_and_a_scoop_install() {
-        let mut env = FakeEnv::default();
-        env.common = vec![PathBuf::from(r"D:\Emulation")];
+        let mut env = FakeEnv {
+            common: vec![PathBuf::from(r"D:\Emulation")],
+            scoop: Some(PathBuf::from(r"C:\Users\u\scoop")),
+            ..FakeEnv::default()
+        };
         env.files.insert(
             PathBuf::from(r"D:\Emulation\PCSX2\pcsx2-qt.exe"),
             "2.2.0".into(),
         );
         env.files
             .insert(PathBuf::from(r"D:\Emulation\PCSX2\portable.ini"), "".into());
-        env.scoop = Some(PathBuf::from(r"C:\Users\u\scoop"));
         env.files.insert(
             PathBuf::from(r"C:\Users\u\scoop\apps\dolphin\current\Dolphin.exe"),
             "2412".into(),
