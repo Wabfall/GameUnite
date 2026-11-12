@@ -1,5 +1,6 @@
 import { api } from "../api";
 import type { Btn } from "../bindings/Btn";
+import type { DeviceView } from "../bindings/DeviceView";
 import type { PadKind } from "../bindings/PadKind";
 import type { SystemEntry } from "../bindings/SystemEntry";
 import { buttonLabel } from "../glyphs";
@@ -184,6 +185,38 @@ export const actions = {
     await api.reimport();
     ui.importing = true;
     ui.notify(t("set.reimport.started"));
+  },
+  /** The name other devices see; empty puts the computer name back. */
+  editRemoteName: async (current: string | null) => {
+    await ui.askText(
+      t("set.remote.name"),
+      current ?? "",
+      async (v) => {
+        if (await ui.setSetting("remote.hostName", v.trim() || null)) await ui.closeModal();
+      },
+      { max: 60, allowEmpty: true, hint: t("set.remote.name.default") },
+    );
+  },
+  removeRemoteDevice: async (d: DeviceView) => {
+    if (!(await ui.confirm(t("set.remote.remove.confirm", { name: d.name }), t("set.remote.remove")))) return;
+    try {
+      await api.remoteRevoke(d.id);
+      ui.settingsVersion++;
+      ui.notify(t("set.remote.removed", { name: d.name }));
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
+  },
+  /** Adds the "GameUnite" app to Apollo/Sunshine: one Windows administrator prompt. */
+  addToApollo: async () => {
+    if (!(await ui.confirm(t("set.remote.apollo.confirm"), t("set.remote.apollo.add")))) return;
+    try {
+      const st = await api.remoteAddApollo();
+      ui.settingsVersion++;
+      ui.notify(t(st.appPresent ? "set.remote.apollo.done" : "set.remote.apollo.notdone"));
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
   },
   /** A list of words in settings.json (`launch.selfExitEmulators`): A removes, "Add…" types. */
   editList: async (path: string, title: string, current: string[], canAdd = true) => {

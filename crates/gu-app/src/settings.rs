@@ -34,6 +34,7 @@ pub struct Settings {
     pub updates: UpdateSettings,
     pub scraper: ScraperSettings,
     pub cheevos: CheevosSettings,
+    pub remote: RemoteSettings,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -441,6 +442,34 @@ pub struct CheevosSettings {
     pub hardcore: bool,
 }
 
+/// The GameUnite link on this PC (R1): other devices can play its games through Moonlight.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(default, rename_all = "camelCase")]
+#[ts(export)]
+pub struct RemoteSettings {
+    /// Off by default: no server, no announcement on the network.
+    pub host_enabled: bool,
+    /// Name clients show; `None` uses the computer name.
+    pub host_name: Option<String>,
+    /// HTTPS port; Sunshine uses 47984-48010, so 47800 stays clear of it.
+    pub port: u16,
+    /// Systems whose games are shared (`pcgames` shares installed store games).
+    pub shared_systems: Vec<String>,
+}
+
+impl Default for RemoteSettings {
+    fn default() -> Self {
+        Self {
+            host_enabled: false,
+            host_name: None,
+            port: 47800,
+            shared_systems: ["pcgames", "ps3", "switch", "wiiu", "xbox360"]
+                .map(String::from)
+                .to_vec(),
+        }
+    }
+}
+
 /// Graphics quality of the emulators.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default, rename_all = "camelCase")]
@@ -592,6 +621,16 @@ pub fn validate(s: &Settings) -> Result<(), String> {
     }
     if s.display.overscan > 5 {
         return bad("display.overscan");
+    }
+    if !(1024..=65535).contains(&s.remote.port) {
+        return bad("remote.port");
+    }
+    if s.remote
+        .host_name
+        .as_deref()
+        .is_some_and(|n| n.trim().is_empty() || n.chars().count() > 60)
+    {
+        return bad("remote.hostName");
     }
     if gu_input::check_exit_buttons(&s.input.exit_buttons).is_err() {
         return bad("input.exitButtons");
@@ -807,6 +846,20 @@ mod tests {
     }
 
     #[test]
+    fn remote_defaults_are_off_and_clear_of_sunshine() {
+        let s: Settings = serde_json::from_str("{}").unwrap();
+        assert!(!s.remote.host_enabled);
+        assert_eq!(s.remote.host_name, None);
+        assert_eq!(s.remote.port, 47800);
+        assert!(s.remote.shared_systems.contains(&"pcgames".to_string()));
+        let s: Settings =
+            serde_json::from_str(r#"{"remote":{"hostEnabled":true,"port":47998}}"#).unwrap();
+        assert!(s.remote.host_enabled);
+        assert_eq!(s.remote.port, 47998);
+        assert_eq!(validate(&s), Ok(()));
+    }
+
+    #[test]
     fn validation_refuses_out_of_range_values() {
         let ok = Settings::default();
         let bad = |f: &dyn Fn(&mut Settings), what: &str| {
@@ -817,6 +870,7 @@ mod tests {
         bad(&|s| s.language = Some("de".into()), "language");
         bad(&|s| s.launch.kill_after_s = 0, "launch.killAfterS");
         bad(&|s| s.display.overscan = 6, "display.overscan");
+        bad(&|s| s.remote.port = 80, "remote.port");
         bad(&|s| s.display.text_scale = 200, "display.textScale");
         bad(&|s| s.display.theme = "../x".into(), "display.theme");
         bad(

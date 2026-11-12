@@ -169,6 +169,7 @@ pub fn parse_flags(args: &[String]) -> anyhow::Result<Option<CliCommand>> {
             "--stores-refresh" => cmd = Some(CliCommand::StoresRefresh),
             "--limit" => limit = value(&mut it, a)?.parse().context("--limit")?,
             "--json" => {}
+            "--hidden" => {}
             other if other.starts_with("--") => bail!("unknown option {other}"),
             _ => {}
         }

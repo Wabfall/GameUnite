@@ -11,6 +11,7 @@ import type { LaunchSettings } from "./LaunchSettings";
 import type { LibrarySettings } from "./LibrarySettings";
 import type { PcGamesSettings } from "./PcGamesSettings";
 import type { QualitySettings } from "./QualitySettings";
+import type { RemoteSettings } from "./RemoteSettings";
 import type { ScraperSettings } from "./ScraperSettings";
 import type { ScreensaverSettings } from "./ScreensaverSettings";
 import type { SystemsSettings } from "./SystemsSettings";
@@ -24,4 +25,4 @@ language: string | null, input: InputSettings, library: LibrarySettings, systems
 /**
  * Emulators already on the machine (S2): the user's choice and extra folders to search.
  */
-emulators: EmulatorSettings, esde: EsdeCompat, launch: LaunchSettings, events: EventSettings, interface: InterfaceSettings, kid: KidSettings, screensaver: ScreensaverSettings, display: DisplaySettings, quality: QualitySettings, updates: UpdateSettings, scraper: ScraperSettings, cheevos: CheevosSettings, };
+emulators: EmulatorSettings, esde: EsdeCompat, launch: LaunchSettings, events: EventSettings, interface: InterfaceSettings, kid: KidSettings, screensaver: ScreensaverSettings, display: DisplaySettings, quality: QualitySettings, updates: UpdateSettings, scraper: ScraperSettings, cheevos: CheevosSettings, remote: RemoteSettings, };

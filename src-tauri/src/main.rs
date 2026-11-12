@@ -2,6 +2,7 @@
 
 mod commands;
 mod commands_downloads;
+mod commands_remote;
 mod commands_roots;
 mod commands_saves;
 mod console;
@@ -11,11 +12,14 @@ mod foreground;
 mod input;
 mod install;
 mod protocol;
+mod remote;
+mod remote_wake;
 mod rom_watch;
 mod scraper;
 mod session;
 mod sleep;
 mod state;
+mod stream_session;
 mod updates;
 mod watch;
 mod writer;
@@ -55,6 +59,11 @@ fn init_logging(dir: &std::path::Path) -> Option<tracing_appender::non_blocking:
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    let paths = AppPaths::detect();
+    // Apollo/Sunshine starts this process first; GameUnite is usually already running.
+    if args.first().is_some_and(|a| a == "--stream-session") {
+        std::process::exit(stream_session::run(&paths));
+    }
     let cli = match gu_app::cli::parse_flags(&args) {
         Ok(c) => c,
         Err(e) => {
@@ -66,7 +75,6 @@ fn main() {
     // A data folder of its own (end-to-end tests): no single instance with the usual GameUnite,
     // no Windows start entry, no update check, and a WebView2 profile of its own.
     let isolated = std::env::var_os(gu_core::paths::DATA_DIR_ENV).is_some_and(|d| !d.is_empty());
-    let paths = AppPaths::detect();
     if isolated && std::env::var_os("WEBVIEW2_USER_DATA_FOLDER").is_none() {
         std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", paths.cache_dir.join("webview"));
     }
@@ -91,6 +99,9 @@ fn main() {
         }
     };
     state.set_startup(cli);
+    if args.iter().any(|a| a == "--hidden") {
+        state.set_start_hidden(true);
+    }
     let mut builder = tauri::Builder::default();
     if !isolated {
         // First plugin: a second `gameunite` hands its arguments over and exits.
@@ -99,6 +110,7 @@ fn main() {
         }));
     }
     let app = builder
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(state)
         .register_asynchronous_uri_scheme_protocol("gu", protocol::handler)
@@ -225,6 +237,11 @@ fn main() {
             commands::open_path,
             commands::pads,
             commands::set_player_one,
+            commands_remote::remote_status,
+            commands_remote::remote_devices,
+            commands_remote::remote_revoke,
+            commands_remote::remote_apollo_status,
+            commands_remote::remote_add_apollo,
         ])
         .setup(move |app| {
             let handle = app.handle().clone();
@@ -242,6 +259,8 @@ fn main() {
                 updates::check_at_startup(handle.clone());
                 state.sync_autostart();
             }
+            remote::sync(&handle);
+            remote::start_local(&handle);
             if state.settings().interface.start_fullscreen {
                 if let Some(w) = handle.get_webview_window("main") {
                     let _ = w.set_fullscreen(true);
@@ -271,6 +290,7 @@ fn main() {
             sleep::on_focus(handle, focused);
         } else if let tauri::RunEvent::Exit = event {
             let state = handle.state::<AppState>();
+            remote::stop_local(handle);
             state.end_active_on_exit();
             state.run_event(Event::Quit);
             if let Err(e) = state.flush_esde() {

@@ -318,6 +318,7 @@ pub fn settings_set(
         .state::<AppState>()
         .settings_set(&path, value)
         .map_err(err)?;
+    crate::remote::sync(&app);
     if r.reimport {
         start_import(app.clone());
     }
@@ -327,6 +328,7 @@ pub fn settings_set(
 #[tauri::command(async)]
 pub fn settings_reset(app: AppHandle) -> CmdResult<SettingsChanged> {
     let r = app.state::<AppState>().settings_reset().map_err(err)?;
+    crate::remote::sync(&app);
     if r.reimport {
         start_import(app.clone());
     }

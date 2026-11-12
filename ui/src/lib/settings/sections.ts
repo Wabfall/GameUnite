@@ -1,13 +1,16 @@
 import { api } from "../api";
 import type { About } from "../bindings/About";
+import type { ApolloStatus } from "../bindings/ApolloStatus";
 import type { Btn } from "../bindings/Btn";
 import type { Capabilities } from "../bindings/Capabilities";
 import type { CollectionRow } from "../bindings/CollectionRow";
+import type { DeviceView } from "../bindings/DeviceView";
 import type { EventScripts } from "../bindings/EventScripts";
 import type { HomeSpec } from "../bindings/HomeSpec";
 import type { InputMap } from "../bindings/InputMap";
 import type { PadKind } from "../bindings/PadKind";
 import type { QualityInfo } from "../bindings/QualityInfo";
+import type { RemoteStatus } from "../bindings/RemoteStatus";
 import type { RootRow } from "../bindings/RootRow";
 import type { UnrecognisedRow } from "../bindings/UnrecognisedRow";
 import type { Settings } from "../bindings/Settings";
@@ -39,6 +42,9 @@ export type SectionCtx = {
   quality: QualityInfo | null;
   cheevosUser: string | null;
   stores: StoresStatus | null;
+  remoteDevices: DeviceView[];
+  remoteStatus: RemoteStatus | null;
+  apollo: ApolloStatus | null;
   roots: RootRow[];
   unrecognised: UnrecognisedRow[];
   /** A code exists (Kiosk and Kid modes). */
@@ -58,13 +64,16 @@ export const emptyContext = (): SectionCtx => ({
   quality: null,
   cheevosUser: null,
   stores: null,
+  remoteDevices: [],
+  remoteStatus: null,
+  apollo: null,
   roots: [],
   unrecognised: [],
   hasCode: false,
 });
 
 export async function loadContext(): Promise<SectionCtx> {
-  const [themes, systems, collections, scripts, about, warnings, home, mode, inputMap, quality, cheevosUser, stores, roots, unrecognised] = await Promise.all([
+  const [themes, systems, collections, scripts, about, warnings, home, mode, inputMap, quality, cheevosUser, stores, remoteDevices, remoteStatus, apollo, roots, unrecognised] = await Promise.all([
     api.themes().catch(() => []),
     api.systemList().catch(() => []),
     api.collections(true).catch(() => []),
@@ -77,10 +86,13 @@ export async function loadContext(): Promise<SectionCtx> {
     api.qualityInfo().catch(() => null),
     api.cheevosAccount().catch(() => null),
     api.storesStatus().catch(() => null),
+    api.remoteDevices().catch(() => []),
+    api.remoteStatus().catch(() => null),
+    api.remoteApolloStatus().catch(() => null),
     api.rootsList().catch(() => []),
     api.unrecognisedList().catch(() => []),
   ]);
-  return { themes, systems, collections, scripts, about, warnings, home, inputMap, quality, cheevosUser, stores, roots, unrecognised, theme: null, hasCode: mode?.hasCode ?? false };
+  return { themes, systems, collections, scripts, about, warnings, home, inputMap, quality, cheevosUser, stores, remoteDevices, remoteStatus, apollo, roots, unrecognised, theme: null, hasCode: mode?.hasCode ?? false };
 }
 
 const toggle = (id: string, label: string, path: string, needs?: Need): Item => ({ kind: "toggle", id, label, path, needs });
@@ -411,6 +423,78 @@ function storesItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
   ];
 }
 
+function remoteItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
+  const systems = [
+    { value: "pcgames", label: t("set.remote.pc") },
+    ...c.systems.filter((x) => !x.hidden).map((x) => ({ value: x.id, label: x.fullName })),
+  ];
+  const items: Item[] = [
+    toggle("remoteHost", t("set.remote.host"), "remote.hostEnabled"),
+    {
+      kind: "action",
+      id: "remoteName",
+      label: t("set.remote.name"),
+      value: s.remote.hostName || t("set.remote.name.default"),
+      run: () => a.editRemoteName(s.remote.hostName),
+    },
+    {
+      kind: "action",
+      id: "remoteSystems",
+      label: t("set.remote.systems"),
+      value: plural("meta.systems", s.remote.sharedSystems.length),
+      run: () => a.toggleList("remote.sharedSystems", t("set.remote.systems"), systems, s.remote.sharedSystems),
+    },
+    { kind: "info", id: "remotePort", label: t("set.remote.port"), value: String(s.remote.port) },
+  ];
+  if (s.remote.hostEnabled) {
+    items.push({
+      kind: "info",
+      id: "remoteFingerprint",
+      label: t("set.remote.fingerprint"),
+      value: c.remoteStatus?.running ? c.remoteStatus.fingerprint ?? "" : t("set.remote.stopped"),
+    });
+  }
+  const apollo = c.apollo;
+  items.push({
+    kind: "info",
+    id: "remoteApollo",
+    label: t("set.remote.apollo"),
+    value: apollo?.installed
+      ? apollo.serviceRunning
+        ? t("set.remote.apollo.running")
+        : t("set.remote.apollo.stopped")
+      : t("set.remote.apollo.missing"),
+  });
+  items.push({
+    kind: "action",
+    id: "remoteApolloAdd",
+    label: t("set.remote.apollo.add"),
+    value: apollo?.appPresent ? t("set.remote.apollo.present") : "",
+    run: () => a.addToApollo(),
+  });
+  items.push({
+    kind: "info",
+    id: "remoteWol",
+    label: t("set.remote.wol"),
+    value: t("set.remote.wol.hint"),
+  });
+  items.push({ kind: "sep", id: "remoteSep" });
+  if (c.remoteDevices.length) {
+    for (const d of c.remoteDevices) {
+      items.push({
+        kind: "action",
+        id: `remoteDev:${d.id}`,
+        label: d.name,
+        value: new Date(d.pairedAt * 1000).toLocaleDateString(locale()),
+        run: () => a.removeRemoteDevice(d),
+      });
+    }
+  } else {
+    items.push({ kind: "info", id: "remoteDevicesNone", label: t("set.remote.devices"), value: t("set.remote.devices.none") });
+  }
+  return items;
+}
+
 function parentalItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
   const cols = c.collections.filter((x) => !x.hidden).map((x) => ({ name: x.name, label: collectionName(x) }));
   return [
@@ -735,6 +819,7 @@ const BUILDERS: Partial<Record<SectionId, Builder>> = {
   cheevos: cheevosItems,
   library: libraryItems,
   stores: storesItems,
+  remote: remoteItems,
   scraper: scraperItems,
   saver: saverItems,
   theme: themeItems,

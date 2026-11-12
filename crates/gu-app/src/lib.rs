@@ -1,5 +1,6 @@
 //! GameUnite application layer: settings, import pipeline, game resolution.
 
+pub mod apollo;
 pub mod autostart;
 pub mod capabilities;
 pub mod cheevos;
@@ -19,6 +20,7 @@ pub mod pipeline;
 pub mod play;
 pub mod prepare;
 pub mod quality;
+pub mod remote_host;
 pub mod resolve;
 pub mod roots;
 pub mod save_state;

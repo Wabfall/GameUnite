@@ -2,9 +2,11 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { About } from "./bindings/About";
 import type { Achievement } from "./bindings/Achievement";
+import type { ApolloStatus } from "./bindings/ApolloStatus";
 import type { BiosLine } from "./bindings/BiosLine";
 import type { Capabilities } from "./bindings/Capabilities";
 import type { CollectionRow } from "./bindings/CollectionRow";
+import type { DeviceView } from "./bindings/DeviceView";
 import type { DirRow } from "./bindings/DirRow";
 import type { DownloadFinished } from "./bindings/DownloadFinished";
 import type { EditField } from "./bindings/EditField";
@@ -36,9 +38,11 @@ import type { Nav } from "./bindings/Nav";
 import type { OrganisePlanView } from "./bindings/OrganisePlanView";
 import type { PadButton } from "./bindings/PadButton";
 import type { PadChanged } from "./bindings/PadChanged";
+import type { PairingCode } from "./bindings/PairingCode";
 import type { Player } from "./bindings/Player";
 import type { QualityInfo } from "./bindings/QualityInfo";
 import type { Queue } from "./bindings/Queue";
+import type { RemoteStatus } from "./bindings/RemoteStatus";
 import type { ResumeInfo } from "./bindings/ResumeInfo";
 import type { RootRow } from "./bindings/RootRow";
 import type { ScriptReport } from "./bindings/ScriptReport";
@@ -192,6 +196,11 @@ export const api = {
   systemFiles: () => invoke<BiosLine[]>("system_files"),
   importSystemFiles: (from: string) => invoke<string[]>("import_system_files", { from }),
   openPath: (path: string) => invoke<void>("open_path", { path }),
+  remoteStatus: () => invoke<RemoteStatus>("remote_status"),
+  remoteDevices: () => invoke<DeviceView[]>("remote_devices"),
+  remoteRevoke: (id: string) => invoke<void>("remote_revoke", { id }),
+  remoteApolloStatus: () => invoke<ApolloStatus>("remote_apollo_status"),
+  remoteAddApollo: () => invoke<ApolloStatus>("remote_add_apollo"),
 };
 
 const on =
@@ -213,6 +222,8 @@ export const events = {
   updateAvailable: on<UpdateInfo>("update_available"),
   scrapeProgress: on<ScrapeStatus>("scrape_progress"),
   installProgress: on<InstallProgress>("install_progress"),
+  remotePairingCode: on<PairingCode>("remote_pairing_code"),
+  remoteDevicesChanged: on<null>("remote_devices_changed"),
   downloadsChanged: on<Queue>("downloads-changed"),
   downloadFinished: on<DownloadFinished>("download-finished"),
 };

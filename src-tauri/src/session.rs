@@ -70,6 +70,19 @@ pub fn launch(
     Ok(())
 }
 
+/// Starts a game for a Moonlight stream and blocks until it ends (host side of R1).
+pub fn launch_blocking(app: &AppHandle, id: i64) -> Result<gu_app::play::Ended, LaunchFailure> {
+    let state = app.state::<AppState>();
+    let (running, started) = state.begin(id, None, gu_app::save_state::LaunchMode::Play)?;
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.hide();
+    }
+    let _ = app.emit("game_started", &started);
+    let ended = state.finish(running);
+    let _ = app.emit("game_ended", &ended);
+    Ok(ended)
+}
+
 /// `--launch` / `--continue`, at startup or from a second instance.
 pub fn launch_from_cli(app: &AppHandle, cmd: CliCommand) {
     let id = match app.state::<AppState>().launch_id_for(&cmd) {
