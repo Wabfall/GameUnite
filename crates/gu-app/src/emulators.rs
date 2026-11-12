@@ -30,6 +30,8 @@ pub struct EmulatorRow {
     pub found: Option<String>,
     /// Every install found on the machine; the recommended one first.
     pub candidates: Vec<CandidateRow>,
+    /// The user's choice when several installs were found.
+    pub user_choice: Option<String>,
     /// ES-DE systems with games that use it.
     pub systems: Vec<String>,
     pub pads: bool,
@@ -239,6 +241,11 @@ pub fn rows(
                 installed,
                 found: found.get(&e.id).cloned(),
                 candidates,
+                user_choice: settings
+                    .emulators
+                    .paths
+                    .get(&e.id)
+                    .map(|p| p.to_string_lossy().into_owned()),
                 systems: e
                     .systems
                     .iter()
