@@ -471,6 +471,10 @@ pub fn run_import(
     let mut lib = Library::open(&paths.db_path())?;
     let now = chrono::Utc::now().timestamp();
     let mut report = lib.apply_import(&batch, now)?;
+    lib.apply_system_prefs(
+        &settings.library.hidden_systems,
+        &settings.library.system_order,
+    )?;
     let days = i64::from(settings.library.purge_missing_after_days);
     report.purged = lib.purge_missing(now - days * 86_400)?;
     Ok((report, warnings))
