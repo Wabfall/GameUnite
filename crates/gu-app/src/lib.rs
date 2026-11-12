@@ -16,6 +16,7 @@ pub mod migrate_systems;
 pub mod modes;
 pub mod organise;
 pub mod pads;
+pub mod pc_library;
 pub mod pipeline;
 pub mod play;
 pub mod prepare;

@@ -418,6 +418,7 @@ function storesItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
       value: st?.epicConnected ? t("store.epic.connected") : t("store.epic.connect"),
       run: () => (st?.epicConnected ? disconnectTool("epic") : connectTool("epic")),
     },
+    { kind: "action", id: "epicPhone", label: t("store.phone"), value: "", run: () => connectByCode("epic") },
     toggle("gog", "GOG", "pcGames.gog"),
     {
       kind: "action",
@@ -426,7 +427,9 @@ function storesItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
       value: st?.gogConnected ? t("store.gog.connected") : t("store.gog.connect"),
       run: () => (st?.gogConnected ? disconnectTool("gog") : connectTool("gog")),
     },
+    { kind: "action", id: "gogPhone", label: t("store.phone"), value: "", run: () => connectByCode("gog") },
     { kind: "info", id: "toolsNote", label: "", value: t("store.tools.note") },
+    toggle("pauseDownloads", t("download.pause_while_playing"), "pcGames.pauseWhilePlaying"),
     toggle("ubisoft", "Ubisoft Connect", "pcGames.ubisoft"),
     toggle("ea", "EA app", "pcGames.ea"),
     toggle("battlenet", "Battle.net", "pcGames.battlenet"),
@@ -670,7 +673,30 @@ function controlsItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
 export function subItems(sub: string, s: Settings, map: InputMap | null, a: Actions): Item[] {
   if (sub === "keyboard") {
     const keys = keyMap(s.input.keyboard);
-    return [
+  const connectByCode = async (store: "epic" | "gog") => {
+    try {
+      const url = await api.storeLoginUrl(store);
+      await ui.askText(
+        t("store.phone"),
+        "",
+        async (code) => {
+          try {
+            await api.storeConnectCode(store, code);
+            await ui.closeModal();
+            ui.settingsVersion++;
+            ui.notify(t(`store.${store}.connected`));
+          } catch (e) {
+            await ui.closeModal();
+            ui.notify(ui.errorText(e));
+          }
+        },
+        { hint: t("store.phone.hint", { url }) },
+      );
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
+  };
+  return [
       ...KEY_ACTIONS.map(
         (k): Item => ({
           kind: "action",

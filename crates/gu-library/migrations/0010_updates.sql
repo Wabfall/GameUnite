@@ -1,0 +1,1 @@
+ALTER TABLE games ADD COLUMN update_available INTEGER NOT NULL DEFAULT 0;

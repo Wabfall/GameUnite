@@ -351,9 +351,8 @@ pub fn start(
                     ))
                 })?;
             } else {
-                open_uri(uri).map_err(|e| {
-                    undo(fail(FailureKind::Failed, format!("opening {uri}: {e}")))
-                })?;
+                open_uri(uri)
+                    .map_err(|e| undo(fail(FailureKind::Failed, format!("opening {uri}: {e}"))))?;
             }
             install_dir
                 .clone()

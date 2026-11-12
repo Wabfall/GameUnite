@@ -38,6 +38,16 @@ pub async fn store_connect_code(app: AppHandle, store: String, code: String) -> 
     Ok(())
 }
 
+/// The page to open on a phone (the QR would encode this URL).
+#[tauri::command]
+pub fn store_login_url(store: String) -> CmdResult<String> {
+    match auth_window::store_of(&store)? {
+        Store::Epic => Ok(gu_app::store_auth::epic_login_url()),
+        Store::Gog => Ok(gu_app::store_auth::gog_login_url()),
+        _ => Err("sign-in is for Epic and GOG only".into()),
+    }
+}
+
 #[tauri::command(async)]
 pub async fn store_disconnect(app: AppHandle, store: String) -> CmdResult<()> {
     let store: Store = auth_window::store_of(&store)?;

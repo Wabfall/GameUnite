@@ -195,7 +195,10 @@ mod tests {
         let url = "https://embed.gog.com/on_login_success?origin=client&code=XYZ123";
         assert_eq!(gog_code(url).as_deref(), Some("XYZ123"));
         assert_eq!(gog_code("https://embed.gog.com/other"), None);
-        assert_eq!(gog_code("https://evil.example/on_login_success?code=x"), None);
+        assert_eq!(
+            gog_code("https://evil.example/on_login_success?code=x"),
+            None
+        );
     }
 
     #[test]

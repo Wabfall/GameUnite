@@ -50,7 +50,7 @@ pub fn connect(app: &AppHandle, store: Store) -> Result<(), String> {
                 Store::Epic => url
                     .as_str()
                     .strip_prefix("gameunite-auth://epic?code=")
-                    .and_then(|c| urlencoding_decode(c)),
+                    .and_then(urlencoding_decode),
                 _ => store_auth::gog_code(url.as_str()),
             };
             if let Some(code) = code {

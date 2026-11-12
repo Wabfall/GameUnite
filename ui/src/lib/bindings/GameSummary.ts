@@ -28,4 +28,8 @@ installed: boolean,
 /**
  * Path (`steam:<appid>` for a store game): matches the download queue.
  */
-key: string, };
+key: string, 
+/**
+ * A newer version is available (Epic / GOG through their tools, D2).
+ */
+updateAvailable: boolean, };

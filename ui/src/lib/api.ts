@@ -86,11 +86,15 @@ export const api = {
   /** The phone fallback: a code typed on the on-screen keyboard. */
   storeConnectCode: (store: string, code: string) =>
     invoke<void>("store_connect_code", { store, code }),
+  /** The sign-in page to open on a phone; the QR would encode it. */
+  storeLoginUrl: (store: string) => invoke<string>("store_login_url", { store }),
   storeDisconnect: (store: string) => invoke<void>("store_disconnect", { store }),
   installStoreGame: (id: number) => invoke<void>("install_store_game", { id }),
   downloads: () => invoke<Queue>("downloads"),
   /** Queues the install; the store's own window opens. */
   installGame: (id: number) => invoke<Queue>("install_game", { id }),
+  /** Queues the update of a tool-installed game (D2). */
+  updateGame: (id: number) => invoke<Queue>("update_game", { id }),
   downloadMoveToFront: (key: string) => invoke<Queue>("download_move_to_front", { key }),
   downloadRemove: (key: string) => invoke<Queue>("download_remove", { key }),
   downloadPause: (key: string) => invoke<Queue>("download_pause", { key }),
@@ -98,6 +102,9 @@ export const api = {
   manageDownload: (key: string) => invoke<void>("manage_download", { key }),
   installTarget: (id: number) => invoke<InstallTarget>("install_target", { id }),
   uninstallGame: (id: number) => invoke<void>("uninstall_game", { id }),
+  /** Folder the next installs of this store go to (Y on the install panel). */
+  setLibraryDir: (store: string, folder: string) =>
+    invoke<void>("set_library_dir", { store, folder }),
   systems: () => invoke<SystemRow[]>("systems"),
   collections: (includeHidden = false) => invoke<CollectionRow[]>("collections", { includeHidden }),
   genres: (query: Partial<GameQuery>) => invoke<GenreCount[]>("genres", { query }),

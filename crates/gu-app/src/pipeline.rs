@@ -628,6 +628,8 @@ pub fn run_import_with_steam(
     let mut lib = Library::open(&paths.db_path())?;
     let now = chrono::Utc::now().timestamp();
     let mut report = lib.apply_import(&batch, now)?;
+    let updates = crate::stores::cached_updates(&paths.cache_dir);
+    lib.set_updates(&updates)?;
     lib.replace_unrecognised(&src.unrecognised, now)?;
     lib.apply_system_prefs(
         &settings.library.hidden_systems,

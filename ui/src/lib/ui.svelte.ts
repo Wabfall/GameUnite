@@ -224,6 +224,15 @@ class Ui {
     }
   }
 
+  /** Updates an Epic / GOG game installed by GameUnite (D2). */
+  async update(id: number): Promise<void> {
+    try {
+      this.setDownloads(await api.updateGame(id));
+    } catch (e) {
+      this.notify(this.errorText(e));
+    }
+  }
+
   async openModal(m: Modal): Promise<void> {
     if (m.kind !== "capture" && m.kind !== "code") sfx.play(m.kind === "launch_error" ? "error" : "open");
     this.modal = m;

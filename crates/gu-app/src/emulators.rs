@@ -102,11 +102,7 @@ pub fn add_installed(rules: &mut FindRules, installs: &Installs, root: &Path) {
 }
 
 /// Installs a catalogue tool (Legendary, gogdl) without turning it into an emulator.
-pub fn install_tool(
-    paths: &AppPaths,
-    http: &dyn gu_http::Http,
-    id: &str,
-) -> anyhow::Result<()> {
+pub fn install_tool(paths: &AppPaths, http: &dyn gu_http::Http, id: &str) -> anyhow::Result<()> {
     let cat = catalog();
     let e = cat
         .entry(id)

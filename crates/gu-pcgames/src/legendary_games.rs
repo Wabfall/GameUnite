@@ -18,8 +18,6 @@ struct LegendaryGame {
     #[serde(default)]
     install_path: Option<String>,
     #[serde(default)]
-    executable: Option<String>,
-    #[serde(default)]
     is_dlc: bool,
 }
 
@@ -152,13 +150,10 @@ struct GogInfo {
 
 /// `goggame-<id>.info` in an install folder (GOG's own file, written by Galaxy and Heroic).
 fn gog_info(dir: &Path) -> Option<GogInfo> {
-    let entry = std::fs::read_dir(dir)
-        .ok()?
-        .flatten()
-        .find(|e| {
-            let n = e.file_name().to_string_lossy().to_lowercase();
-            n.starts_with("goggame-") && n.ends_with(".info")
-        })?;
+    let entry = std::fs::read_dir(dir).ok()?.flatten().find(|e| {
+        let n = e.file_name().to_string_lossy().to_lowercase();
+        n.starts_with("goggame-") && n.ends_with(".info")
+    })?;
     let file = entry.file_name().to_string_lossy().into_owned();
     let id = file
         .strip_prefix("goggame-")
@@ -200,8 +195,10 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path().join("Hades");
         std::fs::create_dir_all(&dir).unwrap();
-        let json = include_str!("../tests/fixtures/legendary/list-installed.json")
-            .replace("D:/Games/Epic/Hades", &dir.to_string_lossy().replace('\\', "/"));
+        let json = include_str!("../tests/fixtures/legendary/list-installed.json").replace(
+            "D:/Games/Epic/Hades",
+            &dir.to_string_lossy().replace('\\', "/"),
+        );
         let games = epic_installed_list(&json);
         assert_eq!(games.len(), 1);
         assert_eq!(games[0].key(), "epic:Min");

@@ -813,6 +813,13 @@
   "download.empty": "No downloads.",
   "download.queue": "In the queue",
   "download.completed": "Completed",
+  "download.pause": "Pause",
+  "download.resume": "Resume",
+  "download.change_folder": "Change folder",
+  "download.folder": "Install folder",
+  "download.size": "{size} {unit} to download",
+  "download.pause_while_playing": "Pause downloads while playing",
+  "download.update": "Update",
   "store.epic.account": "Epic Games account",
   "store.epic.connect": "Connect Epic Games",
   "store.epic.connected": "Connected",
@@ -823,5 +830,7 @@
   "store.gog.connected": "Connected",
   "store.gog.disconnect": "Disconnect GOG?",
   "store.gog.disconnected": "GOG disconnected",
-  "store.tools.note": "Through the open-source tools Legendary / gogdl, as Heroic does. GameUnite never sees your password."
+  "store.tools.note": "Through the open-source tools Legendary / gogdl, as Heroic does. GameUnite never sees your password.",
+  "store.phone": "Sign in with a code from a phone",
+  "store.phone.hint": "Open this page on your phone, sign in, then type the code shown: {url}"
 }

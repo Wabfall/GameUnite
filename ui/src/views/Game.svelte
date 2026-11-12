@@ -172,7 +172,7 @@
           <GameMeta {g} />
           {#if g.hidden}<span class="chip hidden-chip">{t("game.hidden")}</span>{/if}
           <div class="actions">
-            {#if g.installed === false || dl}
+            {#if g.installed === false || dl || g.updateAvailable}
               <InstallPanel {g} {store} />
             {:else if resume}
               <button class="fx btn" data-act="continue" tabindex="-1" onclick={() => ui.launch(g.id, g.name, null, "continue")}>
