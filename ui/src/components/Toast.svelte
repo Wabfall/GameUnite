@@ -10,8 +10,19 @@
     clearTimeout(hide);
     hide = setTimeout(() => (on = false), 2600);
   });
+
+  function act() {
+    const a = ui.toast?.action;
+    on = false;
+    a?.run();
+  }
 </script>
 
 <div class="toast" class:on>
-  {#if ui.toast}<span>{ui.toast.text}</span>{/if}
+  {#if ui.toast}
+    <span>{ui.toast.text}</span>
+    {#if ui.toast.action}
+      <button class="fx toast-action" tabindex="-1" onclick={act}>{ui.toast.action.label}</button>
+    {/if}
+  {/if}
 </div>

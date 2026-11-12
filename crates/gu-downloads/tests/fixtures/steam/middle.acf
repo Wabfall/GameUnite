@@ -1,0 +1,16 @@
+"AppState"
+{
+	"appid"		"1145360"
+	"Universe"		"1"
+	"name"		"Hades"
+	"StateFlags"		"1042"
+	"installdir"		"Hades"
+	"LastUpdated"		"1762900000"
+	"SizeOnDisk"		"7200000000"
+	"StagingPath"		"D:\\SteamLibrary\\steamapps\\downloading\\1145360"
+	"BytesToDownload"		"7200000000"
+	"BytesDownloaded"		"4500000000"
+	"BytesToStage"		"7200000000"
+	"BytesStaged"		"0"
+	"SharedDepots"		"228990"
+}
