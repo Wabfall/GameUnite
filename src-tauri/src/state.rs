@@ -276,6 +276,7 @@ impl AppState {
         if self.importing.swap(true, Ordering::SeqCst) {
             return Ok(None);
         }
+        self.refresh_tool_lists();
         let pc = self.settings().pc_games;
         if pc.steam && pc.show_owned && creds::steam_key(self.secrets.as_ref()).is_some() {
             let now = chrono::Utc::now().timestamp();
@@ -411,6 +412,8 @@ impl AppState {
             anyhow::bail!("sign-in failed: {text}");
         }
         *locked(&self.sources) = None;
+        gu_app::stores::forget_tools(&self.paths.cache_dir);
+        self.refresh_tool_lists();
         Ok(())
     }
 
@@ -427,6 +430,34 @@ impl AppState {
             gu_pcgames::Store::Epic => gu_app::store_auth::epic_connected(&self.paths),
             gu_pcgames::Store::Gog => gu_app::store_auth::gog_connected(&self.paths),
             _ => false,
+        }
+    }
+
+    /// Refreshes the cached Legendary / Heroic answers (same lifetime as the Steam list).
+    /// Best effort: the import still runs on the last cache.
+    pub fn refresh_tool_lists(&self) {
+        let now = chrono::Utc::now().timestamp();
+        let cache = &self.paths.cache_dir;
+        if !gu_app::stores::tools_need_refresh(cache, now) {
+            return;
+        }
+        let pc = self.settings().pc_games;
+        if pc.epic {
+            if let Some(exe) = gu_app::store_auth::tool_exe(&self.paths, "legendary") {
+                let config = gu_app::store_auth::legendary_config(&self.paths);
+                if let Err(e) = gu_app::stores::refresh_legendary(cache, &exe, &config, now) {
+                    tracing::warn!("Legendary library: {e}");
+                    return;
+                }
+            }
+        }
+        if pc.gog {
+            if let Err(e) = gu_app::stores::cache_heroic_gog(cache) {
+                tracing::debug!("Heroic GOG installs: {e}");
+            }
+        }
+        if let Err(e) = gu_app::stores::stamp_tools(cache, now) {
+            tracing::warn!("saving the tools stamp: {e}");
         }
     }
 

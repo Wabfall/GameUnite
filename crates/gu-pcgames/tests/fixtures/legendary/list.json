@@ -1,0 +1,17 @@
+[
+  {
+    "app_name": "Min",
+    "app_title": "Hades",
+    "category": "games/action"
+  },
+  {
+    "app_name": "Dlc1",
+    "app_title": "Hades - Soundtrack",
+    "app_title_alt": null,
+    "is_dlc": true
+  },
+  {
+    "app_name": "Sun",
+    "app_title": "Sunset Overdrive"
+  }
+]

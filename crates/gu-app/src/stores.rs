@@ -86,6 +86,134 @@ pub fn disconnect_steam(cache_dir: &Path, secrets: &dyn Secrets) -> anyhow::Resu
     Ok(())
 }
 
+/// Cached answers of Legendary and gogdl for the import; the processes run here, never in
+/// `gu-pcgames`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ToolLists {
+    pub legendary_owned: Option<String>,
+    pub legendary_installed: Option<String>,
+    pub gog_installed: Option<String>,
+}
+
+impl ToolLists {
+    pub fn outputs(&self) -> gu_pcgames::ToolOutputs<'_> {
+        gu_pcgames::ToolOutputs {
+            legendary_owned: self.legendary_owned.as_deref(),
+            legendary_installed: self.legendary_installed.as_deref(),
+            gog_installed: self.gog_installed.as_deref(),
+        }
+    }
+}
+
+fn tool_file(cache_dir: &Path, name: &str) -> PathBuf {
+    cache_dir.join("stores").join(name)
+}
+
+pub fn legendary_owned_file(cache_dir: &Path) -> PathBuf {
+    tool_file(cache_dir, "legendary-owned.json")
+}
+
+pub fn legendary_installed_file(cache_dir: &Path) -> PathBuf {
+    tool_file(cache_dir, "legendary-installed.json")
+}
+
+pub fn gog_installed_file(cache_dir: &Path) -> PathBuf {
+    tool_file(cache_dir, "gog-installed.json")
+}
+
+fn tools_stamp(cache_dir: &Path) -> PathBuf {
+    tool_file(cache_dir, "tools.at")
+}
+
+/// Same lifetime as the Steam list.
+pub fn tools_need_refresh(cache_dir: &Path, now: i64) -> bool {
+    std::fs::read_to_string(tools_stamp(cache_dir))
+        .ok()
+        .and_then(|s| s.trim().parse::<i64>().ok())
+        .is_none_or(|at| now - at >= STEAM_TTL_S)
+}
+
+pub fn stamp_tools(cache_dir: &Path, now: i64) -> std::io::Result<()> {
+    std::fs::create_dir_all(cache_dir.join("stores"))?;
+    std::fs::write(tools_stamp(cache_dir), now.to_string())
+}
+
+/// A fresh sign-in should show the library now, not six hours later.
+pub fn forget_tools(cache_dir: &Path) {
+    let _ = std::fs::remove_file(tools_stamp(cache_dir));
+}
+
+fn run_tool(exe: &Path, args: &[&str], config: &Path) -> anyhow::Result<String> {
+    let mut c = std::process::Command::new(exe);
+    c.args(args).env("LEGENDARY_CONFIG_PATH", config);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    let out = c
+        .output()
+        .map_err(|e| anyhow::anyhow!("running {}: {e}", exe.display()))?;
+    if !out.status.success() {
+        let text = String::from_utf8_lossy(&out.stderr);
+        let last = text.lines().rev().find(|l| !l.trim().is_empty());
+        anyhow::bail!(
+            "{} {}: {}",
+            exe.display(),
+            args.join(" "),
+            last.unwrap_or("failed").trim()
+        );
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// Runs `legendary list --json` and `list-installed --json` and caches both. Returns the
+/// number of owned games.
+pub fn refresh_legendary(
+    cache_dir: &Path,
+    exe: &Path,
+    config: &Path,
+    now: i64,
+) -> anyhow::Result<usize> {
+    let owned = run_tool(exe, &["list", "--json"], config)?;
+    let installed = run_tool(exe, &["list-installed", "--json"], config)?;
+    let games: Vec<serde_json::Value> =
+        serde_json::from_str(&owned).map_err(|e| anyhow::anyhow!("legendary list: {e}"))?;
+    serde_json::from_str::<Vec<serde_json::Value>>(&installed)
+        .map_err(|e| anyhow::anyhow!("legendary list-installed: {e}"))?;
+    std::fs::create_dir_all(cache_dir.join("stores"))?;
+    std::fs::write(legendary_owned_file(cache_dir), &owned)?;
+    std::fs::write(legendary_installed_file(cache_dir), &installed)?;
+    stamp_tools(cache_dir, now)?;
+    Ok(games.len())
+}
+
+/// gogdl has no library command: Heroic's installed file (the tool's own record of installs)
+/// is copied for the offline import. Returns the number of installed games.
+pub fn cache_heroic_gog(cache_dir: &Path) -> anyhow::Result<usize> {
+    let src = gu_pcgames::platform::heroic_gog_installed();
+    let text = std::fs::read_to_string(&src)
+        .map_err(|e| anyhow::anyhow!("{}: {e}", src.display()))?;
+    let v: serde_json::Value =
+        serde_json::from_str(&text).map_err(|e| anyhow::anyhow!("{}: {e}", src.display()))?;
+    let n = v
+        .get("installed")
+        .and_then(|i| i.as_array())
+        .map_or(0, Vec::len);
+    std::fs::create_dir_all(cache_dir.join("stores"))?;
+    std::fs::write(gog_installed_file(cache_dir), &text)?;
+    Ok(n)
+}
+
+pub fn tool_lists(cache_dir: &Path) -> ToolLists {
+    let read = |p: PathBuf| std::fs::read_to_string(p).ok();
+    ToolLists {
+        legendary_owned: read(legendary_owned_file(cache_dir)),
+        legendary_installed: read(legendary_installed_file(cache_dir)),
+        gog_installed: read(gog_installed_file(cache_dir)),
+    }
+}
+
 /// Opens the store client on an owned game so the user can install it.
 pub fn open_install(lib: &gu_library::Library, id: gu_core::GameId) -> anyhow::Result<()> {
     let p = lib
@@ -170,5 +298,27 @@ mod tests {
         assert!(crate::credentials::steam_key(&secrets).is_none());
         assert!(owned_cached(tmp.path(), tmp.path()).is_empty());
         assert!(refreshed_at(tmp.path()).is_none());
+    }
+
+    #[test]
+    fn tool_lists_are_read_from_the_cache_and_expire() {
+        let tmp = tempfile::tempdir().unwrap();
+        assert!(tools_need_refresh(tmp.path(), 1000));
+        std::fs::create_dir_all(tmp.path().join("stores")).unwrap();
+        std::fs::write(legendary_owned_file(tmp.path()), r#"[{"app_name":"Min"}]"#).unwrap();
+        std::fs::write(legendary_installed_file(tmp.path()), "[]").unwrap();
+        std::fs::write(gog_installed_file(tmp.path()), r#"{"installed":[]}"#).unwrap();
+        stamp_tools(tmp.path(), 1000).unwrap();
+        let lists = tool_lists(tmp.path());
+        assert_eq!(
+            lists.outputs().legendary_owned,
+            Some(r#"[{"app_name":"Min"}]"#)
+        );
+        assert_eq!(lists.outputs().legendary_installed, Some("[]"));
+        assert_eq!(lists.outputs().gog_installed, Some(r#"{"installed":[]}"#));
+        assert!(!tools_need_refresh(tmp.path(), 1000 + 3600));
+        assert!(tools_need_refresh(tmp.path(), 1000 + 7 * 3600));
+        forget_tools(tmp.path());
+        assert!(tools_need_refresh(tmp.path(), 1001), "a sign-in refreshes now");
     }
 }

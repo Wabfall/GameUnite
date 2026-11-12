@@ -603,11 +603,13 @@ pub fn run_import_with_steam(
     } else {
         Vec::new()
     };
-    let mut pc: Vec<PcGame> = gu_pcgames::detect_all(pc_settings.pc_sources(), &owned)
-        .into_iter()
-        .filter(|g| pc_settings.show_owned || g.installed)
-        .filter(|g| !pc_settings.exclude.contains(&g.key()))
-        .collect();
+    let tools = crate::stores::tool_lists(&paths.cache_dir);
+    let mut pc: Vec<PcGame> =
+        gu_pcgames::detect_all_tools(pc_settings.pc_sources(), &owned, &tools.outputs())
+            .into_iter()
+            .filter(|g| pc_settings.show_owned || g.installed)
+            .filter(|g| !pc_settings.exclude.contains(&g.key()))
+            .collect();
     crate::steam::enrich(
         &mut pc,
         http,

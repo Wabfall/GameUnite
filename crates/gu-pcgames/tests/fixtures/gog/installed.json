@@ -1,0 +1,12 @@
+{
+  "installed": [
+    {
+      "app_name": "1207664663",
+      "name": "The Witcher 3: Wild Hunt",
+      "install_path": "D:/Games/GOG/The Witcher 3",
+      "executable": "bin/x64/witcher3.exe",
+      "platform": "windows",
+      "is_dlc": false
+    }
+  ]
+}
