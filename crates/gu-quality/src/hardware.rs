@@ -99,6 +99,25 @@ impl HardwareProbe for DxgiProbe {
     }
 }
 
+/// The probe of the running platform. macOS and Linux get theirs in M1 and L1; until then
+/// nothing is reported, which keeps the quality presets on their defaults.
+#[cfg(windows)]
+pub use DxgiProbe as Probe;
+
+#[cfg(not(windows))]
+pub struct Probe;
+
+#[cfg(not(windows))]
+impl HardwareProbe for Probe {
+    fn gpu(&self) -> Option<Gpu> {
+        None
+    }
+
+    fn display(&self) -> Option<Display> {
+        None
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -37,8 +37,8 @@ docs/platforms/webview-checks.md             NEW  results of Task 7
 - Modify: root `Cargo.toml`, every crate `Cargo.toml` that uses `windows`, `winreg`, `webview2-com`, `gilrs`, `keyring`
 - Modify: `crates/gu-launcher/src/platform/mod.rs`, `other.rs`
 
-- [ ] **Step 1: See what breaks.** On the Mac (or in CI, Task 3, if no Mac is at hand): `cargo check --workspace --all-targets 2>&1 | tee check-macos.txt`. List every error by crate in the PR description. Expected: errors on `windows::`, `winreg::`, `keyring` with `windows-native`, `gilrs` with only `xinput`, code without `#[cfg(windows)]`.
-- [ ] **Step 2: Dependencies per target.** In the root `Cargo.toml`:
+- [x] **Step 1: See what breaks.** On the Mac (or in CI, Task 3, if no Mac is at hand): `cargo check --workspace --all-targets 2>&1 | tee check-macos.txt`. List every error by crate in the PR description. Expected: errors on `windows::`, `winreg::`, `keyring` with `windows-native`, `gilrs` with only `xinput`, code without `#[cfg(windows)]`.
+- [x] **Step 2: Dependencies per target.** In the root `Cargo.toml`:
 
 ```toml
 gilrs = { version = "0.11", default-features = false }
@@ -65,9 +65,9 @@ keyring = { workspace = true, features = ["sync-secret-service", "crypto-rust"] 
 
 Check the feature names against the `gilrs` 0.11 and `keyring` 3 documentation (docs.rs) before writing them; on Android `keyring` is not used (A0 adds a Keystore implementation of `Secrets`), so leave it out for `target_os = "android"` and put `KeyringSecrets` under `#[cfg(not(target_os = "android"))]`.
 
-- [ ] **Step 3: Code under cfg.** For each error, either move the code into a `platform` module with a `#[cfg(windows)]` implementation and a `#[cfg(not(windows))]` one returning "unsupported" (`None`, empty list, `Err(Unsupported)`), or put the whole item under `#[cfg(windows)]` when nothing outside Windows calls it. The existing `gu-launcher/src/platform/other.rs` is the model. Keep `#[cfg(windows)]` code byte for byte as it is.
-- [ ] **Step 4: Verify.** `cargo check --workspace --all-targets` on macOS (or Linux) passes; `cargo test --workspace` on Windows passes and `git diff --stat` shows no change in Windows behaviour (only `cfg` attributes and moved code).
-- [ ] **Step 5: Commit**
+- [x] **Step 3: Code under cfg.** For each error, either move the code into a `platform` module with a `#[cfg(windows)]` implementation and a `#[cfg(not(windows))]` one returning "unsupported" (`None`, empty list, `Err(Unsupported)`), or put the whole item under `#[cfg(windows)]` when nothing outside Windows calls it. The existing `gu-launcher/src/platform/other.rs` is the model. Keep `#[cfg(windows)]` code byte for byte as it is.
+- [x] **Step 4: Verify.** `cargo check --workspace --all-targets` on macOS (or Linux) passes; `cargo test --workspace` on Windows passes and `git diff --stat` shows no change in Windows behaviour (only `cfg` attributes and moved code).
+- [x] **Step 5: Commit**
 
 ```bash
 git add Cargo.toml Cargo.lock crates src-tauri
@@ -82,7 +82,7 @@ git commit -m "build: compile the workspace on macOS and Linux (Windows code und
 - Create: `crates/gu-core/src/platform.rs`
 - Modify: `crates/gu-core/src/paths.rs`, `crates/gu-core/src/lib.rs`
 
-- [ ] **Step 1: Write the failing tests** in `paths.rs`:
+- [x] **Step 1: Write the failing tests** in `paths.rs`:
 
 ```rust
 #[test]
@@ -107,8 +107,8 @@ fn default_rom_root_is_roms_in_home_outside_windows() {
 
 The second and third arguments of `for_platform` are `XDG_CONFIG_HOME` and `XDG_DATA_HOME` (Linux only). Logs go to `<cache>/logs` on macOS and Linux, like `local.join("logs")` on Windows.
 
-- [ ] **Step 2: Run them to verify they fail.** Run: `cargo test -p gu-core`. Expected: FAIL.
-- [ ] **Step 3: Implement** `platform.rs`:
+- [x] **Step 2: Run them to verify they fail.** Run: `cargo test -p gu-core`. Expected: FAIL.
+- [x] **Step 3: Implement** `platform.rs`:
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
@@ -147,8 +147,8 @@ impl Platform {
 
 In `paths.rs`, `detect()` keeps its Windows branch unchanged and calls `for_platform(current(), home, xdg_config, xdg_data)` on macOS and Linux (portable mode and `GAMEUNITE_DATA_DIR` still win). Android: `detect()` is not used; A0 passes the app's files folder to `AppPaths::in_dir`. Add `pub fn default_rom_root(platform, home) -> PathBuf` (`~/ROMs` outside Windows; Windows keeps today's rule) and use it where `pipeline.rs` falls back to `home.join("ROMs")`.
 
-- [ ] **Step 4: Run the tests.** Expected: PASS on every OS (the tests do not depend on the host).
-- [ ] **Step 5: Commit**
+- [x] **Step 4: Run the tests.** Expected: PASS on every OS (the tests do not depend on the host).
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/gu-core crates/gu-app
@@ -162,7 +162,7 @@ git commit -m "feat(core): configuration and ROM folders per platform"
 **Files:**
 - Modify: `.github/workflows/ci.yml`
 
-- [ ] **Step 1: Add jobs** next to the existing Windows job (keep it as is, it builds the installer and runs e2e):
+- [x] **Step 1: Add jobs** next to the existing Windows job (keep it as is, it builds the installer and runs e2e):
 
 ```yaml
   check-unix:
@@ -219,8 +219,8 @@ git commit -m "feat(core): configuration and ROM folders per platform"
 
 Pin the action versions that the repository's Dependabot already tracks (same majors as the Windows job). `gameunite` (the Tauri app) is excluded from the Android check until A0 splits it into a library crate.
 
-- [ ] **Step 2:** Push the branch, open the PR as draft, and fix what the new jobs report (Task 1 may have missed Linux-only or Android-only errors: `gu-cheevos`' C build needs the NDK compiler, given by `CC_aarch64_linux_android`).
-- [ ] **Step 3: Commit**
+- [x] **Step 2:** Push the branch, open the PR as draft, and fix what the new jobs report (Task 1 may have missed Linux-only or Android-only errors: `gu-cheevos`' C build needs the NDK compiler, given by `CC_aarch64_linux_android`).
+- [x] **Step 3: Commit**
 
 ```bash
 git add .github/workflows/ci.yml crates
@@ -235,7 +235,7 @@ git commit -m "ci: check, lint and test on macOS and Linux, check for Android"
 - Create: `crates/gu-app/src/capabilities.rs`, `ui/src/lib/capabilities.ts`, `ui/src/lib/capabilities.test.ts`
 - Modify: `src-tauri/src/commands.rs` (command `capabilities`), the UI places listed in Step 3
 
-- [ ] **Step 1: Write the failing tests.** Rust:
+- [x] **Step 1: Write the failing tests.** Rust:
 
 ```rust
 #[test]
@@ -260,10 +260,10 @@ it("hides what the platform cannot do", () => {
 });
 ```
 
-- [ ] **Step 2: Run them to verify they fail.** Expected: FAIL.
-- [ ] **Step 3: Implement**: `Capabilities { platform, can_kill_game, has_exit_combo, can_watch_process, can_install_emulators, can_configure_emulators, launches_by_intent, can_autostart, stores: Vec<&'static str> }` (`#[derive(Serialize, TS)]`), `of(platform)` with today's Windows answers and the target answers of the spec for the others (macOS: everything but Ubisoft, EA, Battle.net, Xbox stores; Linux: stores `steam`, `heroic`; Android: intents, no kill, no exit combo, no stores). The UI loads it once at start-up into `ui` state; settings items and actions that depend on a capability get a `needs?: keyof Capabilities` field in `items.ts`, filtered in one place (`visibleLaunchSettings` is that filter applied to the launch section).
-- [ ] **Step 4: Run** `cargo test -p gu-app && npm --prefix ui test`. Expected: PASS; on Windows nothing disappears from the UI.
-- [ ] **Step 5: Commit**
+- [x] **Step 2: Run them to verify they fail.** Expected: FAIL.
+- [x] **Step 3: Implement**: `Capabilities { platform, can_kill_game, has_exit_combo, can_watch_process, can_install_emulators, can_configure_emulators, launches_by_intent, can_autostart, stores: Vec<&'static str> }` (`#[derive(Serialize, TS)]`), `of(platform)` with today's Windows answers and the target answers of the spec for the others (macOS: everything but Ubisoft, EA, Battle.net, Xbox stores; Linux: stores `steam`, `heroic`; Android: intents, no kill, no exit combo, no stores). The UI loads it once at start-up into `ui` state; settings items and actions that depend on a capability get a `needs?: keyof Capabilities` field in `items.ts`, filtered in one place (`visibleLaunchSettings` is that filter applied to the launch section).
+- [x] **Step 4: Run** `cargo test -p gu-app && npm --prefix ui test`. Expected: PASS; on Windows nothing disappears from the UI.
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates src-tauri ui
@@ -279,7 +279,7 @@ git commit -m "feat: platform capabilities, settings hide what a platform cannot
 - Move: `catalog/es_find_rules.xml` → `catalog/find_rules/windows.xml`; Create: `catalog/find_rules/{macos,linux,android}.xml`
 - Modify: `catalog/systems.json`, `catalog/SYSTEMS.md`, `THIRD-PARTY.md`
 
-- [ ] **Step 1: Write the failing tests** in `gu-systems`:
+- [x] **Step 1: Write the failing tests** in `gu-systems`:
 
 ```rust
 #[test]
@@ -303,10 +303,10 @@ fn every_platform_has_find_rules() {
 }
 ```
 
-- [ ] **Step 2: Run them to verify they fail.** Expected: FAIL.
-- [ ] **Step 3: Implement.** `System.commands` becomes `BTreeMap<String, Vec<Command>>` keyed by `Platform::key()` (`catalogVersion` 2; a `#[serde(deserialize_with)]` accepting the old list as `windows` keeps old user override files readable), `commands_for(platform)`, `to_def(system, platform)`; `load_sources` passes `gu_core::platform::current()`; a system with no command for the platform is hidden from the library on that platform (not deleted from the catalog). `find_rules_xml(platform)` embeds the four files. `systems-import --platform <key>` refreshes one platform's commands from ES-DE's `resources/systems/<platform>/es_systems.xml` and copies its `es_find_rules.xml`. ES-DE's Android rules use rule types that the Windows parser ignores (`androidpackage`): extend `RuleKind` with `AndroidPackage` now so the file parses (A1 uses it), and check the other types of the macOS and Linux files (`staticpath` with `~`, `systempath`) are all known. Run the import for `macos`, `linux` and `android`, update `SYSTEMS.md` (ES-DE version per platform) and `THIRD-PARTY.md` (same MIT notice, now four folders).
-- [ ] **Step 4: Run** `cargo test --workspace`. Expected: PASS; Windows commands unchanged (`git diff` of the Windows part of `systems.json` is empty apart from the new nesting).
-- [ ] **Step 5: Commit**
+- [x] **Step 2: Run them to verify they fail.** Expected: FAIL.
+- [x] **Step 3: Implement.** `System.commands` becomes `BTreeMap<String, Vec<Command>>` keyed by `Platform::key()` (`catalogVersion` 2; a `#[serde(deserialize_with)]` accepting the old list as `windows` keeps old user override files readable), `commands_for(platform)`, `to_def(system, platform)`; `load_sources` passes `gu_core::platform::current()`; a system with no command for the platform is hidden from the library on that platform (not deleted from the catalog). `find_rules_xml(platform)` embeds the four files. `systems-import --platform <key>` refreshes one platform's commands from ES-DE's `resources/systems/<platform>/es_systems.xml` and copies its `es_find_rules.xml`. ES-DE's Android rules use rule types that the Windows parser ignores (`androidpackage`): extend `RuleKind` with `AndroidPackage` now so the file parses (A1 uses it), and check the other types of the macOS and Linux files (`staticpath` with `~`, `systempath`) are all known. Run the import for `macos`, `linux` and `android`, update `SYSTEMS.md` (ES-DE version per platform) and `THIRD-PARTY.md` (same MIT notice, now four folders).
+- [x] **Step 4: Run** `cargo test --workspace`. Expected: PASS; Windows commands unchanged (`git diff` of the Windows part of `systems.json` is empty apart from the new nesting).
+- [x] **Step 5: Commit**
 
 ```bash
 git add catalog crates THIRD-PARTY.md
@@ -322,9 +322,9 @@ The emulator catalogue (E1, `catalog/emulators.json`) already keys downloads by 
 **Files:**
 - Modify: `src-tauri/tauri.conf.json` (bundle `targets` per platform), `src-tauri/src/*.rs` (any remaining Windows-only code in the app crate)
 
-- [ ] **Step 1:** `npm run tauri build -- --bundles app` on the Mac and `npm run tauri build -- --bundles appimage` on Linux (or in the CI jobs of Task 3, as an extra step `npm run tauri build -- --no-bundle` to keep the job short). Fix what fails in `src-tauri` with the same `cfg` approach as Task 1 (`foreground.rs`, `sleep.rs`, `console.rs`, `input.rs` probably have Win32 calls: give each a `#[cfg(not(windows))]` no-op for now; M1 and L1 fill them).
+- [x] **Step 1:** `npm run tauri build -- --bundles app` on the Mac and `npm run tauri build -- --bundles appimage` on Linux (or in the CI jobs of Task 3, as an extra step `npm run tauri build -- --no-bundle` to keep the job short). Fix what fails in `src-tauri` with the same `cfg` approach as Task 1 (`foreground.rs`, `sleep.rs`, `console.rs`, `input.rs` probably have Win32 calls: give each a `#[cfg(not(windows))]` no-op for now; M1 and L1 fill them).
 - [ ] **Step 2:** Start the built app on the Mac with `GAMEUNITE_DATA_DIR` pointing to a test folder and an ES-DE-less setup: the window opens, Home shows the empty library message, Settings opens. Note anything visibly broken for Task 7.
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add src-tauri .github
@@ -341,7 +341,7 @@ git commit -m "build: the app builds and starts on macOS and Linux"
 
 - [ ] **Step 1:** On WKWebView (Mac), WebKitGTK (Linux, ideally a Steam Deck in Desktop Mode) and later Android WebView, check and write down: video previews (H.264 MP4 plays; HEVC, VP9 and AV1 as found in the media folders), `backdrop-filter` blur performance on Home with previews (frames per second with the browser's own tools or a simple `requestAnimationFrame` counter added behind a debug flag), fonts (the theme's web fonts load), focus outline and scrolling, keyboard and pad navigation.
 - [ ] **Step 2:** For each problem: the fix (CSS fallback, a theme option "light effects" that removes blur, a codec note for the scraper's video choice) or the milestone that will handle it. A `@supports` fallback is preferred over a platform check.
-- [ ] **Step 3: Commit and open the PR** "build: macOS, Linux and Android groundwork (P0)", with the CI results and the WebView notes.
+- [x] **Step 3: Commit and open the PR** "build: macOS, Linux and Android groundwork (P0)", with the CI results and the WebView notes.
 
 ```bash
 git add docs/platforms ui themes

@@ -157,7 +157,7 @@ test.describe("émulateurs", () => {
     const install = gu.view.locator('[data-emu-action="install"]');
     await expect(install).toBeVisible();
     await install.click();
-    await expect(gu.view.locator(".meta .dot")).toContainText("Installé · 1.0", { timeout: 30_000 });
+    await expect(gu.view.locator(".meta .dot")).toContainText("Installé par GameUnite · 1.0", { timeout: 30_000 });
     await expect
       .poll(() => existsSync(join(gu.fx.data, "emulators", "fake", "fake.exe")), { timeout: 30_000 })
       .toBe(true);

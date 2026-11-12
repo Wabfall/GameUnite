@@ -1,9 +1,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+mod commands_downloads;
 mod commands_roots;
 mod commands_saves;
 mod console;
+mod downloads;
 mod events;
 mod foreground;
 mod input;
@@ -168,6 +170,7 @@ fn main() {
             commands::event_scripts,
             commands::test_event,
             commands::about,
+            commands::capabilities,
             commands::cheevos_account,
             commands::cheevos_login,
             commands::cheevos_logout,
@@ -177,6 +180,15 @@ fn main() {
             commands::steam_connect,
             commands::steam_disconnect,
             commands::install_store_game,
+            commands_downloads::downloads,
+            commands_downloads::install_game,
+            commands_downloads::download_move_to_front,
+            commands_downloads::download_remove,
+            commands_downloads::download_pause,
+            commands_downloads::download_resume,
+            commands_downloads::manage_download,
+            commands_downloads::install_target,
+            commands_downloads::uninstall_game,
             commands::open_folder,
             commands::import_warnings,
             commands::check_update,
@@ -194,6 +206,9 @@ fn main() {
             commands::scraper_set_account,
             commands::scraper_set_overwrite,
             commands::emulators,
+            commands::discover_now,
+            commands::choose_emulator_path,
+            commands::add_emulator_dir,
             commands::install_emulator,
             commands::uninstall_emulator,
             commands::guided_install,
@@ -215,11 +230,13 @@ fn main() {
             let handle = app.handle().clone();
             commands::start_import(handle.clone());
             rom_watch::restart(&handle);
+            commands::start_discovery(handle.clone());
             input::start(handle.clone());
             writer::start(handle.clone());
             watch::start(handle.clone());
             scraper::start(handle.clone());
             install::start(handle.clone());
+            downloads::start(handle.clone());
             let state = handle.state::<AppState>();
             if !isolated {
                 updates::check_at_startup(handle.clone());

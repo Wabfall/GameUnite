@@ -2,9 +2,10 @@
 //! custom systems, merged over the built-in catalog. Priority: later layers win.
 
 use crate::{Command, Ids, Kind, Source, System};
+use gu_core::Platform;
 use gu_esde::systems::SystemDef;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -18,8 +19,9 @@ pub struct SystemOverride {
     pub extensions: Option<Vec<String>>,
     pub add_extensions: Vec<String>,
     pub aliases: Vec<String>,
-    /// Replaces the commands.
-    pub commands: Option<Vec<Command>>,
+    /// Replaces the commands of these platforms; a plain list (old file) is Windows.
+    #[serde(default, deserialize_with = "crate::commands_of_platform")]
+    pub commands: BTreeMap<String, Vec<Command>>,
     /// Put in front of the commands (a label already there moves to the front).
     pub commands_first: Vec<Command>,
 }
@@ -27,9 +29,9 @@ pub struct SystemOverride {
 impl SystemOverride {
     /// An ES-DE custom system: its extensions and commands, over the catalog's identity
     /// (name, manufacturer, year, kind, ids) when the catalog knows the system.
-    pub fn from_esde(def: &SystemDef) -> Self {
+    pub fn from_esde(def: &SystemDef, platform: Platform) -> Self {
         let previous = crate::catalog().get(&def.name);
-        let s = crate::convert::from_esde(def, previous);
+        let s = crate::convert::from_esde(def, previous, platform);
         Self {
             id: s.id.clone(),
             name: Some(s.name),
@@ -38,7 +40,7 @@ impl SystemOverride {
             extensions: Some(s.extensions),
             add_extensions: Vec::new(),
             aliases: s.aliases,
-            commands: Some(s.commands),
+            commands: s.commands,
             commands_first: Vec::new(),
         }
     }
@@ -68,13 +70,18 @@ fn apply(s: &mut System, o: &SystemOverride) {
             s.aliases.push(a.clone());
         }
     }
-    if let Some(v) = &o.commands {
-        s.commands = v.clone();
+    for (platform, commands) in &o.commands {
+        s.commands.insert(platform.clone(), commands.clone());
     }
-    for c in o.commands_first.iter().rev() {
+    if !o.commands_first.is_empty() && s.commands.is_empty() {
         s.commands
-            .retain(|x| x.label.is_none() || x.label != c.label);
-        s.commands.insert(0, c.clone());
+            .insert(Platform::Windows.key().to_string(), Vec::new());
+    }
+    for list in s.commands.values_mut() {
+        for c in o.commands_first.iter().rev() {
+            list.retain(|x| x.label.is_none() || x.label != c.label);
+            list.insert(0, c.clone());
+        }
     }
 }
 
@@ -94,7 +101,7 @@ fn new_system(o: &SystemOverride) -> System {
         extensions: Vec::new(),
         aliases: vec![o.id.clone()],
         platforms: Vec::new(),
-        commands: Vec::new(),
+        commands: BTreeMap::new(),
         ids: Ids::default(),
     };
     apply(&mut s, o);
@@ -170,10 +177,10 @@ mod tests {
             snes.extensions.contains(&".bs".into()) && snes.extensions.contains(&".sfc".into())
         );
         assert_eq!(
-            snes.commands[0].label.as_deref(),
+            snes.commands_for(Platform::Windows)[0].label.as_deref(),
             Some("bsnes (Standalone)")
         );
-        assert_eq!(snes.commands.len(), 2);
+        assert_eq!(snes.commands_for(Platform::Windows).len(), 2);
         assert_eq!(snes.name, "Super Nintendo");
     }
 
@@ -183,18 +190,35 @@ mod tests {
             id: "pico8".into(),
             full_name: Some("PICO-8".into()),
             extensions: Some(vec![".p8".into()]),
-            commands: Some(vec![Command {
-                label: None,
-                template: "%EMULATOR_PICO8% %ROM%".into(),
-                emulator: None,
-                core: None,
-            }]),
+            commands: BTreeMap::from([(
+                Platform::Windows.key().to_string(),
+                vec![Command {
+                    label: None,
+                    template: "%EMULATOR_PICO8% %ROM%".into(),
+                    emulator: None,
+                    core: None,
+                }],
+            )]),
             ..SystemOverride::default()
         };
         let (merged, _) = merge(base(), &[(Source::Override, vec![o])]);
         let p = merged.iter().find(|s| s.id == "pico8").unwrap();
         assert_eq!(p.name, "PICO-8");
         assert_eq!(p.aliases, vec!["pico8".to_string()]);
+        assert_eq!(p.commands_for(Platform::Windows).len(), 1);
+    }
+
+    #[test]
+    fn an_old_override_file_keeps_its_windows_commands() {
+        let o: SystemOverride = serde_json::from_str(
+            r#"{"id":"snes","commands":[{"label":"Snes9x","template":"%EMULATOR_RETROARCH% %ROM%"}]}"#,
+        )
+        .unwrap();
+        assert_eq!(o.commands[Platform::Windows.key()].len(), 1);
+        let (merged, _) = merge(base(), &[(Source::Override, vec![o])]);
+        let snes = merged.iter().find(|s| s.id == "snes").unwrap();
+        assert_eq!(snes.commands_for(Platform::Windows).len(), 1);
+        assert!(snes.commands_for(Platform::MacOs).is_empty());
     }
 
     #[test]

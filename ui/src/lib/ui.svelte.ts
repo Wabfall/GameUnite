@@ -2,6 +2,7 @@ import { tick } from "svelte";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { sfx } from "./sfx";
 import { api } from "./api";
+import type { Capabilities } from "./bindings/Capabilities";
 import type { Ended } from "./bindings/Ended";
 import type { GameSummary } from "./bindings/GameSummary";
 import type { InputMap } from "./bindings/InputMap";
@@ -10,6 +11,7 @@ import type { ModeChange } from "./bindings/ModeChange";
 import type { Nav } from "./bindings/Nav";
 import type { PadKind } from "./bindings/PadKind";
 import type { PreviewSound } from "./bindings/PreviewSound";
+import type { Queue } from "./bindings/Queue";
 import type { ScrapeScope } from "./bindings/ScrapeScope";
 import type { ScrapeStatus } from "./bindings/ScrapeStatus";
 import type { Settings } from "./bindings/Settings";
@@ -45,7 +47,8 @@ export type NewPage =
   | { kind: "roots" }
   | { kind: "unrecognised" }
   | { kind: "organise"; rootId: string }
-  | { kind: "players" };
+  | { kind: "players" }
+  | { kind: "downloads" };
 export type Page = NewPage & { key: number };
 
 export type Modal =
@@ -93,7 +96,7 @@ class Ui {
   libraryVersion = $state(0);
   importing = $state(true);
   sound = $state(false);
-  toast = $state<{ text: string; n: number } | null>(null);
+  toast = $state<{ text: string; n: number; action?: { label: string; run: () => void } } | null>(null);
   backdrop = $state<{ url: string; soft: boolean } | null>(null);
   preview = $state<{ id: number; delay: number } | null>(null);
   previewPlaying = $state(false);
@@ -137,6 +140,8 @@ class Ui {
   settings = $state<Settings | null>(null);
   inputMap = $state<InputMap | null>(null);
   theme = $state<ThemeView | null>(null);
+  /** What this platform can do; read once at start-up. */
+  capabilities = $state<Capabilities | null>(null);
   /** home.json changed (editor or by hand): the home reloads. */
   homeVersion = $state(0);
   /** Lists of the settings screen to read again (themes, collections…). */
@@ -146,6 +151,8 @@ class Ui {
   extraHints = $state<[Action, string][]>([]);
   /** Latest scraper progress, for the discreet indicator. */
   scrapeStatus = $state<ScrapeStatus | null>(null);
+  /** The download queue, kept by the `downloads-changed` event. */
+  downloads = $state<Queue>({ items: [], completed: [] });
   /** Set by App: gives the focus to an element. */
   focusEl: (el: HTMLElement) => void = () => {};
   /** Set by App: starts the screensaver now. */
@@ -199,8 +206,22 @@ class Ui {
     return true;
   }
 
-  notify(text: string): void {
-    this.toast = { text, n: Date.now() };
+  notify(text: string, action?: { label: string; run: () => void }): void {
+    this.toast = { text, n: Date.now(), action };
+  }
+
+  /** The queue as the core just gave it. */
+  setDownloads(q: Queue): void {
+    this.downloads = q;
+  }
+
+  /** Installs an owned store game; the core queues it and opens the store's window. */
+  async install(id: number): Promise<void> {
+    try {
+      this.setDownloads(await api.installGame(id));
+    } catch (e) {
+      this.notify(this.errorText(e));
+    }
   }
 
   async openModal(m: Modal): Promise<void> {
