@@ -127,7 +127,9 @@ const INSERT_SQL: &str = "INSERT INTO games (system_id, path, name, description,
 impl Library {
     pub fn apply_import(&mut self, batch: &ImportBatch, now: i64) -> Result<ImportReport> {
         let update = update_sql();
-        let tx = self.conn.transaction()?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let mut report = ImportReport::default();
         let ids: HashSet<&str> = batch.systems.iter().map(|s| s.info.id.as_str()).collect();
         hide_absent_systems(&tx, &ids)?;

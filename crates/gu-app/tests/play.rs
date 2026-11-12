@@ -4,7 +4,7 @@ mod common;
 
 use common::fake_esde;
 use gu_app::play::{start, FailureKind, PlayConfig};
-use gu_app::resolve::prepare;
+use gu_app::resolve::{prepare, Plan};
 use gu_launcher::RealEnv;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
@@ -78,4 +78,25 @@ fn game_start_script_can_cancel_the_launch() {
     );
     let d = f.lib.lock().unwrap().game(id).unwrap().unwrap();
     assert_eq!(d.summary.play_count, 0, "not counted");
+}
+
+#[test]
+fn a_launch_that_fails_after_game_start_runs_game_end() {
+    let f = fake_esde("%HIDEWINDOW% %EMULATOR_OS-SHELL% /C exit 0");
+    let marker = f.paths.config_dir.join("ended.txt");
+    f.script("game-start/on.bat", "@exit /b 0\r\n");
+    f.script(
+        "game-end/off.bat",
+        &format!("@echo ended %GU_PLAYTIME_S% >\"{}\"\r\n", marker.display()),
+    );
+    let id = f.id("Game.txt");
+    let mut target = prepare(&f.src, &f.lib.lock().unwrap(), id, None, &RealEnv).unwrap();
+    let Plan::Command(r) = &mut target.plan else {
+        panic!("an emulator command")
+    };
+    r.program = f.paths.config_dir.join("missing-emulator.exe");
+    let err = start(&f.lib, &config(&f), target).err().unwrap();
+    assert_eq!(err.kind, FailureKind::Failed);
+    let text = std::fs::read_to_string(&marker).expect("game-end did not run");
+    assert_eq!(text.trim(), "ended 0");
 }

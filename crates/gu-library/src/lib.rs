@@ -26,6 +26,11 @@ pub use user::{DirtyGame, EsdeDirty, LaunchPrefs, SessionEnd};
 
 use rusqlite::Connection;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+/// How long a statement waits for another connection's write (the import runs on its own
+/// connection while the interface, the game thread and the scraper write on theirs).
+const BUSY_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[derive(Debug, thiserror::Error)]
 pub enum LibraryError {
@@ -70,6 +75,7 @@ impl Library {
                 | OpenFlags::SQLITE_OPEN_NO_MUTEX
                 | OpenFlags::SQLITE_OPEN_URI,
         )?;
+        conn.busy_timeout(BUSY_TIMEOUT)?;
         let lib = Self {
             conn,
             restriction: query::Restriction::default(),
@@ -86,6 +92,7 @@ impl Library {
     }
 
     fn init(conn: Connection, backup_base: Option<PathBuf>) -> Result<Self> {
+        conn.busy_timeout(BUSY_TIMEOUT)?;
         conn.pragma_update_and_check(None, "journal_mode", "WAL", |r| r.get::<_, String>(0))?;
         conn.pragma_update(None, "foreign_keys", true)?;
         conn.pragma_update(None, "synchronous", "NORMAL")?;
@@ -113,7 +120,9 @@ impl Library {
                 .execute("VACUUM INTO ?1", [bak.to_string_lossy().into_owned()])?;
         }
         for (i, sql) in MIGRATIONS.iter().enumerate().skip(current as usize) {
-            let tx = self.conn.transaction()?;
+            let tx = self
+                .conn
+                .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
             tx.execute_batch(sql)?;
             tx.pragma_update(None, "user_version", (i + 1) as i64)?;
             tx.commit()?;
@@ -210,6 +219,31 @@ mod tests {
                 []
             )
             .is_err());
+    }
+
+    #[test]
+    fn a_writer_waits_for_another_connection_instead_of_failing() {
+        let tmp = tempfile::tempdir().unwrap();
+        let db = tmp.path().join("gameunite.db");
+        let mut a = Library::open(&db).unwrap();
+        let mut b = Library::open(&db).unwrap();
+        let tx = a
+            .conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+            .unwrap();
+        tx.execute("CREATE TABLE t (x INTEGER)", []).unwrap();
+        let writer = std::thread::spawn(move || {
+            // The import's long transaction on the other connection: b must wait for it.
+            let t = b
+                .conn
+                .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+                .map(|t| t.commit());
+            (t.is_ok(), b)
+        });
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        tx.commit().unwrap();
+        let (ok, _) = writer.join().unwrap();
+        assert!(ok, "the second writer got SQLITE_BUSY instead of waiting");
     }
 
     #[test]

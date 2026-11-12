@@ -189,7 +189,9 @@ impl Library {
         let j = j as usize;
         let esde_moved = list[i].1 == "custom" && list[j].1 == "custom";
         list.swap(i, j);
-        let tx = self.conn.transaction()?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         for (n, (cid, _)) in list.iter().enumerate() {
             tx.execute(
                 "UPDATE collections SET sort_order = ?2 WHERE id = ?1",
@@ -290,7 +292,9 @@ impl Library {
 
     /// Written to ES-DE: out of the queue, and the collections now live in ES-DE.
     pub fn clear_esde_dirty_collections(&mut self, names: &[String]) -> Result<()> {
-        let tx = self.conn.transaction()?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         for n in names {
             tx.execute("DELETE FROM esde_dirty_collections WHERE name = ?1", [n])?;
             tx.execute(

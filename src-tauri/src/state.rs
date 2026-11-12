@@ -71,8 +71,11 @@ pub struct AppState {
     warnings: Mutex<Vec<String>>,
     pad: Mutex<Option<PadChanged>>,
     scrape: Mutex<ScrapeStatus>,
-    /// Built on first use; dropped when the account or the settings change.
+    /// Built on first use; rebuilt after the account or the settings change. Held for a whole
+    /// job (downloads included): never lock it from a command.
     scrape_engine: Mutex<Option<Engine>>,
+    /// The account or the settings changed: the next job builds a new engine.
+    scrape_engine_stale: AtomicBool,
     scrape_waker: Mutex<Option<mpsc::Sender<()>>>,
     secrets: Box<dyn Secrets>,
     http: Mutex<Option<Arc<dyn Http>>>,
@@ -109,6 +112,7 @@ impl AppState {
             pad: Mutex::new(None),
             scrape: Mutex::new(ScrapeStatus::default()),
             scrape_engine: Mutex::new(None),
+            scrape_engine_stale: AtomicBool::new(false),
             scrape_waker: Mutex::new(None),
             secrets: Box::new(KeyringSecrets),
             http: Mutex::new(None),
@@ -477,7 +481,7 @@ impl AppState {
     pub fn set_scraper_account(&self, login: &str, password: &str) -> anyhow::Result<()> {
         self.require_full()?;
         creds::set_user(self.secrets.as_ref(), login, password)?;
-        *locked(&self.scrape_engine) = None;
+        self.scrape_engine_stale.store(true, Ordering::SeqCst);
         self.wake_scraper();
         Ok(())
     }
@@ -511,8 +515,11 @@ impl AppState {
     pub fn scrape_step(&self, now: i64) -> anyhow::Result<JobResult> {
         let http = self.http()?;
         let s = self.settings();
+        // Read before taking the engine: `sources()` may read the settings, and a settings change
+        // must never wait for a job.
+        let sources = self.sources();
         let mut engine = locked(&self.scrape_engine);
-        if engine.is_none() {
+        if engine.is_none() || self.scrape_engine_stale.swap(false, Ordering::SeqCst) {
             let (e, warnings) = build_engine(
                 &s.scraper,
                 http.clone(),
@@ -539,7 +546,7 @@ impl AppState {
         let ctx = ScrapeCtx {
             settings: s.scraper.clone(),
             write_back: s.esde.write_back,
-            sources: self.sources(),
+            sources,
             gu_media: self.paths.media_dir(),
             http,
         };
@@ -579,7 +586,7 @@ impl AppState {
         f(&mut next);
         save_settings(&self.paths.settings_path(), &next)?;
         *guard = next.clone();
-        *locked(&self.scrape_engine) = None;
+        self.scrape_engine_stale.store(true, Ordering::SeqCst);
         Ok(next)
     }
 

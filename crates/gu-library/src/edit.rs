@@ -353,7 +353,9 @@ impl Library {
     /// "reset" the first time) and queued for ES-DE.
     pub fn edit_game(&mut self, id: GameId, field: EditField, value: EditValue) -> Result<()> {
         let value = validate(field, value)?;
-        let tx = self.conn.transaction()?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let before = read_value(&tx, id, field)?;
         let locked: bool = tx.query_row(
             "SELECT EXISTS (SELECT 1 FROM game_locks WHERE game_id = ?1 AND field = ?2)",
@@ -380,7 +382,9 @@ impl Library {
 
     /// Puts back the value from before the first manual edit and unlocks the field.
     pub fn reset_field(&mut self, id: GameId, field: EditField) -> Result<()> {
-        let tx = self.conn.transaction()?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let original: Option<Option<String>> = tx
             .query_row(
                 "SELECT original FROM game_locks WHERE game_id = ?1 AND field = ?2",

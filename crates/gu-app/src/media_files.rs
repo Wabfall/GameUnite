@@ -39,9 +39,26 @@ pub fn media_target(
     kind: MediaKind,
     ext: &str,
 ) -> PathBuf {
-    root.join(system)
-        .join(kind.esde_dir())
-        .join(format!("{}.{ext}", media_name(rel_path, is_dir)))
+    root.join(system).join(kind.esde_dir()).join(format!(
+        "{}.{}",
+        media_name(rel_path, is_dir),
+        safe_ext(kind, ext)
+    ))
+}
+
+/// The extension comes from a source's answer: only a known media extension is kept,
+/// anything else (`../x`, `php`, empty) becomes the usual one for the kind.
+fn safe_ext(kind: MediaKind, ext: &str) -> String {
+    let ext = ext.trim().trim_start_matches('.').to_lowercase();
+    if MEDIA_EXTS.contains(&ext.as_str()) {
+        return ext;
+    }
+    match kind {
+        MediaKind::Video => "mp4",
+        MediaKind::Manual => "pdf",
+        _ => "png",
+    }
+    .into()
 }
 
 fn same_stem(a: &Path, b: &Path) -> bool {
@@ -126,6 +143,19 @@ pub fn copy_as_cover(
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn a_media_extension_from_a_source_stays_in_its_folder() {
+        let root = Path::new("M");
+        let p = |ext| media_target(root, "snes", "Game.zip", false, MediaKind::Cover, ext);
+        assert_eq!(p("JPG"), Path::new("M/snes/covers/Game.jpg"));
+        assert_eq!(p("../../x"), Path::new("M/snes/covers/Game.png"));
+        assert_eq!(p("exe"), Path::new("M/snes/covers/Game.png"));
+        assert_eq!(
+            media_target(root, "snes", "Game.zip", false, MediaKind::Video, "x/y"),
+            Path::new("M/snes/videos/Game.mp4")
+        );
+    }
 
     #[test]
     fn names_follow_es_de() {
