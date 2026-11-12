@@ -1,8 +1,8 @@
-import type { Capabilities } from "../bindings/Capabilities";
+﻿import type { Capabilities } from "../bindings/Capabilities";
 import type { ChoiceOption } from "../launch";
 
-/** Sections of the settings screen (spec §11), in order. */
-export const SECTIONS = ["interface", "home", "theme", "controls", "launch", "emulators", "quality", "cheevos", "library", "stores", "remote", "scraper", "saver", "parental", "events", "about"] as const;
+/** Sections of the settings screen (spec Â§11), in order. */
+export const SECTIONS = ["interface", "home", "theme", "controls", "launch", "emulators", "quality", "cheevos", "library", "stores", "remote", "scraper", "saver", "parental", "events", "setup", "about"] as const;
 export type SectionId = (typeof SECTIONS)[number];
 
 export type Opt = { value: unknown; label: string; detail?: string };
@@ -57,7 +57,8 @@ export function choiceOptions(item: Extract<Item, { kind: "choice" }>, s: unknow
   return item.options.map((o, i) => ({ id: String(i), label: o.label, detail: o.detail, on: same(o.value, v) }));
 }
 
-/** `1300` → `1,3 s` in French. */
+/** `1300` â†’ `1,3 s` in French. */
 export function seconds(ms: number, locale: string): string {
   return `${(ms / 1000).toLocaleString(locale, { maximumFractionDigits: 1 })} s`;
 }
+

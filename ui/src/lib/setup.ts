@@ -41,12 +41,15 @@ export function stepsToShow(infos: StepInfos): Step[] {
 }
 
 /** The first step never answered (`welcome` for a new install). */
-export function firstStep(state: Pick<SetupState, "steps">): Step {
+export function firstStep(state: { steps: SetupState["steps"]; answers?: Record<string, unknown> }): Step {
   return STEP_ORDER.find((step) => !state.steps[step]) ?? "summary";
 }
 
 /** The first step to show: the first unanswered shown one, else the first shown one. */
-export function firstShownStep(state: Pick<SetupState, "steps">, shown: Step[]): Step {
+export function firstShownStep(
+  state: { steps: SetupState["steps"]; answers?: Record<string, unknown> },
+  shown: Step[],
+): Step {
   return shown.find((step) => !state.steps[step]) ?? shown[0] ?? "welcome";
 }
 

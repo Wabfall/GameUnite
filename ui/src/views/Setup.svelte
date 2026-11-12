@@ -1,0 +1,271 @@
+﻿<script lang="ts">
+  import { onMount } from "svelte";
+  import { api } from "../lib/api";
+  import type { Nav } from "../lib/bindings/Nav";
+  import type { SetupState } from "../lib/bindings/SetupState";
+  import type { Step } from "../lib/bindings/Step";
+  import { t } from "../lib/i18n";
+  import { defaultAnswers, firstShownStep, nextStep, previousStep, progress, STEP_ORDER, stepsToShow } from "../lib/setup";
+  import { ui } from "../lib/ui.svelte";
+  import Accounts from "../components/setup/Accounts.svelte";
+  import Bios from "../components/setup/Bios.svelte";
+  import Emulators from "../components/setup/Emulators.svelte";
+  import Existing from "../components/setup/Existing.svelte";
+  import Players from "../components/setup/Players.svelte";
+  import Quality from "../components/setup/Quality.svelte";
+  import Roms from "../components/setup/Roms.svelte";
+  import Startup from "../components/setup/Startup.svelte";
+  import Stores from "../components/setup/Stores.svelte";
+  import Summary from "../components/setup/Summary.svelte";
+  import Welcome from "../components/setup/Welcome.svelte";
+
+  let { only = null }: { only?: Step | null } = $props();
+
+  let setup = $state<SetupState>({ steps: {}, answers: {} });
+  let infos = $state<Record<string, unknown>>({});
+  let answers = $state<Record<string, any>>({});
+  let current = $state<Step | null>(null);
+  let busy = $state(false);
+
+  const shown = $derived(stepsToShow(infos));
+  const pos = $derived(current ? progress(shown, current) : { index: 1, total: shown.length });
+
+  async function load() {
+    setup = await api.setupState().catch(() => ({ steps: {}, answers: {} }));
+    const entries = await Promise.all(
+      STEP_ORDER.map((step) =>
+        api
+          .setupStepInfo(step)
+          .then((info) => [step, info] as const)
+          .catch(() => [step, null] as const),
+      ),
+    );
+    infos = Object.fromEntries(entries);
+    const next: Record<string, any> = {};
+    for (const step of STEP_ORDER) next[step] = defaultAnswers(step, infos[step]);
+    answers = next;
+    current = only ?? firstShownStep(setup, shown);
+  }
+
+  function advance() {
+    if (!current) return;
+    const n = nextStep(shown, current);
+    if (n) current = n;
+    else void finish();
+  }
+
+  async function finish() {
+    await ui.back();
+    ui.settingsVersion++;
+  }
+
+  async function doIt() {
+    if (!current || busy) return;
+    if (current === "summary") {
+      try {
+        await api.setupStepApply("summary", answers.summary ?? {});
+      } catch (e) {
+        ui.notify(ui.errorText(e));
+      }
+      await finish();
+      return;
+    }
+    busy = true;
+    try {
+      await api.setupStepApply(current, answers[current] ?? {});
+      setup.steps[current] = { status: "done", at: Date.now() / 1000 };
+      advance();
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+      setup.steps[current] = { status: "failed", at: Date.now() / 1000 };
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function skip() {
+    if (!current || busy) return;
+    busy = true;
+    try {
+      await api.setupStepSkip(current);
+      setup.steps[current] = { status: "skipped", at: Date.now() / 1000 };
+      advance();
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function back() {
+    if (!current) return;
+    const p = previousStep(shown, current);
+    if (p) current = p;
+    else if (only) await finish();
+  }
+
+  function toggleChoice(title: string, options: { id: string; label: string; on: boolean }[], set: (id: string) => void) {
+    void ui.openModal({
+      kind: "choice",
+      title,
+      options: options.map((o) => ({ id: o.id, label: o.label, on: o.on })),
+      pick: (id) => {
+        set(id);
+        void ui.closeModal();
+      },
+    });
+  }
+
+  async function change() {
+    if (!current) return;
+    const a = answers[current] ?? {};
+    switch (current) {
+      case "welcome":
+        toggleChoice(t("setup.welcome.language"), [
+          { id: "fr", label: "FranÃ§ais", on: a.language === "fr" },
+          { id: "en", label: "English", on: a.language === "en" },
+        ], (id) => (a.language = id));
+        return;
+      case "existing":
+        toggleChoice(t("setup.existing.import"), [
+          { id: "import", label: t("setup.existing.import"), on: a.import === true },
+          { id: "sync", label: t("setup.existing.sync"), on: a.sync === true },
+        ], (id) => (a[id] = !a[id]));
+        return;
+      case "stores":
+        toggleChoice(
+          t("setup.stores.found"),
+          Object.keys(a.stores ?? {}).map((k) => ({ id: k, label: k, on: a.stores[k] === true })),
+          (id) => (a.stores = { ...a.stores, [id]: !a.stores[id] }),
+        );
+        return;
+      case "roms": {
+        const candidates = ((infos.roms as any)?.candidates ?? []) as { path: string; system: string | null }[];
+        toggleChoice(
+          t("setup.roms.found", { n: candidates.length }),
+          candidates.map((c) => ({
+            id: c.path,
+            label: c.path,
+            on: (a.roots ?? []).some((r: { path: string }) => r.path === c.path),
+          })),
+          (id) => {
+            const roots = (a.roots ?? []) as { path: string; system: string | null }[];
+            const c = candidates.find((x) => x.path === id);
+            a.roots = roots.some((r) => r.path === id)
+              ? roots.filter((r) => r.path !== id)
+              : [...roots, { path: id, system: c?.system ?? null }];
+          },
+        );
+        return;
+      }
+      case "emulators": {
+        const systems = ((infos.emulators as any)?.systems ?? []) as any[];
+        toggleChoice(
+          t("setup.step.emulators"),
+          systems
+            .filter((s) => !s.present && (s.install || s.guided))
+            .map((s) => ({
+              id: s.emulator,
+              label: `${s.system.toUpperCase()} Â· ${s.emulator}`,
+              on: (a.install ?? []).includes(s.emulator),
+            })),
+          (id) => {
+            const list = (a.install ?? []) as string[];
+            a.install = list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
+          },
+        );
+        return;
+      }
+      case "bios":
+        await ui.askText(t("setup.bios.pick"), a.folder ?? "", (path) => {
+          a.folder = path.trim();
+          void ui.closeModal();
+        }, { hint: t("setup.bios.hint") });
+        return;
+      case "quality":
+        toggleChoice(t("setup.quality.widescreen"), [
+          { id: "on", label: t("common.on"), on: a.widescreen === true },
+          { id: "off", label: t("common.off"), on: a.widescreen === false },
+        ], (id) => (a.widescreen = id === "on"));
+        return;
+      case "startup":
+        toggleChoice(t("setup.startup.found"), [
+          { id: "startWithWindows", label: t("set.startWithWindows"), on: a.startWithWindows === true },
+          { id: "fullscreen", label: t("set.startFullscreen"), on: a.fullscreen === true },
+        ], (id) => (a[id] = !a[id]));
+        return;
+      default:
+        return;
+    }
+  }
+
+  function handleNav(n: Nav): boolean {
+    if (n === "accept") void doIt();
+    else if (n === "favorite") void skip();
+    else if (n === "sound") void change();
+    else if (n === "back") void back();
+    else return false;
+    return true;
+  }
+
+  onMount(() => {
+    void load();
+    ui.extraHints = [
+      ["accept", t("setup.hint.do")],
+      ["sound", t("setup.hint.change")],
+      ["favorite", t("setup.hint.skip")],
+      ["back", t("setup.hint.back")],
+    ];
+    const previous = ui.navHook;
+    ui.navHook = (n) => handleNav(n);
+    const self = ui.navHook;
+    return () => {
+      if (ui.navHook === self) ui.navHook = previous;
+      ui.extraHints = [];
+    };
+  });
+
+  $effect(() => {
+    void current;
+    if (current) queueMicrotask(() => ui.focusFirstIfNone());
+  });
+</script>
+
+<div class="scroller setup">
+  <div class="inner settings">
+    <div class="p-head">
+      <div class="eyebrow soft">{t("setup.title")}</div>
+      <h1>{current ? t(`setup.step.${current}`) : ""}</h1>
+      <div class="meta">
+        <span>{t("setup.progress", { n: pos.index, total: pos.total })}</span>
+      </div>
+    </div>
+
+    {#if !current}
+      <p class="note">{t("setup.loading")}</p>
+    {:else if current === "welcome"}
+      <Welcome info={infos.welcome} bind:answers={answers.welcome} />
+    {:else if current === "existing"}
+      <Existing info={infos.existing} bind:answers={answers.existing} />
+    {:else if current === "stores"}
+      <Stores info={infos.stores} bind:answers={answers.stores} />
+    {:else if current === "roms"}
+      <Roms info={infos.roms} bind:answers={answers.roms} />
+    {:else if current === "emulators"}
+      <Emulators info={infos.emulators} bind:answers={answers.emulators} />
+    {:else if current === "bios"}
+      <Bios info={infos.bios} bind:answers={answers.bios} />
+    {:else if current === "players"}
+      <Players info={infos.players} />
+    {:else if current === "quality"}
+      <Quality info={infos.quality} bind:answers={answers.quality} />
+    {:else if current === "accounts"}
+      <Accounts info={infos.accounts} />
+    {:else if current === "startup"}
+      <Startup info={infos.startup} bind:answers={answers.startup} />
+    {:else if current === "summary"}
+      <Summary info={infos.summary} />
+    {/if}
+  </div>
+</div>
+
