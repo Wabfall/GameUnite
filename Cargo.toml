@@ -25,6 +25,7 @@ gu-events = { path = "crates/gu-events" }
 gu-http = { path = "crates/gu-http" }
 gu-emu = { path = "crates/gu-emu" }
 gu-install = { path = "crates/gu-install" }
+gu-link = { path = "crates/gu-link" }
 gu-pads = { path = "crates/gu-pads" }
 gu-quality = { path = "crates/gu-quality" }
 toml_edit = "0.22"
@@ -41,11 +42,13 @@ dirs = "6"
 ed25519-dalek = "2"
 gilrs = { version = "0.11", default-features = false, features = ["xinput"] }
 glob = "0.3"
+hex = "0.4"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 keyring = { version = "3", features = ["windows-native"] }
 libloading = "0.8"
 md-5 = "0.10"
 quick-xml = "0.37"
+rand = "0.9"
 regex = "1"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
 rusqlite = { version = "0.32", features = ["bundled"] }
