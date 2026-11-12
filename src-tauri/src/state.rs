@@ -27,7 +27,7 @@ use gu_launcher::RealEnv;
 use gu_library::{
     CollectionRow, EditField, EditValue, GameDetail, GameFields, GameFilter, GameQuality,
     GameQuery, GameSummary, GenreCount, HomeRow, HomeSpec, ImportReport, Library, ScrapeScope,
-    SortBy, SystemEntry, SystemRow,
+    SortBy, SystemEntry, SystemRow, SystemSource,
 };
 use gu_media::ThumbCache;
 use gu_pads::sdl::PadSource;
@@ -200,7 +200,30 @@ impl AppState {
         if locked(&state.http).is_none() {
             tracing::warn!("could not create the HTTP client");
         }
+        state.run_system_migration();
         Ok(state)
+    }
+
+    /// S0: once, turns an ES-DE setup's differences from the catalog into user overrides.
+    fn run_system_migration(&self) {
+        let settings = self.settings();
+        if settings.systems.migrated_from_esde {
+            return;
+        }
+        match gu_app::migrate_systems::migrate(&self.paths, &settings, &self.home) {
+            Ok(lines) => {
+                for line in &lines {
+                    tracing::info!("systems migration: {line}");
+                }
+                if !lines.is_empty() {
+                    locked(&self.warnings).extend(lines);
+                }
+                if let Err(e) = self.update_settings(|s| s.systems.migrated_from_esde = true) {
+                    tracing::warn!("systems migration flag not saved: {e:#}");
+                }
+            }
+            Err(e) => tracing::warn!("systems migration: {e:#}"),
+        }
     }
 
     pub fn settings(&self) -> Settings {
@@ -214,6 +237,26 @@ impl AppState {
     pub fn import_now(&self) -> anyhow::Result<Option<ImportReport>> {
         if self.importing.swap(true, Ordering::SeqCst) {
             return Ok(None);
+        }
+        let pc = self.settings().pc_games;
+        if pc.steam && pc.show_owned && creds::steam_key(self.secrets.as_ref()).is_some() {
+            let now = chrono::Utc::now().timestamp();
+            if gu_app::stores::needs_refresh(&self.paths.cache_dir, now) {
+                if let (Some(id), Ok(http)) = (
+                    gu_app::stores::steam_id(pc.steam_id.as_deref()),
+                    self.http(),
+                ) {
+                    if let Err(e) = gu_app::stores::refresh_steam(
+                        &self.paths.cache_dir,
+                        self.secrets.as_ref(),
+                        http.as_ref(),
+                        &id,
+                        now,
+                    ) {
+                        tracing::warn!("Steam owned games: {e}");
+                    }
+                }
+            }
         }
         let settings = self.settings();
         let http = self.http().ok();
@@ -231,6 +274,58 @@ impl AppState {
         *locked(&self.warnings) = warnings;
         *locked(&self.sources) = None;
         Ok(Some(report))
+    }
+
+    pub fn stores_status(&self) -> crate::commands::StoresStatus {
+        let s = self.settings();
+        let cache = &self.paths.cache_dir;
+        let steam_dir = gu_pcgames::platform::steam_dir().unwrap_or_default();
+        crate::commands::StoresStatus {
+            steam_connected: creds::steam_key(self.secrets.as_ref()).is_some(),
+            steam_id: gu_app::stores::steam_id(s.pc_games.steam_id.as_deref()),
+            steam_refreshed_at: gu_app::stores::refreshed_at(cache),
+            steam_owned: gu_app::stores::owned_cached(cache, &steam_dir).len(),
+            gog_galaxy: gu_pcgames::platform::galaxy_db().is_file(),
+            legendary: gu_pcgames::platform::legendary_metadata_dirs()
+                .iter()
+                .any(|d| d.is_dir()),
+        }
+    }
+
+    /// Saves the key, asks Steam once; a wrong key or a private profile is not kept.
+    pub fn steam_connect(&self, key: &str) -> anyhow::Result<usize> {
+        let id = gu_app::stores::steam_id(self.settings().pc_games.steam_id.as_deref())
+            .ok_or_else(|| {
+                anyhow!("no Steam account found: sign in to Steam or set the SteamID")
+            })?;
+        creds::set_steam_key(self.secrets.as_ref(), key)?;
+        let http = self.http()?;
+        match gu_app::stores::refresh_steam(
+            &self.paths.cache_dir,
+            self.secrets.as_ref(),
+            http.as_ref(),
+            &id,
+            chrono::Utc::now().timestamp(),
+        ) {
+            Ok(n) => {
+                *locked(&self.sources) = None;
+                Ok(n)
+            }
+            Err(e) => {
+                let _ = creds::set_steam_key(self.secrets.as_ref(), "");
+                Err(e)
+            }
+        }
+    }
+
+    pub fn steam_disconnect(&self) -> anyhow::Result<()> {
+        gu_app::stores::disconnect_steam(&self.paths.cache_dir, self.secrets.as_ref())?;
+        *locked(&self.sources) = None;
+        Ok(())
+    }
+
+    pub fn install_store_game(&self, id: GameId) -> anyhow::Result<()> {
+        gu_app::stores::open_install(&locked(&self.lib), id)
     }
 
     pub fn ui_settings(&self) -> UiSettings {
@@ -446,7 +541,7 @@ impl AppState {
         let mut cached = locked(&self.sources);
         cached
             .get_or_insert_with(|| {
-                let mut src = load_sources(&self.settings(), &self.home);
+                let mut src = load_sources(&self.settings(), &self.home, &self.paths.systems_dir());
                 gu_app::emulators::add_installed(
                     &mut src.rules,
                     &gu_app::emulators::installed(&self.paths),
@@ -1244,7 +1339,16 @@ impl AppState {
     }
 
     pub fn system_list(&self) -> anyhow::Result<Vec<SystemEntry>> {
-        Ok(locked(&self.lib).all_systems()?)
+        let src = self.sources();
+        let mut list = locked(&self.lib).all_systems()?;
+        for e in &mut list {
+            e.source = match src.system_sources.get(&e.id) {
+                Some(gu_systems::Source::Override) => SystemSource::Override,
+                Some(gu_systems::Source::Esde) => SystemSource::Esde,
+                _ => SystemSource::BuiltIn,
+            };
+        }
+        Ok(list)
     }
 
     /// Réglages › Émulateurs: every catalogued emulator, with the systems that have games.
@@ -1733,13 +1837,14 @@ mod tests {
         let id = actraiser(&s);
         let c = s.emulator_choice(id).unwrap().unwrap();
         assert_eq!(c.current.as_deref(), Some("Snes9x - Current"));
-        assert_eq!(
+        assert!(
             s.system_emulator_choice("snes")
                 .unwrap()
                 .unwrap()
                 .options
-                .len(),
-            2
+                .len()
+                >= 2,
+            "the catalog lists every ES-DE command"
         );
         s.set_system_emulator("snes", Some("Snes9x (Standalone)"))
             .unwrap();

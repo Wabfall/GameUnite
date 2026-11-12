@@ -3,7 +3,7 @@ import type { EmulatorChoice } from "./bindings/EmulatorChoice";
 import type { Ended } from "./bindings/Ended";
 import type { LaunchFailure } from "./bindings/LaunchFailure";
 import { setLanguage } from "./i18n";
-import { discName, emulatorOptions, exitCode, failureView, isFailure, quickExitView, sessionLines } from "./launch";
+import { discName, emulatorOptions, exitCode, failureView, isFailure, primaryAction, quickExitView, sessionLines, storeLabel } from "./launch";
 
 const ended = (over: Partial<Ended> = {}): Ended => ({
   id: 7,
@@ -62,8 +62,7 @@ describe("launch views", () => {
     ]);
   });
 
-  it("emulator options start with the default", () => {
-    const c: EmulatorChoice = {
+  it("emulator options start with the default", () => {    const c: EmulatorChoice = {
       options: [
         { label: "Eden", available: true, detail: "" },
         { label: "Ryujinx", available: false, detail: "missing" },
@@ -79,5 +78,18 @@ describe("launch views", () => {
     ]);
     expect(discName("multi/FF VII (Disc 2).chd")).toBe("FF VII (Disc 2)");
     expect(discName(null)).toBe("Tous (playlist)");
+  });
+
+  it("offers Install for a game that is not installed", () => {
+    const game = { installed: false };
+    expect(primaryAction(game).kind).toBe("install");
+    expect(primaryAction({ installed: true }).kind).toBe("play");
+    expect(primaryAction({}).kind).toBe("play");
+  });
+
+  it("names the store of a game key", () => {
+    expect(storeLabel("steam:1145360")).toBe("Steam");
+    expect(storeLabel("battlenet:Fen")).toBe("Battle.net");
+    expect(storeLabel("other:1")).toBe("other");
   });
 });

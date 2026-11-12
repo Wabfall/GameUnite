@@ -13,6 +13,7 @@ publish = false
 [workspace.dependencies]
 gu-core = { path = "crates/gu-core" }
 gu-esde = { path = "crates/gu-esde" }
+gu-systems = { path = "crates/gu-systems" }
 gu-pcgames = { path = "crates/gu-pcgames" }
 gu-library = { path = "crates/gu-library" }
 gu-media = { path = "crates/gu-media" }

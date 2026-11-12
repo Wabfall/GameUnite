@@ -360,6 +360,11 @@ mod tests {
                 steam: false,
                 epic: false,
                 ubisoft: false,
+                gog: false,
+                ea: false,
+                battlenet: false,
+                xbox: false,
+                show_owned: false,
                 ..PcGamesSettings::default()
             },
             ..Settings::default()
@@ -382,7 +387,7 @@ mod tests {
         let ctx = ScrapeCtx {
             settings: scraper,
             write_back: true,
-            sources: Arc::new(load_sources(&settings, &home)),
+            sources: Arc::new(load_sources(&settings, &home, &home.join("systems"))),
             gu_media: paths.media_dir(),
             http: http.clone(),
         };

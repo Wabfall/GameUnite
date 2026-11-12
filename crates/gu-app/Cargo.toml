@@ -12,6 +12,7 @@ path = "src/main.rs"
 [dependencies]
 gu-core.workspace = true
 gu-esde.workspace = true
+gu-systems.workspace = true
 gu-pcgames.workspace = true
 gu-library.workspace = true
 gu-media.workspace = true

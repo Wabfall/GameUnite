@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { setLanguage } from "../i18n";
 import type { Actions } from "./actions";
 import { emptyContext, sectionItems, subItems } from "./sections";
+import type { SectionCtx } from "./sections";
 import type { Settings } from "../bindings/Settings";
 
 /** Every action does nothing: only the shape of the sections is tested. */
@@ -48,11 +49,11 @@ describe("settings sections", () => {
       events: { timeoutS: 10 },
       updates: { enabled: false, endpoint: "" },
     } as unknown as Settings;
-    const ctx = {
+    const ctx: SectionCtx = {
       ...emptyContext(),
       systems: [
-        { id: "snes", fullName: "Super Nintendo", manufacturer: "Nintendo", gameCount: 3, hidden: false },
-        { id: "nes", fullName: "NES", manufacturer: "Nintendo", gameCount: 1, hidden: true },
+        { id: "snes", fullName: "Super Nintendo", manufacturer: "Nintendo", gameCount: 3, hidden: false, source: "builtIn" },
+        { id: "nes", fullName: "NES", manufacturer: "Nintendo", gameCount: 1, hidden: true, source: "override" },
       ],
       scripts: [{ event: "game-start", scripts: ["game-mode.bat"] }],
       about: { version: "0.1.0", configDir: "C:\\cfg", logDir: "C:\\logs", portable: false, updatesReady: false },
@@ -120,5 +121,19 @@ describe("settings sections", () => {
     expect(sectionItems("scraper", s, emptyContext(), noActions).map((i) => i.id)).toEqual([
       "screen", "overwrite", "duringGame", "retryDays", "sep1", "sources", "regions", "languages", "media",
     ]);
+  });
+
+  it("lists every store in the Stores section", () => {
+    const s = {
+      ...settings,
+      pcGames: {
+        steam: true, epic: true, ubisoft: true, gog: true, ea: true, battlenet: true, xbox: true,
+        showOwned: true, steamId: null, exclude: [], hideEsdeDuplicates: true,
+      },
+    } as unknown as Settings;
+    const ids = sectionItems("stores", s, emptyContext(), noActions).map((i) => i.id);
+    expect(ids).toEqual(
+      expect.arrayContaining(["steam", "steamAccount", "epic", "gog", "ubisoft", "ea", "battlenet", "xbox", "showOwned"]),
+    );
   });
 });

@@ -15,7 +15,10 @@ fn the_built_executable_imports_lists_and_resolves() {
     let settings = serde_json::json!({
         "esdeDataDir": fixture().join("data"),
         "esdeInstallDir": fixture().join("app"),
-        "pcGames": { "steam": false, "epic": false, "ubisoft": false },
+        "pcGames": {
+            "steam": false, "epic": false, "ubisoft": false,
+            "gog": false, "ea": false, "battlenet": false, "xbox": false,
+        },
     });
     std::fs::write(
         data.join("settings.json"),

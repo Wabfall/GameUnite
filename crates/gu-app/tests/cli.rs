@@ -18,6 +18,11 @@ fn import_list_and_resolve_on_the_console() {
             steam: false,
             epic: false,
             ubisoft: false,
+            gog: false,
+            ea: false,
+            battlenet: false,
+            xbox: false,
+            show_owned: false,
             ..PcGamesSettings::default()
         },
         ..Settings::default()

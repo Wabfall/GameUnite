@@ -22,9 +22,12 @@ fn settings() -> Settings {
 #[test]
 fn imports_the_fixture_and_resolves_commands() {
     let home = tempfile::tempdir().unwrap();
-    let src = load_sources(&settings(), home.path());
+    let src = load_sources(&settings(), home.path(), &home.path().join("systems"));
     assert!(src.warnings.is_empty(), "{:?}", src.warnings);
-    assert_eq!(src.systems.len(), 4);
+    let ids: Vec<&str> = src.systems.iter().map(|s| s.name.as_str()).collect();
+    for id in ["snes", "ps3", "n64", "wiiu"] {
+        assert!(ids.contains(&id), "{id} missing from the catalog");
+    }
 
     let pc = vec![PcGame {
         store: Store::Steam,
@@ -32,6 +35,10 @@ fn imports_the_fixture_and_resolves_commands() {
         name: "Hades".into(),
         install_dir: Some(PathBuf::from(r"D:\Steam\common\Hades")),
         launch_uri: "steam://rungameid/1145360".into(),
+        install_uri: Some("steam://install/1145360".into()),
+        installed: true,
+        playtime_s: None,
+        last_played: None,
         images: vec![(
             MediaKind::Cover,
             PathBuf::from(r"D:\Steam\cache\1145360\library_600x900.jpg"),
@@ -43,8 +50,8 @@ fn imports_the_fixture_and_resolves_commands() {
     let ids: Vec<_> = batch.systems.iter().map(|s| s.info.id.as_str()).collect();
     assert_eq!(
         ids,
-        vec!["snes", "ps3", "wiiu", PC_SYSTEM],
-        "n64 has no game"
+        vec!["ps3", "snes", "wiiu", PC_SYSTEM],
+        "n64 has no game; the catalog is in ES-DE's alphabetical order"
     );
 
     let mut lib = Library::open_in_memory().unwrap();
@@ -125,7 +132,7 @@ fn imports_the_fixture_and_resolves_commands() {
 #[test]
 fn imports_folder_game_with_folderlink() {
     let home = tempfile::tempdir().unwrap();
-    let src = load_sources(&settings(), home.path());
+    let src = load_sources(&settings(), home.path(), &home.path().join("systems"));
     let (batch, _) = build_batch(&src, &[], true, &home.path().join("gu-media"));
     let mut lib = Library::open_in_memory().unwrap();
     lib.apply_import(&batch, 1).unwrap();
@@ -146,7 +153,7 @@ fn imports_folder_game_with_folderlink() {
 #[test]
 fn folder_game_launches_through_its_folderlink() {
     let home = tempfile::tempdir().unwrap();
-    let src = load_sources(&settings(), home.path());
+    let src = load_sources(&settings(), home.path(), &home.path().join("systems"));
     let (batch, _) = build_batch(&src, &[], true, &home.path().join("gu-media"));
     let mut lib = Library::open_in_memory().unwrap();
     lib.apply_import(&batch, 1).unwrap();
@@ -166,7 +173,7 @@ fn warns_when_the_rom_folder_is_missing() {
         rom_dir: Some(missing.clone()),
         ..Settings::default()
     };
-    let src = load_sources(&s, home.path());
+    let src = load_sources(&s, home.path(), &home.path().join("systems"));
     assert!(
         src.warnings
             .iter()
@@ -174,4 +181,56 @@ fn warns_when_the_rom_folder_is_missing() {
         "{:?}",
         src.warnings
     );
+}
+
+#[test]
+fn without_es_de_the_built_in_systems_are_used() {
+    let home = tempfile::tempdir().unwrap();
+    let settings = Settings {
+        rom_dir: Some(home.path().join("roms")),
+        ..Settings::default()
+    };
+    let src = load_sources(&settings, home.path(), &home.path().join("systems"));
+    assert!(src.location.is_none());
+    assert!(src.systems.iter().any(|s| s.name == "snes"));
+    assert!(src.rules.emulators.contains_key("RETROARCH"));
+    assert!(
+        !src.warnings.iter().any(|w| w.contains("ES-DE")),
+        "no ES-DE warning when it is not there: {:?}",
+        src.warnings
+    );
+}
+
+#[test]
+fn es_de_custom_systems_and_user_overrides_are_layered() {
+    let home = tempfile::tempdir().unwrap();
+    let data = home.path().join("ES-DE");
+    std::fs::create_dir_all(data.join("gamelists")).unwrap();
+    std::fs::create_dir_all(data.join("custom_systems")).unwrap();
+    std::fs::write(
+        data.join("custom_systems/es_systems.xml"),
+        r#"<?xml version="1.0"?>
+<systemList><system><name>snes</name><fullname>Super Nintendo</fullname><path>%ROMPATH%\snes</path>
+<extension>.sfc .bs</extension>
+<command label="Snes9x - Current">%EMULATOR_RETROARCH% -L %CORE_RETROARCH%\snes9x_libretro.dll %ROM%</command>
+<platform>snes</platform></system></systemList>"#,
+    )
+    .unwrap();
+    let systems_dir = home.path().join("systems");
+    std::fs::create_dir_all(&systems_dir).unwrap();
+    std::fs::write(
+        systems_dir.join("mine.json"),
+        r#"[{"id":"snes","name":"Mine"}]"#,
+    )
+    .unwrap();
+    let settings = Settings {
+        esde_data_dir: Some(data),
+        rom_dir: Some(home.path().join("roms")),
+        ..Settings::default()
+    };
+    let src = load_sources(&settings, home.path(), &systems_dir);
+    let snes = src.systems.iter().find(|s| s.name == "snes").unwrap();
+    assert!(snes.extensions.contains(&".bs".to_string()));
+    let cat = src.catalog.iter().find(|s| s.id == "snes").unwrap();
+    assert_eq!(cat.name, "Mine", "the user override wins on the name");
 }

@@ -449,6 +449,60 @@ pub fn cheevos_logout(app: AppHandle) -> CmdResult<()> {
     app.state::<AppState>().cheevos_logout().map_err(err)
 }
 
+#[derive(serde::Serialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct StoresStatus {
+    pub steam_connected: bool,
+    pub steam_id: Option<String>,
+    /// Unix seconds of the last successful Steam refresh.
+    #[ts(type = "number | null")]
+    pub steam_refreshed_at: Option<i64>,
+    pub steam_owned: usize,
+    pub gog_galaxy: bool,
+    pub legendary: bool,
+}
+
+#[tauri::command(async)]
+pub fn stores_status(app: AppHandle) -> StoresStatus {
+    app.state::<AppState>().stores_status()
+}
+
+/// Saves the key, asks Steam once (so a wrong key or a private profile is reported now),
+/// then starts an import.
+#[tauri::command]
+pub async fn steam_connect(app: AppHandle, key: String) -> CmdResult<usize> {
+    let state_app = app.clone();
+    let n = blocking(move || {
+        state_app
+            .state::<AppState>()
+            .steam_connect(&key)
+            .map_err(err)
+    })
+    .await?;
+    start_import(app);
+    Ok(n)
+}
+
+#[tauri::command]
+pub async fn steam_disconnect(app: AppHandle) -> CmdResult<()> {
+    let state_app = app.clone();
+    blocking(move || {
+        state_app
+            .state::<AppState>()
+            .steam_disconnect()
+            .map_err(err)
+    })
+    .await?;
+    start_import(app);
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub fn install_store_game(app: AppHandle, id: i64) -> CmdResult<()> {
+    app.state::<AppState>().install_store_game(id).map_err(err)
+}
+
 #[tauri::command]
 pub async fn game_cheevos(
     app: AppHandle,

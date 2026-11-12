@@ -1,0 +1,33 @@
+{
+  "catalogVersion": 1,
+  "systems": [
+    {
+      "id": "snes",
+      "name": "Super Nintendo",
+      "fullName": "Nintendo SNES (Super Nintendo)",
+      "kind": "console",
+      "extensions": [".sfc"],
+      "aliases": ["snes"],
+      "commands": [
+        {
+          "label": "Snes9x - Current",
+          "template": "%EMULATOR_RETROARCH% -L %CORE_RETROARCH%\\snes9x_libretro.dll %ROM%"
+        }
+      ]
+    },
+    {
+      "id": "megadrive",
+      "name": "Mega Drive",
+      "fullName": "Sega Mega Drive",
+      "kind": "console",
+      "extensions": [".md"],
+      "aliases": ["megadrive"],
+      "commands": [
+        {
+          "label": "Genesis Plus GX",
+          "template": "%EMULATOR_RETROARCH% -L %CORE_RETROARCH%\\genesis_plus_gx_libretro.dll %ROM%"
+        }
+      ]
+    }
+  ]
+}

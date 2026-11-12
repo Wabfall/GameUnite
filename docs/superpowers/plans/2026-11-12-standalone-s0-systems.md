@@ -1,6 +1,6 @@
 # Standalone S0: built-in system definitions, implementation plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** GameUnite knows its systems, their extensions and their launch commands without an ES-DE install: on a PC where ES-DE was never installed, every supported system appears and its games launch with the emulators installed by E1; an existing ES-DE user sees no change.
 
@@ -52,7 +52,7 @@ As in the S4 plan: `cargo test -p <crate>`, clippy with `-D warnings`, bindings 
 - Create: `crates/gu-systems/Cargo.toml`, `crates/gu-systems/src/lib.rs`
 - Modify: root `Cargo.toml` (`members` and `[workspace.dependencies] gu-systems = { path = "crates/gu-systems" }`)
 
-- [ ] **Step 1: Write the failing test** in `lib.rs`:
+- [x] **Step 1: Write the failing test** in `lib.rs`:
 
 ```rust
 #[cfg(test)]
@@ -91,12 +91,12 @@ mod tests {
 }
 ```
 
-- [ ] **Step 2: Run it to verify it fails**
+- [x] **Step 2: Run it to verify it fails**
 
 Run: `cargo test -p gu-systems`
 Expected: FAIL (crate empty).
 
-- [ ] **Step 3: Implement** `lib.rs`:
+- [x] **Step 3: Implement** `lib.rs`:
 
 ```rust
 //! GameUnite's own system definitions (`catalog/systems.json`), embedded at build time.
@@ -177,16 +177,16 @@ pub struct Catalog {
     pub systems: Vec<System>,
 }
 
-/// Lower case, accents removed, only letters and digits: `Super Nintendo` → `supernintendo`.
+/// Lower case, accents removed, only letters and digits: `Super Nintendo` â†’ `supernintendo`.
 pub fn fold(s: &str) -> String {
     s.chars()
         .map(|c| match c {
-            'à' | 'â' | 'ä' | 'á' | 'À' | 'Â' | 'Ä' | 'Á' => 'a',
-            'é' | 'è' | 'ê' | 'ë' | 'É' | 'È' | 'Ê' | 'Ë' => 'e',
-            'î' | 'ï' | 'í' | 'Î' | 'Ï' | 'Í' => 'i',
-            'ô' | 'ö' | 'ó' | 'Ô' | 'Ö' | 'Ó' => 'o',
-            'ù' | 'û' | 'ü' | 'ú' | 'Ù' | 'Û' | 'Ü' | 'Ú' => 'u',
-            'ç' | 'Ç' => 'c',
+            'Ã ' | 'Ã¢' | 'Ã¤' | 'Ã¡' | 'Ã€' | 'Ã‚' | 'Ã„' | 'Ã' => 'a',
+            'Ã©' | 'Ã¨' | 'Ãª' | 'Ã«' | 'Ã‰' | 'Ãˆ' | 'ÃŠ' | 'Ã‹' => 'e',
+            'Ã®' | 'Ã¯' | 'Ã­' | 'ÃŽ' | 'Ã' | 'Ã' => 'i',
+            'Ã´' | 'Ã¶' | 'Ã³' | 'Ã”' | 'Ã–' | 'Ã“' => 'o',
+            'Ã¹' | 'Ã»' | 'Ã¼' | 'Ãº' | 'Ã™' | 'Ã›' | 'Ãœ' | 'Ãš' => 'u',
+            'Ã§' | 'Ã‡' => 'c',
             c => c,
         })
         .filter(|c| c.is_alphanumeric())
@@ -220,16 +220,16 @@ impl Catalog {
 }
 ```
 
-Create `catalog/systems.json` with the `ONE` content for now (Task 2 replaces it) and an empty `catalog/es_find_rules.xml` containing `<ruleList></ruleList>`. Create empty `convert.rs` and `overrides.rs` (`//! …` header only).
+Create `catalog/systems.json` with the `ONE` content for now (Task 2 replaces it) and an empty `catalog/es_find_rules.xml` containing `<ruleList></ruleList>`. Create empty `convert.rs` and `overrides.rs` (`//! â€¦` header only).
 
 `Cargo.toml` of the crate: `serde`, `serde_json` from the workspace; `gu-esde` (for `SystemDef`, `CommandDef`, `parse_find_rules`); `gu-emu` (Task 3); dev: `tempfile`.
 
-- [ ] **Step 4: Run the tests**
+- [x] **Step 4: Run the tests**
 
 Run: `cargo test -p gu-systems`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add Cargo.toml Cargo.lock crates/gu-systems catalog/systems.json catalog/es_find_rules.xml
@@ -247,7 +247,7 @@ git commit -m "feat(systems): gu-systems crate and catalog types"
 - Create: `catalog/SYSTEMS.md`
 - Modify: `THIRD-PARTY.md`
 
-- [ ] **Step 1: Write the failing test** in `convert.rs`:
+- [x] **Step 1: Write the failing test** in `convert.rs`:
 
 ```rust
 #[cfg(test)]
@@ -315,12 +315,12 @@ mod tests {
 }
 ```
 
-- [ ] **Step 2: Run it to verify it fails**
+- [x] **Step 2: Run it to verify it fails**
 
 Run: `cargo test -p gu-systems convert`
 Expected: FAIL.
 
-- [ ] **Step 3: Implement** `convert.rs`:
+- [x] **Step 3: Implement** `convert.rs`:
 
 ```rust
 //! Between catalog entries and ES-DE's `SystemDef` (what the launcher reads).
@@ -400,7 +400,7 @@ pub fn to_def(s: &System) -> SystemDef {
 
 `bin/systems-import.rs`: arguments `<es_systems.xml> <es_find_rules.xml> <out systems.json> [--keep <system ids file>]`. It parses the XML with `gu_esde::systems::parse_systems`, reads the current `catalog/systems.json` as `previous`, runs `from_esde` for every system, keeps only the systems listed in `--keep` when given (else all), writes pretty JSON (2 spaces, trailing newline) and prints a summary: systems added, removed, commands changed (label and template). It copies the find rules file as is to `catalog/es_find_rules.xml`. Write it with `std::env::args` like `crates/gu-install/src/bin/catalog-refresh.rs` (read it first and follow its style for errors and output).
 
-- [ ] **Step 4: Generate the real catalog.** Source: the ES-DE release the user has (`scoop\apps\es-de\current\resources\systems\windows\`) or the tag of the ES-DE GitLab repository (`resources/systems/windows/es_systems.xml` and `es_find_rules.xml`); note the version and date in `catalog/SYSTEMS.md`. Run:
+- [x] **Step 4: Generate the real catalog.** Source: the ES-DE release the user has (`scoop\apps\es-de\current\resources\systems\windows\`) or the tag of the ES-DE GitLab repository (`resources/systems/windows/es_systems.xml` and `es_find_rules.xml`); note the version and date in `catalog/SYSTEMS.md`. Run:
 
 ```bash
 cargo run -p gu-systems --bin systems-import -- <es_systems.xml> <es_find_rules.xml> catalog/systems.json
@@ -408,14 +408,14 @@ cargo run -p gu-systems --bin systems-import -- <es_systems.xml> <es_find_rules.
 
 Keep every system (ES-DE's ids are the identity of existing games; hiding is a setting, not a catalog matter).
 
-- [ ] **Step 5: Licence.** Open ES-DE's `LICENSE` at the same tag and check that it is MIT for the `resources/` folder. Add to `THIRD-PARTY.md` a section "ES-DE system definitions and find rules" with the copyright line and the full MIT text, and the files it covers (`catalog/systems.json` commands, `catalog/es_find_rules.xml`). If the licence is not MIT for these files, stop and report: the spec's section 11 needs a decision.
+- [x] **Step 5: Licence.** Open ES-DE's `LICENSE` at the same tag and check that it is MIT for the `resources/` folder. Add to `THIRD-PARTY.md` a section "ES-DE system definitions and find rules" with the copyright line and the full MIT text, and the files it covers (`catalog/systems.json` commands, `catalog/es_find_rules.xml`). If the licence is not MIT for these files, stop and report: the spec's section 11 needs a decision.
 
-- [ ] **Step 6: Run the tests**
+- [x] **Step 6: Run the tests**
 
 Run: `cargo test -p gu-systems`
 Expected: PASS (`reads_a_catalog` now runs on the inline `ONE`, not on the file).
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add crates/gu-systems catalog THIRD-PARTY.md
@@ -435,7 +435,7 @@ The catalog becomes the only source of the per-system tables. First fill it from
 
 `gu-esde` cannot depend on `gu-systems` (which depends on it). Move what `gu-esde::known` provides (`known()` used by `from_esde` and by the import for manufacturer and year) the other way: after this task, `gu-systems::convert::from_esde` takes manufacturer and year from `previous` only, and the import (`gu-app`) reads them from the catalog. Delete `gu-esde/src/known.rs` at the end of the task, and fix its callers (`grep -rn "known::" crates`).
 
-- [ ] **Step 1: Write a one-shot fill test** (ignored, run by hand) in `crates/gu-systems/tests/catalog.rs`, which prints the JSON fragments to paste:
+- [x] **Step 1: Write a one-shot fill test** (ignored, run by hand) in `crates/gu-systems/tests/catalog.rs`, which prints the JSON fragments to paste:
 
 ```rust
 /// Run once with `cargo test -p gu-systems --test catalog fill -- --ignored --nocapture`,
@@ -454,9 +454,9 @@ fn fill() {
 
 Read `platforms.rs` and `consoles.rs` first: use their real field names in the `println!` (the struct `Platform` and the `TABLE` tuple). Add `gu-cheevos` and `gu-scraper` as dev-dependencies of `gu-systems` for this step only.
 
-- [ ] **Step 2: Fill `catalog/systems.json`** with the printed values (`ids.*`, and `kind` per system: `handheld` for gb, gbc, gba, nds, n3ds, psp, psvita, gamegear, ngp, ngpc, wonderswan…; `arcade` for arcade, mame, fbneo, neogeo, naomi, atomiswave…; `computer` for the computer systems), and add folder aliases for the systems GameUnite supports today (at least: the No-Intro / Redump names of section 5.2 of the spec, the English and French names, and the EmuDeck / RetroBat folder names when they differ from the ES-DE id, e.g. `genesis`, `megadrive`, `psx`/`ps1`, `gc`/`gamecube`, `n3ds`/`3ds`).
+- [x] **Step 2: Fill `catalog/systems.json`** with the printed values (`ids.*`, and `kind` per system: `handheld` for gb, gbc, gba, nds, n3ds, psp, psvita, gamegear, ngp, ngpc, wonderswanâ€¦; `arcade` for arcade, mame, fbneo, neogeo, naomi, atomiswaveâ€¦; `computer` for the computer systems), and add folder aliases for the systems GameUnite supports today (at least: the No-Intro / Redump names of section 5.2 of the spec, the English and French names, and the EmuDeck / RetroBat folder names when they differ from the ES-DE id, e.g. `genesis`, `megadrive`, `psx`/`ps1`, `gc`/`gamecube`, `n3ds`/`3ds`).
 
-- [ ] **Step 3: Replace the ignored test by the validation tests:**
+- [x] **Step 3: Replace the ignored test by the validation tests:**
 
 ```rust
 use gu_systems::{Catalog, Kind};
@@ -504,14 +504,14 @@ fn the_built_in_find_rules_parse() {
 
 Check the RetroAchievements console ids above against `consoles.rs` before relying on them (SNES is 3 and PlayStation 12 in RetroAchievements' list).
 
-- [ ] **Step 4: Make the old tables read the catalog.** `consoles.rs`: `console_of(system)` returns `Catalog::embedded().get(system)?.ids.retroachievements` (cache the catalog in a `LazyLock<Catalog>` in `gu-systems`: add `pub fn catalog() -> &'static Catalog`). `platforms.rs`: build its `Platform` list from the catalog's `ids` (keep the public API the scraper uses; only the data source changes). Keep each module's tests: they now check the catalog's values.
+- [x] **Step 4: Make the old tables read the catalog.** `consoles.rs`: `console_of(system)` returns `Catalog::embedded().get(system)?.ids.retroachievements` (cache the catalog in a `LazyLock<Catalog>` in `gu-systems`: add `pub fn catalog() -> &'static Catalog`). `platforms.rs`: build its `Platform` list from the catalog's `ids` (keep the public API the scraper uses; only the data source changes). Keep each module's tests: they now check the catalog's values.
 
-- [ ] **Step 5: Run everything**
+- [x] **Step 5: Run everything**
 
 Run: `cargo test --workspace`
 Expected: PASS.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add catalog crates
@@ -526,7 +526,7 @@ git commit -m "refactor(systems): names, kinds, scraper and RetroAchievements id
 - Modify: `crates/gu-systems/src/overrides.rs`
 - Modify: `crates/gu-core/src/paths.rs` (`systems_dir()` = `config_dir/systems`)
 
-- [ ] **Step 1: Write the failing tests** in `overrides.rs`:
+- [x] **Step 1: Write the failing tests** in `overrides.rs`:
 
 ```rust
 #[cfg(test)]
@@ -597,12 +597,12 @@ mod tests {
 
 Create `crates/gu-systems/tests/fixtures/two.json`: a catalog with `snes` (from Task 1's `ONE`) and a minimal `megadrive`.
 
-- [ ] **Step 2: Run them to verify they fail**
+- [x] **Step 2: Run them to verify they fail**
 
 Run: `cargo test -p gu-systems overrides`
 Expected: FAIL.
 
-- [ ] **Step 3: Implement** `overrides.rs`:
+- [x] **Step 3: Implement** `overrides.rs`:
 
 ```rust
 //! User overrides (`config_dir\systems\*.json`, a JSON array per file) and imported ES-DE
@@ -705,12 +705,12 @@ Run `cargo fmt` (the compact `if` lines above are expanded by it).
 
 Also add `SystemOverride::from_esde(def: &SystemDef) -> SystemOverride` (all fields `Some` from the ES-DE definition, `commands` as converted by `convert::from_esde`): Task 5 uses it for ES-DE custom systems.
 
-- [ ] **Step 4: Run the tests**
+- [x] **Step 4: Run the tests**
 
 Run: `cargo test -p gu-systems`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/gu-systems crates/gu-core
@@ -726,7 +726,7 @@ git commit -m "feat(systems): user overrides merged over the built-in catalog"
 - Modify: `crates/gu-app/Cargo.toml` (`gu-systems.workspace = true`)
 - Test: `crates/gu-app/tests/pipeline.rs`
 
-- [ ] **Step 1: Write the failing tests** in `crates/gu-app/tests/pipeline.rs` (follow the file's existing helpers for a temporary home and settings):
+- [x] **Step 1: Write the failing tests** in `crates/gu-app/tests/pipeline.rs` (follow the file's existing helpers for a temporary home and settings):
 
 ```rust
 #[test]
@@ -750,24 +750,24 @@ fn es_de_custom_systems_and_user_overrides_are_layered() {
 
 Write the second test fully with the module's ES-DE fixture helpers (search `custom_systems` in `crates/gu-app/tests/`): an ES-DE custom `snes` with `.sfc .bs`, and a file `<config>/systems/mine.json` with `[{"id":"snes","name":"Mine"}]`; assert the merged `SystemDef` has `.bs` and that the catalog entry seen by the UI (Task 7) has `name == "Mine"`.
 
-- [ ] **Step 2: Run them to verify they fail**
+- [x] **Step 2: Run them to verify they fail**
 
 Run: `cargo test -p gu-app --test pipeline`
 Expected: FAIL (no systems without ES-DE).
 
-- [ ] **Step 3: Implement.** In `load_sources`:
+- [x] **Step 3: Implement.** In `load_sources`:
   - systems: `let custom = custom_systems (as today, parsed from ES-DE's custom_systems file) mapped with SystemOverride::from_esde; let (user, w) = gu_systems::overrides::load_dir(&systems_dir); let merged = merge(gu_systems::catalog().systems.clone(), &[custom, user]); src.systems = merged.iter().map(convert::to_def).collect();`. ES-DE's **bundled** `es_systems.xml` is no longer read (the catalog replaces it; Task 6 handles the differences).
   - rules: start from `parse_find_rules(gu_systems::FIND_RULES_XML)`; when ES-DE's bundled `es_find_rules.xml` exists, add its rules after the built-in ones for each name (ES-DE may know newer paths); then custom rules in front, as today. Keep the existing merge helper if there is one; else write `fn layer_rules(base: &mut FindRules, more: FindRules, front: bool)`.
   - the warning "ES-DE install folder not found: only custom systems are used" goes away.
   - `Sources` gets `pub catalog: Vec<gu_systems::System>` (the merged entries, for names, kinds and aliases in the UI and S1), and the import's `SystemInfo` (manufacturer, year, name) comes from it instead of `gu_esde::known`.
   - `load_sources` needs `config_dir`: add a parameter `systems_dir: &Path` and pass `paths.systems_dir()` from every caller (`grep -rn "load_sources(" crates src-tauri`).
 
-- [ ] **Step 4: Run everything**
+- [x] **Step 4: Run everything**
 
 Run: `cargo test --workspace`
 Expected: PASS. Existing tests that relied on ES-DE's bundled systems may need their fixture's systems to exist in the catalog (they do: same ids).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates src-tauri
@@ -785,7 +785,7 @@ At the first start of the version with S0, an ES-DE user's bundled definitions m
 - Modify: `crates/gu-app/src/settings.rs` (`SystemsSettings { migrated_from_esde: bool }` under `settings.systems`)
 - Modify: `src-tauri/src/state.rs` (call at start-up, before the first import)
 
-- [ ] **Step 1: Write the failing tests** in `migrate_systems.rs`:
+- [x] **Step 1: Write the failing tests** in `migrate_systems.rs`:
 
 ```rust
 #[cfg(test)]
@@ -836,19 +836,19 @@ mod tests {
 }
 ```
 
-- [ ] **Step 2: Run them to verify they fail**
+- [x] **Step 2: Run them to verify they fail**
 
 Run: `cargo test -p gu-app migrate_systems`
 Expected: FAIL.
 
-- [ ] **Step 3: Implement**: `pub struct Plan { pub overrides: Vec<SystemOverride>, pub same: usize }`; `plan(catalog, esde_bundled)` compares, per ES-DE system, the extensions (as sets) and the commands (label + template, in order) with the catalog entry of the same id; a system missing from the catalog or different becomes `SystemOverride::from_esde`. `apply(plan, systems_dir, db_path, date)` copies the database to `gameunite.db.bak-<date>` (skip if it exists), writes the overrides to `systems/es-de-<date>.json` (pretty JSON) when there are any, and returns a short text report (one line per system: "nes: extensions .unf", "custom: added"). At start-up (`state.rs`), when an ES-DE install is detected and `settings.systems.migrated_from_esde` is false: read ES-DE's bundled `es_systems.xml`, run `plan` and `apply`, log the report, show it once as a notification ("Systems: N kept from your ES-DE setup"), set the flag and save the settings. Without ES-DE, set the flag without doing anything.
+- [x] **Step 3: Implement**: `pub struct Plan { pub overrides: Vec<SystemOverride>, pub same: usize }`; `plan(catalog, esde_bundled)` compares, per ES-DE system, the extensions (as sets) and the commands (label + template, in order) with the catalog entry of the same id; a system missing from the catalog or different becomes `SystemOverride::from_esde`. `apply(plan, systems_dir, db_path, date)` copies the database to `gameunite.db.bak-<date>` (skip if it exists), writes the overrides to `systems/es-de-<date>.json` (pretty JSON) when there are any, and returns a short text report (one line per system: "nes: extensions .unf", "custom: added"). At start-up (`state.rs`), when an ES-DE install is detected and `settings.systems.migrated_from_esde` is false: read ES-DE's bundled `es_systems.xml`, run `plan` and `apply`, log the report, show it once as a notification ("Systems: N kept from your ES-DE setup"), set the flag and save the settings. Without ES-DE, set the flag without doing anything.
 
-- [ ] **Step 4: Run the tests**
+- [x] **Step 4: Run the tests**
 
 Run: `cargo test -p gu-app`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/gu-app src-tauri
@@ -863,10 +863,10 @@ git commit -m "feat(app): one-time migration of an ES-DE setup's system differen
 - Modify: the command that lists systems for `ui/src/views/SystemsEditor.svelte` (find it with `grep -rn "SystemsEditor\|systems_editor\|system_rows" src-tauri ui/src/lib/api.ts`)
 - Modify: `ui/src/views/SystemsEditor.svelte`, `ui/src/lib/i18n/en.json`, `fr.json`
 
-- [ ] **Step 1: Write the failing test** for the backend row builder: each row gets `source: "builtIn" | "override" | "esde"` (an enum with `#[derive(TS)]`), computed from which layer last touched the system (`merge` returns the ids touched by each layer: change its return type to `(Vec<System>, HashMap<String, Source>)`, and update Task 4's tests).
-- [ ] **Step 2: Run it to verify it fails**, then **implement**, then show a small badge in `SystemsEditor.svelte` next to the system name: nothing for built-in, "Custom" / "Personnalisé" for an override, "ES-DE" for an ES-DE custom system. i18n keys `systems.source.override`, `systems.source.esde`.
-- [ ] **Step 3: Run** `cargo test --workspace && npm --prefix ui run test && npm --prefix ui run check`. Expected: PASS.
-- [ ] **Step 4: Commit**
+- [x] **Step 1: Write the failing test** for the backend row builder: each row gets `source: "builtIn" | "override" | "esde"` (an enum with `#[derive(TS)]`), computed from which layer last touched the system (`merge` returns the ids touched by each layer: change its return type to `(Vec<System>, HashMap<String, Source>)`, and update Task 4's tests).
+- [x] **Step 2: Run it to verify it fails**, then **implement**, then show a small badge in `SystemsEditor.svelte` next to the system name: nothing for built-in, "Custom" / "PersonnalisÃ©" for an override, "ES-DE" for an ES-DE custom system. i18n keys `systems.source.override`, `systems.source.esde`.
+- [x] **Step 3: Run** `cargo test --workspace && npm --prefix ui run test && npm --prefix ui run check`. Expected: PASS.
+- [x] **Step 4: Commit**
 
 ```bash
 git add crates src-tauri ui
@@ -881,19 +881,19 @@ git commit -m "feat(ui): systems settings show built-in, custom and ES-DE defini
 - Modify: `catalog/SYSTEMS.md`
 - Create: `docs/manual-tests/standalone-s0.md`
 
-- [ ] **Step 1:** `catalog/SYSTEMS.md`: where the files come from (ES-DE version, date, licence), how to refresh (`systems-import`, review the printed summary, keep hand-edited fields), the rule that labels are never renamed (emulator choices are stored by label), and how to add an alias or an id.
-- [ ] **Step 2: Manual test** (`docs/manual-tests/standalone-s0.md`, format of the other files):
-  1. Windows user without ES-DE (new local account or VM): GameUnite, a ROM folder with SNES, PS1, PS2 games, emulators installed from Settings › Emulators (E1): every game launches.
+- [x] **Step 1:** `catalog/SYSTEMS.md`: where the files come from (ES-DE version, date, licence), how to refresh (`systems-import`, review the printed summary, keep hand-edited fields), the rule that labels are never renamed (emulator choices are stored by label), and how to add an alias or an id.
+- [x] **Step 2: Manual test** (`docs/manual-tests/standalone-s0.md`, format of the other files):
+  1. Windows user without ES-DE (new local account or VM): GameUnite, a ROM folder with SNES, PS1, PS2 games, emulators installed from Settings â€º Emulators (E1): every game launches.
   2. ES-DE user: before/after screenshots of the systems list, a game with a per-game emulator choice still launches with that emulator, play time and favorites intact, the migration notification lists the differences (or nothing).
   3. A user override file adding an extension: the new files appear after a re-import.
   4. A broken override file: a warning in the log, the other systems still load.
   5. ES-DE uninstalled after the migration: nothing changes.
-- [ ] **Step 3: Full check**
+- [x] **Step 3: Full check**
 
 Run: `cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && npm --prefix ui run test && npm --prefix ui run check && npm run e2e`
 Expected: PASS.
 
-- [ ] **Step 4: Commit and open the PR** "feat: built-in system definitions (standalone S0)".
+- [x] **Step 4: Commit and open the PR** "feat: built-in system definitions (standalone S0)".
 
 ```bash
 git add catalog docs
@@ -915,5 +915,5 @@ git push -u origin standalone-s0
 | 4.2 "custom emulator paths" for unknown find rules | ES-DE's rules stay layered over the built-in ones (Task 5) |
 | 4.3 migration with report and backup | Task 6 |
 | 4.3 emulator choices mapped | not needed: labels are kept identical (key decision) |
-| Settings › Systems | Task 7 (the existing editor already does hidden and order; default emulator stays in the system page) |
+| Settings â€º Systems | Task 7 (the existing editor already does hidden and order; default emulator stays in the system page) |
 | Milestone test: no ES-DE ever installed | Task 5 test, Task 8 manual test |

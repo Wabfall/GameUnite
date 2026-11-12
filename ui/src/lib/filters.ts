@@ -10,6 +10,7 @@ export const emptyFilter = (): GameFilter => ({
   minRating: null,
   favoritesOnly: false,
   neverPlayed: false,
+  installedOnly: false,
   text: null,
 });
 
@@ -21,6 +22,7 @@ export const PRESETS: { id: string; label: string; filter: Partial<GameFilter> }
   { id: "fav", label: "filter.favorites", filter: { favoritesOnly: true } },
   { id: "top", label: "filter.top", filter: { minRating: 0.8 } },
   { id: "never", label: "filter.never", filter: { neverPlayed: true } },
+  { id: "installed", label: "filter.installed", filter: { installedOnly: true } },
 ];
 
 /** Sorts of a list; a collection page adds `position` in front. */
@@ -64,6 +66,7 @@ export function mergeQuery(base: Partial<GameQuery>, f: GameFilter): Partial<Gam
   if (f.minRating !== null) q.minRating = Math.max(f.minRating, base.minRating ?? 0);
   if (f.favoritesOnly) q.favoritesOnly = true;
   if (f.neverPlayed) q.neverPlayed = true;
+  if (f.installedOnly) q.installedOnly = true;
   const text = f.text?.trim();
   if (text) q.text = text;
   return q;
@@ -91,5 +94,6 @@ export function describeFilter(f: GameFilter, systemName: (id: string) => string
   if (f.minRating) parts.push(t("filter.rating_min", { n: stars(f.minRating) }));
   if (f.favoritesOnly) parts.push(t("filter.favorites"));
   if (f.neverPlayed) parts.push(t("filter.never"));
+  if (f.installedOnly) parts.push(t("filter.installed"));
   return parts.join(" · ");
 }

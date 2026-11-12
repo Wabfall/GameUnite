@@ -16,6 +16,10 @@ pub struct LaunchPrefs {
     pub folderlink: Option<String>,
     pub launch_uri: Option<String>,
     pub install_dir: Option<String>,
+    /// False for an owned PC game that is not installed.
+    pub installed: bool,
+    /// Opens the store client on an owned game that is not installed.
+    pub install_uri: Option<String>,
     /// GameUnite's choice for this game.
     pub game_override: Option<String>,
     /// ES-DE's `<altemulator>`.
@@ -102,7 +106,8 @@ impl Library {
             .conn
             .query_row(
                 "SELECT g.system_id, g.path, g.name, g.is_dir, g.folderlink, g.launch_uri, g.install_dir, \
-                 u.emulator_override, g.alt_emulator, s.emulator_override, s.alt_emulator, u.disc_choice \
+                 u.emulator_override, g.alt_emulator, s.emulator_override, s.alt_emulator, u.disc_choice, \
+                 g.installed, g.install_uri \
                  FROM games g JOIN systems s ON s.id = g.system_id \
                  LEFT JOIN game_user u ON u.game_id = g.id WHERE g.id = ?1",
                 [id],
@@ -120,6 +125,8 @@ impl Library {
                         system_override: r.get(9)?,
                         system_alt: r.get(10)?,
                         disc_choice: r.get(11)?,
+                        installed: r.get(12)?,
+                        install_uri: r.get(13)?,
                     })
                 },
             )

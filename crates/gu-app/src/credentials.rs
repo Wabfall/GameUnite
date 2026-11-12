@@ -13,6 +13,9 @@ pub const DEV_ENTRY: &str = "screenscraper-dev";
 pub const RA_ENTRY: &str = "retroachievements";
 /// User name, token and Unix seconds of the login.
 pub const RA_TOKEN_ENTRY: &str = "retroachievements-token";
+/// Steam Web API key (https://steamcommunity.com/dev/apikey). Not a password: it only reads
+/// public data, but it is personal, so it lives here and never in the settings or the log.
+pub const STEAM_KEY_ENTRY: &str = "steam-webapi";
 
 pub trait Secrets: Send + Sync {
     fn get(&self, entry: &str) -> Option<String>;
@@ -152,6 +155,20 @@ pub fn clear_ra(s: &dyn Secrets) -> anyhow::Result<()> {
     s.delete(RA_TOKEN_ENTRY)
 }
 
+pub fn steam_key(s: &dyn Secrets) -> Option<String> {
+    s.get(STEAM_KEY_ENTRY).filter(|k| !k.is_empty())
+}
+
+/// An empty key forgets it.
+pub fn set_steam_key(s: &dyn Secrets, key: &str) -> anyhow::Result<()> {
+    let key = key.trim();
+    if key.is_empty() {
+        s.delete(STEAM_KEY_ENTRY)
+    } else {
+        s.set(STEAM_KEY_ENTRY, key)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -198,5 +215,18 @@ mod tests {
         set_ra_token(&s, "me", "tok", 1).unwrap();
         set_ra_token(&s, "", "", 0).unwrap();
         assert!(get_ra_token(&s).is_none());
+    }
+
+    #[test]
+    fn steam_web_api_key() {
+        let s = MemSecrets::default();
+        assert!(steam_key(&s).is_none());
+        set_steam_key(&s, " ABCDEF0123456789ABCDEF0123456789 ").unwrap();
+        assert_eq!(
+            steam_key(&s).as_deref(),
+            Some("ABCDEF0123456789ABCDEF0123456789")
+        );
+        set_steam_key(&s, "").unwrap();
+        assert!(steam_key(&s).is_none());
     }
 }

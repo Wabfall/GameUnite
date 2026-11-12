@@ -2,8 +2,19 @@
 //! shows every console with games; these preferences are applied right after it.
 
 use crate::{Library, Result};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use ts_rs::TS;
+
+/// Which layer last touched a system: the catalog, a user override, or an ES-DE custom system.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(rename_all = "camelCase", export)]
+pub enum SystemSource {
+    #[default]
+    BuiltIn,
+    Override,
+    Esde,
+}
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -15,6 +26,7 @@ pub struct SystemEntry {
     #[ts(type = "number")]
     pub game_count: i64,
     pub hidden: bool,
+    pub source: SystemSource,
 }
 
 impl Library {
@@ -53,6 +65,7 @@ impl Library {
                 manufacturer: r.get(2)?,
                 game_count: r.get(3)?,
                 hidden: r.get(4)?,
+                source: SystemSource::BuiltIn,
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)

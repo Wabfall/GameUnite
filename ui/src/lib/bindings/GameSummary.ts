@@ -20,4 +20,8 @@ excerpt: string | null,
 /**
  * Hidden by the user (listed only when hidden games are shown).
  */
-hidden: boolean, };
+hidden: boolean, 
+/**
+ * False for an owned PC game that is not installed.
+ */
+installed: boolean, };

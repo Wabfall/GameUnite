@@ -20,6 +20,7 @@ pub struct Settings {
     pub language: Option<String>,
     pub input: InputSettings,
     pub library: LibrarySettings,
+    pub systems: SystemsSettings,
     pub esde: EsdeCompat,
     pub launch: LaunchSettings,
     pub events: EventSettings,
@@ -56,6 +57,15 @@ impl Default for LibrarySettings {
             system_order: Vec::new(),
         }
     }
+}
+
+/// GameUnite's own system definitions (S0).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(default, rename_all = "camelCase")]
+#[ts(export)]
+pub struct SystemsSettings {
+    /// The one-time conversion of an ES-DE setup's differences to overrides was done.
+    pub migrated_from_esde: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -122,6 +132,14 @@ pub struct PcGamesSettings {
     pub steam: bool,
     pub epic: bool,
     pub ubisoft: bool,
+    pub gog: bool,
+    pub ea: bool,
+    pub battlenet: bool,
+    pub xbox: bool,
+    /// List owned games that are not installed (Steam account, GOG Galaxy, Heroic).
+    pub show_owned: bool,
+    /// SteamID64 to use instead of the one read from the Steam client.
+    pub steam_id: Option<String>,
     /// Keys like `steam:1145360`.
     pub exclude: Vec<String>,
     /// Skip ES-DE `windows` entries that launch a detected store game.
@@ -134,8 +152,28 @@ impl Default for PcGamesSettings {
             steam: true,
             epic: true,
             ubisoft: true,
+            gog: true,
+            ea: true,
+            battlenet: true,
+            xbox: true,
+            show_owned: true,
+            steam_id: None,
             exclude: Vec::new(),
             hide_esde_duplicates: true,
+        }
+    }
+}
+
+impl PcGamesSettings {
+    pub fn pc_sources(&self) -> gu_pcgames::PcSources {
+        gu_pcgames::PcSources {
+            steam: self.steam,
+            epic: self.epic,
+            ubisoft: self.ubisoft,
+            gog: self.gog,
+            ea: self.ea,
+            battlenet: self.battlenet,
+            xbox: self.xbox,
         }
     }
 }

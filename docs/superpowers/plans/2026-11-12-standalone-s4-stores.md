@@ -1,6 +1,6 @@
 # Standalone S4: store accounts and owned games, implementation plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** GameUnite lists every PC game the user owns, not only the installed ones: installed games launch as today, owned but not installed games appear greyed out with "Install" (which opens the store client on that game), and GOG, EA app, Battle.net and Xbox app games are detected alongside Steam, Epic and Ubisoft.
 
@@ -96,10 +96,10 @@ Several formats below come from community documentation (Playnite, Legendary, GO
 - Create: `crates/gu-pcgames/tests/fixtures/README.md`
 - Create: the fixture files listed below
 
-- [ ] **Step 1: Steam.** Copy `<Steam>\config\loginusers.vdf` to `fixtures/steam/loginusers.vdf`, then replace every SteamID64 by `76561190000000001`, `76561190000000002` and every `AccountName`/`PersonaName` by `user1`, `user2`.
-- [ ] **Step 2: Steam Web API.** In a browser, open `https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?key=<your key>&steamid=<your id>&include_appinfo=1&include_played_free_games=1&format=json`. Save the answer, keep 5 games (one never played: `rtime_last_played` 0), save as `fixtures/steam/owned.json`.
-- [ ] **Step 3: Legendary / Heroic** (if Heroic is installed and logged in to Epic): copy 3 files of `%APPDATA%\heroic\legendaryConfig\legendary\metadata\` (one game, one DLC, one non-game app if any) to `fixtures/legendary/metadata/`.
-- [ ] **Step 4: GOG Galaxy** (if installed): copy `%ProgramData%\GOG.com\Galaxy\storage\galaxy-2.0.db` to a temporary folder, and with `sqlite3` keep only the tables `ProductPurchaseDates`, `GamePieces`, `GamePieceTypes`, `InstalledBaseProducts` and 3 games:
+- [x] **Step 1: Steam.** Copy `<Steam>\config\loginusers.vdf` to `fixtures/steam/loginusers.vdf`, then replace every SteamID64 by `76561190000000001`, `76561190000000002` and every `AccountName`/`PersonaName` by `user1`, `user2`.
+- [x] **Step 2: Steam Web API.** In a browser, open `https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?key=<your key>&steamid=<your id>&include_appinfo=1&include_played_free_games=1&format=json`. Save the answer, keep 5 games (one never played: `rtime_last_played` 0), save as `fixtures/steam/owned.json`.
+- [x] **Step 3: Legendary / Heroic** (if Heroic is installed and logged in to Epic): copy 3 files of `%APPDATA%\heroic\legendaryConfig\legendary\metadata\` (one game, one DLC, one non-game app if any) to `fixtures/legendary/metadata/`.
+- [x] **Step 4: GOG Galaxy** (if installed): copy `%ProgramData%\GOG.com\Galaxy\storage\galaxy-2.0.db` to a temporary folder, and with `sqlite3` keep only the tables `ProductPurchaseDates`, `GamePieces`, `GamePieceTypes`, `InstalledBaseProducts` and 3 games:
   ```sql
   .schema ProductPurchaseDates
   .schema GamePieces
@@ -107,9 +107,9 @@ Several formats below come from community documentation (Playnite, Legendary, GO
   SELECT gp.releaseKey, gp.value FROM GamePieces gp JOIN GamePieceTypes t ON t.id = gp.gamePieceTypeId WHERE t.type = 'title' LIMIT 3;
   ```
   Write the `.schema` output and the 3 rows in `fixtures/gog/schema.sql` (the test builds its database from this file; no binary fixture).
-- [ ] **Step 5: EA, Battle.net, Xbox** (whatever is installed): copy one `__Installer\installerdata.xml` to `fixtures/ea/`, one `MicrosoftGame.config` to `fixtures/xbox/`, and note one Battle.net uninstall string (`reg query HKLM\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall /s /f "Battle.net\Agent"`) in `fixtures/battlenet/uninstall.txt`.
-- [ ] **Step 6:** In `fixtures/README.md`, list each file, where it comes from, the date and what was anonymised. A store you could not capture: write "not captured" and keep the format documented in the task, marked as unverified in the PR.
-- [ ] **Step 7: Commit**
+- [x] **Step 5: EA, Battle.net, Xbox** (whatever is installed): copy one `__Installer\installerdata.xml` to `fixtures/ea/`, one `MicrosoftGame.config` to `fixtures/xbox/`, and note one Battle.net uninstall string (`reg query HKLM\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall /s /f "Battle.net\Agent"`) in `fixtures/battlenet/uninstall.txt`.
+- [x] **Step 6:** In `fixtures/README.md`, list each file, where it comes from, the date and what was anonymised. A store you could not capture: write "not captured" and keep the format documented in the task, marked as unverified in the PR.
+- [x] **Step 7: Commit**
 
 ```bash
 git add crates/gu-pcgames/tests/fixtures
@@ -125,7 +125,7 @@ git commit -m "test(pcgames): real store files as fixtures, anonymised"
 - Modify: `crates/gu-pcgames/src/steam.rs`, `epic.rs`, `ubisoft.rs` (new fields in their `PcGame { … }` literals)
 - Modify: `crates/gu-app/src/pipeline.rs:612-625` (test helper `pc`)
 
-- [ ] **Step 1: Write the failing test** at the end of `lib.rs`:
+- [x] **Step 1: Write the failing test** at the end of `lib.rs`:
 
 ```rust
 #[cfg(test)]
@@ -177,12 +177,12 @@ mod tests {
 }
 ```
 
-- [ ] **Step 2: Run it to verify it fails**
+- [x] **Step 2: Run it to verify it fails**
 
 Run: `cargo test -p gu-pcgames`
 Expected: compile errors (`Store::Gog`, `install_uri`, `merge_owned` not found).
 
-- [ ] **Step 3: Implement.** In `lib.rs`:
+- [x] **Step 3: Implement.** In `lib.rs`:
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -275,12 +275,12 @@ In every existing `PcGame { … }` literal (steam.rs `read_manifest`, epic.rs, u
 
 and in `steam.rs` `read_manifest`, set `install_uri: Some(format!("steam://install/{appid}"))` (compute it before `id: appid` moves the string). In `epic.rs`, set `install_uri: Some(format!("com.epicgames.launcher://apps/{}?action=install", item.app_name))` before `id: item.app_name`.
 
-- [ ] **Step 4: Run the tests**
+- [x] **Step 4: Run the tests**
 
 Run: `cargo test -p gu-pcgames && cargo test -p gu-app`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/gu-pcgames crates/gu-app/src/pipeline.rs
@@ -295,7 +295,7 @@ git commit -m "feat(pcgames): owned games, install URIs and new stores in the mo
 - Modify: `crates/gu-pcgames/src/steam.rs`
 - Test: same file
 
-- [ ] **Step 1: Write the failing tests** in `steam.rs` `mod tests`:
+- [x] **Step 1: Write the failing tests** in `steam.rs` `mod tests`:
 
 ```rust
     #[test]
@@ -349,12 +349,12 @@ git commit -m "feat(pcgames): owned games, install URIs and new stores in the mo
 
 If Task 0 could not capture `owned.json`, drop `the_captured_answer_parses`.
 
-- [ ] **Step 2: Run them to verify they fail**
+- [x] **Step 2: Run them to verify they fail**
 
 Run: `cargo test -p gu-pcgames steam`
 Expected: FAIL (`logged_in_user`, `owned_from_api` not found).
 
-- [ ] **Step 3: Implement** in `steam.rs`:
+- [x] **Step 3: Implement** in `steam.rs`:
 
 ```rust
 use serde::Deserialize;
@@ -427,12 +427,12 @@ pub fn owned_from_api(json: &str, steam_dir: &Path) -> Result<Vec<PcGame>, Strin
 
 Replace the exclusion test in `read_manifest` by `|| is_excluded(&appid, &name)`. Check `Vdf::entries()` returns `(&str, &Vdf)` pairs (it is used that way in `library_dirs`); adapt the `collect` if it yields `(&String, &Vdf)`.
 
-- [ ] **Step 4: Run the tests**
+- [x] **Step 4: Run the tests**
 
 Run: `cargo test -p gu-pcgames`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/gu-pcgames/src/steam.rs
@@ -447,7 +447,7 @@ git commit -m "feat(pcgames): Steam owned games from the Web API answer, SteamID
 - Modify: `crates/gu-pcgames/src/epic.rs`
 - Modify: `crates/gu-pcgames/src/platform.rs`
 
-- [ ] **Step 1: Write the failing test** in `epic.rs` `mod tests`:
+- [x] **Step 1: Write the failing test** in `epic.rs` `mod tests`:
 
 ```rust
     #[test]
@@ -475,12 +475,12 @@ git commit -m "feat(pcgames): Steam owned games from the Web API answer, SteamID
 
 If Task 0 captured real metadata files, add a second test that runs `epic_owned` on `tests/fixtures/legendary/metadata` and checks the game's `app_name`, and adjust the field names below to the captured files.
 
-- [ ] **Step 2: Run it to verify it fails**
+- [x] **Step 2: Run it to verify it fails**
 
 Run: `cargo test -p gu-pcgames epic`
 Expected: FAIL (`epic_owned` not found).
 
-- [ ] **Step 3: Implement** in `epic.rs`:
+- [x] **Step 3: Implement** in `epic.rs`:
 
 ```rust
 #[derive(Deserialize)]
@@ -567,12 +567,12 @@ pub fn legendary_metadata_dirs() -> Vec<PathBuf> {
 }
 ```
 
-- [ ] **Step 4: Run the tests**
+- [x] **Step 4: Run the tests**
 
 Run: `cargo test -p gu-pcgames`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/gu-pcgames/src/epic.rs crates/gu-pcgames/src/platform.rs
@@ -591,7 +591,7 @@ git commit -m "feat(pcgames): Epic owned games from Heroic or Legendary's local 
 
 GOG writes one registry key per installed game: `HKLM\SOFTWARE\WOW6432Node\GOG.com\Games\<productId>` with `gameName`, `path` and `exe`. GOG Galaxy 2.0 keeps the owned list in `%ProgramData%\GOG.com\Galaxy\storage\galaxy-2.0.db`: `ProductPurchaseDates.gameReleaseKey` (`gog_<productId>` for GOG games, other prefixes for games linked from other platforms) and the title in `GamePieces.value` (JSON `{"title": "…"}`) for the piece type `title`. Check both against Task 0's fixtures; if the column is `releaseKey` instead of `gameReleaseKey`, use what the schema says.
 
-- [ ] **Step 1: Write the failing tests** in `gog.rs`:
+- [x] **Step 1: Write the failing tests** in `gog.rs`:
 
 ```rust
 #[cfg(test)]
@@ -643,12 +643,12 @@ mod tests {
 
 If Task 0 produced `fixtures/gog/schema.sql`, build the test database from it instead of the inline schema (`conn.execute_batch(include_str!("../tests/fixtures/gog/schema.sql"))`).
 
-- [ ] **Step 2: Run them to verify they fail**
+- [x] **Step 2: Run them to verify they fail**
 
 Run: `cargo test -p gu-pcgames gog`
 Expected: FAIL (module missing).
 
-- [ ] **Step 3: Implement** `gog.rs`:
+- [x] **Step 3: Implement** `gog.rs`:
 
 ```rust
 //! GOG: installs from the registry, owned games from GOG Galaxy's local database.
@@ -775,12 +775,12 @@ pub fn galaxy_db() -> PathBuf {
 }
 ```
 
-- [ ] **Step 4: Run the tests**
+- [x] **Step 4: Run the tests**
 
 Run: `cargo test -p gu-pcgames`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/gu-pcgames
@@ -797,7 +797,7 @@ Both stores register their games in the Windows uninstall list. EA app games hav
 - Create: `crates/gu-pcgames/src/uninstall.rs`, `ea.rs`, `battlenet.rs`
 - Modify: `crates/gu-pcgames/src/lib.rs`, `platform.rs`, `Cargo.toml` (`quick-xml.workspace = true`)
 
-- [ ] **Step 1: Write the failing tests.** In `ea.rs`:
+- [x] **Step 1: Write the failing tests.** In `ea.rs`:
 
 ```rust
 #[cfg(test)]
@@ -859,12 +859,12 @@ mod tests {
 }
 ```
 
-- [ ] **Step 2: Run them to verify they fail**
+- [x] **Step 2: Run them to verify they fail**
 
 Run: `cargo test -p gu-pcgames`
 Expected: FAIL (modules missing).
 
-- [ ] **Step 3: Implement.** `uninstall.rs`:
+- [x] **Step 3: Implement.** `uninstall.rs`:
 
 ```rust
 //! Entries of the Windows uninstall list (`…\CurrentVersion\Uninstall\*`, both registry views
@@ -1035,12 +1035,12 @@ pub fn uninstall_entries() -> Vec<crate::uninstall::UninstallEntry> {
 }
 ```
 
-- [ ] **Step 4: Run the tests**
+- [x] **Step 4: Run the tests**
 
 Run: `cargo test -p gu-pcgames`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/gu-pcgames
@@ -1057,7 +1057,7 @@ PC Game Pass and Microsoft Store games installed by the Xbox app sit in `<drive>
 - Create: `crates/gu-pcgames/src/xbox.rs`
 - Modify: `crates/gu-pcgames/src/lib.rs`, `platform.rs`
 
-- [ ] **Step 1: Write the failing test** in `xbox.rs`:
+- [x] **Step 1: Write the failing test** in `xbox.rs`:
 
 ```rust
 #[cfg(test)]
@@ -1098,12 +1098,12 @@ mod tests {
 }
 ```
 
-- [ ] **Step 2: Run it to verify it fails**
+- [x] **Step 2: Run it to verify it fails**
 
 Run: `cargo test -p gu-pcgames xbox`
 Expected: FAIL (module missing).
 
-- [ ] **Step 3: Implement** `xbox.rs`:
+- [x] **Step 3: Implement** `xbox.rs`:
 
 ```rust
 //! Xbox app (PC Game Pass, Microsoft Store): `XboxGames\<Game>\Content\MicrosoftGame.config`.
@@ -1224,12 +1224,12 @@ pub fn appx_packages() -> Vec<(String, PathBuf)> {
 
 The Xbox app lets the user change the folder name (`.GamingRoot` file at the drive root); `XboxGames` is the default. Note it in the manual test (Task 13) and leave other names for later.
 
-- [ ] **Step 4: Run the tests**
+- [x] **Step 4: Run the tests**
 
 Run: `cargo test -p gu-pcgames`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/gu-pcgames
@@ -1243,7 +1243,7 @@ git commit -m "feat(pcgames): Xbox app installs"
 **Files:**
 - Modify: `crates/gu-pcgames/src/lib.rs`
 
-- [ ] **Step 1: Write the failing test** in `lib.rs` `mod tests`:
+- [x] **Step 1: Write the failing test** in `lib.rs` `mod tests`:
 
 ```rust
     #[test]
@@ -1261,12 +1261,12 @@ git commit -m "feat(pcgames): Xbox app installs"
     }
 ```
 
-- [ ] **Step 2: Run them to verify they fail**
+- [x] **Step 2: Run them to verify they fail**
 
 Run: `cargo test -p gu-pcgames`
 Expected: FAIL (`PcSources::default`, `detect_all` arity).
 
-- [ ] **Step 3: Implement.** Replace `PcSources` and `detect_all`:
+- [x] **Step 3: Implement.** Replace `PcSources` and `detect_all`:
 
 ```rust
 /// Which stores to read.
@@ -1320,12 +1320,12 @@ pub fn detect_all(sources: PcSources, owned: &[PcGame]) -> Vec<PcGame> {
 }
 ```
 
-- [ ] **Step 4: Run the tests**
+- [x] **Step 4: Run the tests**
 
 Run: `cargo test -p gu-pcgames`
 Expected: PASS. `cargo build -p gu-app` fails on the `detect_all` call: fixed in Task 9.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/gu-pcgames/src/lib.rs
@@ -1342,7 +1342,7 @@ git commit -m "feat(pcgames): detect_all reads every store and merges owned list
 - Modify: `crates/gu-library/src/import.rs`
 - Modify: `crates/gu-library/src/query.rs`
 
-- [ ] **Step 1: Write the migration**
+- [x] **Step 1: Write the migration**
 
 ```sql
 -- Owned but not installed PC games (standalone S4).
@@ -1351,7 +1351,7 @@ ALTER TABLE games ADD COLUMN install_uri TEXT;
 CREATE INDEX games_installed ON games(installed);
 ```
 
-- [ ] **Step 2: Write the failing tests** in `query.rs` `mod tests` (reuse the module's existing helpers to open a library and import a batch; read the first test of the module to copy its setup):
+- [x] **Step 2: Write the failing tests** in `query.rs` `mod tests` (reuse the module's existing helpers to open a library and import a batch; read the first test of the module to copy its setup):
 
 ```rust
     #[test]
@@ -1389,12 +1389,12 @@ CREATE INDEX games_installed ON games(installed);
 
 `Library::open_in_memory`, `batch_of` and `lib.games(…)` stand for the module's existing helpers and listing call: use their real names (search `fn ` in the test module and in `query.rs`), do not add new ones if equivalents exist.
 
-- [ ] **Step 3: Run them to verify they fail**
+- [x] **Step 3: Run them to verify they fail**
 
 Run: `cargo test -p gu-library`
 Expected: FAIL (`installed` field unknown).
 
-- [ ] **Step 4: Implement.**
+- [x] **Step 4: Implement.**
   - `ImportGame`: add `pub installed: bool` (doc: "False for an owned PC game that is not installed") and `pub install_uri: Option<String>`; `ImportGame::new` sets `installed: true, install_uri: None`.
   - `INSERT_SQL`: add `installed, install_uri` to the column list and `?22, ?23` to the values; `insert_game` passes `g.installed, g.install_uri` as the 22nd and 23rd parameters.
   - `update_sql`: add `installed = ?21, install_uri = ?22` after `install_dir = ?20`; `update_game` appends `g.installed, g.install_uri` to its `params!` list (read the function: the order of the list is the order of the numbers).
@@ -1403,12 +1403,12 @@ Expected: FAIL (`installed` field unknown).
   - `GameFilter`: add `pub installed_only: bool`; in `apply`, `q.installed_only |= self.installed_only;`.
   - `GameDetail`: add `pub install_uri: Option<String>` and select it.
 
-- [ ] **Step 5: Run the tests and regenerate the bindings**
+- [x] **Step 5: Run the tests and regenerate the bindings**
 
 Run: `cargo test -p gu-library`
 Expected: PASS, and `ui/src/lib/bindings/GameSummary.ts`, `GameQuery.ts`, `GameFilter.ts`, `GameDetail.ts` updated.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add crates/gu-library ui/src/lib/bindings
@@ -1426,7 +1426,7 @@ git commit -m "feat(library): installed state and install URI of PC games"
 - Modify: `crates/gu-app/src/lib.rs` (`pub mod stores;`)
 - Modify: `crates/gu-app/src/pipeline.rs`
 
-- [ ] **Step 1: Write the failing tests.** In `credentials.rs` `mod tests`:
+- [x] **Step 1: Write the failing tests.** In `credentials.rs` `mod tests`:
 
 ```rust
     #[test]
@@ -1500,12 +1500,12 @@ mod tests {
 
 Check the name and constructor of the fake HTTP client in `crates/gu-http/src/lib.rs` (`FakeHttp`, mentioned in its header comment) and adapt `FakeHttp::with(…)` to its real API.
 
-- [ ] **Step 2: Run them to verify they fail**
+- [x] **Step 2: Run them to verify they fail**
 
 Run: `cargo test -p gu-app stores credentials`
 Expected: FAIL.
 
-- [ ] **Step 3: Implement.** `credentials.rs`:
+- [x] **Step 3: Implement.** `credentials.rs`:
 
 ```rust
 /// Steam Web API key (https://steamcommunity.com/dev/apikey). Not a password: it only reads
@@ -1660,12 +1660,12 @@ Check `SeedUser`'s field types (`playtime_s` may be `u64` or `i64`, `last_played
 
 Also extend `pipeline.rs`'s existing test that builds a PC system: an owned, uninstalled `PcGame` must give an `ImportGame` with `installed == false` and its `install_uri`.
 
-- [ ] **Step 4: Run the tests**
+- [x] **Step 4: Run the tests**
 
 Run: `cargo test -p gu-app`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/gu-app crates/gu-core
@@ -1681,7 +1681,7 @@ git commit -m "feat(app): Steam owned games cache, new store settings, owned gam
 - Modify: `crates/gu-app/src/cli.rs`
 - Modify: `src-tauri/src/commands.rs`, `src-tauri/src/state.rs`, `src-tauri/src/lib.rs` (command registration, where the other commands are listed)
 
-- [ ] **Step 1: Write the failing test** in `resolve.rs` `mod tests` (copy the setup of the existing PC-game test of the module):
+- [x] **Step 1: Write the failing test** in `resolve.rs` `mod tests` (copy the setup of the existing PC-game test of the module):
 
 ```rust
     #[test]
@@ -1695,12 +1695,12 @@ git commit -m "feat(app): Steam owned games cache, new store settings, owned gam
 
 `LaunchPrefs` needs the installed flag: add `pub installed: bool` and select `g.installed` in `Library::launch_prefs` (gu-library), with a test there if the module tests `launch_prefs`.
 
-- [ ] **Step 2: Run it to verify it fails**
+- [x] **Step 2: Run it to verify it fails**
 
 Run: `cargo test -p gu-app resolve`
 Expected: FAIL (the game is "launched").
 
-- [ ] **Step 3: Implement.** In `prepare`, inside `if p.system_id == PC_SYSTEM {`, first line:
+- [x] **Step 3: Implement.** In `prepare`, inside `if p.system_id == PC_SYSTEM {`, first line:
 
 ```rust
         if !p.installed {
@@ -1765,12 +1765,12 @@ In `AppState::import_now`, before `run_import`: if Steam is connected and `store
 
 CLI in `cli.rs` (same style as `--cheevos-login`): `--steam-connect <key>`, `--steam-disconnect`, `--stores-refresh` (refresh + import, prints the counts per store).
 
-- [ ] **Step 4: Run the tests and the app build**
+- [x] **Step 4: Run the tests and the app build**
 
 Run: `cargo test --workspace && cargo build -p gameunite`
 Expected: PASS (use the real package name of `src-tauri` if it differs).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates src-tauri ui/src/lib/bindings
@@ -1787,7 +1787,7 @@ git commit -m "feat(app): install command for owned games, Steam connect and dis
 - Modify: `ui/src/components/Poster.svelte`, `ui/src/components/Wide.svelte`, `ui/src/views/Game.svelte`
 - Test: `ui/src/lib/filters.test.ts`, `ui/src/lib/launch.test.ts`, `ui/src/lib/settings/sections.test.ts`
 
-- [ ] **Step 1: Write the failing tests.** `filters.test.ts`:
+- [x] **Step 1: Write the failing tests.** `filters.test.ts`:
 
 ```ts
 it("has an Installed chip", () => {
@@ -1818,12 +1818,12 @@ it("lists every store in the Stores section", () => {
 });
 ```
 
-- [ ] **Step 2: Run them to verify they fail**
+- [x] **Step 2: Run them to verify they fail**
 
 Run: `npm --prefix ui run test`
 Expected: FAIL.
 
-- [ ] **Step 3: Implement.**
+- [x] **Step 3: Implement.**
   - `api.ts`: `storesStatus`, `steamConnect(key)`, `steamDisconnect()`, `installStoreGame(id)` with `invoke`.
   - `filters.ts`: `emptyFilter` gets `installedOnly: false`; `PRESETS` gets `{ id: "installed", label: "filter.installed", filter: { installedOnly: true } }` after `never`.
   - `launch.ts`: a game with `installed === false` has the primary action `install` (calls `api.installStoreGame(id)`, then notifies `t("store.install.opened", { store })`); no play session is started.
@@ -1856,12 +1856,12 @@ Expected: FAIL.
   - `fr.json`: the same keys in French ("Installés", "Magasins", "Non installé", "Installer sur {store}", "{store} est ouvert sur ce jeu : installe-le là-bas, GameUnite le verra.", "Afficher les jeux possédés non installés", "Compte Steam", "Connecter Steam", "Clé Web API Steam", "Elle s'obtient sur steamcommunity.com/dev/apikey (n'importe quel nom de domaine convient). Les détails des jeux de ton profil doivent être publics.", "Steam connecté : {n} jeux possédés", "Déconnecter Steam", "Steam déconnecté", "Mis à jour {when}", "GOG Galaxy", "Heroic / Legendary (bibliothèque Epic)", "Trouvé : les jeux possédés sont listés", "Absent : seuls les jeux installés sont listés"). Keep the tone of the existing French strings (check whether they use "tu" or "vous" and follow it).
   - Remove the old `set.*` keys that moved, if no other item uses them.
 
-- [ ] **Step 4: Run the UI checks**
+- [x] **Step 4: Run the UI checks**
 
 Run: `npm --prefix ui run test && npm --prefix ui run check`
 Expected: PASS, no type errors.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add ui
@@ -1876,14 +1876,14 @@ git commit -m "feat(ui): Stores settings, Install action and Installed filter fo
 - Create: `e2e/tests/stores.spec.ts`
 - Modify: `e2e/fixture.ts` (if the fixture builds the library: add one uninstalled PC game)
 
-- [ ] **Step 1:** Read `e2e/fixture.ts` and one existing spec (`e2e/tests/*.spec.ts`) to see how the app is started with a test library and how assertions are written (French UI: the fixture sets `language: "fr"`).
-- [ ] **Step 2: Write the test**: the uninstalled game's tile has the "Non installé" badge; its sheet shows "Installer sur Steam"; the "Installés" chip hides it; Settings › Magasins lists the seven toggles. Opening the store is not tested (it would start Steam): stub `install_store_game` the way the existing specs stub side effects, or assert only that the button is there.
-- [ ] **Step 3: Run it**
+- [x] **Step 1:** Read `e2e/fixture.ts` and one existing spec (`e2e/tests/*.spec.ts`) to see how the app is started with a test library and how assertions are written (French UI: the fixture sets `language: "fr"`).
+- [x] **Step 2: Write the test**: the uninstalled game's tile has the "Non installé" badge; its sheet shows "Installer sur Steam"; the "Installés" chip hides it; Settings › Magasins lists the seven toggles. Opening the store is not tested (it would start Steam): stub `install_store_game` the way the existing specs stub side effects, or assert only that the button is there.
+- [x] **Step 3: Run it**
 
 Run: `npm run e2e -- stores` (use the e2e script name of the root `package.json`)
 Expected: PASS.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add e2e
@@ -1898,7 +1898,7 @@ git commit -m "test(e2e): owned games, Install action and Stores settings"
 - Create: `docs/manual-tests/standalone-s4.md`
 - Modify: `README.md`
 
-- [ ] **Step 1: Write the manual test**, in the format of the other files of `docs/manual-tests/`:
+- [x] **Step 1: Write the manual test**, in the format of the other files of `docs/manual-tests/`:
   1. Steam: connect with a real key; the owned count matches the Steam client's library (minus tools); an uninstalled game is greyed; "Install on Steam" opens Steam's install dialog for that game; after the install, the next import shows it installed with its play time kept.
   2. Wrong key → error message, key not kept. Private profile → message pointing to the privacy setting.
   3. Disconnect: owned-only games disappear after the next import (they become missing and are purged after `purgeMissingAfterDays`); installed games stay.
@@ -1908,13 +1908,13 @@ git commit -m "test(e2e): owned games, Install action and Stores settings"
   7. EA app, Battle.net, Xbox app: one installed game of each is listed and launches (note any store you could not test).
   8. Every store toggle off: nothing is read (check the log).
   9. The Xbox app's games folder renamed: not found (known limit).
-- [ ] **Step 2: README**: in the features list, the PC stores line becomes "Steam, Epic Games, GOG, Ubisoft Connect, EA app, Battle.net and Xbox app games, installed or owned (Steam account, GOG Galaxy, Heroic)".
-- [ ] **Step 3: Run the whole check**
+- [x] **Step 2: README**: in the features list, the PC stores line becomes "Steam, Epic Games, GOG, Ubisoft Connect, EA app, Battle.net and Xbox app games, installed or owned (Steam account, GOG Galaxy, Heroic)".
+- [x] **Step 3: Run the whole check**
 
 Run: `cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && npm --prefix ui run test && npm --prefix ui run check`
 Expected: PASS.
 
-- [ ] **Step 4: Commit and open the PR**
+- [x] **Step 4: Commit and open the PR**
 
 ```bash
 git add docs README.md

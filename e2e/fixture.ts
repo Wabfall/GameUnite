@@ -317,7 +317,7 @@ ${s.commands.map(([l, c]) => `    <command label="${esc(l)}">${esc(c)}</command>
     romDir: roms,
     // The suite asserts the French UI strings (the UI ships in French and English).
     language: "fr",
-    pcGames: { steam: false, epic: false, ubisoft: false },
+    pcGames: { steam: false, epic: false, ubisoft: false, gog: false, ea: false, battlenet: false, xbox: false, showOwned: false },
     screensaver: { delayMin: 0 },
     launch: { minimizeOnLaunch: false, returnToFront: false },
     scraper: { sources: [] },

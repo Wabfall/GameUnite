@@ -22,7 +22,7 @@ pub use query::{
 pub use scrape::{
     QuotaRow, ScrapeField, ScrapeJob, ScrapeScope, ScrapeTarget, ScrapedFields, SourceState,
 };
-pub use systems::SystemEntry;
+pub use systems::{SystemEntry, SystemSource};
 pub use user::{DirtyGame, EsdeDirty, GameQuality, LaunchPrefs, SessionEnd};
 
 use rusqlite::Connection;
@@ -54,6 +54,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0005_manage.sql"),
     include_str!("../migrations/0006_quality.sql"),
     include_str!("../migrations/0007_cheevos.sql"),
+    include_str!("../migrations/0008_owned.sql"),
 ];
 
 pub struct Library {

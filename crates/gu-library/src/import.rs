@@ -28,6 +28,10 @@ pub struct ImportGame {
     pub folderlink: Option<String>,
     /// Install folder of a PC store game (process monitoring, milestone 2).
     pub install_dir: Option<PathBuf>,
+    /// False for an owned PC game that is not installed.
+    pub installed: bool,
+    /// Opens the store client on a game the user owns but has not installed.
+    pub install_uri: Option<String>,
     pub media: Vec<(MediaKind, PathBuf)>,
     pub seed_user: Option<SeedUser>,
 }
@@ -43,6 +47,8 @@ impl ImportGame {
             alt_emulator: None,
             folderlink: None,
             install_dir: None,
+            installed: true,
+            install_uri: None,
             media: Vec::new(),
             seed_user: None,
         }
@@ -112,7 +118,7 @@ fn update_sql() -> String {
     format!(
         "UPDATE games SET {}, sort_name = CASE WHEN {} THEN sort_name ELSE ?13 END, \
          is_dir = ?14, source = ?15, launch_uri = ?16, alt_emulator = ?17, folderlink = ?18, install_dir = ?20, \
-         missing_since = NULL, updated_at = ?19 \
+         installed = ?21, install_uri = ?22, missing_since = NULL, updated_at = ?19 \
          WHERE id = ?1",
         sets.join(", "),
         locked("name")
@@ -121,8 +127,8 @@ fn update_sql() -> String {
 
 const INSERT_SQL: &str = "INSERT INTO games (system_id, path, name, description, release_date, developer, publisher, \
     genre, players_min, players_max, rating, kid_friendly, hidden, sort_name, is_dir, source, launch_uri, \
-    alt_emulator, folderlink, install_dir, added_at, updated_at) \
-    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?21, ?20, ?20)";
+    alt_emulator, folderlink, install_dir, installed, install_uri, added_at, updated_at) \
+    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?21, ?22, ?23, ?20, ?20)";
 
 impl Library {
     pub fn apply_import(&mut self, batch: &ImportBatch, now: i64) -> Result<ImportReport> {
@@ -265,7 +271,9 @@ fn insert_game(tx: &Transaction, system: &str, g: &ImportGame, now: i64) -> Resu
         g.alt_emulator,
         g.folderlink,
         now,
-        dir_text(&g.install_dir)
+        dir_text(&g.install_dir),
+        g.installed,
+        g.install_uri
     ])?;
     Ok(tx.last_insert_rowid())
 }
@@ -292,7 +300,9 @@ fn update_game(tx: &Transaction, sql: &str, id: i64, g: &ImportGame, now: i64) -
         g.alt_emulator,
         g.folderlink,
         now,
-        dir_text(&g.install_dir)
+        dir_text(&g.install_dir),
+        g.installed,
+        g.install_uri
     ])?;
     Ok(())
 }
