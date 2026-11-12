@@ -92,6 +92,8 @@ pub struct PlayConfig {
     pub window: Option<WindowMode>,
     /// File RetroArch appends to its configuration for a window.
     pub retroarch_window_cfg: PathBuf,
+    /// Emulator settings applied before the launch; `None` in tests and old callers.
+    pub prepare: Option<std::sync::Arc<crate::prepare::Preparer>>,
 }
 
 impl PlayConfig {
@@ -116,6 +118,10 @@ impl PlayConfig {
             poll: Duration::from_secs(2),
             window: s.launch.emulator_window.mode(),
             retroarch_window_cfg: paths.cache_dir.join("retroarch-fenetre.cfg"),
+            prepare: Some(Arc::new(crate::prepare::Preparer::from_paths(
+                paths,
+                crate::prepare::sources(s, paths),
+            ))),
         }
     }
 }
@@ -207,12 +213,42 @@ fn apply_window(cfg: &PlayConfig, target: &mut Target) {
     window::apply(r, mode, cfg_file);
 }
 
+/// Toasts for a preparation report: only what the player must know.
+pub fn prepare_messages(r: &gu_emu::Report) -> Vec<String> {
+    let mut out = Vec::new();
+    if let Some(why) = &r.refused {
+        out.push(format!("Réglages de l'émulateur non appliqués : {why}"));
+    }
+    if !r.errors.is_empty() {
+        out.push(format!(
+            "Réglages de l'émulateur : {} erreur(s), voir le journal",
+            r.errors.len()
+        ));
+    }
+    out
+}
+
 pub fn start(
     lib: &Mutex<Library>,
     cfg: &PlayConfig,
     mut target: Target,
 ) -> Result<(Running, Started), LaunchFailure> {
     apply_window(cfg, &mut target);
+    let mut prep_messages = Vec::new();
+    if let (Some(p), Plan::Command(r)) = (&cfg.prepare, &target.plan) {
+        if let Some(report) = p.run(
+            &r.program,
+            &target.system_id,
+            std::path::Path::new(&target.script_path),
+            target.id,
+            false,
+        ) {
+            for e in &report.errors {
+                tracing::warn!("prepare: {e}");
+            }
+            prep_messages = prepare_messages(&report);
+        }
+    }
     let (id, name) = (target.id, target.name.clone());
     let fail = move |kind, msg: String| LaunchFailure::new(id, &name, kind, msg);
     let (label, emulator, background) = match &target.plan {
@@ -271,7 +307,7 @@ pub fn start(
         name: target.name.clone(),
         emulator: label.clone(),
         background,
-        messages: pre.toasts(),
+        messages: prep_messages.into_iter().chain(pre.toasts()).collect(),
     };
     Ok((
         Running {
@@ -404,5 +440,33 @@ impl Running {
             messages: post.toasts(),
             alternatives,
         }
+    }
+}
+
+#[cfg(test)]
+mod prepare_tests {
+    use super::*;
+
+    #[test]
+    fn prepare_messages_are_toasted_and_never_block() {
+        let msgs = prepare_messages(&gu_emu::Report {
+            refused: Some("PCSX2 is running".into()),
+            ..Default::default()
+        });
+        assert_eq!(
+            msgs,
+            vec!["Réglages de l'émulateur non appliqués : PCSX2 is running".to_string()]
+        );
+        let msgs = prepare_messages(&gu_emu::Report {
+            by_hand: vec![gu_emu::Change {
+                role: "main".into(),
+                key: "k".into(),
+                from: None,
+                to: None,
+                reason: String::new(),
+            }],
+            ..Default::default()
+        });
+        assert!(msgs.is_empty(), "hand changes are normal: no toast");
     }
 }

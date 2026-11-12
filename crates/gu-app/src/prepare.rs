@@ -51,6 +51,11 @@ pub trait IntentSource: Send + Sync {
     fn intents(&self, ctx: &PrepareCtx) -> anyhow::Result<Vec<Intent>>;
 }
 
+/// The intent sources of the domains. Empty in E0; E2, E3 and E4 add theirs here.
+pub fn sources(_settings: &crate::settings::Settings, _paths: &AppPaths) -> Vec<Arc<dyn IntentSource>> {
+    Vec::new()
+}
+
 /// Runs the intent sources for one emulator.
 pub struct Preparer {
     dir: PathBuf,
