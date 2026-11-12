@@ -13,7 +13,7 @@ pub mod window;
 pub use command::{choose_command, resolve, LaunchContext, Resolved};
 pub use env::{HostEnv, RealEnv};
 pub use find::{find_core, find_emulator, Found};
-pub use process::{close_windows, is_running, pids_under, terminate, Tracked};
+pub use process::{close_windows, is_running, pids_under, processes, terminate, Tracked};
 pub use spawn::{open_uri, spawn};
 pub use watch::{Status, Watch};
 pub use window::WindowMode;

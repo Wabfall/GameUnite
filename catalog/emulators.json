@@ -1,0 +1,435 @@
+{
+  "catalogVersion": 3,
+  "emulators": [
+    {
+      "id": "azahar",
+      "name": "Azahar",
+      "systems": [
+        "n3ds"
+      ],
+      "license": "GPL-2.0-only",
+      "licenseUrl": "https://github.com/azahar-emu/azahar/blob/master/license.txt",
+      "homepage": "https://azahar-emu.org",
+      "donateUrl": null,
+      "policy": "direct",
+      "policyNote": "GPL-2.0; GitHub releases",
+      "downloadPage": null,
+      "assetPattern": null,
+      "windows-x64": {
+        "version": "2124.3",
+        "url": "https://github.com/azahar-emu/azahar/releases/download/2124.3/azahar-2124.3-windows-msvc.zip",
+        "sha256": "3aec840451cb5c9d800336abe2bc2aa5114f24fc06cf95182e2d1765242d20fc",
+        "size": 41563641,
+        "archive": "zip",
+        "root": "azahar-2124.3-windows-msvc",
+        "exe": "azahar.exe",
+        "portable": [
+          {
+            "dir": "user"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cemu",
+      "name": "Cemu",
+      "systems": [
+        "wiiu"
+      ],
+      "license": "MPL-2.0",
+      "licenseUrl": "https://github.com/cemu-project/Cemu/blob/main/LICENSE.txt",
+      "homepage": "https://cemu.info",
+      "donateUrl": null,
+      "policy": "direct",
+      "policyNote": "MPL-2.0; GitHub releases",
+      "downloadPage": null,
+      "assetPattern": null,
+      "windows-x64": {
+        "version": "2.6",
+        "url": "https://github.com/cemu-project/Cemu/releases/download/v2.6/cemu-2.6-windows-x64.zip",
+        "sha256": "a6bcc2bc42a362d10213819948f3152fae7d47f70067f25939b51d3ddcfb0896",
+        "size": 26374093,
+        "archive": "zip",
+        "root": "Cemu_2.6",
+        "exe": "Cemu.exe",
+        "portable": [
+          {
+            "dir": "portable"
+          }
+        ]
+      }
+    },
+    {
+      "id": "dolphin",
+      "name": "Dolphin",
+      "systems": [
+        "gc",
+        "wii"
+      ],
+      "license": "GPL-2.0-or-later",
+      "licenseUrl": "https://github.com/dolphin-emu/dolphin/blob/master/COPYING",
+      "homepage": "https://dolphin-emu.org",
+      "donateUrl": null,
+      "policy": "direct",
+      "policyNote": "GPL-2.0+; stable releases from dl.dolphin-emu.org",
+      "downloadPage": null,
+      "assetPattern": null,
+      "windows-x64": {
+        "version": "2609b",
+        "url": "https://dl.dolphin-emu.org/releases/2609b/dolphin-2609b-x64.7z",
+        "sha256": "926eb7594d885b4fba8fd9807058d90618efab4b3d75d1ef297022ba14925133",
+        "size": 20028240,
+        "archive": "7z",
+        "root": "Dolphin-x64",
+        "exe": "Dolphin.exe",
+        "portable": [
+          {
+            "touch": "portable.txt"
+          }
+        ]
+      }
+    },
+    {
+      "id": "duckstation",
+      "name": "DuckStation",
+      "systems": [
+        "psx"
+      ],
+      "license": "CC-BY-NC-ND-4.0",
+      "licenseUrl": "https://github.com/stenzek/duckstation/blob/master/LICENSE",
+      "homepage": "https://www.duckstation.org",
+      "donateUrl": null,
+      "policy": "guided",
+      "policyNote": "Its author does not allow repackaging or third-party distribution: GameUnite opens the official page and installs the file you download.",
+      "downloadPage": "https://github.com/stenzek/duckstation/releases/latest",
+      "assetPattern": "^duckstation-windows-x64-release( \\(\\d+\\))?\\.zip$",
+      "windows-x64": null
+    },
+    {
+      "id": "eden",
+      "name": "Eden",
+      "systems": [
+        "switch"
+      ],
+      "license": "GPL-3.0-or-later",
+      "licenseUrl": "https://git.eden-emu.dev/eden-emu/eden/src/branch/master/LICENSE.txt",
+      "homepage": "https://eden-emu.dev",
+      "donateUrl": null,
+      "policy": "configure-only",
+      "policyNote": "Switch emulators are the target of legal action by Nintendo (Yuzu 2024, takedown notices against Eden in 2026): GameUnite never downloads them. Already installed, it configures them.",
+      "downloadPage": null,
+      "assetPattern": null,
+      "windows-x64": null
+    },
+    {
+      "id": "flycast",
+      "name": "Flycast",
+      "systems": [
+        "dreamcast",
+        "naomi",
+        "atomiswave"
+      ],
+      "license": "GPL-2.0-only",
+      "licenseUrl": "https://github.com/flyinghead/flycast/blob/master/LICENSE",
+      "homepage": "https://github.com/flyinghead/flycast",
+      "donateUrl": null,
+      "policy": "direct",
+      "policyNote": "GPL-2.0; GitHub releases",
+      "downloadPage": null,
+      "assetPattern": null,
+      "windows-x64": {
+        "version": "2.7",
+        "url": "https://github.com/flyinghead/flycast/releases/download/v2.7/flycast-win64-2.7.zip",
+        "sha256": "7edf489ba6b3053703a18ce8233767eb71a2d89e4bda0421b312c2167a739161",
+        "size": 9885102,
+        "archive": "zip",
+        "root": "",
+        "exe": "flycast.exe",
+        "portable": []
+      }
+    },
+    {
+      "id": "mame",
+      "name": "MAME",
+      "systems": [
+        "mame"
+      ],
+      "license": "GPL-2.0-or-later",
+      "licenseUrl": "https://github.com/mamedev/mame/blob/master/COPYING",
+      "homepage": "https://www.mamedev.org",
+      "donateUrl": null,
+      "policy": "direct",
+      "policyNote": "GPL-2.0+ (core BSD-3); GitHub releases, self-extracting archive",
+      "downloadPage": null,
+      "assetPattern": null,
+      "windows-x64": {
+        "version": "mame0289",
+        "url": "https://github.com/mamedev/mame/releases/download/mame0289/mame0289b_x64.exe",
+        "sha256": "a1aa7912168c9d1b05e611906bc21b8b9be3935822aead36d12a1da363150b7d",
+        "size": 87626249,
+        "archive": "sfx",
+        "root": "",
+        "exe": "mame.exe",
+        "portable": []
+      }
+    },
+    {
+      "id": "melonds",
+      "name": "melonDS",
+      "systems": [
+        "nds"
+      ],
+      "license": "GPL-3.0-or-later",
+      "licenseUrl": "https://github.com/melonDS-emu/melonDS/blob/master/LICENSE",
+      "homepage": "https://melonds.kuribo64.net",
+      "donateUrl": null,
+      "policy": "direct",
+      "policyNote": "GPL-3.0; GitHub releases",
+      "downloadPage": null,
+      "assetPattern": null,
+      "windows-x64": {
+        "version": "1.1",
+        "url": "https://github.com/melonDS-emu/melonDS/releases/download/1.1/melonDS-1.1-windows-x86_64.zip",
+        "sha256": "9f3f8a244103be20b5b657af5b0ed1b2a66bb20a7181476a6d294c9a53d4f8c8",
+        "size": 19484283,
+        "archive": "zip",
+        "root": "",
+        "exe": "melonDS.exe",
+        "portable": []
+      }
+    },
+    {
+      "id": "pcsx2",
+      "name": "PCSX2",
+      "systems": [
+        "ps2"
+      ],
+      "license": "GPL-3.0-or-later",
+      "licenseUrl": "https://github.com/PCSX2/pcsx2/blob/master/COPYING.GPLv3",
+      "homepage": "https://pcsx2.net",
+      "donateUrl": null,
+      "policy": "direct",
+      "policyNote": "GPL-3.0; GitHub releases",
+      "downloadPage": null,
+      "assetPattern": null,
+      "windows-x64": {
+        "version": "2.8.2",
+        "url": "https://github.com/PCSX2/pcsx2/releases/download/v2.8.2/pcsx2-v2.8.2-windows-x64-Qt.7z",
+        "sha256": "7dfc829ca1994cc1045ac49f05e39b6cf968b72e6a374c40e05c2a2b4ac200b4",
+        "size": 25670075,
+        "archive": "7z",
+        "root": "",
+        "exe": "pcsx2-qt.exe",
+        "portable": [
+          {
+            "touch": "portable.ini"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ppsspp",
+      "name": "PPSSPP",
+      "systems": [
+        "psp"
+      ],
+      "license": "GPL-2.0-or-later",
+      "licenseUrl": "https://github.com/hrydgard/ppsspp/blob/master/LICENSE.TXT",
+      "homepage": "https://www.ppsspp.org",
+      "donateUrl": "https://www.ppsspp.org/buygold",
+      "policy": "direct",
+      "policyNote": "GPL-2.0+; official zip builds published as GitHub releases",
+      "downloadPage": null,
+      "assetPattern": null,
+      "windows-x64": {
+        "version": "1.20.4",
+        "url": "https://github.com/hrydgard/ppsspp/releases/download/v1.20.4/PPSSPP-v1.20.4-Windows-x64.zip",
+        "sha256": "fbc9cd2f5131b159a92424e5c458c35ce43ba603cdded64dfc98e4bd4f17ff93",
+        "size": 20390334,
+        "archive": "zip",
+        "root": "",
+        "exe": "PPSSPPWindows64.exe",
+        "portable": []
+      }
+    },
+    {
+      "id": "retroarch",
+      "name": "RetroArch",
+      "systems": [
+        "nes",
+        "snes",
+        "n64",
+        "gb",
+        "gbc",
+        "gba",
+        "megadrive",
+        "mastersystem",
+        "gamegear",
+        "pcengine",
+        "psx",
+        "saturn",
+        "arcade",
+        "neogeo",
+        "atari2600"
+      ],
+      "license": "GPL-3.0-only",
+      "licenseUrl": "https://github.com/libretro/RetroArch/blob/master/COPYING",
+      "homepage": "https://www.retroarch.com",
+      "donateUrl": "https://www.patreon.com/libretro",
+      "policy": "direct",
+      "policyNote": "GPL-3.0; official stable builds on buildbot.libretro.com; cores downloaded separately, licence shown per core",
+      "downloadPage": null,
+      "assetPattern": null,
+      "windows-x64": {
+        "version": "1.22.2",
+        "url": "https://buildbot.libretro.com/stable/1.22.2/windows/x86_64/RetroArch.7z",
+        "sha256": "b2139b1d0f9d4526dc6b5ce23cbb3efdc766096fa6f2c3df016818b486ac6372",
+        "size": 202509078,
+        "archive": "7z",
+        "root": "RetroArch-Win64",
+        "exe": "retroarch.exe",
+        "portable": []
+      }
+    },
+    {
+      "id": "rpcs3",
+      "name": "RPCS3",
+      "systems": [
+        "ps3"
+      ],
+      "license": "GPL-2.0-only",
+      "licenseUrl": "https://github.com/RPCS3/rpcs3/blob/master/LICENSE",
+      "homepage": "https://rpcs3.net",
+      "donateUrl": "https://www.patreon.com/Nekotekina",
+      "policy": "direct",
+      "policyNote": "GPL-2.0; official Windows builds published as GitHub releases of rpcs3-binaries-win",
+      "downloadPage": null,
+      "assetPattern": null,
+      "windows-x64": {
+        "version": "build-fff0c96bf38d1ada075e524c4753a7f263c06449",
+        "url": "https://github.com/RPCS3/rpcs3-binaries-win/releases/download/build-fff0c96bf38d1ada075e524c4753a7f263c06449/rpcs3-v0.0.18-12817-fff0c96b_win64.7z",
+        "sha256": "ddfb55895da15fd947fcb85b1f4ec8369db6371275bcedb46bac042812702b6d",
+        "size": 19959032,
+        "archive": "7z",
+        "root": "",
+        "exe": "rpcs3.exe",
+        "portable": []
+      }
+    },
+    {
+      "id": "ryujinx",
+      "name": "Ryujinx",
+      "systems": [
+        "switch"
+      ],
+      "license": "MIT",
+      "licenseUrl": "https://opensource.org/license/mit",
+      "homepage": "https://ryujinx.app",
+      "donateUrl": null,
+      "policy": "configure-only",
+      "policyNote": "Switch emulators are the target of legal action by Nintendo: GameUnite never downloads them. Already installed, it configures them.",
+      "downloadPage": null,
+      "assetPattern": null,
+      "windows-x64": null
+    },
+    {
+      "id": "shadps4",
+      "name": "shadPS4",
+      "systems": [
+        "ps4"
+      ],
+      "license": "GPL-2.0-only",
+      "licenseUrl": "https://github.com/shadps4-emu/shadPS4/blob/main/LICENSE",
+      "homepage": "https://shadps4.net",
+      "donateUrl": null,
+      "policy": "direct",
+      "policyNote": "GPL-2.0; GitHub releases",
+      "downloadPage": null,
+      "assetPattern": null,
+      "windows-x64": {
+        "version": "0.21.0",
+        "url": "https://github.com/shadps4-emu/shadPS4/releases/download/v.0.21.0/shadps4-win64-sdl-0.21.0.zip",
+        "sha256": "95295b8f109663f70c2dac685e6232aa97be1353f6ed0a5d5e0c5dd24a797d88",
+        "size": 31725856,
+        "archive": "zip",
+        "root": "",
+        "exe": "shadPS4.exe",
+        "portable": []
+      }
+    },
+    {
+      "id": "vita3k",
+      "name": "Vita3K",
+      "systems": [
+        "psvita"
+      ],
+      "license": "GPL-2.0-or-later",
+      "licenseUrl": "https://github.com/Vita3K/Vita3K/blob/master/COPYING.txt",
+      "homepage": "https://vita3k.org",
+      "donateUrl": null,
+      "policy": "guided",
+      "policyNote": "Vita3K only publishes a rolling build (the same file name replaced on every commit): no fixed SHA-256 can be checked, so GameUnite opens the official page and installs the file you download.",
+      "downloadPage": "https://github.com/Vita3K/Vita3K/releases/tag/continuous",
+      "assetPattern": "^windows-latest( \\(\\d+\\))?\\.zip$",
+      "windows-x64": null
+    },
+    {
+      "id": "xemu",
+      "name": "xemu",
+      "systems": [
+        "xbox"
+      ],
+      "license": "GPL-2.0-only",
+      "licenseUrl": "https://github.com/xemu-project/xemu/blob/master/LICENSE",
+      "homepage": "https://xemu.app",
+      "donateUrl": null,
+      "policy": "direct",
+      "policyNote": "GPL-2.0; GitHub releases",
+      "downloadPage": null,
+      "assetPattern": null,
+      "windows-x64": {
+        "version": "0.8.139",
+        "url": "https://github.com/xemu-project/xemu/releases/download/v0.8.139/xemu-win-x86_64-release.zip",
+        "sha256": "fbb14dd7ea08120ca9ec99c955758786645af16a5058250553b3b7d7592e8701",
+        "size": 11420991,
+        "archive": "zip",
+        "root": "",
+        "exe": "xemu.exe",
+        "portable": [
+          {
+            "touch": "xemu.toml"
+          }
+        ]
+      }
+    },
+    {
+      "id": "xenia",
+      "name": "Xenia Canary",
+      "systems": [
+        "xbox360"
+      ],
+      "license": "BSD-3-Clause",
+      "licenseUrl": "https://github.com/xenia-canary/xenia-canary/blob/canary_experimental/LICENSE",
+      "homepage": "https://xenia.jp",
+      "donateUrl": null,
+      "policy": "direct",
+      "policyNote": "BSD-3; GitHub releases of xenia-canary-releases",
+      "downloadPage": null,
+      "assetPattern": null,
+      "windows-x64": {
+        "version": "9369464",
+        "url": "https://github.com/xenia-canary/xenia-canary-releases/releases/download/9369464/xenia_canary_windows.zip",
+        "sha256": "69cded77b325ce73b0eea26c7ae517e48db72a4c27675e3bf3b59c96648f5056",
+        "size": 4751175,
+        "archive": "zip",
+        "root": "",
+        "exe": "xenia_canary.exe",
+        "portable": [
+          {
+            "touch": "portable.txt"
+          }
+        ]
+      }
+    }
+  ]
+}

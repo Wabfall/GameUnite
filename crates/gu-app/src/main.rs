@@ -48,6 +48,8 @@ enum Cmd {
         #[arg(long)]
         dev: bool,
     },
+    /// Pads seen by SDL 3 now, in player order.
+    Pads,
 }
 
 fn main() -> anyhow::Result<()> {
@@ -65,6 +67,7 @@ fn main() -> anyhow::Result<()> {
         Cmd::List { what, limit } => console(CliCommand::List { what, limit })?,
         Cmd::Scrape { scope, overwrite } => console(CliCommand::Scrape { scope, overwrite })?,
         Cmd::ScraperLogin { dev } => console(CliCommand::ScraperLogin { dev })?,
+        Cmd::Pads => console(CliCommand::Pads)?,
         Cmd::Launch { game } => {
             let e = play_blocking(&paths, &settings, &home, &CliCommand::Launch(game))?;
             println!("{}", serde_json::to_string_pretty(&e)?);
@@ -75,7 +78,12 @@ fn main() -> anyhow::Result<()> {
         }
         Cmd::CheckSystems => {
             let lib = Library::open(&paths.db_path())?;
-            let src = load_sources(&settings, &home);
+            let mut src = load_sources(&settings, &home);
+            gu_app::emulators::add_installed(
+                &mut src.rules,
+                &gu_app::emulators::installed(&paths),
+                &paths.emulators_dir(),
+            );
             let mut failures = 0;
             for s in lib.systems()?.iter().filter(|s| s.id != PC_SYSTEM) {
                 let q = GameQuery {

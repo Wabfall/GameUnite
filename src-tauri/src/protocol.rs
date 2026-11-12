@@ -103,6 +103,22 @@ pub fn respond(state: &AppState, req: &Request<Vec<u8>>) -> Response<Vec<u8>> {
             None => status(StatusCode::NOT_FOUND),
         };
     }
+    if let Some(name) = uri.path().trim_start_matches('/').strip_prefix("badge/") {
+        if !crate::state::valid_badge_name(name) {
+            return status(StatusCode::BAD_REQUEST);
+        }
+        let path = state
+            .paths
+            .cache_dir
+            .join("cheevos")
+            .join("badges")
+            .join(name);
+        let range = req
+            .headers()
+            .get(header::RANGE)
+            .and_then(|v| v.to_str().ok());
+        return serve_file(&path, range);
+    }
     let Some(m) = parse_media_path(uri.path(), uri.query()) else {
         return status(StatusCode::BAD_REQUEST);
     };

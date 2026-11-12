@@ -191,7 +191,7 @@ interface Running {
   page: Page;
 }
 
-async function start(fx: Fixture, port: number): Promise<Running> {
+async function start(fx: Fixture, port: number, extraEnv: Record<string, string>): Promise<Running> {
   if (!existsSync(EXE)) throw new Error(`${EXE} is missing: run "npm run e2e:build" first`);
   const child = spawn(EXE, [], {
     env: {
@@ -199,6 +199,7 @@ async function start(fx: Fixture, port: number): Promise<Running> {
       GAMEUNITE_DATA_DIR: fx.data,
       WEBVIEW2_USER_DATA_FOLDER: join(fx.root, "webview"),
       WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} --autoplay-policy=no-user-gesture-required`,
+      ...extraEnv,
     },
     stdio: "ignore",
   });
@@ -229,13 +230,24 @@ async function stop(r: Running): Promise<void> {
   }
 }
 
-export const test = base.extend<{ settings: Record<string, unknown>; files: Record<string, string>; videos: string[]; gu: Gu }>({
+export const test = base.extend<{
+  settings: Record<string, unknown>;
+  videos: string[];
+  files: Record<string, string>;
+  /** Files written under the ROM folder before it starts (`snes/game.zip`). */
+  roms: Record<string, string | Buffer>;
+  env: Record<string, string>;
+  gu: Gu;
+}>({
   settings: [{}, { option: true }],
   /** Games with the test preview video (`snes/ActRaiser (France)`). */
   videos: [[], { option: true }],
   /** Files written in GameUnite's data folder before it starts (`scripts/game-end/x.bat`). */
   files: [{}, { option: true }],
-  gu: async ({ settings, files, videos }, use, info) => {
+  /** Extra environment variables for gameunite.exe (`GU_TEST_CATALOG`). */
+  env: [{}, { option: true }],
+  roms: [{}, { option: true }],
+  gu: async ({ settings, files, roms, videos, env }, use, info) => {
     const root = mkdtempSync(join(tmpdir(), "gu-e2e-"));
     const fx = makeFixture(root, settings, videos);
     for (const [rel, text] of Object.entries(files)) {
@@ -243,8 +255,13 @@ export const test = base.extend<{ settings: Record<string, unknown>; files: Reco
       mkdirSync(dirname(p), { recursive: true });
       writeFileSync(p, text);
     }
+    for (const [rel, data] of Object.entries(roms)) {
+      const p = join(fx.roms, rel);
+      mkdirSync(dirname(p), { recursive: true });
+      writeFileSync(p, data);
+    }
     const port = nextPort++;
-    const running = await start(fx, port);
+    const running = await start(fx, port, env);
     const gu = new Gu(running.page, fx, running.child);
     // The home is on screen with its rows, the import done.
     await expect(running.page.locator(".track > .row").first()).toBeVisible({ timeout: 20_000 });

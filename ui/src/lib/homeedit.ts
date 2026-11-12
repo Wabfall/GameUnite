@@ -15,6 +15,7 @@ export const ROW_TYPES = [
   "filter",
   "system",
   "recently_added",
+  "cheevos_in_progress",
 ] as const;
 
 export type RowOption =
@@ -63,6 +64,8 @@ export function rowOptions(type: string): RowOption[] {
     case "systems":
     case "collections":
       return ["title", "visibleInKidMode"];
+    case "cheevos_in_progress":
+      return [...GAMES, "visibleInKidMode"];
     default:
       return ["visibleInKidMode"];
   }

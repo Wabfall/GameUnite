@@ -1,21 +1,28 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { About } from "./bindings/About";
+import type { Achievement } from "./bindings/Achievement";
+import type { BiosLine } from "./bindings/BiosLine";
 import type { CollectionRow } from "./bindings/CollectionRow";
 import type { EditField } from "./bindings/EditField";
 import type { EditValue } from "./bindings/EditValue";
 import type { EmulatorChoice } from "./bindings/EmulatorChoice";
+import type { EmulatorRow } from "./bindings/EmulatorRow";
 import type { Ended } from "./bindings/Ended";
 import type { EventScripts } from "./bindings/EventScripts";
 import type { GameDetail } from "./bindings/GameDetail";
 import type { GameFields } from "./bindings/GameFields";
 import type { GameFilter } from "./bindings/GameFilter";
+import type { GameProgress } from "./bindings/GameProgress";
+import type { GameQuality } from "./bindings/GameQuality";
+import type { GameQualityOptions } from "./bindings/GameQualityOptions";
 import type { GameQuery } from "./bindings/GameQuery";
 import type { GameSummary } from "./bindings/GameSummary";
 import type { GenreCount } from "./bindings/GenreCount";
 import type { HomeRow } from "./bindings/HomeRow";
 import type { HomeSpec } from "./bindings/HomeSpec";
 import type { InputMap } from "./bindings/InputMap";
+import type { InstallProgress } from "./bindings/InstallProgress";
 import type { LaunchFailure } from "./bindings/LaunchFailure";
 import type { LibraryChanged } from "./bindings/LibraryChanged";
 import type { MediaKind } from "./bindings/MediaKind";
@@ -24,6 +31,8 @@ import type { ModeView } from "./bindings/ModeView";
 import type { Nav } from "./bindings/Nav";
 import type { PadButton } from "./bindings/PadButton";
 import type { PadChanged } from "./bindings/PadChanged";
+import type { Player } from "./bindings/Player";
+import type { QualityInfo } from "./bindings/QualityInfo";
 import type { ScriptReport } from "./bindings/ScriptReport";
 import type { ScrapeScope } from "./bindings/ScrapeScope";
 import type { ScrapeStatus } from "./bindings/ScrapeStatus";
@@ -42,11 +51,18 @@ import type { UpdateInfo } from "./bindings/UpdateInfo";
 export const api = {
   uiSettings: () => invoke<UiSettings>("ui_settings"),
   padState: () => invoke<PadChanged | null>("pad_state"),
+  pads: () => invoke<Player[]>("pads"),
+  setPlayerOne: (key: string) => invoke<Player[]>("set_player_one", { key }),
   homeRows: () => invoke<HomeRow[]>("home_rows"),
   listGames: (query: Partial<GameQuery>) => invoke<GameSummary[]>("list_games", { query }),
   countGames: (query: Partial<GameQuery>) => invoke<number>("count_games", { query }),
   game: (id: number) => invoke<GameDetail | null>("game", { id }),
   similar: (id: number) => invoke<GameSummary[]>("similar", { id }),
+  cheevosAccount: () => invoke<string | null>("cheevos_account"),
+  cheevosLogin: (user: string, key: string, password: string) => invoke<void>("cheevos_login", { user, key, password }),
+  cheevosLogout: () => invoke<void>("cheevos_logout"),
+  gameCheevos: (id: number, force = false) => invoke<GameProgress | null>("game_cheevos", { id, force }),
+  cheevosBadge: (url: string) => invoke<string>("cheevos_badge", { url }),
   systems: () => invoke<SystemRow[]>("systems"),
   collections: (includeHidden = false) => invoke<CollectionRow[]>("collections", { includeHidden }),
   genres: (query: Partial<GameQuery>) => invoke<GenreCount[]>("genres", { query }),
@@ -77,6 +93,10 @@ export const api = {
     invoke<void>("set_system_emulator", { system, label }),
   discs: (id: number) => invoke<string[]>("discs", { id }),
   setDisc: (id: number, disc: string | null) => invoke<void>("set_disc", { id, disc }),
+  qualityInfo: () => invoke<QualityInfo>("quality_info"),
+  gameQuality: (id: number) => invoke<GameQuality>("game_quality", { id }),
+  setGameQuality: (id: number, q: GameQuality) => invoke<void>("set_game_quality", { id, q }),
+  gameQualityOptions: (id: number) => invoke<GameQualityOptions>("game_quality_options", { id }),
   openLog: () => invoke<void>("open_log"),
   reimport: () => invoke<void>("reimport"),
   settings: () => invoke<Settings>("settings_get"),
@@ -117,6 +137,18 @@ export const api = {
   scraperClear: () => invoke<number>("scraper_clear"),
   scraperSetAccount: (login: string, password: string) => invoke<void>("scraper_set_account", { login, password }),
   scraperSetOverwrite: (on: boolean) => invoke<void>("scraper_set_overwrite", { on }),
+  emulators: () => invoke<EmulatorRow[]>("emulators"),
+  installEmulator: (id: string) => invoke<void>("install_emulator", { id }),
+  uninstallEmulator: (id: string, keepData: boolean) => invoke<void>("uninstall_emulator", { id, keepData }),
+  guidedInstall: (id: string) => invoke<void>("guided_install", { id }),
+  installCore: (core: string) => invoke<void>("install_core", { core }),
+  installProgress: () => invoke<InstallProgress>("install_progress"),
+  setEmulatorDomain: (id: string, domain: "pads" | "quality" | "cheevos", on: boolean) =>
+    invoke<void>("set_emulator_domain", { id, domain, on }),
+  releaseEmulator: (id: string) => invoke<string>("release_emulator", { id }),
+  systemFiles: () => invoke<BiosLine[]>("system_files"),
+  importSystemFiles: (from: string) => invoke<string[]>("import_system_files", { from }),
+  openPath: (path: string) => invoke<void>("open_path", { path }),
 };
 
 const on =
@@ -136,4 +168,5 @@ export const events = {
   homeChanged: on<null>("home_changed"),
   updateAvailable: on<UpdateInfo>("update_available"),
   scrapeProgress: on<ScrapeStatus>("scrape_progress"),
+  installProgress: on<InstallProgress>("install_progress"),
 };

@@ -3,6 +3,7 @@
 use crate::credentials::{self, KeyringSecrets};
 use crate::pipeline::{load_sources, run_import, PC_SYSTEM};
 use crate::play::{start, Ended, PlayConfig};
+use crate::prepare::{IntentSource, PrepareCtx};
 use crate::resolve::{alternatives, prepare};
 use crate::scrape_run::{
     build_engine, parse_scope, run_next, JobResult, LineStatus, ScrapeCtx, ScrapeLine,
@@ -12,6 +13,7 @@ use anyhow::{anyhow, bail, Context};
 use gu_core::{AppPaths, GameId, MediaKind};
 use gu_launcher::RealEnv;
 use gu_library::{GameQuery, GameSummary, Library, SortBy};
+use gu_pads::sdl::PadSource;
 use gu_scraper::http::{Http, ReqwestHttp};
 use serde::Serialize;
 use std::path::Path;
@@ -36,6 +38,36 @@ pub enum CliCommand {
     ScraperLogin {
         dev: bool,
     },
+    /// Emulators found for the systems of the library, with their data folders.
+    Emulators,
+    Prepare {
+        game: String,
+        dry_run: bool,
+    },
+    Release {
+        id: String,
+        domain: Option<String>,
+    },
+    Install(String),
+    Update(Option<String>),
+    Uninstall {
+        id: String,
+        keep_data: bool,
+    },
+    Bios(Option<String>),
+    BiosImport(String),
+    /// Pads seen by SDL now, in player order.
+    Pads,
+    /// Screen a script wants the game on: `WxH[@Hz]`, or `clear`.
+    Display(String),
+    /// Hardware, screen and tiers, for the console.
+    Quality,
+    /// Reads user name, web API key and password on three lines of the standard input.
+    CheevosLogin,
+    /// Forgets the RetroAchievements account and token.
+    CheevosLogout,
+    /// Account and, for each installed emulator, whether its file is up to date.
+    CheevosStatus,
 }
 
 impl CliCommand {
@@ -57,6 +89,9 @@ pub fn parse_flags(args: &[String]) -> anyhow::Result<Option<CliCommand>> {
     let mut limit = 50;
     let mut overwrite = false;
     let mut dev = false;
+    let mut dry_run = false;
+    let mut domain = None;
+    let mut keep_data = false;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
@@ -79,6 +114,50 @@ pub fn parse_flags(args: &[String]) -> anyhow::Result<Option<CliCommand>> {
             "--overwrite" => overwrite = true,
             "--scraper-login" => cmd = Some(CliCommand::ScraperLogin { dev: false }),
             "--dev" => dev = true,
+            "--emulators" => cmd = Some(CliCommand::Emulators),
+            "--prepare" => {
+                cmd = Some(CliCommand::Prepare {
+                    game: value(&mut it, a)?,
+                    dry_run: false,
+                })
+            }
+            "--dry-run" => dry_run = true,
+            "--release" => {
+                cmd = Some(CliCommand::Release {
+                    id: value(&mut it, a)?,
+                    domain: None,
+                })
+            }
+            "--domain" => domain = Some(value(&mut it, a)?),
+            "--install" => cmd = Some(CliCommand::Install(value(&mut it, a)?)),
+            "--update" => {
+                let next = it.clone().next().filter(|n| !n.starts_with("--")).cloned();
+                if next.is_some() {
+                    it.next();
+                }
+                cmd = Some(CliCommand::Update(next));
+            }
+            "--uninstall" => {
+                cmd = Some(CliCommand::Uninstall {
+                    id: value(&mut it, a)?,
+                    keep_data: false,
+                })
+            }
+            "--keep-data" => keep_data = true,
+            "--bios" => {
+                let next = it.clone().next().filter(|n| !n.starts_with("--")).cloned();
+                if next.is_some() {
+                    it.next();
+                }
+                cmd = Some(CliCommand::Bios(next));
+            }
+            "--bios-import" => cmd = Some(CliCommand::BiosImport(value(&mut it, a)?)),
+            "--pads" => cmd = Some(CliCommand::Pads),
+            "--display" => cmd = Some(CliCommand::Display(value(&mut it, a)?)),
+            "--quality" => cmd = Some(CliCommand::Quality),
+            "--cheevos-login" => cmd = Some(CliCommand::CheevosLogin),
+            "--cheevos-logout" => cmd = Some(CliCommand::CheevosLogout),
+            "--cheevos-status" => cmd = Some(CliCommand::CheevosStatus),
             "--limit" => limit = value(&mut it, a)?.parse().context("--limit")?,
             "--json" => {}
             other if other.starts_with("--") => bail!("unknown option {other}"),
@@ -91,6 +170,9 @@ pub fn parse_flags(args: &[String]) -> anyhow::Result<Option<CliCommand>> {
     match &mut cmd {
         Some(CliCommand::Scrape { overwrite: o, .. }) => *o = overwrite,
         Some(CliCommand::ScraperLogin { dev: d }) => *d = dev,
+        Some(CliCommand::Prepare { dry_run: d, .. }) => *d = dry_run,
+        Some(CliCommand::Release { domain: d, .. }) => *d = domain.clone(),
+        Some(CliCommand::Uninstall { keep_data: k, .. }) => *k = keep_data,
         _ => {}
     }
     Ok(cmd)
@@ -190,6 +272,15 @@ pub fn list(lib: &Library, what: &str, limit: u32) -> anyhow::Result<Vec<ListIte
         .collect()
 }
 
+fn tier_name(t: gu_quality::Tier) -> &'static str {
+    match t {
+        gu_quality::Tier::Light => "Léger",
+        gu_quality::Tier::Medium => "Moyen",
+        gu_quality::Tier::High => "Élevé",
+        gu_quality::Tier::VeryHigh => "Très élevé",
+    }
+}
+
 /// Output of a console command (`is_console`).
 pub fn run_console(
     cmd: &CliCommand,
@@ -215,7 +306,12 @@ pub fn run_console(
         }
         CliCommand::Resolve(arg) => {
             let lib = Library::open(&paths.db_path())?;
-            let src = load_sources(settings, home);
+            let mut src = load_sources(settings, home);
+            crate::emulators::add_installed(
+                &mut src.rules,
+                &crate::emulators::installed(paths),
+                &paths.emulators_dir(),
+            );
             let id = game_ref(&lib, arg)?;
             let target = prepare(&src, &lib, id, None, &RealEnv)?;
             Ok(serde_json::to_string_pretty(&target)? + "\n")
@@ -285,6 +381,292 @@ pub fn run_console(
             }
             .into())
         }
+        CliCommand::Emulators => {
+            let mut src = load_sources(settings, home);
+            crate::emulators::add_installed(
+                &mut src.rules,
+                &crate::emulators::installed(paths),
+                &paths.emulators_dir(),
+            );
+            let mut out = String::new();
+            for (system, exe) in crate::resolve::default_programs(&src, &RealEnv) {
+                match gu_emu::detect(&exe, &gu_emu::RealDirs) {
+                    Some(d) => out.push_str(&format!(
+                        "{system}: {} ({:?}) {}\n",
+                        d.def.name,
+                        d.layout,
+                        d.root.display()
+                    )),
+                    None => out.push_str(&format!("{system}: {} (unknown)\n", exe.display())),
+                }
+            }
+            Ok(out)
+        }
+        CliCommand::Prepare { game, dry_run } => {
+            let lib = Library::open(&paths.db_path())?;
+            let mut src = load_sources(settings, home);
+            crate::emulators::add_installed(
+                &mut src.rules,
+                &crate::emulators::installed(paths),
+                &paths.emulators_dir(),
+            );
+            let id = game_ref(&lib, game)?;
+            let target = prepare(&src, &lib, id, None, &RealEnv)?;
+            let crate::resolve::Plan::Command(r) = &target.plan else {
+                bail!("{game} is a store game: no emulator");
+            };
+            let p = crate::prepare::Preparer::from_paths(
+                paths,
+                crate::prepare::sources(settings, paths, Arc::new(KeyringSecrets)),
+            );
+            let report = p
+                .run(
+                    &r.program,
+                    &target.system_id,
+                    Path::new(&target.script_path),
+                    id,
+                    *dry_run,
+                )
+                .ok_or_else(|| {
+                    anyhow!("{} is not an emulator GameUnite knows", r.program.display())
+                })?;
+            Ok(crate::prepare::report_text(&report))
+        }
+        CliCommand::Release { id, domain } => {
+            let mut src = load_sources(settings, home);
+            crate::emulators::add_installed(
+                &mut src.rules,
+                &crate::emulators::installed(paths),
+                &paths.emulators_dir(),
+            );
+            let exe = crate::resolve::default_programs(&src, &RealEnv)
+                .into_iter()
+                .map(|(_, exe)| exe)
+                .find(|exe| gu_emu::identify(exe).is_some_and(|d| d.id == id))
+                .ok_or_else(|| anyhow!("no system uses {id}"))?;
+            let p = crate::prepare::Preparer::from_paths(paths, Vec::new());
+            let report = p.release(id, domain.as_deref().and_then(gu_emu::Domain::parse), &exe)?;
+            Ok(crate::prepare::report_text(&report))
+        }
+        CliCommand::Install(id) => {
+            let http = ReqwestHttp::new().map_err(|e| anyhow!(e))?;
+            crate::emulators::install_now(paths, &http, id)?;
+            Ok(format!(
+                "{id} installed in {}\n",
+                paths.emulators_dir().join(id).display()
+            ))
+        }
+        CliCommand::Update(only) => {
+            let http = ReqwestHttp::new().map_err(|e| anyhow!(e))?;
+            let src = load_sources(settings, home);
+            let mut out = String::new();
+            for row in crate::emulators::rows(paths, &src, &[]) {
+                if row.update.is_some() && only.as_ref().is_none_or(|o| *o == row.id) {
+                    crate::emulators::install_now(paths, &http, &row.id)?;
+                    out.push_str(&format!(
+                        "{} → {}\n",
+                        row.id,
+                        row.update.unwrap_or_default()
+                    ));
+                }
+            }
+            Ok(if out.is_empty() {
+                "everything is up to date\n".into()
+            } else {
+                out
+            })
+        }
+        CliCommand::Uninstall { id, keep_data } => {
+            crate::emulators::uninstall_now(paths, id, *keep_data)?;
+            Ok(format!("{id} uninstalled\n"))
+        }
+        CliCommand::Bios(system) => Ok(crate::emulators::bios_report(
+            paths,
+            settings,
+            home,
+            system.as_deref(),
+        )),
+        CliCommand::BiosImport(dir) => Ok(crate::emulators::bios_import(
+            paths,
+            settings,
+            home,
+            Path::new(dir),
+        )),
+        CliCommand::Pads => {
+            let file = paths.emulators_config_dir().join("players.json");
+            let players = gu_pads::players::assign(
+                &gu_pads::sdl::Sdl3::locate().pads(),
+                &gu_pads::players::load(&file),
+            );
+            let mut out = String::new();
+            for p in players {
+                let slot = p
+                    .pad
+                    .xinput_slot
+                    .map(|s| s.to_string())
+                    .unwrap_or_else(|| "-".into());
+                out.push_str(&format!(
+                    "P{}  {}  raw={} xinput={} index={} slot={} sensors={}\n",
+                    p.n,
+                    p.pad.name,
+                    p.pad.guid_raw,
+                    p.pad.guid_xinput,
+                    p.pad.index,
+                    slot,
+                    p.pad.sensors
+                ));
+            }
+            Ok(out)
+        }
+        CliCommand::Display(arg) => {
+            let file = paths.cache_dir.join("display-target.json");
+            if arg == "clear" {
+                gu_quality::target::set_override(&file, None)?;
+                Ok("cible d'affichage : effacée (écran du PC)\n".into())
+            } else {
+                let d = gu_quality::target::parse(arg)
+                    .ok_or_else(|| anyhow!("--display: expected WxH[@Hz] or clear, got {arg}"))?;
+                gu_quality::target::set_override(&file, Some(d))?;
+                Ok(format!(
+                    "cible d'affichage : {}×{} @ {} Hz\n",
+                    d.width, d.height, d.hz
+                ))
+            }
+        }
+        CliCommand::Quality => {
+            let info = crate::quality::quality_info(
+                &gu_quality::hardware::DxgiProbe,
+                &paths.cache_dir.join("display-target.json"),
+                &settings.quality,
+                0,
+            );
+            let mut out = String::new();
+            out.push_str(&format!(
+                "Carte graphique : {}\n",
+                info.gpu
+                    .as_ref()
+                    .map(|g| g.name.as_str())
+                    .unwrap_or("inconnue")
+            ));
+            out.push_str(&format!(
+                "Écran : {}×{} @ {} Hz\n",
+                info.display.width, info.display.height, info.display.hz
+            ));
+            if let Some(d) = info.display_override {
+                out.push_str(&format!(
+                    "Cible imposée : {}×{} @ {} Hz\n",
+                    d.width, d.height, d.hz
+                ));
+            }
+            out.push_str(&format!(
+                "Niveau automatique : {}\n",
+                tier_name(info.auto_tier)
+            ));
+            out.push_str(&format!("Niveau effectif : {}\n", tier_name(info.tier)));
+
+            let mut src = load_sources(settings, home);
+            crate::emulators::add_installed(
+                &mut src.rules,
+                &crate::emulators::installed(paths),
+                &paths.emulators_dir(),
+            );
+            let mut found: std::collections::BTreeMap<&'static str, Vec<String>> =
+                std::collections::BTreeMap::new();
+            for (system, exe) in crate::resolve::default_programs(&src, &RealEnv) {
+                if let Some(det) = gu_emu::detect(&exe, &gu_emu::RealDirs) {
+                    found.entry(det.def.id).or_default().push(system);
+                }
+            }
+            for (id, systems) in found {
+                let Some(system) = systems
+                    .iter()
+                    .find(|s| gu_quality::scale::native_height(s.as_str()).is_some())
+                else {
+                    continue;
+                };
+                let cap = gu_quality::scale::cap(id, info.tier);
+                let f = gu_quality::scale::factor(system, info.display.height, info.tier, cap);
+                let name = gu_emu::by_id(id).map(|d| d.name).unwrap_or(id);
+                out.push_str(&format!("{name} ({system}) : ×{f}\n"));
+            }
+            Ok(out)
+        }
+        CliCommand::CheevosLogin => {
+            let mut user = String::new();
+            let mut key = String::new();
+            let mut password = String::new();
+            std::io::stdin().read_line(&mut user)?;
+            std::io::stdin().read_line(&mut key)?;
+            std::io::stdin().read_line(&mut password)?;
+            let user = user.trim();
+            let key = key.trim();
+            let password = password.trim_end_matches(['\r', '\n']);
+            let http = ReqwestHttp::new().map_err(|e| anyhow!(e))?;
+            crate::cheevos::login(&KeyringSecrets, &http, user, key, password)?;
+            Ok("compte enregistré\n".into())
+        }
+        CliCommand::CheevosLogout => {
+            credentials::clear_ra(&KeyringSecrets)?;
+            Ok("compte supprimé\n".into())
+        }
+        CliCommand::CheevosStatus => {
+            let mut out = String::new();
+            match credentials::get_ra_account(&KeyringSecrets) {
+                Some((user, _)) => out.push_str(&format!("compte: {user}\n")),
+                None => out.push_str("compte: aucun\n"),
+            }
+            let token = credentials::get_ra_token(&KeyringSecrets);
+            let source = crate::cheevos::CheevosSource {
+                secrets: Arc::new(KeyringSecrets),
+                hardcore: settings.cheevos.hardcore,
+            };
+            for (id, inst) in &crate::emulators::installed(paths).emulators {
+                let exe = paths.emulators_dir().join(id).join(&inst.exe);
+                let Some(det) = gu_emu::detect(&exe, &gu_emu::RealDirs) else {
+                    out.push_str(&format!("{id}: émulateur introuvable\n"));
+                    continue;
+                };
+                if token.is_none() {
+                    out.push_str(&format!("{id}: pas de jeton\n"));
+                    continue;
+                }
+                let ctx = PrepareCtx {
+                    emulator: &det,
+                    system: "",
+                    game_path: Path::new(""),
+                    game_id: 0,
+                };
+                let intents = match source.intents(&ctx) {
+                    Ok(i) => i,
+                    Err(e) => {
+                        out.push_str(&format!("{id}: erreur: {e:#}\n"));
+                        continue;
+                    }
+                };
+                let reg_path = paths.emulators_config_dir().join(id).join("registre.json");
+                let mut reg = gu_emu::Registry::load(&reg_path);
+                let report = gu_emu::apply(
+                    &det,
+                    &intents,
+                    &mut reg,
+                    &gu_emu::ApplyOpts {
+                        dry_run: true,
+                        is_running: &|_: &Path| false,
+                        env: &gu_emu::RealDirs,
+                        now: chrono::Utc::now().timestamp(),
+                    },
+                );
+                if report.written.is_empty() && report.by_hand.is_empty() {
+                    out.push_str(&format!("{id}: à jour\n"));
+                } else {
+                    out.push_str(&format!("{id}: {} à écrire\n", report.written.len()));
+                }
+                for e in &report.errors {
+                    out.push_str(&format!("{id}: {e}\n"));
+                }
+            }
+            Ok(out)
+        }
         CliCommand::Launch(_) | CliCommand::Continue => bail!("this command opens the interface"),
     }
 }
@@ -328,8 +710,13 @@ pub fn play_blocking(
     cmd: &CliCommand,
 ) -> anyhow::Result<Ended> {
     let lib = Mutex::new(Library::open(&paths.db_path())?);
-    let src = load_sources(settings, home);
-    let cfg = PlayConfig::from_settings(settings, paths);
+    let mut src = load_sources(settings, home);
+    crate::emulators::add_installed(
+        &mut src.rules,
+        &crate::emulators::installed(paths),
+        &paths.emulators_dir(),
+    );
+    let cfg = PlayConfig::from_settings(settings, paths, Arc::new(KeyringSecrets));
     let (id, target) = {
         let l = lib.lock().unwrap_or_else(|e| e.into_inner());
         let id = launch_target(&l, cmd)?;
@@ -415,5 +802,100 @@ mod tests {
             overwrite: false
         }
         .is_console());
+    }
+
+    #[test]
+    fn parses_the_install_flags() {
+        let a = |s: &str| s.split(' ').map(String::from).collect::<Vec<_>>();
+        assert_eq!(
+            parse_flags(&a("--install pcsx2")).unwrap(),
+            Some(CliCommand::Install("pcsx2".into()))
+        );
+        assert_eq!(
+            parse_flags(&a("--update")).unwrap(),
+            Some(CliCommand::Update(None))
+        );
+        assert_eq!(
+            parse_flags(&a("--update xemu")).unwrap(),
+            Some(CliCommand::Update(Some("xemu".into())))
+        );
+        assert_eq!(
+            parse_flags(&a("--uninstall xemu --keep-data")).unwrap(),
+            Some(CliCommand::Uninstall {
+                id: "xemu".into(),
+                keep_data: true
+            })
+        );
+        assert_eq!(
+            parse_flags(&a("--bios")).unwrap(),
+            Some(CliCommand::Bios(None))
+        );
+        assert_eq!(
+            parse_flags(&a("--bios-import D:\\Bios")).unwrap(),
+            Some(CliCommand::BiosImport("D:\\Bios".into()))
+        );
+    }
+
+    #[test]
+    fn parses_the_emulation_flags() {
+        let a = |s: &str| s.split(' ').map(String::from).collect::<Vec<_>>();
+        assert_eq!(
+            parse_flags(&a("--emulators")).unwrap(),
+            Some(CliCommand::Emulators)
+        );
+        assert_eq!(
+            parse_flags(&a("--prepare ps2/Okami.chd --dry-run")).unwrap(),
+            Some(CliCommand::Prepare {
+                game: "ps2/Okami.chd".into(),
+                dry_run: true
+            })
+        );
+        assert_eq!(
+            parse_flags(&a("--release pcsx2 --domain quality")).unwrap(),
+            Some(CliCommand::Release {
+                id: "pcsx2".into(),
+                domain: Some("quality".into())
+            })
+        );
+        assert_eq!(parse_flags(&a("--pads")).unwrap(), Some(CliCommand::Pads));
+        assert!(CliCommand::Pads.is_console());
+    }
+
+    #[test]
+    fn parses_the_cheevos_flags() {
+        let a = |s: &str| s.split(' ').map(String::from).collect::<Vec<_>>();
+        assert_eq!(
+            parse_flags(&a("--cheevos-login")).unwrap(),
+            Some(CliCommand::CheevosLogin)
+        );
+        assert_eq!(
+            parse_flags(&a("--cheevos-logout")).unwrap(),
+            Some(CliCommand::CheevosLogout)
+        );
+        assert_eq!(
+            parse_flags(&a("--cheevos-status")).unwrap(),
+            Some(CliCommand::CheevosStatus)
+        );
+        assert!(CliCommand::CheevosLogin.is_console());
+    }
+
+    #[test]
+    fn parses_the_quality_flags() {
+        let a = |s: &str| s.split(' ').map(String::from).collect::<Vec<_>>();
+        assert_eq!(
+            parse_flags(&a("--display 1920x1080@60")).unwrap(),
+            Some(CliCommand::Display("1920x1080@60".into()))
+        );
+        assert_eq!(
+            parse_flags(&a("--display clear")).unwrap(),
+            Some(CliCommand::Display("clear".into()))
+        );
+        assert_eq!(
+            parse_flags(&a("--quality")).unwrap(),
+            Some(CliCommand::Quality)
+        );
+        assert!(parse_flags(&a("--display")).is_err());
+        assert!(CliCommand::Display("clear".into()).is_console());
+        assert!(CliCommand::Quality.is_console());
     }
 }

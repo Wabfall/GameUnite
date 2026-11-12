@@ -4,7 +4,7 @@ use crate::events::{
     About, EventScripts, InputMap, LibraryChanged, ModeChange, ModeView, PadChanged, ScrapeStatus,
     Screensaver, ScriptReport, SettingsChanged, UiSettings, UpdateInfo,
 };
-use crate::state::AppState;
+use crate::state::{AppState, InstallJob, InstallProgress};
 use gu_app::play::LaunchFailure;
 use gu_app::resolve::EmulatorChoice;
 use gu_app::settings::{Settings, UiMode};
@@ -24,6 +24,21 @@ fn err(e: anyhow::Error) -> String {
     format!("{e:#}")
 }
 
+/// Blocking HTTP on a plain thread: reqwest's blocking client must not run inside Tauri's
+/// asynchronous runtime.
+async fn blocking<T: Send + 'static>(
+    f: impl FnOnce() -> CmdResult<T> + Send + 'static,
+) -> CmdResult<T> {
+    let (tx, mut rx) = tauri::async_runtime::channel(1);
+    std::thread::spawn(move || {
+        let _ = tx.blocking_send(f());
+    });
+    match rx.recv().await {
+        Some(r) => r,
+        None => Err("background task failed".into()),
+    }
+}
+
 #[tauri::command(async)]
 pub fn ui_settings(app: AppHandle) -> UiSettings {
     app.state::<AppState>().ui_settings()
@@ -34,9 +49,9 @@ pub fn pad_state(app: AppHandle) -> Option<PadChanged> {
     app.state::<AppState>().pad_state()
 }
 
-#[tauri::command(async)]
-pub fn home_rows(app: AppHandle) -> CmdResult<Vec<HomeRow>> {
-    app.state::<AppState>().home_rows().map_err(err)
+#[tauri::command]
+pub async fn home_rows(app: AppHandle) -> CmdResult<Vec<HomeRow>> {
+    blocking(move || app.state::<AppState>().home_rows().map_err(err)).await
 }
 
 #[tauri::command(async)]
@@ -226,6 +241,39 @@ pub fn set_system_emulator(app: AppHandle, system: String, label: Option<String>
 }
 
 #[tauri::command(async)]
+pub fn quality_info(app: AppHandle) -> CmdResult<gu_app::quality::QualityInfo> {
+    let state = app.state::<AppState>();
+    Ok(gu_app::quality::quality_info(
+        &gu_quality::hardware::DxgiProbe,
+        &state.paths.cache_dir.join("display-target.json"),
+        &state.settings().quality,
+        0,
+    ))
+}
+
+#[tauri::command(async)]
+pub fn game_quality(app: AppHandle, id: i64) -> CmdResult<gu_library::GameQuality> {
+    app.state::<AppState>().game_quality(id).map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn set_game_quality(app: AppHandle, id: i64, q: gu_library::GameQuality) -> CmdResult<()> {
+    app.state::<AppState>()
+        .set_game_quality(id, &q)
+        .map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn game_quality_options(
+    app: AppHandle,
+    id: i64,
+) -> CmdResult<gu_app::quality::GameQualityOptions> {
+    app.state::<AppState>()
+        .game_quality_options(id)
+        .map_err(err)
+}
+
+#[tauri::command(async)]
 pub fn discs(app: AppHandle, id: i64) -> CmdResult<Vec<String>> {
     app.state::<AppState>().discs(id).map_err(err)
 }
@@ -372,6 +420,45 @@ pub fn about(app: AppHandle) -> About {
 }
 
 #[tauri::command(async)]
+pub fn cheevos_account(app: AppHandle) -> Option<String> {
+    app.state::<AppState>().cheevos_account()
+}
+
+#[tauri::command]
+pub async fn cheevos_login(
+    app: AppHandle,
+    user: String,
+    key: String,
+    password: String,
+) -> CmdResult<()> {
+    blocking(move || {
+        app.state::<AppState>()
+            .cheevos_login(&user, &key, &password)
+            .map_err(err)
+    })
+    .await
+}
+
+#[tauri::command(async)]
+pub fn cheevos_logout(app: AppHandle) -> CmdResult<()> {
+    app.state::<AppState>().cheevos_logout().map_err(err)
+}
+
+#[tauri::command]
+pub async fn game_cheevos(
+    app: AppHandle,
+    id: i64,
+    force: bool,
+) -> CmdResult<Option<gu_cheevos::api::GameProgress>> {
+    blocking(move || app.state::<AppState>().game_cheevos(id, force).map_err(err)).await
+}
+
+#[tauri::command]
+pub async fn cheevos_badge(app: AppHandle, url: String) -> CmdResult<String> {
+    blocking(move || app.state::<AppState>().cheevos_badge(&url).map_err(err)).await
+}
+
+#[tauri::command(async)]
 pub fn open_folder(app: AppHandle, which: String) -> CmdResult<()> {
     let p = app.state::<AppState>().folder(&which).map_err(err)?;
     gu_launcher::open_uri(&p.to_string_lossy())
@@ -475,6 +562,89 @@ pub fn scraper_set_overwrite(app: AppHandle, on: bool) -> CmdResult<()> {
         .set_scrape_overwrite(on)
         .map_err(err)
 }
+
+#[tauri::command(async)]
+pub fn emulators(app: AppHandle) -> CmdResult<Vec<gu_app::emulators::EmulatorRow>> {
+    app.state::<AppState>().emulator_rows().map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn install_emulator(app: AppHandle, id: String) {
+    app.state::<AppState>()
+        .queue_install(InstallJob::Install { id });
+}
+
+#[tauri::command(async)]
+pub fn uninstall_emulator(app: AppHandle, id: String, keep_data: bool) {
+    app.state::<AppState>()
+        .queue_install(InstallJob::Uninstall { id, keep_data });
+}
+
+/// Opens the official page and waits for the user's download.
+#[tauri::command(async)]
+pub fn guided_install(app: AppHandle, id: String) -> CmdResult<()> {
+    let page = gu_app::emulators::catalog()
+        .entry(&id)
+        .and_then(|e| e.download_page.clone())
+        .ok_or("no download page")?;
+    gu_launcher::open_uri(&page).map_err(|e| e.to_string())?;
+    app.state::<AppState>().queue_install(InstallJob::Guided {
+        id,
+        since: chrono::Utc::now().timestamp() - 5,
+    });
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub fn install_core(app: AppHandle, core: String) {
+    app.state::<AppState>()
+        .queue_install(InstallJob::Core { core });
+}
+
+#[tauri::command(async)]
+pub fn install_progress(app: AppHandle) -> InstallProgress {
+    app.state::<AppState>().install_progress()
+}
+
+#[tauri::command(async)]
+pub fn set_emulator_domain(app: AppHandle, id: String, domain: String, on: bool) -> CmdResult<()> {
+    app.state::<AppState>()
+        .set_emulator_domain(&id, &domain, on)
+        .map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn release_emulator(app: AppHandle, id: String) -> CmdResult<String> {
+    app.state::<AppState>().release_emulator(&id).map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn system_files(app: AppHandle) -> CmdResult<Vec<gu_app::emulators::BiosLine>> {
+    app.state::<AppState>().system_files().map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn import_system_files(app: AppHandle, from: String) -> CmdResult<Vec<String>> {
+    app.state::<AppState>()
+        .import_system_files(std::path::Path::new(&from))
+        .map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn open_path(app: AppHandle, path: String) -> CmdResult<()> {
+    app.state::<AppState>().open_path(&path).map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn pads(app: AppHandle) -> Vec<gu_pads::Player> {
+    app.state::<AppState>().players()
+}
+
+#[tauri::command(async)]
+pub fn set_player_one(app: AppHandle, key: String) -> CmdResult<Vec<gu_pads::Player>> {
+    app.state::<AppState>().set_player_one(&key).map_err(err)
+}
+
 /// Imports in a background thread, then tells the interface.
 pub fn start_import(app: AppHandle) {
     std::thread::spawn(move || {

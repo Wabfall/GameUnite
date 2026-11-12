@@ -6,8 +6,10 @@ import type { EventScripts } from "../bindings/EventScripts";
 import type { HomeSpec } from "../bindings/HomeSpec";
 import type { InputMap } from "../bindings/InputMap";
 import type { PadKind } from "../bindings/PadKind";
+import type { QualityInfo } from "../bindings/QualityInfo";
 import type { Settings } from "../bindings/Settings";
 import type { SystemEntry } from "../bindings/SystemEntry";
+import type { Tier } from "../bindings/Tier";
 import type { ThemeEntry } from "../bindings/ThemeEntry";
 import type { ThemeView } from "../bindings/ThemeView";
 import { collectionName } from "../collections";
@@ -15,6 +17,7 @@ import { buttonLabel, defaultActions } from "../glyphs";
 import { plural, locale, t } from "../i18n";
 import { KEY_ACTIONS, keyMap, prettyKey } from "../keymap";
 import { textOn } from "../theme";
+import { ui } from "../ui.svelte";
 import type { Actions } from "./actions";
 import { seconds, type Item, type SectionId } from "./items";
 
@@ -29,6 +32,8 @@ export type SectionCtx = {
   home: HomeSpec | null;
   inputMap: InputMap | null;
   theme: ThemeView | null;
+  quality: QualityInfo | null;
+  cheevosUser: string | null;
   /** A code exists (Kiosk and Kid modes). */
   hasCode: boolean;
 };
@@ -43,11 +48,13 @@ export const emptyContext = (): SectionCtx => ({
   home: null,
   inputMap: null,
   theme: null,
+  quality: null,
+  cheevosUser: null,
   hasCode: false,
 });
 
 export async function loadContext(): Promise<SectionCtx> {
-  const [themes, systems, collections, scripts, about, warnings, home, mode, inputMap] = await Promise.all([
+  const [themes, systems, collections, scripts, about, warnings, home, mode, inputMap, quality, cheevosUser] = await Promise.all([
     api.themes().catch(() => []),
     api.systemList().catch(() => []),
     api.collections(true).catch(() => []),
@@ -57,8 +64,10 @@ export async function loadContext(): Promise<SectionCtx> {
     api.homeSpec().catch(() => null),
     api.modeState().catch(() => null),
     api.inputMap().catch(() => null),
+    api.qualityInfo().catch(() => null),
+    api.cheevosAccount().catch(() => null),
   ]);
-  return { themes, systems, collections, scripts, about, warnings, home, inputMap, theme: null, hasCode: mode?.hasCode ?? false };
+  return { themes, systems, collections, scripts, about, warnings, home, inputMap, quality, cheevosUser, theme: null, hasCode: mode?.hasCode ?? false };
 }
 
 const toggle = (id: string, label: string, path: string): Item => ({ kind: "toggle", id, label, path });
@@ -180,6 +189,85 @@ function launchItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
       value: plural("meta.systems", c.systems.filter((x) => !x.hidden).length),
       run: () => a.systemEmulators(c.systems),
     },
+  ];
+}
+
+function emulatorsItems(_s: Settings, _c: SectionCtx, a: Actions): Item[] {
+  return [
+    { kind: "action", id: "list", label: t("set.emulators.open"), run: a.openEmulators },
+    { kind: "action", id: "bios", label: t("set.emulators.bios"), run: a.openSystemFiles },
+  ];
+}
+
+const TIERS: Tier[] = ["light", "medium", "high", "very_high"];
+const tierLabel = (tier: Tier): string => t(`quality.tier.${tier}`);
+
+function qualityItems(_s: Settings, c: SectionCtx, _a: Actions): Item[] {
+  const q = c.quality;
+  const auto = q?.autoTier ?? "medium";
+  const d = q?.display;
+  const screen = d ? `${d.width} × ${d.height} @ ${d.hz} Hz${q?.override ? ` (${t("quality.override")})` : ""}` : "-";
+  const gpu = q?.gpu ? `${q.gpu.name}${q.gpu.vramMb ? ` · ${q.gpu.vramMb} MB` : ""}` : "-";
+  return [
+    { kind: "info", id: "gpu", label: t("quality.gpu"), value: gpu },
+    { kind: "info", id: "screen", label: t("quality.screen"), value: screen },
+    { kind: "info", id: "tierAuto", label: t("quality.tier"), value: t("quality.tier.auto", { tier: tierLabel(auto) }) },
+    {
+      kind: "choice",
+      id: "forcedTier",
+      label: t("quality.forcedTier"),
+      path: "quality.forcedTier",
+      options: [
+        { value: null, label: t("quality.tier.auto", { tier: tierLabel(auto) }) },
+        ...TIERS.map((x) => ({ value: x, label: tierLabel(x) })),
+      ],
+    },
+    toggle("widescreenDefault", t("quality.widescreen.default"), "quality.widescreen"),
+  ];
+}
+
+function cheevosItems(_s: Settings, c: SectionCtx, _a: Actions): Item[] {
+  const login = () =>
+    ui.askText(t("cheevos.user"), "", (user) =>
+      ui.askText(
+        t("cheevos.key"),
+        "",
+        (key) =>
+          ui.askText(
+            t("cheevos.password"),
+            "",
+            async (password) => {
+              try {
+                await api.cheevosLogin(user, key, password);
+                await ui.closeModal();
+                ui.settingsVersion++;
+                ui.notify(t("cheevos.login.done"));
+              } catch (e) {
+                await ui.closeModal();
+                ui.notify(ui.errorText(e));
+              }
+            },
+            { secret: true },
+          ),
+        { hint: t("cheevos.key_hint") },
+      ),
+    );
+  const logout = async () => {
+    if (!(await ui.confirm(t("cheevos.logout"), t("cheevos.logout")))) return;
+    try {
+      await api.cheevosLogout();
+      ui.settingsVersion++;
+      ui.notify(t("cheevos.logout.done"));
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
+  };
+  return [
+    { kind: "info", id: "account", label: t("cheevos.account"), value: c.cheevosUser ?? t("cheevos.none") },
+    { kind: "action", id: "login", label: t("cheevos.login"), run: login },
+    { kind: "action", id: "logout", label: t("cheevos.logout"), run: logout },
+    { kind: "sep", id: "sep1" },
+    { kind: "toggle", id: "hardcore", label: t("cheevos.hardcore"), path: "cheevos.hardcore", detail: t("cheevos.hardcore.detail") },
   ];
 }
 
@@ -360,6 +448,8 @@ function controlsItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
       }),
       run: () => a.pickExitButtons(labels, REMAP_BUTTONS),
     },
+    { kind: "sep", id: "sep3" },
+    { kind: "action", id: "players", label: t("set.controls.players"), run: a.openPlayers },
   ];
 }
 
@@ -545,6 +635,9 @@ const BUILDERS: Partial<Record<SectionId, Builder>> = {
   home: homeItems,
   controls: controlsItems,
   launch: launchItems,
+  emulators: emulatorsItems,
+  quality: qualityItems,
+  cheevos: cheevosItems,
   library: libraryItems,
   scraper: scraperItems,
   saver: saverItems,

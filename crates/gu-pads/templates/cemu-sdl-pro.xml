@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<emulated_controller>
+	<type>Wii U Pro Controller</type>
+	<toggle_display>0</toggle_display>
+	<controller>
+		<api>SDLController</api>
+		<uuid>{INDEX}_{GUID}</uuid>
+		<display_name>{NAME}</display_name>
+		<motion>{MOTION}</motion>
+		<rumble>0.5</rumble>
+		<axis>
+			<deadzone>0.15</deadzone>
+			<range>1</range>
+		</axis>
+		<rotation>
+			<deadzone>0.15</deadzone>
+			<range>1</range>
+		</rotation>
+		<trigger>
+			<deadzone>0.15</deadzone>
+			<range>1</range>
+		</trigger>
+		<mappings>
+			<entry>
+				<mapping>27</mapping>
+				<button>5</button>
+			</entry>
+		</mappings>
+	</controller>
+</emulated_controller>

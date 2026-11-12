@@ -1,0 +1,414 @@
+//! Emulators installed by GameUnite (`emulators\installs.json`) and the operations on them
+//! (spec emulation §5.3).
+
+use crate::catalog::{Asset, Entry, PortableStep};
+use crate::download::{fetch, DownloadError};
+use crate::extract::{extract, list_files, safe_join};
+use gu_http::Http;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Installed {
+    pub version: String,
+    /// Files of the archive, relative to the install folder (`/` separators).
+    pub files: Vec<String>,
+    pub exe: String,
+    pub at: i64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Installs {
+    pub emulators: BTreeMap<String, Installed>,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum InstallError {
+    #[error("{0} cannot be installed by GameUnite")]
+    NotDirect(String),
+    #[error(transparent)]
+    Download(#[from] DownloadError),
+    #[error("{0}")]
+    Other(String),
+}
+
+impl Installs {
+    pub fn load(path: &Path) -> Self {
+        std::fs::read_to_string(path)
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_default()
+    }
+
+    pub fn save(&self, path: &Path) -> std::io::Result<()> {
+        let text = serde_json::to_string_pretty(self).map_err(std::io::Error::other)?;
+        gu_emu::apply::write_atomic(path, &text)
+    }
+
+    pub fn exe_path(&self, root: &Path, id: &str) -> Option<PathBuf> {
+        let i = self.emulators.get(id)?;
+        safe_join(&root.join(id), &i.exe)
+    }
+}
+
+fn other<E: std::fmt::Display>(e: E) -> InstallError {
+    InstallError::Other(e.to_string())
+}
+
+/// Installs or updates `entry` into `root\<id>`. The user's files are never deleted.
+pub fn install(
+    http: &dyn Http,
+    entry: &Entry,
+    root: &Path,
+    installs: &mut Installs,
+    now: i64,
+) -> Result<(), InstallError> {
+    let asset: &Asset = match (&entry.policy, &entry.windows_x64) {
+        (crate::catalog::Policy::Direct, Some(a)) => a,
+        _ => return Err(InstallError::NotDirect(entry.name.clone())),
+    };
+    let downloads = root.join("_telechargements");
+    let ext = match asset.archive {
+        crate::catalog::Archive::Zip => "zip",
+        crate::catalog::Archive::SevenZ => "7z",
+        crate::catalog::Archive::Sfx => "exe",
+    };
+    let file = fetch(
+        http,
+        &asset.url,
+        &asset.sha256,
+        &downloads,
+        &format!("{}-{}.{ext}", entry.id, asset.version),
+    )?;
+    install_archive(entry.id.as_str(), asset, &file, root, installs, now)?;
+    let _ = std::fs::remove_file(&file);
+    Ok(())
+}
+
+/// Second half of `install`, also used by the guided installation (Task 7).
+pub fn install_archive(
+    id: &str,
+    asset: &Asset,
+    archive: &Path,
+    root: &Path,
+    installs: &mut Installs,
+    now: i64,
+) -> Result<(), InstallError> {
+    let staging = root
+        .join("_telechargements")
+        .join(format!("{id}-{}", asset.version));
+    let _ = std::fs::remove_dir_all(&staging);
+    extract(asset.archive, archive, &staging).map_err(InstallError::Other)?;
+    let source = if asset.root.is_empty() {
+        staging.clone()
+    } else {
+        safe_join(&staging, &asset.root).ok_or_else(|| other("bad root"))?
+    };
+    if !source.join(&asset.exe).is_file() {
+        return Err(other(format!("{} not found in the archive", asset.exe)));
+    }
+    let dest = root.join(id);
+    let new_files = list_files(&source).map_err(InstallError::Other)?;
+    for rel in &new_files {
+        let to = safe_join(&dest, rel).ok_or_else(|| other("bad path"))?;
+        if let Some(p) = to.parent() {
+            std::fs::create_dir_all(p).map_err(other)?;
+        }
+        std::fs::copy(source.join(rel), &to).map_err(other)?;
+    }
+    if let Some(old) = installs.emulators.get(id) {
+        for rel in old.files.iter().filter(|f| !new_files.contains(f)) {
+            if let Some(p) = safe_join(&dest, rel) {
+                let _ = std::fs::remove_file(p);
+            }
+        }
+    }
+    for step in &asset.portable {
+        match step {
+            PortableStep::Touch { touch } => {
+                let p = safe_join(&dest, touch).ok_or_else(|| other("bad marker"))?;
+                if !p.exists() {
+                    std::fs::write(p, b"").map_err(other)?;
+                }
+            }
+            PortableStep::Dir { dir } => {
+                let p = safe_join(&dest, dir).ok_or_else(|| other("bad marker"))?;
+                std::fs::create_dir_all(p).map_err(other)?;
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(&staging);
+    installs.emulators.insert(
+        id.to_string(),
+        Installed {
+            version: asset.version.clone(),
+            files: new_files,
+            exe: asset.exe.clone(),
+            at: now,
+        },
+    );
+    Ok(())
+}
+
+/// The newest file of `dir` whose name matches `pattern` and that was modified after
+/// `since` (Unix seconds): the user's download of a guided emulator.
+pub fn find_download(dir: &Path, pattern: &str, since: i64) -> Option<PathBuf> {
+    let re = regex::Regex::new(pattern).ok()?;
+    std::fs::read_dir(dir)
+        .ok()?
+        .filter_map(|e| e.ok())
+        .filter(|e| re.is_match(&e.file_name().to_string_lossy()))
+        .filter_map(|e| {
+            let t = e
+                .metadata()
+                .ok()?
+                .modified()
+                .ok()?
+                .duration_since(std::time::UNIX_EPOCH)
+                .ok()?
+                .as_secs() as i64;
+            (t >= since).then(|| (t, e.path()))
+        })
+        .max_by_key(|(t, _)| *t)
+        .map(|(_, p)| p)
+}
+
+/// Installs a guided emulator from the file the user downloaded. Its exe is found in the
+/// archive by the start of its name (`gu-emu`'s table).
+pub fn install_guided(
+    entry: &Entry,
+    file: &Path,
+    root: &Path,
+    installs: &mut Installs,
+    now: i64,
+) -> Result<(), InstallError> {
+    let staging = root
+        .join("_telechargements")
+        .join(format!("{}-guide", entry.id));
+    let _ = std::fs::remove_dir_all(&staging);
+    let kind = if file
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("7z"))
+    {
+        crate::catalog::Archive::SevenZ
+    } else {
+        crate::catalog::Archive::Zip
+    };
+    let files = extract(kind, file, &staging).map_err(InstallError::Other)?;
+    let def = gu_emu::by_id(&entry.id).ok_or_else(|| other("unknown emulator"))?;
+    let exe = files
+        .iter()
+        .find(|f| {
+            let name = f.rsplit('/').next().unwrap_or(f).to_lowercase();
+            name.ends_with(".exe") && def.exe_starts.iter().any(|s| name.starts_with(s))
+        })
+        .ok_or_else(|| other("no executable of this emulator in the file"))?
+        .clone();
+    let (root_in, exe_name) = match exe.rsplit_once('/') {
+        Some((r, e)) => (r.to_string(), e.to_string()),
+        None => (String::new(), exe.clone()),
+    };
+    let asset = Asset {
+        version: "guided".into(),
+        url: String::new(),
+        sha256: String::new(),
+        size: 0,
+        archive: kind,
+        root: root_in,
+        exe: exe_name,
+        portable: vec![PortableStep::Touch {
+            touch: "portable.txt".into(),
+        }],
+    };
+    let _ = std::fs::remove_dir_all(&staging);
+    install_archive(&entry.id, &asset, file, root, installs, now)
+}
+
+/// Removes the program files; with `keep_data`, everything else (settings, saves) stays.
+pub fn uninstall(
+    id: &str,
+    root: &Path,
+    installs: &mut Installs,
+    keep_data: bool,
+) -> Result<(), InstallError> {
+    let dest = root.join(id);
+    if let Some(i) = installs.emulators.remove(id) {
+        if keep_data {
+            for rel in &i.files {
+                if let Some(p) = safe_join(&dest, rel) {
+                    let _ = std::fs::remove_file(p);
+                }
+            }
+        } else {
+            std::fs::remove_dir_all(&dest).map_err(other)?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::catalog::{Archive, Policy};
+    use gu_http::FakeHttp;
+    use sha2::{Digest, Sha256};
+    use std::io::Write;
+
+    fn zip(files: &[(&str, &str)]) -> Vec<u8> {
+        let mut buf = std::io::Cursor::new(Vec::new());
+        let mut z = zip::ZipWriter::new(&mut buf);
+        for (n, b) in files {
+            z.start_file(*n, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            z.write_all(b.as_bytes()).unwrap();
+        }
+        z.finish().unwrap();
+        buf.into_inner()
+    }
+
+    fn entry(version: &str, body: &[u8]) -> Entry {
+        Entry {
+            id: "xemu".into(),
+            name: "xemu".into(),
+            systems: vec!["xbox".into()],
+            license: "GPL-2.0-only".into(),
+            license_url: "https://l".into(),
+            homepage: "https://h".into(),
+            donate_url: None,
+            policy: Policy::Direct,
+            policy_note: String::new(),
+            download_page: None,
+            asset_pattern: None,
+            windows_x64: Some(Asset {
+                version: version.into(),
+                url: format!("https://s/xemu-{version}.zip"),
+                sha256: format!("{:x}", Sha256::digest(body)),
+                size: body.len() as u64,
+                archive: Archive::Zip,
+                root: "xemu".into(),
+                exe: "xemu.exe".into(),
+                portable: vec![PortableStep::Touch {
+                    touch: "xemu.toml".into(),
+                }],
+            }),
+        }
+    }
+
+    #[test]
+    fn install_update_uninstall() {
+        let d = tempfile::tempdir().unwrap();
+        let root = d.path().join("emulators");
+        let h = FakeHttp::new();
+        let v1 = zip(&[("xemu/xemu.exe", "1"), ("xemu/old.dll", "o")]);
+        h.on("xemu-1.0.zip", 200, v1.clone());
+        let mut ins = Installs::default();
+        install(&h, &entry("1.0", &v1), &root, &mut ins, 1).unwrap();
+        let dir = root.join("xemu");
+        assert_eq!(std::fs::read_to_string(dir.join("xemu.exe")).unwrap(), "1");
+        assert!(dir.join("xemu.toml").exists(), "portable marker");
+        assert_eq!(ins.emulators["xemu"].version, "1.0");
+
+        // The user's files survive an update; files gone from the new version are removed.
+        std::fs::write(dir.join("xemu.toml"), "user settings").unwrap();
+        std::fs::write(dir.join("save.bin"), "save").unwrap();
+        let v2 = zip(&[("xemu/xemu.exe", "2"), ("xemu/new.dll", "n")]);
+        h.on("xemu-2.0.zip", 200, v2.clone());
+        install(&h, &entry("2.0", &v2), &root, &mut ins, 2).unwrap();
+        assert_eq!(std::fs::read_to_string(dir.join("xemu.exe")).unwrap(), "2");
+        assert!(dir.join("new.dll").exists() && !dir.join("old.dll").exists());
+        assert_eq!(
+            std::fs::read_to_string(dir.join("xemu.toml")).unwrap(),
+            "user settings"
+        );
+        assert!(dir.join("save.bin").exists());
+
+        uninstall("xemu", &root, &mut ins, true).unwrap();
+        assert!(!dir.join("xemu.exe").exists());
+        assert!(dir.join("save.bin").exists(), "kept data");
+        assert!(!ins.emulators.contains_key("xemu"));
+    }
+
+    #[test]
+    fn uninstall_without_keeping_data_removes_the_folder() {
+        let d = tempfile::tempdir().unwrap();
+        let root = d.path().join("emulators");
+        let h = FakeHttp::new();
+        let v1 = zip(&[("xemu/xemu.exe", "1")]);
+        h.on("xemu-1.0.zip", 200, v1.clone());
+        let mut ins = Installs::default();
+        install(&h, &entry("1.0", &v1), &root, &mut ins, 1).unwrap();
+        uninstall("xemu", &root, &mut ins, false).unwrap();
+        assert!(!root.join("xemu").exists());
+    }
+
+    #[test]
+    fn guided_finds_the_users_download() {
+        let d = tempfile::tempdir().unwrap();
+        let downloads = d.path().join("Downloads");
+        std::fs::create_dir_all(&downloads).unwrap();
+        std::fs::write(downloads.join("other.zip"), b"x").unwrap();
+        std::fs::write(
+            downloads.join("duckstation-windows-x64-release.zip"),
+            zip(&[("duckstation-qt-x64-ReleaseLTCG.exe", "d")]),
+        )
+        .unwrap();
+        let found =
+            find_download(&downloads, r"^duckstation-windows-x64-release\.zip$", 0).unwrap();
+        assert!(found.ends_with("duckstation-windows-x64-release.zip"));
+        assert!(find_download(&downloads, r"^nope\.zip$", 0).is_none());
+    }
+
+    #[test]
+    fn guided_installs_the_executable_of_the_emulator() {
+        let d = tempfile::tempdir().unwrap();
+        let root = d.path().join("emulators");
+        let file = d.path().join("duckstation-windows-x64-release.zip");
+        std::fs::write(&file, zip(&[("duckstation-qt-x64-ReleaseLTCG.exe", "d")])).unwrap();
+        let mut e = entry("1.0", b"x");
+        e.id = "duckstation".into();
+        e.name = "DuckStation".into();
+        e.policy = Policy::Guided;
+        e.windows_x64 = None;
+        let mut ins = Installs::default();
+        install_guided(&e, &file, &root, &mut ins, 1).unwrap();
+        assert_eq!(
+            ins.emulators["duckstation"].exe,
+            "duckstation-qt-x64-ReleaseLTCG.exe"
+        );
+        assert!(root
+            .join("duckstation")
+            .join("duckstation-qt-x64-ReleaseLTCG.exe")
+            .is_file());
+    }
+
+    #[test]
+    fn only_direct_entries_install() {
+        let d = tempfile::tempdir().unwrap();
+        let mut e = entry("1.0", b"x");
+        e.policy = Policy::Guided;
+        let mut ins = Installs::default();
+        assert!(matches!(
+            install(&FakeHttp::new(), &e, d.path(), &mut ins, 1),
+            Err(InstallError::NotDirect(_))
+        ));
+    }
+
+    #[test]
+    fn saves_and_loads() {
+        let d = tempfile::tempdir().unwrap();
+        let mut ins = Installs::default();
+        ins.emulators.insert(
+            "x".into(),
+            Installed {
+                version: "1".into(),
+                files: vec![],
+                exe: "x.exe".into(),
+                at: 0,
+            },
+        );
+        ins.save(&d.path().join("installs.json")).unwrap();
+        assert_eq!(Installs::load(&d.path().join("installs.json")), ins);
+    }
+}

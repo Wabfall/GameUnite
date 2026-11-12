@@ -25,14 +25,16 @@ use gu_events::{Event, Outcome};
 use gu_input::{Btn, InputHandle, Nav, PadKind, REMAP_ACTIONS, REMAP_BUTTONS};
 use gu_launcher::RealEnv;
 use gu_library::{
-    CollectionRow, EditField, EditValue, GameDetail, GameFields, GameFilter, GameQuery,
-    GameSummary, GenreCount, HomeRow, HomeSpec, ImportReport, Library, ScrapeScope, SortBy,
-    SystemEntry, SystemRow,
+    CollectionRow, EditField, EditValue, GameDetail, GameFields, GameFilter, GameQuality,
+    GameQuery, GameSummary, GenreCount, HomeRow, HomeSpec, ImportReport, Library, ScrapeScope,
+    SortBy, SystemEntry, SystemRow,
 };
 use gu_media::ThumbCache;
+use gu_pads::sdl::PadSource;
 use gu_scraper::engine::Engine;
 use gu_scraper::http::{Http, ReqwestHttp};
-use std::path::PathBuf;
+use std::collections::VecDeque;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, Mutex, MutexGuard, RwLock};
 use std::time::{Duration, Instant};
@@ -45,10 +47,54 @@ pub enum Want {
     Art,
 }
 
+#[derive(Debug, Clone, PartialEq, serde::Serialize, ts_rs::TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+#[ts(export)]
+pub enum InstallJob {
+    Install { id: String },
+    Uninstall { id: String, keep_data: bool },
+    Guided { id: String, since: i64 },
+    Core { core: String },
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct InstallProgress {
+    pub job: Option<InstallJob>,
+    /// 0..1 while downloading, `None` otherwise.
+    pub fraction: Option<f32>,
+    pub queued: u32,
+    /// Last finished job: `None` ok, else the error text.
+    pub last_error: Option<String>,
+}
+
+impl InstallProgress {
+    fn with_queued(mut self, queued: u32) -> Self {
+        self.queued = queued;
+        self
+    }
+}
+
 /// The game being played.
 struct Active {
     name: String,
     stop: Arc<AtomicBool>,
+}
+
+/// A blocking client is built on its own thread: reqwest refuses to start one inside the
+/// asynchronous runtime of a Tauri command.
+fn new_http_client() -> Option<Arc<dyn Http>> {
+    ReqwestHttp::on_own_thread().map(|h| Arc::new(h) as Arc<dyn Http>)
+}
+
+/// The end-to-end tests keep credentials in memory instead of the Windows keyring.
+fn test_secrets() -> Arc<dyn Secrets> {
+    #[cfg(debug_assertions)]
+    if std::env::var_os("GU_TEST_SECRETS").is_some() {
+        return Arc::new(gu_app::credentials::MemSecrets::default());
+    }
+    Arc::new(KeyringSecrets)
 }
 
 pub struct AppState {
@@ -77,12 +123,25 @@ pub struct AppState {
     /// The account or the settings changed: the next job builds a new engine.
     scrape_engine_stale: AtomicBool,
     scrape_waker: Mutex<Option<mpsc::Sender<()>>>,
-    secrets: Box<dyn Secrets>,
+    install_jobs: Mutex<VecDeque<InstallJob>>,
+    install_waker: Mutex<Option<mpsc::Sender<()>>>,
+    install_status: Mutex<InstallProgress>,
+    secrets: Arc<dyn Secrets>,
     http: Mutex<Option<Arc<dyn Http>>>,
 }
 
 fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// A badge file name from the media site: no folder, no traversal.
+pub(crate) fn valid_badge_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.ends_with(".png")
+        && !name.contains("..")
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
 }
 
 impl AppState {
@@ -114,7 +173,15 @@ impl AppState {
             scrape_engine: Mutex::new(None),
             scrape_engine_stale: AtomicBool::new(false),
             scrape_waker: Mutex::new(None),
-            secrets: Box::new(KeyringSecrets),
+            install_jobs: Mutex::new(VecDeque::new()),
+            install_waker: Mutex::new(None),
+            install_status: Mutex::new(InstallProgress {
+                job: None,
+                fraction: None,
+                queued: 0,
+                last_error: None,
+            }),
+            secrets: test_secrets(),
             http: Mutex::new(None),
         })
     }
@@ -126,7 +193,12 @@ impl AppState {
             Settings::default()
         });
         let home = dirs::home_dir().context("no home folder")?;
-        Self::new(paths, home, settings)
+        let mut state = Self::new(paths, home, settings)?;
+        state.http = Mutex::new(new_http_client());
+        if locked(&state.http).is_none() {
+            tracing::warn!("could not create the HTTP client");
+        }
+        Ok(state)
     }
 
     pub fn settings(&self) -> Settings {
@@ -176,7 +248,125 @@ impl AppState {
                 r.shape = shapes.get(&r.kind).copied();
             }
         }
-        Ok(locked(&self.lib).home_rows(&spec, chrono::Utc::now().timestamp())?)
+        let now = chrono::Utc::now().timestamp();
+        let mut rows = locked(&self.lib).home_rows(&spec, now)?;
+        if let Some(pos) = rows.iter().position(|r| r.kind == "cheevos_in_progress") {
+            match self.cheevos_home_row(&rows[pos]) {
+                Some(filled) => rows[pos] = filled,
+                None => {
+                    rows.remove(pos);
+                }
+            }
+        }
+        Ok(rows)
+    }
+
+    /// The "achievements in progress" row: started, unfinished games known locally.
+    fn cheevos_home_row(&self, row: &HomeRow) -> Option<HomeRow> {
+        let (user, key) = creds::get_ra_account(self.secrets.as_ref())?;
+        let http = self.http().ok()?;
+        let cache = gu_cheevos::cache::Cache::new(self.paths.cache_dir.join("cheevos"));
+        let progress = cache.completion(http.as_ref(), &user, &key, false).ok()?;
+        let show_hidden = self.settings().library.show_hidden_games;
+        let lib = locked(&self.lib);
+        let local = lib.ra_games().ok()?;
+        let ids = gu_app::home::cheevos_rows(&progress, &local);
+        let mut out = row.clone();
+        out.games = ids
+            .into_iter()
+            .filter_map(|id| lib.summary(id).ok().flatten())
+            .filter(|g| show_hidden || !g.hidden)
+            .collect();
+        (!out.games.is_empty()).then_some(out)
+    }
+
+    /// The RetroAchievements user name, when the account is set.
+    pub fn cheevos_account(&self) -> Option<String> {
+        creds::get_ra_account(self.secrets.as_ref()).map(|(user, _)| user)
+    }
+
+    /// Logs in with the password (never stored), keeps the token and the web API key.
+    pub fn cheevos_login(&self, user: &str, key: &str, password: &str) -> anyhow::Result<()> {
+        let http = self.http()?;
+        gu_app::cheevos::login(self.secrets.as_ref(), http.as_ref(), user, key, password)
+    }
+
+    pub fn cheevos_logout(&self) -> anyhow::Result<()> {
+        creds::clear_ra(self.secrets.as_ref())
+    }
+
+    /// Achievements of a library game; `None` when no emulator is configured for it.
+    pub fn game_cheevos(
+        &self,
+        id: GameId,
+        force: bool,
+    ) -> anyhow::Result<Option<gu_cheevos::api::GameProgress>> {
+        if creds::get_ra_account(self.secrets.as_ref()).is_none() {
+            return Ok(None);
+        }
+        let src = self.sources();
+        let target = {
+            let lib = locked(&self.lib);
+            match resolve::prepare(&src, &lib, id, None, &RealEnv) {
+                Ok(t) => t,
+                Err(_) => {
+                    return Ok(None);
+                }
+            }
+        };
+        let mut file = PathBuf::from(&target.script_path);
+        if file
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| e.eq_ignore_ascii_case("m3u"))
+        {
+            let parent = file.parent().unwrap_or(Path::new("")).to_path_buf();
+            if let Ok(text) = std::fs::read_to_string(&file) {
+                if let Some(first) = text
+                    .lines()
+                    .map(str::trim)
+                    .find(|l| !l.is_empty() && !l.starts_with('#'))
+                {
+                    file = parent.join(first);
+                }
+            }
+        }
+        let cache = gu_cheevos::cache::Cache::new(self.paths.cache_dir.join("cheevos"));
+        let http = self.http()?;
+        let lib = locked(&self.lib);
+        gu_app::cheevos::game_cheevos(
+            &lib,
+            self.secrets.as_ref(),
+            http.as_ref(),
+            &cache,
+            id,
+            &target.system_id,
+            &file,
+            force,
+        )
+    }
+
+    /// Downloads a badge (only from the achievements media site) and returns its file name.
+    pub fn cheevos_badge(&self, url: &str) -> anyhow::Result<String> {
+        let prefix = format!("{}/Badge/", gu_cheevos::api::media_site());
+        let name = url
+            .strip_prefix(&prefix)
+            .ok_or_else(|| anyhow!("bad badge URL"))?;
+        if !valid_badge_name(name) {
+            bail!("bad badge name");
+        }
+        let dir = self.paths.cache_dir.join("cheevos").join("badges");
+        std::fs::create_dir_all(&dir)?;
+        let dest = dir.join(name);
+        if dest.is_file() {
+            return Ok(name.to_string());
+        }
+        let status = self.http()?.download(url, &dest).map_err(|e| anyhow!(e))?;
+        if status != 200 {
+            let _ = std::fs::remove_file(&dest);
+            bail!("RetroAchievements: badge HTTP {status}");
+        }
+        Ok(name.to_string())
     }
 
     pub fn list_games(&self, q: &GameQuery) -> anyhow::Result<Vec<GameSummary>> {
@@ -245,12 +435,20 @@ impl AppState {
     fn sources(&self) -> Arc<Sources> {
         let mut cached = locked(&self.sources);
         cached
-            .get_or_insert_with(|| Arc::new(load_sources(&self.settings(), &self.home)))
+            .get_or_insert_with(|| {
+                let mut src = load_sources(&self.settings(), &self.home);
+                gu_app::emulators::add_installed(
+                    &mut src.rules,
+                    &gu_app::emulators::installed(&self.paths),
+                    &self.paths.emulators_dir(),
+                );
+                Arc::new(src)
+            })
             .clone()
     }
 
     pub fn play_config(&self) -> PlayConfig {
-        PlayConfig::from_settings(&self.settings(), &self.paths)
+        PlayConfig::from_settings(&self.settings(), &self.paths, self.secrets.clone())
     }
 
     /// Prepares and starts a game; one at a time. `emulator`: for this launch only.
@@ -284,7 +482,8 @@ impl AppState {
                 f
             })?
         };
-        let (running, started) = play::start(&self.lib, &self.play_config(), target)?;
+        let cfg = self.play_config();
+        let (running, started) = play::start(&self.lib, &cfg, target)?;
         *active = Some(Active {
             name: started.name.clone(),
             stop: running.stop_flag(),
@@ -335,6 +534,40 @@ impl AppState {
         Ok(())
     }
 
+    pub fn game_quality(&self, id: GameId) -> anyhow::Result<GameQuality> {
+        Ok(locked(&self.lib).game_quality(id)?)
+    }
+
+    /// GameUnite only: the ES-DE writer never carries quality preferences.
+    pub fn set_game_quality(&self, id: GameId, q: &GameQuality) -> anyhow::Result<()> {
+        self.require_full()?;
+        Ok(locked(&self.lib).set_game_quality(id, q)?)
+    }
+
+    /// Enhancements the game's emulator base offers (no file is written).
+    pub fn game_quality_options(
+        &self,
+        id: GameId,
+    ) -> anyhow::Result<gu_app::quality::GameQualityOptions> {
+        let src = self.sources();
+        let lib = locked(&self.lib);
+        let t = resolve::prepare(&src, &lib, id, None, &RealEnv)?;
+        let resolve::Plan::Command(r) = t.plan else {
+            return Ok(gu_app::quality::GameQualityOptions {
+                widescreen: false,
+                fps60: false,
+            });
+        };
+        let det = gu_emu::detect(&r.program, &gu_emu::RealDirs)
+            .ok_or_else(|| anyhow!("{} is not an emulator GameUnite knows", r.program.display()))?;
+        Ok(gu_app::quality::game_options_for(
+            &det,
+            &t.system_id,
+            std::path::Path::new(&t.script_path),
+            &self.paths.cache_dir.join("quality"),
+        ))
+    }
+
     pub fn system_emulator_choice(&self, system: &str) -> anyhow::Result<Option<EmulatorChoice>> {
         let src = self.sources();
         let lib = locked(&self.lib);
@@ -361,7 +594,7 @@ impl AppState {
 
     #[cfg(test)]
     pub fn set_secrets(&mut self, s: Box<dyn Secrets>) {
-        self.secrets = s;
+        self.secrets = Arc::from(s);
     }
 
     #[cfg(test)]
@@ -372,9 +605,8 @@ impl AppState {
     fn http(&self) -> anyhow::Result<Arc<dyn Http>> {
         let mut h = locked(&self.http);
         if h.is_none() {
-            *h = Some(Arc::new(
-                ReqwestHttp::new().map_err(|e| anyhow::anyhow!(e))?,
-            ));
+            *h =
+                Some(new_http_client().ok_or_else(|| anyhow!("could not create the HTTP client"))?);
         }
         Ok(h.clone().expect("set"))
     }
@@ -427,6 +659,71 @@ impl AppState {
     pub fn wake_scraper(&self) {
         if let Some(tx) = locked(&self.scrape_waker).as_ref() {
             let _ = tx.send(());
+        }
+    }
+
+    pub fn queue_install(&self, job: InstallJob) {
+        let mut q = locked(&self.install_jobs);
+        if !q.contains(&job) {
+            q.push_back(job);
+        }
+        drop(q);
+        if let Some(w) = locked(&self.install_waker).as_ref() {
+            let _ = w.send(());
+        }
+    }
+
+    pub fn install_progress(&self) -> InstallProgress {
+        locked(&self.install_status)
+            .clone()
+            .with_queued(locked(&self.install_jobs).len() as u32)
+    }
+
+    /// The next job, unless a game runs: installs never compete with a game.
+    pub fn next_install_job(&self) -> Option<InstallJob> {
+        if self.in_game() {
+            return None;
+        }
+        locked(&self.install_jobs).pop_front()
+    }
+
+    pub fn set_install_waker(&self, tx: mpsc::Sender<()>) {
+        *locked(&self.install_waker) = Some(tx);
+    }
+
+    pub fn set_install_current(&self, job: Option<InstallJob>) {
+        let mut st = locked(&self.install_status);
+        st.job = job;
+        st.fraction = None;
+    }
+
+    pub fn set_install_fraction(&self, fraction: Option<f32>) {
+        locked(&self.install_status).fraction = fraction;
+    }
+
+    pub fn finish_install(&self, error: Option<String>) {
+        let mut st = locked(&self.install_status);
+        st.job = None;
+        st.fraction = None;
+        st.last_error = error;
+    }
+
+    pub fn run_install_job(&self, job: &InstallJob) -> anyhow::Result<()> {
+        let http = gu_http::ReqwestHttp::new().map_err(anyhow::Error::msg)?;
+        match job {
+            InstallJob::Install { id } => gu_app::emulators::install_now(&self.paths, &http, id),
+            InstallJob::Uninstall { id, keep_data } => {
+                gu_app::emulators::uninstall_now(&self.paths, id, *keep_data)
+            }
+            InstallJob::Guided { id, since } => {
+                gu_app::emulators::guided_now(&self.paths, id, *since)
+            }
+            InstallJob::Core { core } => {
+                let cores = self.paths.emulators_dir().join("retroarch").join("cores");
+                gu_install::cores::install_core(&http, core, &cores)
+                    .map(|_| ())
+                    .map_err(|e| anyhow::anyhow!(e))
+            }
         }
     }
 
@@ -887,6 +1184,88 @@ impl AppState {
         Ok(locked(&self.lib).all_systems()?)
     }
 
+    /// Réglages › Émulateurs: every catalogued emulator, with the systems that have games.
+    pub fn emulator_rows(&self) -> anyhow::Result<Vec<gu_app::emulators::EmulatorRow>> {
+        let systems: Vec<String> = self
+            .systems()?
+            .into_iter()
+            .filter(|s| s.game_count > 0)
+            .map(|s| s.id)
+            .collect();
+        Ok(gu_app::emulators::rows(
+            &self.paths,
+            &self.sources(),
+            &systems,
+        ))
+    }
+
+    /// Turns a domain of an emulator on or off (Full mode only).
+    pub fn set_emulator_domain(&self, id: &str, domain: &str, on: bool) -> anyhow::Result<()> {
+        self.require_full()?;
+        let p = gu_app::prepare::Preparer::from_paths(&self.paths, Vec::new());
+        let mut state = p.state();
+        let m = state.emulators.entry(id.to_string()).or_default();
+        match domain {
+            "pads" => m.pads = on,
+            "quality" => m.quality = on,
+            "cheevos" => m.cheevos = on,
+            _ => bail!("unknown domain {domain}"),
+        }
+        m.asked = true;
+        p.save_state(&state)?;
+        Ok(())
+    }
+
+    /// `--release` from the interface: finds the executable and gives back the report text.
+    pub fn release_emulator(&self, id: &str) -> anyhow::Result<String> {
+        self.require_full()?;
+        let src = self.sources();
+        let exe = gu_app::resolve::default_programs(&src, &gu_launcher::RealEnv)
+            .into_iter()
+            .map(|(_, exe)| exe)
+            .find(|exe| gu_emu::identify(exe).is_some_and(|d| d.id == id))
+            .ok_or_else(|| anyhow!("no system uses {id}"))?;
+        let p = gu_app::prepare::Preparer::from_paths(&self.paths, Vec::new());
+        let report = p.release(id, None, &exe)?;
+        Ok(gu_app::prepare::report_text(&report))
+    }
+
+    pub fn system_files(&self) -> anyhow::Result<Vec<gu_app::emulators::BiosLine>> {
+        let s = self.settings();
+        Ok(gu_app::emulators::bios_lines(
+            &self.paths,
+            &s,
+            &self.home,
+            None,
+        ))
+    }
+
+    /// Copies recognised system files from `from`; returns `"<system>: <name>"` lines.
+    pub fn import_system_files(&self, from: &std::path::Path) -> anyhow::Result<Vec<String>> {
+        self.require_full()?;
+        let s = self.settings();
+        Ok(gu_app::emulators::bios_import_lines(
+            &self.paths,
+            &s,
+            &self.home,
+            from,
+        ))
+    }
+
+    /// Opens a folder shown by `system_files` (and nothing else).
+    pub fn open_path(&self, path: &str) -> anyhow::Result<()> {
+        let allowed = self
+            .system_files()?
+            .iter()
+            .filter_map(|l| l.folder.as_deref())
+            .any(|folder| folder == path);
+        if !allowed {
+            bail!("unknown folder {path}");
+        }
+        let _ = gu_launcher::open_uri(path)?;
+        Ok(())
+    }
+
     /// `home.json` as used (the default when absent or broken).
     pub fn home_spec(&self) -> HomeSpec {
         load_home(&self.paths.home_path()).0
@@ -1026,6 +1405,26 @@ impl AppState {
 
     pub fn pad_state(&self) -> Option<PadChanged> {
         locked(&self.pad).clone()
+    }
+
+    fn players_file(&self) -> PathBuf {
+        self.paths.emulators_config_dir().join("players.json")
+    }
+
+    /// Pads seen by SDL, player 1 first as saved in `players.json`.
+    pub fn players(&self) -> Vec<gu_pads::Player> {
+        gu_pads::players::assign(
+            &gu_pads::sdl::Sdl3::locate().pads(),
+            &gu_pads::players::load(&self.players_file()),
+        )
+    }
+
+    /// The pad of `key` becomes player 1 at the next launch.
+    pub fn set_player_one(&self, key: &str) -> anyhow::Result<Vec<gu_pads::Player>> {
+        let path = self.players_file();
+        let saved = gu_pads::players::load(&path);
+        gu_pads::players::save(&path, &gu_pads::players::make_first(&saved, key))?;
+        Ok(self.players())
     }
 
     pub fn wake_esde_writer(&self) {
@@ -1381,6 +1780,14 @@ mod tests {
         );
         s.set_scraper_account("me", "pw").unwrap();
         assert_eq!(s.scrape_status().account.as_deref(), Some("me"));
+    }
+
+    #[test]
+    fn install_jobs_queue_once_each() {
+        let (_tmp, s) = state();
+        s.queue_install(InstallJob::Install { id: "xemu".into() });
+        s.queue_install(InstallJob::Install { id: "xemu".into() });
+        assert_eq!(s.install_progress().queued, 1);
     }
 
     #[test]

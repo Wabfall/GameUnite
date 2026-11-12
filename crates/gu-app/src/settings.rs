@@ -27,8 +27,10 @@ pub struct Settings {
     pub kid: KidSettings,
     pub screensaver: ScreensaverSettings,
     pub display: DisplaySettings,
+    pub quality: QualitySettings,
     pub updates: UpdateSettings,
     pub scraper: ScraperSettings,
+    pub cheevos: CheevosSettings,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -96,6 +98,8 @@ pub struct InputSettings {
     pub keyboard: BTreeMap<String, Vec<String>>,
     /// Pressed together twice within 3 s: leave the game.
     pub exit_buttons: Vec<String>,
+    /// Common shortcuts written in the emulators (spec emulation §6.3).
+    pub game_hotkeys: gu_pads::Hotkeys,
 }
 
 impl Default for InputSettings {
@@ -106,6 +110,7 @@ impl Default for InputSettings {
             profiles: BTreeMap::new(),
             keyboard: BTreeMap::new(),
             exit_buttons: vec!["select".into(), "start".into()],
+            game_hotkeys: gu_pads::Hotkeys::default(),
         }
     }
 }
@@ -356,6 +361,35 @@ impl Default for DisplaySettings {
             density: Density::Auto,
             text_scale: 100,
             overscan: 0,
+        }
+    }
+}
+
+/// RetroAchievements in the emulators (spec emulation E4).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(default, rename_all = "camelCase")]
+#[ts(export)]
+pub struct CheevosSettings {
+    /// No save states nor rewind; achievements counted apart.
+    pub hardcore: bool,
+}
+
+/// Graphics quality of the emulators.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(default, rename_all = "camelCase")]
+#[ts(export)]
+pub struct QualitySettings {
+    /// `None`: automatic from the GPU.
+    pub forced_tier: Option<gu_quality::Tier>,
+    /// Widescreen patches on where they exist, unless the game says no.
+    pub widescreen: bool,
+}
+
+impl Default for QualitySettings {
+    fn default() -> Self {
+        Self {
+            forced_tier: None,
+            widescreen: true,
         }
     }
 }
@@ -665,6 +699,29 @@ mod tests {
         assert!(s.library.hidden_systems.is_empty() && s.library.system_order.is_empty());
         assert!(!s.updates.enabled && s.updates.endpoint.is_empty());
         assert_eq!(validate(&s), Ok(()));
+    }
+
+    #[test]
+    fn quality_defaults() {
+        let s: Settings = serde_json::from_str("{}").unwrap();
+        assert_eq!(s.quality, QualitySettings::default());
+        assert_eq!(s.quality.forced_tier, None);
+        assert!(s.quality.widescreen);
+        let s: Settings =
+            serde_json::from_str(r#"{"quality":{"forcedTier":"high","widescreen":false}}"#)
+                .unwrap();
+        assert_eq!(s.quality.forced_tier, Some(gu_quality::Tier::High));
+        assert!(!s.quality.widescreen);
+    }
+
+    #[test]
+    fn cheevos_defaults_and_partial_json() {
+        let s: Settings = serde_json::from_str("{}").unwrap();
+        assert!(!s.cheevos.hardcore);
+        let s: Settings = serde_json::from_str(r#"{"cheevos":{"hardcore":true}}"#).unwrap();
+        assert!(s.cheevos.hardcore);
+        let s: Settings = serde_json::from_str(r#"{"cheevos":{}}"#).unwrap();
+        assert!(!s.cheevos.hardcore);
     }
 
     #[test]

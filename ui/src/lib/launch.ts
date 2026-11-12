@@ -4,6 +4,9 @@ import type { LaunchFailure } from "./bindings/LaunchFailure";
 import { duration } from "./format";
 import { t } from "./i18n";
 
+/** What the launch error screen can offer to install. */
+export type LaunchInstall = { id: string; label: string; core: string | null; guided: boolean };
+
 /** What the launch error screen shows (maquette 11). */
 export type LaunchErrorView = {
   id: number;
@@ -14,6 +17,7 @@ export type LaunchErrorView = {
   lines: string[];
   alternatives: string[];
   hasLog: boolean;
+  install: LaunchInstall | null;
 };
 
 export type ChoiceOption = { id: string; label: string; detail?: string; disabled?: boolean; on?: boolean };
@@ -43,6 +47,14 @@ export function failureView(f: LaunchFailure): LaunchErrorView {
     lines: f.kind === "emulator_not_found" ? f.tried : [],
     alternatives: f.alternatives,
     hasLog: false,
+    install: f.install
+      ? {
+          id: f.install.id,
+          label: t(f.install.core ? "launch.install_core" : "launch.install", { name: f.install.core ?? f.install.name }),
+          core: f.install.core,
+          guided: f.install.guided,
+        }
+      : null,
   };
 }
 
@@ -60,6 +72,7 @@ export function quickExitView(e: Ended): LaunchErrorView {
     lines: e.logTail,
     alternatives: e.alternatives,
     hasLog: e.logPath !== null,
+    install: null,
   };
 }
 

@@ -265,3 +265,25 @@ pub fn discs(src: &Sources, lib: &Library, id: GameId) -> anyhow::Result<Vec<Str
         .unwrap_or_default();
     Ok(m3u_discs(&text, &p.path))
 }
+
+/// Program of the default command of every system, when it resolves (one line per system).
+pub fn default_programs(src: &Sources, env: &dyn HostEnv) -> Vec<(String, PathBuf)> {
+    src.systems
+        .iter()
+        .filter_map(|def| {
+            let dir = system_dir(def, &src.rom_root);
+            let ctx = LaunchContext {
+                rom_root: &src.rom_root,
+                system_dir: &dir,
+                game_path: "",
+                entry_dir: None,
+                espath: src.espath(),
+                rules: &src.rules,
+            };
+            let cmd = def.commands.first()?;
+            resolve(&cmd.template, &ctx, env)
+                .ok()
+                .map(|r| (def.name.clone(), r.program))
+        })
+        .collect()
+}

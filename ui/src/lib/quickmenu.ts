@@ -1,5 +1,7 @@
 import { api } from "./api";
 import type { CollectionRow } from "./bindings/CollectionRow";
+import type { GameQuality } from "./bindings/GameQuality";
+import type { GameQualityOptions } from "./bindings/GameQualityOptions";
 import { collectionName } from "./collections";
 import { sortLabel } from "./filters";
 import { plural, t } from "./i18n";
@@ -7,6 +9,25 @@ import type { ChoiceOption } from "./launch";
 import { listOf, type ListCtl } from "./listctl";
 import { menuEntries, type MenuAction, type MenuCtx } from "./menu";
 import { ui } from "./ui.svelte";
+
+export type QualityEntry = { id: "quality" | "widescreen" | "fps60"; label: string; value: string };
+
+export function qualityEntries(q: GameQuality, has: { widescreen: boolean; fps60: boolean }): QualityEntry[] {
+  const out: QualityEntry[] = [
+    {
+      id: "quality",
+      label: t("quality.game"),
+      value: t(q.bias > 0 ? "quality.prettier" : q.bias < 0 ? "quality.smoother" : "quality.auto"),
+    },
+  ];
+  if (has.widescreen) {
+    out.push({ id: "widescreen", label: t("quality.widescreen"), value: t(q.widescreen === false ? "common.off" : "common.on") });
+  }
+  if (has.fps60) {
+    out.push({ id: "fps60", label: t("quality.fps60"), value: t(q.fps60 ? "common.on" : "common.off") });
+  }
+  return out;
+}
 
 /** What has the focus when Menu is pressed. */
 export type MenuTarget = {
@@ -25,6 +46,15 @@ export async function openQuickMenu(target: MenuTarget): Promise<void> {
     target.game ? api.game(target.game.id).catch(() => null) : Promise.resolve(null),
     top?.kind === "system" ? api.systems().catch(() => []) : Promise.resolve([]),
   ]);
+  const isPc = gameDetail?.summary.systemId === "pcgames";
+  let gq: GameQuality | null = null;
+  let gqo: GameQualityOptions | null = null;
+  if (target.game && !isPc) {
+    [gq, gqo] = await Promise.all([
+      api.gameQuality(target.game.id).catch(() => null),
+      api.gameQualityOptions(target.game.id).catch(() => null),
+    ]);
+  }
   const pageCol = top?.kind === "collection" ? cols.find((c) => c.id === top.id) : undefined;
   const focusedCol = target.colId !== undefined ? cols.find((c) => c.id === target.colId) : undefined;
   const gameCols = gameDetail?.collections.map((c) => c.id) ?? [];
@@ -54,7 +84,57 @@ export async function openQuickMenu(target: MenuTarget): Promise<void> {
   };
   const title = target.game?.name ?? (collection ? collectionName(collection) : t("menu.title"));
   const options: ChoiceOption[] = menuEntries(ctx).map((id) => ({ id, label: label(id, ctx), detail: hint(id, ctx) }));
-  await ui.openModal({ kind: "choice", title, options, pick: (id) => run(id as MenuAction, ctx, ctl, collection) });
+  if (gq && gqo) {
+    options.push(...qualityEntries(gq, gqo).map((e) => ({ id: e.id, label: e.label, detail: e.value })));
+  }
+  const gameId = target.game?.id;
+  await ui.openModal({
+    kind: "choice",
+    title,
+    options,
+    pick: (id) => {
+      if (gameId !== undefined && gq && (id === "quality" || id === "widescreen" || id === "fps60")) {
+        return runQuality(id, gameId, gq);
+      }
+      return run(id as MenuAction, ctx, ctl, collection);
+    },
+  });
+}
+
+async function runQuality(kind: "quality" | "widescreen" | "fps60", id: number, q: GameQuality): Promise<void> {
+  try {
+    if (kind === "quality") {
+      await ui.openModal({
+        kind: "choice",
+        title: t("quality.game"),
+        options: [
+          { id: "-1", label: t("quality.smoother"), on: q.bias < 0 },
+          { id: "0", label: t("quality.auto"), on: q.bias === 0 },
+          { id: "1", label: t("quality.prettier"), on: q.bias > 0 },
+        ],
+        pick: async (v) => {
+          try {
+            await api.setGameQuality(id, { ...q, bias: Number(v) });
+            await ui.closeModal();
+            ui.edited(id);
+          } catch (e) {
+            ui.notify(ui.errorText(e));
+          }
+        },
+      });
+      return;
+    }
+    if (kind === "widescreen") {
+      await api.setGameQuality(id, { ...q, widescreen: q.widescreen === false ? null : false });
+      ui.edited(id);
+      return;
+    }
+    if (!q.fps60 && !(await ui.confirm(t("quality.fps60.warning"), t("quality.fps60")))) return;
+    await api.setGameQuality(id, { ...q, fps60: !q.fps60 });
+    ui.edited(id);
+  } catch (e) {
+    ui.notify(ui.errorText(e));
+  }
 }
 
 function label(id: MenuAction, c: MenuCtx): string {

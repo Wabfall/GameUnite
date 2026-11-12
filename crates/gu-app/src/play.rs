@@ -42,6 +42,9 @@ pub struct LaunchFailure {
     pub tried: Vec<String>,
     /// Other emulators found for this system.
     pub alternatives: Vec<String>,
+    /// GameUnite can install what is missing.
+    #[ts(as = "Option<crate::emulators::InstallOffer>")]
+    pub install: Option<Box<crate::emulators::InstallOffer>>,
 }
 
 impl LaunchFailure {
@@ -53,6 +56,7 @@ impl LaunchFailure {
             message: message.into(),
             tried: Vec::new(),
             alternatives: Vec::new(),
+            install: None,
         }
     }
 
@@ -60,10 +64,20 @@ impl LaunchFailure {
     pub fn from_error(id: GameId, name: &str, e: &anyhow::Error) -> Self {
         let mut f = Self::new(id, name, FailureKind::Failed, format!("{e:#}"));
         match e.downcast_ref::<LaunchError>() {
-            Some(LaunchError::EmulatorNotFound { tried, .. })
-            | Some(LaunchError::CoreNotFound { tried, .. }) => {
+            Some(LaunchError::EmulatorNotFound { name, tried }) => {
                 f.kind = FailureKind::EmulatorNotFound;
                 f.tried = tried.clone();
+                f.install = crate::emulators::offer(name, None).map(Box::new);
+            }
+            Some(LaunchError::CoreNotFound { file, tried, .. }) => {
+                f.kind = FailureKind::EmulatorNotFound;
+                f.tried = tried.clone();
+                let core = if file.to_ascii_lowercase().ends_with("_libretro.dll") {
+                    file.clone()
+                } else {
+                    format!("{file}_libretro.dll")
+                };
+                f.install = crate::emulators::offer("RETROARCH", Some(&core)).map(Box::new);
             }
             Some(LaunchError::NoRuleForEmulator(_)) | Some(LaunchError::NoRuleForCore(_)) => {
                 f.kind = FailureKind::EmulatorNotFound;
@@ -92,10 +106,16 @@ pub struct PlayConfig {
     pub window: Option<WindowMode>,
     /// File RetroArch appends to its configuration for a window.
     pub retroarch_window_cfg: PathBuf,
+    /// Emulator settings applied before the launch; `None` in tests and old callers.
+    pub prepare: Option<std::sync::Arc<crate::prepare::Preparer>>,
 }
 
 impl PlayConfig {
-    pub fn from_settings(s: &Settings, paths: &AppPaths) -> Self {
+    pub fn from_settings(
+        s: &Settings,
+        paths: &AppPaths,
+        secrets: Arc<dyn crate::credentials::Secrets>,
+    ) -> Self {
         let mut logs = default_logs();
         logs.extend(s.launch.emulator_logs.clone());
         Self {
@@ -116,6 +136,10 @@ impl PlayConfig {
             poll: Duration::from_secs(2),
             window: s.launch.emulator_window.mode(),
             retroarch_window_cfg: paths.cache_dir.join("retroarch-fenetre.cfg"),
+            prepare: Some(Arc::new(crate::prepare::Preparer::from_paths(
+                paths,
+                crate::prepare::sources(s, paths, secrets),
+            ))),
         }
     }
 }
@@ -207,12 +231,49 @@ fn apply_window(cfg: &PlayConfig, target: &mut Target) {
     window::apply(r, mode, cfg_file);
 }
 
+/// Toasts for a preparation report: only what the player must know.
+pub fn prepare_messages(r: &gu_emu::Report) -> Vec<String> {
+    let mut out = Vec::new();
+    if let Some(why) = &r.refused {
+        out.push(format!("Réglages de l'émulateur non appliqués : {why}"));
+    }
+    if !r.errors.is_empty() {
+        out.push(format!(
+            "Réglages de l'émulateur : {} erreur(s), voir le journal",
+            r.errors.len()
+        ));
+    }
+    out
+}
+
 pub fn start(
     lib: &Mutex<Library>,
     cfg: &PlayConfig,
     mut target: Target,
 ) -> Result<(Running, Started), LaunchFailure> {
     apply_window(cfg, &mut target);
+    let mut prep_messages = Vec::new();
+    if let (Some(p), Plan::Command(r)) = (&cfg.prepare, &target.plan) {
+        if let Some(report) = p.run(
+            &r.program,
+            &target.system_id,
+            std::path::Path::new(&target.script_path),
+            target.id,
+            false,
+        ) {
+            for e in &report.errors {
+                tracing::warn!("prepare: {e}");
+            }
+            prep_messages = prepare_messages(&report);
+            if let Some(id) = &report.ask {
+                let name = gu_emu::by_id(id).map(|d| d.name).unwrap_or(id.as_str());
+                prep_messages.push(format!(
+                    "« GameUnite peut régler les manettes de {name} : Réglages › Émulateurs »"
+                ));
+                p.mark_asked(id);
+            }
+        }
+    }
     let (id, name) = (target.id, target.name.clone());
     let fail = move |kind, msg: String| LaunchFailure::new(id, &name, kind, msg);
     let (label, emulator, background) = match &target.plan {
@@ -271,7 +332,7 @@ pub fn start(
         name: target.name.clone(),
         emulator: label.clone(),
         background,
-        messages: pre.toasts(),
+        messages: prep_messages.into_iter().chain(pre.toasts()).collect(),
     };
     Ok((
         Running {
@@ -404,5 +465,33 @@ impl Running {
             messages: post.toasts(),
             alternatives,
         }
+    }
+}
+
+#[cfg(test)]
+mod prepare_tests {
+    use super::*;
+
+    #[test]
+    fn prepare_messages_are_toasted_and_never_block() {
+        let msgs = prepare_messages(&gu_emu::Report {
+            refused: Some("PCSX2 is running".into()),
+            ..Default::default()
+        });
+        assert_eq!(
+            msgs,
+            vec!["Réglages de l'émulateur non appliqués : PCSX2 is running".to_string()]
+        );
+        let msgs = prepare_messages(&gu_emu::Report {
+            by_hand: vec![gu_emu::Change {
+                role: "main".into(),
+                key: "k".into(),
+                from: None,
+                to: None,
+                reason: String::new(),
+            }],
+            ..Default::default()
+        });
+        assert!(msgs.is_empty(), "hand changes are normal: no toast");
     }
 }

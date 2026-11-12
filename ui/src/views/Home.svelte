@@ -2,10 +2,12 @@
   import { tick } from "svelte";
   import { api } from "../lib/api";
   import type { CollectionRow } from "../lib/bindings/CollectionRow";
+  import type { EmulatorRow } from "../lib/bindings/EmulatorRow";
   import type { GameSummary } from "../lib/bindings/GameSummary";
   import type { HomeRow } from "../lib/bindings/HomeRow";
   import type { SystemRow } from "../lib/bindings/SystemRow";
   import { collectionName } from "../lib/collections";
+  import { rowState } from "../lib/emulators";
   import { ago, duration, gamesCount } from "../lib/format";
   import { t } from "../lib/i18n";
   import { art, has, mediaUrl } from "../lib/media";
@@ -31,10 +33,50 @@
   let root = $state<HTMLElement>();
   let track = $state<HTMLElement>();
   let seenFav = 0;
+  let assistant = $state<EmulatorRow[]>([]);
+  let assistantDismissed = $state(false);
 
   const games = $derived(new Map(rows.flatMap((r) => r.games.map((g) => [g.id, g] as const))));
   const systems = $derived(new Map(rows.flatMap((r) => r.systems.map((s) => [s.id, s] as const))));
   const cols = $derived(new Map(rows.flatMap((r) => r.collections.map((c) => [c.id, c] as const))));
+
+  function storedAssistant(): boolean {
+    try {
+      return localStorage.getItem("gu.emu.assistant") === "1";
+    } catch {
+      return false;
+    }
+  }
+
+  function dismissAssistant(): void {
+    assistantDismissed = true;
+    try {
+      localStorage.setItem("gu.emu.assistant", "1");
+    } catch {
+      // Storage refused: the banner comes back next time.
+    }
+  }
+
+  async function checkAssistant(): Promise<void> {
+    if (assistantDismissed || storedAssistant()) return;
+    try {
+      const list = await api.emulators();
+      assistant = list.filter((r) => r.systems.length > 0 && rowState(r) === "absent" && r.policy === "direct");
+    } catch {
+      assistant = [];
+    }
+  }
+
+  async function installAll(): Promise<void> {
+    dismissAssistant();
+    const list = assistant;
+    try {
+      for (const r of list) await api.installEmulator(r.id);
+      ui.notify(t("assistant.emu.started", { n: list.length }));
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
+  }
 
   async function load() {
     try {
@@ -45,6 +87,7 @@
     }
     await tick();
     ui.focusFirstIfNone();
+    void checkAssistant();
   }
 
   // On start and after each import.
@@ -129,6 +172,19 @@
 </script>
 
 <div bind:this={root}>
+  {#if assistant.length && !assistantDismissed}
+    <div
+      class="panel"
+      role="status"
+      style="position: absolute; z-index: 5; top: calc(env(safe-area-inset-top, 0px) + 92px); left: var(--gl); width: min(560px, 80vw); max-height: none; padding: 18px 22px; flex-direction: row; align-items: center; justify-content: space-between; gap: 16px;"
+    >
+      <p style="margin: 0">{t("assistant.emu.title", { n: assistant.length })}</p>
+      <div class="actions" style="flex: none">
+        <button class="fx btn" tabindex="-1" onclick={installAll}>{t("assistant.emu.install")}</button>
+        <button class="fx btn" tabindex="-1" onclick={dismissAssistant}>{t("assistant.emu.later")}</button>
+      </div>
+    </div>
+  {/if}
   <div class="hero" class:playing={ui.previewPlaying}>
     {#if hero?.kind === "game"}
       {#key hero.g.id}

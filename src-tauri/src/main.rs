@@ -5,6 +5,7 @@ mod console;
 mod events;
 mod foreground;
 mod input;
+mod install;
 mod protocol;
 mod scraper;
 mod session;
@@ -68,6 +69,11 @@ fn main() {
     if let Some(cmd) = cli.as_ref().filter(|c| c.is_console()) {
         console::attach();
         std::process::exit(console::run(cmd, &paths));
+    }
+    if let Err(e) =
+        gu_quality::target::set_override(&paths.cache_dir.join("display-target.json"), None)
+    {
+        tracing::warn!("clearing display target: {e}");
     }
     let _log = init_logging(&paths.log_dir);
     tracing::info!("GameUnite {} starting", env!("CARGO_PKG_VERSION"));
@@ -147,6 +153,11 @@ fn main() {
             commands::event_scripts,
             commands::test_event,
             commands::about,
+            commands::cheevos_account,
+            commands::cheevos_login,
+            commands::cheevos_logout,
+            commands::game_cheevos,
+            commands::cheevos_badge,
             commands::open_folder,
             commands::import_warnings,
             commands::check_update,
@@ -163,6 +174,23 @@ fn main() {
             commands::scraper_clear,
             commands::scraper_set_account,
             commands::scraper_set_overwrite,
+            commands::emulators,
+            commands::install_emulator,
+            commands::uninstall_emulator,
+            commands::guided_install,
+            commands::install_core,
+            commands::install_progress,
+            commands::set_emulator_domain,
+            commands::quality_info,
+            commands::game_quality,
+            commands::set_game_quality,
+            commands::game_quality_options,
+            commands::release_emulator,
+            commands::system_files,
+            commands::import_system_files,
+            commands::open_path,
+            commands::pads,
+            commands::set_player_one,
         ])
         .setup(move |app| {
             let handle = app.handle().clone();
@@ -171,6 +199,7 @@ fn main() {
             writer::start(handle.clone());
             watch::start(handle.clone());
             scraper::start(handle.clone());
+            install::start(handle.clone());
             let state = handle.state::<AppState>();
             if !isolated {
                 updates::check_at_startup(handle.clone());

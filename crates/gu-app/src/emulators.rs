@@ -1,0 +1,531 @@
+//! Emulators installed by GameUnite, as seen by the rest of the application (spec emulation
+//! §5.6): find rules in front of ES-DE's, install offers for launch errors.
+
+use gu_core::AppPaths;
+use gu_esde::find_rules::{FindRules, Rule, RuleKind};
+use gu_install::installs::Installs;
+use gu_install::Catalog;
+use serde::Serialize;
+use std::path::{Path, PathBuf};
+use ts_rs::TS;
+
+/// One line of Réglages › Émulateurs.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct EmulatorRow {
+    pub id: String,
+    pub name: String,
+    pub policy: String,
+    pub policy_note: String,
+    pub license: String,
+    pub license_url: String,
+    pub homepage: String,
+    pub donate_url: Option<String>,
+    /// Installed by GameUnite: its version.
+    pub installed: Option<String>,
+    /// Newer version in the catalogue.
+    pub update: Option<String>,
+    /// Found elsewhere (ES-DE rules): its executable.
+    pub found: Option<String>,
+    /// ES-DE systems with games that use it.
+    pub systems: Vec<String>,
+    pub pads: bool,
+    pub quality: bool,
+    pub cheevos: bool,
+}
+
+/// What the launch error screen can offer.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct InstallOffer {
+    pub id: String,
+    pub name: String,
+    pub guided: bool,
+    /// A RetroArch core to install (`snes9x_libretro.dll`), RetroArch being installed.
+    pub core: Option<String>,
+}
+
+pub fn installs_path(paths: &AppPaths) -> std::path::PathBuf {
+    paths.emulators_dir().join("installs.json")
+}
+
+/// Puts GameUnite's installs in front of the rules of every ES-DE name of the emulator, and
+/// RetroArch's `cores` folder in front of its core rule.
+pub fn add_installed(rules: &mut FindRules, installs: &Installs, root: &Path) {
+    for (id, inst) in &installs.emulators {
+        let Some(def) = gu_emu::by_id(id) else {
+            continue;
+        };
+        let exe = root.join(id).join(&inst.exe);
+        for name in def.esde_rules {
+            rules.emulators.entry(name.to_string()).or_default().insert(
+                0,
+                Rule {
+                    kind: RuleKind::StaticPath,
+                    entries: vec![exe.to_string_lossy().into_owned()],
+                },
+            );
+        }
+        if *id == "retroarch" {
+            rules.cores.entry("RETROARCH".into()).or_default().insert(
+                0,
+                Rule {
+                    kind: RuleKind::CorePath,
+                    entries: vec![root.join(id).join("cores").to_string_lossy().into_owned()],
+                },
+            );
+        }
+    }
+}
+
+pub fn installed(paths: &AppPaths) -> Installs {
+    Installs::load(&installs_path(paths))
+}
+
+pub fn catalog() -> Catalog {
+    // Test hook: the end-to-end tests point the application at a local catalogue.
+    #[cfg(debug_assertions)]
+    if let Some(text) =
+        std::env::var_os("GU_TEST_CATALOG").and_then(|path| std::fs::read_to_string(path).ok())
+    {
+        if let Ok(cat) = serde_json::from_str(&text) {
+            return cat;
+        }
+        tracing::warn!("GU_TEST_CATALOG: could not read the catalogue");
+    }
+    gu_install::remote::current_or_embedded()
+}
+
+/// The install offer for a missing emulator (ES-DE rule name) or core.
+pub fn offer_for(
+    cat: &Catalog,
+    ins: &Installs,
+    rule: &str,
+    core: Option<&str>,
+) -> Option<InstallOffer> {
+    let e = cat.for_rule(rule)?;
+    let guided = match e.policy {
+        gu_install::Policy::Direct => false,
+        gu_install::Policy::Guided => true,
+        gu_install::Policy::ConfigureOnly => return None,
+    };
+    let core = core
+        .filter(|_| e.id == "retroarch" && ins.emulators.contains_key("retroarch"))
+        .map(String::from);
+    Some(InstallOffer {
+        id: e.id.clone(),
+        name: e.name.clone(),
+        guided,
+        core,
+    })
+}
+
+/// `offer_for` with the real catalogue and installs (paths from the default location).
+pub fn offer(rule: &str, core: Option<&str>) -> Option<InstallOffer> {
+    let paths = AppPaths::detect();
+    offer_for(&catalog(), &installed(&paths), rule, core)
+}
+
+/// Rows of every emulator of the catalogue plus every known emulator found by ES-DE's rules.
+pub fn rows(
+    paths: &AppPaths,
+    src: &crate::pipeline::Sources,
+    systems_with_games: &[String],
+) -> Vec<EmulatorRow> {
+    let cat = catalog();
+    let ins = installed(paths);
+    let state = crate::prepare::Preparer::from_paths(paths, Vec::new()).state();
+    let found: std::collections::BTreeMap<String, String> =
+        crate::resolve::default_programs(src, &gu_launcher::RealEnv)
+            .into_iter()
+            .filter_map(|(_, exe)| {
+                Some((
+                    gu_emu::identify(&exe)?.id.to_string(),
+                    exe.to_string_lossy().into_owned(),
+                ))
+            })
+            .collect();
+    cat.emulators
+        .iter()
+        .map(|e| {
+            let m = state.emulators.get(&e.id).cloned().unwrap_or_default();
+            let installed = ins.emulators.get(&e.id).map(|i| i.version.clone());
+            let latest = e.windows_x64.as_ref().map(|a| a.version.clone());
+            EmulatorRow {
+                id: e.id.clone(),
+                name: e.name.clone(),
+                policy: serde_json::to_value(e.policy)
+                    .ok()
+                    .and_then(|v| v.as_str().map(String::from))
+                    .unwrap_or_default(),
+                policy_note: e.policy_note.clone(),
+                license: e.license.clone(),
+                license_url: e.license_url.clone(),
+                homepage: e.homepage.clone(),
+                donate_url: e.donate_url.clone(),
+                update: match (&installed, &latest) {
+                    (Some(i), Some(l)) if i != l && i != "guided" => Some(l.clone()),
+                    _ => None,
+                },
+                installed,
+                found: found.get(&e.id).cloned(),
+                systems: e
+                    .systems
+                    .iter()
+                    .filter(|s| systems_with_games.contains(s))
+                    .cloned()
+                    .collect(),
+                pads: m.pads,
+                quality: m.quality,
+                cheevos: m.cheevos,
+            }
+        })
+        .collect()
+}
+
+/// Installs or updates, then turns on every domain for it (spec §5.3 step 5).
+pub fn install_now(paths: &AppPaths, http: &dyn gu_http::Http, id: &str) -> anyhow::Result<()> {
+    let cat = catalog();
+    let e = cat
+        .entry(id)
+        .ok_or_else(|| anyhow::anyhow!("{id} is not in the catalogue"))?;
+    let mut ins = installed(paths);
+    gu_install::installs::install(
+        http,
+        e,
+        &paths.emulators_dir(),
+        &mut ins,
+        chrono::Utc::now().timestamp(),
+    )?;
+    ins.save(&installs_path(paths))?;
+    enable_all(paths, id)?;
+    Ok(())
+}
+
+/// Waits for the download the user was sent to fetch (up to 15 minutes), then installs it.
+pub fn guided_now(paths: &AppPaths, id: &str, since: i64) -> anyhow::Result<()> {
+    let cat = catalog();
+    let e = cat
+        .entry(id)
+        .ok_or_else(|| anyhow::anyhow!("{id} is not in the catalogue"))?;
+    let pattern = e
+        .asset_pattern
+        .clone()
+        .ok_or_else(|| anyhow::anyhow!("no assetPattern"))?;
+    let downloads = dirs::download_dir().ok_or_else(|| anyhow::anyhow!("no Downloads folder"))?;
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15 * 60);
+    let file = loop {
+        if let Some(f) = gu_install::installs::find_download(&downloads, &pattern, since) {
+            // Wait until the browser has finished writing it (size stable for 2 s).
+            let a = std::fs::metadata(&f).map(|m| m.len()).unwrap_or(0);
+            std::thread::sleep(std::time::Duration::from_secs(2));
+            if std::fs::metadata(&f).map(|m| m.len()).unwrap_or(0) == a && a > 0 {
+                break f;
+            }
+            continue;
+        }
+        if std::time::Instant::now() > deadline {
+            anyhow::bail!(
+                "{} : aucun fichier téléchargé trouvé dans {}",
+                e.name,
+                downloads.display()
+            );
+        }
+        std::thread::sleep(std::time::Duration::from_secs(3));
+    };
+    let mut ins = installed(paths);
+    gu_install::installs::install_guided(
+        e,
+        &file,
+        &paths.emulators_dir(),
+        &mut ins,
+        chrono::Utc::now().timestamp(),
+    )?;
+    ins.save(&installs_path(paths))?;
+    enable_all(paths, id)?;
+    Ok(())
+}
+
+pub fn enable_all(paths: &AppPaths, id: &str) -> std::io::Result<()> {
+    let p = crate::prepare::Preparer::from_paths(paths, Vec::new());
+    let mut s = p.state();
+    s.emulators.insert(
+        id.to_string(),
+        crate::prepare::Managed {
+            pads: true,
+            quality: true,
+            cheevos: true,
+            asked: true,
+        },
+    );
+    p.save_state(&s)
+}
+
+pub fn uninstall_now(paths: &AppPaths, id: &str, keep_data: bool) -> anyhow::Result<()> {
+    let mut ins = installed(paths);
+    gu_install::installs::uninstall(id, &paths.emulators_dir(), &mut ins, keep_data)?;
+    ins.save(&installs_path(paths))?;
+    Ok(())
+}
+
+/// Folder of a system's BIOS files: `%RA_SYSTEM%` is RetroArch's `system` folder (its
+/// `system_directory` setting, else `<data root>\system`), `%EMU%` the emulator's data root.
+pub fn bios_folder(
+    sys: &gu_install::bios::SystemBios,
+    exe_of: &dyn Fn(&str) -> Option<PathBuf>,
+) -> Option<PathBuf> {
+    let exe = exe_of(&sys.emulator)?;
+    let det = gu_emu::detect(&exe, &gu_emu::RealDirs)?;
+    if sys.folder == "%RA_SYSTEM%" {
+        let cfg = det.file_path("main")?;
+        let text = std::fs::read_to_string(&cfg).unwrap_or_default();
+        let doc = gu_emu::open(gu_emu::Format::RetroArchCfg, &text).ok()?;
+        let dir = doc
+            .get(&gu_emu::KeyPath::new(&["system_directory"]))
+            .and_then(|v| v.text())
+            .filter(|d| !d.is_empty() && d != "default")
+            .map(|d| PathBuf::from(d.replace(":\\", &format!("{}\\", det.root.display()))));
+        return Some(dir.unwrap_or_else(|| det.root.join("system")));
+    }
+    Some(PathBuf::from(
+        sys.folder.replace("%EMU%", &det.root.to_string_lossy()),
+    ))
+}
+
+fn exe_of(src: &crate::pipeline::Sources) -> impl Fn(&str) -> Option<PathBuf> + '_ {
+    move |id: &str| {
+        crate::resolve::default_programs(src, &gu_launcher::RealEnv)
+            .into_iter()
+            .map(|(_, exe)| exe)
+            .find(|exe| gu_emu::identify(exe).is_some_and(|d| d.id == id))
+    }
+}
+
+/// One system file, as Réglages › Fichiers système shows it.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct BiosLine {
+    pub system: String,
+    pub name: String,
+    /// `ok`, `unknown` or `missing`.
+    pub state: String,
+    /// Folder of the system's files; `None` when its emulator was not found.
+    pub folder: Option<String>,
+    pub purpose_fr: String,
+    pub purpose_en: String,
+    pub required: bool,
+}
+
+fn state_name(state: gu_install::bios::State) -> &'static str {
+    match state {
+        gu_install::bios::State::Ok => "ok",
+        gu_install::bios::State::Unknown => "unknown",
+        gu_install::bios::State::Missing => "missing",
+    }
+}
+
+pub fn bios_lines(
+    paths: &AppPaths,
+    settings: &crate::settings::Settings,
+    home: &Path,
+    only: Option<&str>,
+) -> Vec<BiosLine> {
+    let mut src = crate::pipeline::load_sources(settings, home);
+    add_installed(&mut src.rules, &installed(paths), &paths.emulators_dir());
+    let exe = exe_of(&src);
+    let mut out = Vec::new();
+    for (sys, def) in gu_install::bios::table_embedded() {
+        if only.is_some_and(|o| o != sys) {
+            continue;
+        }
+        let Some(folder) = bios_folder(&def, &exe) else {
+            out.push(BiosLine {
+                system: sys.clone(),
+                name: def.emulator.clone(),
+                state: "missing".into(),
+                folder: None,
+                purpose_fr: String::new(),
+                purpose_en: String::new(),
+                required: false,
+            });
+            continue;
+        };
+        for (name, state) in gu_install::bios::check(&def, &folder) {
+            let file = def.files.iter().find(|f| f.name == name);
+            out.push(BiosLine {
+                system: sys.clone(),
+                name,
+                state: state_name(state).into(),
+                folder: Some(folder.display().to_string()),
+                purpose_fr: file.map(|f| f.purpose.fr.clone()).unwrap_or_default(),
+                purpose_en: file.map(|f| f.purpose.en.clone()).unwrap_or_default(),
+                required: file.is_some_and(|f| f.required),
+            });
+        }
+    }
+    out
+}
+
+pub fn bios_report(
+    paths: &AppPaths,
+    settings: &crate::settings::Settings,
+    home: &Path,
+    only: Option<&str>,
+) -> String {
+    let mut out = String::new();
+    for line in bios_lines(paths, settings, home, only) {
+        match &line.folder {
+            Some(folder) => out.push_str(&format!(
+                "{}\t{}\t{}\t{folder}\n",
+                line.system, line.name, line.state
+            )),
+            None => out.push_str(&format!("{}: {} not found\n", line.system, line.name)),
+        }
+    }
+    out
+}
+
+fn bios_copied(
+    paths: &AppPaths,
+    settings: &crate::settings::Settings,
+    home: &Path,
+    from: &Path,
+) -> Vec<(String, String)> {
+    let mut src = crate::pipeline::load_sources(settings, home);
+    add_installed(&mut src.rules, &installed(paths), &paths.emulators_dir());
+    let exe = exe_of(&src);
+    let table = gu_install::bios::table_embedded();
+    let folder_of = |sys: &str| table.get(sys).and_then(|d| bios_folder(d, &exe));
+    gu_install::bios::import(&table, from, &folder_of)
+}
+
+pub fn bios_import_lines(
+    paths: &AppPaths,
+    settings: &crate::settings::Settings,
+    home: &Path,
+    from: &Path,
+) -> Vec<String> {
+    bios_copied(paths, settings, home, from)
+        .iter()
+        .map(|(s, n)| format!("{s}: {n}"))
+        .collect()
+}
+
+pub fn bios_import(
+    paths: &AppPaths,
+    settings: &crate::settings::Settings,
+    home: &Path,
+    from: &Path,
+) -> String {
+    let copied = bios_copied(paths, settings, home, from);
+    let mut out: String = copied.iter().map(|(s, n)| format!("{s}: {n}\n")).collect();
+    out.push_str(&format!("{} file(s) copied\n", copied.len()));
+    out
+}
+
+#[cfg(test)]
+mod offer_tests {
+    use super::*;
+
+    #[test]
+    fn offers_follow_the_policy() {
+        let cat = gu_install::Catalog::embedded();
+        let ins = Installs::default();
+        let pcsx2 = offer_for(&cat, &ins, "PCSX2", None).unwrap();
+        assert_eq!((pcsx2.id.as_str(), pcsx2.guided), ("pcsx2", false));
+        assert!(
+            offer_for(&cat, &ins, "EDEN", None).is_none(),
+            "configure-only"
+        );
+        let duck = offer_for(&cat, &ins, "DUCKSTATION", None).unwrap();
+        assert!(duck.guided);
+        assert!(offer_for(&cat, &ins, "NOTHING", None).is_none());
+    }
+
+    #[test]
+    fn a_missing_core_is_offered_only_with_retroarch_installed() {
+        let cat = gu_install::Catalog::embedded();
+        let mut ins = Installs::default();
+        assert_eq!(
+            offer_for(&cat, &ins, "RETROARCH", Some("snes9x_libretro.dll"))
+                .unwrap()
+                .core,
+            None
+        );
+        ins.emulators.insert(
+            "retroarch".into(),
+            gu_install::installs::Installed {
+                version: "1".into(),
+                files: vec![],
+                exe: "retroarch.exe".into(),
+                at: 0,
+            },
+        );
+        assert_eq!(
+            offer_for(&cat, &ins, "RETROARCH", Some("snes9x_libretro.dll"))
+                .unwrap()
+                .core
+                .as_deref(),
+            Some("snes9x_libretro.dll")
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gu_install::installs::Installed;
+
+    #[test]
+    fn installed_emulators_come_first() {
+        let mut rules = FindRules::default();
+        rules.emulators.insert(
+            "PCSX2".into(),
+            vec![Rule {
+                kind: RuleKind::StaticPath,
+                entries: vec![r"C:\old\pcsx2-qt.exe".into()],
+            }],
+        );
+        let mut ins = Installs::default();
+        ins.emulators.insert(
+            "pcsx2".into(),
+            Installed {
+                version: "2".into(),
+                files: vec![],
+                exe: "pcsx2-qt.exe".into(),
+                at: 0,
+            },
+        );
+        ins.emulators.insert(
+            "retroarch".into(),
+            Installed {
+                version: "1".into(),
+                files: vec![],
+                exe: "retroarch.exe".into(),
+                at: 0,
+            },
+        );
+        add_installed(&mut rules, &ins, Path::new(r"C:\GU\emulators"));
+        let first = &rules.emulators["PCSX2"][0];
+        assert_eq!(
+            first.entries,
+            vec![r"C:\GU\emulators\pcsx2\pcsx2-qt.exe".to_string()]
+        );
+        assert_eq!(
+            rules.emulators["PCSX2"].len(),
+            2,
+            "ES-DE's rules stay after"
+        );
+        assert_eq!(
+            rules.emulators["RETROARCH"][0].entries[0],
+            r"C:\GU\emulators\retroarch\retroarch.exe"
+        );
+        assert_eq!(
+            rules.cores["RETROARCH"][0].entries[0],
+            r"C:\GU\emulators\retroarch\cores"
+        );
+    }
+}

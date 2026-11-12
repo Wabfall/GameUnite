@@ -1,0 +1,34 @@
+//! Maintenance: rewrites catalog/emulators.json from catalog/sources.toml.
+//! Run from the repository root: `cargo run -p gu-install --bin catalog-refresh`.
+//! Then read the diff (new versions, hashes) before committing.
+
+use gu_install::catalog::Catalog;
+use gu_install::refresh::{merge_previous, refresh, Sources};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let sources: Sources = toml::from_str(&std::fs::read_to_string("catalog/sources.toml")?)?;
+    let old: Catalog = serde_json::from_str(&std::fs::read_to_string("catalog/emulators.json")?)?;
+    let http = gu_http::ReqwestHttp::new()?;
+    let (new, errors) = refresh(&sources, &http, old.catalog_version + 1);
+    for e in &errors {
+        eprintln!("warning: {e} (previous entry kept)");
+    }
+    let cat = merge_previous(new, &old);
+    let problems = cat.validate();
+    if !problems.is_empty() {
+        for p in &problems {
+            eprintln!("error: {p}");
+        }
+        return Err("catalogue invalid: nothing written".into());
+    }
+    std::fs::write(
+        "catalog/emulators.json",
+        serde_json::to_string_pretty(&cat)? + "\n",
+    )?;
+    println!(
+        "catalog/emulators.json: version {}, {} emulators",
+        cat.catalog_version,
+        cat.emulators.len()
+    );
+    Ok(())
+}

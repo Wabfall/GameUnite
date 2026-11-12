@@ -8,7 +8,7 @@ describe("home editor", () => {
   beforeEach(() => setLanguage("fr"));
 
   it("the same row types as the core", () => {
-    expect(ROW_TYPES.length).toBe(12);
+    expect(ROW_TYPES.length).toBe(13);
     expect(rowOptions("collection")[0]).toBe("collection");
     expect(rowOptions("filter")).toContain("genres");
     expect(rowOptions("systems")).toEqual(["title", "visibleInKidMode"]);

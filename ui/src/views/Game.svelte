@@ -3,6 +3,7 @@
   import { api } from "../lib/api";
   import type { EmulatorChoice } from "../lib/bindings/EmulatorChoice";
   import type { GameDetail } from "../lib/bindings/GameDetail";
+  import type { GameProgress } from "../lib/bindings/GameProgress";
   import type { GameSummary } from "../lib/bindings/GameSummary";
   import { duration, formatDate, players } from "../lib/format";
   import { t } from "../lib/i18n";
@@ -11,6 +12,7 @@
   import { art, has, mediaUrl } from "../lib/media";
   import { PreviewPlayer } from "../lib/preview";
   import { ui } from "../lib/ui.svelte";
+  import Achievements from "../components/Achievements.svelte";
   import GameLogo from "../components/GameLogo.svelte";
   import GameMeta from "../components/GameMeta.svelte";
   import Poster from "../components/Poster.svelte";
@@ -26,6 +28,9 @@
   let coverLoaded = $state(false);
   let choice = $state<EmulatorChoice | null>(null);
   let discs = $state<string[]>([]);
+  let cheevos = $state<GameProgress | null>(null);
+  let cheevosId = -1;
+  let cheevosSeenVersion = -1;
 
   const g = $derived(d?.summary);
   const bg = $derived(g ? art(g, "backdrop") : null);
@@ -49,12 +54,31 @@
     ui.focusFirstIfNone();
   }
 
+  async function loadCheevos(force: boolean) {
+    const gid = id;
+    try {
+      const p = await api.gameCheevos(gid, force);
+      if (gid === id) cheevos = p;
+    } catch {
+      if (gid === id) cheevos = null;
+    }
+  }
+
   $effect(() => {
     void id;
     void ui.editVersion;
+    const version = ui.libraryVersion;
     untrack(() => {
+      if (cheevosId !== id) {
+        cheevosId = id;
+        cheevos = null;
+        cheevosSeenVersion = -1;
+      }
+      const force = cheevosSeenVersion >= 0 && cheevosSeenVersion !== version;
+      cheevosSeenVersion = version;
       if (!adopted) ui.preview = null;
       void load();
+      void loadCheevos(force);
     });
   });
 
@@ -184,6 +208,7 @@
             {/each}
           </div>
         </section>
+        <Achievements progress={cheevos} />
         {#if sim.length}
           <section class="row">
             <h2>{t("game.similar")}</h2>

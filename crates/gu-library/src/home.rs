@@ -58,7 +58,7 @@ pub struct HomeSpec {
 }
 
 /// Row types understood by `home_rows` (spec §10.1).
-pub const ROW_TYPES: [&str; 12] = [
+pub const ROW_TYPES: [&str; 13] = [
     "continue",
     "favorites",
     "because_you_played",
@@ -71,6 +71,7 @@ pub const ROW_TYPES: [&str; 12] = [
     "filter",
     "system",
     "recently_added",
+    "cheevos_in_progress",
 ];
 
 pub const MAX_ROWS: usize = 30;
@@ -147,6 +148,10 @@ impl HomeRow {
     }
 
     fn is_empty(&self) -> bool {
+        if self.kind == "cheevos_in_progress" {
+            // Filled by the application layer (RetroAchievements), which may remove it.
+            return false;
+        }
         self.games.is_empty() && self.systems.is_empty() && self.collections.is_empty()
     }
 }
@@ -320,6 +325,7 @@ impl Library {
                 }))?;
                 r
             }
+            "cheevos_in_progress" => HomeRow::new(spec, Shape::Poster),
             "recently_added" => {
                 let since = now - i64::from(spec.days.unwrap_or(14)) * 86_400;
                 let recent = q(&|q| {
@@ -607,6 +613,6 @@ mod tests {
             vec![r#"{"type":"random"}"#; 31].join(",")
         );
         assert_eq!(spec(&many).check(), Err("home_too_many".into()));
-        assert_eq!(ROW_TYPES.len(), 12);
+        assert_eq!(ROW_TYPES.len(), 13);
     }
 }

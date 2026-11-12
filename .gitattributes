@@ -7,3 +7,6 @@
 *.webp binary
 *.mp4 binary
 *.ico binary
+*.dll binary
+# Real emulator files: keep their bytes, line endings included (adapters are tested on them).
+crates/gu-pads/tests/fixtures/** -text

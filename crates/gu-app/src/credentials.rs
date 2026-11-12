@@ -9,6 +9,10 @@ use std::sync::Mutex;
 pub const SERVICE: &str = "GameUnite";
 pub const USER_ENTRY: &str = "screenscraper";
 pub const DEV_ENTRY: &str = "screenscraper-dev";
+/// User name and web API key.
+pub const RA_ENTRY: &str = "retroachievements";
+/// User name, token and Unix seconds of the login.
+pub const RA_TOKEN_ENTRY: &str = "retroachievements-token";
 
 pub trait Secrets: Send + Sync {
     fn get(&self, entry: &str) -> Option<String>;
@@ -100,6 +104,54 @@ pub fn set_dev(s: &dyn Secrets, id: &str, password: &str) -> anyhow::Result<()> 
     store(s, DEV_ENTRY, id, password)
 }
 
+fn split_account(v: String) -> Option<(String, String)> {
+    let (user, key) = v.split_once('\n')?;
+    (!user.is_empty()).then(|| (user.into(), key.into()))
+}
+
+/// The RetroAchievements account: user name and web API key.
+pub fn get_ra_account(s: &dyn Secrets) -> Option<(String, String)> {
+    s.get(RA_ENTRY).and_then(split_account)
+}
+
+/// An empty user name forgets the account.
+pub fn set_ra_account(s: &dyn Secrets, user: &str, key: &str) -> anyhow::Result<()> {
+    let user = user.trim();
+    if user.is_empty() {
+        s.delete(RA_ENTRY)
+    } else {
+        s.set(RA_ENTRY, &format!("{user}\n{}", key.trim()))
+    }
+}
+
+fn split_token(v: String) -> Option<(String, String, i64)> {
+    let mut parts = v.splitn(3, '\n');
+    let user = parts.next()?;
+    let token = parts.next()?;
+    let at = parts.next()?.parse().ok()?;
+    (!user.is_empty()).then(|| (user.into(), token.into(), at))
+}
+
+/// The emulators' login: user name, token and Unix seconds of the login.
+pub fn get_ra_token(s: &dyn Secrets) -> Option<(String, String, i64)> {
+    s.get(RA_TOKEN_ENTRY).and_then(split_token)
+}
+
+pub fn set_ra_token(s: &dyn Secrets, user: &str, token: &str, login_at: i64) -> anyhow::Result<()> {
+    let user = user.trim();
+    if user.is_empty() {
+        s.delete(RA_TOKEN_ENTRY)
+    } else {
+        s.set(RA_TOKEN_ENTRY, &format!("{user}\n{token}\n{login_at}"))
+    }
+}
+
+/// Forgets both entries.
+pub fn clear_ra(s: &dyn Secrets) -> anyhow::Result<()> {
+    s.delete(RA_ENTRY)?;
+    s.delete(RA_TOKEN_ENTRY)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -123,5 +175,28 @@ mod tests {
             set_dev(&s, "dev", "devpw").unwrap();
             assert_eq!(dev(&s).unwrap().id, "dev");
         }
+    }
+
+    #[test]
+    fn retroachievements_account_and_token() {
+        let s = MemSecrets::default();
+        assert!(get_ra_account(&s).is_none() && get_ra_token(&s).is_none());
+        set_ra_account(&s, " me ", "key").unwrap();
+        assert_eq!(get_ra_account(&s), Some(("me".into(), "key".into())));
+        set_ra_token(&s, "me", "tok", 1234).unwrap();
+        assert_eq!(get_ra_token(&s), Some(("me".into(), "tok".into(), 1234)));
+        clear_ra(&s).unwrap();
+        assert!(get_ra_account(&s).is_none() && get_ra_token(&s).is_none());
+    }
+
+    #[test]
+    fn an_empty_retroachievements_user_forgets_each_entry() {
+        let s = MemSecrets::default();
+        set_ra_account(&s, "me", "key").unwrap();
+        set_ra_account(&s, "", "").unwrap();
+        assert!(get_ra_account(&s).is_none());
+        set_ra_token(&s, "me", "tok", 1).unwrap();
+        set_ra_token(&s, "", "", 0).unwrap();
+        assert!(get_ra_token(&s).is_none());
     }
 }

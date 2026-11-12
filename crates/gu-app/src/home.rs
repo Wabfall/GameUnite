@@ -68,6 +68,18 @@ fn compact(v: &mut serde_json::Value) {
     }
 }
 
+/// Library game ids of the started, unfinished RA games, in the API's order (latest first).
+pub fn cheevos_rows(
+    progress: &[(u32, u32, u32)],
+    local: &[(gu_core::GameId, u32)],
+) -> Vec<gu_core::GameId> {
+    progress
+        .iter()
+        .filter(|(_, earned, total)| *earned > 0 && earned < total)
+        .filter_map(|(ra, _, _)| local.iter().find(|(_, r)| r == ra).map(|(id, _)| *id))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -99,6 +111,15 @@ mod tests {
                 "random"
             ]
         );
+    }
+
+    #[test]
+    fn cheevos_in_progress_lists_started_games_known_locally() {
+        let rows = cheevos_rows(
+            &[(228, 5, 10), (300, 10, 10), (999, 1, 3)],
+            &[(1, 228), (2, 300)],
+        );
+        assert_eq!(rows, vec![1]);
     }
 
     #[test]

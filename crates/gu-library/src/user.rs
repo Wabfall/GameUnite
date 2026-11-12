@@ -3,6 +3,8 @@
 use crate::{Library, Result};
 use gu_core::GameId;
 use rusqlite::{params, OptionalExtension};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 /// What launching a game needs from the library.
 #[derive(Debug, Clone, PartialEq)]
@@ -36,6 +38,18 @@ impl LaunchPrefs {
             self.system_alt.as_deref(),
         ]
     }
+}
+
+/// Quality preferences of one game.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct GameQuality {
+    /// -1 smoother, 0 automatic, +1 prettier.
+    pub bias: i8,
+    /// `None`: automatic (on where a patch exists).
+    pub widescreen: Option<bool>,
+    pub fps60: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -242,6 +256,33 @@ impl Library {
             duration_s: duration,
             playtime_s: playtime,
         })
+    }
+
+    pub fn game_quality(&self, id: GameId) -> Result<GameQuality> {
+        Ok(self.conn.query_row(
+            "SELECT quality_bias, widescreen, fps_patch FROM games WHERE id = ?1",
+            [id],
+            |r| {
+                Ok(GameQuality {
+                    bias: r.get::<_, i64>(0)? as i8,
+                    widescreen: r.get::<_, Option<i64>>(1)?.map(|v| v != 0),
+                    fps60: r.get::<_, i64>(2)? != 0,
+                })
+            },
+        )?)
+    }
+
+    pub fn set_game_quality(&self, id: GameId, q: &GameQuality) -> Result<()> {
+        self.conn.execute(
+            "UPDATE games SET quality_bias = ?2, widescreen = ?3, fps_patch = ?4 WHERE id = ?1",
+            params![
+                id,
+                q.bias.clamp(-1, 1) as i64,
+                q.widescreen.map(i64::from),
+                q.fps60 as i64
+            ],
+        )?;
+        Ok(())
     }
 
     /// The visible game played last (`--continue`).
@@ -467,6 +508,46 @@ mod tests {
         lib.clear_esde_dirty(&[a, b], &["snes".to_string()])
             .unwrap();
         assert_eq!(lib.esde_dirty().unwrap(), EsdeDirty::default());
+    }
+
+    #[test]
+    fn quality_prefs_round_trip() {
+        let (lib, id, _) = lib();
+        assert_eq!(
+            lib.game_quality(id).unwrap(),
+            GameQuality {
+                bias: 0,
+                widescreen: None,
+                fps60: false
+            }
+        );
+        lib.set_game_quality(
+            id,
+            &GameQuality {
+                bias: 1,
+                widescreen: Some(false),
+                fps60: true,
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            lib.game_quality(id).unwrap(),
+            GameQuality {
+                bias: 1,
+                widescreen: Some(false),
+                fps60: true
+            }
+        );
+        lib.set_game_quality(
+            id,
+            &GameQuality {
+                bias: 9,
+                widescreen: Some(true),
+                fps60: false,
+            },
+        )
+        .unwrap();
+        assert_eq!(lib.game_quality(id).unwrap().bias, 1, "bias is clamped");
     }
 
     #[test]
