@@ -18,6 +18,7 @@
   import FilterModal from "./components/FilterModal.svelte";
   import Hints from "./components/Hints.svelte";
   import LaunchError from "./components/LaunchError.svelte";
+  import ReportModal from "./components/ReportModal.svelte";
   import Screensaver from "./components/Screensaver.svelte";
   import SessionEnd from "./components/SessionEnd.svelte";
   import Stage from "./components/Stage.svelte";
@@ -33,6 +34,7 @@
   import Manual from "./views/Manual.svelte";
   import Scraper from "./views/Scraper.svelte";
   import Search from "./views/Search.svelte";
+  import Settings from "./views/Settings.svelte";
   import SystemPage from "./views/SystemPage.svelte";
   import Systems from "./views/Systems.svelte";
 
@@ -158,6 +160,10 @@
   }
 
   function cycleTab(step: number) {
+    if (ui.top?.kind === "settings") {
+      void ui.cycleSection(step);
+      return;
+    }
     if (ui.pages.length) return;
     const i = TABS.indexOf(ui.tab);
     void ui.switchTab(TABS[(i + step + TABS.length) % TABS.length], true);
@@ -513,6 +519,8 @@
         <Scraper />
       {:else if p.kind === "manual"}
         <Manual id={p.id} active={i === ui.pages.length - 1} />
+      {:else if p.kind === "settings"}
+        <Settings />
       {:else}
         <Game id={p.id} active={i === ui.pages.length - 1} />
       {/if}
@@ -526,7 +534,7 @@
 {#if ui.modal}
   {@const m = ui.modal}
   <div id="modal" class="modal-wrap">
-    {#if m.kind === "choice"}<ChoiceModal {m} />{:else if m.kind === "text"}<TextModal {m} />{:else if m.kind === "code"}<CodeModal {m} />{:else if m.kind === "filter"}<FilterModal {m} />{:else if m.kind === "launch_error"}<LaunchError view={m.view} />{/if}
+    {#if m.kind === "choice"}<ChoiceModal {m} />{:else if m.kind === "text"}<TextModal {m} />{:else if m.kind === "code"}<CodeModal {m} />{:else if m.kind === "filter"}<FilterModal {m} />{:else if m.kind === "report"}<ReportModal {m} />{:else if m.kind === "launch_error"}<LaunchError view={m.view} />{/if}
   </div>
 {/if}
 {#if ui.saver}<Screensaver />{/if}

@@ -43,6 +43,7 @@
       out.push([g("select"), t("hint.surprise")]);
     }
     if (!ui.pages.length) out.push([g("tabs"), t("hint.tabs")]);
+    if (ui.top?.kind === "settings") out.push([g("tabs"), t("hint.sections")]);
     return out;
   });
 </script>

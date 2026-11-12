@@ -20,6 +20,7 @@ import { emulatorOptions, failureView, isFailure, type ChoiceOption, type Launch
 import { listOf, type ListCtl } from "./listctl";
 import { bumpMedia } from "./media";
 import type { Mode } from "./menu";
+import { SECTIONS, type SectionId } from "./settings/items";
 import { applyTheme } from "./theme";
 
 export type Tab = "home" | "systems" | "collections" | "favorites" | "search";
@@ -31,7 +32,8 @@ export type NewPage =
   | { kind: "game"; id: number }
   | { kind: "edit"; id: number }
   | { kind: "scraper" }
-  | { kind: "manual"; id: number };
+  | { kind: "manual"; id: number }
+  | { kind: "settings" };
 export type Page = NewPage & { key: number };
 
 export type Modal =
@@ -60,6 +62,7 @@ export type Modal =
       secret?: boolean;
     }
   | { kind: "filter"; ctl: ListCtl }
+  | { kind: "report"; title: string; text: string; lines: string[] }
   | { kind: "capture"; title: string; target: "pad" | "key"; done: (value: string) => void | Promise<void> }
   | { kind: "code"; eyebrow: string; title: string; done: (code: string[]) => void | Promise<void> };
 
@@ -122,6 +125,7 @@ class Ui {
   homeVersion = $state(0);
   /** Lists of the settings screen to read again (themes, collections…). */
   settingsVersion = $state(0);
+  settingsSection = $state<SectionId>("interface");
   /** Latest scraper progress, for the discreet indicator. */
   scrapeStatus = $state<ScrapeStatus | null>(null);
   /** Set by App: gives the focus to an element. */
@@ -456,6 +460,15 @@ class Ui {
     } catch (e) {
       this.notify(this.errorText(e));
     }
+  }
+
+  /** LB / RB on the settings screen. */
+  async cycleSection(step: number): Promise<void> {
+    const i = SECTIONS.indexOf(this.settingsSection);
+    this.settingsSection = SECTIONS[(i + step + SECTIONS.length) % SECTIONS.length];
+    await tick();
+    const el = document.querySelector<HTMLElement>(`#views .view:not([hidden]) [data-sec="${this.settingsSection}"]`);
+    if (el) this.focusEl(el);
   }
 
   /** One setting; the interface follows at once. False when refused (the reason is shown). */
