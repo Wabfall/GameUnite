@@ -315,6 +315,7 @@ ${s.commands.map(([l, c]) => `    <command label="${esc(l)}">${esc(c)}</command>
     esdeDataDir: esdeData,
     esdeInstallDir: app,
     romDir: roms,
+    // The suite asserts the French UI strings (the UI ships in French and English).
     language: "fr",
     pcGames: { steam: false, epic: false, ubisoft: false },
     screensaver: { delayMin: 0 },

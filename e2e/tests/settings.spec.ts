@@ -14,8 +14,8 @@ async function openSettings(gu: Gu, section?: string): Promise<void> {
 
 const item = (gu: Gu, id: string) => gu.view.locator(`.set-panel .set-item[data-item="${id}"]`).first();
 
-test.describe("réglages", () => {
-  test("LB / RB passent d'une rubrique à l'autre, B revient", async ({ gu }) => {
+test.describe("settings", () => {
+  test("LB / RB switch sections, B goes back", async ({ gu }) => {
     await openSettings(gu);
     const on = gu.view.locator(".set-sec.on");
     await expect(on).toHaveAttribute("data-sec", "interface");
@@ -27,7 +27,7 @@ test.describe("réglages", () => {
     await expect(gu.view.locator(".settings")).toHaveCount(0);
   });
 
-  test("un choix s'enregistre dans settings.json : délai d'arrêt forcé", async ({ gu }) => {
+  test("a choice is saved to settings.json: forced-kill delay", async ({ gu }) => {
     await openSettings(gu, "launch");
     await item(gu, "killAfterS").click();
     await gu.pick("10 s");
@@ -35,7 +35,7 @@ test.describe("réglages", () => {
     expect((gu.settings().launch as { killAfterS: number }).killAfterS).toBe(10);
   });
 
-  test("langue anglaise : l'interface se recharge en anglais", async ({ gu }) => {
+  test("English: the UI reloads in English", async ({ gu }) => {
     await openSettings(gu, "interface");
     await item(gu, "language").click();
     await gu.pick("English");
@@ -43,7 +43,7 @@ test.describe("réglages", () => {
     expect(gu.settings().language).toBe("en");
   });
 
-  test("taille du texte : la variable --fs suit", async ({ gu }) => {
+  test("text size: the --fs variable follows", async ({ gu }) => {
     await openSettings(gu, "theme");
     await item(gu, "textScale").click();
     await gu.pick("130 %");
@@ -53,8 +53,8 @@ test.describe("réglages", () => {
   });
 });
 
-test.describe("accueil composable", () => {
-  test("ajouter une rangée Console, puis la supprimer ; home.json suit", async ({ gu }) => {
+test.describe("composable home screen", () => {
+  test("add a System row, then delete it; home.json follows", async ({ gu }) => {
     await openSettings(gu, "home");
     await item(gu, "rows").click();
     await expect(gu.view.locator(".home-editor")).toBeVisible();
@@ -66,7 +66,7 @@ test.describe("accueil composable", () => {
     await expect(rows).toHaveCount(before + 1);
     const home = () => JSON.parse(readFileSync(join(gu.fx.data, "home.json"), "utf8")) as { rows: { type: string; system?: string }[] };
     expect(home().rows.at(-1)).toMatchObject({ type: "system", system: "megadrive" });
-    // Supprimer : Y sur la rangée, puis confirmer.
+    // Delete: Y on the row, then confirm.
     await rows.last().hover();
     await gu.nav("favorite");
     await gu.pick("Supprimer");
@@ -74,7 +74,7 @@ test.describe("accueil composable", () => {
     expect(home().rows.some((r) => r.type === "system")).toBe(false);
   });
 
-  test("la rangée ajoutée apparaît sur l'accueil", async ({ gu }) => {
+  test("the added row appears on the home screen", async ({ gu }) => {
     await openSettings(gu, "home");
     await item(gu, "rows").click();
     await gu.view.locator('.home-editor [data-item="add"]').click();
@@ -85,8 +85,8 @@ test.describe("accueil composable", () => {
   });
 });
 
-test.describe("thèmes", () => {
-  test("dupliquer Salon puis changer l'accent : la couleur s'applique", async ({ gu }) => {
+test.describe("themes", () => {
+  test("duplicate Salon then change the accent: the color applies", async ({ gu }) => {
     await openSettings(gu, "theme");
     await item(gu, "duplicate").click();
     await gu.typeText("Mon thème");
@@ -102,8 +102,8 @@ test.describe("thèmes", () => {
   });
 });
 
-test.describe("commandes", () => {
-  test("clavier : G fait Favori à la place de F", async ({ gu }) => {
+test.describe("controls", () => {
+  test("keyboard: G does Favorite instead of F", async ({ gu }) => {
     await openSettings(gu, "controls");
     await item(gu, "keyboard").click();
     await gu.view.locator('.set-item[data-item="key:favorite"]').click();
@@ -117,7 +117,7 @@ test.describe("commandes", () => {
     await expect(gu.toast).toContainText("ActRaiser retiré des favoris");
   });
 
-  test("manette : Favori sur X (bouton de gauche), échangé avec Son", async ({ gu }) => {
+  test("controller: Favorite on X (left button), swapped with Sound", async ({ gu }) => {
     await gu.emit("pad_changed", { kind: "xbox", name: "Xbox Controller", connected: true });
     await openSettings(gu, "controls");
     await item(gu, "pad:xbox").click();
@@ -130,22 +130,22 @@ test.describe("commandes", () => {
     expect(map.profiles.xbox).toMatchObject({ favorite: "west", sound: "north" });
   });
 
-  test("glyphes : ceux de la manette branchée", async ({ gu }) => {
+  test("glyphs: those of the connected controller", async ({ gu }) => {
     const hints = gu.page.locator(".hints");
     await gu.emit("pad_changed", { kind: "playstation", name: "DualShock 4", connected: true });
     await expect(gu.page.locator(".pad")).toContainText("DualShock 4");
     await expect(hints.locator("span", { hasText: "Ouvrir" }).locator("b")).toHaveText("✕");
     await expect(hints.locator("span", { hasText: "Retour" }).locator("b")).toHaveText("○");
     await gu.emit("pad_changed", { kind: "nintendo", name: "Pro Controller", connected: true });
-    // Nintendo : A (à droite) valide par défaut.
+    // Nintendo: A (right) confirms by default.
     await expect(hints.locator("span", { hasText: "Ouvrir" }).locator("b")).toHaveText("A");
     await gu.emit("pad_changed", { kind: "xbox", name: "Xbox", connected: false });
     await expect(gu.page.locator(".pad")).not.toContainText("Pro Controller");
   });
 });
 
-test.describe("manuel", () => {
-  test("le manuel PDF s'ouvre depuis la fiche et se ferme avec B", async ({ gu }) => {
+test.describe("manual", () => {
+  test("the PDF manual opens from the game page and closes with B", async ({ gu }) => {
     await gu.nav("accept");
     await gu.view.locator('[data-act="manual"]').click();
     await expect(gu.page.locator(".manual-bar")).toHaveText("Page 1 / 1", { timeout: 15_000 });

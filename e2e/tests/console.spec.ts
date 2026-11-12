@@ -13,10 +13,10 @@ $h = (Get-Process -Id ${pid}).MainWindowHandle
 const stageTime = (gu: { page: import("@playwright/test").Page }) =>
   gu.page.locator(".stage video").evaluate((v: HTMLVideoElement) => v.currentTime);
 
-test.describe("aperçu vidéo repris par la fiche", () => {
+test.describe("video preview carried into the game page", () => {
   test.use({ videos: ["snes/ActRaiser (France)"], settings: { interface: { previewDelayMs: 800 } } });
 
-  test("A sur un jeu dont la vidéo joue : la fiche s'ouvre sans couper ni relancer la vidéo", async ({ gu }) => {
+  test("A on a game whose video is playing: the page opens without stopping or restarting the video", async ({ gu }) => {
     await expect(gu.focused).toHaveAttribute("data-name", "ActRaiser");
     await expect(gu.page.locator(".stage video.on")).toBeVisible({ timeout: 10_000 });
     await expect.poll(() => stageTime(gu), { timeout: 10_000 }).toBeGreaterThan(1.5);
@@ -40,7 +40,7 @@ test.describe("aperçu vidéo repris par la fiche", () => {
     await expect(gu.page.locator(".stage video.on")).toBeVisible();
   });
 
-  test("A sur un jeu dont la vidéo n'a pas commencé : la fiche lance la sienne", async ({ gu }) => {
+  test("A on a game whose video has not started: the page starts its own", async ({ gu }) => {
     await gu.nav("right", "left");
     await gu.nav("accept");
     await expect(gu.page.locator("[data-gpage]")).toHaveAttribute("data-name", "ActRaiser");
@@ -49,8 +49,8 @@ test.describe("aperçu vidéo repris par la fiche", () => {
   });
 });
 
-test.describe("veille pendant la partie", () => {
-  test("l'interface s'endort pendant le jeu et se réveille à la fin", async ({ gu }) => {
+test.describe("sleep during a game", () => {
+  test("the UI sleeps during the game and wakes up at the end", async ({ gu }) => {
     await gu.nav("accept", "accept");
     await expect(gu.toast).toContainText("Lancement de ActRaiser");
     // The test game has no window: put GameUnite in the background, as a real game would.
@@ -65,8 +65,8 @@ test.describe("veille pendant la partie", () => {
   });
 });
 
-test.describe("sons de l'interface", () => {
-  test("actifs par défaut, réglables, et la navigation continue sans son", async ({ gu }) => {
+test.describe("UI sounds", () => {
+  test("on by default, configurable, and navigation goes on without sound", async ({ gu }) => {
     const s = await gu.invoke<{ interface: { uiSounds: boolean; uiSoundVolume: number } }>("settings_get");
     expect(s.interface).toMatchObject({ uiSounds: true, uiSoundVolume: 60 });
     await gu.invoke("settings_set", { path: "interface.uiSoundVolume", value: 101 }).then(
@@ -81,8 +81,8 @@ test.describe("sons de l'interface", () => {
   });
 });
 
-test.describe("quitter et fermer le jeu", () => {
-  test("B à l'accueil : la barre d'onglets, puis « Quitter GameUnite ? » avec Annuler en premier", async ({ gu }) => {
+test.describe("quitting and closing the game", () => {
+  test("B on the home screen: the tab bar, then \"Quit GameUnite?\" with Cancel first", async ({ gu }) => {
     await gu.nav("back");
     await expect(gu.focused).toHaveAttribute("data-tab", "home");
     await gu.nav("back");
@@ -94,7 +94,7 @@ test.describe("quitter et fermer le jeu", () => {
 
   test.use({ settings: { launch: { killAfterS: 1 } } });
 
-  test("fermer le jeu (comme le combo) : arrêt forcé après le délai, fin de session", async ({ gu }) => {
+  test("closing the game (like the combo): forced kill after the delay, end of session", async ({ gu }) => {
     await gu.nav("accept", "accept");
     await expect(gu.toast).toContainText("Lancement de ActRaiser");
     await expect.poll(() => gu.invoke<boolean>("stop_game"), { timeout: 5_000 }).toBe(true);

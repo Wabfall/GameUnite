@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap">
 <style>
-/* Planche des écrans de la v1 : chaque écran est un cadre 16:9 dont tout le contenu est dimensionné en cqw, il garde donc ses proportions à toute largeur. Thème « Salon » (sombre, un seul thème). Les illustrations sont des dégradés neutres, sans jaquette réelle. */
+/* Board of the v1 screens: each screen is a 16:9 frame whose content is sized in cqw, so it keeps its proportions at any width. "Salon" theme (dark, the only theme). Illustrations are neutral gradients, with no real box art. */
 :root {
   --ink: #0b0c10;
   --ink-2: #15171d;
@@ -40,14 +40,14 @@ figcaption h2 { margin: 0; font-family: var(--display); font-weight: 700; font-s
 figcaption h2 small { font-family: var(--text); font-weight: 600; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--fg-faint); margin-left: 10px; }
 figcaption p { margin: 0; color: var(--fg-dim); font-size: 14px; line-height: 1.55; }
 
-/* ---------- cadre d'écran ---------- */
+/* ---------- screen frame ---------- */
 .screen { container-type: inline-size; position: relative; aspect-ratio: 16 / 9; max-width: 100%; border-radius: 14px; overflow: hidden; background: var(--ink); box-shadow: 0 30px 80px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.06); font-size: 1.1cqw; }
 .screen * { box-sizing: border-box; }
 .bg { position: absolute; inset: 0; }
 .bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(11,12,16,.94), rgba(11,12,16,.55) 36%, rgba(11,12,16,0) 64%), linear-gradient(0deg, var(--ink) 6%, rgba(11,12,16,.8) 40%, rgba(11,12,16,0) 66%); }
 .veil { position: absolute; inset: 0; background: rgba(11,12,16,.78); backdrop-filter: blur(1.6cqw); -webkit-backdrop-filter: blur(1.6cqw); }
 
-/* illustrations neutres */
+/* neutral illustrations */
 .a1 { background: radial-gradient(60% 80% at 75% 30%, #f0a35e, transparent 70%), radial-gradient(70% 90% at 30% 70%, #3b5fa8, transparent 70%), #1d2a4a; }
 .a2 { background: radial-gradient(60% 80% at 70% 40%, #6fd1a9, transparent 70%), radial-gradient(60% 70% at 20% 80%, #284d6e, transparent 70%), #14303a; }
 .a3 { background: radial-gradient(60% 70% at 65% 35%, #e2667a, transparent 70%), radial-gradient(70% 80% at 25% 75%, #5a3a8c, transparent 70%), #2a1636; }
@@ -57,7 +57,7 @@ figcaption p { margin: 0; color: var(--fg-dim); font-size: 14px; line-height: 1.
 .a7 { background: radial-gradient(60% 70% at 70% 40%, #ff9f7a, transparent 70%), radial-gradient(70% 80% at 30% 80%, #7a2c4d, transparent 70%), #2e1220; }
 .a8 { background: radial-gradient(60% 70% at 65% 35%, #9fe0ff, transparent 70%), radial-gradient(70% 80% at 25% 80%, #3c4a5e, transparent 70%), #1a222c; }
 
-/* ---------- éléments communs ---------- */
+/* ---------- shared elements ---------- */
 .tabs { position: absolute; top: 2.2cqw; left: 50%; transform: translateX(-50%); display: flex; gap: .2cqw; padding: .4cqw; border-radius: 99cqw; background: var(--glass); backdrop-filter: blur(2cqw); -webkit-backdrop-filter: blur(2cqw); }
 .tabs span { padding: .6cqw 1.3cqw; border-radius: 99cqw; font-family: var(--display); font-weight: 600; font-size: 1.05cqw; color: var(--fg-dim); }
 .tabs .on { background: var(--glass-hi); color: var(--fg); }
@@ -95,7 +95,7 @@ figcaption p { margin: 0; color: var(--fg-dim); font-size: 14px; line-height: 1.
 .eyebrow { font-size: .8cqw; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--fg-faint); }
 .h { margin: 0; font-family: var(--display); font-weight: 800; letter-spacing: -.025em; line-height: 1; }
 
-/* listes de menu et de réglages */
+/* menu and settings lists */
 .menu { display: flex; flex-direction: column; gap: .3cqw; }
 .mi { display: flex; align-items: center; justify-content: space-between; gap: 1cqw; padding: .95cqw 1.3cqw; border-radius: .8cqw; font-weight: 500; font-size: 1.1cqw; color: var(--fg); }
 .mi span:last-child { color: var(--fg-faint); font-size: .95cqw; }
@@ -129,7 +129,7 @@ figcaption p { margin: 0; color: var(--fg-dim); font-size: 14px; line-height: 1.
     <div class="legend"><span><b>Jalon 1</b> bibliothèque et interface</span><span><b>Jalon 2</b> lancement</span><span><b>Jalon 3</b> salon et navigation</span><span><b>Jalon 4</b> gestion</span><span><b>Jalon 5</b> personnalisation</span></div>
   </header>
 
-  <!-- 1. Accueil -->
+  <!-- 1. Home -->
   <figure>
     <div class="screen">
       <div class="bg a1"></div>
@@ -161,7 +161,7 @@ figcaption p { margin: 0; color: var(--fg-dim); font-size: 14px; line-height: 1.
       <p>Le prototype validé. Chaque rangée a un type (Continuer, Favoris, « Parce que tu as joué à… », Mieux notés, Jamais lancés, Nouveautés, Au hasard, une collection, une console, un filtre perso) et l'ordre se règle dans l'éditeur d'accueil (écran 6). Le fond, la présentation et la vidéo suivent toujours ce qui a le focus.</p></figcaption>
   </figure>
 
-  <!-- 2. Fiche -->
+  <!-- 2. Game page -->
   <figure>
     <div class="screen">
       <div class="bg a6"></div>
@@ -189,7 +189,7 @@ figcaption p { margin: 0; color: var(--fg-dim); font-size: 14px; line-height: 1.
       <p>Continuer ou Jouer, Nouvelle partie (si le jeu a déjà été lancé), Favori, Manuel (si un PDF existe). Le sélecteur d'émulateur liste les alternatives de la console, comme ES-DE ; le choix est enregistré pour ce jeu. Les jeux multi-disques montrent un sélecteur de disque.</p></figcaption>
   </figure>
 
-  <!-- 3. Liste filtrée + saut par lettre -->
+  <!-- 3. Filtered list + jump to letter -->
   <figure>
     <div class="screen">
       <div class="bg a5"></div><div class="veil"></div>
@@ -212,7 +212,7 @@ figcaption p { margin: 0; color: var(--fg-dim); font-size: 14px; line-height: 1.
       <p>Les gâchettes sautent à la lettre précédente ou suivante (la lettre s'affiche en grand, la réglette à droite situe la position). « Surprends-moi » tire un jeu dans la liste affichée, filtres compris ; Select le fait de n'importe où. Les filtres combinent genre, joueurs, note, console, favoris, jamais lancés et une recherche texte, et s'enregistrent en filtre perso réutilisable comme rangée d'accueil.</p></figcaption>
   </figure>
 
-  <!-- 4. Menu rapide -->
+  <!-- 4. Quick menu -->
   <figure>
     <div class="screen">
       <div class="bg a4"></div>
@@ -241,7 +241,7 @@ figcaption p { margin: 0; color: var(--fg-dim); font-size: 14px; line-height: 1.
       <p>Le menu contextuel d'ES-DE, à la manette : il porte sur ce qui a le focus. En mode Kiosque ou Enfant, seules les entrées sans effet sur la bibliothèque restent (Surprends-moi, filtres, lettre, Quitter).</p></figcaption>
   </figure>
 
-  <!-- 5. Réglages -->
+  <!-- 5. Settings -->
   <figure>
     <div class="screen">
       <div class="bg a8"></div><div class="veil"></div>
@@ -279,7 +279,7 @@ figcaption p { margin: 0; color: var(--fg-dim); font-size: 14px; line-height: 1.
       <p>Tout se règle à la manette ; chaque réglage est aussi une clé du fichier <span class="mono">settings.json</span>, pour le versionner ou le copier d'un poste à l'autre. Les rubriques correspondent à la section « Réglages » de la spec.</p></figcaption>
   </figure>
 
-  <!-- 6. Éditeur d'accueil -->
+  <!-- 6. Home editor -->
   <figure>
     <div class="screen">
       <div class="bg a2"></div><div class="veil"></div>
@@ -315,7 +315,7 @@ figcaption p { margin: 0; color: var(--fg-dim); font-size: 14px; line-height: 1.
       <p>Les rangées se déplacent, s'ajoutent et se règlent une par une ; l'accueil se met à jour derrière le panneau. Le résultat est écrit dans <span class="mono">home.json</span>, que l'on peut aussi modifier à la main.</p></figcaption>
   </figure>
 
-  <!-- 7. Écran de veille -->
+  <!-- 7. Screensaver -->
   <figure>
     <div class="screen">
       <div class="bg a7" style="filter:saturate(1.1)"></div>
@@ -331,7 +331,7 @@ figcaption p { margin: 0; color: var(--fg-dim); font-size: 14px; line-height: 1.
       <p>Après N minutes sans action (10 par défaut, jamais pendant une partie) : vidéos de jeux au hasard ou diaporama des illustrations, avec nom, console et heure. Comme dans ES-DE, A lance le jeu affiché. La source se règle : tout le catalogue, les favoris ou une collection.</p></figcaption>
   </figure>
 
-  <!-- 8. Modes et code -->
+  <!-- 8. Modes and code -->
   <figure>
     <div class="screen">
       <div class="bg a3"></div><div class="veil"></div>
@@ -352,7 +352,7 @@ figcaption p { margin: 0; color: var(--fg-dim); font-size: 14px; line-height: 1.
       <p>Kiosque : on joue et on parcourt, mais ni réglages, ni édition, ni masquage. Enfant : en plus, seuls les jeux marqués « adapté aux enfants » (case dans la fiche, ou règle sur la classification d'âge quand le scraper l'a) et les rangées autorisées s'affichent. Sortir d'un mode demande le code.</p></figcaption>
   </figure>
 
-  <!-- 9. Éditeur de fiche -->
+  <!-- 9. Metadata editor -->
   <figure>
     <div class="screen">
       <div class="bg a5"></div><div class="veil"></div>
@@ -414,7 +414,7 @@ figcaption p { margin: 0; color: var(--fg-dim); font-size: 14px; line-height: 1.
       <p>Par jeu (menu rapide), par console ou pour tout le catalogue. Le quota est suivi ; à court de quota, le travail s'arrête et reprend le lendemain là où il s'était arrêté, sans marquer de faux « introuvable ». Chaque résultat dit ce qui a été trouvé et comment (somme de contrôle, nom, identifiant interne).</p></figcaption>
   </figure>
 
-  <!-- 11. Erreur de lancement -->
+  <!-- 11. Launch error -->
   <figure>
     <div class="screen">
       <div class="bg a4"></div><div class="veil"></div>
@@ -430,7 +430,7 @@ figcaption p { margin: 0; color: var(--fg-dim); font-size: 14px; line-height: 1.
       <p>Un émulateur introuvable est signalé avant le lancement, avec les chemins essayés. Une fermeture en moins de 3 secondes affiche le code de sortie, la fin du journal de l'émulateur quand on sait où il est, et propose l'émulateur alternatif de la console.</p></figcaption>
   </figure>
 
-  <!-- 12. Retour de partie -->
+  <!-- 12. Back from game -->
   <figure>
     <div class="screen">
       <div class="bg a2"></div>

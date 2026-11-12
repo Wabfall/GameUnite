@@ -3,14 +3,14 @@ import { join } from "node:path";
 import { expect, test } from "../app";
 import { SYSTEMS } from "../fixture";
 
-test.describe("favoris", () => {
-  test("Y ajoute un favori : notification, cœur, gamelist ES-DE réécrit", async ({ gu }) => {
+test.describe("favorites", () => {
+  test("Y adds a favorite: notification, heart, ES-DE gamelist rewritten", async ({ gu }) => {
     await gu.nav("right");
     await gu.expectFocusName("Super Metroid");
     await gu.nav("favorite");
     await expect(gu.toast).toContainText("Super Metroid ajouté aux favoris");
     await expect(gu.focused).toHaveClass(/\bfav\b/);
-    // Écrit dans le gamelist d'ES-DE par le fil de réécriture (0,5 s après le changement).
+    // Written to ES-DE's gamelist by the write-back thread (0.5 s after the change).
     await expect
       .poll(() => /<path>\.\/Super Metroid \(Europe\)\.zip<\/path>[\s\S]*?<favorite>true<\/favorite>/.test(gu.gamelist("snes")), {
         timeout: 10_000,
@@ -21,7 +21,7 @@ test.describe("favoris", () => {
     await expect(gu.toast).toContainText("Super Metroid retiré des favoris");
   });
 
-  test("onglet Favoris : tous les favoris, filtre par console", async ({ gu }) => {
+  test("Favorites tab: all favorites, filter by system", async ({ gu }) => {
     await gu.tab("favorites");
     const grid = gu.view.locator(".grid .fx");
     await expect(grid).toHaveCount(6);
@@ -30,7 +30,7 @@ test.describe("favoris", () => {
     await expect(grid.first()).toHaveAttribute("data-name", /Mega/);
   });
 
-  test("le bouton Favori de la fiche bascule et reste après rechargement", async ({ gu }) => {
+  test("the game page's Favorite button toggles and survives a reload", async ({ gu }) => {
     await gu.nav("right", "accept");
     const fav = gu.page.locator('[data-act="fav"]');
     await expect(fav).toContainText("Ajouter aux favoris");
@@ -42,8 +42,8 @@ test.describe("favoris", () => {
   });
 });
 
-test.describe("consoles et listes", () => {
-  test("onglet Consoles : une tuile par console, sa page liste ses jeux", async ({ gu }) => {
+test.describe("systems and lists", () => {
+  test("Systems tab: one tile per system, its page lists its games", async ({ gu }) => {
     await gu.tab("systems");
     await expect(gu.view.locator(".fx[data-sys]")).toHaveCount(SYSTEMS.length);
     await gu.view.locator('.fx[data-sys="megadrive"]').click();
@@ -51,7 +51,7 @@ test.describe("consoles et listes", () => {
     await expect(gu.view.locator(".p-head")).toContainText("De A à Z");
   });
 
-  test("pastilles : Mieux notés, Favoris, tri", async ({ gu }) => {
+  test("chips: Top rated, Favorites, sort", async ({ gu }) => {
     await gu.tab("systems");
     await gu.view.locator('.fx[data-sys="snes"]').click();
     const grid = gu.view.locator(".grid .fx");
@@ -60,14 +60,14 @@ test.describe("consoles et listes", () => {
     await expect(grid).toHaveCount(5);
     await gu.view.locator("button.chipb", { hasText: /^Tous/ }).click();
     await expect(grid).toHaveCount(30);
-    // Le tri passe au suivant : la première vignette change.
+    // The sort moves to the next one: the first tile changes.
     const first = await grid.first().getAttribute("data-name");
     await gu.view.locator("button.chipb", { hasText: /^Tri :/ }).click();
     await expect(gu.view.locator(".p-head")).not.toContainText("De A à Z");
     await expect(grid.first()).not.toHaveAttribute("data-name", first!);
   });
 
-  test("grille : la manette parcourt les lignes, la fiche s'ouvre et B revient au même jeu", async ({ gu }) => {
+  test("grid: the controller moves through the rows, the page opens and B comes back to the same game", async ({ gu }) => {
     await gu.tab("systems");
     await gu.view.locator('.fx[data-sys="snes"]').click();
     await gu.view.locator(".grid .fx").first().hover();
@@ -80,7 +80,7 @@ test.describe("consoles et listes", () => {
     await gu.expectFocusName(name!);
   });
 
-  test("LT / RT sautent d'une lettre à l'autre dans une liste triée par nom", async ({ gu }) => {
+  test("LT / RT jump from letter to letter in a list sorted by name", async ({ gu }) => {
     await gu.tab("systems");
     await gu.view.locator('.fx[data-sys="snes"]').click();
     await gu.view.locator(".grid .fx").first().hover();
@@ -93,7 +93,7 @@ test.describe("consoles et listes", () => {
     expect((await gu.focused.getAttribute("data-name"))![0]).toBe(firstLetter);
   });
 
-  test("Select (Surprends-moi) ouvre la fiche d'un jeu de la liste affichée", async ({ gu }) => {
+  test("Select (Surprise me) opens the page of a game from the displayed list", async ({ gu }) => {
     await gu.tab("systems");
     await gu.view.locator('.fx[data-sys="megadrive"]').click();
     await gu.view.locator(".grid .fx").first().hover();
@@ -101,7 +101,7 @@ test.describe("consoles et listes", () => {
     await expect(gu.page.locator("[data-gpage]")).toHaveAttribute("data-name", /Mega/);
   });
 
-  test("Filtrer… : genre, puis enregistrer en filtre perso dans les collections", async ({ gu }) => {
+  test("Filter…: genre, then save as a custom filter in the collections", async ({ gu }) => {
     await gu.tab("systems");
     await gu.view.locator('.fx[data-sys="snes"]').click();
     await gu.view.locator("button.chipb", { hasText: "Filtrer…" }).click();
@@ -120,10 +120,10 @@ test.describe("consoles et listes", () => {
   });
 });
 
-test.describe("recherche", () => {
-  test("texte tapé : jeux trouvés, puis aucun résultat", async ({ gu }) => {
+test.describe("search", () => {
+  test("typed text: games found, then no result", async ({ gu }) => {
     await gu.tab("search");
-    // Par début de mot, sur le nom, le studio, le genre et la console.
+    // By word prefix, on the name, the studio, the genre and the system.
     await gu.key("m", "e", "t", "r");
     await expect(gu.view.locator(".fx[data-g]")).toHaveCount(1);
     await expect(gu.view.locator(".fx[data-g]")).toHaveAttribute("data-name", "Super Metroid");
@@ -131,7 +131,7 @@ test.describe("recherche", () => {
     await expect(gu.view).toContainText("Aucun jeu ne correspond à « metrzzz »");
   });
 
-  test("clavier à l'écran utilisable à la manette", async ({ gu }) => {
+  test("on-screen keyboard usable with a controller", async ({ gu }) => {
     await gu.tab("search");
     await gu.view.locator('.key[data-key="a"]').click();
     await gu.view.locator('.key[data-key="c"]').click();
@@ -143,7 +143,7 @@ test.describe("recherche", () => {
 });
 
 test.describe("collections", () => {
-  test("onglet Collections : automatiques et Canapé d'ES-DE ; Canapé a ses 3 jeux", async ({ gu }) => {
+  test("Collections tab: automatic ones and ES-DE's Canapé; Canapé has its 3 games", async ({ gu }) => {
     await gu.tab("collections");
     for (const name of ["Tous les jeux", "Favoris", "Derniers joués", "Multijoueur", "Canapé"]) {
       await expect(gu.view.locator(".fx[data-col]", { hasText: name }).first()).toBeVisible();
@@ -152,7 +152,7 @@ test.describe("collections", () => {
     await expect(gu.view.locator(".grid .fx")).toHaveCount(3);
   });
 
-  test("menu rapide : nouvelle collection, le jeu y est, le .cfg d'ES-DE est écrit", async ({ gu }) => {
+  test("quick menu: new collection, the game is in it, ES-DE's .cfg is written", async ({ gu }) => {
     await gu.nav("right");
     await gu.nav("menu");
     await expect(gu.modal).toContainText("Super Metroid");
@@ -168,7 +168,7 @@ test.describe("collections", () => {
     await expect(gu.view.locator(".grid .fx")).toHaveCount(1);
   });
 
-  test("AltGr tape un caractère (@ d'un clavier français) dans un nom", async ({ gu }) => {
+  test("AltGr types a character (@ on a French keyboard) in a name", async ({ gu }) => {
     await gu.nav("menu");
     await gu.pick("Ajouter à une collection…");
     await gu.pick("Nouvelle collection…");
@@ -178,7 +178,7 @@ test.describe("collections", () => {
     await expect(gu.page.locator(".text-modal .query")).toContainText("a@b");
   });
 
-  test("renommer puis supprimer une collection depuis le menu rapide", async ({ gu }) => {
+  test("rename then delete a collection from the quick menu", async ({ gu }) => {
     await gu.tab("collections");
     const tile = gu.view.locator(".fx[data-col]", { hasText: "Canapé" });
     await tile.hover();

@@ -11,7 +11,7 @@ node_modules/
 /src-tauri/gen/schemas/
 
 # Generated prototype data (covers, videos: not versioned)
-/docs/maquettes/prototype/sortie/
+/docs/mockups/prototype/out/
 
 # Editors and OS
 .vscode/*
