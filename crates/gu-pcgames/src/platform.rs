@@ -56,3 +56,38 @@ pub fn legendary_metadata_dirs() -> Vec<PathBuf> {
     }
     dirs
 }
+
+#[cfg(windows)]
+pub fn gog_installs() -> Vec<crate::gog::GogInstall> {
+    use winreg::{enums::HKEY_LOCAL_MACHINE, RegKey};
+    let Ok(key) = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey(r"SOFTWARE\WOW6432Node\GOG.com\Games")
+    else {
+        return Vec::new();
+    };
+    key.enum_keys()
+        .flatten()
+        .filter_map(|id| {
+            let k = key.open_subkey(&id).ok()?;
+            let name: String = k.get_value("gameName").ok()?;
+            let dir: String = k.get_value("path").ok()?;
+            let exe: String = k.get_value("exe").ok()?;
+            Some(crate::gog::GogInstall {
+                id,
+                name,
+                dir: dir.into(),
+                exe: exe.into(),
+            })
+        })
+        .collect()
+}
+
+#[cfg(not(windows))]
+pub fn gog_installs() -> Vec<crate::gog::GogInstall> {
+    Vec::new()
+}
+
+pub fn galaxy_db() -> PathBuf {
+    let program_data = std::env::var_os("ProgramData")
+        .map_or_else(|| PathBuf::from(r"C:\ProgramData"), PathBuf::from);
+    program_data.join(r"GOG.com\Galaxy\storage\galaxy-2.0.db")
+}

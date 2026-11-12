@@ -2,6 +2,7 @@
 //! Battle.net and the Xbox app.
 
 pub mod epic;
+pub mod gog;
 pub mod platform;
 pub mod steam;
 pub mod ubisoft;

@@ -2061,6 +2061,7 @@ name = "gu-pcgames"
 version = "0.1.0"
 dependencies = [
  "gu-core",
+ "rusqlite",
  "serde",
  "serde_json",
  "tempfile",
