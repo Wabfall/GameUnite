@@ -24,6 +24,21 @@ fn err(e: anyhow::Error) -> String {
     format!("{e:#}")
 }
 
+/// Blocking HTTP on a plain thread: reqwest's blocking client must not run inside Tauri's
+/// asynchronous runtime.
+async fn blocking<T: Send + 'static>(
+    f: impl FnOnce() -> CmdResult<T> + Send + 'static,
+) -> CmdResult<T> {
+    let (tx, mut rx) = tauri::async_runtime::channel(1);
+    std::thread::spawn(move || {
+        let _ = tx.blocking_send(f());
+    });
+    match rx.recv().await {
+        Some(r) => r,
+        None => Err("background task failed".into()),
+    }
+}
+
 #[tauri::command(async)]
 pub fn ui_settings(app: AppHandle) -> UiSettings {
     app.state::<AppState>().ui_settings()
@@ -34,9 +49,9 @@ pub fn pad_state(app: AppHandle) -> Option<PadChanged> {
     app.state::<AppState>().pad_state()
 }
 
-#[tauri::command(async)]
-pub fn home_rows(app: AppHandle) -> CmdResult<Vec<HomeRow>> {
-    app.state::<AppState>().home_rows().map_err(err)
+#[tauri::command]
+pub async fn home_rows(app: AppHandle) -> CmdResult<Vec<HomeRow>> {
+    blocking(move || app.state::<AppState>().home_rows().map_err(err)).await
 }
 
 #[tauri::command(async)]
@@ -402,6 +417,45 @@ pub fn test_event(app: AppHandle, event: String) -> CmdResult<Vec<ScriptReport>>
 #[tauri::command(async)]
 pub fn about(app: AppHandle) -> About {
     app.state::<AppState>().about()
+}
+
+#[tauri::command(async)]
+pub fn cheevos_account(app: AppHandle) -> Option<String> {
+    app.state::<AppState>().cheevos_account()
+}
+
+#[tauri::command]
+pub async fn cheevos_login(
+    app: AppHandle,
+    user: String,
+    key: String,
+    password: String,
+) -> CmdResult<()> {
+    blocking(move || {
+        app.state::<AppState>()
+            .cheevos_login(&user, &key, &password)
+            .map_err(err)
+    })
+    .await
+}
+
+#[tauri::command(async)]
+pub fn cheevos_logout(app: AppHandle) -> CmdResult<()> {
+    app.state::<AppState>().cheevos_logout().map_err(err)
+}
+
+#[tauri::command]
+pub async fn game_cheevos(
+    app: AppHandle,
+    id: i64,
+    force: bool,
+) -> CmdResult<Option<gu_cheevos::api::GameProgress>> {
+    blocking(move || app.state::<AppState>().game_cheevos(id, force).map_err(err)).await
+}
+
+#[tauri::command]
+pub async fn cheevos_badge(app: AppHandle, url: String) -> CmdResult<String> {
+    blocking(move || app.state::<AppState>().cheevos_badge(&url).map_err(err)).await
 }
 
 #[tauri::command(async)]

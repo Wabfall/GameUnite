@@ -17,6 +17,7 @@ gu-media = { path = "crates/gu-media" }
 gu-launcher = { path = "crates/gu-launcher" }
 gu-input = { path = "crates/gu-input" }
 gu-app = { path = "crates/gu-app" }
+gu-cheevos = { path = "crates/gu-cheevos" }
 gu-events = { path = "crates/gu-events" }
 gu-http = { path = "crates/gu-http" }
 gu-emu = { path = "crates/gu-emu" }
@@ -28,6 +29,8 @@ gu-scraper = { path = "crates/gu-scraper" }
 anyhow = "1"
 base64 = "0.22"
 blake3 = "1"
+cc = "1"
+chd = "0.4"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 clap = { version = "4", features = ["derive"] }
 crc32fast = "1"

@@ -30,6 +30,7 @@ pub struct Settings {
     pub quality: QualitySettings,
     pub updates: UpdateSettings,
     pub scraper: ScraperSettings,
+    pub cheevos: CheevosSettings,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -362,6 +363,15 @@ impl Default for DisplaySettings {
             overscan: 0,
         }
     }
+}
+
+/// RetroAchievements in the emulators (spec emulation E4).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(default, rename_all = "camelCase")]
+#[ts(export)]
+pub struct CheevosSettings {
+    /// No save states nor rewind; achievements counted apart.
+    pub hardcore: bool,
 }
 
 /// Graphics quality of the emulators.
@@ -702,6 +712,16 @@ mod tests {
                 .unwrap();
         assert_eq!(s.quality.forced_tier, Some(gu_quality::Tier::High));
         assert!(!s.quality.widescreen);
+    }
+
+    #[test]
+    fn cheevos_defaults_and_partial_json() {
+        let s: Settings = serde_json::from_str("{}").unwrap();
+        assert!(!s.cheevos.hardcore);
+        let s: Settings = serde_json::from_str(r#"{"cheevos":{"hardcore":true}}"#).unwrap();
+        assert!(s.cheevos.hardcore);
+        let s: Settings = serde_json::from_str(r#"{"cheevos":{}}"#).unwrap();
+        assert!(!s.cheevos.hardcore);
     }
 
     #[test]

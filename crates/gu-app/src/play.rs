@@ -111,7 +111,11 @@ pub struct PlayConfig {
 }
 
 impl PlayConfig {
-    pub fn from_settings(s: &Settings, paths: &AppPaths) -> Self {
+    pub fn from_settings(
+        s: &Settings,
+        paths: &AppPaths,
+        secrets: Arc<dyn crate::credentials::Secrets>,
+    ) -> Self {
         let mut logs = default_logs();
         logs.extend(s.launch.emulator_logs.clone());
         Self {
@@ -134,7 +138,7 @@ impl PlayConfig {
             retroarch_window_cfg: paths.cache_dir.join("retroarch-fenetre.cfg"),
             prepare: Some(Arc::new(crate::prepare::Preparer::from_paths(
                 paths,
-                crate::prepare::sources(s, paths),
+                crate::prepare::sources(s, paths, secrets),
             ))),
         }
     }

@@ -462,3 +462,14 @@ Ce que GameUnite reprend de ref-configs, une fois chaque jalon vérifié (le dom
 - Sur-échantillonnage en streaming : il est conservé (Très élevé en 1080p donne PCSX2 ×5, contre ×4 dans `ECHELLES`). « Plus fluide » sur le jeu, ou un niveau forcé Élevé, redonne ×4 sans changer de règle ; le critère E3 tolère un cran d'écart.
 - Préférences par jeu dans `games` (`quality_bias`, `widescreen`, `fps_patch`) : elles survivent aux réimports et ne passent pas par l'écrivain ES-DE.
 - Les fichiers par jeu de Dolphin utilisent un rôle `game` avec `{GAME}` dans `FileDef.rel` et le registre `game:<id>` ; `release` reconnaît les anciennes entrées sans suffixe.
+
+## 19. Décisions prises pendant E4
+
+- rcheevos est épinglé au tag `v12.5.0`. L'API de hachage retenue est l'API classique (`rc_hash_generate_from_file` et `rc_hash_generate_from_buffer`) ; un lecteur de fichiers Rust remplace `fopen` pour les chemins Unicode, et un lecteur CD Rust remplace le lecteur par défaut pour les CHD (repli sur le lecteur rcheevos pour les BIN/CUE et ISO).
+- rcheevos 12.5 hache l'archive elle-même quand on lui passe un .zip pour une console connue : gu-cheevos décompresse donc le premier fichier utile du ZIP et hache son contenu. C'est ce que fait aussi le test de hachage.
+- CHD : chd 0.4.0 lit les hunks ; les métadonnées CHTR/CHT2 donnent les pistes, les 4 trames de bourrage de la première piste sont sautées, et un secteur est lu sur 2352 octets dans une trame de 2448. Le type de piste 7 est l'audio ; FIRST_DATA, LAST, LARGEST et la première piste de la seconde session sont résolus dans la table de pistes.
+- Champs de l'API vérifiés : DateEarned / DateEarnedHardcore (progression), Results / NumAwarded / MaxPossible (complétion), Hashes (liste des jeux). Les URL des badges passent par media.retroachievements.org (ou le serveur de test).
+- Écriture du jeton login2 dans les émulateurs : à demander à l'équipe RetroAchievements avant publication (spec §11.1). D'ici là, les clés « activer » restent écrites et l'utilisateur peut se connecter une fois dans chaque émulateur.
+- La rangée « Succès en cours » est construite dans src-tauri après Library::home_rows : la bibliothèque préserve la rangée vide pour garder sa place, puis l'application la remplit ou la retire (pas de compte, pas de réseau ou aucun jeu commencé).
+- Les tests de bout en bout remplacent l'API par GU_TEST_RA_SITE (debug seulement) et gardent les identifiants en mémoire avec GU_TEST_SECRETS : ils ne touchent pas au gestionnaire d'identifiants Windows.
+- Les badges sont téléchargés par `cheevos_badge` dans `cache/cheevos/badges` puis servis par la route `badge/<nom>.png` du protocole ; aucune URL distante n'est chargée dans la WebView.

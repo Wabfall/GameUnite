@@ -1,5 +1,6 @@
 //! The GameUnite library: SQLite database, import and queries.
 
+pub mod cheevos;
 pub mod collections;
 pub mod edit;
 pub mod home;
@@ -52,6 +53,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0004_collections.sql"),
     include_str!("../migrations/0005_manage.sql"),
     include_str!("../migrations/0006_quality.sql"),
+    include_str!("../migrations/0007_cheevos.sql"),
 ];
 
 pub struct Library {

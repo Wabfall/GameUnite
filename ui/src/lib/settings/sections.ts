@@ -17,6 +17,7 @@ import { buttonLabel, defaultActions } from "../glyphs";
 import { plural, locale, t } from "../i18n";
 import { KEY_ACTIONS, keyMap, prettyKey } from "../keymap";
 import { textOn } from "../theme";
+import { ui } from "../ui.svelte";
 import type { Actions } from "./actions";
 import { seconds, type Item, type SectionId } from "./items";
 
@@ -32,6 +33,7 @@ export type SectionCtx = {
   inputMap: InputMap | null;
   theme: ThemeView | null;
   quality: QualityInfo | null;
+  cheevosUser: string | null;
   /** A code exists (Kiosk and Kid modes). */
   hasCode: boolean;
 };
@@ -47,11 +49,12 @@ export const emptyContext = (): SectionCtx => ({
   inputMap: null,
   theme: null,
   quality: null,
+  cheevosUser: null,
   hasCode: false,
 });
 
 export async function loadContext(): Promise<SectionCtx> {
-  const [themes, systems, collections, scripts, about, warnings, home, mode, inputMap, quality] = await Promise.all([
+  const [themes, systems, collections, scripts, about, warnings, home, mode, inputMap, quality, cheevosUser] = await Promise.all([
     api.themes().catch(() => []),
     api.systemList().catch(() => []),
     api.collections(true).catch(() => []),
@@ -62,8 +65,9 @@ export async function loadContext(): Promise<SectionCtx> {
     api.modeState().catch(() => null),
     api.inputMap().catch(() => null),
     api.qualityInfo().catch(() => null),
+    api.cheevosAccount().catch(() => null),
   ]);
-  return { themes, systems, collections, scripts, about, warnings, home, inputMap, quality, theme: null, hasCode: mode?.hasCode ?? false };
+  return { themes, systems, collections, scripts, about, warnings, home, inputMap, quality, cheevosUser, theme: null, hasCode: mode?.hasCode ?? false };
 }
 
 const toggle = (id: string, label: string, path: string): Item => ({ kind: "toggle", id, label, path });
@@ -219,6 +223,51 @@ function qualityItems(_s: Settings, c: SectionCtx, _a: Actions): Item[] {
       ],
     },
     toggle("widescreenDefault", t("quality.widescreen.default"), "quality.widescreen"),
+  ];
+}
+
+function cheevosItems(_s: Settings, c: SectionCtx, _a: Actions): Item[] {
+  const login = () =>
+    ui.askText(t("cheevos.user"), "", (user) =>
+      ui.askText(
+        t("cheevos.key"),
+        "",
+        (key) =>
+          ui.askText(
+            t("cheevos.password"),
+            "",
+            async (password) => {
+              try {
+                await api.cheevosLogin(user, key, password);
+                await ui.closeModal();
+                ui.settingsVersion++;
+                ui.notify(t("cheevos.login.done"));
+              } catch (e) {
+                await ui.closeModal();
+                ui.notify(ui.errorText(e));
+              }
+            },
+            { secret: true },
+          ),
+        { hint: t("cheevos.key_hint") },
+      ),
+    );
+  const logout = async () => {
+    if (!(await ui.confirm(t("cheevos.logout"), t("cheevos.logout")))) return;
+    try {
+      await api.cheevosLogout();
+      ui.settingsVersion++;
+      ui.notify(t("cheevos.logout.done"));
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
+  };
+  return [
+    { kind: "info", id: "account", label: t("cheevos.account"), value: c.cheevosUser ?? t("cheevos.none") },
+    { kind: "action", id: "login", label: t("cheevos.login"), run: login },
+    { kind: "action", id: "logout", label: t("cheevos.logout"), run: logout },
+    { kind: "sep", id: "sep1" },
+    { kind: "toggle", id: "hardcore", label: t("cheevos.hardcore"), path: "cheevos.hardcore", detail: t("cheevos.hardcore.detail") },
   ];
 }
 
@@ -588,6 +637,7 @@ const BUILDERS: Partial<Record<SectionId, Builder>> = {
   launch: launchItems,
   emulators: emulatorsItems,
   quality: qualityItems,
+  cheevos: cheevosItems,
   library: libraryItems,
   scraper: scraperItems,
   saver: saverItems,

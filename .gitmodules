@@ -1,0 +1,3 @@
+[submodule "crates/gu-cheevos/rcheevos"]
+	path = crates/gu-cheevos/rcheevos
+	url = https://github.com/RetroAchievements/rcheevos

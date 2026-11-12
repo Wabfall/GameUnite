@@ -17,6 +17,7 @@ gu-library.workspace = true
 gu-media.workspace = true
 gu-launcher.workspace = true
 gu-emu.workspace = true
+gu-cheevos.workspace = true
 gu-events.workspace = true
 gu-http.workspace = true
 gu-install.workspace = true

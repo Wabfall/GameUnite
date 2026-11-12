@@ -1,0 +1,7 @@
+CREATE TABLE ra_hash (
+  game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
+  size INTEGER NOT NULL,
+  mtime INTEGER NOT NULL,
+  hash TEXT,
+  ra_game_id INTEGER
+);

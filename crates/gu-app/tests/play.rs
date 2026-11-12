@@ -10,7 +10,11 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 fn config(f: &common::Fake) -> PlayConfig {
-    let mut cfg = PlayConfig::from_settings(&f.settings, &f.paths);
+    let mut cfg = PlayConfig::from_settings(
+        &f.settings,
+        &f.paths,
+        std::sync::Arc::new(gu_app::credentials::MemSecrets::default()),
+    );
     cfg.poll = Duration::from_millis(200);
     cfg.close_grace = Duration::from_secs(1);
     cfg

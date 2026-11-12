@@ -234,6 +234,8 @@ export const test = base.extend<{
   settings: Record<string, unknown>;
   videos: string[];
   files: Record<string, string>;
+  /** Files written under the ROM folder before it starts (`snes/game.zip`). */
+  roms: Record<string, string | Buffer>;
   env: Record<string, string>;
   gu: Gu;
 }>({
@@ -244,13 +246,19 @@ export const test = base.extend<{
   files: [{}, { option: true }],
   /** Extra environment variables for gameunite.exe (`GU_TEST_CATALOG`). */
   env: [{}, { option: true }],
-  gu: async ({ settings, files, videos, env }, use, info) => {
+  roms: [{}, { option: true }],
+  gu: async ({ settings, files, roms, videos, env }, use, info) => {
     const root = mkdtempSync(join(tmpdir(), "gu-e2e-"));
     const fx = makeFixture(root, settings, videos);
     for (const [rel, text] of Object.entries(files)) {
       const p = join(fx.data, rel);
       mkdirSync(dirname(p), { recursive: true });
       writeFileSync(p, text);
+    }
+    for (const [rel, data] of Object.entries(roms)) {
+      const p = join(fx.roms, rel);
+      mkdirSync(dirname(p), { recursive: true });
+      writeFileSync(p, data);
     }
     const port = nextPort++;
     const running = await start(fx, port, env);

@@ -1,6 +1,6 @@
 # Émulation E4 — succès RetroAchievements : implementation plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** One RetroAchievements account, entered once in GameUnite, works in every emulator that supports achievements; each game's sheet shows its achievements; a home row lists the games in progress.
 
@@ -48,7 +48,7 @@ docs/verifications/emulation-e4.md    NEW
 - Create: `crates/gu-cheevos/Cargo.toml`, `build.rs`, `src/lib.rs`, submodule `crates/gu-cheevos/rcheevos`
 - Modify: workspace `Cargo.toml` (`gu-cheevos` path, `cc = "1"`, `chd = "0.3"`)
 
-- [ ] **Step 1: Submodule**
+- [x] **Step 1: Submodule**
 
 ```bash
 git submodule add https://github.com/RetroAchievements/rcheevos crates/gu-cheevos/rcheevos
@@ -57,7 +57,7 @@ cd crates/gu-cheevos/rcheevos && git checkout $(git describe --tags --abbrev=0) 
 
 Note the tag in the spec's decisions. Open `rcheevos/include/rc_hash.h` and note the API of this version: either the classic `int rc_hash_generate_from_file(char hash[33], uint32_t console_id, const char* path)` with `rc_hash_init_custom_cdreader(struct rc_hash_cdreader*)`, or the newer iterator/callbacks API. The code below uses the classic API; if the tag only has the newer one, write the FFI of Task 3 against it (same behaviour: hash from a path, CD access through callbacks).
 
-- [ ] **Step 2: Crate files**
+- [x] **Step 2: Crate files**
 
 `Cargo.toml`:
 
@@ -123,12 +123,12 @@ pub mod emulators;
 pub mod hash;
 ```
 
-- [ ] **Step 3: Build**
+- [x] **Step 3: Build**
 
 Run: `git submodule update --init && ~/.cargo/bin/cargo build -p gu-cheevos`
 Expected: compiles with MSVC (empty modules). Add `submodules: recursive` to the checkout step of the CI workflow (`.github/workflows/*.yml`).
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add .gitmodules Cargo.toml Cargo.lock crates/gu-cheevos .github
@@ -143,7 +143,7 @@ git commit -m "build(cheevos): rcheevos submodule, rc_hash compiled"
 - Modify: `crates/gu-cheevos/src/consoles.rs`
 - Create: `crates/gu-cheevos/tests/fixtures/console_ids.json` (answer of `API_GetConsoleIDs.php`, saved once with Wabfall's key: `curl "https://retroachievements.org/API/API_GetConsoleIDs.php?y=<key>"`; the key is in the URL, not in the file)
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 ```rust
 //! ES-DE system ids → RetroAchievements console ids (and the rcheevos `RC_CONSOLE_*` value,
@@ -174,12 +174,12 @@ mod tests {
 }
 ```
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `~/.cargo/bin/cargo test -p gu-cheevos consoles`
 Expected: FAIL to compile.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 ```rust
 /// `(ES-DE system, console id, name in API_GetConsoleIDs)`. Names are checked by a test
@@ -233,12 +233,12 @@ pub fn console_of(system: &str) -> Option<u32> {
 }
 ```
 
-- [ ] **Step 4: Run the tests**
+- [x] **Step 4: Run the tests**
 
 Run: `~/.cargo/bin/cargo test -p gu-cheevos consoles`
 Expected: PASS after fixing names to the fixture.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/gu-cheevos
@@ -253,7 +253,7 @@ git commit -m "feat(cheevos): ES-DE systems to RetroAchievements consoles"
 - Modify: `crates/gu-cheevos/src/hash.rs`
 - Create: `crates/gu-cheevos/tests/fixtures/roms/` (free homebrew ROMs with hashes listed on RetroAchievements, or tiny files whose MD5 the test computes)
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 ```rust
 //! Game hashes as RetroAchievements computes them (rcheevos `rc_hash`). CHD discs are read
@@ -285,12 +285,12 @@ mod tests {
 }
 ```
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `~/.cargo/bin/cargo test -p gu-cheevos hash`
 Expected: FAIL to compile.
 
-- [ ] **Step 3: Implement (classic API)**
+- [x] **Step 3: Implement (classic API)**
 
 ```rust
 extern "C" {
@@ -321,16 +321,16 @@ pub fn hash(console_id: u32, path: &Path) -> Option<String> {
 
 Paths with non-ASCII characters: rcheevos opens files with `fopen` (ANSI code page on Windows). Register file callbacks that open with UTF-8 → wide paths if the version has `rc_hash_init_custom_filereader`: implement `open/seek/tell/read/close` in Rust on `std::fs::File` (Rust handles Unicode paths) and register them in `INIT`. Add a test with a ROM named `Pokémon (France).nes`.
 
-- [ ] **Step 4: Run the tests**
+- [x] **Step 4: Run the tests**
 
 Run: `~/.cargo/bin/cargo test -p gu-cheevos hash`
 Expected: PASS.
 
-- [ ] **Step 5: CHD reader**
+- [x] **Step 5: CHD reader**
 
 Add `mod chd_reader` in `hash.rs`: implement rcheevos' `struct rc_hash_cdreader { open_track, read_sector, close_track, first_track_sector }` with the `chd` crate (open the CHD, read hunks, map a sector of the asked track to its hunk and offset, return 2048 bytes of user data for mode 1 / mode 2 form 1 tracks as rcheevos expects; read the track list from the CHD's `CHTR`/`CHT2` metadata). `install()` calls `rc_hash_init_custom_cdreader` with a reader that falls back to rcheevos' default reader for non-CHD files (keep the default reader's struct, from `rc_hash_get_default_cdreader` if the version has it). Test: a CHD made in the test is too heavy; instead mark the test `#[ignore]` and run it on Wabfall's PC on a PS1 CHD of `D:\Games\roms\psx` whose hash is known (RetroAchievements' hash list of the game, `API_GetGameHashes.php`), and note the result in the verification list.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add crates/gu-cheevos
@@ -345,7 +345,7 @@ git commit -m "feat(cheevos): game hashes with rcheevos, CHD and Unicode paths"
 - Modify: `crates/gu-cheevos/src/api.rs`
 - Create: fixtures `game_list_3.json`, `game_progress.json`, `completion.json`, `login_ok.json`, `login_bad.json` (from the docs' examples, or real answers saved once)
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 ```rust
 //! RetroAchievements: Web API (user name + web API key, for display) and the emulators'
@@ -398,12 +398,12 @@ mod tests {
 }
 ```
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `~/.cargo/bin/cargo test -p gu-cheevos api`
 Expected: FAIL to compile.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -536,12 +536,12 @@ pub fn login(http: &dyn Http, user: &str, password: &str) -> Result<String, Stri
 
 Check field names against the API docs pages (`GetGameInfoAndUserProgress`: `DateEarned`, `DateEarnedHardcore`; `GetUserCompletionProgress`: `Results`, `NumAwarded`, `MaxPossible`) and fix code and fixtures together. `gu-http`'s `ReqwestHttp` sends `User-Agent: GameUnite/<version>` (spec §8.1).
 
-- [ ] **Step 4: Run the tests**
+- [x] **Step 4: Run the tests**
 
 Run: `~/.cargo/bin/cargo test -p gu-cheevos api`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/gu-cheevos
@@ -555,7 +555,7 @@ git commit -m "feat(cheevos): Web API client and login"
 **Files:**
 - Modify: `crates/gu-cheevos/src/cache.rs`
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 ```rust
 //! Game lists per console (30 days), progress per game (10 minutes).
@@ -596,12 +596,12 @@ mod tests {
 }
 ```
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `~/.cargo/bin/cargo test -p gu-cheevos cache`
 Expected: FAIL to compile.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 ```rust
 pub struct Cache {
@@ -665,12 +665,12 @@ impl Cache {
 }
 ```
 
-- [ ] **Step 4: Run the tests**
+- [x] **Step 4: Run the tests**
 
 Run: `~/.cargo/bin/cargo test -p gu-cheevos cache`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/gu-cheevos
@@ -685,7 +685,7 @@ git commit -m "feat(cheevos): caches for game lists and progress"
 - Modify: `crates/gu-cheevos/src/emulators.rs`
 - Modify: `crates/gu-emu/src/known.rs` (Dolphin role `cheevos` exists; PPSSPP `cheevos-token` exists — check both against real files)
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 ```rust
 //! The account written into the emulators that support achievements (spec emulation §8.2).
@@ -734,12 +734,12 @@ mod tests {
 }
 ```
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `~/.cargo/bin/cargo test -p gu-cheevos emulators`
 Expected: FAIL.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 ```rust
 fn s(role: &'static str, path: &[&str], v: Value) -> Intent {
@@ -789,12 +789,12 @@ pub fn intents(emulator: &str, a: &Account) -> Vec<Intent> {
 
 Every key must be checked against a real file of each emulator after logging in once by hand (`ref-configs/pc/emulateurs/pcsx2.ini`, `dolphin-ra.ini` show the verified section names; DuckStation and PPSSPP from a fresh install): fix keys, sections and value spellings (`True`/`true`) to what each emulator writes, tests included. The `cheevos-token` role writes the whole file: check PPSSPP stores only the token in it.
 
-- [ ] **Step 4: Run the tests**
+- [x] **Step 4: Run the tests**
 
 Run: `~/.cargo/bin/cargo test -p gu-cheevos`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/gu-cheevos crates/gu-emu
@@ -809,7 +809,7 @@ git commit -m "feat(cheevos): account written into RetroArch, PCSX2, DuckStation
 - Create: `crates/gu-library/migrations/0007_cheevos.sql`, `crates/gu-library/src/cheevos.rs`, `crates/gu-app/src/cheevos.rs`
 - Modify: `crates/gu-library/src/lib.rs`, `crates/gu-app/src/credentials.rs`, `crates/gu-app/src/settings.rs`, `crates/gu-app/src/prepare.rs`, `crates/gu-app/src/cli.rs`
 
-- [ ] **Step 1: Migration and library access (failing test first)**
+- [x] **Step 1: Migration and library access (failing test first)**
 
 `0007_cheevos.sql`:
 
@@ -861,11 +861,11 @@ impl Library {
 
 (adapt names of the connection field and error type.)
 
-- [ ] **Step 2: Credentials and settings**
+- [x] **Step 2: Credentials and settings**
 
 `credentials.rs`: entries `retroachievements` (`user\nweb API key`) and `retroachievements-token` (`user\ntoken\nlogin_at`), with `get_ra_account`, `set_ra_account`, `get_ra_token`, `set_ra_token`, `clear_ra` following the existing ScreenScraper functions (and `MemSecrets` tests). `settings.rs`: `pub struct CheevosSettings { pub hardcore: bool }` (default false) in `Settings.cheevos`.
 
-- [ ] **Step 3: Application layer (failing test first)**
+- [x] **Step 3: Application layer (failing test first)**
 
 `crates/gu-app/src/cheevos.rs`:
 
@@ -966,16 +966,16 @@ mod tests {
 
 Register `CheevosSource { secrets: Arc::new(KeyringSecrets), hardcore: settings.cheevos.hardcore }` in `prepare::sources`. For a folder game (PS3, Wii U) or a `.m3u`, `game_cheevos` passes the path rcheevos expects (`.m3u`: the first disc; folders: none of the managed consoles use folders).
 
-- [ ] **Step 4: CLI**
+- [x] **Step 4: CLI**
 
 `--cheevos-login` reads three lines on stdin (user name, web API key, password), calls `cheevos::login`, prints « compte enregistré ». `--cheevos-logout` clears both entries. `--cheevos-status` prints the user name (never the key or token) and, for each emulator found, whether its file holds a token (`Report` of a dry run of `CheevosSource`: "à jour" if 0 written).
 
-- [ ] **Step 5: Run all tests**
+- [x] **Step 5: Run all tests**
 
 Run: `~/.cargo/bin/cargo test --workspace`
 Expected: PASS.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add -A crates
@@ -989,7 +989,7 @@ git commit -m "feat(app): RetroAchievements account, emulators' login, game achi
 **Files:**
 - Modify: `crates/gu-library/src/home.rs` (row type list), `crates/gu-app/src/home.rs` (filling), `crates/gu-app/src/home_default.json` (not added by default: offered in the home editor)
 
-- [ ] **Step 1: Failing test**
+- [x] **Step 1: Failing test**
 
 In `gu-app/src/home.rs` tests (follow the existing tests' fixture helpers):
 
@@ -1002,7 +1002,7 @@ In `gu-app/src/home.rs` tests (follow the existing tests' fixture helpers):
     }
 ```
 
-- [ ] **Step 2: Implement**
+- [x] **Step 2: Implement**
 
 ```rust
 /// Library game ids of the started, unfinished RA games, in the API's order (latest first).
@@ -1017,12 +1017,12 @@ pub fn cheevos_rows(progress: &[(u32, u32, u32)], local: &[(gu_core::GameId, u32
 
 Add `"cheevos_in_progress"` to the row types of `gu-library/src/home.rs` (the list at line ~62 and the `match` that builds rows: it returns an empty row there, `gu-app` fills it), and in `gu-app` the filling: `completion()` (cached 10 min in `Cache`, add a `completion` method like `progress`) + `SELECT game_id, ra_game_id FROM ra_hash WHERE ra_game_id IS NOT NULL` (add `Library::ra_games()`), then `cheevos_rows`, then the summaries. Without an account the row is hidden. Add the type to the home editor's list of row types (UI, `homeedit.ts`) with the label « Succès en cours ».
 
-- [ ] **Step 3: Run the tests**
+- [x] **Step 3: Run the tests**
 
 Run: `~/.cargo/bin/cargo test --workspace && npx vitest run`
 Expected: PASS.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add -A crates ui
@@ -1037,7 +1037,7 @@ git commit -m "feat(home): achievements in progress row"
 - Create: `ui/src/components/Achievements.svelte`, `ui/src/lib/cheevos.ts` (+ test)
 - Modify: `src-tauri/src/commands.rs` (`cheevos_account`, `cheevos_login`, `cheevos_logout`, `game_cheevos`), `ui/src/lib/api.ts`, `ui/src/views/Game.svelte`, `ui/src/lib/settings/items.ts` (`"cheevos"` section), `sections.ts`, i18n
 
-- [ ] **Step 1: Commands**
+- [x] **Step 1: Commands**
 
 ```rust
 #[tauri::command]
@@ -1066,7 +1066,7 @@ pub async fn game_cheevos(app: AppHandle, id: i64, force: bool) -> CmdResult<Opt
 
 `AppState::game_cheevos` finds the game's system and absolute file, then calls `gu_app::cheevos::game_cheevos` with the cache in `cache_dir\cheevos`. After a game ends (`game_ended`), the UI refetches with `force = true` (spec §8.3: refreshed on return).
 
-- [ ] **Step 2: Failing test of the view model**
+- [x] **Step 2: Failing test of the view model**
 
 `ui/src/lib/cheevos.test.ts`:
 
@@ -1087,7 +1087,7 @@ describe("achievements block", () => {
 });
 ```
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 `ui/src/lib/cheevos.ts`:
 
@@ -1132,12 +1132,12 @@ Strings (`fr.json`):
   "home.row.cheevos_in_progress": "Succès en cours"
 ```
 
-- [ ] **Step 4: Run the UI tests**
+- [x] **Step 4: Run the UI tests**
 
 Run: `npx vitest run && npm run check`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add -A ui src-tauri crates
@@ -1152,11 +1152,11 @@ git commit -m "feat(ui): achievements settings, game block, badges through the m
 - Create: `e2e/tests/cheevos.spec.ts`, `docs/verifications/emulation-e4.md`
 - Modify: spec (decisions), `THIRD-PARTY.md`
 
-- [ ] **Step 1: e2e**
+- [x] **Step 1: e2e**
 
 In debug builds, `GU_TEST_RA_SITE=http://127.0.0.1:<port>` replaces `SITE` and the badge host (read once in `gu-cheevos::api`). The test serves `API_GetGameList.php`, `API_GetGameInfoAndUserProgress.php` and a badge PNG from a Node server, logs in through the settings screen with a fake token answer, opens a game of the generated library whose ROM hash is listed, and checks « 1 / 2 » and two badges in the sheet.
 
-- [ ] **Step 2: Manual checks**
+- [x] **Step 2: Manual checks**
 
 ```markdown
 # Vérifications manuelles — émulation E4 (succès)
@@ -1171,11 +1171,11 @@ In debug builds, `GU_TEST_RA_SITE=http://127.0.0.1:<port>` replaces `SITE` and t
 - [ ] Rendre la main (Succès) : clés d'avant.
 ```
 
-- [ ] **Step 3: Decisions and notices**
+- [x] **Step 3: Decisions and notices**
 
 Spec, `## 19. Décisions prises pendant E4`: tag de rcheevos retenu et API de hachage utilisée ; lecteur CHD ; champs de l'API vérifiés ; réponse de l'équipe RetroAchievements sur le jeton (ou « à demander avant publication »). `THIRD-PARTY.md`: rcheevos (MIT, compilé dans GameUnite), chd (BSD-3-Clause).
 
-- [ ] **Step 4: Full checks and commit**
+- [x] **Step 4: Full checks and commit**
 
 Run: `~/.cargo/bin/cargo fmt --all && ~/.cargo/bin/cargo clippy --workspace --all-targets -- -D warnings && ~/.cargo/bin/cargo test --workspace && npx vitest run && npm run check && npm run e2e`
 Expected: all green.

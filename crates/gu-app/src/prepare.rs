@@ -55,6 +55,7 @@ pub trait IntentSource: Send + Sync {
 pub fn sources(
     settings: &crate::settings::Settings,
     paths: &AppPaths,
+    secrets: Arc<dyn crate::credentials::Secrets>,
 ) -> Vec<Arc<dyn IntentSource>> {
     vec![
         Arc::new(crate::pads::PadsSource {
@@ -69,9 +70,12 @@ pub fn sources(
             db: paths.db_path(),
             cache_dir: paths.cache_dir.join("quality"),
             ids: Default::default(),
-            http: gu_http::ReqwestHttp::new()
-                .ok()
+            http: gu_http::ReqwestHttp::on_own_thread()
                 .map(|h| Arc::new(h) as Arc<dyn gu_http::Http>),
+        }),
+        Arc::new(crate::cheevos::CheevosSource {
+            secrets,
+            hardcore: settings.cheevos.hardcore,
         }),
     ]
 }

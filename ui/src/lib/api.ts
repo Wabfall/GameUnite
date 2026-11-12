@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { About } from "./bindings/About";
+import type { Achievement } from "./bindings/Achievement";
 import type { BiosLine } from "./bindings/BiosLine";
 import type { CollectionRow } from "./bindings/CollectionRow";
 import type { EditField } from "./bindings/EditField";
@@ -12,6 +13,7 @@ import type { EventScripts } from "./bindings/EventScripts";
 import type { GameDetail } from "./bindings/GameDetail";
 import type { GameFields } from "./bindings/GameFields";
 import type { GameFilter } from "./bindings/GameFilter";
+import type { GameProgress } from "./bindings/GameProgress";
 import type { GameQuality } from "./bindings/GameQuality";
 import type { GameQualityOptions } from "./bindings/GameQualityOptions";
 import type { GameQuery } from "./bindings/GameQuery";
@@ -56,6 +58,11 @@ export const api = {
   countGames: (query: Partial<GameQuery>) => invoke<number>("count_games", { query }),
   game: (id: number) => invoke<GameDetail | null>("game", { id }),
   similar: (id: number) => invoke<GameSummary[]>("similar", { id }),
+  cheevosAccount: () => invoke<string | null>("cheevos_account"),
+  cheevosLogin: (user: string, key: string, password: string) => invoke<void>("cheevos_login", { user, key, password }),
+  cheevosLogout: () => invoke<void>("cheevos_logout"),
+  gameCheevos: (id: number, force = false) => invoke<GameProgress | null>("game_cheevos", { id, force }),
+  cheevosBadge: (url: string) => invoke<string>("cheevos_badge", { url }),
   systems: () => invoke<SystemRow[]>("systems"),
   collections: (includeHidden = false) => invoke<CollectionRow[]>("collections", { includeHidden }),
   genres: (query: Partial<GameQuery>) => invoke<GenreCount[]>("genres", { query }),

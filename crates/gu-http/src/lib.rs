@@ -44,6 +44,15 @@ pub struct ReqwestHttp {
 }
 
 impl ReqwestHttp {
+    /// Builds the blocking client on its own thread: reqwest refuses to start one inside an
+    /// asynchronous runtime (Tauri commands).
+    pub fn on_own_thread() -> Option<Self> {
+        std::thread::spawn(Self::new)
+            .join()
+            .ok()
+            .and_then(Result::ok)
+    }
+
     pub fn new() -> Result<Self, String> {
         let client = reqwest::blocking::Client::builder()
             .user_agent(concat!("GameUnite/", env!("CARGO_PKG_VERSION")))

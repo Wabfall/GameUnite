@@ -3,6 +3,7 @@
 use crate::credentials::{self, KeyringSecrets};
 use crate::pipeline::{load_sources, run_import, PC_SYSTEM};
 use crate::play::{start, Ended, PlayConfig};
+use crate::prepare::{IntentSource, PrepareCtx};
 use crate::resolve::{alternatives, prepare};
 use crate::scrape_run::{
     build_engine, parse_scope, run_next, JobResult, LineStatus, ScrapeCtx, ScrapeLine,
@@ -61,6 +62,12 @@ pub enum CliCommand {
     Display(String),
     /// Hardware, screen and tiers, for the console.
     Quality,
+    /// Reads user name, web API key and password on three lines of the standard input.
+    CheevosLogin,
+    /// Forgets the RetroAchievements account and token.
+    CheevosLogout,
+    /// Account and, for each installed emulator, whether its file is up to date.
+    CheevosStatus,
 }
 
 impl CliCommand {
@@ -148,6 +155,9 @@ pub fn parse_flags(args: &[String]) -> anyhow::Result<Option<CliCommand>> {
             "--pads" => cmd = Some(CliCommand::Pads),
             "--display" => cmd = Some(CliCommand::Display(value(&mut it, a)?)),
             "--quality" => cmd = Some(CliCommand::Quality),
+            "--cheevos-login" => cmd = Some(CliCommand::CheevosLogin),
+            "--cheevos-logout" => cmd = Some(CliCommand::CheevosLogout),
+            "--cheevos-status" => cmd = Some(CliCommand::CheevosStatus),
             "--limit" => limit = value(&mut it, a)?.parse().context("--limit")?,
             "--json" => {}
             other if other.starts_with("--") => bail!("unknown option {other}"),
@@ -407,7 +417,7 @@ pub fn run_console(
             };
             let p = crate::prepare::Preparer::from_paths(
                 paths,
-                crate::prepare::sources(settings, paths),
+                crate::prepare::sources(settings, paths, Arc::new(KeyringSecrets)),
             );
             let report = p
                 .run(
@@ -581,6 +591,82 @@ pub fn run_console(
             }
             Ok(out)
         }
+        CliCommand::CheevosLogin => {
+            let mut user = String::new();
+            let mut key = String::new();
+            let mut password = String::new();
+            std::io::stdin().read_line(&mut user)?;
+            std::io::stdin().read_line(&mut key)?;
+            std::io::stdin().read_line(&mut password)?;
+            let user = user.trim();
+            let key = key.trim();
+            let password = password.trim_end_matches(['\r', '\n']);
+            let http = ReqwestHttp::new().map_err(|e| anyhow!(e))?;
+            crate::cheevos::login(&KeyringSecrets, &http, user, key, password)?;
+            Ok("compte enregistré\n".into())
+        }
+        CliCommand::CheevosLogout => {
+            credentials::clear_ra(&KeyringSecrets)?;
+            Ok("compte supprimé\n".into())
+        }
+        CliCommand::CheevosStatus => {
+            let mut out = String::new();
+            match credentials::get_ra_account(&KeyringSecrets) {
+                Some((user, _)) => out.push_str(&format!("compte: {user}\n")),
+                None => out.push_str("compte: aucun\n"),
+            }
+            let token = credentials::get_ra_token(&KeyringSecrets);
+            let source = crate::cheevos::CheevosSource {
+                secrets: Arc::new(KeyringSecrets),
+                hardcore: settings.cheevos.hardcore,
+            };
+            for (id, inst) in &crate::emulators::installed(paths).emulators {
+                let exe = paths.emulators_dir().join(id).join(&inst.exe);
+                let Some(det) = gu_emu::detect(&exe, &gu_emu::RealDirs) else {
+                    out.push_str(&format!("{id}: émulateur introuvable\n"));
+                    continue;
+                };
+                if token.is_none() {
+                    out.push_str(&format!("{id}: pas de jeton\n"));
+                    continue;
+                }
+                let ctx = PrepareCtx {
+                    emulator: &det,
+                    system: "",
+                    game_path: Path::new(""),
+                    game_id: 0,
+                };
+                let intents = match source.intents(&ctx) {
+                    Ok(i) => i,
+                    Err(e) => {
+                        out.push_str(&format!("{id}: erreur: {e:#}\n"));
+                        continue;
+                    }
+                };
+                let reg_path = paths.emulators_config_dir().join(id).join("registre.json");
+                let mut reg = gu_emu::Registry::load(&reg_path);
+                let report = gu_emu::apply(
+                    &det,
+                    &intents,
+                    &mut reg,
+                    &gu_emu::ApplyOpts {
+                        dry_run: true,
+                        is_running: &|_: &Path| false,
+                        env: &gu_emu::RealDirs,
+                        now: chrono::Utc::now().timestamp(),
+                    },
+                );
+                if report.written.is_empty() && report.by_hand.is_empty() {
+                    out.push_str(&format!("{id}: à jour\n"));
+                } else {
+                    out.push_str(&format!("{id}: {} à écrire\n", report.written.len()));
+                }
+                for e in &report.errors {
+                    out.push_str(&format!("{id}: {e}\n"));
+                }
+            }
+            Ok(out)
+        }
         CliCommand::Launch(_) | CliCommand::Continue => bail!("this command opens the interface"),
     }
 }
@@ -630,7 +716,7 @@ pub fn play_blocking(
         &crate::emulators::installed(paths),
         &paths.emulators_dir(),
     );
-    let cfg = PlayConfig::from_settings(settings, paths);
+    let cfg = PlayConfig::from_settings(settings, paths, Arc::new(KeyringSecrets));
     let (id, target) = {
         let l = lib.lock().unwrap_or_else(|e| e.into_inner());
         let id = launch_target(&l, cmd)?;
@@ -773,6 +859,24 @@ mod tests {
         );
         assert_eq!(parse_flags(&a("--pads")).unwrap(), Some(CliCommand::Pads));
         assert!(CliCommand::Pads.is_console());
+    }
+
+    #[test]
+    fn parses_the_cheevos_flags() {
+        let a = |s: &str| s.split(' ').map(String::from).collect::<Vec<_>>();
+        assert_eq!(
+            parse_flags(&a("--cheevos-login")).unwrap(),
+            Some(CliCommand::CheevosLogin)
+        );
+        assert_eq!(
+            parse_flags(&a("--cheevos-logout")).unwrap(),
+            Some(CliCommand::CheevosLogout)
+        );
+        assert_eq!(
+            parse_flags(&a("--cheevos-status")).unwrap(),
+            Some(CliCommand::CheevosStatus)
+        );
+        assert!(CliCommand::CheevosLogin.is_console());
     }
 
     #[test]
