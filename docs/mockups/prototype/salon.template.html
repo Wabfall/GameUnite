@@ -3,7 +3,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap">
 <style>
-/* Mise en page : fond plein écran de ce qui a le focus, présentation en haut à gauche, rangées horizontales (accueil) ou grilles (pages). Un seul thème, sombre, comme une interface de salon. */
+/* Layout: full-screen backdrop of what has the focus, presentation at the top left, horizontal rows (home) or grids (pages). A single dark theme, like a living-room interface. */
 :root {
   --ink: #0b0c10;
   --ink-2: #15171d;
@@ -28,7 +28,7 @@ body { background: var(--ink); color: var(--fg); font-family: var(--text); overf
 button { font: inherit; color: inherit; }
 img { -webkit-user-drag: none; user-select: none; }
 
-/* ---------- fond ---------- */
+/* ---------- backdrop ---------- */
 .stage { position: fixed; inset: 0; overflow: hidden; z-index: 0; }
 .stage img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; opacity: 0; transition: opacity .7s ease, transform 9s ease-out; transform: scale(1.04); }
 .stage img.on { opacity: 1; transform: scale(1); }
@@ -46,7 +46,7 @@ img { -webkit-user-drag: none; user-select: none; }
 .veil { position: fixed; inset: 0; z-index: 1; background: rgba(11,12,16,.8); backdrop-filter: blur(26px); -webkit-backdrop-filter: blur(26px); opacity: 0; transition: opacity .45s; pointer-events: none; }
 .veil.on { opacity: 1; }
 
-/* ---------- barre du haut ---------- */
+/* ---------- top bar ---------- */
 .top { position: fixed; top: 0; left: 0; right: 0; z-index: 6; display: flex; align-items: center; justify-content: center;
   padding: calc(env(safe-area-inset-top, 0px) + 22px) var(--gr) 0 var(--gl); pointer-events: none; transition: opacity .35s, transform .35s; }
 .top.gone { opacity: 0; transform: translateY(-16px); }
@@ -58,13 +58,13 @@ img { -webkit-user-drag: none; user-select: none; }
 .tab.f { background: var(--fg); color: var(--ink); transform: scale(1.06); }
 .clock { position: absolute; right: var(--gr); font-family: var(--display); font-weight: 600; font-size: 17px; font-variant-numeric: tabular-nums; color: var(--fg-dim); }
 
-/* ---------- vues ---------- */
+/* ---------- views ---------- */
 .view { position: fixed; inset: 0; z-index: 2; }
 .view[hidden] { display: none !important; }
 .scroller { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
 .scroller::-webkit-scrollbar { display: none; }
 
-/* ---------- présentation (accueil) ---------- */
+/* ---------- presentation (home) ---------- */
 .hero { position: absolute; left: var(--gl); right: var(--gr); top: 0; height: calc(var(--anchor) - 4vh); z-index: 2; display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; max-width: 660px; pointer-events: none; }
 .hero > * { animation: rise .45s cubic-bezier(.2,.8,.2,1) both; }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
@@ -81,7 +81,7 @@ img { -webkit-user-drag: none; user-select: none; }
 .status { font-size: 13px; font-weight: 600; color: var(--fg); letter-spacing: .01em; }
 .blurb { margin: 0; font-size: 15px; line-height: 1.5; color: var(--fg-dim); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 60ch; }
 
-/* ---------- rangées ---------- */
+/* ---------- rows ---------- */
 .shelf { position: absolute; inset: 0; overflow: hidden; }
 .track { padding-top: var(--anchor); padding-bottom: 60vh; transition: transform .5s cubic-bezier(.2,.8,.2,1); }
 .row { transition: opacity .4s; }
@@ -91,7 +91,7 @@ img { -webkit-user-drag: none; user-select: none; }
 .lane { display: flex; gap: clamp(14px, 1.5vw, 26px); overflow-x: auto; scrollbar-width: none; padding: 16px var(--gr) 42px var(--gl); }
 .lane::-webkit-scrollbar { display: none; }
 
-/* ---------- vignettes ---------- */
+/* ---------- tiles ---------- */
 .tile { position: relative; flex: none; border: 0; padding: 0; background: var(--ink-2); border-radius: 12px; cursor: pointer; outline: none; text-align: left;
   transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1);
   transition: transform .28s cubic-bezier(.2,.8,.2,1), box-shadow .28s; box-shadow: 0 8px 18px rgba(0,0,0,.35); }
@@ -125,7 +125,7 @@ img { -webkit-user-drag: none; user-select: none; }
 .cap { position: absolute; left: 0; right: -40%; top: calc(100% + 13px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; font-weight: 500; color: var(--fg); opacity: 0; transition: opacity .25s; }
 .tile.f .cap { opacity: 1; }
 
-/* ---------- pages (consoles, collections, favoris, recherche, détail) ---------- */
+/* ---------- pages (systems, collections, favorites, search, details) ---------- */
 .page .inner { padding: calc(env(safe-area-inset-top, 0px) + 104px) var(--gr) 120px var(--gl); display: flex; flex-direction: column; gap: 26px; }
 .page.sub .inner { padding-top: calc(env(safe-area-inset-top, 0px) + 7vh); }
 .p-head { display: flex; flex-direction: column; gap: 12px; min-height: 18vh; justify-content: flex-end; }
@@ -146,7 +146,7 @@ img { -webkit-user-drag: none; user-select: none; }
 .note { font-size: 13px; color: var(--fg-faint); }
 .empty { padding: 30px 0; color: var(--fg-dim); font-size: 15px; }
 
-/* ---------- recherche ---------- */
+/* ---------- search ---------- */
 .query { font-family: var(--display); font-weight: 700; font-size: clamp(28px, 3.6vw, 52px); letter-spacing: -.02em; min-height: 1.2em; display: flex; align-items: center; gap: 4px; }
 .query .ph { color: var(--fg-faint); }
 .query .caret { width: 3px; height: .9em; background: var(--fg); border-radius: 2px; animation: blink 1.1s steps(1) infinite; }
@@ -157,7 +157,7 @@ img { -webkit-user-drag: none; user-select: none; }
 .key.w4 { grid-column: span 4; aspect-ratio: auto; font-size: 14px; }
 .key.f { background: var(--fg); color: var(--ink); transform: scale(1.1); }
 
-/* ---------- fiche de jeu ---------- */
+/* ---------- game page ---------- */
 .g-bg { position: absolute; inset: 0; overflow: hidden; }
 .g-bg img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; opacity: 0; transform: scale(1.06); transition: opacity .6s, transform 1.4s ease-out; }
 .g-bg img.ld { opacity: 1; transform: scale(1); }
@@ -183,7 +183,7 @@ img { -webkit-user-drag: none; user-select: none; }
 .g-more { display: flex; flex-direction: column; gap: 6px; padding-bottom: 80px; background: linear-gradient(180deg, rgba(11,12,16,0), var(--ink) 120px); }
 .g-more .chips { padding: 14px var(--gr) 26px var(--gl); }
 
-/* ---------- aides ---------- */
+/* ---------- hints ---------- */
 .hints { position: fixed; z-index: 11; right: var(--gr); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 16px; font-size: 12px; color: var(--fg-faint); pointer-events: none; }
 .hints b { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 4px; box-sizing: border-box; margin-right: 6px; border-radius: 10px; border: 1px solid var(--fg-faint); font-size: 10px; color: var(--fg-dim); }
 .pad { position: fixed; z-index: 11; left: var(--gl); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); font-size: 12px; color: var(--fg-faint); pointer-events: none; }
@@ -248,7 +248,7 @@ const norm = s => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLow
 const HEART = `<svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.2 3 4.5 6.6 4.5c2.1 0 3.6 1.2 5.4 3.2 1.8-2 3.3-3.2 5.4-3.2 3.6 0 5.7 3.7 4.2 7.2C19.5 16.4 12 21 12 21z"/></svg>`;
 const PLAY = `<svg viewBox="0 0 16 16"><path d="M3 2l10 6-10 6z"/></svg>`;
 
-/* ---------- favoris (gardés dans ce navigateur) ---------- */
+/* ---------- favorites (kept in this browser) ---------- */
 let favOver = {};
 try { favOver = JSON.parse(localStorage.getItem("salon-favs") || "{}"); } catch { favOver = {}; }
 const isFav = g => favOver[g.id] ?? g.f;
@@ -257,7 +257,7 @@ function setFav(g, v) {
   try { localStorage.setItem("salon-favs", JSON.stringify(favOver)); } catch {}
 }
 
-/* ---------- textes ---------- */
+/* ---------- strings ---------- */
 function ago(lp) {
   if (!lp) return "";
   const d = new Date(`${lp.slice(0,4)}-${lp.slice(4,6)}-${lp.slice(6,8)}T${lp.slice(9,11)}:${lp.slice(11,13)}:00`);
@@ -284,7 +284,7 @@ function statusGame(g) {
   return `<div class="status">${esc(ago(g.lp))}${g.pt ? ` · ${duree(g.pt)} de jeu` : ""}${g.pc > 1 ? ` · lancé ${g.pc} fois` : ""}</div>`;
 }
 
-/* ---------- images : paquets binaires chargés à la demande ---------- */
+/* ---------- images: binary packs loaded on demand ---------- */
 const bins = {}, urls = {};
 const loadBin = n => bins[n] ??= fetch(`bin/${n}.webp`).then(r => { if (!r.ok) throw new Error(n); return r.arrayBuffer(); });
 function url(ref) {
@@ -301,7 +301,7 @@ function hydrate(root) {
 }
 const svgUrl = svg => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
 
-/* ---------- vignettes ---------- */
+/* ---------- tiles ---------- */
 const poster = g => `<button class="fx tile poster${isFav(g) ? " fav" : ""}" data-g="${g.id}" aria-label="${esc(g.n)}"><div class="clip">${ref(g.c, "art")}</div><span class="heart">${HEART}</span><div class="glare"></div><div class="cap">${esc(g.n)}</div></button>`;
 function wide(g, sub) {
   const art = g.t ? ref(g.t, "art") : ref(g.c, "art soft");
@@ -312,7 +312,7 @@ const sysTile = s => `<button class="fx tile sys" data-sys="${s.id}" aria-label=
 const colTile = c => `<button class="fx tile coll" data-col="${c.i}" aria-label="${esc(c.n)}"><div class="clip">${ref(c.img, "art" + (c.sh ? " soft" : ""))}<div class="shade strong"></div></div><div class="cname">${esc(c.n)}</div><div class="ccount">${c.total} jeux</div><div class="glare"></div></button>`;
 const moreTile = (attrs, label) => `<button class="fx tile poster more" ${attrs}><span><b>›</b>${esc(label)}</span></button>`;
 
-/* ---------- sélections ---------- */
+/* ---------- selections ---------- */
 const byRating = (a, b) => b.r - a.r;
 const favList = () => G.filter(isFav).sort(byRating);
 function similar(g, n = 16) {
@@ -333,12 +333,12 @@ const SORTS = {
   fresh: { t: "Jamais lancés", f: l => l.filter(g => !g.lp).sort(byRating) },
 };
 
-/* ---------- pile de vues ---------- */
+/* ---------- view stack ---------- */
 const viewsEl = $("#views"), topEl = $("#top"), stage = $("#stage"), veil = $("#veil");
 let stack = [], rootCache = {}, cur = null, tab = "home";
 const topView = () => stack[stack.length - 1];
 
-/* ---------- vidéos d'aperçu ---------- */
+/* ---------- preview videos ---------- */
 let soundOn = false, soundChosen = false;
 const bgv = document.createElement("video");
 bgv.muted = true; bgv.playsInline = true; bgv.setAttribute("playsinline", ""); bgv.preload = "auto";
@@ -431,7 +431,7 @@ function back() {
   if (tab !== "home") { switchTab("home"); setFocus($('.tab[data-tab="home"]')); }
 }
 
-/* ---------- accueil ---------- */
+/* ---------- home ---------- */
 function homeRow(r, i) {
   let tiles = "";
   if (r.k === "continue") tiles = r.g.map(id => wide(G[id], `${ago(G[id].lp)}${G[id].pt ? " · " + duree(G[id].pt) + " de jeu" : ""}`)).join("");
@@ -470,7 +470,7 @@ function buildRoot(name) {
   return v;
 }
 
-/* ---------- page de liste (console, collection, favoris) ---------- */
+/* ---------- list page (system, collection, favorites) ---------- */
 function listPage({ kind, title, meta, list, bySystem = false, sub = false }) {
   const v = makeView(kind, `page${sub ? " sub" : ""}`, `<div class="scroller"><div class="inner">
     <header class="p-head">${title}<div class="meta">${meta}</div></header>
@@ -526,7 +526,7 @@ function openCollection(i) {
   setBg(c.img, !!c.sh);
 }
 
-/* ---------- recherche ---------- */
+/* ---------- search ---------- */
 const KEYS = "abcdefghijklmnopqrstuvwxyz0123456789".split("");
 const SUGG = ["Pokémon", "Mario Kart", "Zelda", "Final Fantasy", "Kirby", "Course", "RPG", "Plateforme", "Level-5", "Dragon Ball", "Nintendo 64", "Sonic"];
 let query = "";
@@ -573,7 +573,7 @@ function typeKey(k) {
   rootCache.search?.render();
 }
 
-/* ---------- fiche de jeu ---------- */
+/* ---------- game page ---------- */
 function openGame(g) {
   const sim = similar(g);
   const facts = [["Développeur", g.dev], ["Éditeur", g.pub !== g.dev ? g.pub : ""], ["Sortie", g.y], ["Joueurs", players(g.p)],
@@ -607,7 +607,7 @@ function openGame(g) {
   if (gv) playVideo(gv, g, 800, null);
 }
 
-/* ---------- fond ---------- */
+/* ---------- backdrop ---------- */
 let bgKey = "", bgTimer;
 function setBg(r, soft) {
   if (!r) return;
@@ -629,7 +629,7 @@ function setBg(r, soft) {
   }).catch(() => {}), 140);
 }
 
-/* ---------- présentation de ce qui a le focus ---------- */
+/* ---------- presentation of what has the focus ---------- */
 function heroFor(e) {
   const h = $("#hero"); if (!h) return;
   if (e.dataset.g) {
@@ -676,7 +676,7 @@ function hints(e) {
   $("#hints").innerHTML = items.map(([k, t]) => `<span><b>${k}</b>${t}</span>`).join("");
 }
 
-/* ---------- focus et navigation spatiale ---------- */
+/* ---------- focus and spatial navigation ---------- */
 function roots() { const v = topView(); return v.kind === "root" ? [topEl, v.el] : [v.el]; }
 function setFocus(e, pointer = false) {
   if (!e || e === cur) return;
@@ -722,7 +722,7 @@ function move(dir) {
   if (!cur || !document.contains(cur)) { setFocus($(".fx", topView().el)); return; }
   const a = cur.getBoundingClientRect();
   const ax = a.left + a.width / 2, ay = a.top + a.height / 2;
-  // une rangée au-dessus déjà passée reste joignable par le haut
+  // a row above that was already passed stays reachable by going up
   let list = candidates();
   if (dir === "up" && topView().name === "home") {
     const rows = $$("#track .row"), row = cur.closest(".row"), i = rows.indexOf(row);
@@ -806,7 +806,7 @@ function cycleTab(step) {
   switchTab(TABS[i], true);
 }
 
-/* ---------- clavier ---------- */
+/* ---------- keyboard ---------- */
 addEventListener("keydown", e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const dirs = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
@@ -825,7 +825,7 @@ addEventListener("keydown", e => {
   }
 });
 
-/* ---------- souris et tactile ---------- */
+/* ---------- mouse and touch ---------- */
 document.addEventListener("pointermove", e => {
   if (e.pointerType === "touch") return;
   const t = e.target.closest(".fx"); if (!t || !roots().some(r => r.contains(t))) return;
@@ -855,7 +855,7 @@ document.addEventListener("touchend", e => {
   if (Math.abs(dy) > 50) move(dy < 0 ? "down" : "up");
 }, { passive: true });
 
-/* ---------- manette (API Gamepad) ---------- */
+/* ---------- controller (Gamepad API) ---------- */
 const held = {};
 function padLoop() {
   const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
@@ -880,13 +880,13 @@ function padLoop() {
 }
 requestAnimationFrame(padLoop);
 
-/* horloge */
+/* clock */
 function tick() { $("#clock").textContent = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }); }
 tick(); setInterval(tick, 15000);
 
-/* départ */
+/* start */
 switchTab("home");
 setFocus($("#track .fx"));
-// paquets des jaquettes : préchargés en arrière-plan
+// box-art packs: preloaded in the background
 setTimeout(() => [...new Set(G.map(g => g.c[0]))].forEach((n, i) => setTimeout(() => loadBin(n), i * 120)), 1500);
 </script>
