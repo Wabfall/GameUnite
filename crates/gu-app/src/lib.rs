@@ -13,3 +13,4 @@ pub mod resolve;
 pub mod scrape_run;
 pub mod settings;
 pub mod settings_edit;
+pub mod themes;

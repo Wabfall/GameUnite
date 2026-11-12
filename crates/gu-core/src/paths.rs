@@ -65,6 +65,11 @@ impl AppPaths {
         self.config_dir.join("scripts")
     }
 
+    /// The user's themes, `themes\<id>\theme.json` (spec §10.2).
+    pub fn themes_dir(&self) -> PathBuf {
+        self.config_dir.join("themes")
+    }
+
     /// Media written by GameUnite when ES-DE does not take them (spec §9).
     pub fn media_dir(&self) -> PathBuf {
         self.config_dir.join("media")
@@ -108,6 +113,7 @@ mod tests {
             p.scripts_dir(),
             Path::new(r"C:\Apps\GameUnite\data\scripts")
         );
+        assert_eq!(p.themes_dir(), Path::new(r"C:\Apps\GameUnite\data\themes"));
         assert_eq!(p.media_dir(), Path::new(r"C:\Apps\GameUnite\data\media"));
     }
 

@@ -1,0 +1,23 @@
+{
+  "name": "Salon",
+  "version": "1.0",
+  "author": "GameUnite",
+  "colors": {
+    "background": "#0b0c10",
+    "surface": "#15171d",
+    "glass": "#2a2c36",
+    "glassOpacity": 0.55,
+    "text": "#f4f5f7",
+    "accent": "#f4f5f7",
+    "accentText": "#0b0c10",
+    "favorite": "#ff5a6e"
+  },
+  "fonts": { "display": null, "text": null },
+  "sizes": { "tile": 100, "poster": 100, "system": 100 },
+  "shapes": {},
+  "radius": 100,
+  "backdrop": { "blur": 18, "dim": 0.75 },
+  "anchor": 55,
+  "videos": true,
+  "animations": "normal"
+}
