@@ -47,3 +47,44 @@ Depuis `cmd.exe`, la sortie s'affiche après l'invite (programme fenêtré) : ut
 - **Compte ScreenScraper** : écran Scraper ou `gameunite --scraper-login` (utilisateur), `--scraper-login --dev` (identifiants de développeur). Stockés dans le gestionnaire d'identifiants de Windows, jamais dans `settings.json` ni dans le journal.
 - **Médias** : écrits dans `downloaded_media` d'ES-DE quand la compatibilité est active, sinon dans `%APPDATA%\GameUnite\media\` (toujours pour les jeux des boutiques).
 - **Manuels** : bouton « Manuel » quand le jeu a un PDF. LB / RB et ← → tournent les pages, LT / RT zooment (1 à 3), A bascule page entière / pleine largeur, les directions font défiler, B ferme. Clavier : flèches, Page précédente / suivante, `+` / `-`, Entrée, Échap.
+
+## Réglages, thèmes et installation
+
+Les **Réglages** s'ouvrent par Menu → Réglages… (mode Complet seulement) : Interface, Accueil, Thème et affichage, Commandes, Lancement, Bibliothèque, Scraper, Écran de veille, Modes et contrôle parental, Événements et À propos. LB / RB changent de rubrique, A modifie, B revient. Tout est enregistré dans `settings.json`.
+
+`settings.json` et `home.json` vivent dans `%APPDATA%\GameUnite\` (ou dans `data\` à côté de l'exécutable en mode portable). `home.json` peut être modifié à la main : l'accueil le relit en 2 secondes. Un fichier refusé est signalé et l'ancien accueil reste ; `home.json.bak` garde la version précédente.
+
+### Thèmes
+
+Un thème est un dossier `themes\<id>\` (dans le dossier de configuration) avec :
+
+- `theme.json` : nom, version, auteur, couleurs (`#rgb` ou `#rrggbb`), polices, tailles en pourcentage, coins, flou et assombrissement du fond, ancre des rangées, vidéos et animations ;
+- `theme.css` (optionnel), chargé après le style de base ;
+- des polices `.woff2`, `.woff`, `.ttf` ou `.otf` citées par `fonts.display` / `fonts.text` (nom de fichier sans espace).
+
+Exemple minimal :
+
+```json
+{
+  "name": "Mon thème",
+  "version": "1.0",
+  "author": "Moi",
+  "colors": { "background": "#0b1426", "surface": "#15171d", "glass": "#2a2c36", "glassOpacity": 0.55, "text": "#f4f5f7", "accent": "#4da3ff", "accentText": "#0b0c10", "favorite": "#ff5a6e" },
+  "fonts": { "display": null, "text": null },
+  "sizes": { "tile": 100, "poster": 100, "system": 100 },
+  "shapes": {},
+  "radius": 100,
+  "backdrop": { "blur": 18, "dim": 0.75 },
+  "anchor": 55,
+  "videos": true,
+  "animations": "normal"
+}
+```
+
+Le thème Salon est intégré : dupliquez-le depuis Réglages › Thème et affichage pour le personnaliser. Un thème supprimé est seulement renommé (`<id>.deleted-<date>`) ; un thème illisible est remplacé par Salon avec un message.
+
+### Installateur
+
+`npm run tauri build` produit un installateur NSIS par utilisateur (sans droits d'administrateur) dans `target\release\bundle\nsis\`. La CI le publie comme artefact `gameunite-setup`.
+
+Les mises à jour sont préparées mais désactivées tant que le dépôt est privé (`updates.enabled` faux, `updates.endpoint` vide). Pour les activer plus tard : produire les artefacts de mise à jour (`createUpdaterArtifacts`), signer avec `TAURI_SIGNING_PRIVATE_KEY` (clé privée hors dépôt), publier `latest.json`, puis renseigner `updates.endpoint` (une URL `https://`) dans `settings.json` ou Réglages › À propos.
