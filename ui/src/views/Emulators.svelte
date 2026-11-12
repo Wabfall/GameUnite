@@ -2,13 +2,21 @@
   import { onMount, tick } from "svelte";
   import { api, events } from "../lib/api";
   import type { EmulatorRow } from "../lib/bindings/EmulatorRow";
-  import { rowState, sheetActions, sortRows, type SheetAction } from "../lib/emulators";
+  import {
+    candidateOption,
+    candidateOrder,
+    sheetActions,
+    sortRows,
+    statusLine,
+    type SheetAction,
+  } from "../lib/emulators";
   import { plural, t } from "../lib/i18n";
   import { ui } from "../lib/ui.svelte";
 
   let { id = null }: { id?: string | null } = $props();
   let rows = $state<EmulatorRow[]>([]);
   let failed = $state(false);
+  let searching = $state(false);
 
   const DOMAINS = ["pads", "quality", "cheevos"] as const;
   const row = $derived(id ? (rows.find((r) => r.id === id) ?? null) : null);
@@ -37,8 +45,61 @@
     return () => void off.then((f) => f());
   });
 
-  const version = (r: EmulatorRow) => (rowState(r) === "update" ? r.update : r.installed) ?? "";
-  const stateText = (r: EmulatorRow) => t(`emu.state.${rowState(r)}`, { version: version(r) });
+  async function searchAgain() {
+    searching = true;
+    try {
+      await api.discoverNow();
+      await load();
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    } finally {
+      searching = false;
+    }
+  }
+
+  function addDir() {
+    void ui.askText(
+      t("emu.found.addDirTitle"),
+      "",
+      async (value) => {
+        const dir = value.trim();
+        if (!dir) return;
+        try {
+          await api.addEmulatorDir(dir);
+          await load();
+        } catch (e) {
+          ui.notify(ui.errorText(e));
+        }
+      },
+      { hint: t("emu.found.addDirHint") },
+    );
+  }
+
+  async function choose(r: EmulatorRow) {
+    const options = candidateOrder(r.candidates).map((c) => ({
+      id: c.exe,
+      ...candidateOption(c),
+      on: c.chosen,
+    }));
+    await ui.openModal({
+      kind: "choice",
+      title: t("emu.found.chooseAction"),
+      options,
+      pick: async (exe) => {
+        try {
+          await api.chooseEmulatorPath(r.id, exe);
+          await load();
+        } catch (e) {
+          ui.notify(ui.errorText(e));
+        }
+      },
+    });
+  }
+
+  function openRow(r: EmulatorRow) {
+    if (r.candidates.length > 1) void choose(r);
+    else void ui.open({ kind: "emulator", id: r.id });
+  }
 
   async function run(r: EmulatorRow, a: SheetAction) {
     try {
@@ -91,7 +152,7 @@
           <h1>{row.name}</h1>
           <div class="meta">
             <span>{row.license}</span>
-            <span class="dot">{stateText(row)}</span>
+            <span class="dot">{statusLine(row)}</span>
           </div>
           {#if row.policyNote}<p class="note">{row.policyNote}</p>{/if}
         </div>
@@ -102,6 +163,11 @@
                 <span>{t(`emu.action.${a}`)}</span>
               </button>
             {/each}
+            {#if row.candidates.length > 1}
+              <button class="fx set-item" data-emu-action="choose" tabindex="-1" onclick={() => choose(row)}>
+                <span>{t("emu.found.chooseAction")}</span>
+              </button>
+            {/if}
             <div class="set-sep"></div>
             {#each DOMAINS as d (d)}
               <button class="fx set-item" data-domain={d} tabindex="-1" onclick={() => toggleDomain(row, d)}>
@@ -144,6 +210,14 @@
         <h1>{t("emu.title")}</h1>
         <div class="meta"><span>{plural("meta.systems", systemCount)}</span></div>
       </div>
+      <div class="actions">
+        <button class="fx chipb" data-emu-action="discover" tabindex="-1" onclick={searchAgain} disabled={searching}>
+          {searching ? t("emu.found.searching") : t("emu.found.search")}
+        </button>
+        <button class="fx chipb" data-emu-action="add-dir" tabindex="-1" onclick={addDir}>
+          {t("emu.found.addDir")}
+        </button>
+      </div>
       {#if failed}
         <div class="empty">
           {t("error.load")}
@@ -153,10 +227,10 @@
         <div class="set-panel wide">
           <div class="set-items">
             {#each rows as r (r.id)}
-              <button class="fx set-item" data-emu={r.id} tabindex="-1" onclick={() => ui.open({ kind: "emulator", id: r.id })}>
+              <button class="fx set-item" data-emu={r.id} tabindex="-1" onclick={() => openRow(r)}>
                 <span>{r.name}</span>
                 <small>
-                  <span>{stateText(r)}</span>
+                  <span>{statusLine(r)}</span>
                   {#if r.systems.length}<span class="dot">· {r.systems.join(", ")}</span>{/if}
                 </small>
               </button>

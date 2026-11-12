@@ -14,7 +14,10 @@ pub mod user;
 pub use collections::{valid_collection_name, DirtyCollection, DirtyCollections, ORDER_ONLY};
 pub use edit::{EditField, EditValue, GameFields, PlayerRange};
 pub use home::{HomeRow, HomeSpec, RowFilter, RowSpec, Shape, MAX_ROWS, ROW_TYPES};
-pub use import::{ImportBatch, ImportCollection, ImportGame, ImportReport, ImportSystem, SeedUser};
+pub use import::{
+    ImportBatch, ImportCollection, ImportGame, ImportReport, ImportSystem, SeedUser,
+    UnrecognisedEntry, UnrecognisedRow,
+};
 pub use query::{
     CollectionRef, CollectionRow, GameDetail, GameFilter, GameQuery, GameSummary, GenreCount,
     Restriction, SortBy, SystemRow,
@@ -55,6 +58,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0006_quality.sql"),
     include_str!("../migrations/0007_cheevos.sql"),
     include_str!("../migrations/0008_owned.sql"),
+    include_str!("../migrations/0009_roots.sql"),
 ];
 
 pub struct Library {

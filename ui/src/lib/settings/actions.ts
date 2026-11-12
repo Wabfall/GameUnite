@@ -30,6 +30,9 @@ export const actions = {
   openScraper: () => ui.open({ kind: "scraper" }),
   openEmulators: () => ui.open({ kind: "emulators" }),
   openSystemFiles: () => ui.open({ kind: "system_files" }),
+  openRoots: () => ui.open({ kind: "roots" }),
+  openUnrecognised: () => ui.open({ kind: "unrecognised" }),
+  openOrganise: (rootId: string) => ui.open({ kind: "organise", rootId }),
   openPlayers: () => ui.open({ kind: "players" }),
   /** An ordered list (sources, regions, languages): A moves the entry picked to the top. */
   reorderList: async (path: string, title: string, current: string[], label: (v: string) => string) => {

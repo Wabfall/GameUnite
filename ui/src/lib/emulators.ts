@@ -1,4 +1,6 @@
+import type { CandidateRow } from "./bindings/CandidateRow";
 import type { EmulatorRow } from "./bindings/EmulatorRow";
+import { t } from "./i18n";
 
 export type RowState = "installed" | "update" | "found" | "absent" | "configure_only";
 export type SheetAction = "install" | "guided" | "update" | "uninstall" | "uninstall_all";
@@ -19,4 +21,48 @@ export function sheetActions(r: EmulatorRow): SheetAction[] {
   if (r.policy === "direct") return ["install"];
   if (r.policy === "guided") return ["guided"];
   return [];
+}
+
+/** Recommended install first, then the newest, then by path. */
+export function candidateOrder(list: CandidateRow[]): CandidateRow[] {
+  return [...list].sort(
+    (a, b) =>
+      Number(b.recommended) - Number(a.recommended) ||
+      compareVersions(b.version, a.version) ||
+      a.exe.localeCompare(b.exe),
+  );
+}
+
+function compareVersions(a: string | null, b: string | null): number {
+  const parts = (v: string | null) => (v ?? "").split(".").map((p) => Number.parseInt(p, 10) || 0);
+  const [x, y] = [parts(a), parts(b)];
+  const len = Math.max(x.length, y.length);
+  for (let i = 0; i < len; i++) {
+    const d = (x[i] ?? 0) - (y[i] ?? 0);
+    if (d !== 0) return d;
+  }
+  return 0;
+}
+
+/** What the row says under its name: install state, or where it was found. */
+export function statusLine(r: EmulatorRow): string {
+  if (r.installed) return t("emu.found.installed", { version: r.installed });
+  if (r.found) {
+    if (r.candidates.length > 1 && !r.userChoice) return t("emu.found.choose");
+    const ordered = candidateOrder(r.candidates);
+    const current = ordered.find((c) => c.chosen) ?? ordered[0];
+    const parts = [t("emu.found.found", { exe: current?.exe ?? r.found })];
+    if (current?.version) parts.push(current.version);
+    if (current?.portable) parts.push(t("emu.found.portable"));
+    return parts.join(" · ");
+  }
+  return t(`emu.state.${rowState(r)}`, { version: "" });
+}
+
+/** Label and detail of one install in the choice dialog. */
+export function candidateOption(c: CandidateRow): { label: string; detail: string } {
+  const detail = [c.version, t(`emu.found.source.${c.source}`), c.recommended ? t("emu.found.recommended") : ""]
+    .filter(Boolean)
+    .join(" · ");
+  return { label: c.exe, detail };
 }

@@ -1,9 +1,12 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+mod commands_downloads;
 mod commands_remote;
+mod commands_roots;
 mod commands_saves;
 mod console;
+mod downloads;
 mod events;
 mod foreground;
 mod input;
@@ -11,6 +14,7 @@ mod install;
 mod protocol;
 mod remote;
 mod remote_wake;
+mod rom_watch;
 mod scraper;
 mod session;
 mod sleep;
@@ -156,6 +160,17 @@ fn main() {
             commands::remap_pad,
             commands::reset_pad,
             commands::system_list,
+            commands_roots::roots_list,
+            commands_roots::root_add,
+            commands_roots::root_remove,
+            commands_roots::root_set_watch,
+            commands_roots::unrecognised_list,
+            commands_roots::unrecognised_fix,
+            commands_roots::unrecognised_ignore,
+            commands_roots::list_dirs,
+            commands_roots::organise_plan,
+            commands_roots::organise_apply,
+            commands_roots::organise_undo,
             commands::home_spec,
             commands::set_home_spec,
             commands::reset_home,
@@ -167,6 +182,7 @@ fn main() {
             commands::event_scripts,
             commands::test_event,
             commands::about,
+            commands::capabilities,
             commands::cheevos_account,
             commands::cheevos_login,
             commands::cheevos_logout,
@@ -176,6 +192,15 @@ fn main() {
             commands::steam_connect,
             commands::steam_disconnect,
             commands::install_store_game,
+            commands_downloads::downloads,
+            commands_downloads::install_game,
+            commands_downloads::download_move_to_front,
+            commands_downloads::download_remove,
+            commands_downloads::download_pause,
+            commands_downloads::download_resume,
+            commands_downloads::manage_download,
+            commands_downloads::install_target,
+            commands_downloads::uninstall_game,
             commands::open_folder,
             commands::import_warnings,
             commands::check_update,
@@ -193,6 +218,9 @@ fn main() {
             commands::scraper_set_account,
             commands::scraper_set_overwrite,
             commands::emulators,
+            commands::discover_now,
+            commands::choose_emulator_path,
+            commands::add_emulator_dir,
             commands::install_emulator,
             commands::uninstall_emulator,
             commands::guided_install,
@@ -218,11 +246,14 @@ fn main() {
         .setup(move |app| {
             let handle = app.handle().clone();
             commands::start_import(handle.clone());
+            rom_watch::restart(&handle);
+            commands::start_discovery(handle.clone());
             input::start(handle.clone());
             writer::start(handle.clone());
             watch::start(handle.clone());
             scraper::start(handle.clone());
             install::start(handle.clone());
+            downloads::start(handle.clone());
             let state = handle.state::<AppState>();
             if !isolated {
                 updates::check_at_startup(handle.clone());

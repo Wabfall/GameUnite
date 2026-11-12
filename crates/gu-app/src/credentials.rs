@@ -1,4 +1,4 @@
-//! ScreenScraper accounts in the Windows credential manager (spec §12): never in
+//! ScreenScraper accounts in the platform credential manager (spec §12): never in
 //! `settings.json` nor in the log. Entries `GameUnite` / `screenscraper` (the user's account)
 //! and `GameUnite` / `screenscraper-dev` (GameUnite's developer account, unless built in).
 
@@ -23,9 +23,12 @@ pub trait Secrets: Send + Sync {
     fn delete(&self, entry: &str) -> anyhow::Result<()>;
 }
 
-/// The Windows credential manager.
+/// The platform credential manager (Windows Credential Manager, macOS Keychain, Secret Service
+/// on Linux). Android uses its own Keystore implementation (A0).
+#[cfg(not(target_os = "android"))]
 pub struct KeyringSecrets;
 
+#[cfg(not(target_os = "android"))]
 impl Secrets for KeyringSecrets {
     fn get(&self, entry: &str) -> Option<String> {
         keyring::Entry::new(SERVICE, entry)
@@ -44,6 +47,25 @@ impl Secrets for KeyringSecrets {
             Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
             Err(e) => Err(e.into()),
         }
+    }
+}
+
+/// Android: `keyring` has no backend there; A0 adds the Keystore implementation of `Secrets`.
+#[cfg(target_os = "android")]
+pub struct KeyringSecrets;
+
+#[cfg(target_os = "android")]
+impl Secrets for KeyringSecrets {
+    fn get(&self, _entry: &str) -> Option<String> {
+        None
+    }
+
+    fn set(&self, _entry: &str, _value: &str) -> anyhow::Result<()> {
+        anyhow::bail!("no credential store on Android yet")
+    }
+
+    fn delete(&self, _entry: &str) -> anyhow::Result<()> {
+        Ok(())
     }
 }
 

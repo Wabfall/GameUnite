@@ -2,6 +2,8 @@
   import { locale, t } from "../lib/i18n";
   import { HEART, SEARCH } from "../lib/icons";
   import { TABS, ui, type Tab } from "../lib/ui.svelte";
+  import { overall } from "../lib/downloads";
+  import DownloadRing from "./DownloadRing.svelte";
   import InstallProgress from "./InstallProgress.svelte";
 
   let { el = $bindable(), gone }: { el?: HTMLElement; gone: boolean } = $props();
@@ -27,6 +29,12 @@
   </nav>
   {#if ui.scrapeStatus && (ui.scrapeStatus.running || ui.scrapeStatus.queued > 0) && !ui.scrapeStatus.paused}
     <span class="scrape-dot" title={t("scraper.title.running")}>⟳ {ui.scrapeStatus.queued}</span>
+  {/if}
+  {#if ui.downloads.items.length}
+    <button class="fx top-dl" tabindex="-1" title={t("download.title")} onclick={() => ui.open({ kind: "downloads" })}>
+      <DownloadRing fraction={overall(ui.downloads.items)} size={18} label={t("download.title")} />
+      <span>{ui.downloads.items.length}</span>
+    </button>
   {/if}
   <InstallProgress />
   <div class="clock">{now.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })}</div>

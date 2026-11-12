@@ -31,6 +31,7 @@
   import TopBar from "./components/TopBar.svelte";
   import CollectionPage from "./views/CollectionPage.svelte";
   import Collections from "./views/Collections.svelte";
+  import Downloads from "./views/Downloads.svelte";
   import Editor from "./views/Editor.svelte";
   import Emulators from "./views/Emulators.svelte";
   import Favorites from "./views/Favorites.svelte";
@@ -38,7 +39,9 @@
   import Home from "./views/Home.svelte";
   import HomeEditor from "./views/HomeEditor.svelte";
   import Manual from "./views/Manual.svelte";
+  import Organise from "./views/Organise.svelte";
   import Players from "./views/Players.svelte";
+  import Roots from "./views/Roots.svelte";
   import Scraper from "./views/Scraper.svelte";
   import Search from "./views/Search.svelte";
   import Settings from "./views/Settings.svelte";
@@ -47,6 +50,7 @@
   import SystemPage from "./views/SystemPage.svelte";
   import Systems from "./views/Systems.svelte";
   import SystemsEditor from "./views/SystemsEditor.svelte";
+  import Unrecognised from "./views/Unrecognised.svelte";
 
   let topEl = $state<HTMLElement>();
   const activeView = () => document.querySelector<HTMLElement>("#views > .view:not([hidden])");
@@ -192,6 +196,16 @@
     void ui.switchTab(TABS[(i + step + TABS.length) % TABS.length], true);
   }
 
+  /** Plays a download that just finished, by its library key. */
+  async function playKey(key: string) {
+    try {
+      const [g] = await api.search(key);
+      if (g) void ui.launch(g.id, g.name);
+    } catch (e) {
+      ui.notify(String(e));
+    }
+  }
+
   function favKey() {
     if (ui.mode !== "full") return;
     const el = engine.cur?.dataset.g ? engine.cur : activeView()?.querySelector<HTMLElement>("[data-gpage]");
@@ -249,6 +263,10 @@
         favKey();
         break;
       case "sound":
+        if (!ui.pages.length && ui.tab === "home" && ui.downloads.items.length > 0) {
+          void ui.open({ kind: "downloads" });
+          break;
+        }
         ui.toggleSound();
         break;
       case "tab_prev":
@@ -494,6 +512,13 @@
         pairingTimer = setTimeout(() => (pairing = null), 125_000);
       }),
       events.remoteDevicesChanged(() => (ui.settingsVersion++)),
+      events.downloadsChanged((q) => ui.setDownloads(q)),
+      events.downloadFinished((d) => {
+        ui.notify(t("download.ready", { name: d.name }), {
+          label: t("download.play"),
+          run: () => void playKey(d.key),
+        });
+      }),
       // Another window in front (a game, a browser): GameUnite goes quiet.
       getCurrentWindow().onFocusChanged(({ payload }) => (ui.focused = payload)),
     ];
@@ -521,6 +546,10 @@
     }, 5000);
     // Started by --launch / --continue: the core shows the window when the game ends.
     if (!ui.startHidden) void getCurrentWindow().show();
+    void api
+      .downloads()
+      .then((q) => ui.setDownloads(q))
+      .catch(() => {});
     return () => {
       unlisten.forEach((p) => p.then((f) => f()));
       clearInterval(saverTimer);
@@ -611,8 +640,16 @@
         <HomeEditor />
       {:else if p.kind === "systems_editor"}
         <SystemsEditor />
+      {:else if p.kind === "roots"}
+        <Roots />
+      {:else if p.kind === "unrecognised"}
+        <Unrecognised />
+      {:else if p.kind === "organise"}
+        <Organise rootId={p.rootId} />
       {:else if p.kind === "players"}
         <Players />
+      {:else if p.kind === "downloads"}
+        <Downloads />
       {:else}
         <Game id={p.id} pkey={p.key} active={i === ui.pages.length - 1} />
       {/if}

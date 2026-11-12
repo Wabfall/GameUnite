@@ -11,6 +11,8 @@ use ts_rs::TS;
 pub struct LaunchPrefs {
     pub system_id: String,
     pub path: String,
+    /// The library root the file was found in (`main` when there is only one).
+    pub root_id: String,
     pub name: String,
     pub is_dir: bool,
     pub folderlink: Option<String>,
@@ -107,7 +109,7 @@ impl Library {
             .query_row(
                 "SELECT g.system_id, g.path, g.name, g.is_dir, g.folderlink, g.launch_uri, g.install_dir, \
                  u.emulator_override, g.alt_emulator, s.emulator_override, s.alt_emulator, u.disc_choice, \
-                 g.installed, g.install_uri \
+                 g.installed, g.install_uri, g.root_id \
                  FROM games g JOIN systems s ON s.id = g.system_id \
                  LEFT JOIN game_user u ON u.game_id = g.id WHERE g.id = ?1",
                 [id],
@@ -127,6 +129,7 @@ impl Library {
                         disc_choice: r.get(11)?,
                         installed: r.get(12)?,
                         install_uri: r.get(13)?,
+                        root_id: r.get(14)?,
                     })
                 },
             )

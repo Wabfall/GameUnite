@@ -21,6 +21,8 @@ pub struct Settings {
     pub input: InputSettings,
     pub library: LibrarySettings,
     pub systems: SystemsSettings,
+    /// Emulators already on the machine (S2): the user's choice and extra folders to search.
+    pub emulators: EmulatorSettings,
     pub esde: EsdeCompat,
     pub launch: LaunchSettings,
     pub events: EventSettings,
@@ -47,6 +49,16 @@ pub struct LibrarySettings {
     pub hidden_systems: Vec<String>,
     /// Consoles shown first, in this order; the others follow in ES-DE's order.
     pub system_order: Vec<String>,
+    /// Folders that contain games (spec 5.1). Empty: `romDir`, ES-DE's ROMDirectory or ~/ROMs,
+    /// as before, through `roots::effective_roots`.
+    pub roots: Vec<crate::roots::LibraryRoot>,
+    /// Folder name (folded, see `gu_systems::recognise::folder_key`) → system, written by the
+    /// "Not recognised" screen.
+    pub folder_systems: std::collections::BTreeMap<String, String>,
+    /// Network roots are rescanned this often (minutes); 0 = only on demand.
+    pub rescan_minutes: u32,
+    /// Absolute paths the user told "Not recognised" to ignore.
+    pub ignored: Vec<String>,
 }
 
 impl Default for LibrarySettings {
@@ -56,6 +68,10 @@ impl Default for LibrarySettings {
             show_hidden_games: false,
             hidden_systems: Vec::new(),
             system_order: Vec::new(),
+            roots: Vec::new(),
+            folder_systems: std::collections::BTreeMap::new(),
+            rescan_minutes: 60,
+            ignored: Vec::new(),
         }
     }
 }
@@ -67,6 +83,19 @@ impl Default for LibrarySettings {
 pub struct SystemsSettings {
     /// The one-time conversion of an ES-DE setup's differences to overrides was done.
     pub migrated_from_esde: bool,
+}
+
+/// Emulators already on the machine (S2).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(default, rename_all = "camelCase")]
+#[ts(export)]
+pub struct EmulatorSettings {
+    /// Emulator id → executable the user chose when several installs were found.
+    #[ts(type = "Record<string, string>")]
+    pub paths: BTreeMap<String, PathBuf>,
+    /// Folders searched in addition to the common ones.
+    #[ts(type = "string[]")]
+    pub extra_dirs: Vec<PathBuf>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -789,6 +818,21 @@ mod tests {
                 .unwrap();
         assert_eq!(s.quality.forced_tier, Some(gu_quality::Tier::High));
         assert!(!s.quality.widescreen);
+    }
+
+    #[test]
+    fn emulator_discovery_settings_default_and_partial() {
+        let s: Settings = serde_json::from_str("{}").unwrap();
+        assert!(s.emulators.paths.is_empty() && s.emulators.extra_dirs.is_empty());
+        let s: Settings = serde_json::from_str(
+            r#"{"emulators":{"paths":{"pcsx2":"D:\\PCSX2\\pcsx2-qt.exe"},"extraDirs":["D:\\Emu"]}}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            s.emulators.paths.get("pcsx2").unwrap(),
+            &PathBuf::from(r"D:\PCSX2\pcsx2-qt.exe")
+        );
+        assert_eq!(s.emulators.extra_dirs, vec![PathBuf::from(r"D:\Emu")]);
     }
 
     #[test]

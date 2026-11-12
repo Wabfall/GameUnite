@@ -4,8 +4,11 @@ import type { About } from "./bindings/About";
 import type { Achievement } from "./bindings/Achievement";
 import type { ApolloStatus } from "./bindings/ApolloStatus";
 import type { BiosLine } from "./bindings/BiosLine";
+import type { Capabilities } from "./bindings/Capabilities";
 import type { CollectionRow } from "./bindings/CollectionRow";
 import type { DeviceView } from "./bindings/DeviceView";
+import type { DirRow } from "./bindings/DirRow";
+import type { DownloadFinished } from "./bindings/DownloadFinished";
 import type { EditField } from "./bindings/EditField";
 import type { EditValue } from "./bindings/EditValue";
 import type { EmulatorChoice } from "./bindings/EmulatorChoice";
@@ -25,19 +28,23 @@ import type { HomeRow } from "./bindings/HomeRow";
 import type { HomeSpec } from "./bindings/HomeSpec";
 import type { InputMap } from "./bindings/InputMap";
 import type { InstallProgress } from "./bindings/InstallProgress";
+import type { InstallTarget } from "./bindings/InstallTarget";
 import type { LaunchFailure } from "./bindings/LaunchFailure";
 import type { LibraryChanged } from "./bindings/LibraryChanged";
 import type { MediaKind } from "./bindings/MediaKind";
 import type { ModeChange } from "./bindings/ModeChange";
 import type { ModeView } from "./bindings/ModeView";
 import type { Nav } from "./bindings/Nav";
+import type { OrganisePlanView } from "./bindings/OrganisePlanView";
 import type { PadButton } from "./bindings/PadButton";
 import type { PadChanged } from "./bindings/PadChanged";
 import type { PairingCode } from "./bindings/PairingCode";
 import type { Player } from "./bindings/Player";
 import type { QualityInfo } from "./bindings/QualityInfo";
+import type { Queue } from "./bindings/Queue";
 import type { RemoteStatus } from "./bindings/RemoteStatus";
 import type { ResumeInfo } from "./bindings/ResumeInfo";
+import type { RootRow } from "./bindings/RootRow";
 import type { ScriptReport } from "./bindings/ScriptReport";
 import type { ScrapeScope } from "./bindings/ScrapeScope";
 import type { ScrapeStatus } from "./bindings/ScrapeStatus";
@@ -52,11 +59,13 @@ import type { SystemRow } from "./bindings/SystemRow";
 import type { ThemeEntry } from "./bindings/ThemeEntry";
 import type { ThemeView } from "./bindings/ThemeView";
 import type { UiSettings } from "./bindings/UiSettings";
+import type { UnrecognisedRow } from "./bindings/UnrecognisedRow";
 import type { UpdateInfo } from "./bindings/UpdateInfo";
 
 export const api = {
   uiSettings: () => invoke<UiSettings>("ui_settings"),
   padState: () => invoke<PadChanged | null>("pad_state"),
+  capabilities: () => invoke<Capabilities>("capabilities"),
   pads: () => invoke<Player[]>("pads"),
   setPlayerOne: (key: string) => invoke<Player[]>("set_player_one", { key }),
   homeRows: () => invoke<HomeRow[]>("home_rows"),
@@ -73,6 +82,16 @@ export const api = {
   steamConnect: (key: string) => invoke<number>("steam_connect", { key }),
   steamDisconnect: () => invoke<void>("steam_disconnect"),
   installStoreGame: (id: number) => invoke<void>("install_store_game", { id }),
+  downloads: () => invoke<Queue>("downloads"),
+  /** Queues the install; the store's own window opens. */
+  installGame: (id: number) => invoke<Queue>("install_game", { id }),
+  downloadMoveToFront: (key: string) => invoke<Queue>("download_move_to_front", { key }),
+  downloadRemove: (key: string) => invoke<Queue>("download_remove", { key }),
+  downloadPause: (key: string) => invoke<Queue>("download_pause", { key }),
+  downloadResume: (key: string) => invoke<Queue>("download_resume", { key }),
+  manageDownload: (key: string) => invoke<void>("manage_download", { key }),
+  installTarget: (id: number) => invoke<InstallTarget>("install_target", { id }),
+  uninstallGame: (id: number) => invoke<void>("uninstall_game", { id }),
   systems: () => invoke<SystemRow[]>("systems"),
   collections: (includeHidden = false) => invoke<CollectionRow[]>("collections", { includeHidden }),
   genres: (query: Partial<GameQuery>) => invoke<GenreCount[]>("genres", { query }),
@@ -121,6 +140,18 @@ export const api = {
   remapPad: (kind: string, action: string, btn: string) => invoke<InputMap>("remap_pad", { kind, action, btn }),
   resetPad: (kind: string) => invoke<InputMap>("reset_pad", { kind }),
   systemList: () => invoke<SystemEntry[]>("system_list"),
+  rootsList: () => invoke<RootRow[]>("roots_list"),
+  rootAdd: (path: string, system: string | null) => invoke<string>("root_add", { path, system }),
+  rootRemove: (id: string) => invoke<void>("root_remove", { id }),
+  rootSetWatch: (id: string, on: boolean) => invoke<void>("root_set_watch", { id, on }),
+  unrecognisedList: () => invoke<UnrecognisedRow[]>("unrecognised_list"),
+  unrecognisedFix: (path: string, system: string, scope: "folder" | "root") =>
+    invoke<void>("unrecognised_fix", { path, system, scope }),
+  unrecognisedIgnore: (path: string) => invoke<void>("unrecognised_ignore", { path }),
+  listDirs: (path: string | null) => invoke<DirRow[]>("list_dirs", { path }),
+  organisePlan: (rootId: string) => invoke<OrganisePlanView>("organise_plan", { rootId }),
+  organiseApply: (rootId: string) => invoke<void>("organise_apply", { rootId }),
+  organiseUndo: (rootId: string) => invoke<boolean>("organise_undo", { rootId }),
   homeSpec: () => invoke<HomeSpec>("home_spec"),
   setHomeSpec: (spec: HomeSpec) => invoke<void>("set_home_spec", { spec }),
   resetHome: () => invoke<void>("reset_home"),
@@ -151,6 +182,9 @@ export const api = {
   scraperSetAccount: (login: string, password: string) => invoke<void>("scraper_set_account", { login, password }),
   scraperSetOverwrite: (on: boolean) => invoke<void>("scraper_set_overwrite", { on }),
   emulators: () => invoke<EmulatorRow[]>("emulators"),
+  discoverNow: () => invoke<number>("discover_now"),
+  chooseEmulatorPath: (id: string, path: string | null) => invoke<void>("choose_emulator_path", { id, path }),
+  addEmulatorDir: (path: string) => invoke<number>("add_emulator_dir", { path }),
   installEmulator: (id: string) => invoke<void>("install_emulator", { id }),
   uninstallEmulator: (id: string, keepData: boolean) => invoke<void>("uninstall_emulator", { id, keepData }),
   guidedInstall: (id: string) => invoke<void>("guided_install", { id }),
@@ -190,4 +224,6 @@ export const events = {
   installProgress: on<InstallProgress>("install_progress"),
   remotePairingCode: on<PairingCode>("remote_pairing_code"),
   remoteDevicesChanged: on<null>("remote_devices_changed"),
+  downloadsChanged: on<Queue>("downloads-changed"),
+  downloadFinished: on<DownloadFinished>("download-finished"),
 };

@@ -1,0 +1,206 @@
+//! Watching local game folders and rescanning network ones on a timer (spec 5.3).
+
+use crate::roots::{LibraryRoot, SystemDir};
+use notify_debouncer_full::notify::RecursiveMode;
+use notify_debouncer_full::{new_debouncer, DebounceEventResult, Debouncer, RecommendedCache};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
+
+/// What changed, for the next import.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Affected {
+    pub systems: Vec<String>,
+    /// A new folder at the top of a root: it may be a new system.
+    pub roots_changed: bool,
+}
+
+/// A UNC share, or a mapped drive whose root is a remote one.
+pub fn is_network(path: &Path) -> bool {
+    if path.as_os_str().to_string_lossy().starts_with(r"\\") {
+        return true;
+    }
+    #[cfg(windows)]
+    {
+        let text = path.to_string_lossy();
+        if text.len() < 2 || text.as_bytes()[1] != b':' {
+            return false;
+        }
+        let root = format!("{}\\", &text[..2]);
+        let wide: Vec<u16> = root.encode_utf16().chain(std::iter::once(0)).collect();
+        // DRIVE_REMOTE, from `windows-sys` where the constant is generated.
+        unsafe {
+            windows::Win32::Storage::FileSystem::GetDriveTypeW(windows::core::PCWSTR(wide.as_ptr()))
+                == 4
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}
+
+/// The systems touched by a set of changed paths.
+pub fn affected(dirs: &[SystemDir], paths: &[PathBuf]) -> Affected {
+    let mut out = Affected::default();
+    for path in paths {
+        let mut inside = false;
+        for d in dirs {
+            if path.starts_with(&d.dir) && path != &d.dir {
+                inside = true;
+                if !out.systems.contains(&d.system) {
+                    out.systems.push(d.system.clone());
+                }
+            }
+        }
+        if !inside && dirs.iter().any(|d| path.parent() == Some(d.root.as_path())) {
+            out.roots_changed = true;
+        }
+    }
+    out
+}
+
+/// The watchers must be kept alive for events to arrive; dropping this stops them.
+pub struct Watcher {
+    _debouncers:
+        Vec<Debouncer<notify_debouncer_full::notify::RecommendedWatcher, RecommendedCache>>,
+    stop: Arc<AtomicBool>,
+}
+
+impl Drop for Watcher {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::SeqCst);
+    }
+}
+
+/// Watches local roots recursively (2 s debounce); network roots are rescanned every
+/// `rescan_minutes` (0: never).
+pub fn start(
+    roots: &[LibraryRoot],
+    dirs: Vec<SystemDir>,
+    rescan_minutes: u32,
+    on_change: impl Fn(Affected) + Send + Sync + 'static,
+) -> Watcher {
+    let on_change = Arc::new(on_change);
+    let stop = Arc::new(AtomicBool::new(false));
+    let mut debouncers = Vec::new();
+    for root in roots.iter().filter(|r| r.watch && !is_network(&r.path)) {
+        let watched = dirs.clone();
+        let callback = on_change.clone();
+        let mut debouncer = match new_debouncer(
+            Duration::from_secs(2),
+            None,
+            move |result: DebounceEventResult| {
+                let Ok(events) = result else {
+                    return;
+                };
+                let paths: Vec<PathBuf> = events
+                    .iter()
+                    .flat_map(|e| e.event.paths.iter().cloned())
+                    .collect();
+                let hit = affected(&watched, &paths);
+                if hit.roots_changed || !hit.systems.is_empty() {
+                    callback(hit);
+                }
+            },
+        ) {
+            Ok(d) => d,
+            Err(e) => {
+                tracing::warn!("game folder watch {}: {e}", root.path.display());
+                continue;
+            }
+        };
+        if debouncer
+            .watch(&root.path, RecursiveMode::Recursive)
+            .is_err()
+        {
+            continue;
+        }
+        debouncers.push(debouncer);
+    }
+
+    let network: Vec<SystemDir> = dirs
+        .iter()
+        .filter(|d| {
+            roots
+                .iter()
+                .any(|r| r.id == d.root_id && r.watch && is_network(&r.path))
+        })
+        .cloned()
+        .collect();
+    if rescan_minutes > 0 && !network.is_empty() {
+        let stop = stop.clone();
+        let callback = on_change.clone();
+        std::thread::spawn(move || {
+            let every = Duration::from_secs(u64::from(rescan_minutes) * 60);
+            while !stop.load(Ordering::SeqCst) {
+                let mut waited = Duration::ZERO;
+                while waited < every && !stop.load(Ordering::SeqCst) {
+                    std::thread::sleep(Duration::from_secs(1));
+                    waited += Duration::from_secs(1);
+                }
+                if stop.load(Ordering::SeqCst) {
+                    break;
+                }
+                let mut hit = Affected {
+                    systems: Vec::new(),
+                    roots_changed: true,
+                };
+                for d in &network {
+                    if !hit.systems.contains(&d.system) {
+                        hit.systems.push(d.system.clone());
+                    }
+                }
+                callback(hit);
+            }
+        });
+    }
+    Watcher {
+        _debouncers: debouncers,
+        stop,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn network_paths_are_not_watched() {
+        assert!(is_network(Path::new(r"\\nas\roms")));
+        assert!(!is_network(Path::new(r"C:\Games\roms")));
+    }
+
+    #[test]
+    fn events_are_mapped_to_system_folders() {
+        let dirs = vec![
+            SystemDir {
+                root_id: "main".into(),
+                root: "C:/r".into(),
+                system: "snes".into(),
+                dir: "C:/r/snes".into(),
+                only: None,
+            },
+            SystemDir {
+                root_id: "main".into(),
+                root: "C:/r".into(),
+                system: "gba".into(),
+                dir: "C:/r/gba".into(),
+                only: None,
+            },
+        ];
+        let hit = affected(
+            &dirs,
+            &[
+                PathBuf::from("C:/r/snes/sub/a.sfc"),
+                PathBuf::from("C:/r/new-folder"),
+            ],
+        );
+        assert_eq!(hit.systems, vec!["snes".to_string()]);
+        assert!(
+            hit.roots_changed,
+            "a new top-level folder may be a new system"
+        );
+    }
+}

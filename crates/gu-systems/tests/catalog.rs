@@ -1,3 +1,4 @@
+use gu_core::Platform;
 use gu_systems::{Catalog, Kind};
 use std::collections::HashSet;
 
@@ -9,8 +10,8 @@ fn the_embedded_catalog_is_valid() {
     for s in &c.systems {
         assert!(ids.insert(&s.id), "{} twice", s.id);
         assert!(
-            !s.commands.is_empty() || s.id == "pcgames",
-            "{} has no command",
+            !s.commands.values().all(Vec::is_empty) || s.id == "pcgames",
+            "{} has no command on any platform",
             s.id
         );
         for e in &s.extensions {
@@ -27,7 +28,7 @@ fn the_embedded_catalog_is_valid() {
                 "alias {a} used twice"
             );
         }
-        for cmd in &s.commands {
+        for cmd in s.commands.values().flatten() {
             if let Some(e) = &cmd.emulator {
                 assert!(gu_emu::by_id(e).is_some(), "{}: unknown emulator {e}", s.id);
             }
@@ -47,8 +48,39 @@ fn the_ids_of_the_old_tables_are_kept() {
 }
 
 #[test]
-fn the_built_in_find_rules_parse() {
-    let rules = gu_esde::find_rules::parse_find_rules(gu_systems::FIND_RULES_XML).unwrap();
-    assert!(rules.emulators.contains_key("RETROARCH"));
-    assert!(rules.emulators.contains_key("PCSX2"));
+fn windows_commands_are_unchanged_and_each_platform_has_its_own() {
+    let c = Catalog::embedded();
+    let snes = c.get("snes").unwrap();
+    assert!(snes
+        .commands_for(Platform::Windows)
+        .iter()
+        .any(|c| c.template.contains(".dll")));
+    assert!(snes
+        .commands_for(Platform::MacOs)
+        .iter()
+        .any(|c| c.template.contains(".dylib")));
+    assert!(snes
+        .commands_for(Platform::Linux)
+        .iter()
+        .any(|c| c.template.contains(".so")));
+    assert!(!snes.commands_for(Platform::Android).is_empty());
+}
+
+#[test]
+fn every_platform_has_find_rules() {
+    for p in [
+        Platform::Windows,
+        Platform::MacOs,
+        Platform::Linux,
+        Platform::Android,
+    ] {
+        let rules = gu_esde::find_rules::parse_find_rules(gu_systems::find_rules_xml(p)).unwrap();
+        assert!(rules.emulators.contains_key("RETROARCH"), "{p:?}");
+    }
+    let android =
+        gu_esde::find_rules::parse_find_rules(gu_systems::find_rules_xml(Platform::Android))
+            .unwrap();
+    assert!(android.emulators["RETROARCH"]
+        .iter()
+        .any(|r| r.kind == gu_esde::find_rules::RuleKind::AndroidPackage));
 }

@@ -249,7 +249,7 @@ pub fn set_system_emulator(app: AppHandle, system: String, label: Option<String>
 pub fn quality_info(app: AppHandle) -> CmdResult<gu_app::quality::QualityInfo> {
     let state = app.state::<AppState>();
     Ok(gu_app::quality::quality_info(
-        &gu_quality::hardware::DxgiProbe,
+        &gu_quality::hardware::Probe,
         &state.paths.cache_dir.join("display-target.json"),
         &state.settings().quality,
         0,
@@ -424,6 +424,12 @@ pub fn test_event(app: AppHandle, event: String) -> CmdResult<Vec<ScriptReport>>
 #[tauri::command(async)]
 pub fn about(app: AppHandle) -> About {
     app.state::<AppState>().about()
+}
+
+/// What the interface may show on this platform (spec macOS/Android section 4.4).
+#[tauri::command(async)]
+pub fn capabilities() -> gu_app::capabilities::Capabilities {
+    gu_app::capabilities::Capabilities::of(gu_core::platform::current())
 }
 
 #[tauri::command(async)]
@@ -629,6 +635,28 @@ pub fn emulators(app: AppHandle) -> CmdResult<Vec<gu_app::emulators::EmulatorRow
     app.state::<AppState>().emulator_rows().map_err(err)
 }
 
+/// S2: searches the machine again, then reloads the emulator rows.
+#[tauri::command(async)]
+pub fn discover_now(app: AppHandle) -> CmdResult<usize> {
+    app.state::<AppState>().run_discovery().map_err(err)
+}
+
+/// S2: the install the user chose for an emulator (`null`: the recommendation).
+#[tauri::command(async)]
+pub fn choose_emulator_path(app: AppHandle, id: String, path: Option<String>) -> CmdResult<()> {
+    app.state::<AppState>()
+        .choose_emulator_path(&id, path.as_deref().map(std::path::Path::new))
+        .map_err(err)
+}
+
+/// S2: one more folder to search, then a new discovery.
+#[tauri::command(async)]
+pub fn add_emulator_dir(app: AppHandle, path: String) -> CmdResult<usize> {
+    app.state::<AppState>()
+        .add_emulator_dir(std::path::Path::new(&path))
+        .map_err(err)
+}
+
 #[tauri::command(async)]
 pub fn install_emulator(app: AppHandle, id: String) {
     app.state::<AppState>()
@@ -704,6 +732,25 @@ pub fn pads(app: AppHandle) -> Vec<gu_pads::Player> {
 #[tauri::command(async)]
 pub fn set_player_one(app: AppHandle, key: String) -> CmdResult<Vec<gu_pads::Player>> {
     app.state::<AppState>().set_player_one(&key).map_err(err)
+}
+
+/// S2: searches the machine at start-up when the cache is stale, then reloads the interface.
+pub fn start_discovery(app: AppHandle) {
+    // The end-to-end tests show a fake machine: never read the real one.
+    if std::env::var_os(gu_core::paths::DATA_DIR_ENV).is_some_and(|d| !d.is_empty()) {
+        return;
+    }
+    std::thread::spawn(move || {
+        let started = std::time::Instant::now();
+        match app.state::<AppState>().refresh_discovery_if_stale() {
+            Ok(Some(n)) => tracing::info!(
+                "emulator discovery: {n} candidate(s) in {:.1} s",
+                started.elapsed().as_secs_f32()
+            ),
+            Ok(None) => {}
+            Err(e) => tracing::warn!("emulator discovery: {e:#}"),
+        }
+    });
 }
 
 /// Imports in a background thread, then tells the interface.

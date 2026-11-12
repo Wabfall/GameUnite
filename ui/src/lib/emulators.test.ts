@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
+import type { CandidateRow } from "./bindings/CandidateRow";
 import type { EmulatorRow } from "./bindings/EmulatorRow";
-import { rowState, sheetActions, sortRows } from "./emulators";
+import { candidateOrder, rowState, sheetActions, sortRows, statusLine } from "./emulators";
+
+const cand = (p: Partial<CandidateRow>): CandidateRow => ({
+  exe: "C:\\x.exe", version: null, source: "folder", portable: false, chosen: false, recommended: false, ...p,
+});
 
 const row = (p: Partial<EmulatorRow>): EmulatorRow => ({
   id: "x", name: "X", policy: "direct", policyNote: "", license: "GPL-2.0-only", licenseUrl: "https://l",
-  homepage: "https://h", donateUrl: null, installed: null, update: null, found: null, systems: [],
-  pads: false, quality: false, cheevos: false, ...p,
+  homepage: "https://h", donateUrl: null, installed: null, update: null, found: null, candidates: [],
+  userChoice: null, systems: [], pads: false, quality: false, cheevos: false, ...p,
 });
 
 describe("emulators view model", () => {
@@ -28,5 +33,25 @@ describe("emulators view model", () => {
     expect(sheetActions(row({ policy: "configure-only" }))).toEqual([]);
     expect(sheetActions(row({ installed: "1", update: "2" }))).toEqual(["update", "uninstall", "uninstall_all"]);
     expect(sheetActions(row({ found: "C:\\x.exe" }))).toEqual(["install"]);
+  });
+
+  it("status lines", () => {
+    expect(statusLine(row({ installed: "2.2.0" }))).toBe("Installed by GameUnite · 2.2.0");
+    const pcsx2 = cand({ exe: "D:\\Emulation\\PCSX2\\pcsx2-qt.exe", version: "2.2.0", portable: true, chosen: true });
+    expect(statusLine(row({ found: pcsx2.exe, candidates: [pcsx2] }))).toBe(
+      "Found: D:\\Emulation\\PCSX2\\pcsx2-qt.exe · 2.2.0 · portable",
+    );
+    expect(statusLine(row({ found: "A\\pcsx2.exe", candidates: [cand({ exe: "A\\pcsx2.exe" }), cand({ exe: "B\\pcsx2.exe" })] }))).toBe(
+      "Found twice: choose",
+    );
+  });
+
+  it("recommended install first, then the newest", () => {
+    const list = [
+      cand({ exe: "B\\pcsx2.exe", version: "1.6.0" }),
+      cand({ exe: "A\\pcsx2.exe", version: "2.2.0" }),
+      cand({ exe: "R\\pcsx2.exe", version: "1.0.0", recommended: true }),
+    ];
+    expect(candidateOrder(list).map((c) => c.exe)).toEqual(["R\\pcsx2.exe", "A\\pcsx2.exe", "B\\pcsx2.exe"]);
   });
 });

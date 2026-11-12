@@ -2,6 +2,7 @@ import { api } from "../api";
 import type { About } from "../bindings/About";
 import type { ApolloStatus } from "../bindings/ApolloStatus";
 import type { Btn } from "../bindings/Btn";
+import type { Capabilities } from "../bindings/Capabilities";
 import type { CollectionRow } from "../bindings/CollectionRow";
 import type { DeviceView } from "../bindings/DeviceView";
 import type { EventScripts } from "../bindings/EventScripts";
@@ -10,6 +11,8 @@ import type { InputMap } from "../bindings/InputMap";
 import type { PadKind } from "../bindings/PadKind";
 import type { QualityInfo } from "../bindings/QualityInfo";
 import type { RemoteStatus } from "../bindings/RemoteStatus";
+import type { RootRow } from "../bindings/RootRow";
+import type { UnrecognisedRow } from "../bindings/UnrecognisedRow";
 import type { Settings } from "../bindings/Settings";
 import type { StoresStatus } from "../bindings/StoresStatus";
 import type { SystemEntry } from "../bindings/SystemEntry";
@@ -23,7 +26,7 @@ import { KEY_ACTIONS, keyMap, prettyKey } from "../keymap";
 import { textOn } from "../theme";
 import { ui } from "../ui.svelte";
 import type { Actions } from "./actions";
-import { seconds, type Item, type SectionId } from "./items";
+import { seconds, visibleItems, type Item, type Need, type SectionId } from "./items";
 
 /** What the sections show besides settings.json, read when the screen opens. */
 export type SectionCtx = {
@@ -42,6 +45,8 @@ export type SectionCtx = {
   remoteDevices: DeviceView[];
   remoteStatus: RemoteStatus | null;
   apollo: ApolloStatus | null;
+  roots: RootRow[];
+  unrecognised: UnrecognisedRow[];
   /** A code exists (Kiosk and Kid modes). */
   hasCode: boolean;
 };
@@ -62,11 +67,13 @@ export const emptyContext = (): SectionCtx => ({
   remoteDevices: [],
   remoteStatus: null,
   apollo: null,
+  roots: [],
+  unrecognised: [],
   hasCode: false,
 });
 
 export async function loadContext(): Promise<SectionCtx> {
-  const [themes, systems, collections, scripts, about, warnings, home, mode, inputMap, quality, cheevosUser, stores, remoteDevices, remoteStatus, apollo] = await Promise.all([
+  const [themes, systems, collections, scripts, about, warnings, home, mode, inputMap, quality, cheevosUser, stores, remoteDevices, remoteStatus, apollo, roots, unrecognised] = await Promise.all([
     api.themes().catch(() => []),
     api.systemList().catch(() => []),
     api.collections(true).catch(() => []),
@@ -82,11 +89,13 @@ export async function loadContext(): Promise<SectionCtx> {
     api.remoteDevices().catch(() => []),
     api.remoteStatus().catch(() => null),
     api.remoteApolloStatus().catch(() => null),
+    api.rootsList().catch(() => []),
+    api.unrecognisedList().catch(() => []),
   ]);
-  return { themes, systems, collections, scripts, about, warnings, home, inputMap, quality, cheevosUser, stores, remoteDevices, remoteStatus, apollo, theme: null, hasCode: mode?.hasCode ?? false };
+  return { themes, systems, collections, scripts, about, warnings, home, inputMap, quality, cheevosUser, stores, remoteDevices, remoteStatus, apollo, roots, unrecognised, theme: null, hasCode: mode?.hasCode ?? false };
 }
 
-const toggle = (id: string, label: string, path: string): Item => ({ kind: "toggle", id, label, path });
+const toggle = (id: string, label: string, path: string, needs?: Need): Item => ({ kind: "toggle", id, label, path, needs });
 
 function interfaceItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
   const loc = locale();
@@ -106,7 +115,7 @@ function interfaceItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
     { kind: "action", id: "code", label: t(c.hasCode ? "menu.code.change" : "menu.code.set"), run: a.newCode },
     { kind: "sep", id: "sep1" },
     toggle("startFullscreen", t("set.startFullscreen"), "interface.startFullscreen"),
-    toggle("startWithWindows", t("set.startWithWindows"), "interface.startWithWindows"),
+    toggle("startWithWindows", t("set.startWithWindows"), "interface.startWithWindows", "canAutostart"),
     { kind: "sep", id: "sep2" },
     toggle("previews", t("set.previews"), "interface.previews"),
     {
@@ -181,9 +190,9 @@ function launchItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
         detail: v === "windowed" ? t("set.emulatorWindow.windowedDetail") : undefined,
       })),
     },
-    toggle("exitCombo", t("set.exitCombo"), "launch.exitCombo"),
-    { kind: "choice", id: "killAfterS", label: t("set.killAfter"), path: "launch.killAfterS", options: secs([3, 6, 10, 15, 30]) },
-    { kind: "choice", id: "pcKillAfterS", label: t("set.pcKillAfter"), path: "launch.pcKillAfterS", options: secs([6, 12, 20, 30, 60]) },
+    toggle("exitCombo", t("set.exitCombo"), "launch.exitCombo", "hasExitCombo"),
+    { kind: "choice", id: "killAfterS", label: t("set.killAfter"), path: "launch.killAfterS", options: secs([3, 6, 10, 15, 30]), needs: "canWatchProcess" },
+    { kind: "choice", id: "pcKillAfterS", label: t("set.pcKillAfter"), path: "launch.pcKillAfterS", options: secs([6, 12, 20, 30, 60]), needs: "canKillGame" },
     {
       kind: "action",
       id: "selfExit",
@@ -210,8 +219,8 @@ function launchItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
 
 function emulatorsItems(_s: Settings, _c: SectionCtx, a: Actions): Item[] {
   return [
-    { kind: "action", id: "list", label: t("set.emulators.open"), run: a.openEmulators },
-    { kind: "action", id: "bios", label: t("set.emulators.bios"), run: a.openSystemFiles },
+    { kind: "action", id: "list", label: t("set.emulators.open"), needs: "canConfigureEmulators", run: a.openEmulators },
+    { kind: "action", id: "bios", label: t("set.emulators.bios"), needs: "canConfigureEmulators", run: a.openSystemFiles },
   ];
 }
 
@@ -297,6 +306,21 @@ function libraryItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
   });
   const shown = c.systems.filter((x) => !s.library.hiddenSystems.includes(x.id)).length;
   return [
+    {
+      kind: "action",
+      id: "roots",
+      label: t("roots.title"),
+      value: plural("roots.folders", c.roots.length),
+      run: a.openRoots,
+    },
+    {
+      kind: "action",
+      id: "unrecognised",
+      label: t("roots.unrecognised.title"),
+      value: String(c.unrecognised.length),
+      run: a.openUnrecognised,
+    },
+    { kind: "sep", id: "sep0" },
     path("romDir", "romDir"),
     path("esdeDataDir", "esdeDataDir"),
     path("esdeInstallDir", "esdeInstallDir"),
@@ -591,10 +615,11 @@ function controlsItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
     ),
     { kind: "action", id: "keyboard", label: t("set.keyboard"), run: () => a.openSub("keyboard", t("set.keyboard")) },
     { kind: "sep", id: "sep2" },
-    toggle("exitCombo", t("set.exitCombo"), "launch.exitCombo"),
+    toggle("exitCombo", t("set.exitCombo"), "launch.exitCombo", "hasExitCombo"),
     {
       kind: "action",
       id: "exitButtons",
+      needs: "hasExitCombo",
       label: t("set.exitButtons"),
       value: t("set.exitButtons.value", {
         a: buttonLabel(labels, s.input.exitButtons[0] as Btn),
@@ -803,6 +828,12 @@ const BUILDERS: Partial<Record<SectionId, Builder>> = {
   about: aboutItems,
 };
 
-export function sectionItems(id: SectionId, s: Settings, c: SectionCtx, a: Actions): Item[] {
-  return BUILDERS[id]?.(s, c, a) ?? [];
+export function sectionItems(
+  id: SectionId,
+  s: Settings,
+  c: SectionCtx,
+  a: Actions,
+  caps: Capabilities | null = ui.capabilities,
+): Item[] {
+  return visibleItems(BUILDERS[id]?.(s, c, a) ?? [], caps);
 }

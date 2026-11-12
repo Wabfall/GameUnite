@@ -28,11 +28,32 @@ pub struct EmulatorRow {
     pub update: Option<String>,
     /// Found elsewhere (ES-DE rules): its executable.
     pub found: Option<String>,
+    /// Every install found on the machine; the recommended one first.
+    pub candidates: Vec<CandidateRow>,
+    /// The user's choice when several installs were found.
+    pub user_choice: Option<String>,
     /// ES-DE systems with games that use it.
     pub systems: Vec<String>,
     pub pads: bool,
     pub quality: bool,
     pub cheevos: bool,
+}
+
+/// One install of an emulator found on the machine.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct CandidateRow {
+    pub exe: String,
+    pub version: Option<String>,
+    /// `gameUnite`, `uninstall`, `scoop`, `shortcut`, `path`, `steam`, `folder`, `frontend`,
+    /// `esdeRules`.
+    pub source: String,
+    pub portable: bool,
+    /// The one the rules use now.
+    pub chosen: bool,
+    /// The one GameUnite recommends.
+    pub recommended: bool,
 }
 
 /// What the launch error screen can offer.
@@ -136,6 +157,8 @@ pub fn rows(
 ) -> Vec<EmulatorRow> {
     let cat = catalog();
     let ins = installed(paths);
+    let settings = crate::settings::load_settings(&paths.settings_path()).unwrap_or_default();
+    let cached = crate::discover::load(&paths.emulators_config_dir()).unwrap_or_default();
     let state = crate::prepare::Preparer::from_paths(paths, Vec::new()).state();
     let found: std::collections::BTreeMap<String, String> =
         crate::resolve::default_programs(src, &gu_launcher::RealEnv)
@@ -153,6 +176,52 @@ pub fn rows(
             let m = state.emulators.get(&e.id).cloned().unwrap_or_default();
             let installed = ins.emulators.get(&e.id).map(|i| i.version.clone());
             let latest = e.windows_x64.as_ref().map(|a| a.version.clone());
+            let list: Vec<gu_emu::discover::Candidate> = cached
+                .candidates
+                .iter()
+                .filter(|c| c.id == e.id)
+                .cloned()
+                .collect();
+            let recommendation =
+                gu_emu::discover::pick::pick(&list, None, &crate::discover::user_saves).cloned();
+            let chosen = gu_emu::discover::pick::pick(
+                &list,
+                settings.emulators.paths.get(&e.id).map(PathBuf::as_path),
+                &crate::discover::user_saves,
+            )
+            .cloned();
+            let mut candidates: Vec<CandidateRow> = list
+                .iter()
+                .map(|c| CandidateRow {
+                    exe: c.exe.to_string_lossy().into_owned(),
+                    version: c.version.clone(),
+                    source: serde_json::to_value(c.source)
+                        .ok()
+                        .and_then(|v| v.as_str().map(String::from))
+                        .unwrap_or_default(),
+                    portable: c.portable,
+                    chosen: chosen.as_ref().is_some_and(|r| r.exe == c.exe),
+                    recommended: recommendation.as_ref().is_some_and(|r| r.exe == c.exe),
+                })
+                .collect();
+            candidates.sort_by(|a, b| {
+                b.recommended
+                    .cmp(&a.recommended)
+                    .then_with(|| {
+                        let (x, y) = (
+                            a.version.as_deref().unwrap_or(""),
+                            b.version.as_deref().unwrap_or(""),
+                        );
+                        if gu_emu::discover::pick::newer(x, y) {
+                            std::cmp::Ordering::Less
+                        } else if gu_emu::discover::pick::newer(y, x) {
+                            std::cmp::Ordering::Greater
+                        } else {
+                            std::cmp::Ordering::Equal
+                        }
+                    })
+                    .then_with(|| a.exe.cmp(&b.exe))
+            });
             EmulatorRow {
                 id: e.id.clone(),
                 name: e.name.clone(),
@@ -171,6 +240,12 @@ pub fn rows(
                 },
                 installed,
                 found: found.get(&e.id).cloned(),
+                candidates,
+                user_choice: settings
+                    .emulators
+                    .paths
+                    .get(&e.id)
+                    .map(|p| p.to_string_lossy().into_owned()),
                 systems: e
                     .systems
                     .iter()
@@ -335,6 +410,7 @@ pub fn bios_lines(
 ) -> Vec<BiosLine> {
     let mut src = crate::pipeline::load_sources(settings, home, &paths.systems_dir());
     add_installed(&mut src.rules, &installed(paths), &paths.emulators_dir());
+    crate::discover::add_found(&mut src.rules, &crate::discover::chosen(paths, settings));
     let exe = exe_of(&src);
     let mut out = Vec::new();
     for (sys, def) in gu_install::bios::table_embedded() {
@@ -396,6 +472,7 @@ fn bios_copied(
 ) -> Vec<(String, String)> {
     let mut src = crate::pipeline::load_sources(settings, home, &paths.systems_dir());
     add_installed(&mut src.rules, &installed(paths), &paths.emulators_dir());
+    crate::discover::add_found(&mut src.rules, &crate::discover::chosen(paths, settings));
     let exe = exe_of(&src);
     let table = gu_install::bios::table_embedded();
     let folder_of = |sys: &str| table.get(sys).and_then(|d| bios_folder(d, &exe));

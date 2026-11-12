@@ -12,6 +12,7 @@ tauri-build.workspace = true
 gu-app.workspace = true
 gu-cheevos.workspace = true
 gu-core.workspace = true
+gu-downloads.workspace = true
 gu-emu.workspace = true
 gu-events.workspace = true
 gu-http.workspace = true

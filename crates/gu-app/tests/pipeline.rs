@@ -1,6 +1,7 @@
 use gu_app::pipeline::{build_batch, load_sources, PC_SYSTEM};
 use gu_app::resolve::resolve_game;
-use gu_app::settings::Settings;
+use gu_app::roots::LibraryRoot;
+use gu_app::settings::{LibrarySettings, Settings};
 use gu_core::MediaKind;
 use gu_launcher::RealEnv;
 use gu_library::{GameQuery, Library};
@@ -17,6 +18,106 @@ fn settings() -> Settings {
         esde_install_dir: Some(fixture().join("app")),
         ..Settings::default()
     }
+}
+
+#[test]
+fn roots_import_games_from_every_folder() {
+    let home = tempfile::tempdir().unwrap();
+    let roms = home.path().join("roms");
+    std::fs::create_dir_all(roms.join("snes")).unwrap();
+    std::fs::write(roms.join("snes/a.sfc"), "").unwrap();
+    let r1 = home.path().join("r1");
+    std::fs::create_dir_all(&r1).unwrap();
+    std::fs::write(r1.join("b.sfc"), "").unwrap();
+    let settings = Settings {
+        rom_dir: Some(roms.clone()),
+        library: LibrarySettings {
+            roots: vec![
+                LibraryRoot {
+                    id: "main".into(),
+                    path: roms.clone(),
+                    system: None,
+                    watch: true,
+                },
+                LibraryRoot {
+                    id: "r1".into(),
+                    path: r1,
+                    system: Some("snes".into()),
+                    watch: true,
+                },
+            ],
+            ..LibrarySettings::default()
+        },
+        ..Settings::default()
+    };
+    let src = load_sources(&settings, home.path(), &home.path().join("systems"));
+    let (batch, _) = build_batch(&src, &[], true, &home.path().join("gu-media"));
+    let snes = batch.systems.iter().find(|s| s.info.id == "snes").unwrap();
+    let pairs: Vec<(&str, &str)> = snes
+        .games
+        .iter()
+        .map(|g| (g.path.as_str(), g.root_id.as_str()))
+        .collect();
+    assert_eq!(pairs, vec![("a.sfc", "main"), ("b.sfc", "r1")]);
+}
+
+#[test]
+#[ignore = "performance check, run with --ignored"]
+fn scan_3000_files_under_10_s() {
+    let home = tempfile::tempdir().unwrap();
+    let roms = home.path().join("roms");
+    let systems = [
+        "snes",
+        "gba",
+        "nds",
+        "n3ds",
+        "n64",
+        "psx",
+        "ps2",
+        "psp",
+        "gc",
+        "wii",
+        "saturn",
+        "dreamcast",
+        "megadrive",
+        "atari2600",
+        "virtualboy",
+    ];
+    for name in systems {
+        std::fs::create_dir_all(roms.join(name)).unwrap();
+    }
+    let settings = Settings {
+        rom_dir: Some(roms),
+        ..Settings::default()
+    };
+    let src = load_sources(&settings, home.path(), &home.path().join("systems"));
+    let mut made = 0;
+    for d in &src.dirs {
+        let Some(def) = src.systems.iter().find(|s| s.name == d.system) else {
+            continue;
+        };
+        let Some(ext) = def.extensions.first() else {
+            continue;
+        };
+        for i in 0..200 {
+            std::fs::write(d.dir.join(format!("Game {i}{ext}")), "").unwrap();
+            made += 1;
+        }
+        if made >= 3000 {
+            break;
+        }
+    }
+    assert!(made >= 3000, "only {made} files in {systems:?}");
+    let started = std::time::Instant::now();
+    let (batch, warnings) = build_batch(&src, &[], true, &home.path().join("gu-media"));
+    let elapsed = started.elapsed();
+    println!("build_batch of {made} files: {elapsed:?}");
+    assert!(warnings.is_empty(), "{warnings:?}");
+    assert!(!batch.systems.is_empty());
+    assert!(
+        elapsed < std::time::Duration::from_secs(10),
+        "build_batch took {elapsed:?}"
+    );
 }
 
 #[test]

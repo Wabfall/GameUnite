@@ -61,7 +61,7 @@ pub fn find_emulator(
                         Some(PathBuf::from(&p)).filter(|p| env.exists(p))
                     }
                 }
-                RuleKind::CorePath => None,
+                RuleKind::CorePath | RuleKind::AndroidPackage => None,
             };
             if let Some(path) = hit {
                 return Ok(Found {

@@ -51,7 +51,7 @@ docs/manual-tests/standalone-s1.md     NEW
 - Create: `crates/gu-systems/src/recognise.rs`, `crates/gu-systems/src/debris.rs`
 - Modify: `crates/gu-systems/src/lib.rs` (`pub mod recognise; pub mod debris; pub mod sniff;`)
 
-- [ ] **Step 1: Write the failing tests** in `recognise.rs`:
+- [x] **Step 1: Write the failing tests** in `recognise.rs`:
 
 ```rust
 #[cfg(test)]
@@ -91,12 +91,12 @@ mod tests {
 }
 ```
 
-- [ ] **Step 2: Run them to verify they fail**
+- [x] **Step 2: Run them to verify they fail**
 
 Run: `cargo test -p gu-systems recognise`
 Expected: FAIL.
 
-- [ ] **Step 3: Implement.** `debris.rs`:
+- [x] **Step 3: Implement.** `debris.rs`:
 
 ```rust
 //! Files found in ROM folders that are never games (spec 5.2).
@@ -185,12 +185,12 @@ pub fn folder_key(name: &str) -> String {
 
 Before relying on `unique_extensions_only`, print the unique extensions of the real catalog once (`cargo test -p gu-systems -- --nocapture` with a temporary `println!`): ES-DE lists `.nds` and `.3ds` for a few other systems too (multi-system cores). If so, add an `exclusiveExtensions` list to the catalog entries concerned instead of computing uniqueness, and test that list.
 
-- [ ] **Step 4: Run the tests**
+- [x] **Step 4: Run the tests**
 
 Run: `cargo test -p gu-systems`
 Expected: PASS (with `sniff` an empty module returning `None` for now).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/gu-systems
@@ -223,7 +223,7 @@ Signatures (verify each against a real dump before merging; the tests below buil
 - Create: `crates/gu-systems/src/sniff/mod.rs`, `iso9660.rs`, `headers.rs`
 - Modify: `crates/gu-systems/Cargo.toml` (`chd.workspace = true`, `zip.workspace = true`)
 
-- [ ] **Step 1: Write the failing tests** in `sniff/mod.rs`:
+- [x] **Step 1: Write the failing tests** in `sniff/mod.rs`:
 
 ```rust
 #[cfg(test)]
@@ -277,24 +277,24 @@ mod tests {
 
 `iso9660::tests::image` is a test helper (`pub(crate)` inside `#[cfg(test)] pub mod tests`) that writes a minimal ISO: 16 empty sectors, a Primary Volume Descriptor at sector 16 (`\x01CD001\x01`, root directory record at byte 156 of the PVD pointing to sector 18), a terminator at sector 17, and the root directory at sector 18 with one record per file pointing to the following sectors, 2048-byte sectors. Write it in `iso9660.rs` next to the reader.
 
-- [ ] **Step 2: Run them to verify they fail**
+- [x] **Step 2: Run them to verify they fail**
 
 Run: `cargo test -p gu-systems sniff`
 Expected: FAIL.
 
-- [ ] **Step 3: Implement.**
+- [x] **Step 3: Implement.**
   - `iso9660.rs`: `pub struct Image { file: File, sector: u64, offset: u64 }` where `(sector, offset)` is `(2048, 0)` for an ISO and `(2352, 24)` for a raw Mode 2 BIN (`(2352, 16)` for Mode 1; detect by finding `CD001` at sector 16 with each layout); `pub fn open(path) -> Option<Image>`; `pub fn root_entry(&mut self, name: &str) -> Option<Entry { lba: u32, size: u32, is_dir: bool }>` (reads the root directory extent, compares names case-insensitively without the `;1` version); `pub fn read_file(&mut self, e: &Entry, max: usize) -> Option<Vec<u8>>`. Never read more than the root directory and 4 KiB of one file.
   - `headers.rs`: `pub fn by_signature(head: &[u8]) -> Option<&'static str>` with the table above for the first 64 KiB (`gc`, `wii`, `saturn`, `segacd`, `dreamcast`, `n3ds`, `switch`), and `pub fn by_iso(img: &mut Image) -> Option<&'static str>` for `SYSTEM.CNF` (`BOOT2` before `BOOT`), `UMD_DATA.BIN` / `PSP_GAME`.
   - `mod.rs`: `pub fn sniff(path: &Path) -> Option<&'static str>`: folder → `PS3_GAME/PARAM.SFO` gives `ps3`; `.zip` → central directory names, first entry whose extension `Recogniser` finds unique (pass the unique map in: change the signature to `sniff(path, unique: &dyn Fn(&str) -> Option<&'static str>)` if needed); `.chd` → open with `chd::Chd::open`, read the first hunks into a buffer (64 KiB), then `by_signature` and, for CD images, the ISO rules on the decompressed sectors (read sectors through the hunk API: CD hunks hold 2352 + 96 bytes per frame); `.rvz`/`.wia` → the disc header copy, then `by_signature`; other files → read 64 KiB, `by_signature`, then `iso9660::open` and `by_iso`.
 
 The CHD branch is the longest: write its own test with a tiny CHD made by `chdman createcd` from the synthetic PS2 image (commit it under `tests/fixtures/sniff/ps2.chd`, a few KiB) if `chdman` is available on the dev machine; otherwise test the CHD branch by hand (manual test, Task 9) and say so in the PR.
 
-- [ ] **Step 4: Run the tests**
+- [x] **Step 4: Run the tests**
 
 Run: `cargo test -p gu-systems`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/gu-systems
@@ -309,7 +309,7 @@ git commit -m "feat(systems): recognise discs and cartridges by their headers"
 - Create: `crates/gu-app/src/roots.rs`
 - Modify: `crates/gu-app/src/settings.rs`, `crates/gu-app/src/lib.rs`
 
-- [ ] **Step 1: Write the failing tests** in `roots.rs`:
+- [x] **Step 1: Write the failing tests** in `roots.rs`:
 
 ```rust
 #[cfg(test)]
@@ -337,9 +337,9 @@ mod tests {
 }
 ```
 
-- [ ] **Step 2: Run them to verify they fail.** Run: `cargo test -p gu-app roots`. Expected: FAIL.
+- [x] **Step 2: Run them to verify they fail.** Run: `cargo test -p gu-app roots`. Expected: FAIL.
 
-- [ ] **Step 3: Implement.** In `settings.rs`, `LibrarySettings` gets:
+- [x] **Step 3: Implement.** In `settings.rs`, `LibrarySettings` gets:
 
 ```rust
     /// Folders that contain games (spec 5.1). Empty: `romDir`, ES-DE's ROMDirectory or ~/ROMs,
@@ -354,9 +354,9 @@ mod tests {
 
 with `LibraryRoot { id: String, path: PathBuf, system: Option<String>, watch: bool }` (serde camelCase, `TS`), default `rescan_minutes: 60`. In `roots.rs`: `pub const MAIN: &str = "main";`, `migrate_rom_dir(lib, rom_dir) -> bool` (adds `{ id: MAIN, path, system: None, watch: true }` when `roots` is empty), `add_root(lib, path, system) -> String` (id `r<n>` with the first free n), `effective_roots(settings, sources_rom_root) -> Vec<LibraryRoot>` (the roots, or one `MAIN` root on `Sources.rom_root` when the list is empty, so nothing changes for a user who never opens the new screen). Call `migrate_rom_dir` once at start-up in `state.rs` with the resolved `rom_root` and save.
 
-- [ ] **Step 4: Run the tests.** Run: `cargo test -p gu-app`. Expected: PASS.
+- [x] **Step 4: Run the tests.** Run: `cargo test -p gu-app`. Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/gu-app src-tauri
@@ -370,7 +370,7 @@ git commit -m "feat(app): library roots in the settings, migrated from romDir"
 **Files:**
 - Modify: `crates/gu-app/src/roots.rs`
 
-- [ ] **Step 1: Write the failing tests**:
+- [x] **Step 1: Write the failing tests**:
 
 ```rust
     fn touch(p: &Path) {
@@ -411,9 +411,9 @@ git commit -m "feat(app): library roots in the settings, migrated from romDir"
     }
 ```
 
-- [ ] **Step 2: Run them to verify they fail.** Run: `cargo test -p gu-app roots`. Expected: FAIL.
+- [x] **Step 2: Run them to verify they fail.** Run: `cargo test -p gu-app roots`. Expected: FAIL.
 
-- [ ] **Step 3: Implement**:
+- [x] **Step 3: Implement**:
 
 ```rust
 #[derive(Debug, Clone, PartialEq)]
@@ -448,9 +448,9 @@ Rules: a single-system root gives one `SystemDir` (`dir = root.path`). A multi-s
 
 Loose files of a multi-system root are imported as games of their system with a path relative to the root, prefixed `../` is not possible: put them in a `SystemDir` whose `dir` is the root itself and pass only those files to the import (Task 5 handles a `files: Option<Vec<String>>` filter on `SystemDir`). Add that field now (`pub only: Option<Vec<String>>`).
 
-- [ ] **Step 4: Run the tests.** Run: `cargo test -p gu-app`. Expected: PASS.
+- [x] **Step 4: Run the tests.** Run: `cargo test -p gu-app`. Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/gu-app
@@ -466,7 +466,7 @@ git commit -m "feat(app): roots resolved into system folders, unknown folders an
 - Modify: `crates/gu-library/src/import.rs`, `crates/gu-library/src/user.rs`, `crates/gu-library/src/lib.rs`
 - Modify: `crates/gu-app/src/pipeline.rs` (`Sources`, `build_batch`), `crates/gu-app/src/resolve.rs`
 
-- [ ] **Step 1: Migration**
+- [x] **Step 1: Migration**
 
 ```sql
 -- Library roots (standalone S1). The identity stays (system_id, path).
@@ -481,18 +481,18 @@ CREATE TABLE unrecognised (
 );
 ```
 
-- [ ] **Step 2: Write the failing tests.**
+- [x] **Step 2: Write the failing tests.**
   - `gu-library`: an `ImportGame` with `root_id = "r1"` is stored and returned by `launch_prefs` (`LaunchPrefs.root_id`); the same `(system, path)` imported from two roots in one batch keeps the first and counts one `duplicates` in `ImportReport`.
   - `gu-app` (`tests/pipeline.rs`): two roots, `main` with `snes/a.sfc` and `r1` (single-system `snes`) with `b.sfc`; `build_batch` gives one `snes` system with both games, each with its `root_id`; `prepare` (resolve) of `b.sfc` gives a command whose `%ROM%` is `<r1>\b.sfc` and whose `%ROMPATH%` is `<r1>`.
-- [ ] **Step 3: Run them to verify they fail.** Run: `cargo test -p gu-library && cargo test -p gu-app`. Expected: FAIL.
-- [ ] **Step 4: Implement.**
+- [x] **Step 3: Run them to verify they fail.** Run: `cargo test -p gu-library && cargo test -p gu-app`. Expected: FAIL.
+- [x] **Step 4: Implement.**
   - `ImportGame.root_id: String` (default `"main"`), written by `INSERT_SQL`/`update_sql` (append parameters, as in S4 Task 8). `ImportReport.duplicates: usize`; in `apply_import`, a path already seen in this batch for the same system is skipped and counted.
   - `Sources` gets `pub dirs: Vec<SystemDir>` and `pub unrecognised: Vec<(String, PathBuf, bool, Option<String>)>`, filled in `load_sources` by `roots::resolve(effective_roots(..), catalog, &settings.library.folder_systems)`; `rom_root` stays (main root) for `%ROMPATH%` of commands launched outside a root (none today).
   - `build_batch`: iterate over `src.dirs` grouped by system (in catalog order) instead of `src.systems`; the per-system code stays the same with `dir = d.dir`, the gamelist is read once per system, `scan_system` runs per `SystemDir` (filtered by `only` when set), and every `ImportGame` gets `root_id = d.root_id`. `system_info(def, dir, …)` takes the first dir.
   - Replace `Library::unrecognised` rows on each import: `replace_unrecognised(root rows)`.
   - `resolve::prepare`: `let d = src.dirs.iter().find(|d| d.root_id == p.root_id && d.system == p.system_id)` (fallback: the first dir of the system, then `system_dir(def, &src.rom_root)` as today) gives `dir` and the `rom_root` passed in `LaunchContext`.
-- [ ] **Step 5: Run everything.** Run: `cargo test --workspace`. Expected: PASS.
-- [ ] **Step 6: Commit**
+- [x] **Step 5: Run everything.** Run: `cargo test --workspace`. Expected: PASS.
+- [x] **Step 6: Commit**
 
 ```bash
 git add crates
@@ -508,7 +508,7 @@ git commit -m "feat(library): games know their root; import and launch from ever
 - Modify: root `Cargo.toml` (`notify = "8"`, `notify-debouncer-full = "0.5"`; check the latest versions on crates.io at implementation time and pin them), `crates/gu-app/Cargo.toml`
 - Modify: `src-tauri/src/state.rs` (start the watcher after the first import, restart it when the roots change)
 
-- [ ] **Step 1: Write the failing tests**:
+- [x] **Step 1: Write the failing tests**:
 
 ```rust
 #[cfg(test)]
@@ -534,10 +534,10 @@ mod tests {
 }
 ```
 
-- [ ] **Step 2: Run them to verify they fail.** Run: `cargo test -p gu-app watch`. Expected: FAIL.
-- [ ] **Step 3: Implement.** `is_network(path)`: UNC prefix `\\`, or on Windows `GetDriveTypeW` of the drive root equals `DRIVE_REMOTE` (add the `Win32_Storage_FileSystem` feature to the workspace `windows` dependency if missing). `affected(dirs, paths) -> Affected { systems: Vec<String>, roots_changed: bool }`. `Watcher::start(roots, on_change: impl Fn(Affected) + Send + 'static)`: one debounced watcher (2 s) per local root with `watch: true`, recursive; events mapped by `affected` and passed to `on_change`. A timer thread rescans network roots every `rescan_minutes` (0 = never). In `state.rs`, `on_change` starts the existing import (`start_import`); a later optimisation can import one system only, not in this plan (YAGNI: the import of 3,000 games is under 10 s, spec 5.3).
-- [ ] **Step 4: Run the tests.** Expected: PASS.
-- [ ] **Step 5: Commit**
+- [x] **Step 2: Run them to verify they fail.** Run: `cargo test -p gu-app watch`. Expected: FAIL.
+- [x] **Step 3: Implement.** `is_network(path)`: UNC prefix `\\`, or on Windows `GetDriveTypeW` of the drive root equals `DRIVE_REMOTE` (add the `Win32_Storage_FileSystem` feature to the workspace `windows` dependency if missing). `affected(dirs, paths) -> Affected { systems: Vec<String>, roots_changed: bool }`. `Watcher::start(roots, on_change: impl Fn(Affected) + Send + 'static)`: one debounced watcher (2 s) per local root with `watch: true`, recursive; events mapped by `affected` and passed to `on_change`. A timer thread rescans network roots every `rescan_minutes` (0 = never). In `state.rs`, `on_change` starts the existing import (`start_import`); a later optimisation can import one system only, not in this plan (YAGNI: the import of 3,000 games is under 10 s, spec 5.3).
+- [x] **Step 4: Run the tests.** Expected: PASS.
+- [x] **Step 5: Commit**
 
 ```bash
 git add Cargo.toml Cargo.lock crates src-tauri
@@ -554,14 +554,14 @@ git commit -m "feat(app): watch local game folders, rescan network ones on a tim
 - Modify: `ui/src/App.svelte` (register the views like `Emulators`), `ui/src/lib/settings/sections.ts` (Library section: "Game folders" and "Not recognised (N)" entries), i18n files
 - Test: `ui/src/lib/roots.test.ts` (new `ui/src/lib/roots.ts` with the pure helpers: label of a root, summary line "SNES 120 · GBA 45", sorting of unrecognised items)
 
-- [ ] **Step 1: Write the failing Vitest tests** for `roots.ts` helpers (summary line from a `{ system: count }` map in catalog order, at most 4 systems then "+N"; unrecognised items sorted by root then path; a guess shown first in the system choice).
-- [ ] **Step 2: Run them to verify they fail.** Run: `npm --prefix ui run test`. Expected: FAIL.
-- [ ] **Step 3: Implement** the helpers, then the views:
+- [x] **Step 1: Write the failing Vitest tests** for `roots.ts` helpers (summary line from a `{ system: count }` map in catalog order, at most 4 systems then "+N"; unrecognised items sorted by root then path; a guess shown first in the system choice).
+- [x] **Step 2: Run them to verify they fail.** Run: `npm --prefix ui run test`. Expected: FAIL.
+- [x] **Step 3: Implement** the helpers, then the views:
   - `FolderPicker.svelte`: a list (drives, then folders) navigable with the pad: A enters, B goes up, X ("Choose this folder") returns the path; uses `list_dirs`. No native dialog (it is not usable with a controller).
   - `Roots.svelte`: one line per root (path, "all consoles" or the console, game counts, watch on/off, "network: rescanned every N min"), actions add (picker, then "Several consoles / One console" choice), remove (confirm: games are kept as missing, then purged after `purgeMissingAfterDays`), rescan now.
   - `Unrecognised.svelte`: one line per unknown folder or file with its guess; A opens a system choice (guess first, then systems by name); choosing calls `unrecognised_fix` (a folder → `library.folderSystems`; a file at the top of a root → "Move into the <system> folder?" is not offered here: that is Organise, Task 8; the fix for a file is "this root is only <system>" or ignore). "Ignore" stores the path in `library.ignored` (add the setting) so it is not reported again.
-- [ ] **Step 4: Run** `npm --prefix ui run test && npm --prefix ui run check && cargo test --workspace`. Expected: PASS.
-- [ ] **Step 5: Commit**
+- [x] **Step 4: Run** `npm --prefix ui run test && npm --prefix ui run check && cargo test --workspace`. Expected: PASS.
+- [x] **Step 5: Commit**
 
 ```bash
 git add src-tauri ui crates
@@ -576,7 +576,7 @@ git commit -m "feat(ui): game folders, controller folder picker and Not recognis
 - Create: `crates/gu-app/src/organise.rs`, `ui/src/views/Organise.svelte`
 - Modify: `src-tauri/src/commands.rs` (`organise_plan(root_id)`, `organise_apply(root_id)`, `organise_undo(root_id)`)
 
-- [ ] **Step 1: Write the failing tests** in `organise.rs`:
+- [x] **Step 1: Write the failing tests** in `organise.rs`:
 
 ```rust
 #[cfg(test)]
@@ -613,11 +613,11 @@ mod tests {
 }
 ```
 
-- [ ] **Step 2: Run them to verify they fail.** Run: `cargo test -p gu-app organise`. Expected: FAIL.
-- [ ] **Step 3: Implement.** `plan(root, catalog) -> Plan { moves: Vec<(PathBuf, PathBuf)>, conflicts: Vec<PathBuf>, unknown: Vec<PathBuf> }`: top-level files and unknown folders of the root, recognised with `Recogniser::file` (sure only), target `<root>\<system id>\<name>`; a folder whose name is a system alias is never moved (it is already organised); different volume → not proposed (rename only, never copy + delete). `apply(plan, undo_file)`: creates folders, `std::fs::rename` each move, writes the undo file (JSON list of `[to, from]`, written before the first move and updated after each one, so an interruption is undoable). `undo_from(undo_file)`: moves back in reverse order, removes the folders it created when empty, deletes the undo file. Never deletes a file. The command refuses a root that another frontend uses (`es_settings.xml` ROMDirectory equal to the root, or EmuDeck/RetroBat layout detected) unless called with `confirm_shared: true`; the UI asks a second confirmation then.
+- [x] **Step 2: Run them to verify they fail.** Run: `cargo test -p gu-app organise`. Expected: FAIL.
+- [x] **Step 3: Implement.** `plan(root, catalog) -> Plan { moves: Vec<(PathBuf, PathBuf)>, conflicts: Vec<PathBuf>, unknown: Vec<PathBuf> }`: top-level files and unknown folders of the root, recognised with `Recogniser::file` (sure only), target `<root>\<system id>\<name>`; a folder whose name is a system alias is never moved (it is already organised); different volume → not proposed (rename only, never copy + delete). `apply(plan, undo_file)`: creates folders, `std::fs::rename` each move, writes the undo file (JSON list of `[to, from]`, written before the first move and updated after each one, so an interruption is undoable). `undo_from(undo_file)`: moves back in reverse order, removes the folders it created when empty, deletes the undo file. Never deletes a file. The command refuses a root that another frontend uses (`es_settings.xml` ROMDirectory equal to the root, or EmuDeck/RetroBat layout detected) unless called with `confirm_shared: true`; the UI asks a second confirmation then.
   - `Organise.svelte`: shows the plan grouped by system with counts, conflicts and unknown files listed, "Do it" (A), "Cancel"; after applying, "Undo" stays available in Roots for this root until the undo file is removed.
-- [ ] **Step 4: Run** `cargo test --workspace && npm --prefix ui run check`. Expected: PASS.
-- [ ] **Step 5: Commit**
+- [x] **Step 4: Run** `cargo test --workspace && npm --prefix ui run check`. Expected: PASS.
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/gu-app src-tauri ui
@@ -632,16 +632,16 @@ git commit -m "feat: Organise my ROMs, with a plan first and an undo file"
 - Create: `crates/gu-app/benches/` is not needed: add an ignored test `scan_3000_files_under_10_s` in `crates/gu-app/tests/pipeline.rs` that creates 3,000 empty files in 15 system folders and asserts `build_batch` takes less than 10 s (`#[ignore]`, run with `--ignored` in the PR description).
 - Create: `docs/manual-tests/standalone-s1.md`
 
-- [ ] **Step 1:** Run the ignored test, write the measured time in the PR.
-- [ ] **Step 2: Manual test**:
+- [x] **Step 1:** Run the ignored test, write the measured time in the PR.
+- [x] **Step 2: Manual test**:
   1. ES-DE layout (`roms/snes`…): same games and play data as before S1.
   2. No-Intro names (`Nintendo - Game Boy Advance/`), French names (`Super Nintendo`), EmuDeck layout: all recognised.
   3. A messy folder with mixed `.nds`, `.gba`, PS2 `.iso`, GameCube `.iso`, PS1 `.chd`, `.txt` and `.jpg`: recognition rate (target > 95 % without checksums), the rest in "Not recognised", one-button fix works.
   4. Second root on an external disk, unplugged: its games become missing, come back when plugged in.
   5. NAS share root: no watcher, rescan after N minutes and on demand.
   6. Organise on a copy of the messy folder: plan, apply, undo; nothing deleted.
-- [ ] **Step 3: Full check**: `cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && npm --prefix ui run test && npm --prefix ui run check && npm run e2e`. Expected: PASS.
-- [ ] **Step 4: Commit and open the PR** "feat: library roots and ROM recognition (standalone S1)".
+- [x] **Step 3: Full check**: `cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && npm --prefix ui run test && npm --prefix ui run check && npm run e2e`. Expected: PASS.
+- [x] **Step 4: Commit and open the PR** "feat: library roots and ROM recognition (standalone S1)".
 
 ---
 

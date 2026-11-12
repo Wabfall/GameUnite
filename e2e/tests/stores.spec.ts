@@ -39,7 +39,7 @@ test.describe("owned games", () => {
     await expect(tile.locator(".not-installed")).toHaveText("Non installé");
     await tile.click();
     await expect(gu.page.locator("[data-gpage]")).toHaveAttribute("data-name", "Hades");
-    await expect(gu.page.locator('[data-act="play"]')).toContainText("Installer sur Steam");
+    await expect(gu.page.locator('[data-act="install"]')).toContainText("Installer sur Steam");
   });
 
   test("the Installed chip hides it", async ({ gu }) => {

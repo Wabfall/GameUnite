@@ -6,6 +6,7 @@
 pub mod apply;
 pub mod cfg;
 pub mod detect;
+pub mod discover;
 pub mod doc;
 pub mod ini;
 pub mod inilist;
@@ -15,6 +16,7 @@ pub mod model;
 pub mod registry;
 pub mod text;
 pub mod toml;
+pub mod version;
 pub mod whole;
 pub mod xml;
 pub mod yaml;

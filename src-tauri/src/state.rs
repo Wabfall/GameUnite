@@ -129,6 +129,8 @@ pub struct AppState {
     install_jobs: Mutex<VecDeque<InstallJob>>,
     install_waker: Mutex<Option<mpsc::Sender<()>>>,
     install_status: Mutex<InstallProgress>,
+    downloads: Mutex<crate::downloads::Manager>,
+    downloads_waker: Mutex<Option<mpsc::Sender<()>>>,
     secrets: Arc<dyn Secrets>,
     http: Mutex<Option<Arc<dyn Http>>>,
     /// The last finished game and its played seconds, for the link's status.
@@ -139,6 +141,8 @@ pub struct AppState {
     pub(crate) remote: Mutex<Option<crate::remote::RunningHost>>,
     /// The local endpoint `gameunite --stream-session` talks to.
     pub(crate) local_session: Mutex<Option<gu_link::local::LocalHandle>>,
+    /// Local game folders are watched; network roots are rescanned on a timer.
+    rom_watch: Mutex<Option<gu_app::watch::Watcher>>,
 }
 
 fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -162,7 +166,8 @@ impl AppState {
         lib.set_restriction(modes::restriction(&settings));
         let media_lib =
             Library::open_read_only(&paths.db_path()).context("opening the library for media")?;
-        Ok(Self {
+        let queue = gu_downloads::Queue::load(&crate::downloads::queue_path(&paths.config_dir));
+        let state = Self {
             thumbs: ThumbCache::new(paths.thumbs_dir()),
             paths,
             home,
@@ -192,13 +197,18 @@ impl AppState {
                 queued: 0,
                 last_error: None,
             }),
+            downloads: Mutex::new(crate::downloads::Manager::production(queue)),
+            downloads_waker: Mutex::new(None),
             secrets: test_secrets(),
             http: Mutex::new(None),
             last_session: Mutex::new(None),
             pending_plays: gu_app::remote_host::PendingPlays::default(),
             remote: Mutex::new(None),
             local_session: Mutex::new(None),
-        })
+            rom_watch: Mutex::new(None),
+        };
+        state.resume_downloads();
+        Ok(state)
     }
 
     /// Real paths and `settings.json` (defaults when it is unreadable, with a warning).
@@ -214,7 +224,22 @@ impl AppState {
             tracing::warn!("could not create the HTTP client");
         }
         state.run_system_migration();
+        state.run_rom_dir_migration();
         Ok(state)
+    }
+
+    /// S1: once, turns the old single ROM folder into the main library root.
+    fn run_rom_dir_migration(&self) {
+        if !self.settings().library.roots.is_empty() {
+            return;
+        }
+        let rom_root =
+            load_sources(&self.settings(), &self.home, &self.paths.systems_dir()).rom_root;
+        if let Err(e) = self.update_settings(|s| {
+            gu_app::roots::migrate_rom_dir(&mut s.library, Some(&rom_root));
+        }) {
+            tracing::warn!("library roots migration: {e:#}");
+        }
     }
 
     /// S0: once, turns an ES-DE setup's differences from the catalog into user overrides.
@@ -338,7 +363,206 @@ impl AppState {
     }
 
     pub fn install_store_game(&self, id: GameId) -> anyhow::Result<()> {
-        gu_app::stores::open_install(&locked(&self.lib), id)
+        self.install_game(id)
+    }
+
+    /// Queues an owned store game and opens its client's install window (or waits for a
+    /// client that only opens). S4's `install_store_game` is now an alias of this.
+    pub fn install_game(&self, id: GameId) -> anyhow::Result<()> {
+        use gu_downloads::{Backend, State};
+        let p = locked(&self.lib)
+            .launch_prefs(id)?
+            .ok_or_else(|| anyhow!("game {id} is not in the library"))?;
+        if p.system_id != gu_app::pipeline::PC_SYSTEM {
+            bail!("{} is not a store game", p.name);
+        }
+        if p.installed {
+            return Ok(());
+        }
+        let prefix = p.path.split(':').next().unwrap_or_default();
+        let backend = match prefix {
+            "steam" => Backend::Steam,
+            "ubisoft" | "ea" | "battlenet" | "xbox" => Backend::Client,
+            _ => bail!("{} cannot be installed from GameUnite yet", p.name),
+        };
+        let appid = p.path.split(':').nth(1).unwrap_or_default();
+        let install_uri = p
+            .install_uri
+            .clone()
+            .or_else(|| (prefix == "steam").then(|| format!("steam://install/{appid}")));
+        let spec = crate::downloads::StartSpec {
+            key: p.path.clone(),
+            name: p.name.clone(),
+            backend,
+            install_uri,
+        };
+        let now = chrono::Utc::now().timestamp();
+        let started = {
+            let mut m = locked(&self.downloads);
+            // A failed entry can be retried; a running one is queued once.
+            if matches!(
+                m.queue.get(&p.path).map(|d| &d.state),
+                Some(State::Failed { .. })
+            ) {
+                m.remove(&p.path);
+            }
+            m.start(&spec, now).map_err(anyhow::Error::msg)?
+        };
+        if started {
+            self.save_downloads();
+            self.wake_downloads();
+        }
+        Ok(())
+    }
+
+    pub fn downloads(&self) -> gu_downloads::Queue {
+        locked(&self.downloads).queue.clone()
+    }
+
+    pub fn downloads_active(&self) -> bool {
+        !locked(&self.downloads).queue.items.is_empty()
+    }
+
+    pub fn move_download_to_front(&self, key: &str) {
+        locked(&self.downloads).move_to_front(key);
+        self.save_downloads();
+        self.wake_downloads();
+    }
+
+    /// D1: the line goes, the store's own download continues.
+    pub fn remove_download(&self, key: &str) {
+        locked(&self.downloads).remove(key);
+        self.save_downloads();
+        self.wake_downloads();
+    }
+
+    /// One tick: true when the queue changed, and the keys that just finished with their names.
+    pub fn tick_downloads(&self, now: i64) -> (bool, Vec<(String, String)>) {
+        let mut m = locked(&self.downloads);
+        let before = m.queue.clone();
+        let finished = m.tick(now);
+        let changed = m.queue != before;
+        let names: Vec<(String, String)> = finished
+            .iter()
+            .map(|key| {
+                let name = m
+                    .queue
+                    .completed
+                    .iter()
+                    .find(|d| &d.key == key)
+                    .map(|d| d.name.clone())
+                    .unwrap_or_default();
+                (key.clone(), name)
+            })
+            .collect();
+        drop(m);
+        if changed {
+            self.save_downloads();
+        }
+        (changed, names)
+    }
+
+    pub fn pause_download(&self, key: &str) {
+        locked(&self.downloads).pause(key);
+        self.save_downloads();
+        self.wake_downloads();
+    }
+
+    pub fn resume_download(&self, key: &str) {
+        locked(&self.downloads).resume_one(key, chrono::Utc::now().timestamp());
+        self.save_downloads();
+        self.wake_downloads();
+    }
+
+    fn save_downloads(&self) {
+        let path = crate::downloads::queue_path(&self.paths.config_dir);
+        if let Err(e) = locked(&self.downloads).queue.save(&path) {
+            tracing::warn!("saving the downloads: {e}");
+        }
+    }
+
+    fn resume_downloads(&self) {
+        use gu_downloads::State;
+        let items = self.downloads().items;
+        let mut m = locked(&self.downloads);
+        for d in items {
+            if matches!(
+                d.state,
+                State::Queued | State::WaitingForClient | State::Running
+            ) {
+                m.resume(&d);
+            }
+        }
+    }
+
+    /// `Manage in Steam` opens Steam's downloads page; the other clients have no such page.
+    pub fn manage_download(&self, key: &str) -> anyhow::Result<()> {
+        match self.downloads().get(key).map(|d| d.backend) {
+            Some(gu_downloads::Backend::Steam) => {
+                gu_launcher::spawn::open_uri("steam://open/downloads")?;
+                Ok(())
+            }
+            Some(_) => Ok(()),
+            None => bail!("unknown download {key}"),
+        }
+    }
+
+    /// Steam's library with the most free space (size unknown: Steam knows it, not the
+    /// manifest before the install); clients choose their own folder.
+    pub fn install_target(&self, id: GameId) -> anyhow::Result<crate::downloads::InstallTarget> {
+        let p = locked(&self.lib)
+            .launch_prefs(id)?
+            .ok_or_else(|| anyhow!("game {id} is not in the library"))?;
+        if p.system_id != gu_app::pipeline::PC_SYSTEM {
+            bail!("{} is not a store game", p.name);
+        }
+        if p.path.starts_with("steam:") {
+            let steam = gu_pcgames::platform::steam_dir()
+                .ok_or_else(|| anyhow!("the Steam client was not found"))?;
+            let best = gu_pcgames::steam::library_dirs(&steam)
+                .into_iter()
+                .filter_map(|lib| gu_app::disks::free_space(&lib).map(|free| (lib, free)))
+                .max_by_key(|(_, free)| *free);
+            let (folder, free) = best.unwrap_or((steam, 0));
+            return Ok(crate::downloads::InstallTarget {
+                size: None,
+                folder: folder.display().to_string(),
+                free: Some(free),
+            });
+        }
+        Ok(crate::downloads::InstallTarget {
+            size: None,
+            folder: String::new(),
+            free: None,
+        })
+    }
+
+    /// Uninstalls from GameUnite: Steam's own uninstaller, else the store's page.
+    pub fn uninstall_game(&self, id: GameId) -> anyhow::Result<()> {
+        let p = locked(&self.lib)
+            .launch_prefs(id)?
+            .ok_or_else(|| anyhow!("game {id} is not in the library"))?;
+        let appid = p.path.split(':').nth(1).unwrap_or_default();
+        let uri = if p.path.starts_with("steam:") {
+            format!("steam://uninstall/{appid}")
+        } else {
+            p.install_uri
+                .clone()
+                .or_else(|| p.launch_uri.clone())
+                .ok_or_else(|| anyhow!("uninstall {} from its store", p.name))?
+        };
+        gu_launcher::spawn::open_uri(&uri)?;
+        Ok(())
+    }
+
+    pub fn set_downloads_waker(&self, tx: mpsc::Sender<()>) {
+        *locked(&self.downloads_waker) = Some(tx);
+    }
+
+    pub fn wake_downloads(&self) {
+        if let Some(tx) = locked(&self.downloads_waker).as_ref() {
+            let _ = tx.send(());
+        }
     }
 
     pub fn ui_settings(&self) -> UiSettings {
@@ -560,6 +784,10 @@ impl AppState {
                     &gu_app::emulators::installed(&self.paths),
                     &self.paths.emulators_dir(),
                 );
+                gu_app::discover::add_found(
+                    &mut src.rules,
+                    &gu_app::discover::chosen(&self.paths, &self.settings()),
+                );
                 Arc::new(src)
             })
             .clone()
@@ -567,6 +795,59 @@ impl AppState {
 
     pub fn play_config(&self) -> PlayConfig {
         PlayConfig::from_settings(&self.settings(), &self.paths, self.secrets.clone())
+    }
+
+    /// The roots and system folders the folder watcher uses.
+    pub fn folder_watch(
+        &self,
+    ) -> (
+        Vec<gu_app::roots::LibraryRoot>,
+        Vec<gu_app::roots::SystemDir>,
+        u32,
+    ) {
+        let settings = self.settings();
+        let src = self.sources();
+        let roots = gu_app::roots::effective_roots(&settings, &src.rom_root);
+        (roots, src.dirs.clone(), settings.library.rescan_minutes)
+    }
+
+    /// Keeps the new watcher alive and stops the previous one.
+    pub(crate) fn replace_rom_watch(&self, watcher: Option<gu_app::watch::Watcher>) {
+        *locked(&self.rom_watch) = watcher;
+    }
+
+    /// The roots in use (the legacy folder when `library.roots` is empty).
+    pub fn library_roots(&self) -> Vec<gu_app::roots::LibraryRoot> {
+        let settings = self.settings();
+        gu_app::roots::effective_roots(&settings, &self.sources().rom_root)
+    }
+
+    pub fn root_path(&self, id: &str) -> Option<PathBuf> {
+        self.library_roots()
+            .into_iter()
+            .find(|r| r.id == id)
+            .map(|r| r.path)
+    }
+
+    /// `(root_id, system_id, game count)` of the library.
+    pub fn root_counts(&self) -> anyhow::Result<Vec<(String, String, i64)>> {
+        Ok(locked(&self.lib).root_counts()?)
+    }
+
+    /// `(root_id, path, is_dir, guess)` of the "Not recognised" list.
+    pub fn unrecognised(&self) -> anyhow::Result<Vec<gu_library::UnrecognisedRow>> {
+        Ok(locked(&self.lib).unrecognised_rows()?)
+    }
+
+    /// Changes settings and forgets the cached sources (roots, systems, aliases).
+    pub(crate) fn change_settings(
+        &self,
+        f: impl FnOnce(&mut Settings),
+    ) -> anyhow::Result<Settings> {
+        self.require_full()?;
+        let next = self.update_settings(f)?;
+        *locked(&self.sources) = None;
+        Ok(next)
     }
 
     /// Prepares and starts a game; one at a time. `emulator`: for this launch only.
@@ -1439,6 +1720,60 @@ impl AppState {
             };
         }
         Ok(list)
+    }
+
+    /// S2: the cache is missing or older than a week.
+    pub fn discovery_stale(&self) -> bool {
+        let now = chrono::Utc::now().timestamp();
+        gu_app::discover::load(&self.paths.emulators_config_dir())
+            .is_none_or(|f| now - f.at > 7 * 86_400)
+    }
+
+    /// S2: finds the emulators already on the machine and refreshes the rules.
+    pub fn run_discovery(&self) -> anyhow::Result<usize> {
+        let src = self.sources();
+        let found = gu_app::discover::run(&self.paths, &self.settings(), &src.rules, src.espath());
+        let n = found.candidates.len();
+        gu_app::discover::save(&self.paths.emulators_config_dir(), &found)?;
+        *locked(&self.sources) = None;
+        Ok(n)
+    }
+
+    /// S2: the start-up run, only when the cache is stale.
+    pub fn refresh_discovery_if_stale(&self) -> anyhow::Result<Option<usize>> {
+        if !self.discovery_stale() {
+            return Ok(None);
+        }
+        self.run_discovery().map(Some)
+    }
+
+    /// S2: the user's install for one emulator (`None`: back to the recommendation).
+    pub fn choose_emulator_path(&self, id: &str, path: Option<&Path>) -> anyhow::Result<()> {
+        self.require_full()?;
+        self.update_settings(|s| match path {
+            Some(p) => {
+                s.emulators.paths.insert(id.to_string(), p.to_path_buf());
+            }
+            None => {
+                s.emulators.paths.remove(id);
+            }
+        })?;
+        *locked(&self.sources) = None;
+        Ok(())
+    }
+
+    /// S2: one more folder to search, then a new discovery.
+    pub fn add_emulator_dir(&self, path: &Path) -> anyhow::Result<usize> {
+        self.require_full()?;
+        if !path.is_dir() {
+            anyhow::bail!("not a folder: {}", path.display());
+        }
+        self.update_settings(|s| {
+            if !s.emulators.extra_dirs.iter().any(|d| d == path) {
+                s.emulators.extra_dirs.push(path.to_path_buf());
+            }
+        })?;
+        self.run_discovery()
     }
 
     /// Réglages › Émulateurs: every catalogued emulator, with the systems that have games.

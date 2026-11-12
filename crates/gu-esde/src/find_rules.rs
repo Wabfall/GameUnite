@@ -11,6 +11,8 @@ pub enum RuleKind {
     SystemPath,
     StaticPath,
     CorePath,
+    /// Android package/activity (`com.retroarch.aarch64/...`); used by A1.
+    AndroidPackage,
 }
 
 impl RuleKind {
@@ -21,6 +23,7 @@ impl RuleKind {
             "systempath" => RuleKind::SystemPath,
             "staticpath" => RuleKind::StaticPath,
             "corepath" => RuleKind::CorePath,
+            "androidpackage" => RuleKind::AndroidPackage,
             _ => return None,
         })
     }
@@ -32,6 +35,7 @@ impl RuleKind {
             RuleKind::SystemPath => "systempath",
             RuleKind::StaticPath => "staticpath",
             RuleKind::CorePath => "corepath",
+            RuleKind::AndroidPackage => "androidpackage",
         }
     }
 }
@@ -127,6 +131,15 @@ mod tests {
             1,
             "names are upper-cased, unknown kinds skipped"
         );
+    }
+
+    #[test]
+    fn android_package_rules_parse() {
+        let r = parse_find_rules(
+            r#"<ruleList><emulator name="RETROARCH"><rule type="androidpackage"><entry>com.retroarch.aarch64/com.retroarch.browser.retroactivity.RetroActivityFuture</entry></rule></emulator></ruleList>"#,
+        )
+        .unwrap();
+        assert_eq!(r.emulators["RETROARCH"][0].kind, RuleKind::AndroidPackage);
     }
 
     #[test]

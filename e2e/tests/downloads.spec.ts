@@ -1,0 +1,93 @@
+import { expect, test } from "../app";
+
+// The owned game the fixture lists (Steam Web API cache) and the manifest Steam would write.
+const OWNED = JSON.stringify({
+  response: {
+    game_count: 1,
+    games: [{ appid: 1145360, name: "Hades", playtime_forever: 0, rtime_last_played: 0 }],
+  },
+});
+
+const MIDDLE = `"AppState"
+{
+	"appid"		"1145360"
+	"name"		"Hades"
+	"StateFlags"		"1042"
+	"installdir"		"Hades"
+	"BytesToDownload"		"7200000000"
+	"BytesDownloaded"		"4500000000"
+	"BytesToStage"		"7200000000"
+	"BytesStaged"		"7200000000"
+}
+`;
+
+const DONE = `"AppState"
+{
+	"appid"		"1145360"
+	"name"		"Hades"
+	"StateFlags"		"4"
+	"installdir"		"Hades"
+	"BytesToDownload"		"7200000000"
+	"BytesDownloaded"		"7200000000"
+	"BytesToStage"		"7200000000"
+	"BytesStaged"		"7200000000"
+}
+`;
+
+test.use({
+  settings: {
+    pcGames: {
+      steam: true,
+      epic: false,
+      ubisoft: false,
+      gog: false,
+      ea: false,
+      battlenet: false,
+      xbox: false,
+      showOwned: true,
+    },
+  },
+  files: {
+    "cache/stores/steam-owned.json": OWNED,
+    // Steam's install folder: the game counts as installed once the manifest says so.
+    "steam/steamapps/common/Hades/.keep": "",
+  },
+  env: { GU_TEST_NO_OPEN: "1" },
+});
+
+test("a Steam install is followed from Install to Play", async ({ gu }) => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const manifestPath = path.join(gu.fx.data, "steam", "steamapps", "appmanifest_1145360.acf");
+
+  await gu.tab("systems");
+  await gu.view.locator('.fx[data-sys="pcgames"]').click();
+  await gu.view.locator('.grid .fx[data-name="Hades"]').click();
+  await expect(gu.page.locator("[data-gpage]")).toHaveAttribute("data-name", "Hades");
+  const install = gu.page.locator('[data-act="install"]');
+  await expect(install).toContainText("Installer sur Steam");
+  await install.click();
+  await expect(gu.page.locator(".install-panel.downloading")).toBeVisible({ timeout: 15_000 });
+  await expect(gu.page.locator(".install-panel.downloading")).toContainText("Confirme dans Steam");
+
+  // Steam writes the manifest when the user confirms; the tracker reports the download.
+  fs.mkdirSync(path.dirname(manifestPath), { recursive: true });
+  fs.writeFileSync(manifestPath, MIDDLE);
+  await expect(gu.page.locator(".install-panel.downloading")).toContainText("Go", { timeout: 15_000 });
+
+  // The Downloads screen opens with X on the home while the queue has items.
+  await gu.tab("home");
+  await gu.nav("sound");
+  await expect(gu.page.locator(".downloads .dl-current")).toHaveAttribute("data-current", "steam:1145360");
+  await expect(gu.page.locator(".downloads .dl-current")).toContainText("Hades");
+
+  // The install finishes: the toast offers to play and the tile becomes a normal game.
+  fs.writeFileSync(manifestPath, DONE);
+  await expect(gu.page.locator(".toast.on")).toContainText("Prêt à jouer", { timeout: 20_000 });
+
+  await gu.tab("systems");
+  await gu.view.locator('.fx[data-sys="pcgames"]').click();
+  const tile = gu.view.locator('.grid .fx[data-name="Hades"]');
+  await expect(tile).not.toHaveClass(/uninstalled/, { timeout: 15_000 });
+  await expect(tile).not.toHaveClass(/downloading/);
+});

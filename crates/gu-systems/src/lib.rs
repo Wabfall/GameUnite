@@ -1,14 +1,33 @@
 //! GameUnite's own system definitions (`catalog/systems.json`), embedded at build time.
 
 pub mod convert;
+pub mod debris;
 pub mod overrides;
+pub mod recognise;
+pub mod sniff;
 
+use gu_core::Platform;
 use serde::{Deserialize, Deserializer, Serialize};
+use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 const EMBEDDED: &str = include_str!("../../../catalog/systems.json");
-/// ES-DE's Windows find rules, used when ES-DE is not installed (MIT, see THIRD-PARTY.md).
-pub const FIND_RULES_XML: &str = include_str!("../../../catalog/es_find_rules.xml");
+
+/// ES-DE's find rules of each platform, used when ES-DE is not installed (MIT, see
+/// THIRD-PARTY.md).
+const WINDOWS_FIND_RULES: &str = include_str!("../../../catalog/find_rules/windows.xml");
+const MACOS_FIND_RULES: &str = include_str!("../../../catalog/find_rules/macos.xml");
+const LINUX_FIND_RULES: &str = include_str!("../../../catalog/find_rules/linux.xml");
+const ANDROID_FIND_RULES: &str = include_str!("../../../catalog/find_rules/android.xml");
+
+pub fn find_rules_xml(platform: Platform) -> &'static str {
+    match platform {
+        Platform::Windows => WINDOWS_FIND_RULES,
+        Platform::MacOs => MACOS_FIND_RULES,
+        Platform::Linux => LINUX_FIND_RULES,
+        Platform::Android => ANDROID_FIND_RULES,
+    }
+}
 
 /// Which layer last touched a system.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -43,6 +62,24 @@ pub struct Command {
     /// RetroArch core name without `_libretro.dll`.
     #[serde(default)]
     pub core: Option<String>,
+}
+
+/// Launch commands by platform key: `{"windows": [...], "macos": [...]}`. An old catalog or
+/// user override file with a plain list reads as Windows, as before.
+pub(crate) fn commands_of_platform<'de, D>(d: D) -> Result<BTreeMap<String, Vec<Command>>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Repr {
+        ByPlatform(BTreeMap<String, Vec<Command>>),
+        Old(Vec<Command>),
+    }
+    Ok(match Repr::deserialize(d)? {
+        Repr::ByPlatform(m) => m,
+        Repr::Old(v) => BTreeMap::from([(Platform::Windows.key().to_string(), v)]),
+    })
 }
 
 /// One name or a list, so an entry can keep several LaunchBox or libretro names.
@@ -93,9 +130,20 @@ pub struct System {
     /// ES-DE `<platform>` values (themes, scrapers).
     #[serde(default)]
     pub platforms: Vec<String>,
-    pub commands: Vec<Command>,
+    #[serde(default, deserialize_with = "commands_of_platform")]
+    pub commands: BTreeMap<String, Vec<Command>>,
     #[serde(default)]
     pub ids: Ids,
+}
+
+impl System {
+    /// The launch commands of `platform`; empty when the system is not offered there.
+    pub fn commands_for(&self, platform: Platform) -> &[Command] {
+        self.commands
+            .get(platform.key())
+            .map(Vec::as_slice)
+            .unwrap_or(&[])
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -173,7 +221,11 @@ mod tests {
         let c = Catalog::parse(ONE).unwrap();
         let s = c.get("snes").unwrap();
         assert_eq!(s.kind, Kind::Console);
-        assert_eq!(s.commands[0].emulator.as_deref(), Some("retroarch"));
+        assert_eq!(
+            s.commands_for(Platform::Windows)[0].emulator.as_deref(),
+            Some("retroarch")
+        );
+        assert!(s.commands_for(Platform::Linux).is_empty());
         assert_eq!(s.ids.retroachievements, Some(3));
         assert_eq!(
             s.ids.launchbox,
