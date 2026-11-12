@@ -22,7 +22,8 @@ cargo run -p gu-systems --bin systems-import -- <es_systems.xml> <es_find_rules.
 
 The tool keeps the hand-edited fields of the current catalog (`name`, `manufacturer`,
 `year`, `kind`, `aliases`, `ids`) and prints the systems added, removed and whose commands
-changed. Read the summary and the diff, then commit.
+changed. Add `--keep <ids file>` (one system id per line) to import only some systems. Read
+the summary and the diff, then commit.
 
 Rules:
 

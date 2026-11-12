@@ -25,19 +25,16 @@ pub struct SystemOverride {
 }
 
 impl SystemOverride {
-    /// An ES-DE custom system: everything it defines, plus the catalog's kind when known.
+    /// An ES-DE custom system: its extensions and commands, over the catalog's identity
+    /// (name, manufacturer, year, kind, ids) when the catalog knows the system.
     pub fn from_esde(def: &SystemDef) -> Self {
-        let s = crate::convert::from_esde(def, None);
+        let previous = crate::catalog().get(&def.name);
+        let s = crate::convert::from_esde(def, previous);
         Self {
             id: s.id.clone(),
             name: Some(s.name),
             full_name: Some(s.full_name),
-            kind: Some(
-                crate::catalog()
-                    .get(&def.name)
-                    .map(|c| c.kind)
-                    .unwrap_or(Kind::Console),
-            ),
+            kind: Some(s.kind),
             extensions: Some(s.extensions),
             add_extensions: Vec::new(),
             aliases: s.aliases,

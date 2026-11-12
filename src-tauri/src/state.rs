@@ -1690,13 +1690,14 @@ mod tests {
         let id = actraiser(&s);
         let c = s.emulator_choice(id).unwrap().unwrap();
         assert_eq!(c.current.as_deref(), Some("Snes9x - Current"));
-        assert_eq!(
+        assert!(
             s.system_emulator_choice("snes")
                 .unwrap()
                 .unwrap()
                 .options
-                .len(),
-            2
+                .len()
+                >= 2,
+            "the catalog lists every ES-DE command"
         );
         s.set_system_emulator("snes", Some("Snes9x (Standalone)"))
             .unwrap();

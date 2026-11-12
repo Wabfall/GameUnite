@@ -111,7 +111,7 @@ fn layer_rules(base: &mut FindRules, more: FindRules, front: bool) {
         match base.emulators.get_mut(&name) {
             Some(existing) if front => {
                 let mut merged = rules;
-                merged.extend(existing.drain(..));
+                merged.append(existing);
                 *existing = merged;
             }
             Some(existing) => existing.extend(rules),
@@ -124,7 +124,7 @@ fn layer_rules(base: &mut FindRules, more: FindRules, front: bool) {
         match base.cores.get_mut(&name) {
             Some(existing) if front => {
                 let mut merged = rules;
-                merged.extend(existing.drain(..));
+                merged.append(existing);
                 *existing = merged;
             }
             Some(existing) => existing.extend(rules),

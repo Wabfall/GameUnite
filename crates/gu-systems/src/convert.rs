@@ -1,6 +1,6 @@
 //! Between catalog entries and ES-DE's `SystemDef` (what the launcher reads).
 
-use crate::{Command, Ids, Kind, System};
+use crate::{Command, Kind, System};
 use gu_esde::systems::{CommandDef, SystemDef};
 use regex::Regex;
 use std::sync::LazyLock;
@@ -50,7 +50,7 @@ pub fn from_esde(def: &SystemDef, previous: Option<&System>) -> System {
         aliases,
         platforms: def.platforms.clone(),
         commands,
-        ids: previous.map(|p| p.ids.clone()).unwrap_or_else(Ids::default),
+        ids: previous.map(|p| p.ids.clone()).unwrap_or_default(),
     }
 }
 
