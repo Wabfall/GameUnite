@@ -3,14 +3,53 @@
 mod common;
 
 use common::fake_esde;
+use gu_app::pipeline::{build_batch, load_sources};
 use gu_app::play::{FailureKind, LaunchFailure};
 use gu_app::resolve::{
     alternatives, discs, emulator_choice, prepare, system_emulator_choice, Plan,
 };
+use gu_app::roots::LibraryRoot;
 use gu_core::SystemInfo;
 use gu_launcher::RealEnv;
-use gu_library::{ImportBatch, ImportGame, ImportSystem};
+use gu_library::{ImportBatch, ImportGame, ImportSystem, Library};
 use std::path::PathBuf;
+
+#[test]
+fn a_game_from_a_second_root_launches_from_that_root() {
+    let mut f = fake_esde("%HIDEWINDOW% %EMULATOR_OS-SHELL% /C echo %ROMPATH% %ROM%");
+    let r1 = f.tmp.path().join("r1");
+    std::fs::create_dir_all(&r1).unwrap();
+    std::fs::write(r1.join("b.txt"), "").unwrap();
+    f.settings.library.roots = vec![
+        LibraryRoot {
+            id: "main".into(),
+            path: f.tmp.path().join("roms"),
+            system: None,
+            watch: true,
+        },
+        LibraryRoot {
+            id: "r1".into(),
+            path: r1.clone(),
+            system: Some("test".into()),
+            watch: true,
+        },
+    ];
+    let src = load_sources(&f.settings, f.tmp.path(), &f.tmp.path().join("systems"));
+    let (batch, _) = build_batch(&src, &[], true, &f.tmp.path().join("gu-media"));
+    let mut lib = Library::open_in_memory().unwrap();
+    lib.apply_import(&batch, 1).unwrap();
+    let id = lib.game_id("test", "b.txt").unwrap().unwrap();
+    let target = prepare(&src, &lib, id, None, &RealEnv).unwrap();
+    let Plan::Command(r) = target.plan else {
+        panic!("not a command");
+    };
+    assert!(
+        r.args.contains(&r1.display().to_string()),
+        "%ROMPATH% is the root: {}",
+        r.args
+    );
+    assert!(r.args.ends_with("b.txt\""), "{}", r.args);
+}
 
 #[test]
 fn emulator_choice_lists_the_system_commands() {
