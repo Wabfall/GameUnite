@@ -1,5 +1,6 @@
 //! GameUnite application layer: settings, import pipeline, game resolution.
 
+pub mod autostart;
 pub mod cli;
 pub mod credentials;
 pub mod esde_sync;
