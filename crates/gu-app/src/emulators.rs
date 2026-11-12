@@ -170,8 +170,7 @@ pub fn rows(
                 ))
             })
             .collect();
-    cat.emulators
-        .iter()
+    cat.emulators()
         .map(|e| {
             let m = state.emulators.get(&e.id).cloned().unwrap_or_default();
             let installed = ins.emulators.get(&e.id).map(|i| i.version.clone());

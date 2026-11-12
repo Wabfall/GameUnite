@@ -24,6 +24,14 @@ pub fn extract(kind: Archive, archive: &Path, dest: &Path) -> Result<Vec<String>
         Archive::Zip => extract_zip(archive, dest),
         Archive::SevenZ => extract_7z(archive, dest),
         Archive::Sfx => extract_sfx(archive, dest),
+        Archive::Exe => {
+            let name = archive
+                .file_name()
+                .and_then(|n| n.to_str())
+                .ok_or_else(|| "bad single-file asset name".to_string())?;
+            std::fs::copy(archive, dest.join(name)).map_err(|e| e.to_string())?;
+            Ok(vec![name.to_string()])
+        }
     }
 }
 

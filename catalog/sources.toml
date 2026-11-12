@@ -225,3 +225,30 @@ license_url = "https://opensource.org/license/mit"
 homepage = "https://ryujinx.app"
 policy = "configure-only"
 policy_note = "Switch emulators are the target of legal action by Nintendo: GameUnite never downloads them. Already installed, it configures them."
+
+# Tools GameUnite runs for the stores (D2): single-file release assets.
+[legendary]
+name = "Legendary"
+kind = "tool"
+license = "GPL-3.0-only"
+license_url = "https://github.com/legendary-gl/legendary/blob/master/LICENSE"
+homepage = "https://github.com/legendary-gl/legendary"
+policy = "direct"
+policy_note = "GPL-3.0; official single-file Windows asset on GitHub releases"
+github = "legendary-gl/legendary"
+asset = '^legendary_windows_x64\.exe$'
+archive = "exe"
+exe = "legendary.exe"
+
+[gogdl]
+name = "gogdl"
+kind = "tool"
+license = "GPL-3.0-only"
+license_url = "https://github.com/Heroic-Games-Launcher/heroic-gogdl/blob/main/LICENSE"
+homepage = "https://github.com/Heroic-Games-Launcher/heroic-gogdl"
+policy = "direct"
+policy_note = "GPL-3.0; official single-file Windows asset on GitHub releases"
+github = "Heroic-Games-Launcher/heroic-gogdl"
+asset = '^gogdl_windows_x86_64\.exe$'
+archive = "exe"
+exe = "gogdl.exe"
