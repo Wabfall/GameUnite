@@ -1,5 +1,7 @@
 import { api } from "../api";
-import { t } from "../i18n";
+import type { SystemEntry } from "../bindings/SystemEntry";
+import { plural, t } from "../i18n";
+import { emulatorOptions } from "../launch";
 import { ui } from "../ui.svelte";
 
 /** What the lines of the settings screen do besides changing a value. */
@@ -17,6 +19,159 @@ export const actions = {
     }
   },
   notify: (text: string) => ui.notify(text),
+  openSystemsEditor: () => ui.open({ kind: "systems_editor" }),
+  reimport: async () => {
+    await api.reimport();
+    ui.importing = true;
+    ui.notify(t("set.reimport.started"));
+  },
+  /** A list of words in settings.json (`launch.selfExitEmulators`): A removes, "Add…" types. */
+  editList: async (path: string, title: string, current: string[], canAdd = true) => {
+    const show = async (list: string[]): Promise<void> => {
+      await ui.openModal({
+        kind: "choice",
+        title,
+        options: [
+          ...list.map((v) => ({ id: `x:${v}`, label: v, detail: t("set.list.remove") })),
+          ...(canAdd ? [{ id: "add", label: t("set.list.add") }] : []),
+        ],
+        pick: async (id) => {
+          if (id === "add") {
+            await ui.askText(title, "", async (v) => {
+              const next = [...list.filter((x) => x !== v.toLowerCase()), v.toLowerCase()];
+              if (await ui.setSetting(path, next)) await show(next);
+            });
+            return;
+          }
+          const next = list.filter((x) => x !== id.slice(2));
+          if (await ui.setSetting(path, next)) await show(next);
+        },
+      });
+    };
+    await show(current);
+  },
+  /** A folder typed with the keyboard, or "detect automatically" (null). */
+  editPath: async (path: string, title: string, current: string | null) => {
+    await ui.openModal({
+      kind: "choice",
+      title,
+      options: [
+        { id: "type", label: t("set.path.type"), detail: current ?? undefined },
+        { id: "auto", label: t("set.path.auto"), on: current === null },
+      ],
+      pick: async (id) => {
+        if (id === "auto") {
+          await ui.closeModal();
+          await ui.setSetting(path, null);
+          return;
+        }
+        await ui.askText(
+          title,
+          current ?? "",
+          async (v) => {
+            if (await ui.setSetting(path, v)) await ui.closeModal();
+          },
+          260,
+        );
+      },
+    });
+  },
+  /** Settings › Launching › Emulators per console: a console, then its emulator. */
+  systemEmulators: async (systems: SystemEntry[]) => {
+    await ui.openModal({
+      kind: "choice",
+      title: t("set.emulators"),
+      options: systems.filter((s) => !s.hidden).map((s) => ({ id: s.id, label: s.fullName })),
+      pick: async (id) => {
+        const choice = await api.systemEmulatorChoice(id).catch(() => null);
+        if (!choice) {
+          ui.notify(t("set.emulators.none"));
+          return;
+        }
+        await ui.openModal({
+          kind: "choice",
+          title: t("set.emulators.for", { name: systems.find((s) => s.id === id)?.fullName ?? id }),
+          options: emulatorOptions(choice),
+          pick: async (label) => {
+            try {
+              await api.setSystemEmulator(id, label || null);
+            } catch (e) {
+              ui.notify(ui.errorText(e));
+            }
+            await ui.closeModal();
+          },
+        });
+      },
+    });
+  },
+  /** Collections shown in Kid mode: A ticks or unticks; none ticked = all. */
+  kidCollections: async (all: { name: string; label: string }[], current: string[]) => {
+    const show = async (list: string[], keep?: string): Promise<void> => {
+      await ui.openModal({
+        kind: "choice",
+        title: t("set.kid.collections"),
+        keep,
+        options: all.map((c) => ({ id: c.name, label: c.label, on: list.includes(c.name) })),
+        pick: async (name) => {
+          const next = list.includes(name) ? list.filter((x) => x !== name) : [...list, name];
+          if (await ui.setSetting("kid.collections", next)) await show(next, name);
+        },
+      });
+    };
+    await show(current);
+  },
+  /** Runs the scripts of an event now (after a confirmation) and shows what they did. */
+  testEvent: async (event: string, scripts: string[]) => {
+    if (!scripts.length) {
+      ui.notify(t("set.events.none"));
+      return;
+    }
+    if (!(await ui.confirm(t("set.events.confirm", { n: scripts.length, event }), t("set.events.run")))) return;
+    try {
+      const runs = await api.testEvent(event);
+      const lines = runs.map((r) =>
+        [
+          r.script,
+          r.error ? t("set.events.error", { e: r.error }) : r.timedOut ? t("set.events.timeout") : t("set.events.code", { c: r.exitCode ?? "?" }),
+          ...r.toasts.map((m) => `  « ${m} »`),
+        ].join(" · "),
+      );
+      await ui.openModal({ kind: "report", title: t("set.events.report", { event }), text: "", lines });
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
+  },
+  checkUpdate: async () => {
+    try {
+      const u = await api.checkUpdate();
+      if (!u) {
+        ui.notify(t("error.update_none"));
+        return;
+      }
+      if (await ui.confirm(t("set.update.found", { v: u.version }), t("set.update.install"))) {
+        ui.notify(t("set.update.installing"));
+        await api.installUpdate();
+      }
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
+  },
+  resetSettings: async () => {
+    if (!(await ui.confirm(t("set.reset.confirm"), t("set.reset.yes")))) return;
+    try {
+      const before = ui.settings?.language;
+      const r = await api.resetSettings();
+      ui.applySettings(r.settings);
+      ui.inputMap = await api.inputMap();
+      await ui.reloadTheme();
+      if (r.reimport) ui.importing = true;
+      ui.notify(t("set.reset.done"));
+      if (before !== r.settings.language) location.reload();
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
+  },
+  plural,
   t,
 };
 

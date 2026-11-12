@@ -37,6 +37,7 @@
   import Settings from "./views/Settings.svelte";
   import SystemPage from "./views/SystemPage.svelte";
   import Systems from "./views/Systems.svelte";
+  import SystemsEditor from "./views/SystemsEditor.svelte";
 
   let topEl = $state<HTMLElement>();
   const activeView = () => document.querySelector<HTMLElement>("#views > .view:not([hidden])");
@@ -521,6 +522,8 @@
         <Manual id={p.id} active={i === ui.pages.length - 1} />
       {:else if p.kind === "settings"}
         <Settings />
+      {:else if p.kind === "systems_editor"}
+        <SystemsEditor />
       {:else}
         <Game id={p.id} active={i === ui.pages.length - 1} />
       {/if}

@@ -33,7 +33,8 @@ export type NewPage =
   | { kind: "edit"; id: number }
   | { kind: "scraper" }
   | { kind: "manual"; id: number }
-  | { kind: "settings" };
+  | { kind: "settings" }
+  | { kind: "systems_editor" };
 export type Page = NewPage & { key: number };
 
 export type Modal =

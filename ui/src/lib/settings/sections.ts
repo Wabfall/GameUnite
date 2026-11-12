@@ -7,7 +7,7 @@ import type { Settings } from "../bindings/Settings";
 import type { SystemEntry } from "../bindings/SystemEntry";
 import type { ThemeEntry } from "../bindings/ThemeEntry";
 import { collectionName } from "../collections";
-import { locale, t } from "../i18n";
+import { locale, plural, t } from "../i18n";
 import type { Actions } from "./actions";
 import { seconds, type Item, type SectionId } from "./items";
 
@@ -121,12 +121,160 @@ function saverItems(_s: Settings, c: SectionCtx, a: Actions): Item[] {
   ];
 }
 
+function launchItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
+  const secs = (list: number[]) => list.map((n) => ({ value: n, label: `${n} s` }));
+  return [
+    toggle("exitCombo", t("set.exitCombo"), "launch.exitCombo"),
+    { kind: "choice", id: "killAfterS", label: t("set.killAfter"), path: "launch.killAfterS", options: secs([3, 6, 10, 15, 30]) },
+    { kind: "choice", id: "pcKillAfterS", label: t("set.pcKillAfter"), path: "launch.pcKillAfterS", options: secs([6, 12, 20, 30, 60]) },
+    {
+      kind: "action",
+      id: "selfExit",
+      label: t("set.selfExit"),
+      value: s.launch.selfExitEmulators.join(", ") || t("set.none"),
+      run: () => a.editList("launch.selfExitEmulators", t("set.selfExit"), s.launch.selfExitEmulators),
+    },
+    { kind: "sep", id: "sep1" },
+    toggle("pauseInterface", t("set.pauseInterface"), "launch.pauseInterface"),
+    toggle("minimizeOnLaunch", t("set.minimizeOnLaunch"), "launch.minimizeOnLaunch"),
+    toggle("returnToFront", t("set.returnToFront"), "launch.returnToFront"),
+    toggle("trackPlaytime", t("set.trackPlaytime"), "launch.trackPlaytime"),
+    toggle("writeBack", t("set.writeBack"), "esde.writeBack"),
+    { kind: "sep", id: "sep2" },
+    {
+      kind: "action",
+      id: "emulators",
+      label: t("set.emulators"),
+      value: plural("meta.systems", c.systems.filter((x) => !x.hidden).length),
+      run: () => a.systemEmulators(c.systems),
+    },
+  ];
+}
+
+function libraryItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
+  const path = (id: string, key: "esdeDataDir" | "esdeInstallDir" | "romDir"): Item => ({
+    kind: "action",
+    id,
+    label: t(`set.${key}`),
+    value: s[key] ?? t("set.path.auto"),
+    run: () => a.editPath(key, t(`set.${key}`), s[key]),
+  });
+  const shown = c.systems.filter((x) => !s.library.hiddenSystems.includes(x.id)).length;
+  return [
+    path("esdeDataDir", "esdeDataDir"),
+    path("esdeInstallDir", "esdeInstallDir"),
+    path("romDir", "romDir"),
+    { kind: "action", id: "systems", label: t("set.systems"), value: `${shown} / ${c.systems.length}`, run: a.openSystemsEditor },
+    { kind: "sep", id: "sep1" },
+    toggle("steam", "Steam", "pcGames.steam"),
+    toggle("epic", "Epic Games", "pcGames.epic"),
+    toggle("ubisoft", "Ubisoft Connect", "pcGames.ubisoft"),
+    toggle("dupes", t("set.hideEsdeDuplicates"), "pcGames.hideEsdeDuplicates"),
+    {
+      kind: "action",
+      id: "exclude",
+      label: t("set.pcExclude"),
+      value: plural("meta.games", s.pcGames.exclude.length),
+      run: () => a.editList("pcGames.exclude", t("set.pcExclude"), s.pcGames.exclude, false),
+    },
+    { kind: "sep", id: "sep2" },
+    {
+      kind: "choice",
+      id: "purge",
+      label: t("set.purge"),
+      path: "library.purgeMissingAfterDays",
+      options: [7, 30, 90, 365].map((n) => ({ value: n, label: t("set.days", { n }) })),
+    },
+    { kind: "action", id: "reimport", label: t("set.reimport"), run: a.reimport },
+    {
+      kind: "action",
+      id: "warnings",
+      label: t("set.warnings"),
+      value: String(c.warnings.length),
+      run: () => a.report(t("set.warnings"), c.warnings.length ? "" : t("set.warnings.none"), c.warnings.slice(0, 200)),
+    },
+  ];
+}
+
+function parentalItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
+  const cols = c.collections.filter((x) => !x.hidden).map((x) => ({ name: x.name, label: collectionName(x) }));
+  return [
+    { kind: "action", id: "mode", label: t("set.mode"), value: t(`mode.${s.interface.mode}`), run: a.changeMode },
+    { kind: "action", id: "code", label: t(c.hasCode ? "menu.code.change" : "menu.code.set"), run: a.newCode },
+    {
+      kind: "choice",
+      id: "maxAge",
+      label: t("set.kid.maxAge"),
+      path: "kid.maxAge",
+      options: [
+        { value: null, label: t("set.kid.maxAge.none") },
+        ...[3, 7, 12, 16].map((n) => ({ value: n, label: t("set.kid.maxAge.n", { n }) })),
+      ],
+    },
+    {
+      kind: "action",
+      id: "kidCollections",
+      label: t("set.kid.collections"),
+      value: s.kid.collections.length ? String(s.kid.collections.length) : t("set.all"),
+      run: () => a.kidCollections(cols, s.kid.collections),
+    },
+  ];
+}
+
+function eventsItems(_s: Settings, c: SectionCtx, a: Actions): Item[] {
+  return [
+    ...c.scripts.map(
+      (e): Item => ({
+        kind: "action",
+        id: `ev:${e.event}`,
+        label: e.event,
+        value: e.scripts.length ? plural("set.scripts", e.scripts.length) : t("set.none"),
+        run: () => a.testEvent(e.event, e.scripts),
+      }),
+    ),
+    {
+      kind: "choice",
+      id: "timeout",
+      label: t("set.events.timeoutS"),
+      path: "events.timeoutS",
+      options: [5, 10, 20, 30, 60].map((n) => ({ value: n, label: `${n} s` })),
+    },
+    { kind: "action", id: "folder", label: t("set.events.folder"), run: () => a.openFolder("scripts") },
+  ];
+}
+
+function aboutItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
+  const ab = c.about;
+  return [
+    { kind: "info", id: "version", label: "GameUnite", value: ab ? `${ab.version}${ab.portable ? ` · ${t("set.portable")}` : ""}` : "" },
+    { kind: "action", id: "config", label: t("set.openConfig"), value: ab?.configDir ?? "", run: () => a.openFolder("config") },
+    { kind: "action", id: "logs", label: t("set.openLogs"), run: () => a.openFolder("logs") },
+    { kind: "sep", id: "sep1" },
+    toggle("updates", t("set.updates"), "updates.enabled"),
+    {
+      kind: "action",
+      id: "endpoint",
+      label: t("set.updates.endpoint"),
+      value: s.updates.endpoint || t("set.none"),
+      run: () => a.editPath("updates.endpoint", t("set.updates.endpoint"), s.updates.endpoint || null),
+    },
+    { kind: "action", id: "check", label: t("set.update.check"), value: ab?.updatesReady ? "" : t("error.updates_off"), run: a.checkUpdate },
+    { kind: "sep", id: "sep2" },
+    { kind: "action", id: "reset", label: t("set.reset"), danger: true, run: a.resetSettings },
+  ];
+}
+
 type Builder = (s: Settings, c: SectionCtx, a: Actions) => Item[];
 
 /** Filled section by section (tasks 14 to 18). */
 const BUILDERS: Partial<Record<SectionId, Builder>> = {
   interface: interfaceItems,
+  launch: launchItems,
+  library: libraryItems,
   saver: saverItems,
+  parental: parentalItems,
+  events: eventsItems,
+  about: aboutItems,
 };
 
 export function sectionItems(id: SectionId, s: Settings, c: SectionCtx, a: Actions): Item[] {
