@@ -1814,6 +1814,7 @@ dependencies = [
  "anyhow",
  "chrono",
  "dirs 6.0.0",
+ "gu-android",
  "gu-app",
  "gu-cheevos",
  "gu-core",
@@ -2196,6 +2197,15 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "gu-android"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "tauri",
+ "tauri-plugin",
 ]
 
 [[package]]

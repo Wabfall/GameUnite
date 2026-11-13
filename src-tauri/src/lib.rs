@@ -149,6 +149,11 @@ pub fn run() {
     {
         builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     }
+    #[cfg(target_os = "android")]
+    {
+        // Pads and TV remotes: the Kotlin plugin emits the same `nav` events as `gu-input`.
+        builder = builder.plugin(gu_android::init());
+    }
     let mut builder = builder
         .plugin(tauri_plugin_notification::init())
         .manage(state);
