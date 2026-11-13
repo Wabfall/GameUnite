@@ -6,7 +6,7 @@ use gu_link::cert::{self, CertPaths};
 use gu_link::mdns::Mdns;
 use gu_link::pairing::{Device, Pairing};
 use gu_link::server::{self, ApiError, HostApi, ServerHandle};
-use gu_link::{Info, LibraryItem, PlayRequest, Status};
+use gu_link::{DownloadsView, Info, LibraryItem, PlayRequest, RemoteDownload, Status};
 use serde::Serialize;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
@@ -230,6 +230,51 @@ impl HostApi for RemoteHost {
             session_started,
             last_session: state.last_session(),
         }
+    }
+
+    fn downloads(&self) -> DownloadsView {
+        let state = self.app.state::<AppState>();
+        let queue = state.downloads();
+        let items = state.shared_items();
+        let game_for = |key: &str| {
+            items
+                .iter()
+                .find(|item| item.key.as_deref() == Some(key))
+                .map(|item| item.id.clone())
+        };
+        DownloadsView {
+            items: queue
+                .items
+                .iter()
+                .map(|d| RemoteDownload::new(d, game_for(&d.key)))
+                .collect(),
+            completed: queue
+                .completed
+                .iter()
+                .map(|d| RemoteDownload::new(d, game_for(&d.key)))
+                .collect(),
+        }
+    }
+
+    fn install(&self, game: &str) -> Result<(), ApiError> {
+        let id: gu_core::GameId = game
+            .parse()
+            .map_err(|_| ApiError::bad_request("unknown game"))?;
+        let state = self.app.state::<AppState>();
+        let items = state.shared_items();
+        let item = items
+            .iter()
+            .find(|item| item.id.parse::<gu_core::GameId>().ok() == Some(id))
+            .ok_or_else(|| ApiError::bad_request("this game is not shared"))?;
+        if item.installed {
+            return Err(ApiError::conflict("this game is already installed"));
+        }
+        state.install_game(id).map_err(|e| {
+            tracing::warn!("remote install of {game}: {e:#}");
+            ApiError::bad_request(format!("{e:#}"))
+        })?;
+        let _ = self.app.emit("downloads-changed", state.downloads());
+        Ok(())
     }
 
     fn show_code(&self, code: &str, client: &str) {

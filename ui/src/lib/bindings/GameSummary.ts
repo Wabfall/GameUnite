@@ -40,4 +40,8 @@ remoteAltHost: string | null,
 /**
  * A newer version is available (Epic / GOG through their tools, D2).
  */
-updateAvailable: boolean, };
+updateAvailable: boolean, 
+/**
+ * The host's row id when this row is a remote game.
+ */
+remoteGame: string | null, };

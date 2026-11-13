@@ -18,6 +18,8 @@ pub struct RemoteGame {
     pub name: String,
     /// Store key of a PC game, used to find the local copy.
     pub key: Option<String>,
+    /// False for an owned PC game the host has not installed.
+    pub installed: bool,
     pub playtime_s: u64,
     pub last_played: Option<i64>,
     pub players_max: Option<u8>,
@@ -122,7 +124,7 @@ fn ensure_system(tx: &Transaction, g: &RemoteGame) -> Result<()> {
 fn update_remote(tx: &Transaction, id: i64, host_id: &str, g: &RemoteGame) -> Result<()> {
     tx.execute(
         "UPDATE games SET name = ?2, sort_name = ?3, description = ?4, genre = ?5, players_max = ?6, \
-         release_date = ?7, source = 'remote', remote_host = ?8, remote_game = ?9, \
+         release_date = ?7, installed = ?8, source = 'remote', remote_host = ?9, remote_game = ?10, \
          missing_since = NULL WHERE id = ?1",
         params![
             id,
@@ -132,6 +134,7 @@ fn update_remote(tx: &Transaction, id: i64, host_id: &str, g: &RemoteGame) -> Re
             g.genre,
             g.players_max,
             g.year.map(|y| y.to_string()),
+            g.installed,
             host_id,
             g.game_id
         ],
@@ -148,8 +151,8 @@ fn insert_remote(
 ) -> Result<i64> {
     tx.execute(
         "INSERT INTO games (system_id, path, name, sort_name, description, genre, players_max, \
-         release_date, source, root_id, remote_host, remote_game, added_at, updated_at) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'remote', 'remote', ?9, ?10, ?11, ?11)",
+         release_date, installed, source, root_id, remote_host, remote_game, added_at, updated_at) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 'remote', 'remote', ?10, ?11, ?12, ?12)",
         params![
             g.system,
             path,
@@ -159,6 +162,7 @@ fn insert_remote(
             g.genre,
             g.players_max,
             g.year.map(|y| y.to_string()),
+            g.installed,
             host_id,
             g.game_id,
             now
@@ -290,6 +294,7 @@ mod tests {
             system_name: system.to_uppercase(),
             name: name.into(),
             key: None,
+            installed: true,
             playtime_s: 0,
             last_played: None,
             players_max: None,
@@ -318,6 +323,7 @@ mod tests {
             .remove(0);
         assert_eq!(summary.key, remote_path("host-a", "7"));
         assert_eq!(summary.remote_host.as_deref(), Some("host-a"));
+        assert_eq!(summary.remote_game.as_deref(), Some("7"));
         assert_eq!(summary.playtime_s, 120);
         assert_eq!(summary.last_played, Some(1000));
         let detail = lib.game(summary.id).unwrap().unwrap();
@@ -333,6 +339,7 @@ mod tests {
         let mut lib = lib_with(&[("pcgames", "steam:7", "Portal")]);
         let mut game = remote("host-a", "77", "pcgames", "Portal");
         game.key = Some("steam:7".into());
+        game.installed = false;
         let report = lib.sync_remote("host-a", &[game], 2).unwrap();
         assert_eq!(report.added, 0);
         assert_eq!(report.merged, 1);
@@ -344,7 +351,40 @@ mod tests {
             .unwrap();
         assert_eq!(games.len(), 1);
         assert_eq!(games[0].remote_alt_host.as_deref(), Some("host-a"));
+        assert!(
+            games[0].installed,
+            "the local copy keeps its own installed state"
+        );
         assert!(lib.game(games[0].id).unwrap().unwrap().remote.unwrap().alt);
+    }
+
+    #[test]
+    fn a_remote_pc_game_keeps_its_not_installed_state_and_a_sync_updates_it() {
+        let mut lib = Library::open_in_memory().unwrap();
+        let mut game = remote("host-a", "7", "pcgames", "Owned");
+        game.key = Some("steam:7".into());
+        game.installed = false;
+        lib.sync_remote("host-a", std::slice::from_ref(&game), 2)
+            .unwrap();
+        let summary = lib
+            .list_games(&GameQuery {
+                system: Some("pcgames".into()),
+                ..GameQuery::default()
+            })
+            .unwrap()
+            .remove(0);
+        assert!(!summary.installed);
+        assert_eq!(summary.remote_game.as_deref(), Some("7"));
+        game.installed = true;
+        lib.sync_remote("host-a", &[game], 3).unwrap();
+        let summary = lib
+            .list_games(&GameQuery {
+                system: Some("pcgames".into()),
+                ..GameQuery::default()
+            })
+            .unwrap()
+            .remove(0);
+        assert!(summary.installed);
     }
 
     #[test]

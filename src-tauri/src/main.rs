@@ -275,6 +275,9 @@ fn main() {
             commands_remote_client::remote_pair_start,
             commands_remote_client::remote_pair_finish,
             commands_remote_client::remote_forget,
+            commands_remote_client::remote_downloads,
+            commands_remote_client::remote_install,
+            commands_remote_client::remote_resync,
         ])
         .setup(move |app| {
             let handle = app.handle().clone();
