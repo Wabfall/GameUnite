@@ -1,0 +1,21 @@
+[GENERIC DOWNLOAD_MANAGER] INFO: Getting game build, branch main...
+[GENERIC DOWNLOAD_MANAGER] INFO: Depot version: 1234567890
+[GENERIC DOWNLOAD_MANAGER] INFO: Getting manifests...
+[PROGRESS] INFO: = Progress: 0.00 0/1000000, Running for: 00:00:00, ETA: 00:00:00
+[PROGRESS] INFO: = Downloaded: 0.00 MiB, Written: 0.00 MiB
+[PROGRESS] INFO:  + Download	- 0.00 MiB/s (raw) / 0.00 MiB/s (decompressed)
+[PROGRESS] INFO:  + Disk	- 0.00 MiB/s (write) / 0.00 MiB/s (read)
+[PROGRESS] INFO: = Progress: 12.34 123400/1000000, Running for: 00:00:10, ETA: 00:01:11
+[PROGRESS] INFO: = Downloaded: 130.00 MiB, Written: 123.40 MiB
+[PROGRESS] INFO:  + Download	- 12.00 MiB/s (raw) / 18.00 MiB/s (decompressed)
+[PROGRESS] INFO:  + Disk	- 15.00 MiB/s (write) / 9.00 MiB/s (read)
+[PROGRESS] INFO: = Progress: 50.00 500000/1000000, Running for: 00:00:40, ETA: 00:00:40
+[PROGRESS] INFO: = Downloaded: 520.00 MiB, Written: 500.00 MiB
+[PROGRESS] INFO:  + Download	- 11.00 MiB/s (raw) / 17.00 MiB/s (decompressed)
+[PROGRESS] INFO:  + Disk	- 14.00 MiB/s (write) / 8.00 MiB/s (read)
+[PROGRESS] INFO: = Progress: 99.90 999000/1000000, Running for: 00:01:18, ETA: 00:00:00
+[PROGRESS] INFO: = Downloaded: 1010.00 MiB, Written: 999.00 MiB
+[PROGRESS] INFO:  + Download	- 1.00 MiB/s (raw) / 2.00 MiB/s (decompressed)
+[PROGRESS] INFO: = Progress: 100.00 1000000/1000000, Running for: 00:01:20, ETA: 00:00:00
+[PROGRESS] INFO: = Downloaded: 1010.00 MiB, Written: 1000.00 MiB
+[PROGRESS] INFO:  + Download	- 0.00 MiB/s (raw) / 0.00 MiB/s (decompressed)
