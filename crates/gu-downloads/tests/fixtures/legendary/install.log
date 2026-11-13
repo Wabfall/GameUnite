@@ -1,0 +1,26 @@
+[CLI] INFO: Logging in...
+[CLI] INFO: Getting game metadata...
+[CLI] INFO: Preparing download for "Hades" (Min)...
+[DLManager] INFO: Created 12 file tasks and 998 chunk tasks.
+[DLManager] INFO: = Progress: 0.10% (1/998), Running for 00:00:00, ETA: 00:00:00
+[DLManager] INFO:  - Downloaded: 1.40 MiB, Written: 0.00 MiB
+[DLManager] INFO:  - Cache usage: 1.40 MiB, active tasks: 16
+[DLManager] INFO:  + Download	- 1.20 MiB/s (raw) / 2.40 MiB/s (decompressed)
+[DLManager] INFO:  + Disk	- 0.00 MiB/s (write) / 0.00 MiB/s (read)
+[DLManager] INFO: = Progress: 12.34% (123/998), Running for 00:00:10, ETA: 00:01:20
+[DLManager] INFO:  - Downloaded: 123.45 MiB, Written: 90.10 MiB
+[DLManager] INFO:  - Cache usage: 10.00 MiB, active tasks: 16
+[DLManager] INFO:  + Download	- 10.00 MiB/s (raw) / 20.00 MiB/s (decompressed)
+[DLManager] INFO:  + Disk	- 12.00 MiB/s (write) / 4.00 MiB/s (read)
+[DLManager] INFO: = Progress: 48.00% (479/998), Running for 00:00:48, ETA: 00:00:52
+[DLManager] INFO:  - Downloaded: 480.00 MiB, Written: 420.00 MiB
+[DLManager] INFO:  + Download	- 9.50 MiB/s (raw) / 19.00 MiB/s (decompressed)
+[DLManager] INFO: = Progress: 99.00% (988/998), Running for 00:01:50, ETA: 00:00:01
+[DLManager] INFO:  - Downloaded: 990.00 MiB, Written: 980.00 MiB
+[DLManager] INFO:  + Download	- 2.00 MiB/s (raw) / 4.00 MiB/s (decompressed)
+[DLManager] INFO: = Progress: 100.00% (998/998), Running for 00:01:52, ETA: 00:00:00
+[DLManager] INFO:  - Downloaded: 1000.00 MiB, Written: 1000.00 MiB
+[DLManager] INFO:  + Download	- 0.00 MiB/s (raw) / 0.00 MiB/s (decompressed)
+[DLManager] INFO: Waiting for installation to finish...
+[CLI] WARNING: Launch parameters were not set, run "legendary launch --set-defaults Min" to set them.
+[CLI] INFO: Finished installation process in 112.42 seconds.
