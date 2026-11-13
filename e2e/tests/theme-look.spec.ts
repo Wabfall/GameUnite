@@ -77,4 +77,50 @@ test.describe("theme extension points", () => {
     await expect.poll(() => gu.view.evaluate((el) => getComputedStyle(el).getPropertyValue("--accent").trim())).toBe("#7b5cff");
     await expect(gu.page.locator("body")).toHaveAttribute("data-view", "system");
   });
+
+  test("system accent on the game page", async ({ gu }) => {
+    await gu.tab("systems");
+    await gu.nav("down", "accept");
+    await expect(gu.view).toHaveAttribute("data-system", "snes");
+    await gu.nav("down", "accept");
+    const scroller = gu.view.locator(".scroller");
+    await expect(scroller).toHaveAttribute("data-system", "snes");
+    await expect.poll(() => scroller.evaluate((el) => getComputedStyle(el).getPropertyValue("--accent").trim())).toBe("#7b5cff");
+  });
+
+  test("the theme choice shows the preview image", async ({ gu }) => {
+    await gu.nav("menu");
+    await gu.pick("Réglages…");
+    await gu.view.locator('.set-sec[data-sec="theme"]').click();
+    // The list of themes loads after the section opens: until then the choice has no options.
+    const img = gu.page.locator('button.opt:has-text("Essai") .opt-img');
+    await expect(async () => {
+      await gu.view.locator('.set-panel .set-item[data-item="theme"]').first().click();
+      try {
+        await expect(img).toBeVisible({ timeout: 1000 });
+      } catch (e) {
+        await gu.page.keyboard.press("Escape");
+        throw e;
+      }
+    }).toPass({ timeout: 20_000 });
+  });
+});
+
+test.describe("backdrop layer that replaces the background", () => {
+  test.use({
+    settings: { display: { theme: "essai" }, interface: { previews: false, uiSounds: false } },
+    files: {
+      "themes/essai/theme.json": JSON.stringify({
+        ...ESSAI,
+        backdrop: { ...ESSAI.backdrop, layer: { file: "fond.png", place: "replace", opacity: 1 } },
+      }),
+      "themes/essai/fond.png": png(64, 36, [40, 200, 120]),
+    },
+  });
+
+  test("the game backdrop is hidden", async ({ gu }) => {
+    await gu.expectFocusName(/.+/);
+    await expect(gu.page.locator(".stage")).toHaveClass(/replace/);
+    await expect(gu.page.locator(".stage > img:not(.layer)").first()).toBeHidden();
+  });
 });
