@@ -74,4 +74,9 @@ impl<R: Runtime> GuAndroid<R> {
     pub fn open_unknown_sources(&self) -> Result<(), String> {
         Err("unknown app sources are Android only".into())
     }
+
+    /// Android only: no usage access on desktop.
+    pub fn open_usage_access(&self) -> Result<(), String> {
+        Err("usage access is Android only".into())
+    }
 }

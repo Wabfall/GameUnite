@@ -203,4 +203,11 @@ impl<R: Runtime> GuAndroid<R> {
             .run_mobile_plugin("openUnknownSources", ())
             .map_err(|e| e.to_string())
     }
+
+    /// Android's usage-access screen, for exact play time (A1.2).
+    pub fn open_usage_access(&self) -> Result<(), String> {
+        self.0
+            .run_mobile_plugin("openUsageAccess", ())
+            .map_err(|e| e.to_string())
+    }
 }

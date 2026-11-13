@@ -4,7 +4,7 @@ use crate::state::AppState;
 use gu_app::setup::probe;
 use gu_app::setup::scratch;
 use gu_app::setup::steps::{
-    self, AccountsInfo, ExistingFrontend, PlayersInfo, RomsInfo, StoresInfo, WelcomeInfo,
+    self, AccountsInfo, ExistingFrontend, PlayersInfo, StoresInfo, WelcomeInfo,
 };
 use gu_app::setup::{load, save, SetupState, Step, StepStatus};
 use gu_library::GameQuery;
@@ -216,14 +216,25 @@ fn step_info(state: &AppState, step: Step) -> anyhow::Result<serde_json::Value> 
                 detected,
             })?
         }
-        Step::Roms => serde_json::to_value(RomsInfo {
-            candidates: probe::probe_from(
-                &probe::default_starts_from(),
-                gu_systems::catalog(),
-                Duration::from_secs(3),
-            ),
-            scratch_systems: scratch::default_systems(&gu_install::Catalog::embedded()),
-        })?,
+        Step::Roms => {
+            let scratch_systems = scratch::default_systems(&gu_install::Catalog::embedded());
+            // Android cannot scan storage without a SAF grant, and the step asks for the
+            // folder first instead of probing (spec §7.3).
+            let candidates = if cfg!(target_os = "android") {
+                Vec::new()
+            } else {
+                probe::probe_from(
+                    &probe::default_starts_from(),
+                    gu_systems::catalog(),
+                    Duration::from_secs(3),
+                )
+            };
+            serde_json::to_value(steps::roms_info(
+                cfg!(target_os = "android"),
+                candidates,
+                scratch_systems,
+            ))?
+        }
         Step::Emulators => {
             let systems = systems_with_games(state);
             serde_json::to_value(steps::emulators_info(
@@ -235,31 +246,38 @@ fn step_info(state: &AppState, step: Step) -> anyhow::Result<serde_json::Value> 
         Step::Bios => {
             let systems = systems_with_games(state);
             let table = gu_install::bios::table_embedded();
-            let mut src = src;
-            gu_app::emulators::add_installed(
-                &mut src.rules,
-                &gu_app::emulators::installed(&state.paths),
-                &state.paths.emulators_dir(),
-            );
-            gu_app::discover::add_found(
-                &mut src.rules,
-                &gu_app::discover::chosen(&state.paths, &settings),
-            );
-            let folder = |system: &str| {
-                let def = table.get(system)?;
-                let exe = gu_app::resolve::default_programs(&src, &gu_launcher::RealEnv)
-                    .into_iter()
-                    .map(|(_, exe)| exe)
-                    .find(|exe| gu_emu::identify(exe).is_some_and(|d| d.id == def.emulator));
-                gu_app::emulators::bios_folder(def, &|id| {
-                    if id == def.emulator {
-                        exe.clone()
-                    } else {
-                        None
-                    }
-                })
+            // Android apps cannot write into another app's private folder (spec §7.5):
+            // the step only lists the missing files for a by-hand copy.
+            let info = if cfg!(target_os = "android") {
+                steps::bios_info(&systems, &table, &|_| None)
+            } else {
+                let mut src = src;
+                gu_app::emulators::add_installed(
+                    &mut src.rules,
+                    &gu_app::emulators::installed(&state.paths),
+                    &state.paths.emulators_dir(),
+                );
+                gu_app::discover::add_found(
+                    &mut src.rules,
+                    &gu_app::discover::chosen(&state.paths, &settings),
+                );
+                let folder = |system: &str| {
+                    let def = table.get(system)?;
+                    let exe = gu_app::resolve::default_programs(&src, &gu_launcher::RealEnv)
+                        .into_iter()
+                        .map(|(_, exe)| exe)
+                        .find(|exe| gu_emu::identify(exe).is_some_and(|d| d.id == def.emulator));
+                    gu_app::emulators::bios_folder(def, &|id| {
+                        if id == def.emulator {
+                            exe.clone()
+                        } else {
+                            None
+                        }
+                    })
+                };
+                steps::bios_info(&systems, &table, &folder)
             };
-            serde_json::to_value(steps::bios_info(&systems, &table, &folder))?
+            serde_json::to_value(info)?
         }
         Step::Players => serde_json::to_value(PlayersInfo {
             players: state.players(),
@@ -387,6 +405,29 @@ fn apply_step(app: &AppHandle, step: Step, answers: &serde_json::Value) -> anyho
                     })?;
                 }
             }
+            // Android: folders picked through SAF keep their tree URI, never a plain path.
+            if let Some(roots) = value_at(answers, "rootsSaf").and_then(|v| v.as_array()) {
+                for root in roots {
+                    let (Some(path), Some(tree)) = (
+                        root.get("path").and_then(|v| v.as_str()),
+                        root.get("tree").and_then(|v| v.as_str()),
+                    ) else {
+                        continue;
+                    };
+                    let system = root
+                        .get("system")
+                        .and_then(|v| v.as_str())
+                        .map(String::from);
+                    state.change_settings(|s| {
+                        gu_app::roots::add_saf_root(
+                            &mut s.library,
+                            std::path::PathBuf::from(path),
+                            tree.to_string(),
+                            system.clone(),
+                        );
+                    })?;
+                }
+            }
             for path in strings_at(answers, "extraPaths") {
                 state.change_settings(|s| {
                     gu_app::roots::add_root(&mut s.library, std::path::PathBuf::from(path), None);
@@ -403,11 +444,35 @@ fn apply_step(app: &AppHandle, step: Step, answers: &serde_json::Value) -> anyho
                     state.queue_install(crate::state::InstallJob::Install { id });
                 }
             }
+            // Android: the catalogue's official channel, queued through the system installer
+            // or the store page (A2.2); desktop answers never carry this key.
+            if let Some(installs) = value_at(answers, "androidInstalls").and_then(|v| v.as_array())
+            {
+                for install in installs {
+                    let (Some(id), Some(channel)) = (
+                        install.get("id").and_then(|v| v.as_str()),
+                        install.get("channel").and_then(|v| v.as_str()),
+                    ) else {
+                        continue;
+                    };
+                    if !matches!(channel, "playStore" | "fdroid" | "apk") {
+                        continue;
+                    }
+                    state.queue_install(crate::state::InstallJob::Android {
+                        id: id.to_string(),
+                        channel: channel.to_string(),
+                    });
+                }
+            }
         }
         Step::Bios => {
-            if let Some(folder) = value_at(answers, "folder").and_then(|v| v.as_str()) {
-                if !folder.is_empty() {
-                    state.import_system_files(Path::new(folder))?;
+            // Android never downloads BIOS and cannot write into another app's private
+            // folder: the step is a by-hand checklist (spec §7.5).
+            if !cfg!(target_os = "android") {
+                if let Some(folder) = value_at(answers, "folder").and_then(|v| v.as_str()) {
+                    if !folder.is_empty() {
+                        state.import_system_files(Path::new(folder))?;
+                    }
                 }
             }
         }
@@ -423,6 +488,12 @@ fn apply_step(app: &AppHandle, step: Step, answers: &serde_json::Value) -> anyho
             }
             if let Some(on) = bool_at(answers, "fullscreen") {
                 state.settings_set("interface.startFullscreen", serde_json::json!(on))?;
+            }
+            // Android: choose GameUnite as the home app; Android itself asks the user to
+            // confirm (A0.3). Turning it off stays in Settings › Interface.
+            if cfg!(target_os = "android") && bool_at(answers, "homeApp") == Some(true) {
+                crate::commands_android::set_home_app(app.clone(), true)
+                    .map_err(anyhow::Error::msg)?;
             }
             state.sync_autostart();
         }

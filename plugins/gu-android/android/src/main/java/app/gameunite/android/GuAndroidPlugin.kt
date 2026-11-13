@@ -394,6 +394,17 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
+    /** Opens Android's usage-access screen, optional and used for exact play time (A1.2). */
+    @Command
+    fun openUsageAccess(invoke: Invoke) {
+        try {
+            activity.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            invoke.resolve()
+        } catch (e: Exception) {
+            invoke.reject(e.message ?: "Android refused to open its usage access settings")
+        }
+    }
+
     /** The system installer's result: the interface reloads the emulator list. */
     fun emitInstallResult(packageName: String, status: String) {
         val payload = mapOf("package" to packageName, "status" to status)

@@ -235,3 +235,18 @@ pub fn android_open_unknown_sources(app: AppHandle) -> Result<(), String> {
         Err("unknown app sources are Android only".into())
     }
 }
+
+/// Android's usage-access screen, optional and used for exact play time (A1.2).
+#[tauri::command]
+pub fn android_open_usage_access(app: AppHandle) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    {
+        use gu_android::GuAndroidExt;
+        app.gu_android().open_usage_access()
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        Err("usage access is Android only".into())
+    }
+}

@@ -25,6 +25,30 @@ pub struct RomsInfo {
     pub candidates: Vec<crate::setup::probe::Candidate>,
     /// Consoles a new collection can start with.
     pub scratch_systems: Vec<String>,
+    /// Android: storage cannot be scanned without a grant, so the step asks for a folder
+    /// through the Storage Access Framework instead of probing (spec §7.3).
+    pub pick_saf: bool,
+}
+
+/// Desktop probes the drives; Android cannot scan storage without a SAF grant.
+pub fn roms_info(
+    android: bool,
+    candidates: Vec<crate::setup::probe::Candidate>,
+    scratch_systems: Vec<String>,
+) -> RomsInfo {
+    if android {
+        RomsInfo {
+            candidates: Vec::new(),
+            scratch_systems,
+            pick_saf: true,
+        }
+    } else {
+        RomsInfo {
+            candidates,
+            scratch_systems,
+            pick_saf: false,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -127,6 +151,45 @@ pub struct EmulatorSystemInfo {
     pub configure_only: bool,
     pub emulator: Option<String>,
     pub note: String,
+    /// Android's official install channels for the chosen emulator (spec §7.5).
+    pub channels: Vec<AndroidChannelInfo>,
+}
+
+/// One official Android install channel from the catalogue (A2.1).
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AndroidChannelInfo {
+    /// `playStore`, `fdroid` or `apk`.
+    pub channel: String,
+    /// Version of the official APK, when the catalogue has one.
+    pub version: Option<String>,
+}
+
+fn android_channels(entry: &gu_install::Entry) -> Vec<AndroidChannelInfo> {
+    let Some(android) = entry.android_arm64.as_ref() else {
+        return Vec::new();
+    };
+    let mut channels = Vec::new();
+    if android.play_store {
+        channels.push(AndroidChannelInfo {
+            channel: "playStore".into(),
+            version: None,
+        });
+    }
+    if android.fdroid.is_some() {
+        channels.push(AndroidChannelInfo {
+            channel: "fdroid".into(),
+            version: None,
+        });
+    }
+    if let Some(apk) = android.apk.as_ref() {
+        channels.push(AndroidChannelInfo {
+            channel: "apk".into(),
+            version: Some(apk.version.clone()),
+        });
+    }
+    channels
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -159,6 +222,7 @@ pub fn emulators_info(
                     configure_only: false,
                     emulator: Some(e.id.clone()),
                     note: e.name.clone(),
+                    channels: android_channels(e),
                 };
             }
             if let Some(e) = entries
@@ -173,6 +237,7 @@ pub fn emulators_info(
                     configure_only: false,
                     emulator: Some(e.id.clone()),
                     note: e.name.clone(),
+                    channels: android_channels(e),
                 };
             }
             if let Some(e) = entries
@@ -187,6 +252,7 @@ pub fn emulators_info(
                     configure_only: false,
                     emulator: Some(e.id.clone()),
                     note: e.policy_note.clone(),
+                    channels: android_channels(e),
                 };
             }
             let e = entries.first();
@@ -198,6 +264,7 @@ pub fn emulators_info(
                 configure_only: true,
                 emulator: e.map(|e| e.id.clone()),
                 note: e.map(|e| e.policy_note.clone()).unwrap_or_default(),
+                channels: e.map(|e| android_channels(e)).unwrap_or_default(),
             }
         })
         .collect();
@@ -345,6 +412,38 @@ mod tests {
 
         let none = existing_info(None, 0, None, now, Vec::new());
         assert!(!none.found && !none.import && !none.sync);
+    }
+
+    #[test]
+    fn android_rom_folders_are_picked_instead_of_probed() {
+        let android = roms_info(true, Vec::new(), vec!["snes".to_string()]);
+        assert!(android.pick_saf);
+        assert!(android.candidates.is_empty());
+        let desktop = roms_info(false, Vec::new(), vec![]);
+        assert!(!desktop.pick_saf);
+    }
+
+    #[test]
+    fn android_emulators_carry_their_install_channels() {
+        let cat = gu_install::Catalog::embedded();
+        let info = emulators_info(&["dreamcast".to_string()], &BTreeSet::new(), &cat);
+        let dreamcast = &info.systems[0];
+        assert_eq!(dreamcast.emulator.as_deref(), Some("flycast"));
+        let channels: Vec<&str> = dreamcast
+            .channels
+            .iter()
+            .map(|c| c.channel.as_str())
+            .collect();
+        assert!(channels.contains(&"playStore"), "{channels:?}");
+        assert!(channels.contains(&"apk"), "{channels:?}");
+        assert_eq!(
+            dreamcast
+                .channels
+                .iter()
+                .find(|c| c.channel == "apk")
+                .and_then(|c| c.version.clone()),
+            Some("2.7".to_string())
+        );
     }
 
     #[test]

@@ -240,6 +240,8 @@ export const api = {
     invoke<void>("android_install", { id, channel }),
   /** Android: opens the "install unknown apps" screen for GameUnite. */
   androidOpenUnknownSources: () => invoke<void>("android_open_unknown_sources"),
+  /** Android: opens the usage-access screen, optional and used for exact play time. */
+  openUsageAccess: () => invoke<void>("android_open_usage_access"),
   uninstallEmulator: (id: string, keepData: boolean) => invoke<void>("uninstall_emulator", { id, keepData }),
   guidedInstall: (id: string) => invoke<void>("guided_install", { id }),
   installCore: (core: string) => invoke<void>("install_core", { core }),

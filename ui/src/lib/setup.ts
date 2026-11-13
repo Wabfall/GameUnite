@@ -1,3 +1,4 @@
+import type { Capabilities } from "./bindings/Capabilities";
 import type { SetupState } from "./bindings/SetupState";
 import type { Step } from "./bindings/Step";
 
@@ -22,7 +23,14 @@ export type StepInfos = Partial<Record<Step, unknown>>;
 type AnyInfo = Record<string, unknown> | null | undefined;
 
 /** A step with nothing found and nothing to propose is marked skipped and not shown. */
-function showStep(step: Step, info: AnyInfo): boolean {
+function showStep(step: Step, info: AnyInfo, caps: Capabilities | null): boolean {
+  // Android has no PC stores, ES-DE frontends, pad ordering or GPU level: those steps are
+  // desktop only (spec §7.5).
+  if (caps?.platform === "android" && (step === "existing" || step === "players" || step === "quality")) {
+    return false;
+  }
+  // No PC store on this platform (Android), and streaming hosts live in Settings › Remote.
+  if (step === "stores" && caps && caps.stores.length === 0) return false;
   if (!info) return step === "welcome" || step === "summary";
   switch (step) {
     case "existing":
@@ -40,8 +48,8 @@ function showStep(step: Step, info: AnyInfo): boolean {
   }
 }
 
-export function stepsToShow(infos: StepInfos): Step[] {
-  return STEP_ORDER.filter((step) => showStep(step, infos[step] as AnyInfo));
+export function stepsToShow(infos: StepInfos, caps: Capabilities | null = null): Step[] {
+  return STEP_ORDER.filter((step) => showStep(step, infos[step] as AnyInfo, caps));
 }
 
 /** The first step never answered (`welcome` for a new install). */
@@ -94,7 +102,7 @@ function tickedFrontend(value: unknown): Record<string, unknown>[] {
 }
 
 /** Default answers of a step, from what its information found. */
-export function defaultAnswers(step: Step, info: unknown): Record<string, unknown> {
+export function defaultAnswers(step: Step, info: unknown, caps: Capabilities | null = null): Record<string, unknown> {
   const i = (info ?? {}) as Record<string, unknown>;
   switch (step) {
     case "welcome":
@@ -123,6 +131,7 @@ export function defaultAnswers(step: Step, info: unknown): Record<string, unknow
         roots: candidates
           .filter((c) => Object.values(c.counts ?? {}).some((n) => n > 0))
           .map((c) => ({ path: c.path, system: c.system })),
+        rootsSaf: [] as { path: string; tree: string; system: string | null }[],
         extraPaths: [] as string[],
         scratch: false,
         scratchDrive: null as string | null,
@@ -130,7 +139,19 @@ export function defaultAnswers(step: Step, info: unknown): Record<string, unknow
       };
     }
     case "emulators": {
-      const systems = (i.systems ?? []) as { install?: boolean; guided?: boolean; emulator?: string | null }[];
+      const systems = (i.systems ?? []) as {
+        present?: boolean;
+        install?: boolean;
+        guided?: boolean;
+        emulator?: string | null;
+        channels?: { channel: string; version: string | null }[];
+      }[];
+      if (caps?.platform === "android") {
+        const androidInstalls = systems
+          .filter((s) => !s.present && s.emulator && (s.channels?.length ?? 0) > 0)
+          .map((s) => ({ id: s.emulator as string, channel: (s.channels as { channel: string }[])[0].channel }));
+        return { install: [], androidInstalls };
+      }
       return {
         install: systems
           .filter((s) => (s.install === true || s.guided === true) && s.emulator)
@@ -142,6 +163,7 @@ export function defaultAnswers(step: Step, info: unknown): Record<string, unknow
     case "quality":
       return { widescreen: true };
     case "startup":
+      if (caps?.platform === "android") return { homeApp: false };
       return { startWithWindows: i.startWithWindows === true, fullscreen: i.fullscreen !== false };
     default:
       return {};
