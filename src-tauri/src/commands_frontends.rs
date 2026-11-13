@@ -17,7 +17,7 @@ use ts_rs::TS;
 #[ts(export)]
 pub struct FrontendRow {
     pub kind: Kind,
-    /// The install folder, the Pegasus metadata file, or Playnite's library folder.
+    /// The install folder, the Pegasus metadata file, Playnite's or OpenEmu's library folder.
     pub dir: String,
     pub games: usize,
     /// Most recent modification of the frontend's data files, in Unix seconds (0: unknown).
@@ -64,6 +64,9 @@ pub(crate) fn detect_frontends(state: &AppState) -> Vec<FrontendRow> {
     }
 
     if let Some(installed) = gu_frontends::playnite::detect(state.home()) {
+        push(installed.kind, installed.dir);
+    }
+    if let Some(installed) = gu_frontends::openemu::detect(state.home()) {
         push(installed.kind, installed.dir);
     }
     rows
@@ -152,6 +155,7 @@ fn modified(kind: Kind, dir: &Path) -> i64 {
         }
         Kind::Pegasus => vec![dir.to_path_buf()],
         Kind::Playnite => vec![dir.join("games.db")],
+        Kind::OpenEmu => vec![dir.join(gu_frontends::openemu::DB_NAME)],
     };
     paths
         .into_iter()

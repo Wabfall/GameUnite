@@ -7,6 +7,6 @@ export type ExistingInfo = { found: boolean, location: string | null, games: num
  */
 sync: boolean, 
 /**
- * RetroBat, LaunchBox, Pegasus and Playnite found on this PC.
+ * RetroBat, LaunchBox, Pegasus, Playnite and OpenEmu found on this machine.
  */
 frontends: Array<ExistingFrontend>, };

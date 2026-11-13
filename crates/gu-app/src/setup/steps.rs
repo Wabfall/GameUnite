@@ -71,7 +71,7 @@ pub struct StartupInfo {
 #[ts(export)]
 pub struct ExistingFrontend {
     pub kind: gu_frontends::Kind,
-    /// The install folder, the Pegasus metadata file, or Playnite's library folder.
+    /// The install folder, the Pegasus metadata file, Playnite's or OpenEmu's library folder.
     pub dir: String,
     pub games: usize,
     /// Most recent modification of its data files, in Unix seconds (0: unknown).
@@ -89,7 +89,7 @@ pub struct ExistingInfo {
     pub import: bool,
     /// Keep the ES-DE gamelists in sync only when ES-DE was used in the last 30 days.
     pub sync: bool,
-    /// RetroBat, LaunchBox, Pegasus and Playnite found on this PC.
+    /// RetroBat, LaunchBox, Pegasus, Playnite and OpenEmu found on this machine.
     pub frontends: Vec<ExistingFrontend>,
 }
 

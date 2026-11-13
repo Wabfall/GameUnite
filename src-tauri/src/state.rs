@@ -157,6 +157,7 @@ pub(crate) fn frontend_snapshot(kind: gu_frontends::Kind, dir: &Path) -> gu_fron
         gu_frontends::Kind::LaunchBox => gu_frontends::launchbox::read(dir),
         gu_frontends::Kind::Pegasus => gu_frontends::pegasus::read(dir),
         gu_frontends::Kind::Playnite => gu_frontends::playnite::read(dir),
+        gu_frontends::Kind::OpenEmu => gu_frontends::openemu::read(dir),
     }
 }
 

@@ -945,7 +945,7 @@
   "setup.existing.import_frontend": "Import this frontend",
   "frontends.settings": "Import from another frontend",
   "frontends.title": "Import from another frontend",
-  "frontends.help": "Bring metadata, covers, favorites, play time and collections from RetroBat, LaunchBox, Pegasus or Playnite. Nothing is changed in the other frontend.",
+  "frontends.help": "Bring metadata, covers, favorites, play time and collections from RetroBat, LaunchBox, Pegasus, Playnite or OpenEmu. Nothing is changed in the other frontend.",
   "frontends.loading": "Looking for other frontends...",
   "frontends.none": "No frontend found. Add its folder as a game folder first (Settings > Library > Game folders).",
   "frontends.kind.retroBat": "RetroBat",
@@ -973,5 +973,6 @@
   "download.on_host": "On {host}",
   "download.install_on_host": "Install on {host}",
   "download.install_on_host_started": "Install started on {host}",
-  "download.confirm_on_host": "Confirm on {host} (Steam's window)"
+  "download.confirm_on_host": "Confirm on {host} (Steam's window)",
+  "frontends.kind.openEmu": "OpenEmu"
 }

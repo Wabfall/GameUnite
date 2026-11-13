@@ -21,7 +21,9 @@ line below is blank on purpose; none of it was invented or copied from another m
   the release job and attached to the GitHub release.
 - **M3.2**: the first-run setup answers on macOS: `~/ROMs`, `~/Documents`, `~/Games`, every
   `/Volumes` share (including SMB mounts), emulators in `/Applications`, `~/Applications`
-  and Homebrew's Caskroom, plus the Login Item. The optional OpenEmu importer is not done.
+  and Homebrew's Caskroom, plus the Login Item. The OpenEmu importer reads OpenEmu's
+  `Library.storedata` when one exists (titles, ROM paths, rating, favorites, play counts and
+  times, cover art); it never writes to OpenEmu's library.
 - **M3.3**: this checklist. Running it, writing the times and fixing what blocks is the test.
 
 ## 1. Before the clock
@@ -104,7 +106,7 @@ mouse had to do.
       respond and the screen.
 - [ ] **Existing collection.** On this fresh account nothing should be found, so the step may
       be hidden. Observe: if it shows, what it claims to have found (ES-DE, Playnite,
-      LaunchBox, RetroBat, Pegasus). Write down the path it reports; nothing from another
+      LaunchBox, RetroBat, Pegasus, OpenEmu). Write down the path it reports; nothing from another
       account should appear. If it is hidden, write "skipped (nothing found)".
 - [ ] **ROM folders.** Observe: the candidates include `~/ROMs`, `~/Documents`, `~/Games`, every
       `/Volumes/<name>` that is not the system volume, and the NAS share, with per-system
