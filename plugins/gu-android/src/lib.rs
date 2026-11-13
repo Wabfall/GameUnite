@@ -27,6 +27,28 @@ pub struct PadInfo {
     pub product_id: i32,
 }
 
+/// A folder chosen with `ACTION_OPEN_DOCUMENT_TREE`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SafFolder {
+    /// The `content://…/tree/…` URI kept in the library root.
+    pub tree: String,
+    /// A readable path for the settings screen.
+    pub path: String,
+}
+
+/// One child document returned by the plugin's `listTree`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SafEntry {
+    pub name: String,
+    /// The `content://…/document/…` URI of this child.
+    pub document: String,
+    pub is_dir: bool,
+    pub size: u64,
+    pub modified: Option<i64>,
+}
+
 /// Access to the Android plugin from Rust code.
 pub trait GuAndroidExt<R: Runtime> {
     fn gu_android(&self) -> &GuAndroid<R>;

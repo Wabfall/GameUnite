@@ -766,6 +766,7 @@
   "roots.folders.one": "{n} folder",
   "roots.folders.other": "{n} folders",
   "roots.add": "Add a folder",
+  "roots.pickFolder": "Pick a folder",
   "roots.all": "All consoles",
   "roots.watch": "Watch for changes",
   "roots.network": "Network: rescanned every {n} min",

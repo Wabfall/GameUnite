@@ -15,6 +15,7 @@
 
   const order = $derived(systems.map((s) => s.id));
   const nameOf = (id: string) => systems.find((s) => s.id === id)?.fullName ?? id;
+  const android = $derived(ui.capabilities?.platform === "android");
 
   async function load() {
     try {
@@ -56,6 +57,24 @@
         ui.notify(ui.errorText(e));
       }
     });
+  }
+
+  async function pickAndroidFolder() {
+    try {
+      const folder = await api.pickRomFolder();
+      await pickSystem(folder.path, async (system) => {
+        try {
+          await api.rootAddSaf(folder.path, folder.tree, system);
+          ui.importing = true;
+          ui.settingsVersion++;
+          await load();
+        } catch (e) {
+          ui.notify(ui.errorText(e));
+        }
+      });
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
   }
 
   async function actions(r: RootRow) {
@@ -106,8 +125,8 @@
       </div>
       <div class="set-panel wide">
         <div class="set-items">
-          <button class="fx set-item" data-roots-action="add" tabindex="-1" onclick={() => (picking = true)}>
-            {t("roots.add")}
+          <button class="fx set-item" data-roots-action="add" tabindex="-1" onclick={() => (android ? pickAndroidFolder() : (picking = true))}>
+            {android ? t("roots.pickFolder") : t("roots.add")}
           </button>
           <div class="set-sep"></div>
           {#each roots as r (r.id)}

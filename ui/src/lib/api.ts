@@ -44,6 +44,7 @@ import type { Nav } from "./bindings/Nav";
 import type { OrganisePlanView } from "./bindings/OrganisePlanView";
 import type { PadButton } from "./bindings/PadButton";
 import type { PadChanged } from "./bindings/PadChanged";
+import type { PickedFolder } from "./bindings/PickedFolder";
 import type { PairingCode } from "./bindings/PairingCode";
 import type { Player } from "./bindings/Player";
 import type { QualityInfo } from "./bindings/QualityInfo";
@@ -180,6 +181,11 @@ export const api = {
   frontendImport: (kind: Kind, dir: string, dryRun: boolean) =>
     invoke<FrontendReport>("frontend_import", { kind, dir, dryRun }),
   rootAdd: (path: string, system: string | null) => invoke<string>("root_add", { path, system }),
+  /** Android: opens the system folder picker and keeps the SAF permission. */
+  pickRomFolder: () => invoke<PickedFolder>("pick_rom_folder"),
+  /** Android: adds a root read through its `content://` tree. */
+  rootAddSaf: (path: string, tree: string, system: string | null) =>
+    invoke<string>("root_add_saf", { path, tree, system }),
   rootRemove: (id: string) => invoke<void>("root_remove", { id }),
   rootSetWatch: (id: string, on: boolean) => invoke<void>("root_set_watch", { id, on }),
   unrecognisedList: () => invoke<UnrecognisedRow[]>("unrecognised_list"),

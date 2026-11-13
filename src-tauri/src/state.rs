@@ -12,7 +12,7 @@ use gu_app::esde_sync::{self, FlushReport, ESDE_PROCESS};
 use gu_app::home::{load_home, reset_home, save_home};
 use gu_app::media_files::{copy_as_cover, media_root};
 use gu_app::modes::{self, valid_code, CodeCheck, CodeGate};
-use gu_app::pipeline::{load_sources, Sources};
+use gu_app::pipeline::{load_sources, load_sources_with, Sources};
 use gu_app::play::{self, Ended, FailureKind, LaunchFailure, PlayConfig, Running, Started};
 use gu_app::resolve::{self, EmulatorChoice};
 use gu_app::scrape_run::{build_engine, run_next, JobResult, ScrapeCtx};
@@ -21,7 +21,7 @@ use gu_app::settings::{
 };
 use gu_app::settings_edit::{apply_setting, reset, Effect};
 use gu_app::themes::{self, ThemeEntry, ThemeView};
-use gu_core::{AppPaths, GameId, MediaKind};
+use gu_core::{AppPaths, FsStorage, GameId, MediaKind, Storage};
 use gu_events::{Event, Outcome};
 use gu_input::{Btn, InputHandle, Nav, PadKind, REMAP_ACTIONS, REMAP_BUTTONS};
 use gu_launcher::{HostEnv, RealEnv};
@@ -180,6 +180,8 @@ pub struct AppState {
     host_env: Mutex<Option<Arc<dyn HostEnv>>>,
     /// Android: starts intents and reads usage stats.
     intent_host: Mutex<Option<Arc<dyn IntentHost>>>,
+    /// Where ROM folders are read: local files, or the Android SAF bridge.
+    storage: Mutex<Arc<dyn Storage>>,
 }
 
 fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -259,6 +261,7 @@ impl AppState {
             rom_watch: Mutex::new(None),
             host_env: Mutex::new(None),
             intent_host: Mutex::new(None),
+            storage: Mutex::new(Arc::new(FsStorage)),
         };
         state.resume_downloads();
         Ok(state)
@@ -340,6 +343,17 @@ impl AppState {
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
     pub fn set_intent_host(&self, host: Arc<dyn IntentHost>) {
         *locked(&self.intent_host) = Some(host);
+    }
+
+    /// Android: reads ROM folders through the Storage Access Framework.
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    pub fn set_storage(&self, storage: Arc<dyn Storage>) {
+        *locked(&self.storage) = storage;
+        *locked(&self.sources) = None;
+    }
+
+    pub fn storage(&self) -> Arc<dyn Storage> {
+        locked(&self.storage).clone()
     }
 
     fn host_env(&self) -> Arc<dyn HostEnv> {
@@ -1160,7 +1174,12 @@ impl AppState {
         let mut cached = locked(&self.sources);
         cached
             .get_or_insert_with(|| {
-                let mut src = load_sources(&self.settings(), &self.home, &self.paths.systems_dir());
+                let mut src = load_sources_with(
+                    &self.settings(),
+                    &self.home,
+                    &self.paths.systems_dir(),
+                    self.storage(),
+                );
                 gu_app::emulators::add_installed(
                     &mut src.rules,
                     &gu_app::emulators::installed(&self.paths),

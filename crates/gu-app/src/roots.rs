@@ -1,6 +1,7 @@
-//! Library roots: the folders that contain games (spec 5.1).
+//! Library roots: the folders that contain games (spec 5.1, 7.3).
 
 use crate::settings::{LibrarySettings, Settings};
+use gu_core::{FsStorage, Loc, Storage};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use ts_rs::TS;
@@ -16,9 +17,31 @@ pub struct LibraryRoot {
     pub id: String,
     #[ts(type = "string")]
     pub path: PathBuf,
+    /// Android: the `content://…/tree/…` URI the user picked (spec §7.3); `path` is then the
+    /// readable form of that tree.
+    #[serde(default)]
+    pub tree: Option<String>,
     /// `None`: a multi-system root, one system per sub-folder.
     pub system: Option<String>,
     pub watch: bool,
+}
+
+impl LibraryRoot {
+    /// Where the scanner reads this root.
+    pub fn loc(&self) -> Loc {
+        match &self.tree {
+            Some(tree) => Loc::tree_root(tree),
+            None => Loc::Path(self.path.clone()),
+        }
+    }
+}
+
+/// The exact local path on desktop, the readable SAF path on Android.
+fn shown_path(storage: &dyn Storage, loc: &Loc) -> PathBuf {
+    match loc.as_path() {
+        Some(path) => path.to_path_buf(),
+        None => PathBuf::from(storage.display_path(loc)),
+    }
 }
 
 /// Adds the old single ROM folder as the main root, once.
@@ -32,27 +55,53 @@ pub fn migrate_rom_dir(lib: &mut LibrarySettings, rom_dir: Option<&Path>) -> boo
     lib.roots.push(LibraryRoot {
         id: MAIN.into(),
         path: path.to_path_buf(),
+        tree: None,
         system: None,
         watch: true,
     });
     true
 }
 
-/// Adds a root and returns its id (`r1`, `r2`…), the first free one.
-pub fn add_root(lib: &mut LibrarySettings, path: PathBuf, system: Option<String>) -> String {
+fn next_id(lib: &LibrarySettings) -> String {
     let mut n = 1;
-    let id = loop {
+    loop {
         let id = format!("r{n}");
         if !lib.roots.iter().any(|r| r.id == id) {
-            break id;
+            return id;
         }
         n += 1;
-    };
+    }
+}
+
+/// Adds a root and returns its id (`r1`, `r2`…), the first free one.
+pub fn add_root(lib: &mut LibrarySettings, path: PathBuf, system: Option<String>) -> String {
+    let id = next_id(lib);
     lib.roots.push(LibraryRoot {
         id: id.clone(),
         path,
+        tree: None,
         system,
         watch: true,
+    });
+    id
+}
+
+/// Adds a folder chosen with the Android Storage Access Framework: the tree URI is kept so the
+/// scanner can walk it after a restart (spec §7.3).
+pub fn add_saf_root(
+    lib: &mut LibrarySettings,
+    path: PathBuf,
+    tree: String,
+    system: Option<String>,
+) -> String {
+    let id = next_id(lib);
+    lib.roots.push(LibraryRoot {
+        id: id.clone(),
+        path,
+        tree: Some(tree),
+        system,
+        // The file-event watcher cannot watch a content:// tree; imports stay manual.
+        watch: false,
     });
     id
 }
@@ -63,6 +112,7 @@ pub fn effective_roots(settings: &Settings, sources_rom_root: &Path) -> Vec<Libr
         vec![LibraryRoot {
             id: MAIN.into(),
             path: sources_rom_root.to_path_buf(),
+            tree: None,
             system: None,
             watch: true,
         }]
@@ -76,9 +126,9 @@ pub fn effective_roots(settings: &Settings, sources_rom_root: &Path) -> Vec<Libr
 pub struct SystemDir {
     pub root_id: String,
     /// The root folder: `%ROMPATH%` for this system's commands.
-    pub root: PathBuf,
+    pub root: Loc,
     pub system: String,
-    pub dir: PathBuf,
+    pub dir: Loc,
     /// Only these files of `dir` (relative, `/` separators) are games; loose files of a root.
     pub only: Option<Vec<String>>,
 }
@@ -95,8 +145,9 @@ pub struct Resolved {
     pub unrecognised: Vec<PathBuf>,
 }
 
-/// Turns roots into system folders, unknown folders and loose files.
+/// Turns roots into system folders, unknown folders and loose files, reading through `storage`.
 pub fn resolve(
+    storage: &dyn Storage,
     roots: &[LibraryRoot],
     catalog: &gu_systems::Catalog,
     fixes: &std::collections::BTreeMap<String, String>,
@@ -107,62 +158,60 @@ pub fn resolve(
     let recogniser = Recogniser::new(catalog);
     let mut out = Resolved::default();
     for root in roots {
+        let root_loc = root.loc();
         if let Some(system) = &root.system {
             out.dirs.push(SystemDir {
                 root_id: root.id.clone(),
-                root: root.path.clone(),
+                root: root_loc.clone(),
                 system: system.clone(),
-                dir: root.path.clone(),
+                dir: root_loc,
                 only: None,
             });
             continue;
         }
-        let mut entries: Vec<_> = match std::fs::read_dir(&root.path) {
-            Ok(rd) => rd.flatten().collect(),
-            Err(_) => continue,
-        };
-        entries.sort_by_key(|e| e.file_name());
+        let mut entries = storage.list(&root_loc);
+        entries.sort_by(|a, b| a.name.cmp(&b.name));
         let mut loose: BTreeMap<String, Vec<String>> = BTreeMap::new();
         for entry in entries {
-            let name = entry.file_name().to_string_lossy().into_owned();
+            let name = entry.name.clone();
             if name.starts_with('.') {
                 continue;
             }
-            let path = entry.path();
-            if path.is_dir() {
+            if entry.is_dir {
                 let system = fixes
                     .get(&folder_key(&name))
                     .cloned()
                     .or_else(|| recogniser.folder(&name).map(str::to_string))
-                    .or_else(|| agreed_system(&recogniser, &path));
+                    .or_else(|| agreed_system(&recogniser, storage, &entry.loc));
                 match system {
                     Some(system) => out.dirs.push(SystemDir {
                         root_id: root.id.clone(),
-                        root: root.path.clone(),
+                        root: root_loc.clone(),
                         system,
-                        dir: path,
+                        dir: entry.loc,
                         only: None,
                     }),
-                    None => out.unknown_folders.push(path),
+                    None => out.unknown_folders.push(shown_path(storage, &entry.loc)),
                 }
             } else if gu_systems::debris::is_debris(&name) {
                 continue;
-            } else if let Some((system, _)) = recogniser.file(&path) {
+            } else if let Some((system, _)) = recogniser.file_in(storage, &entry.loc) {
                 loose
                     .entry(system.to_string())
                     .or_default()
                     .push(name.clone());
-                out.loose.push((path, system.to_string()));
+                out.loose
+                    .push((shown_path(storage, &entry.loc), system.to_string()));
             } else {
-                out.unrecognised.push(path);
+                out.unrecognised.push(shown_path(storage, &entry.loc));
             }
         }
         for (system, files) in loose {
             out.dirs.push(SystemDir {
                 root_id: root.id.clone(),
-                root: root.path.clone(),
+                root: root_loc.clone(),
                 system,
-                dir: root.path.clone(),
+                dir: root_loc.clone(),
                 only: Some(files),
             });
         }
@@ -170,20 +219,30 @@ pub fn resolve(
     out
 }
 
+/// Kept for desktop callers that read local folders only.
+pub fn resolve_fs(
+    roots: &[LibraryRoot],
+    catalog: &gu_systems::Catalog,
+    fixes: &std::collections::BTreeMap<String, String>,
+) -> Resolved {
+    resolve(&FsStorage, roots, catalog, fixes)
+}
+
 /// A folder whose sampled files all belong to one system.
 fn agreed_system<'c>(
     recogniser: &gu_systems::recognise::Recogniser<'c>,
-    folder: &Path,
+    storage: &dyn Storage,
+    folder: &Loc,
 ) -> Option<String> {
     let mut files = Vec::new();
-    collect_files(folder, &mut files);
+    collect_files(storage, folder, &mut files);
     let mut found: Option<&str> = None;
     for file in files {
-        let name = file.file_name().map(|n| n.to_string_lossy().into_owned());
+        let name = file.file_name();
         if name.as_deref().is_some_and(gu_systems::debris::is_debris) {
             continue;
         }
-        let Some((system, _)) = recogniser.file(&file) else {
+        let Some((system, _)) = recogniser.file_in(storage, &file) else {
             continue;
         };
         match found {
@@ -195,28 +254,23 @@ fn agreed_system<'c>(
     found.map(str::to_string)
 }
 
-fn collect_files(dir: &Path, out: &mut Vec<PathBuf>) {
+fn collect_files(storage: &dyn Storage, dir: &Loc, out: &mut Vec<Loc>) {
     if out.len() >= 20 {
         return;
     }
-    let mut entries: Vec<_> = match std::fs::read_dir(dir) {
-        Ok(rd) => rd.flatten().collect(),
-        Err(_) => return,
-    };
-    entries.sort_by_key(|e| e.file_name());
+    let mut entries = storage.list(dir);
+    entries.sort_by(|a, b| a.name.cmp(&b.name));
     for entry in entries {
         if out.len() >= 20 {
             return;
         }
-        let name = entry.file_name().to_string_lossy().into_owned();
-        if name.starts_with('.') {
+        if entry.name.starts_with('.') {
             continue;
         }
-        let path = entry.path();
-        if path.is_dir() {
-            collect_files(&path, out);
+        if entry.is_dir {
+            collect_files(storage, &entry.loc, out);
         } else {
-            out.push(path);
+            out.push(entry.loc);
         }
     }
 }
@@ -230,6 +284,14 @@ mod tests {
         std::fs::write(p, b"").unwrap();
     }
 
+    fn resolve(
+        roots: &[LibraryRoot],
+        catalog: &gu_systems::Catalog,
+        fixes: &std::collections::BTreeMap<String, String>,
+    ) -> Resolved {
+        super::resolve(&FsStorage, roots, catalog, fixes)
+    }
+
     #[test]
     fn multi_system_root_with_any_folder_names() {
         let tmp = tempfile::tempdir().unwrap();
@@ -241,6 +303,7 @@ mod tests {
         let root = LibraryRoot {
             id: MAIN.into(),
             path: tmp.path().into(),
+            tree: None,
             system: None,
             watch: true,
         };
@@ -248,12 +311,7 @@ mod tests {
         let dirs: Vec<_> = r
             .dirs
             .iter()
-            .map(|d| {
-                (
-                    d.system.as_str(),
-                    d.dir.file_name().unwrap().to_string_lossy().into_owned(),
-                )
-            })
+            .map(|d| (d.system.as_str(), d.dir.file_name().unwrap()))
             .collect();
         assert!(dirs.contains(&("snes", "snes".into())));
         assert!(dirs.contains(&("gba", "Nintendo - Game Boy Advance".into())));
@@ -273,6 +331,7 @@ mod tests {
         let root = LibraryRoot {
             id: MAIN.into(),
             path: tmp.path().into(),
+            tree: None,
             system: None,
             watch: true,
         };
@@ -290,12 +349,14 @@ mod tests {
         let single = LibraryRoot {
             id: "r1".into(),
             path: tmp.path().join("ps2"),
+            tree: None,
             system: Some("ps2".into()),
             watch: true,
         };
         let multi = LibraryRoot {
             id: MAIN.into(),
             path: tmp.path().into(),
+            tree: None,
             system: None,
             watch: true,
         };
@@ -332,5 +393,23 @@ mod tests {
         let b = add_root(&mut lib, PathBuf::from(r"\\nas\roms"), None);
         assert_ne!(a, b);
         assert!(lib.roots.iter().all(|r| r.watch));
+    }
+
+    #[test]
+    fn saf_root_keeps_its_tree_and_is_not_watched() {
+        let mut lib = LibrarySettings::default();
+        let id = add_saf_root(
+            &mut lib,
+            PathBuf::from("/storage/emulated/0/ROMs"),
+            "content://com.android.externalstorage.documents/tree/primary%3AROMs".into(),
+            None,
+        );
+        let root = lib.roots.iter().find(|r| r.id == id).unwrap();
+        assert_eq!(
+            root.tree.as_deref(),
+            Some("content://com.android.externalstorage.documents/tree/primary%3AROMs")
+        );
+        assert!(!root.watch);
+        assert_eq!(root.loc().display(), "/storage/emulated/0/ROMs");
     }
 }

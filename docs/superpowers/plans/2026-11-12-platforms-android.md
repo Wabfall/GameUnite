@@ -146,10 +146,10 @@ Add one test per real command family of the Android catalog (pick five systems w
 - Create: `crates/gu-core/src/storage.rs`, `Saf.kt`
 - Modify: the S1 scanner and roots (`gu-app/src/roots.rs`, `gu-esde/src/scan.rs` through the trait), `ui/src/components/FolderPicker.svelte` (Android: system picker)
 
-- [ ] **Step 1: Write the failing tests**: `trait Storage { fn list(&self, dir: &Loc) -> Vec<Entry>; fn read_head(&self, file: &Loc, n: usize) -> Option<Vec<u8>>; fn display_path(&self, loc: &Loc) -> String; fn file_path(&self, loc: &Loc) -> Option<PathBuf>; }` with `Loc` either a path or a `content://` tree document; `FsStorage` passes S1's existing tests unchanged; a `FakeSaf` storage with a tree of documents makes `scan_system` and `roots::resolve` return the same games as the file version of the same tree.
-- [ ] **Step 2: Implement**: the scanner and the recogniser's `sniff` take a `&dyn Storage` (refactor without behaviour change on desktop: run the full test suite); Kotlin `Saf.kt`: `pickFolder()` (`ACTION_OPEN_DOCUMENT_TREE`, then `takePersistableUriPermission`), `listTree(uri)` (`DocumentsContract.buildChildDocumentsUriUsingTree`, columns id, name, mime, size, last modified), `readHead(uri, n)`, `filePath(uri)` (for primary and SD storage, `DocumentsContract.getTreeDocumentId` mapped to `/storage/<volume>/<path>`; `null` when the provider is not local); a root on Android stores its tree URI. The launch context gets `rom_saf` (document URI) and `rom_path` (when known).
-- [ ] **Step 3: Check** on the handheld: pick the ROM folder on the SD card, scan, launch through both a SAF-accepting emulator and a path-only one.
-- [ ] **Step 4: Commit** `feat(android): ROM folders through the Storage Access Framework`.
+- [x] **Step 1: Write the failing tests**: `trait Storage { fn list(&self, dir: &Loc) -> Vec<Entry>; fn read_head(&self, file: &Loc, n: usize) -> Option<Vec<u8>>; fn display_path(&self, loc: &Loc) -> String; fn file_path(&self, loc: &Loc) -> Option<PathBuf>; }` with `Loc` either a path or a `content://` tree document; `FsStorage` passes S1's existing tests unchanged; a `FakeSaf` storage with a tree of documents makes `scan_system` and `roots::resolve` return the same games as the file version of the same tree.
+- [x] **Step 2: Implement**: the scanner and the recogniser's `sniff` take a `&dyn Storage` (refactor without behaviour change on desktop: run the full test suite); Kotlin `Saf.kt`: `pickFolder()` (`ACTION_OPEN_DOCUMENT_TREE`, then `takePersistableUriPermission`), `listTree(uri)` (`DocumentsContract.buildChildDocumentsUriUsingTree`, columns id, name, mime, size, last modified), `readHead(uri, n)`, `filePath(uri)` (for primary and SD storage, `DocumentsContract.getTreeDocumentId` mapped to `/storage/<volume>/<path>`; `null` when the provider is not local); a root on Android stores its tree URI. The launch context gets `rom_saf` (document URI) and `rom_path` (when known).
+- [ ] **Step 3: Check** on the handheld: pick the ROM folder on the SD card, scan, launch through both a SAF-accepting emulator and a path-only one. **For Wabfall: needs the handheld and a real SD card (A1.5).**
+- [x] **Step 4: Commit** `feat(android): ROM folders through the Storage Access Framework`.
 
 ### Task A1.4: PC games through Moonlight (spike, then build)
 
@@ -176,7 +176,7 @@ Add one test per real command family of the Android catalog (pick five systems w
 **Files:** `Installer.kt`, `crates/gu-install/src/android.rs`, `src-tauri/src/install.rs`
 
 - [ ] **Step 1: Failing tests** (Rust, fake plugin): choosing "APK" downloads with the existing downloader, checks SHA-256, then calls `installApk(path)`; without the "install unknown apps" permission, the plugin returns `NeedsPermission` and the UI opens `Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES` for GameUnite with an explanation; "Play Store" opens `market://details?id=<package>` (fallback `https://play.google.com/store/apps/details?id=`); "F-Droid" opens `fdroid.app://details?id=` or the F-Droid web page.
-- [ ] **Step 2: Implement** Kotlin `installApk` with a `PackageInstaller` session (the system shows its confirmation; the result comes back through a `PendingIntent` broadcast) and `packages` refreshed after install.
+- [x] **Step 2: Implement** Kotlin `installApk` with a `PackageInstaller` session (the system shows its confirmation; the result comes back through a `PendingIntent` broadcast) and `packages` refreshed after install.
 - [ ] **Step 3: Commit** `feat(android): install emulators through the store, F-Droid or the system installer`.
 
 ### Task A2.3: What can be configured

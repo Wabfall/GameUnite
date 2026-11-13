@@ -5,6 +5,11 @@
  */
 export type LibraryRoot = { id: string, path: string, 
 /**
+ * Android: the `content://…/tree/…` URI the user picked (spec §7.3); `path` is then the
+ * readable form of that tree.
+ */
+tree: string | null, 
+/**
  * `None`: a multi-system root, one system per sub-folder.
  */
 system: string | null, watch: boolean, };

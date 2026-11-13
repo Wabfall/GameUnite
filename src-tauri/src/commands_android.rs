@@ -117,3 +117,56 @@ pub fn intent_host(app: AppHandle) -> std::sync::Arc<dyn gu_app::android::Intent
 
     std::sync::Arc::new(AndroidIntentHost(app))
 }
+
+/// The Storage Access Framework behind `gu_core::Storage` (spec §7.3).
+#[cfg(target_os = "android")]
+pub fn storage(app: AppHandle) -> std::sync::Arc<dyn gu_core::Storage> {
+    use gu_android::GuAndroidExt;
+    use gu_core::{SafBridge, SafEntry as CoreEntry, SafeStorage};
+    use std::path::PathBuf;
+
+    struct AndroidSaf(AppHandle);
+
+    impl SafBridge for AndroidSaf {
+        fn list(&self, tree: &str, document: &str) -> Vec<CoreEntry> {
+            match self.0.gu_android().list_tree(tree, document) {
+                Ok(entries) => entries
+                    .into_iter()
+                    .map(|e| CoreEntry {
+                        name: e.name,
+                        is_dir: e.is_dir,
+                        size: e.size,
+                        modified: e.modified,
+                        document: e.document,
+                    })
+                    .collect(),
+                Err(e) => {
+                    tracing::warn!("SAF list of {document}: {e}");
+                    Vec::new()
+                }
+            }
+        }
+
+        fn read_head(&self, document: &str, n: usize) -> Option<Vec<u8>> {
+            match self.0.gu_android().read_head(document, n) {
+                Ok(head) => head,
+                Err(e) => {
+                    tracing::warn!("SAF read of {document}: {e}");
+                    None
+                }
+            }
+        }
+
+        fn file_path(&self, document: &str) -> Option<PathBuf> {
+            match self.0.gu_android().file_path(document) {
+                Ok(path) => path.map(PathBuf::from),
+                Err(e) => {
+                    tracing::warn!("SAF path of {document}: {e}");
+                    None
+                }
+            }
+        }
+    }
+
+    std::sync::Arc::new(SafeStorage::new(AndroidSaf(app)))
+}

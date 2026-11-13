@@ -3,7 +3,7 @@
 
 use crate::pipeline::{system_dir, Sources, PC_SYSTEM};
 use anyhow::{anyhow, bail, Context};
-use gu_core::GameId;
+use gu_core::{GameId, Loc};
 use gu_esde::m3u::{is_m3u, m3u_discs};
 use gu_esde::systems::SystemDef;
 use gu_launcher::{
@@ -93,7 +93,7 @@ fn prefs_of(lib: &Library, id: GameId) -> anyhow::Result<LaunchPrefs> {
 }
 
 /// The system folder and the root of a game, from the library roots.
-fn launch_dirs(src: &Sources, p: &LaunchPrefs, def: &SystemDef) -> (PathBuf, PathBuf) {
+fn launch_dirs(src: &Sources, p: &LaunchPrefs, def: &SystemDef) -> (Loc, Loc) {
     if let Some(d) = src
         .dirs
         .iter()
@@ -104,16 +104,21 @@ fn launch_dirs(src: &Sources, p: &LaunchPrefs, def: &SystemDef) -> (PathBuf, Pat
     if let Some(d) = src.dirs.iter().find(|d| d.system == p.system_id) {
         return (d.dir.clone(), d.root.clone());
     }
-    (system_dir(def, &src.rom_root), src.rom_root.clone())
+    (
+        Loc::Path(system_dir(def, &src.rom_root)),
+        Loc::Path(src.rom_root.clone()),
+    )
 }
 
 /// Path given to the command, and folder of the gamelist entry when it is a folder.
-fn launch_path(p: &LaunchPrefs, dir: &Path) -> (String, Option<PathBuf>) {
+fn launch_path(p: &LaunchPrefs, dir: &Loc) -> (String, Option<Loc>) {
     if let Some(link) = &p.folderlink {
         return (format!("{}/{link}", p.path), Some(dir.join(&p.path)));
     }
     if let Some(disc) = p.disc_choice.as_deref().filter(|_| is_m3u(&p.path)) {
-        if dir.join(disc).is_file() {
+        let disc_loc = dir.join(disc);
+        // A SAF tree cannot tell a file from a folder here: the playlist decides.
+        if disc_loc.as_path().is_none_or(Path::is_file) {
             return (disc.to_string(), None);
         }
     }
@@ -210,12 +215,13 @@ pub fn prepare_at(
     let cmd = choose_command(def, &prefs)?;
     let (dir, _rom_root) = launch_dirs(src, &p, def);
     let (game_path, entry_dir) = launch_path(&p, &dir);
+    let game_loc = dir.join(&game_path);
     let started = if entry_dir.is_none() {
-        dir.join(&game_path).to_string_lossy().into_owned()
+        src.storage.display_path(&game_loc)
     } else {
         String::new()
     };
-    let script_path = dir.join(&p.path).to_string_lossy().into_owned();
+    let script_path = src.storage.display_path(&dir.join(&p.path));
     let context = || {
         format!(
             "{}/{} with \"{}\"",
@@ -232,10 +238,14 @@ pub fn prepare_at(
             .with_context(|| format!("{}: the command names no emulator", context()))?;
         let found = gu_launcher::find::find_emulator(&src.rules, emulator, src.espath(), env)?;
         let component = found.path.to_string_lossy();
-        let rom = dir.join(&game_path).to_string_lossy().into_owned();
-        // A1.3 gives the document URI of the ROM; until then path-only commands work and the
-        // others say they miss their SAF URI.
-        let spec = plan_intent(&cmd.template, &component, Some(&rom), "").with_context(context)?;
+        // A1.3: the document URI for SAF-accepting emulators, the path when it is known.
+        let rom_path = src
+            .storage
+            .file_path(&game_loc)
+            .map(|p| p.to_string_lossy().into_owned());
+        let rom_saf = game_loc.document().unwrap_or("");
+        let spec = plan_intent(&cmd.template, &component, rom_path.as_deref(), rom_saf)
+            .with_context(context)?;
         return Ok(Target {
             id,
             name: p.name.clone(),
@@ -248,11 +258,13 @@ pub fn prepare_at(
     }
     #[cfg(not(target_os = "android"))]
     {
+        let dir_path = dir.as_path().unwrap_or(Path::new(""));
+        let rom_root_path = _rom_root.as_path().unwrap_or(Path::new(""));
         let ctx = LaunchContext {
-            rom_root: &_rom_root,
-            system_dir: &dir,
+            rom_root: rom_root_path,
+            system_dir: dir_path,
             game_path: &game_path,
-            entry_dir: entry_dir.as_deref(),
+            entry_dir: entry_dir.as_ref().and_then(|l| l.as_path()),
             espath: src.espath(),
             rules: &src.rules,
         };
@@ -428,9 +440,16 @@ pub fn discs(src: &Sources, lib: &Library, id: GameId) -> anyhow::Result<Vec<Str
         return Ok(Vec::new());
     }
     let dir = launch_dirs(src, &p, system_def(src, &p.system_id)?).0;
-    let text = std::fs::read(dir.join(&p.path))
-        .map(|b| String::from_utf8_lossy(&b).into_owned())
-        .unwrap_or_default();
+    let loc = dir.join(&p.path);
+    let text = match loc.as_path() {
+        Some(path) => std::fs::read(path),
+        None => src
+            .storage
+            .read_head(&loc, 1024 * 1024)
+            .ok_or_else(|| std::io::Error::other("cannot read the playlist")),
+    }
+    .map(|b| String::from_utf8_lossy(&b).into_owned())
+    .unwrap_or_default();
     Ok(m3u_discs(&text, &p.path))
 }
 
@@ -496,11 +515,12 @@ mod tests {
             location: None,
             esde_settings: gu_esde::settings::EsdeSettings::default(),
             rom_root: root.join("roms"),
+            storage: std::sync::Arc::new(gu_core::FsStorage),
             dirs: vec![crate::roots::SystemDir {
                 root_id: "main".into(),
-                root: root.join("roms"),
+                root: Loc::Path(root.join("roms")),
                 system: "snes".into(),
-                dir: root.join("roms/snes"),
+                dir: Loc::Path(root.join("roms/snes")),
                 only: None,
             }],
             unrecognised: Vec::new(),

@@ -4,6 +4,7 @@ mod headers;
 mod iso9660;
 
 use crate::recognise::Recogniser;
+use gu_core::{Loc, Storage};
 use std::fs::File;
 use std::io::{BufReader, Read};
 use std::path::Path;
@@ -44,6 +45,17 @@ fn read_head(path: &Path, max: usize) -> Option<Vec<u8>> {
         .read_to_end(&mut buf)
         .ok()?;
     Some(buf)
+}
+
+/// A SAF file, by its first kilobytes: zip, CHD and ISO need random access, so a document
+/// provider that is not local only gives the console signatures (spec §7.3).
+pub fn sniff_loc(storage: &dyn Storage, loc: &Loc) -> Option<&'static str> {
+    if let Some(path) = storage.file_path(loc) {
+        return sniff(&path);
+    }
+    loc.file_name()?;
+    let head = storage.read_head(loc, 64 * 1024)?;
+    headers::by_signature(&head)
 }
 
 /// A zip is its first entry whose extension only one system uses.

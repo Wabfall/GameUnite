@@ -10,6 +10,10 @@ const COMMANDS: &[&str] = &[
     "launchIntent",
     "usageTime",
     "packages",
+    "pickFolder",
+    "listTree",
+    "readHead",
+    "filePath",
 ];
 
 fn main() {

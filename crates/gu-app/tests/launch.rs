@@ -24,12 +24,14 @@ fn a_game_from_a_second_root_launches_from_that_root() {
         LibraryRoot {
             id: "main".into(),
             path: f.tmp.path().join("roms"),
+            tree: None,
             system: None,
             watch: true,
         },
         LibraryRoot {
             id: "r1".into(),
             path: r1.clone(),
+            tree: None,
             system: Some("test".into()),
             watch: true,
         },

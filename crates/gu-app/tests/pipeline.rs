@@ -36,12 +36,14 @@ fn roots_import_games_from_every_folder() {
                 LibraryRoot {
                     id: "main".into(),
                     path: roms.clone(),
+                    tree: None,
                     system: None,
                     watch: true,
                 },
                 LibraryRoot {
                     id: "r1".into(),
                     path: r1,
+                    tree: None,
                     system: Some("snes".into()),
                     watch: true,
                 },
@@ -100,7 +102,7 @@ fn scan_3000_files_under_10_s() {
             continue;
         };
         for i in 0..200 {
-            std::fs::write(d.dir.join(format!("Game {i}{ext}")), "").unwrap();
+            std::fs::write(d.dir.as_path().unwrap().join(format!("Game {i}{ext}")), "").unwrap();
             made += 1;
         }
         if made >= 3000 {

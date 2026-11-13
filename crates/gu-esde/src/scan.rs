@@ -1,7 +1,7 @@
 //! Walking a system's ROM folder like ES-DE.
 
+use gu_core::{Loc, Storage};
 use std::collections::HashSet;
-use std::path::Path;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RomFile {
@@ -15,30 +15,37 @@ pub struct RomFile {
 /// `folder_games`: lower-case relative paths of non-hidden gamelist `<folder>` entries that have a
 /// `<folderlink>`; they are games, emitted as directories and not descended into.
 pub fn scan_system(
-    dir: &Path,
+    storage: &dyn Storage,
+    dir: &Loc,
     extensions: &[String],
     skip_folders: &HashSet<String>,
     folder_games: &HashSet<String>,
 ) -> Vec<RomFile> {
     let mut out = Vec::new();
-    walk(dir, "", extensions, skip_folders, folder_games, &mut out);
+    walk(
+        storage,
+        dir,
+        "",
+        extensions,
+        skip_folders,
+        folder_games,
+        &mut out,
+    );
     out.sort_by(|a, b| a.rel_path.cmp(&b.rel_path));
     out
 }
 
 fn walk(
-    dir: &Path,
+    storage: &dyn Storage,
+    dir: &Loc,
     prefix: &str,
     exts: &[String],
     skip: &HashSet<String>,
     folder_games: &HashSet<String>,
     out: &mut Vec<RomFile>,
 ) {
-    let Ok(rd) = std::fs::read_dir(dir) else {
-        return;
-    };
-    for entry in rd.flatten() {
-        let name = entry.file_name().to_string_lossy().into_owned();
+    for entry in storage.list(dir) {
+        let name = entry.name;
         if name.starts_with('.') {
             continue;
         }
@@ -47,9 +54,8 @@ fn walk(
         } else {
             format!("{prefix}/{name}")
         };
-        let path = entry.path();
         let matches = has_extension(&name, exts);
-        if path.is_dir() {
+        if entry.is_dir {
             if matches {
                 out.push(RomFile {
                     rel_path: rel,
@@ -62,7 +68,7 @@ fn walk(
                         is_dir: true,
                     });
                 } else {
-                    walk(&path, &rel, exts, skip, folder_games, out);
+                    walk(storage, &entry.loc, &rel, exts, skip, folder_games, out);
                 }
             }
         } else if matches {
@@ -84,6 +90,7 @@ fn has_extension(name: &str, exts: &[String]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use gu_core::FsStorage;
     use std::fs;
 
     #[test]
@@ -102,7 +109,7 @@ mod tests {
 
         let exts = vec![".zip".to_string(), ".ps3".to_string()];
         let skip: HashSet<String> = ["_hidden".to_string()].into();
-        let roms = scan_system(d, &exts, &skip, &HashSet::new());
+        let roms = scan_system(&FsStorage, &Loc::from(d), &exts, &skip, &HashSet::new());
         let paths: Vec<_> = roms
             .iter()
             .map(|r| (r.rel_path.as_str(), r.is_dir))
@@ -121,7 +128,7 @@ mod tests {
         fs::write(d.join("Mario Party 10/code/x.rpx"), "").unwrap();
         let exts = vec![".rpx".to_string()];
         let folders: HashSet<String> = ["mario party 10".to_string()].into();
-        let roms = scan_system(d, &exts, &HashSet::new(), &folders);
+        let roms = scan_system(&FsStorage, &Loc::from(d), &exts, &HashSet::new(), &folders);
         assert_eq!(
             roms,
             vec![RomFile {
@@ -130,6 +137,6 @@ mod tests {
             }]
         );
         let skip = folders.clone();
-        assert!(scan_system(d, &exts, &skip, &folders).is_empty());
+        assert!(scan_system(&FsStorage, &Loc::from(d), &exts, &skip, &folders).is_empty());
     }
 }

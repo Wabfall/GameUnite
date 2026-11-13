@@ -18,7 +18,9 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.webkit.WebView
+import androidx.activity.result.ActivityResult
 import androidx.appcompat.app.AppCompatActivity
+import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
@@ -263,6 +265,83 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
             .map { it.packageName }
             .distinct()
         invoke.resolveObject(names)
+    }
+
+    /**
+     * Opens the system folder picker. `ACTION_OPEN_DOCUMENT_TREE` answers through
+     * `onActivityResult`, hence [pickFolderResult] rather than a synchronous resolve.
+     */
+    @Command
+    fun pickFolder(invoke: Invoke) {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+            addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
+            )
+        }
+        startActivityForResult(invoke, intent, "pickFolderResult")
+    }
+
+    @ActivityCallback
+    @Suppress("unused")
+    fun pickFolderResult(invoke: Invoke, result: ActivityResult) {
+        val uri = result.data?.data
+        if (result.resultCode != Activity.RESULT_OK || uri == null) {
+            invoke.reject("no folder chosen")
+            return
+        }
+        try {
+            activity.contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        } catch (e: SecurityException) {
+            invoke.reject(e.message ?: "the folder permission was refused")
+            return
+        }
+        invoke.resolveObject(
+            mapOf("tree" to uri.toString(), "path" to Saf.displayPath(uri))
+        )
+    }
+
+    /** Direct children of a document in a picked tree (name, document URI, size, date). */
+    @Command
+    fun listTree(invoke: Invoke) {
+        val args = invoke.getArgs()
+        try {
+            val tree = Uri.parse(args.getString("tree"))
+            val document = Uri.parse(args.getString("document"))
+            invoke.resolveObject(Saf.listTree(activity.contentResolver, tree, document))
+        } catch (e: Exception) {
+            invoke.reject(e.message ?: "cannot list this folder")
+        }
+    }
+
+    /** The first `n` bytes of a document, for content recognition. */
+    @Command
+    fun readHead(invoke: Invoke) {
+        val args = invoke.getArgs()
+        val n = args.optInt("n", 65536).coerceIn(0, 4 * 1024 * 1024)
+        try {
+            val bytes = Saf.readHead(
+                activity.contentResolver,
+                Uri.parse(args.getString("document")),
+                n
+            )
+            invoke.resolveObject(
+                mapOf("data" to bytes?.map { it.toInt() and 0xFF })
+            )
+        } catch (e: Exception) {
+            invoke.reject(e.message ?: "cannot read this document")
+        }
+    }
+
+    /** The local path behind a document, when the provider is internal or SD storage. */
+    @Command
+    fun filePath(invoke: Invoke) {
+        val uri = Uri.parse(invoke.getArgs().getString("document"))
+        invoke.resolveObject(mapOf("path" to Saf.localPath(uri)))
     }
 
     override fun onPause(activity: AppCompatActivity) {

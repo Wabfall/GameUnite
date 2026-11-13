@@ -1,0 +1,96 @@
+package app.gameunite.android
+
+import android.content.ContentResolver
+import android.net.Uri
+import android.provider.DocumentsContract
+
+/**
+ * Storage Access Framework helpers (spec §7.3): the user picks a tree once, GameUnite keeps the
+ * permission and lists documents through [ContentResolver]. Nothing here asks for "all files
+ * access".
+ */
+object Saf {
+    const val EXTERNAL_AUTHORITY = "com.android.externalstorage.documents"
+
+    /** `/storage/<volume>/<path>` for internal and SD storage, `null` for another provider. */
+    fun localPath(authority: String?, id: String): String? {
+        if (authority != EXTERNAL_AUTHORITY) return null
+        val colon = id.indexOf(':')
+        if (colon <= 0) return null
+        val volume = id.substring(0, colon)
+        val path = id.substring(colon + 1).trimStart('/')
+        val root = when {
+            volume == "primary" -> "/storage/emulated/0"
+            SD_VOLUME.matches(volume) -> "/storage/$volume"
+            else -> return null
+        }
+        return if (path.isEmpty()) root else "$root/$path"
+    }
+
+    fun localPath(uri: Uri): String? =
+        localPath(uri.authority, DocumentsContract.getDocumentId(uri))
+
+    fun displayPath(uri: Uri): String = localPath(uri)
+        ?: Uri.decode(DocumentsContract.getTreeDocumentId(uri))
+
+    /** Children of `document` in the tree `tree`; hidden files are kept, the scanner skips them. */
+    fun listTree(resolver: ContentResolver, tree: Uri, document: Uri): List<Map<String, Any?>> {
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(
+            tree,
+            DocumentsContract.getDocumentId(document)
+        )
+        val projection = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_SIZE,
+            DocumentsContract.Document.COLUMN_LAST_MODIFIED
+        )
+        val out = mutableListOf<Map<String, Any?>>()
+        resolver.query(children, projection, null, null, null)?.use { cursor ->
+            val idAt = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+            val nameAt = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            val mimeAt = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
+            val sizeAt = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_SIZE)
+            val modifiedAt =
+                cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+            while (cursor.moveToNext()) {
+                val id = cursor.getString(idAt)
+                val mime = cursor.getString(mimeAt) ?: ""
+                out.add(
+                    mapOf(
+                        "name" to (cursor.getString(nameAt) ?: ""),
+                        "document" to DocumentsContract.buildDocumentUriUsingTree(tree, id)
+                            .toString(),
+                        "isDir" to (mime == DocumentsContract.Document.MIME_TYPE_DIR),
+                        "size" to if (cursor.isNull(sizeAt)) 0L else cursor.getLong(sizeAt),
+                        "modified" to if (cursor.isNull(modifiedAt)) {
+                            null
+                        } else {
+                            cursor.getLong(modifiedAt) / 1000L
+                        }
+                    )
+                )
+            }
+        }
+        return out
+    }
+
+    /** The first `n` bytes of a document. */
+    fun readHead(resolver: ContentResolver, document: Uri, n: Int): ByteArray? =
+        resolver.openInputStream(document)?.use { input ->
+            val buffer = ByteArray(n)
+            var read = 0
+            while (read < n) {
+                val step = input.read(buffer, read, n - read)
+                if (step <= 0) break
+                read += step
+            }
+            buffer.copyOf(read)
+        }
+
+    fun treeDocument(tree: Uri): Uri =
+        DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+
+    private val SD_VOLUME = Regex("^[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}$")
+}

@@ -65,7 +65,10 @@ pub fn match_file(dirs: &[SystemDir], file: &Path) -> Option<(String, String)> {
     let path = normalise(file);
     let mut best: Option<(usize, &SystemDir, String)> = None;
     for dir in dirs {
-        let prefix = normalise(&dir.dir);
+        let Some(dir_path) = dir.dir.as_path() else {
+            continue;
+        };
+        let prefix = normalise(dir_path);
         let Some(rel) = strip_prefix(&prefix, &path) else {
             continue;
         };

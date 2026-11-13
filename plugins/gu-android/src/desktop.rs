@@ -4,7 +4,7 @@ use std::marker::PhantomData;
 
 use tauri::Runtime;
 
-use crate::PadInfo;
+use crate::{PadInfo, SafEntry, SafFolder};
 use gu_launcher::IntentSpec;
 
 /// No-op handle: there is no Android input device on desktop.
@@ -36,5 +36,22 @@ impl<R: Runtime> GuAndroid<R> {
     /// Android only: no package manager on desktop.
     pub fn packages(&self) -> Result<Vec<String>, String> {
         Ok(Vec::new())
+    }
+
+    /// Android only: no Storage Access Framework on desktop.
+    pub fn pick_folder(&self) -> Result<SafFolder, String> {
+        Err("the folder picker is Android only".into())
+    }
+
+    pub fn list_tree(&self, _tree: &str, _document: &str) -> Result<Vec<SafEntry>, String> {
+        Ok(Vec::new())
+    }
+
+    pub fn read_head(&self, _document: &str, _n: usize) -> Result<Option<Vec<u8>>, String> {
+        Ok(None)
+    }
+
+    pub fn file_path(&self, _document: &str) -> Result<Option<String>, String> {
+        Ok(None)
     }
 }

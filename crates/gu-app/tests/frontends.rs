@@ -23,9 +23,9 @@ fn shown(s: &str) -> String {
 fn dirs() -> Vec<SystemDir> {
     vec![SystemDir {
         root_id: "main".into(),
-        root: path("C:/r"),
+        root: gu_core::Loc::Path(path("C:/r")),
         system: "snes".into(),
-        dir: path("C:/r/snes"),
+        dir: gu_core::Loc::Path(path("C:/r/snes")),
         only: None,
     }]
 }
