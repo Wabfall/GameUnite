@@ -43,8 +43,8 @@ docs/manual-tests/standalone-s5.md      NEW
   - LaunchBox: `Data/Platforms/<platform>.xml` (3 games), `Data/Playlists/<playlist>.xml`, `Data/Platforms.xml` (platform names and folders), the folder names under `Images/<platform>/`.
   - Pegasus: a `metadata.pegasus.txt` with 3 games and a collection header, and the user's `favorites.txt` / play statistics files from Pegasus' config folder (`%LOCALAPPDATA%\pegasus-frontend\`: check the actual file names).
   - Playnite: nothing yet (Task 6).
-- [ ] **Step 2:** `tests/fixtures/README.md`: origin, version of the frontend, date, what was anonymised; "not captured" for the others (their readers are then written from the documentation and marked unverified in the PR).
-- [ ] **Step 3: Commit** `test(frontends): real files from RetroBat, LaunchBox and Pegasus`.
+- [x] **Step 2:** `tests/fixtures/README.md`: origin, version of the frontend, date, what was anonymised; "not captured" for the others (their readers are then written from the documentation and marked unverified in the PR).
+- [x] **Step 3: Commit** `test(frontends): real files from RetroBat, LaunchBox and Pegasus`.
 
 ---
 
@@ -277,7 +277,7 @@ fn reads_gamelists_media_and_collections() {
 - [x] **Step 1: Write the failing Vitest test** for a `reportLines(report)` helper (new `ui/src/lib/frontends.ts`): "212 games matched", "48 descriptions and 30 covers added", "12 favorites", "3 collections", "15 games not in your game folders: add E:\other?" (only the non-zero lines, in this order).
 - [x] **Step 2: Run it to verify it fails**, then **implement**: the screen runs a dry run first and shows its report, A imports, then shows the final report with "Add this folder" buttons for the suggested roots (S1's `root_add`, then a re-import). The setup's `existing` step lists every detected frontend next to ES-DE with "Import" ticked for the most recently used one only (most recent modification date of its data files). Settings › Library gets "Import from another frontend".
 - [x] **Step 3: Run** `npm --prefix ui run test && npm --prefix ui run check && cargo test --workspace`. Expected: PASS.
-- [ ] **Step 4: Commit** `feat(ui): import from another frontend, with a preview and a report`.
+- [x] **Step 4: Commit** `feat(ui): import from another frontend, with a preview and a report`.
 
 ---
 
@@ -299,9 +299,9 @@ Playnite keeps its library in LiteDB files (`%APPDATA%\Playnite\library\games.db
 **Files:**
 - Create: `docs/manual-tests/standalone-s5.md`
 
-- [ ] **Step 1: Manual test**, for each frontend available: a real install with its ROM folder added as a GameUnite root; dry run report, import, then check five games (metadata, cover, favorite, play time) and one collection; import a second time: nothing changes (idempotent); a game outside the roots: suggestion shown, "Add this folder" works.
-- [ ] **Step 2: Full check**: `cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && npm --prefix ui run test && npm --prefix ui run check && npm run e2e`. Expected: PASS.
-- [ ] **Step 3: Commit and open the PR** "feat: import from RetroBat, LaunchBox, Pegasus and Playnite (standalone S5)".
+- [ ] **Step 1: Manual test**, for each frontend available: a real install with its ROM folder added as a GameUnite root; dry run report, import, then check five games (metadata, cover, favorite, play time) and one collection; import a second time: nothing changes (idempotent); a game outside the roots: suggestion shown, "Add this folder" works. (Automated checks and the Playnite reader validation are done; the GUI steps await Wabfall, see `docs/manual-tests/standalone-s5.md`.)
+- [x] **Step 2: Full check**: `cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && npm --prefix ui run test && npm --prefix ui run check && npm run e2e`. Expected: PASS.
+- [x] **Step 3: Commit and open the PR** "feat: import from RetroBat, LaunchBox, Pegasus and Playnite (standalone S5)".
 
 ---
 
