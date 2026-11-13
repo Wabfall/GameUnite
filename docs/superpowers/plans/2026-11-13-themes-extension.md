@@ -43,12 +43,12 @@
 - Create: `e2e/tests/theme-look.spec.ts`
 - Create (generated): `e2e/tests/theme-look.spec.ts-snapshots/*.png`
 
-- [ ] **Step 1: Build the app as it is today**
+- [x] **Step 1: Build the app as it is today**
 
 Run: `npm run e2e:build`
 Expected: `target/debug/gameunite.exe` built, exit code 0.
 
-- [ ] **Step 2: Write the screenshot tests**
+- [x] **Step 2: Write the screenshot tests**
 
 ```ts
 import { expect, test } from "../app";
@@ -94,13 +94,13 @@ test.describe("salon look", () => {
 
 Before relying on them, read `e2e/app.ts` (`tab`, `view`, `expectFocusName`, `pick`) and adjust the navigation steps if a helper behaves differently (for example if the Systems tab needs `nav("down")` before `accept`). Do not change what is photographed.
 
-- [ ] **Step 3: Record the references, then check they are stable**
+- [x] **Step 3: Record the references, then check they are stable**
 
 Run: `npm run e2e -- theme-look --update-snapshots`
 Then: `npm run e2e -- theme-look --repeat-each 3`
 Expected: 4 PNG files in `e2e/tests/theme-look.spec.ts-snapshots/` (names end in `-win32.png`), then 12 passed. If a run is flaky, raise the `waitForTimeout` of that test (never the diff ratio above 0.002) and record again.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add e2e/tests/theme-look.spec.ts e2e/tests/theme-look.spec.ts-snapshots
