@@ -2,7 +2,7 @@
 
 use crate::cert::CertPaths;
 use crate::pairing::{Pairing, CODE_TTL_S};
-use crate::{Info, LibraryItem, PlayRequest, Status};
+use crate::{DownloadsView, Info, InstallRequest, LibraryItem, PlayRequest, Status};
 use axum::extract::{DefaultBodyLimit, Path, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
@@ -24,6 +24,12 @@ pub trait HostApi: Send + Sync + 'static {
     fn play(&self, req: PlayRequest) -> Result<(), ApiError>;
     fn quit(&self) -> Result<(), ApiError>;
     fn status(&self) -> Status;
+    fn downloads(&self) -> DownloadsView {
+        DownloadsView::default()
+    }
+    fn install(&self, _game: &str) -> Result<(), ApiError> {
+        Err(ApiError::unavailable("installs are not available"))
+    }
     /// Shows the code on the host's screen (default: nothing, for tests and headless hosts).
     fn show_code(&self, _code: &str, _client: &str) {}
     /// The paired devices changed (default: nothing).
@@ -273,6 +279,31 @@ async fn status(State(state): State<Arc<ServerState>>, headers: HeaderMap) -> Re
     Json(state.api.status()).into_response()
 }
 
+async fn downloads(State(state): State<Arc<ServerState>>, headers: HeaderMap) -> Response {
+    if let Err(code) = device_for(&state, &headers) {
+        return code.into_response();
+    }
+    Json(state.api.downloads()).into_response()
+}
+
+async fn install(
+    State(state): State<Arc<ServerState>>,
+    headers: HeaderMap,
+    Json(body): Json<InstallRequest>,
+) -> Response {
+    if let Err(code) = device_for(&state, &headers) {
+        return code.into_response();
+    }
+    match state.api.install(&body.game) {
+        Ok(()) => (StatusCode::ACCEPTED, Json(json!({"ok": true}))).into_response(),
+        Err(e) => (
+            StatusCode::from_u16(e.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
+            Json(json!({"error": e.message})),
+        )
+            .into_response(),
+    }
+}
+
 fn router(state: Arc<ServerState>) -> Router {
     Router::new()
         .route("/v1/info", get(info))
@@ -283,6 +314,8 @@ fn router(state: Arc<ServerState>) -> Router {
         .route("/v1/play", post(play))
         .route("/v1/quit", post(quit))
         .route("/v1/status", get(status))
+        .route("/v1/downloads", get(downloads))
+        .route("/v1/install", post(install))
         .layer(DefaultBodyLimit::max(64 * 1024))
         .with_state(state)
 }
@@ -359,6 +392,7 @@ mod tests {
     use super::*;
     use crate::cert;
     use crate::pairing::Device;
+    use crate::RemoteDownload;
     use std::sync::atomic::{AtomicBool, Ordering};
 
     struct FakeHost {
@@ -367,6 +401,8 @@ mod tests {
         code: Mutex<Option<String>>,
         played: Mutex<Vec<PlayRequest>>,
         quit: AtomicBool,
+        downloads: Mutex<DownloadsView>,
+        installed: Mutex<Vec<String>>,
     }
 
     impl HostApi for FakeHost {
@@ -403,6 +439,18 @@ mod tests {
             Status::default()
         }
 
+        fn downloads(&self) -> DownloadsView {
+            self.downloads.lock().unwrap().clone()
+        }
+
+        fn install(&self, game: &str) -> Result<(), ApiError> {
+            if game != "7" {
+                return Err(ApiError::bad_request("unknown game"));
+            }
+            self.installed.lock().unwrap().push(game.to_string());
+            Ok(())
+        }
+
         fn show_code(&self, code: &str, _client: &str) {
             *self.code.lock().unwrap() = Some(code.to_string());
         }
@@ -414,12 +462,25 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let image = dir.path().join("cover.png");
         std::fs::write(&image, b"png").unwrap();
+        let mut download =
+            gu_downloads::Download::new("steam:7", "Game", gu_downloads::Backend::Steam, 100);
+        download.progress = gu_downloads::Progress {
+            done: 5,
+            total: Some(10),
+            speed_bps: Some(1),
+            eta_s: Some(5),
+        };
+        let downloads = DownloadsView {
+            items: vec![RemoteDownload::new(&download, Some("7".into()))],
+            completed: Vec::new(),
+        };
         let host = Arc::new(FakeHost {
             items: vec![LibraryItem {
                 id: "7".into(),
                 system: "pcgames".into(),
                 name: "Game".into(),
                 key: Some("steam:7".into()),
+                installed: true,
                 images: vec![("cover".into(), "/v1/image/7/cover".into())],
                 playtime_s: 60,
                 last_played: None,
@@ -432,6 +493,8 @@ mod tests {
             code: Mutex::new(None),
             played: Mutex::new(Vec::new()),
             quit: AtomicBool::new(false),
+            downloads: Mutex::new(downloads),
+            installed: Mutex::new(Vec::new()),
         });
         (host, dir)
     }
@@ -567,6 +630,100 @@ mod tests {
             reqwest::StatusCode::ACCEPTED
         );
         assert!(host.quit.load(Ordering::SeqCst));
+    }
+
+    #[tokio::test]
+    async fn downloads_and_install_routes() {
+        let (host, dir) = fake();
+        let cert = cert::ensure(&dir.path().join("remote"), "test").unwrap();
+        let pairing = Arc::new(Mutex::new(Pairing::default()));
+        let server = start(
+            "127.0.0.1:0".parse().unwrap(),
+            &cert,
+            pairing,
+            None,
+            host.clone(),
+        )
+        .unwrap();
+        let base = format!("https://{}", server.addr);
+        let client = reqwest::Client::builder()
+            .danger_accept_invalid_certs(true)
+            .build()
+            .unwrap();
+
+        assert_eq!(
+            client
+                .get(format!("{base}/v1/downloads"))
+                .send()
+                .await
+                .unwrap()
+                .status(),
+            reqwest::StatusCode::UNAUTHORIZED
+        );
+        assert_eq!(
+            client
+                .post(format!("{base}/v1/install"))
+                .json(&json!({"game": "7"}))
+                .send()
+                .await
+                .unwrap()
+                .status(),
+            reqwest::StatusCode::UNAUTHORIZED
+        );
+
+        client
+            .post(format!("{base}/v1/pair/start"))
+            .json(&json!({"name": "Mac"}))
+            .send()
+            .await
+            .unwrap();
+        let code = host.code.lock().unwrap().clone().expect("a code was shown");
+        let paired: serde_json::Value = client
+            .post(format!("{base}/v1/pair/finish"))
+            .json(&json!({"code": code}))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        let token = paired["token"].as_str().unwrap().to_string();
+
+        let downloads: serde_json::Value = client
+            .get(format!("{base}/v1/downloads"))
+            .bearer_auth(&token)
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(downloads["items"][0]["key"], "steam:7");
+        assert_eq!(downloads["items"][0]["game"], "7");
+
+        assert_eq!(
+            client
+                .post(format!("{base}/v1/install"))
+                .bearer_auth(&token)
+                .json(&json!({"game": "7"}))
+                .send()
+                .await
+                .unwrap()
+                .status(),
+            reqwest::StatusCode::ACCEPTED
+        );
+        assert_eq!(host.installed.lock().unwrap().as_slice(), ["7"]);
+
+        let refused = client
+            .post(format!("{base}/v1/install"))
+            .bearer_auth(&token)
+            .json(&json!({"game": "9"}))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(refused.status(), reqwest::StatusCode::BAD_REQUEST);
+        let body: serde_json::Value = refused.json().await.unwrap();
+        assert_eq!(body["error"], "unknown game");
     }
 
     #[tokio::test]

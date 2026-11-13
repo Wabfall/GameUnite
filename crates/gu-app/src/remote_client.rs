@@ -194,6 +194,48 @@ pub fn sync_hosts(
         .collect()
 }
 
+/// One host's download queue, or why it could not be fetched.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HostDownloads {
+    pub host: PairedHost,
+    pub downloads: Option<gu_link::DownloadsView>,
+    pub error: Option<String>,
+}
+
+/// The download queue of every paired host; an unreachable one is reported, never retried.
+pub fn downloads(hosts: &[PairedHost], secrets: &dyn Secrets) -> Vec<HostDownloads> {
+    hosts
+        .iter()
+        .map(|host| match downloads_one(host, secrets) {
+            Ok(view) => HostDownloads {
+                host: host.clone(),
+                downloads: Some(view),
+                error: None,
+            },
+            Err(e) => {
+                tracing::warn!("downloads of {}: {e:#}", host.name);
+                HostDownloads {
+                    host: host.clone(),
+                    downloads: None,
+                    error: Some(format!("{e:#}")),
+                }
+            }
+        })
+        .collect()
+}
+
+fn downloads_one(
+    host: &PairedHost,
+    secrets: &dyn Secrets,
+) -> anyhow::Result<gu_link::DownloadsView> {
+    client_for_timeout(host, secrets, Duration::from_secs(2))?.downloads()
+}
+
+/// Asks a host to install one of the games it shares.
+pub fn install(host: &PairedHost, secrets: &dyn Secrets, game: &str) -> anyhow::Result<()> {
+    client_for(host, secrets)?.install(game)
+}
+
 fn sync_one(
     lib: &mut gu_library::Library,
     media_dir: &Path,
@@ -230,6 +272,7 @@ fn sync_one(
             system: item.system,
             name: item.name,
             key: item.key,
+            installed: item.installed,
             playtime_s: item.playtime_s,
             last_played: item.last_played,
             players_max: item.players_max,
@@ -270,7 +313,7 @@ fn image_extension(bytes: &[u8]) -> &'static str {
 mod tests {
     use super::*;
     use gu_link::server::{self, ApiError, HostApi};
-    use gu_link::{Info, LibraryItem, PlayRequest, Status};
+    use gu_link::{DownloadsView, Info, LibraryItem, PlayRequest, RemoteDownload, Status};
     use std::net::SocketAddr;
     use std::path::PathBuf;
     use std::sync::{Arc, Mutex};
@@ -279,6 +322,8 @@ mod tests {
     struct FakeHost {
         code: Mutex<Option<String>>,
         image: PathBuf,
+        downloads: Mutex<DownloadsView>,
+        installed: Mutex<Vec<String>>,
     }
 
     impl HostApi for FakeHost {
@@ -299,6 +344,7 @@ mod tests {
                 system: "ps3".into(),
                 name: "Demon's Souls".into(),
                 key: None,
+                installed: true,
                 images: vec![("cover".into(), "/v1/image/1/cover".into())],
                 playtime_s: 42,
                 last_played: Some(7),
@@ -325,6 +371,15 @@ mod tests {
             Status::default()
         }
 
+        fn downloads(&self) -> DownloadsView {
+            self.downloads.lock().unwrap().clone()
+        }
+
+        fn install(&self, game: &str) -> Result<(), ApiError> {
+            self.installed.lock().unwrap().push(game.to_string());
+            Ok(())
+        }
+
         fn show_code(&self, code: &str, _client: &str) {
             *self.code.lock().unwrap() = Some(code.to_string());
         }
@@ -339,9 +394,20 @@ mod tests {
         let cert = gu_link::cert::ensure(&dir.join("remote"), "test").unwrap();
         let image = dir.join("cover.png");
         std::fs::write(&image, b"\x89PNG\r\n\x1a\n").unwrap();
+        let download = gu_downloads::Download::new(
+            "steam:1",
+            "Demon's Souls",
+            gu_downloads::Backend::Steam,
+            5,
+        );
         let host = Arc::new(FakeHost {
             code: Mutex::new(None),
             image,
+            downloads: Mutex::new(DownloadsView {
+                items: vec![RemoteDownload::new(&download, Some("1".into()))],
+                completed: Vec::new(),
+            }),
+            installed: Mutex::new(Vec::new()),
         });
         let handle = server::start(
             "127.0.0.1:0".parse::<SocketAddr>().unwrap(),
@@ -447,6 +513,25 @@ mod tests {
                 .len(),
             1
         );
+    }
+
+    #[test]
+    fn a_host_queue_is_fetched_and_an_install_is_forwarded() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut server = serve(tmp.path());
+        let (host, _, secrets) = paired(&tmp, &server);
+        let out = downloads(std::slice::from_ref(&host), &secrets);
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].error, None);
+        let view = out[0].downloads.as_ref().unwrap();
+        assert_eq!(view.items[0].key, "steam:1");
+        assert_eq!(view.items[0].game.as_deref(), Some("1"));
+        install(&host, &secrets, "1").unwrap();
+        assert_eq!(server.host.installed.lock().unwrap().as_slice(), ["1"]);
+        server.handle.stop();
+        let out = downloads(&[host], &secrets);
+        assert!(out[0].downloads.is_none());
+        assert!(out[0].error.is_some(), "an unreachable host is reported");
     }
 
     #[test]

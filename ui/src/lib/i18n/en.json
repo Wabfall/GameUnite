@@ -938,5 +938,9 @@
   "setup.skipped": "Skipped steps",
   "setup.skipped.n": "{n} step(s) skipped",
   "setup.skipped.none": "None",
-  "setup.redo": "Redo"
+  "setup.redo": "Redo",
+  "download.on_host": "On {host}",
+  "download.install_on_host": "Install on {host}",
+  "download.install_on_host_started": "Install started on {host}",
+  "download.confirm_on_host": "Confirm on {host} (Steam's window)"
 }

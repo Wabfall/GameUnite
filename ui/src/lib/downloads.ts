@@ -1,5 +1,8 @@
 import type { Download } from "./bindings/Download";
+import type { GameSummary } from "./bindings/GameSummary";
+import type { HostDownloadsView } from "./bindings/HostDownloadsView";
 import type { Queue } from "./bindings/Queue";
+import type { RemoteDownload } from "./bindings/RemoteDownload";
 import { storeLabel } from "./launch";
 
 /** What a tile shows for a game: its install state, or its place in the queue. */
@@ -23,6 +26,29 @@ export function tileState(g: { installed: boolean }, d: Download | undefined): T
 /** The queue item of a library key, if any. */
 export function queued(q: Queue | null | undefined, key: string): Download | undefined {
   return q?.items.find((d) => d.key === key);
+}
+
+/** The host's item that corresponds to a game: by host row id for a remote-only row, by
+ * store key for a local row that can also live on the host. */
+export function hostDownload(g: GameSummary, hosts: HostDownloadsView[]): RemoteDownload | undefined {
+  const view = g.remoteHost
+    ? hosts.find((h) => h.host === g.remoteHost && h.online)
+    : g.remoteAltHost
+      ? hosts.find((h) => h.host === g.remoteAltHost)
+      : undefined;
+  if (!view) return undefined;
+  return g.remoteHost
+    ? view.downloads.items.find((d) => d.game === g.remoteGame)
+    : view.downloads.items.find((d) => d.key === g.key);
+}
+
+/** The 1-based place of that host item in its queue, or 0. */
+export function hostDownloadPlace(g: GameSummary, hosts: HostDownloadsView[]): number {
+  const item = hostDownload(g, hosts);
+  if (!item) return 0;
+  const host = g.remoteHost ?? g.remoteAltHost;
+  const view = hosts.find((h) => h.host === host);
+  return (view?.downloads.items.findIndex((d) => d.key === item.key) ?? -1) + 1;
 }
 
 /** `[dash, circumference]` of the progress ring, in pixels. */

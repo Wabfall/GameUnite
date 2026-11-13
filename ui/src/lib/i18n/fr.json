@@ -938,5 +938,9 @@
   "setup.skipped": "Étapes passées",
   "setup.skipped.n": "{n} étape(s) passée(s)",
   "setup.skipped.none": "Aucune",
-  "setup.redo": "Refaire"
+  "setup.redo": "Refaire",
+  "download.on_host": "Sur {host}",
+  "download.install_on_host": "Installer sur {host}",
+  "download.install_on_host_started": "Installation lancée sur {host}",
+  "download.confirm_on_host": "Confirme sur {host} (fenêtre Steam)"
 }

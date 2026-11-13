@@ -2,19 +2,23 @@
   import type { GameSummary } from "../lib/bindings/GameSummary";
   import DownloadRing from "./DownloadRing.svelte";
   import MoonlightBadge from "./MoonlightBadge.svelte";
-  import { queued, tileState } from "../lib/downloads";
+  import { hostDownload, hostDownloadPlace, queued, tileState } from "../lib/downloads";
   import { HEART } from "../lib/icons";
   import { t } from "../lib/i18n";
   import { has, mediaUrl } from "../lib/media";
   import { ui } from "../lib/ui.svelte";
 
   let { g, index }: { g: GameSummary; index?: number } = $props();
-  const dl = $derived(queued(ui.downloads, g.key));
+  const remoteDl = $derived(hostDownload(g, ui.hostDownloads));
+  const dl = $derived(queued(ui.downloads, g.key) ?? remoteDl);
   const tile = $derived(tileState(g, dl));
   const fraction = $derived(
     dl?.state.kind === "running" && dl.progress.total ? dl.progress.done / dl.progress.total : null,
   );
-  const place = $derived(ui.downloads.items.findIndex((d) => d.key === g.key) + 1);
+  const localIndex = $derived(ui.downloads.items.findIndex((d) => d.key === g.key));
+  const place = $derived(
+    localIndex >= 0 ? localIndex + 1 : hostDownloadPlace(g, ui.hostDownloads),
+  );
   let loaded = $state(false);
   let failed = $state(false);
 </script>
