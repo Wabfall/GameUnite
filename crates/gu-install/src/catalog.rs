@@ -23,6 +23,41 @@ pub enum Archive {
     Sfx,
     /// A single executable, copied as is (Legendary's and gogdl's release assets).
     Exe,
+    /// A macOS disk image, attached with `hdiutil` before its `.app` is copied.
+    #[serde(rename = "dmg")]
+    Dmg,
+    /// A `.tar.xz`, extracted before its `.app` is copied (PCSX2's macOS asset).
+    #[serde(rename = "tar.xz")]
+    TarXz,
+}
+
+/// The build target a catalogue download is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Target {
+    WindowsX64,
+    MacArm64,
+    MacX64,
+    LinuxX64,
+    AndroidArm64,
+}
+
+impl Target {
+    /// The target of the running build.
+    pub fn current() -> Self {
+        if cfg!(target_os = "macos") {
+            if cfg!(target_arch = "aarch64") {
+                Target::MacArm64
+            } else {
+                Target::MacX64
+            }
+        } else if cfg!(target_os = "linux") {
+            Target::LinuxX64
+        } else if cfg!(target_os = "android") {
+            Target::AndroidArm64
+        } else {
+            Target::WindowsX64
+        }
+    }
 }
 
 /// A catalogue entry is an emulator, or a tool GameUnite runs for the stores (D2).
@@ -54,6 +89,9 @@ pub struct Asset {
     pub root: String,
     /// The executable, relative to the install folder.
     pub exe: String,
+    /// The `.app` bundle inside the archive (macOS downloads).
+    #[serde(default)]
+    pub app: Option<String>,
     #[serde(default)]
     pub portable: Vec<PortableStep>,
 }
@@ -89,6 +127,22 @@ pub struct Entry {
     pub asset_pattern: Option<String>,
     #[serde(default, rename = "windows-x64")]
     pub windows_x64: Option<Asset>,
+    #[serde(default, rename = "macos-arm64")]
+    pub macos_arm64: Option<Asset>,
+    #[serde(default, rename = "macos-x64")]
+    pub macos_x64: Option<Asset>,
+}
+
+impl Entry {
+    /// The download for `target`, if the catalogue has one.
+    pub fn download_for(&self, target: Target) -> Option<&Asset> {
+        match target {
+            Target::WindowsX64 => self.windows_x64.as_ref(),
+            Target::MacArm64 => self.macos_arm64.as_ref(),
+            Target::MacX64 => self.macos_x64.as_ref(),
+            Target::LinuxX64 | Target::AndroidArm64 => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -181,6 +235,21 @@ impl Catalog {
                     }
                 }
             }
+            for (label, asset) in [("macos-arm64", &e.macos_arm64), ("macos-x64", &e.macos_x64)] {
+                let Some(a) = asset else { continue };
+                if !url_ok(&a.url) {
+                    out.push(at(&format!("{label} url must be https")));
+                }
+                if a.sha256.len() != 64 || !a.sha256.chars().all(|c| c.is_ascii_hexdigit()) {
+                    out.push(at(&format!("{label} sha256 must be 64 hex characters")));
+                }
+                if a.app
+                    .as_deref()
+                    .is_none_or(|app| app.is_empty() || app.contains(".."))
+                {
+                    out.push(at(&format!("{label} needs an app bundle")));
+                }
+            }
         }
         out
     }
@@ -212,10 +281,13 @@ mod tests {
                 archive: Archive::SevenZ,
                 root: String::new(),
                 exe: "pcsx2-qt.exe".into(),
+                app: None,
                 portable: vec![PortableStep::Touch {
                     touch: "portable.ini".into(),
                 }],
             }),
+            macos_arm64: None,
+            macos_x64: None,
         }
     }
 
@@ -269,6 +341,45 @@ mod tests {
     }
 
     #[test]
+    fn macos_downloads_parse_and_need_an_app() {
+        let mut e = entry();
+        e.macos_arm64 = Some(Asset {
+            version: "2609b".into(),
+            url: "https://dl.dolphin-emu.org/releases/2609b/dolphin-2609b-universal.dmg".into(),
+            sha256: "b".repeat(64),
+            size: 2,
+            archive: Archive::Dmg,
+            root: String::new(),
+            exe: String::new(),
+            app: Some("Dolphin.app".into()),
+            portable: Vec::new(),
+        });
+        let json = serde_json::to_string(&e).unwrap();
+        assert!(json.contains("\"macos-arm64\""), "{json}");
+        let parsed: Entry = serde_json::from_str(&json).unwrap();
+        assert_eq!(
+            parsed.download_for(Target::MacArm64),
+            parsed.macos_arm64.as_ref()
+        );
+        let download = parsed.download_for(Target::MacArm64).unwrap();
+        assert_eq!(download.archive, Archive::Dmg);
+        assert_eq!(download.app.as_deref(), Some("Dolphin.app"));
+        assert_eq!(parsed.download_for(Target::MacX64), None);
+
+        let mut without_app = parsed;
+        without_app.macos_arm64.as_mut().unwrap().app = None;
+        let c = Catalog {
+            catalog_version: 1,
+            emulators: vec![without_app],
+        };
+        let errors = c.validate();
+        assert!(
+            errors.iter().any(|x| x.contains("app bundle")),
+            "{errors:?}"
+        );
+    }
+
+    #[test]
     fn the_embedded_catalogue_is_valid() {
         let c = Catalog::embedded();
         assert_eq!(c.validate(), Vec::<String>::new());
@@ -289,6 +400,7 @@ mod tests {
             archive: Archive::Exe,
             root: String::new(),
             exe: "legendary.exe".into(),
+            app: None,
             portable: Vec::new(),
         });
         let c = Catalog {

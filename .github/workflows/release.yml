@@ -1,0 +1,104 @@
+name: Release
+
+# macOS universal DMG and updater artifacts (M3.1). Windows keeps its installer
+# in ci.yml; this workflow only publishes macOS builds.
+#
+# Secrets (never committed; same updater key as Windows):
+#   TAURI_SIGNING_PRIVATE_KEY          content of the updater private key file
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD password of that key (empty if it has none)
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    runs-on: macos-14
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            ui/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-apple-darwin,aarch64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: macos-release
+      - run: npm ci
+      - run: npm ci --prefix ui
+
+      # Ad-hoc signature (no Apple Developer account, spec decision 1), universal app
+      # for Intel and Apple Silicon, DMG from tauri.macos.conf.json, updater archives
+      # signed with the Windows updater key.
+      - name: Build universal app and DMG
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npm run tauri build -- --target universal-apple-darwin --config '{"bundle":{"createUpdaterArtifacts":true}}'
+
+      - name: Collect artifacts and write latest.json
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUNDLE=target/universal-apple-darwin/release/bundle
+          DMG=$(ls "$BUNDLE"/dmg/*.dmg | head -n1)
+          APP_TGZ=$(ls "$BUNDLE"/macos/*.app.tar.gz | head -n1)
+          SIG="${APP_TGZ}.sig"
+          mkdir -p dist
+          cp "$DMG" "$APP_TGZ" "$SIG" dist/
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            node - "$APP_TGZ" "$SIG" <<'NODE'
+          const fs = require("fs");
+          const [appTgz, sigPath] = process.argv.slice(2);
+          const version = require("./src-tauri/tauri.conf.json").version;
+          const asset = appTgz.split("/").pop();
+          const latest = {
+            version,
+            notes: "macOS universal build (ad-hoc signed, not notarized). First launch: System Settings > Privacy & Security > Open Anyway.",
+            pub_date: new Date().toISOString(),
+            platforms: {
+              "darwin-universal": {
+                signature: fs.readFileSync(sigPath, "utf8").trim(),
+                url: `https://github.com/${process.env.GITHUB_REPOSITORY}/releases/download/${process.env.GITHUB_REF_NAME}/${asset}`,
+              },
+            },
+          };
+          fs.writeFileSync("dist/latest.json", JSON.stringify(latest, null, 2) + "\n");
+          NODE
+          fi
+          ls -lh dist
+
+      # Also on tag runs, so a broken release can be diagnosed from the run itself.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-universal
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+      # A tag run publishes on the tag's release, creating it if it does not exist
+      # yet (Windows assets may be uploaded to the same release later).
+      - name: Publish GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || \
+            gh release create "$GITHUB_REF_NAME" \
+              --title "GameUnite $VERSION" \
+              --notes "macOS universal DMG (ad-hoc signed, not notarized). First launch: System Settings > Privacy & Security > Open Anyway."
+          gh release upload "$GITHUB_REF_NAME" dist/* --clobber

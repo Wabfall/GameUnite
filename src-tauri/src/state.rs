@@ -182,6 +182,7 @@ pub(crate) fn frontend_snapshot(kind: gu_frontends::Kind, dir: &Path) -> gu_fron
         gu_frontends::Kind::LaunchBox => gu_frontends::launchbox::read(dir),
         gu_frontends::Kind::Pegasus => gu_frontends::pegasus::read(dir),
         gu_frontends::Kind::Playnite => gu_frontends::playnite::read(dir),
+        gu_frontends::Kind::OpenEmu => gu_frontends::openemu::read(dir),
     }
 }
 
@@ -2352,6 +2353,10 @@ impl AppState {
         )
     }
 
+    pub fn theme_preview(&self, id: &str) -> Option<PathBuf> {
+        themes::preview_file(&self.paths.themes_dir(), id)
+    }
+
     pub fn event_scripts(&self) -> Vec<EventScripts> {
         let root = self.paths.scripts_dir();
         Event::ALL
@@ -2977,12 +2982,54 @@ mod tests {
             get("gu://localhost/theme/titre.woff2").status(),
             StatusCode::OK
         );
+        let ok = get("gu://localhost/theme/titre.woff2");
+        assert_eq!(
+            ok.headers()[tauri::http::header::CACHE_CONTROL],
+            "no-cache",
+            "two themes can share a file name"
+        );
+        let part = respond(
+            &s,
+            &Request::builder()
+                .uri("gu://localhost/theme/titre.woff2")
+                .header("Range", "bytes=0-1")
+                .body(Vec::new())
+                .unwrap(),
+        );
+        assert_eq!(part.status(), StatusCode::PARTIAL_CONTENT);
+        assert_eq!(part.body().as_slice(), b"fo");
         assert_eq!(
             get("gu://localhost/theme/..%2Fsettings.json").status(),
             StatusCode::NOT_FOUND
         );
         assert_eq!(
             get("gu://localhost/theme/absent.woff2").status(),
+            StatusCode::NOT_FOUND
+        );
+    }
+
+    #[test]
+    fn theme_previews_through_the_media_protocol() {
+        use crate::protocol::respond;
+        use tauri::http::{Request, StatusCode};
+        let (_tmp, s) = state();
+        let id = s.duplicate_theme("salon", "Apercu").unwrap();
+        let dir = s.paths.themes_dir().join(&id);
+        std::fs::write(dir.join("apercu.png"), b"png").unwrap();
+        s.set_theme_value(&id, "preview", json!("apercu.png"))
+            .unwrap();
+        let get = |u: &str| respond(&s, &Request::builder().uri(u).body(Vec::new()).unwrap());
+        // Not the active theme: its preview is still served.
+        assert_eq!(
+            get(&format!("gu://localhost/theme-preview/{id}")).status(),
+            StatusCode::OK
+        );
+        assert_eq!(
+            get("gu://localhost/theme-preview/salon").status(),
+            StatusCode::NOT_FOUND
+        );
+        assert_eq!(
+            get("gu://localhost/theme-preview/..%2F..").status(),
             StatusCode::NOT_FOUND
         );
     }

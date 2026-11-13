@@ -18,9 +18,24 @@ export type LaunchErrorView = {
   alternatives: string[];
   hasLog: boolean;
   install: LaunchInstall | null;
+  /** macOS Gatekeeper blocked the app: show the Privacy & Security steps. */
+  gatekeeper?: boolean;
 };
 
-export type ChoiceOption = { id: string; label: string; detail?: string; disabled?: boolean; on?: boolean };
+/** Text macOS and `open` produce when Gatekeeper blocks a quarantined app. */
+export function looksLikeGatekeeper(exitCode: number | null, log: string[]): boolean {
+  const text = log.join("\n").toLowerCase();
+  return (
+    text.includes("damaged") ||
+    text.includes("cannot be opened") ||
+    text.includes("can’t be opened") ||
+    text.includes("can't be opened") ||
+    text.includes("apple cannot check it for malicious software") ||
+    text.includes("unidentified developer")
+  );
+}
+
+export type ChoiceOption = { id: string; label: string; detail?: string; image?: string; disabled?: boolean; on?: boolean };
 
 export function isFailure(e: unknown): e is LaunchFailure {
   return typeof e === "object" && e !== null && "kind" in e && "message" in e && "id" in e;
@@ -32,6 +47,7 @@ export function exitCode(code: number): string {
 }
 
 export function failureView(f: LaunchFailure): LaunchErrorView {
+  const gatekeeper = looksLikeGatekeeper(null, [f.message]);
   const text =
     f.kind === "emulator_not_found"
       ? t("launch.not_found")
@@ -42,11 +58,14 @@ export function failureView(f: LaunchFailure): LaunchErrorView {
     id: f.id,
     name: f.name,
     eyebrow: "",
-    title: t("launch.failed.title", { name: f.name }),
-    text,
+    title: gatekeeper
+      ? t("emu.gatekeeper.title", { name: f.name })
+      : t("launch.failed.title", { name: f.name }),
+    text: gatekeeper ? t("emu.gatekeeper.steps", { name: f.name }) : text,
     lines: f.kind === "emulator_not_found" ? f.tried : [],
     alternatives: f.alternatives,
     hasLog: false,
+    gatekeeper,
     install: f.install
       ? {
           id: f.install.id,
@@ -59,6 +78,7 @@ export function failureView(f: LaunchFailure): LaunchErrorView {
 }
 
 export function quickExitView(e: Ended): LaunchErrorView {
+  const gatekeeper = looksLikeGatekeeper(e.exitCode, e.logTail);
   const parts = [
     e.exitCode === null ? "" : t("launch.quick.code", { code: exitCode(e.exitCode) }),
     e.logTail.length ? t("launch.quick.log") : "",
@@ -67,11 +87,14 @@ export function quickExitView(e: Ended): LaunchErrorView {
     id: e.id,
     name: e.name,
     eyebrow: t("launch.quick.eyebrow", { n: e.durationS }),
-    title: t("launch.quick.title", { name: e.name }),
-    text: parts.filter(Boolean).join(" "),
-    lines: e.logTail,
-    alternatives: e.alternatives,
-    hasLog: e.logPath !== null,
+    title: gatekeeper
+      ? t("emu.gatekeeper.title", { name: e.name })
+      : t("launch.quick.title", { name: e.name }),
+    text: gatekeeper ? t("emu.gatekeeper.steps", { name: e.name }) : parts.filter(Boolean).join(" "),
+    lines: gatekeeper ? [] : e.logTail,
+    alternatives: gatekeeper ? [] : e.alternatives,
+    hasLog: gatekeeper ? false : e.logPath !== null,
+    gatekeeper,
     install: null,
   };
 }

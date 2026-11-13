@@ -26,6 +26,7 @@ import type { ThemeView } from "../bindings/ThemeView";
 import { collectionName } from "../collections";
 import { buttonLabel, defaultActions } from "../glyphs";
 import { plural, locale, t } from "../i18n";
+import { MEDIA_BASE } from "../media";
 import { KEY_ACTIONS, keyMap, prettyKey } from "../keymap";
 import { hostLabel, hostState } from "../remote";
 import { textOn } from "../theme";
@@ -821,7 +822,7 @@ function themeItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
       id: "theme",
       label: t("set.theme"),
       path: "display.theme",
-      options: c.themes.map((x) => ({ value: x.id, label: x.name, detail: x.builtin ? t("set.theme.builtin") : undefined })),
+      options: c.themes.map((x) => ({ value: x.id, label: x.name, detail: x.builtin ? t("set.theme.builtin") : undefined, image: x.preview ? `${MEDIA_BASE}theme-preview/${x.id}` : undefined })),
     },
     { kind: "action", id: "duplicate", label: t("set.theme.duplicate"), run: () => a.duplicateTheme(s.display.theme, v?.name ?? "Salon") },
   ];

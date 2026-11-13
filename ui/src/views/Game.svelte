@@ -13,6 +13,7 @@
   import { discName, storeLabel } from "../lib/launch";
   import { art, has, mediaUrl } from "../lib/media";
   import { PreviewPlayer } from "../lib/preview";
+  import { systemAccent } from "../lib/theme";
   import { ui } from "../lib/ui.svelte";
   import Achievements from "../components/Achievements.svelte";
   import GameLogo from "../components/GameLogo.svelte";
@@ -171,7 +172,7 @@
   {/if}
   <video bind:this={video} class:on={videoOn} muted playsinline preload="auto"></video>
 </div>
-<div class="scroller">
+<div class="scroller" use:systemAccent={{ system: g?.systemId, accents: ui.theme?.theme.accents }}>
   {#if g && d}
     <div data-gpage data-g={g.id} data-name={g.name}>
       <div class="g-top">

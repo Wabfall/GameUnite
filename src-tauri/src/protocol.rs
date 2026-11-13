@@ -95,11 +95,35 @@ pub fn serve_file(path: &Path, range: Option<&str>) -> Response<Vec<u8>> {
     }
 }
 
+/// Theme files are addressed without the theme id (`theme/bg.webp`): two themes can use the
+/// same file name, so the webview must revalidate instead of reusing the other theme's copy.
+fn no_cache(mut resp: Response<Vec<u8>>) -> Response<Vec<u8>> {
+    resp.headers_mut().insert(
+        header::CACHE_CONTROL,
+        header::HeaderValue::from_static("no-cache"),
+    );
+    resp
+}
+
 pub fn respond(state: &AppState, req: &Request<Vec<u8>>) -> Response<Vec<u8>> {
     let uri = req.uri();
+    if let Some(id) = uri
+        .path()
+        .trim_start_matches('/')
+        .strip_prefix("theme-preview/")
+    {
+        return match state.theme_preview(id) {
+            Some(p) => no_cache(serve_file(&p, None)),
+            None => status(StatusCode::NOT_FOUND),
+        };
+    }
     if let Some(name) = uri.path().trim_start_matches('/').strip_prefix("theme/") {
+        let range = req
+            .headers()
+            .get(header::RANGE)
+            .and_then(|v| v.to_str().ok());
         return match state.theme_file(name) {
-            Some(p) => serve_file(&p, None),
+            Some(p) => no_cache(serve_file(&p, range)),
             None => status(StatusCode::NOT_FOUND),
         };
     }

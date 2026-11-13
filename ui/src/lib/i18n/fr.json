@@ -949,7 +949,7 @@
   "setup.existing.import_frontend": "Importer ce frontend",
   "frontends.settings": "Importer depuis un autre frontend",
   "frontends.title": "Importer depuis un autre frontend",
-  "frontends.help": "Récupérer métadonnées, jaquettes, favoris, temps de jeu et collections depuis RetroBat, LaunchBox, Pegasus ou Playnite. Rien n'est modifié dans l'autre frontend.",
+  "frontends.help": "Récupérer métadonnées, jaquettes, favoris, temps de jeu et collections depuis RetroBat, LaunchBox, Pegasus, Playnite ou OpenEmu. Rien n'est modifié dans l'autre frontend.",
   "frontends.loading": "Recherche des autres frontends...",
   "frontends.none": "Aucun frontend trouvé. Ajoutez d'abord son dossier comme dossier de jeux (Réglages > Bibliothèque > Dossiers de jeux).",
   "frontends.kind.retroBat": "RetroBat",
@@ -977,5 +977,10 @@
   "download.on_host": "Sur {host}",
   "download.install_on_host": "Installer sur {host}",
   "download.install_on_host_started": "Installation lancée sur {host}",
-  "download.confirm_on_host": "Confirme sur {host} (fenêtre Steam)"
+  "download.confirm_on_host": "Confirme sur {host} (fenêtre Steam)",
+  "emu.gatekeeper.title": "macOS bloque {name} car l'application n'est pas notariée par Apple.",
+  "emu.gatekeeper.steps": "Ouvrez-la une fois : Réglages Système › Confidentialité et sécurité › Ouvrir quand même, puis choisissez Réessayer.",
+  "emu.gatekeeper.open": "Ouvrir Confidentialité et sécurité",
+  "emu.gatekeeper.retry": "Réessayer",
+  "frontends.kind.openEmu": "OpenEmu"
 }

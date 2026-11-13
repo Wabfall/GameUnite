@@ -1,6 +1,6 @@
 import { tick } from "svelte";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { sfx } from "./sfx";
+import { sfx, themeSoundUrls } from "./sfx";
 import { api } from "./api";
 import type { Capabilities } from "./bindings/Capabilities";
 import type { Ended } from "./bindings/Ended";
@@ -555,6 +555,7 @@ class Ui {
     try {
       const v = await api.theme();
       applyTheme(v);
+      void sfx.setThemeSounds(themeSoundUrls(v.theme.sounds));
       this.theme = v;
       if (v.warning) this.notify(t("theme.broken"));
       this.homeVersion++;

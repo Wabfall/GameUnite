@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ThemeView } from "./bindings/ThemeView";
-import { applyTheme, fontFaces, textOn } from "./theme";
+import { applyTheme, averageLuminance, fontFaces, onImage, onImageRgb, systemAccent, textOn, themeFile } from "./theme";
 
 const view = (over: Partial<ThemeView> = {}): ThemeView =>
   ({
@@ -40,5 +40,39 @@ describe("theme", () => {
     expect(textOn("#f4f5f7")).toBe("#0b0c10");
     expect(textOn("#ffd23f")).toBe("#0b0c10");
     expect(textOn("#4d2aa0")).toBe("#ffffff");
+  });
+
+  it("marks the body with the theme and its layout", () => {
+    applyTheme(view({ id: "neon", theme: { layout: "rows" } as ThemeView["theme"] }));
+    expect(document.body.dataset.theme).toBe("neon");
+    expect(document.body.dataset.layout).toBe("rows");
+  });
+
+  it("theme files are served from the active theme's folder", () => {
+    expect(themeFile("clic.ogg", "http://gu.localhost/")).toBe("http://gu.localhost/theme/clic.ogg");
+  });
+
+  it("systemAccent marks the system and sets its accent", () => {
+    const el = document.createElement("div");
+    const a = systemAccent(el, { system: "snes", accents: { snes: "#7b5cff" } });
+    expect(el.dataset.system).toBe("snes");
+    expect(el.style.getPropertyValue("--accent")).toBe("#7b5cff");
+    expect(el.style.getPropertyValue("--on-accent")).toBe("#ffffff");
+    a.update({ system: "nes", accents: { snes: "#7b5cff" } });
+    expect(el.dataset.system).toBe("nes");
+    expect(el.style.getPropertyValue("--accent")).toBe("");
+    a.update({ system: null, accents: {} });
+    expect(el.dataset.system).toBeUndefined();
+  });
+
+  it("average luminance of RGBA pixels, and the text color over it", () => {
+    const white = new Uint8ClampedArray([255, 255, 255, 255, 255, 255, 255, 255]);
+    const black = new Uint8ClampedArray([0, 0, 0, 255, 0, 0, 0, 255]);
+    expect(averageLuminance(white)).toBeCloseTo(1);
+    expect(averageLuminance(black)).toBe(0);
+    expect(onImage(0.8)).toBe("#0b0c10");
+    expect(onImage(0.2)).toBe("#ffffff");
+    expect(onImageRgb(0.8)).toBe("11, 12, 16");
+    expect(onImageRgb(0.2)).toBe("255, 255, 255");
   });
 });

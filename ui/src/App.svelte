@@ -15,6 +15,7 @@
   import { Idle, shouldStart } from "./lib/screensaver";
   import { STEP_ORDER } from "./lib/setup";
   import { sfx } from "./lib/sfx";
+  import { systemAccent } from "./lib/theme";
   import { TABS, ui, type Tab } from "./lib/ui.svelte";
   import ChoiceModal from "./components/ChoiceModal.svelte";
   import CaptureModal from "./components/CaptureModal.svelte";
@@ -614,6 +615,11 @@
     sfx.sleep(ui.inGame || ui.paused);
   });
 
+  // `theme.css` can target a view: the current tab, or the kind of the open page.
+  $effect(() => {
+    document.body.dataset.view = ui.pages.length ? (ui.top?.kind ?? ui.tab) : ui.tab;
+  });
+
   $effect(() => {
     sfx.allowed = ui.focused && !ui.inGame && !ui.paused;
   });
@@ -651,6 +657,7 @@
     <section
       class="view {p.kind === 'game' ? 'game' : p.kind === 'manual' ? 'manual-view' : 'page sub'}"
       hidden={i !== ui.pages.length - 1}
+      use:systemAccent={{ system: p.kind === "system" ? p.id : null, accents: ui.theme?.theme.accents }}
     >
       {#if p.kind === "system"}
         <SystemPage id={p.id} />

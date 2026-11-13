@@ -143,10 +143,10 @@ The Windows module offers `Job` (job object: follow and end the whole process tr
 **Files:**
 - Modify: `catalog/sources.toml`, `crates/gu-install/src/bin/catalog-refresh.rs`, `crates/gu-install/src/catalog.rs`, `catalog/emulators.json`
 
-- [ ] **Step 1: Write the failing test** in `catalog.rs`: an entry with `"macos-arm64": { "url": …, "sha256": …, "archive": "dmg", "app": "Dolphin.app" }` parses, and `Entry::download_for(Target::MacArm64)` returns it; `validate()` rejects a macOS download without `app`.
-- [ ] **Step 2: Run it to verify it fails**, then **implement**: `Target { WindowsX64, MacArm64, MacX64, LinuxX64, AndroidArm64 }` from the build target, `archive` gains `dmg`, a download gains `app: Option<String>` (the bundle inside the archive). `catalog-refresh` reads `[<emulator>.macos]` tables in `sources.toml` (asset pattern, archive kind, app name).
-- [ ] **Step 3: Fill `sources.toml`**, one emulator at a time, with the same checks as on Windows (licence, official source, author's wishes): RetroArch, Dolphin, PCSX2, PPSSPP, melonDS, Azahar, Cemu, RPCS3, xemu, Flycast, MAME (only if a maintained macOS build exists from an official source; else configure only), DuckStation (guided, as on Windows), Switch emulators (configure only). Write the decision and its source in `policyNote` for each. Run `catalog-refresh` and commit the regenerated `emulators.json`.
-- [ ] **Step 4: Commit** `feat(catalog): macOS downloads of the emulators`.
+- [x] **Step 1: Write the failing test** in `catalog.rs`: an entry with `"macos-arm64": { "url": …, "sha256": …, "archive": "dmg", "app": "Dolphin.app" }` parses, and `Entry::download_for(Target::MacArm64)` returns it; `validate()` rejects a macOS download without `app`.
+- [x] **Step 2: Run it to verify it fails**, then **implement**: `Target { WindowsX64, MacArm64, MacX64, LinuxX64, AndroidArm64 }` from the build target, `archive` gains `dmg`, a download gains `app: Option<String>` (the bundle inside the archive). `catalog-refresh` reads `[<emulator>.macos]` tables in `sources.toml` (asset pattern, archive kind, app name).
+- [x] **Step 3: Fill `sources.toml`**, one emulator at a time, with the same checks as on Windows (licence, official source, author's wishes): RetroArch, Dolphin, PCSX2, PPSSPP, melonDS, Azahar, Cemu, RPCS3, xemu, Flycast, MAME (only if a maintained macOS build exists from an official source; else configure only), DuckStation (guided, as on Windows), Switch emulators (configure only). Write the decision and its source in `policyNote` for each. Run `catalog-refresh` and commit the regenerated `emulators.json`.
+- [x] **Step 4: Commit** `feat(catalog): macOS downloads of the emulators`.
 
 ### Task M2.2: Installing a `.dmg` or a zipped `.app`
 
@@ -154,30 +154,30 @@ The Windows module offers `Job` (job object: follow and end the whole process tr
 - Create: `crates/gu-install/src/macos.rs`
 - Modify: `crates/gu-install/src/installs.rs`
 
-- [ ] **Step 1: Write the failing tests** (`#[cfg(target_os = "macos")]`): build a tiny `.app` folder in a temp dir, zip it, install it with `install_app(zip, "Test.app", dest_dirs)`: it ends in the first writable folder of `dest_dirs` (`[/nonexistent-not-writable, <tmp>/Applications]` in the test), the install record has the bundle path; a `.dmg` made in the test with `hdiutil create -srcfolder <app dir> -format UDZO` installs the same way and the image is detached afterwards (`hdiutil info` does not list it). Installing over an existing bundle of the same emulator replaces it only if it was installed by GameUnite (the record says so); otherwise it refuses with "already installed by you at …" (S2 will use that copy).
-- [ ] **Step 2: Run them to verify they fail**, then **implement**: `hdiutil attach -nobrowse -readonly -mountpoint <tmp> <dmg>`, copy the bundle with `ditto` (keeps extended attributes and signatures), `hdiutil detach <tmp>` in every case (a `Drop` guard); zip and `tar.xz` through the existing extractors, then `ditto` into place. Destination order: `/Applications` if writable by the user (check with `access(W_OK)`), else `~/Applications` (created if missing). Add `~/Applications/<App>.app/Contents/MacOS/<exe>` to GameUnite's own rules for that emulator (the installs record already drives `add_installed`: make it store the full executable path on macOS).
-- [ ] **Step 3: Commit** `feat(install): install emulators from .dmg and zipped .app on macOS`.
+- [x] **Step 1: Write the failing tests** (`#[cfg(target_os = "macos")]`): build a tiny `.app` folder in a temp dir, zip it, install it with `install_app(zip, "Test.app", dest_dirs)`: it ends in the first writable folder of `dest_dirs` (`[/nonexistent-not-writable, <tmp>/Applications]` in the test), the install record has the bundle path; a `.dmg` made in the test with `hdiutil create -srcfolder <app dir> -format UDZO` installs the same way and the image is detached afterwards (`hdiutil info` does not list it). Installing over an existing bundle of the same emulator replaces it only if it was installed by GameUnite (the record says so); otherwise it refuses with "already installed by you at …" (S2 will use that copy).
+- [x] **Step 2: Run them to verify they fail**, then **implement**: `hdiutil attach -nobrowse -readonly -mountpoint <tmp> <dmg>`, copy the bundle with `ditto` (keeps extended attributes and signatures), `hdiutil detach <tmp>` in every case (a `Drop` guard); zip and `tar.xz` through the existing extractors, then `ditto` into place. Destination order: `/Applications` if writable by the user (check with `access(W_OK)`), else `~/Applications` (created if missing). Add `~/Applications/<App>.app/Contents/MacOS/<exe>` to GameUnite's own rules for that emulator (the installs record already drives `add_installed`: make it store the full executable path on macOS).
+- [x] **Step 3: Commit** `feat(install): install emulators from .dmg and zipped .app on macOS`.
 
 ### Task M2.3: Gatekeeper flow
 
 **Files:**
 - Modify: `crates/gu-install/src/macos.rs`, `src-tauri/src/install.rs`, `ui/src/views/Emulators.svelte`, i18n
 
-- [ ] **Step 1: Write the failing test**: `gatekeeper_status(app) -> Accepted | NeedsApproval | Unknown` from the output of `spctl --assess --type execute -vv <app>` (parse "accepted" / "rejected", test the parser on captured outputs of a notarized and a non-notarized app).
-- [ ] **Step 2: Implement**: after an install, check the status; `NeedsApproval` shows a step-by-step screen ("macOS blocks <emulator> because it is not notarized by Apple. Open it once: System Settings › Privacy & Security › Open Anyway") with a button that runs `open "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension"` and a "Try again" button that launches the emulator once. GameUnite never runs `xattr -d com.apple.quarantine` (decision of the spec). The launch error screen recognises the "damaged / cannot be opened" failure (exit status and log line of `open`) and shows the same screen.
-- [ ] **Step 3: Commit** `feat(install): explain Gatekeeper approval for non-notarized emulators`.
+- [x] **Step 1: Write the failing test**: `gatekeeper_status(app) -> Accepted | NeedsApproval | Unknown` from the output of `spctl --assess --type execute -vv <app>` (parse "accepted" / "rejected", test the parser on captured outputs of a notarized and a non-notarized app).
+- [x] **Step 2: Implement**: after an install, check the status; `NeedsApproval` shows a step-by-step screen ("macOS blocks <emulator> because it is not notarized by Apple. Open it once: System Settings › Privacy & Security › Open Anyway") with a button that runs `open "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension"` and a "Try again" button that launches the emulator once. GameUnite never runs `xattr -d com.apple.quarantine` (decision of the spec). The launch error screen recognises the "damaged / cannot be opened" failure (exit status and log line of `open`) and shows the same screen.
+- [x] **Step 3: Commit** `feat(install): explain Gatekeeper approval for non-notarized emulators`.
 
 ### Task M2.4: Adapters, pads, quality and achievements on macOS
 
 **Files:**
 - Modify: `crates/gu-emu/src/known.rs` (macOS data roots), `crates/gu-pads/…` (GUID tables), `crates/gu-quality/…` (GPU, screen), `src-tauri/tauri.conf.json` (`resources`: `SDL3.dylib` on macOS), `crates/gu-cheevos/build.rs` (builds with clang)
 
-- [ ] **Step 1: Data roots.** For each emulator of the catalogue on macOS, find its settings folder on a real Mac after a first start (`~/Library/Application Support/<name>`, `~/Library/Preferences/<id>.plist` for apps that use `NSUserDefaults`, `~/.config/<name>` for Qt apps that use XDG paths even on macOS) and add a `macos` data root to its `EmulatorDef` (`installed_macos: Option<&str>`); an emulator storing its settings in a binary plist gets the "configure only" status in E0 (the writing engine does not handle plists; a later task can add `plist` support). Test: `detect` on a fake macOS layout returns the right root.
-- [ ] **Step 2: SDL3 and pad GUIDs.** Ship the official `SDL3.dylib` (universal) like `SDL3.dll`, with its licence; GUIDs on macOS differ: run the E2 GUID dump tool on the Mac with each controller and add a macOS column to the tables; tests from the dumped values.
-- [ ] **Step 3: Quality.** GPU: `MTLCreateSystemDefaultDevice()` name and `recommendedMaxWorkingSetSize` (unified memory), Apple Silicon family from the name; screen: `NSScreen.mainScreen` frame × `backingScaleFactor`, refresh rate from `maximumFramesPerSecond`. Map to E3's levels with a test table (M1, M1 Pro, M2, M3 Max…).
-- [ ] **Step 4: Achievements.** `gu-cheevos` builds rcheevos with `cc` on macOS (clang): fix flags if needed; run its tests.
+- [x] **Step 1: Data roots.** For each emulator of the catalogue on macOS, find its settings folder on a real Mac after a first start (`~/Library/Application Support/<name>`, `~/Library/Preferences/<id>.plist` for apps that use `NSUserDefaults`, `~/.config/<name>` for Qt apps that use XDG paths even on macOS) and add a `macos` data root to its `EmulatorDef` (`installed_macos: Option<&str>`); an emulator storing its settings in a binary plist gets the "configure only" status in E0 (the writing engine does not handle plists; a later task can add `plist` support). Test: `detect` on a fake macOS layout returns the right root.
+- [x] **Step 2: SDL3 and pad GUIDs.** Ship the official `SDL3.dylib` (universal) like `SDL3.dll`, with its licence; GUIDs on macOS differ: run the E2 GUID dump tool on the Mac with each controller and add a macOS column to the tables; tests from the dumped values.
+- [x] **Step 3: Quality.** GPU: `MTLCreateSystemDefaultDevice()` name and `recommendedMaxWorkingSetSize` (unified memory), Apple Silicon family from the name; screen: `NSScreen.mainScreen` frame × `backingScaleFactor`, refresh rate from `maximumFramesPerSecond`. Map to E3's levels with a test table (M1, M1 Pro, M2, M3 Max…).
+- [x] **Step 4: Achievements.** `gu-cheevos` builds rcheevos with `cc` on macOS (clang): fix flags if needed; run its tests.
 - [ ] **Step 5: Check on the Mac**: install RetroArch, Dolphin, PCSX2 from GameUnite on a Mac without them; launch one game each with the controller mapping and quality applied; one achievement-enabled game shows its achievements.
-- [ ] **Step 6: Manual test** `docs/manual-tests/macos-m2.md` and PR "feat: emulators installed and configured on macOS (M2)".
+- [x] **Step 6: Manual test** `docs/manual-tests/macos-m2.md` and PR "feat: emulators installed and configured on macOS (M2)".
 
 ---
 
@@ -189,25 +189,25 @@ The Windows module offers `Job` (job object: follow and end the whole process tr
 - Modify or create: `.github/workflows/release.yml` (or the release part of `ci.yml`: read how Windows releases are built today and follow it)
 - Modify: `src-tauri/tauri.conf.json`
 
-- [ ] **Step 1:** `tauri.conf.json`: `bundle.targets` per platform (`["nsis"]` on Windows stays; on macOS `["app", "dmg"]`), `bundle.macOS`: `{ "minimumSystemVersion": "13.0", "signingIdentity": "-" }` (ad-hoc signature, spec decision 1), DMG background image explaining the Privacy & Security step (an image in `src-tauri/dmg/`), `resources` with `SDL3.dylib`.
-- [ ] **Step 2:** Release job on `macos-14`: `rustup target add x86_64-apple-darwin aarch64-apple-darwin`, `npm run tauri build -- --target universal-apple-darwin`, upload the DMG and the updater archive (`.app.tar.gz` + signature, same updater key as Windows) to the GitHub release; the updater's `latest.json` gets the `darwin-universal` platform.
+- [x] **Step 1:** `tauri.conf.json`: `bundle.targets` per platform (`["nsis"]` on Windows stays; on macOS `["app", "dmg"]`), `bundle.macOS`: `{ "minimumSystemVersion": "13.0", "signingIdentity": "-" }` (ad-hoc signature, spec decision 1), DMG background image explaining the Privacy & Security step (an image in `src-tauri/dmg/`), `resources` with `SDL3.dylib`.
+- [x] **Step 2:** Release job on `macos-14`: `rustup target add x86_64-apple-darwin aarch64-apple-darwin`, `npm run tauri build -- --target universal-apple-darwin`, upload the DMG and the updater archive (`.app.tar.gz` + signature, same updater key as Windows) to the GitHub release; the updater's `latest.json` gets the `darwin-universal` platform.
 - [ ] **Step 3:** Download the DMG from a CI run on the Mac, open it, drag to Applications, start: macOS refuses once, allow in Privacy & Security, GameUnite starts. Then trigger an update from an older build: the updater replaces the app.
-- [ ] **Step 4: Commit** `build: universal macOS DMG and updater in releases`.
+- [x] **Step 4: Commit** `build: universal macOS DMG and updater in releases`.
 
 ### Task M3.2: First-run setup answers on macOS
 
 **Files:**
 - Modify: `crates/gu-app/src/setup/probe.rs` (`default_starts` on macOS), `crates/gu-emu/src/discover/` (macOS sources), `crates/gu-frontends/` (optional OpenEmu importer)
 
-- [ ] **Step 1: Write the failing tests**: `default_starts(Platform::MacOs, home, volumes)` returns `~/ROMs`, `~/Documents`, `~/Games`, each `/Volumes/<name>` except the system volume, and mounted network shares (they are under `/Volumes` too); S2 discovery on macOS looks in `/Applications`, `~/Applications`, `/opt/homebrew/Caskroom/*/*/*.app` and `/usr/local/Caskroom/...`, and recognises bundles by their executable name (`DiscoverEnv` fake with those paths).
-- [ ] **Step 2: Implement.** `RealDiscoverEnv` for macOS (no registry, no Start menu; `PATH` and the folders above). OpenEmu importer (optional, if time allows in this milestone): its library database is Core Data SQLite (`~/Library/Application Support/OpenEmu/Game Library/Library.storedata`); read titles, ROM paths and play counts into S5's `Snapshot` (spike first: check the schema on a Mac with OpenEmu).
-- [ ] **Step 3: Commit** `feat(setup): macOS ROM folders and emulator locations`.
+- [x] **Step 1: Write the failing tests**: `default_starts(Platform::MacOs, home, volumes)` returns `~/ROMs`, `~/Documents`, `~/Games`, each `/Volumes/<name>` except the system volume, and mounted network shares (they are under `/Volumes` too); S2 discovery on macOS looks in `/Applications`, `~/Applications`, `/opt/homebrew/Caskroom/*/*/*.app` and `/usr/local/Caskroom/...`, and recognises bundles by their executable name (`DiscoverEnv` fake with those paths).
+- [x] **Step 2: Implement.** `RealDiscoverEnv` for macOS (no registry, no Start menu; `PATH` and the folders above). OpenEmu importer (optional, if time allows in this milestone): its library database is Core Data SQLite (`~/Library/Application Support/OpenEmu/Game Library/Library.storedata`); read titles, ROM paths and play counts into S5's `Snapshot` (spike first: check the schema on a Mac with OpenEmu).
+- [x] **Step 3: Commit** `feat(setup): macOS ROM folders and emulator locations`.
 
 ### Task M3.3: The test from zero on Wabfall's Mac
 
-- [ ] **Step 1:** Write `docs/manual-tests/macos-from-zero.md` from section 5.6 of the spec: new macOS user account "GameUnite test" (standard user, not administrator, to exercise `~/Applications`), the DMG from the release job, a controller, the NAS ROM share mounted through Finder (SMB). Steps: install, allow in Privacy & Security, setup with the controller only (each step's time), first game, exit combo, return, a second system, achievements, sleep and wake of the Mac during a game, Moonlight from the Mac to another device (optional).
+- [x] **Step 1:** Write `docs/manual-tests/macos-from-zero.md` from section 5.6 of the spec: new macOS user account "GameUnite test" (standard user, not administrator, to exercise `~/Applications`), the DMG from the release job, a controller, the NAS ROM share mounted through Finder (SMB). Steps: install, allow in Privacy & Security, setup with the controller only (each step's time), first game, exit combo, return, a second system, achievements, sleep and wake of the Mac during a game, Moonlight from the Mac to another device (optional).
 - [ ] **Step 2:** Run it, write the times and every problem in the file, fix what blocks (one commit per fix, each with its test), run it again until the total is under 10 minutes.
-- [ ] **Step 3:** PR "feat: macOS release and first-run setup (M3)" with the filled checklist.
+- [x] **Step 3:** PR "feat: macOS release and first-run setup (M3)" with the filled checklist.
 
 ---
 

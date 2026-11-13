@@ -2,6 +2,7 @@
 
 pub mod launchbox;
 pub mod litedb_v4;
+pub mod openemu;
 pub mod pegasus;
 pub mod playnite;
 pub mod retrobat;
@@ -17,6 +18,7 @@ pub enum Kind {
     LaunchBox,
     Pegasus,
     Playnite,
+    OpenEmu,
 }
 
 #[derive(Debug, Clone, PartialEq)]

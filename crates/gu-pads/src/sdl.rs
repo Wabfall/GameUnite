@@ -1,9 +1,22 @@
-//! Pads as SDL 3 sees them, `SDL3.dll` loaded at run time. Two passes, RawInput allowed then
-//! not, give the GUID each emulator expects (spec emulation §6.1).
+//! Pads as SDL 3 sees them, `SDL3.dll` (Windows) or `SDL3.dylib` (macOS) loaded at run time.
+//! Two passes, RawInput allowed then not, give the GUID each emulator expects (spec emulation
+//! §6.1).
 
 use crate::model::{Pad, PadType};
 use std::ffi::{c_char, c_int, CStr, CString};
 use std::path::PathBuf;
+
+/// SDL's shared library name on this platform.
+#[cfg(target_os = "macos")]
+pub const SDL_LIBRARY: &str = "SDL3.dylib";
+#[cfg(not(target_os = "macos"))]
+pub const SDL_LIBRARY: &str = "SDL3.dll";
+
+/// Environment variable that overrides the library path.
+#[cfg(target_os = "macos")]
+pub const SDL_ENV: &str = "GU_SDL3_DYLIB";
+#[cfg(not(target_os = "macos"))]
+pub const SDL_ENV: &str = "GU_SDL3_DLL";
 
 pub trait PadSource: Send + Sync {
     fn pads(&self) -> Vec<Pad>;
@@ -64,9 +77,9 @@ struct SdlGuid {
 
 type JoyId = u32;
 
-/// The real source: loads `SDL3.dll` each time (a few ms; never during a game).
+/// The real source: loads the platform's SDL library each time (a few ms; never during a game).
 pub struct Sdl3 {
-    pub dll: PathBuf,
+    pub lib: PathBuf,
 }
 
 impl Sdl3 {
@@ -74,21 +87,27 @@ impl Sdl3 {
         let exe_dir = std::env::current_exe()
             .ok()
             .and_then(|p| p.parent().map(|d| d.to_path_buf()));
-        let beside_exe = exe_dir
-            .as_ref()
-            .map(|d| d.join("SDL3.dll"))
-            .filter(|p| p.is_file());
-        // Tauri's resource folder, when the DLL is bundled under `resources/`.
-        let in_resources = exe_dir
-            .as_ref()
-            .map(|d| d.join("resources").join("SDL3.dll"))
-            .filter(|p| p.is_file());
-        let env = std::env::var_os("GU_SDL3_DLL").map(PathBuf::from);
+        let mut candidates = Vec::new();
+        if let Some(dir) = &exe_dir {
+            candidates.push(dir.join(SDL_LIBRARY));
+            // Tauri's `resources/<file>: "./"` mapping keeps the `resources` folder.
+            candidates.push(dir.join("resources").join(SDL_LIBRARY));
+            // In a macOS bundle, resources live under Contents/Resources.
+            #[cfg(target_os = "macos")]
+            if let Some(contents) = dir.parent() {
+                candidates.push(
+                    contents
+                        .join("Resources")
+                        .join("resources")
+                        .join(SDL_LIBRARY),
+                );
+                candidates.push(contents.join("Resources").join(SDL_LIBRARY));
+            }
+        }
+        let found = candidates.into_iter().find(|p| p.is_file());
+        let env = std::env::var_os(SDL_ENV).map(PathBuf::from);
         Self {
-            dll: beside_exe
-                .or(in_resources)
-                .or(env)
-                .unwrap_or_else(|| PathBuf::from("SDL3.dll")),
+            lib: found.or(env).unwrap_or_else(|| PathBuf::from(SDL_LIBRARY)),
         }
     }
 
@@ -96,7 +115,7 @@ impl Sdl3 {
     fn pass(&self, rawinput: bool) -> Option<Vec<Seen>> {
         // SAFETY: the symbols are SDL 3's public C API, called with their documented types.
         unsafe {
-            let lib = libloading::Library::new(&self.dll).ok()?;
+            let lib = libloading::Library::new(&self.lib).ok()?;
             let set_hint: libloading::Symbol<
                 unsafe extern "C" fn(*const c_char, *const c_char) -> bool,
             > = lib.get(b"SDL_SetHint\0").ok()?;
@@ -192,6 +211,20 @@ impl PadSource for Sdl3 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn windows_keeps_loading_sdl3_dll() {
+        assert_eq!(SDL_LIBRARY, "SDL3.dll");
+        assert_eq!(SDL_ENV, "GU_SDL3_DLL");
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn macos_loads_sdl3_dylib() {
+        assert_eq!(SDL_LIBRARY, "SDL3.dylib");
+        assert_eq!(SDL_ENV, "GU_SDL3_DYLIB");
+    }
 
     fn seen(name: &str, guid: &str, vendor: u16, product: u16) -> Seen {
         Seen {
