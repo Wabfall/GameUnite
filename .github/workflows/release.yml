@@ -1,11 +1,15 @@
 name: Release
 
-# macOS universal DMG (M3.1) and Linux AppImage (L3.4), with updater artifacts.
-# Windows keeps its installer in ci.yml.
+# macOS universal DMG (M3.1), Linux AppImage (L3.4) and the signed Android APK (A3.1), with
+# updater artifacts. Windows keeps its installer in ci.yml.
 #
 # Secrets (never committed; same updater key as Windows):
 #   TAURI_SIGNING_PRIVATE_KEY          content of the updater private key file
 #   TAURI_SIGNING_PRIVATE_KEY_PASSWORD password of that key (empty if it has none)
+#   ANDROID_KEYSTORE_BASE64            release keystore, base64 (`base64 -i upload-keystore.jks`)
+#   ANDROID_KEYSTORE_PASSWORD          password of the keystore
+#   ANDROID_KEY_ALIAS                  key alias in that keystore
+#   ANDROID_KEY_PASSWORD               password of that key
 on:
   push:
     tags: ["v*"]
@@ -161,3 +165,111 @@ jobs:
           gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --generate-notes
           gh release upload "$tag" target/release/bundle/appimage/*.AppImage \
             target/release/bundle/appimage/*.AppImage.sig latest.json --clobber
+
+  android-apk:
+    # arm64 only: every handheld, phone and TV box in the plan is arm64. The release build fails
+    # without the keystore secrets when a tag is pushed, which is what we want: an unsigned APK
+    # cannot update an installed one.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            ui/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-37.0 build-tools;37.0.0"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: android-release
+      - uses: nttld/setup-ndk@v1
+        id: ndk
+        with:
+          ndk-version: r27c
+      - run: npm ci
+      - run: npm ci --prefix ui
+
+      - name: Write the release keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$ANDROID_KEYSTORE_BASE64" || -z "$ANDROID_KEYSTORE_PASSWORD" || \
+                -z "$ANDROID_KEY_ALIAS" || -z "$ANDROID_KEY_PASSWORD" ]]; then
+            echo "::error::the ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD secrets are required"
+            exit 1
+          fi
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/gameunite-release.jks"
+          cd src-tauri/gen/android
+          {
+            printf 'keyAlias=%s\n' "$ANDROID_KEY_ALIAS"
+            printf 'storePassword=%s\n' "$ANDROID_KEYSTORE_PASSWORD"
+            printf 'keyPassword=%s\n' "$ANDROID_KEY_PASSWORD"
+            printf 'storeFile=%s\n' "$RUNNER_TEMP/gameunite-release.jks"
+          } > keystore.properties
+
+      - name: Build the arm64 APK
+        env:
+          NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+        run: npm run tauri android build -- --apk --target aarch64 --ci
+
+      - name: Collect the APK and its SHA-256
+        id: apk
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          APK=$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -n1)
+          OUT="GameUnite-${VERSION}-arm64.apk"
+          cp "$APK" "$OUT"
+          sha256sum "$OUT" > "$OUT.sha256"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "name=$OUT" >> "$GITHUB_OUTPUT"
+          sha256sum -c "$OUT.sha256"
+          ls -lh "$OUT"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gameunite-android-apk
+          path: |
+            GameUnite-*-arm64.apk
+            GameUnite-*-arm64.apk.sha256
+          if-no-files-found: error
+          retention-days: 7
+
+      # The other jobs may have created the release already; keep their notes and add ours.
+      - name: Publish the APK on the release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          OUT="${{ steps.apk.outputs.name }}"
+          SHA=$(cut -d' ' -f1 "$OUT.sha256")
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --generate-notes
+          gh release upload "$TAG" "$OUT" "$OUT.sha256" --clobber
+          BODY=$(gh release view "$TAG" --json body -q .body)
+          gh release edit "$TAG" --notes "$BODY
+
+          Android arm64 APK: \`$OUT\` (SHA-256: \`$SHA\`)"
