@@ -344,10 +344,7 @@ mod tests {
             .unwrap();
         assert_eq!(games.len(), 1);
         assert_eq!(games[0].remote_alt_host.as_deref(), Some("host-a"));
-        assert_eq!(
-            lib.game(games[0].id).unwrap().unwrap().remote.unwrap().alt,
-            true
-        );
+        assert!(lib.game(games[0].id).unwrap().unwrap().remote.unwrap().alt);
     }
 
     #[test]
@@ -373,7 +370,8 @@ mod tests {
     fn a_game_removed_from_the_host_becomes_missing_and_play_time_is_replaced() {
         let mut lib = Library::open_in_memory().unwrap();
         let game = remote("host-a", "7", "ps3", "A");
-        lib.sync_remote("host-a", &[game.clone()], 2).unwrap();
+        lib.sync_remote("host-a", std::slice::from_ref(&game), 2)
+            .unwrap();
         let id = lib.list_games(&GameQuery::default()).unwrap()[0].id;
         let mut played = game.clone();
         played.playtime_s = 300;

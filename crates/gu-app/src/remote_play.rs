@@ -75,17 +75,28 @@ pub trait Clock {
     fn now_ms(&self) -> u64;
 }
 
+/// Everything a launch needs; one value keeps the argument list readable.
+pub struct RemoteRun<'a> {
+    pub link: &'a dyn RemoteLink,
+    pub waker: &'a dyn Waker,
+    pub streamer: &'a dyn Streamer,
+    pub clock: &'a dyn Clock,
+    pub host_name: &'a str,
+    pub game: &'a str,
+    pub cancel: &'a AtomicBool,
+}
+
 /// Runs the plan until the stream ends, fails or is cancelled.
-pub fn run(
-    link: &dyn RemoteLink,
-    waker: &dyn Waker,
-    streamer: &dyn Streamer,
-    clock: &dyn Clock,
-    host_name: &str,
-    game: &str,
-    cancel: &AtomicBool,
-    on_step: &mut dyn FnMut(&Step),
-) -> Outcome {
+pub fn run(run: RemoteRun<'_>, on_step: &mut dyn FnMut(&Step)) -> Outcome {
+    let RemoteRun {
+        link,
+        waker,
+        streamer,
+        clock,
+        host_name,
+        game,
+        cancel,
+    } = run;
     on_step(&Step::Connecting);
     if !link.is_up() {
         on_step(&Step::Waking);
@@ -299,13 +310,15 @@ mod tests {
         let log = RefCell::new(Vec::new());
         let mut on_step = |s: &Step| log.borrow_mut().push(s.clone());
         let out = run(
-            &link,
-            &waker,
-            &streamer,
-            &clock,
-            "PC",
-            "7",
-            &AtomicBool::new(false),
+            RemoteRun {
+                link: &link,
+                waker: &waker,
+                streamer: &streamer,
+                clock: &clock,
+                host_name: "PC",
+                game: "7",
+                cancel: &AtomicBool::new(false),
+            },
             &mut on_step,
         );
         assert_eq!(out, Outcome::Played(42));
@@ -338,13 +351,15 @@ mod tests {
         let log = RefCell::new(Vec::new());
         let mut on_step = |s: &Step| log.borrow_mut().push(s.clone());
         let out = run(
-            &link,
-            &waker,
-            &streamer,
-            &clock,
-            "PC",
-            "7",
-            &AtomicBool::new(false),
+            RemoteRun {
+                link: &link,
+                waker: &waker,
+                streamer: &streamer,
+                clock: &clock,
+                host_name: "PC",
+                game: "7",
+                cancel: &AtomicBool::new(false),
+            },
             &mut on_step,
         );
         assert_eq!(out, Outcome::Played(10));
@@ -365,13 +380,15 @@ mod tests {
         let clock = FakeClock(Cell::new(0));
         let mut none = |_: &Step| {};
         let out = run(
-            &link,
-            &waker,
-            &streamer,
-            &clock,
-            "Wabfall-PC",
-            "7",
-            &AtomicBool::new(false),
+            RemoteRun {
+                link: &link,
+                waker: &waker,
+                streamer: &streamer,
+                clock: &clock,
+                host_name: "Wabfall-PC",
+                game: "7",
+                cancel: &AtomicBool::new(false),
+            },
             &mut none,
         );
         let Outcome::Failed(f) = out else {
@@ -392,13 +409,15 @@ mod tests {
         let clock = FakeClock(Cell::new(0));
         let mut none = |_: &Step| {};
         let out = run(
-            &link,
-            &waker,
-            &streamer,
-            &clock,
-            "PC",
-            "7",
-            &AtomicBool::new(false),
+            RemoteRun {
+                link: &link,
+                waker: &waker,
+                streamer: &streamer,
+                clock: &clock,
+                host_name: "PC",
+                game: "7",
+                cancel: &AtomicBool::new(false),
+            },
             &mut none,
         );
         let Outcome::Failed(f) = out else {
@@ -422,13 +441,15 @@ mod tests {
         let log = RefCell::new(Vec::new());
         let mut on_step = |s: &Step| log.borrow_mut().push(s.clone());
         let out = run(
-            &link,
-            &waker,
-            &streamer,
-            &clock,
-            "PC",
-            "7",
-            &cancel,
+            RemoteRun {
+                link: &link,
+                waker: &waker,
+                streamer: &streamer,
+                clock: &clock,
+                host_name: "PC",
+                game: "7",
+                cancel: &cancel,
+            },
             &mut on_step,
         );
         assert_eq!(out, Outcome::Cancelled);

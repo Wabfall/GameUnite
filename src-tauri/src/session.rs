@@ -333,13 +333,15 @@ pub fn launch_remote(app: &AppHandle, id: i64) -> Result<(), LaunchFailure> {
                 );
             };
             let outcome = remote_play::run(
-                &LinkAdapter(client),
-                &waker,
-                &streamer,
-                &clock,
-                &host_name,
-                &game,
-                cancel.as_ref(),
+                remote_play::RemoteRun {
+                    link: &LinkAdapter(client),
+                    waker: &waker,
+                    streamer: &streamer,
+                    clock: &clock,
+                    host_name: &host_name,
+                    game: &game,
+                    cancel: cancel.as_ref(),
+                },
                 &mut on_step,
             );
             state.finish_remote();

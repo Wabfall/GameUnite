@@ -168,7 +168,7 @@ pub fn fetch_fingerprint(addr: SocketAddr, timeout: Duration) -> anyhow::Result<
         return Err(anyhow!("host answered {}", response.status()));
     }
     let seen = *seen.lock().unwrap_or_else(|e| e.into_inner());
-    seen.map(|f| hex::encode(f))
+    seen.map(hex::encode)
         .ok_or_else(|| anyhow!("the host presented no certificate"))
 }
 
@@ -298,7 +298,7 @@ impl LinkClient {
         if !response.status().is_success() {
             return Err(anyhow!("host answered {}", response.status()));
         }
-        Ok(response.json().context("reading the host status")?)
+        response.json().context("reading the host status")
     }
 }
 

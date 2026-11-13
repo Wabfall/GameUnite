@@ -112,6 +112,7 @@ fn multi_disc_games_and_disc_choice() {
         |lib: &gu_library::Library| match prepare(&f.src, lib, id, None, &RealEnv).unwrap().plan {
             Plan::Command(r) => r.args,
             Plan::Store { .. } => panic!("not a store game"),
+            Plan::Remote { .. } => panic!("not a remote game"),
         };
     assert!(args(&lib).ends_with(r#"Multi.m3u""#));
     lib.set_disc_choice(id, Some("discs/Multi (Disc 2).txt"))

@@ -24,10 +24,9 @@ pub struct PairedHost {
 
 impl PairedHost {
     pub fn socket_addr(&self) -> anyhow::Result<SocketAddr> {
-        Ok(self
-            .addr
+        self.addr
             .parse()
-            .map_err(|_| anyhow::anyhow!("invalid host address {}", self.addr))?)
+            .map_err(|_| anyhow::anyhow!("invalid host address {}", self.addr))
     }
 }
 
@@ -425,7 +424,7 @@ mod tests {
         let (host, _, secrets) = paired(&tmp, &server);
         let mut lib = gu_library::Library::open_in_memory().unwrap();
         let media = tmp.path().join("media");
-        let out = sync_hosts(&mut lib, &media, &[host.clone()], &secrets, 10);
+        let out = sync_hosts(&mut lib, &media, std::slice::from_ref(&host), &secrets, 10);
         assert_eq!(out[0].error, None);
         assert_eq!(out[0].report.added, 1);
         let games = lib.list_games(&gu_library::GameQuery::default()).unwrap();
