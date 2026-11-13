@@ -7,6 +7,7 @@ pub fn bring_to_front(app: &AppHandle) {
         return;
     };
     let _ = w.show();
+    #[cfg(desktop)]
     let _ = w.unminimize();
     #[cfg(windows)]
     if let Ok(h) = w.hwnd() {
