@@ -1421,7 +1421,7 @@ git commit -m "test(e2e): a theme using every extension point"
 - Create: `docs/themes.md`
 - Modify: `docs/design.md` (§10.2, after "built-in themes are never modified…")
 
-- [ ] **Step 1: Write `docs/themes.md`**
+- [x] **Step 1: Write `docs/themes.md`**
 
 Sections, in English, filled from the spec and the code as it now is:
 1. *A theme folder*: `<configuration>\themes\<id>\theme.json`, optional `theme.css`, files next to it; Salon built in; "Duplicate" in Settings › Theme is the easiest start.
@@ -1433,11 +1433,11 @@ Sections, in English, filled from the spec and the code as it now is:
 7. *What a theme cannot do*: no JavaScript, no remote URLs, only the `rows` layout today.
 8. *Minimal example*: a complete `theme.json` for a light theme (pastel colors, `backdrop.lift` 0.5, `focus.bounce`, a sound).
 
-- [ ] **Step 2: Link it from the design**
+- [x] **Step 2: Link it from the design**
 
 In `docs/design.md` §10.2 add: `The full list of fields, CSS variables and attributes is in docs/themes.md.`
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add docs/themes.md docs/design.md
