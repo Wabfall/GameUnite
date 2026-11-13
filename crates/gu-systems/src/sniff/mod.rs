@@ -63,7 +63,7 @@ fn sniff_zip(path: &Path) -> Option<&'static str> {
     let mut archive = zip::ZipArchive::new(File::open(path).ok()?).ok()?;
     let recogniser = Recogniser::new(crate::catalog());
     for i in 0..archive.len() {
-        let name = archive.by_index(i).ok()?.name().to_string();
+        let name = archive.by_index(i).ok()?.name().ok()?.into_owned();
         if name.ends_with('/') {
             continue;
         }

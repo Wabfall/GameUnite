@@ -1,7 +1,7 @@
 //! A tiny in-memory XML tree, enough for ES-DE files.
 
 use quick_xml::events::{BytesStart, Event};
-use quick_xml::Reader;
+use quick_xml::{Reader, XmlVersion};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Node {
@@ -76,19 +76,23 @@ pub fn parse_document(xml: &str) -> Result<Vec<Element>, String> {
             }
             Ok(Event::Text(t)) => {
                 if let Some(top) = stack.last_mut() {
-                    let s = t.unescape().map_err(|e| e.to_string())?.into_owned();
-                    top.children.push(Node::Text(s));
+                    push_text(top, &t.into_inner());
+                }
+            }
+            // `&amp;`, `&#39;`…: quick-xml reports each entity between the text around it.
+            Ok(Event::GeneralRef(r)) => {
+                if let Some(top) = stack.last_mut() {
+                    let s = resolve_entity(&r)
+                        .map_err(|e| format!("at byte {}: {e}", reader.error_position()))?;
+                    push_text(top, &s);
                 }
             }
             Ok(Event::CData(c)) => {
                 if let Some(top) = stack.last_mut() {
-                    let s = String::from_utf8_lossy(&c.into_inner()).into_owned();
-                    top.children.push(Node::Text(s));
+                    push_text(top, &c.into_inner());
                 }
             }
             Ok(Event::Eof) => break,
-            // quick-xml is pinned to 0.37: 0.38 emits `Event::GeneralRef` for entities,
-            // which this arm would silently drop.
             Ok(_) => {}
             Err(e) => return Err(format!("at byte {}: {e}", reader.error_position())),
         }
@@ -99,15 +103,34 @@ pub fn parse_document(xml: &str) -> Result<Vec<Element>, String> {
     Ok(roots)
 }
 
+/// Text, an entity and the text after it arrive as separate events: they make one text node.
+fn push_text(el: &mut Element, s: &str) {
+    match el.children.last_mut() {
+        Some(Node::Text(t)) => t.push_str(s),
+        _ => el.children.push(Node::Text(s.to_string())),
+    }
+}
+
+/// The text of an entity reference: predefined entities and character references, an error
+/// for any other entity (as ES-DE's pugixml does not know them either).
+fn resolve_entity(name: &str) -> Result<String, String> {
+    quick_xml::escape::unescape(&format!("&{name};"))
+        .map(|s| s.into_owned())
+        .map_err(|e| e.to_string())
+}
+
 fn start_element(e: &BytesStart) -> Result<Element, String> {
     let mut el = Element {
-        name: String::from_utf8_lossy(e.name().as_ref()).into_owned(),
+        name: e.name().as_ref().to_string(),
         ..Element::default()
     };
     for a in e.attributes() {
         let a = a.map_err(|e| e.to_string())?;
-        let key = String::from_utf8_lossy(a.key.as_ref()).into_owned();
-        let value = a.unescape_value().map_err(|e| e.to_string())?.into_owned();
+        let key = a.key.as_ref().to_string();
+        let value = a
+            .normalized_value(XmlVersion::Implicit1_0)
+            .map_err(|e| e.to_string())?
+            .into_owned();
         el.attrs.push((key, value));
     }
     Ok(el)
@@ -199,6 +222,25 @@ line 2</desc></game>
             Some("line 1\nline 2")
         );
         assert_eq!(games[1].child_text("name"), None);
+    }
+
+    #[test]
+    fn entities_and_character_references_join_the_text_around_them() {
+        let doc = parse_document(
+            r#"<game name="Tom &amp; Jerry &#39;s"><name>Ratchet &amp; Clank: Going &#x43;ommando &lt;3</name></game>"#,
+        )
+        .unwrap();
+        let name = doc[0].child("name").unwrap();
+        assert_eq!(
+            name.children,
+            vec![Node::Text("Ratchet & Clank: Going Commando <3".into())]
+        );
+        assert_eq!(doc[0].attr("name"), Some("Tom & Jerry 's"));
+    }
+
+    #[test]
+    fn rejects_an_unknown_entity() {
+        assert!(parse_document("<a>caf&eacute;</a>").is_err());
     }
 
     #[test]

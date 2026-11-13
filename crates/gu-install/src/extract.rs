@@ -43,12 +43,13 @@ fn extract_zip(archive: &Path, dest: &Path) -> Result<Vec<String>, String> {
     // Check every name before writing anything.
     for i in 0..z.len() {
         let e = z.by_index(i).map_err(|e| e.to_string())?;
-        safe_join(dest, e.name()).ok_or_else(|| format!("unsafe path in archive: {}", e.name()))?;
+        let name = e.name().map_err(|e| e.to_string())?;
+        safe_join(dest, &name).ok_or_else(|| format!("unsafe path in archive: {name}"))?;
     }
     let mut files = Vec::new();
     for i in 0..z.len() {
         let mut e = z.by_index(i).map_err(|e| e.to_string())?;
-        let name = e.name().replace('\\', "/");
+        let name = e.name().map_err(|e| e.to_string())?.replace('\\', "/");
         let out = safe_join(dest, &name).expect("checked above");
         if e.is_dir() {
             std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;

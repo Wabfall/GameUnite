@@ -31,7 +31,7 @@ impl Xml {
             let before = r.buffer_position() as usize;
             match r.read_event().ok()? {
                 Event::Start(e) => {
-                    stack.push(String::from_utf8_lossy(e.name().as_ref()).into_owned());
+                    stack.push(e.name().as_ref().to_string());
                     if stack == path {
                         start = Some(r.buffer_position() as usize);
                     }
@@ -43,7 +43,7 @@ impl Xml {
                     stack.pop();
                 }
                 Event::Empty(e) => {
-                    let name = String::from_utf8_lossy(e.name().as_ref()).into_owned();
+                    let name = e.name().as_ref().to_string();
                     stack.push(name.clone());
                     if stack == path {
                         return Some(Spot::Empty(before, r.buffer_position() as usize, name));

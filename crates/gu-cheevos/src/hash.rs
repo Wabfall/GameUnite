@@ -395,7 +395,7 @@ fn zipped_rom(path: &Path) -> Option<Vec<u8>> {
         if entry.is_dir() {
             continue;
         }
-        let name = entry.name().to_ascii_lowercase();
+        let name = entry.name().ok()?.to_ascii_lowercase();
         if name.ends_with(".txt") || name.ends_with(".xml") || name.ends_with(".nfo") {
             continue;
         }

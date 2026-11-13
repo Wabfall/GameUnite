@@ -2,6 +2,7 @@
 
 use crate::{PcGame, Store};
 use quick_xml::events::Event;
+use quick_xml::XmlVersion;
 use std::path::{Path, PathBuf};
 
 pub(crate) fn family_name(full: &str) -> Option<String> {
@@ -22,15 +23,19 @@ fn read_config(file: &Path) -> Option<Config> {
     loop {
         match reader.read_event().ok()? {
             Event::Empty(e) | Event::Start(e) => {
-                let attr = |key: &[u8]| {
+                let attr = |key: &str| {
                     e.attributes()
                         .flatten()
                         .find(|a| a.key.as_ref() == key)
-                        .and_then(|a| a.unescape_value().ok().map(|v| v.into_owned()))
+                        .and_then(|a| {
+                            a.normalized_value(XmlVersion::Implicit1_0)
+                                .ok()
+                                .map(|v| v.into_owned())
+                        })
                 };
                 match e.name().as_ref() {
-                    b"ShellVisuals" => display_name = display_name.or(attr(b"DefaultDisplayName")),
-                    b"Executable" => app_id = app_id.or(attr(b"Id")),
+                    "ShellVisuals" => display_name = display_name.or(attr("DefaultDisplayName")),
+                    "Executable" => app_id = app_id.or(attr("Id")),
                     _ => {}
                 }
             }
