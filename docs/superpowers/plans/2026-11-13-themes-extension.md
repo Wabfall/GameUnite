@@ -114,7 +114,7 @@ git commit -m "test(e2e): Salon reference screenshots before the theme extension
 **Files:**
 - Modify: `crates/gu-app/src/themes.rs` (tests module)
 
-- [ ] **Step 1: Write the test on unchanged code**
+- [x] **Step 1: Write the test on unchanged code**
 
 Add to `mod tests`:
 
@@ -151,12 +151,12 @@ Add to `mod tests`:
     }
 ```
 
-- [ ] **Step 2: Run it: it must PASS on unchanged code**
+- [x] **Step 2: Run it: it must PASS on unchanged code**
 
 Run: `cargo test -p gu-app themes::tests::salon_variables_do_not_change`
 Expected: PASS. If a literal differs, the code's current output is the truth: fix the literal now, before any other change.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add crates/gu-app/src/themes.rs
@@ -170,7 +170,7 @@ git commit -m "test(themes): pin Salon's CSS variables"
 **Files:**
 - Modify: `crates/gu-app/src/themes.rs`
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Add to `mod tests`:
 
@@ -231,12 +231,12 @@ Add to `mod tests`:
     }
 ```
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `cargo test -p gu-app themes::tests`
 Expected: compile errors (`layout`, `text_on_image`, `TextOnImage`, `accents` unknown).
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 After `ThemeSizes`'s `impl Default`, add:
 
@@ -376,12 +376,12 @@ In `css_vars()`, before the fonts:
     put("--bg-lift", format!("{}", t.backdrop.lift));
 ```
 
-- [ ] **Step 4: Run the tests**
+- [x] **Step 4: Run the tests**
 
 Run: `cargo test -p gu-app themes::tests`
 Expected: all pass, including `salon_is_built_in_and_matches_the_defaults` and `salon_variables_do_not_change`.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/gu-app/src/themes.rs
