@@ -7,8 +7,7 @@
 use crate::play::{FailureKind, LaunchFailure};
 use crate::remote_play::{MoonlightStream, Streamer};
 use gu_core::GameId;
-use gu_launcher::{Extra, IntentSpec};
-use std::collections::BTreeMap;
+use gu_launcher::IntentSpec;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
@@ -70,7 +69,8 @@ impl IntentSignal {
     }
 }
 
-/// Moonlight Android's package and shortcut activity (see the A1.4 spike, spec §7.4).
+/// Moonlight Android's package and shortcut activity (see the Android section of
+/// `moonlight.rs`).
 pub const MOONLIGHT_PACKAGE: &str = "com.limelight";
 pub const MOONLIGHT_SHORTCUT: &str = "com.limelight.ShortcutTrampoline";
 
@@ -115,21 +115,7 @@ fn xml_unescape(text: &str) -> String {
 /// The intent Moonlight Android's own app shortcuts send: component, host UUID/name and app
 /// name. `ShortcutTrampoline` starts the app directly, or opens its app list without one.
 pub fn moonlight_intent(host: &MoonlightHost, app: &str) -> IntentSpec {
-    IntentSpec {
-        package: MOONLIGHT_PACKAGE.into(),
-        activity: Some(MOONLIGHT_SHORTCUT.into()),
-        action: Some("android.intent.action.VIEW".into()),
-        category: None,
-        mime: None,
-        data: None,
-        extras: BTreeMap::from([
-            ("UUID".to_string(), Extra::Str(host.uuid.clone())),
-            ("Name".to_string(), Extra::Str(host.name.clone())),
-            ("AppName".to_string(), Extra::Str(app.to_string())),
-        ]),
-        flags: Vec::new(),
-        grant_read: false,
-    }
+    crate::moonlight::android_intent(host, app)
 }
 
 /// Starts Moonlight through the plugin; the stream ends at the next `app-resumed`.
@@ -156,9 +142,9 @@ impl MoonlightStreamer {
 
 impl Streamer for MoonlightStreamer {
     fn start(&self) -> Result<Box<dyn MoonlightStream>, String> {
-        self.plugin.launch(&self.spec).map_err(|e| {
-            format!("{e} — install Moonlight from the Play Store or from github.com/moonlight-stream/moonlight-android")
-        })?;
+        self.plugin
+            .launch(&self.spec)
+            .map_err(|e| format!("{e} — {}", crate::moonlight::MOONLIGHT_ANDROID_HINT))?;
         Ok(Box::new(ResumeStream {
             signal: self.signal.clone(),
         }))
