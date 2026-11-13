@@ -81,6 +81,52 @@ impl Default for ThemeSizes {
     }
 }
 
+/// The focused tile (spec 2026-11-13 §1).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(default, rename_all = "camelCase")]
+#[ts(export)]
+pub struct ThemeFocus {
+    /// Percent of the tile's size.
+    pub scale: u32,
+    pub tilt: bool,
+    pub bounce: bool,
+    pub glow: Option<String>,
+    /// Pixels; used only with `glow`.
+    pub glow_size: u32,
+    /// Pixels, in the accent color.
+    pub outline: u32,
+    /// Opacity of the drop shadow.
+    pub shadow: f64,
+}
+
+impl Default for ThemeFocus {
+    fn default() -> Self {
+        Self {
+            scale: 110,
+            tilt: true,
+            bounce: false,
+            glow: None,
+            glow_size: 24,
+            outline: 0,
+            shadow: 0.6,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum TextOnImage {
+    /// The theme's text color.
+    #[default]
+    Theme,
+    /// Dark or light from the background's brightness.
+    Auto,
+}
+
+/// Home layouts the interface knows (`ui/src/layouts/index.ts`).
+pub const LAYOUTS: [&str; 1] = ["rows"];
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default, rename_all = "camelCase")]
 #[ts(export)]
@@ -89,6 +135,8 @@ pub struct ThemeBackdrop {
     pub blur: u32,
     /// Brightness of that blurred cover, 0 to 1.
     pub dim: f64,
+    /// White veil over the background, 0 to 1 (light themes).
+    pub lift: f64,
 }
 
 impl Default for ThemeBackdrop {
@@ -96,6 +144,7 @@ impl Default for ThemeBackdrop {
         Self {
             blur: 18,
             dim: 0.75,
+            lift: 0.0,
         }
     }
 }
@@ -128,6 +177,12 @@ pub struct Theme {
     pub anchor: u32,
     pub videos: bool,
     pub animations: Animations,
+    /// Home layout, one of `LAYOUTS`.
+    pub layout: String,
+    pub focus: ThemeFocus,
+    pub text_on_image: TextOnImage,
+    /// System id → accent color on that system's pages.
+    pub accents: BTreeMap<String, String>,
 }
 
 impl Default for Theme {
@@ -145,6 +200,10 @@ impl Default for Theme {
             anchor: 55,
             videos: true,
             animations: Animations::Normal,
+            layout: "rows".into(),
+            focus: ThemeFocus::default(),
+            text_on_image: TextOnImage::Theme,
+            accents: BTreeMap::new(),
         }
     }
 }
@@ -275,6 +334,31 @@ pub fn check(t: &Theme, dir: Option<&Path>) -> Result<(), String> {
     if !(0.0..=1.0).contains(&t.backdrop.dim) {
         return bad("backdrop.dim");
     }
+    if !LAYOUTS.contains(&t.layout.as_str()) {
+        return bad("layout");
+    }
+    let f = &t.focus;
+    if !(100..=130).contains(&f.scale) {
+        return bad("focus.scale");
+    }
+    if f.glow.as_deref().is_some_and(|g| rgb(g).is_none()) {
+        return bad("focus.glow");
+    }
+    if f.glow_size > 60 {
+        return bad("focus.glowSize");
+    }
+    if f.outline > 8 {
+        return bad("focus.outline");
+    }
+    if !(0.0..=1.0).contains(&f.shadow) {
+        return bad("focus.shadow");
+    }
+    if !(0.0..=1.0).contains(&t.backdrop.lift) {
+        return bad("backdrop.lift");
+    }
+    if let Some((k, _)) = t.accents.iter().find(|(_, c)| rgb(c).is_none()) {
+        return bad(&format!("accents.{k}"));
+    }
     if !(35..=75).contains(&t.anchor) {
         return bad("anchor");
     }
@@ -340,6 +424,29 @@ pub fn css_vars(t: &Theme) -> BTreeMap<String, String> {
     put("--bg-blur", format!("{}px", t.backdrop.blur));
     put("--bg-dim", format!("{}", t.backdrop.dim));
     put("--anchor-base", format!("{}vh", t.anchor));
+    let f = &t.focus;
+    put("--focus-scale", ratio(f.scale));
+    put("--focus-tilt", if f.tilt { "1" } else { "0" }.into());
+    put(
+        "--focus-glow",
+        f.glow.clone().unwrap_or_else(|| "transparent".into()),
+    );
+    put(
+        "--focus-glow-size",
+        format!("{}px", if f.glow.is_some() { f.glow_size } else { 0 }),
+    );
+    put("--focus-outline", format!("{}px", f.outline));
+    put("--focus-shadow", format!("{}", f.shadow));
+    put(
+        "--focus-anim",
+        if f.bounce {
+            "gu-bounce .36s cubic-bezier(.2,.8,.2,1)"
+        } else {
+            "none"
+        }
+        .into(),
+    );
+    put("--bg-lift", format!("{}", t.backdrop.lift));
     if let Some(f) = &t.fonts.display {
         put(
             "--display",
@@ -698,5 +805,84 @@ mod tests {
         for (k, want) in SALON_VARS {
             assert_eq!(v.get(k).map(String::as_str), Some(want), "{k}");
         }
+    }
+
+    #[test]
+    fn new_fields_default_to_salon() {
+        let v = css_vars(&salon());
+        for (k, want) in [
+            ("--focus-scale", "1.1"),
+            ("--focus-tilt", "1"),
+            ("--focus-glow", "transparent"),
+            ("--focus-glow-size", "0px"),
+            ("--focus-outline", "0px"),
+            ("--focus-shadow", "0.6"),
+            ("--focus-anim", "none"),
+            ("--bg-lift", "0"),
+        ] {
+            assert_eq!(v.get(k).map(String::as_str), Some(want), "{k}");
+        }
+        let t = salon();
+        assert_eq!(t.layout, "rows");
+        assert_eq!(t.text_on_image, TextOnImage::Theme);
+        assert!(t.accents.is_empty());
+    }
+
+    #[test]
+    fn focus_and_veil_values() {
+        let t: Theme = serde_json::from_value(json!({
+            "focus": { "scale": 120, "tilt": false, "bounce": true, "glow": "#ff00ff", "glowSize": 30, "outline": 2, "shadow": 0.2 },
+            "backdrop": { "lift": 0.4 },
+            "textOnImage": "auto",
+            "accents": { "snes": "#7b5cff" }
+        }))
+        .unwrap();
+        assert_eq!(check(&t, None), Ok(()));
+        let v = css_vars(&t);
+        assert_eq!(v["--focus-scale"], "1.2");
+        assert_eq!(v["--focus-tilt"], "0");
+        assert_eq!(v["--focus-glow"], "#ff00ff");
+        assert_eq!(v["--focus-glow-size"], "30px");
+        assert_eq!(v["--focus-outline"], "2px");
+        assert_eq!(v["--focus-shadow"], "0.2");
+        assert!(v["--focus-anim"].starts_with("gu-bounce "));
+        assert_eq!(v["--bg-lift"], "0.4");
+    }
+
+    #[test]
+    fn new_fields_are_checked() {
+        let bad = |j: serde_json::Value| check(&serde_json::from_value::<Theme>(j).unwrap(), None);
+        assert_eq!(
+            bad(json!({ "layout": "xmb" })),
+            Err("theme_invalid:layout".into())
+        );
+        assert_eq!(
+            bad(json!({ "focus": { "scale": 140 } })),
+            Err("theme_invalid:focus.scale".into())
+        );
+        assert_eq!(
+            bad(json!({ "focus": { "glow": "rose" } })),
+            Err("theme_invalid:focus.glow".into())
+        );
+        assert_eq!(
+            bad(json!({ "focus": { "glowSize": 61 } })),
+            Err("theme_invalid:focus.glowSize".into())
+        );
+        assert_eq!(
+            bad(json!({ "focus": { "outline": 9 } })),
+            Err("theme_invalid:focus.outline".into())
+        );
+        assert_eq!(
+            bad(json!({ "focus": { "shadow": 1.5 } })),
+            Err("theme_invalid:focus.shadow".into())
+        );
+        assert_eq!(
+            bad(json!({ "backdrop": { "lift": -0.1 } })),
+            Err("theme_invalid:backdrop.lift".into())
+        );
+        assert_eq!(
+            bad(json!({ "accents": { "snes": "violet" } })),
+            Err("theme_invalid:accents.snes".into())
+        );
     }
 }
