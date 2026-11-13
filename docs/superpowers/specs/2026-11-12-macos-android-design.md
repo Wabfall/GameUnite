@@ -147,47 +147,7 @@ The standalone setup (S3), with macOS answers: ROM folders on the Mac, on extern
 - ROM folders on internal storage and SD cards, through the **Storage Access Framework** (section 10): the user picks folders once and GameUnite keeps the permission. Chosen so that a Play Store release stays possible later, even though it is not planned. "All files access" (`MANAGE_EXTERNAL_STORAGE`, what ES-DE uses) is not requested; emulators that only accept file paths get a path when the document provider exposes one, otherwise they are marked "needs a file path" in the setup.
 - Scanner, recognition, media and scraper: the shared Rust code from standalone S1, through SAF or file paths.
 
-### 7.4 PC games through streaming (A1)
-
-**A1.4 spike (13 November 2026): reuse R2's GameUnite link, then Moonlight's shortcut intent.**
-
-*What was checked.* The plan recommended a new LAN endpoint (off by default, 6-digit pairing code,
-`--list --json`, "next session: launch <key>"). R2 already ships exactly that protocol as
-`gu_link`: HTTPS with a pinned certificate, pairing by code, a token per device, the host's shared
-library and images, `play(key)`, `status`, Wake-on-LAN, and the host's `GameUnite` app in
-Apollo/Sunshine running `gameunite --stream-session` (`crates/gu-link`, `crates/gu-app/src/remote_play.rs`,
-`src-tauri/src/remote.rs`, `src-tauri/src/session.rs`). A new endpoint would duplicate it, so it is
-not built.
-
-The two alternatives were checked and rejected: Moonlight's app list needs NVIDIA GameStream
-pairing and client certificates that GameUnite does not own; Sunshine/Apollo's web API needs the
-administrator password. Both are larger and less safe than the existing link.
-
-*Moonlight Android contract* (sources, `master` on 13 November 2026):
-
-- `app/src/main/AndroidManifest.xml`: `com.limelight.ShortcutTrampoline` is exported (`noHistory`).
-- `app/src/main/java/com/limelight/ShortcutTrampoline.java`: reads `UUID`/`Name` (host) and
-  `AppId`/`AppName`/`HDR` (application); an explicit PC UUID is preferred over its stored name.
-- `app/src/main/java/com/limelight/AppView.java`: `NAME_EXTRA = "Name"`, `UUID_EXTRA = "UUID"`.
-- `app/src/main/java/com/limelight/Game.java`: `EXTRA_APP_ID = "AppId"`,
-  `EXTRA_APP_NAME = "AppName"`, `EXTRA_APP_HDR = "HDR"`.
-- `app/src/main/java/com/limelight/utils/ServerHelper.java` (`createAppShortcutIntent`) is the
-  reference payload; Moonlight uses it for its own pinned shortcuts.
-- `LizardByte/Sunshine`, `src/nvhttp.cpp` (`serverinfo`): plain HTTP `/serverinfo` (default port
-  47989) returns `root.uniqueid` (the persistent host UUID also stored in `state.json`) and
-  `root.hostname`, before any pairing. `src/process.cpp` computes application ids as a CRC32 of
-  name, image and index, so GameUnite does not reproduce them.
-
-*Decision.* Android uses R2's link unchanged: the paired host's library already brings PC games
-into the library, "Play on <host>" sends the play request, then GameUnite starts
-`com.limelight/.ShortcutTrampoline` with `UUID` and `Name` read from the host's plain-HTTP
-`/serverinfo`, and `AppName` from the host's `Info.moonlight_app` (`GameUnite`). No host UUID is
-hard-coded and no Moonlight private data is read. Moonlight resolves the application name from its
-own app-list cache, so it must be paired with the PC and the PC opened once in Moonlight; this is
-stated in the manual test. The stream ends when GameUnite resumes (`app-resumed`, A1.2's
-`IntentSignal`), exactly like an emulator intent. Android cannot close another app, so cancelling
-from the connecting card does not stop Moonlight on the device (the host keeps streaming until the
-user leaves it).
+Android plays PC games through R3 of the remote-play plan ([`2026-11-12-remote-play-r1-r4.md`](../plans/2026-11-12-remote-play-r1-r4.md), task 11), which replaces this section; the research findings now live at the top of the Android section of `crates/gu-app/src/moonlight.rs`.
 
 ### 7.5 Emulators and setup (A2)
 

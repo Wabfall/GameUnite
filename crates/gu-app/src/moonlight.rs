@@ -1,5 +1,7 @@
 //! Finding Moonlight on this client and the arguments that start a stream (R2).
 
+use gu_launcher::{Extra, IntentSpec};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// The platform whose install paths apply; tests choose it instead of the build target.
@@ -210,6 +212,52 @@ impl Moonlight {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Android
+// ---------------------------------------------------------------------------
+//
+// A1.4 spike (13 November 2026), Moonlight Android `master`:
+//
+// - Sunshine/Apollo serve `/serverinfo` over plain HTTP (default port 47989) before any
+//   pairing: `root.uniqueid` is the persistent host UUID and `root.hostname` the name Moonlight
+//   shows. The UUID belongs to the host, not to Moonlight's private data.
+// - Moonlight Android's `com.limelight.ShortcutTrampoline` activity is exported (`noHistory`).
+//   It reads the host from `UUID` / `Name` and the application from `AppId` / `AppName` /
+//   `HDR`; an explicit PC UUID wins over its stored name.
+// - `AppView.java` defines `NAME_EXTRA = "Name"` and `UUID_EXTRA = "UUID"`; `Game.java` defines
+//   `EXTRA_APP_ID = "AppId"`, `EXTRA_APP_NAME = "AppName"` and `EXTRA_APP_HDR = "HDR"`.
+// - `ServerHelper.createAppShortcutIntent` is the reference payload Moonlight uses for its own
+//   pinned shortcuts.
+// - Sunshine/Apollo compute application ids as a CRC32 of name, image and index, so GameUnite
+//   does not reproduce them: it passes `AppName`, and Moonlight resolves it from its own cached
+//   app list. Moonlight must therefore be paired with the PC and the PC opened once in
+//   Moonlight.
+// - Decision: Android uses R2's `gu_link` unchanged, and the stream ends at the next
+//   `app-resumed`, exactly like an emulator intent.
+
+/// Where to get Moonlight Android when its intent cannot be started.
+pub const MOONLIGHT_ANDROID_HINT: &str = "install Moonlight from the Play Store, or from GitHub with Obtainium: https://github.com/moonlight-stream/moonlight-android";
+
+/// The intent Moonlight Android's own app shortcuts send: component, host UUID/name and app
+/// name. `ShortcutTrampoline` starts the app directly, or opens its app list without one.
+pub fn android_intent(host: &crate::android::MoonlightHost, app: &str) -> IntentSpec {
+    IntentSpec {
+        package: crate::android::MOONLIGHT_PACKAGE.into(),
+        activity: Some(crate::android::MOONLIGHT_SHORTCUT.into()),
+        action: Some("android.intent.action.VIEW".into()),
+        category: None,
+        mime: None,
+        data: None,
+        extras: BTreeMap::from([
+            ("UUID".to_string(), Extra::Str(host.uuid.clone())),
+            ("Name".to_string(), Extra::Str(host.name.clone())),
+            ("AppName".to_string(), Extra::Str(app.to_string())),
+        ]),
+        flags: Vec::new(),
+        grant_read: false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -341,6 +389,45 @@ mod tests {
             stream_args("pc", "GameUnite", Some(screen), false),
             vec!["stream", "pc", "GameUnite"]
         );
+    }
+
+    #[test]
+    fn android_intent_matches_moonlight_androids_shortcut_trampoline() {
+        let host = crate::android::MoonlightHost {
+            uuid: "5D829413-FE2B-470A-DF0A-38C93E35FCA0".into(),
+            name: "Wabfall-PC".into(),
+        };
+        let spec = android_intent(&host, "GameUnite");
+        assert_eq!(spec.package, "com.limelight");
+        assert_eq!(
+            spec.activity.as_deref(),
+            Some("com.limelight.ShortcutTrampoline")
+        );
+        assert_eq!(spec.action.as_deref(), Some("android.intent.action.VIEW"));
+        assert_eq!(spec.category, None);
+        assert_eq!(spec.mime, None);
+        assert_eq!(spec.data, None);
+        assert_eq!(
+            spec.extras,
+            BTreeMap::from([
+                (
+                    "UUID".to_string(),
+                    Extra::Str("5D829413-FE2B-470A-DF0A-38C93E35FCA0".into())
+                ),
+                ("Name".to_string(), Extra::Str("Wabfall-PC".into())),
+                ("AppName".to_string(), Extra::Str("GameUnite".into())),
+            ])
+        );
+        assert!(spec.flags.is_empty());
+        assert!(!spec.grant_read);
+    }
+
+    #[test]
+    fn the_android_hint_offers_the_play_store_obtainium_and_github() {
+        assert!(MOONLIGHT_ANDROID_HINT.contains("Play Store"));
+        assert!(MOONLIGHT_ANDROID_HINT.contains("Obtainium"));
+        assert!(MOONLIGHT_ANDROID_HINT
+            .contains("https://github.com/moonlight-stream/moonlight-android"));
     }
 
     #[test]
