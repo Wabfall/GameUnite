@@ -395,6 +395,18 @@ pub fn uninstall(
                 }
             };
         }
+        #[cfg(target_os = "linux")]
+        if let Some(linux) = &i.linux {
+            return match linux {
+                LinuxInstall::Flatpak { id } => {
+                    crate::linux::flatpak_uninstall(&crate::linux::CommandRunner, id)
+                        .map_err(other)
+                }
+                LinuxInstall::AppImage { path } => {
+                    crate::linux::appimage_uninstall(path).map_err(other)
+                }
+            };
+        }
         // macOS: the record points at the bundle itself, outside `root`.
         #[cfg(target_os = "macos")]
         if let Some(bundle) = bundle_of_exe(Path::new(&i.exe)) {

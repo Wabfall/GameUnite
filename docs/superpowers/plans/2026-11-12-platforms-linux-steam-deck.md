@@ -126,9 +126,9 @@ Copy a few real rules from `catalog/find_rules/linux.xml` (P0 Task 5) into the t
 - Create: `crates/gu-install/src/linux.rs`
 - Modify: `crates/gu-install/src/installs.rs`, `src-tauri/src/install.rs`
 
-- [ ] **Step 1: Write the failing tests** with a fake command runner (`trait Runner { fn run(&self, program, args) -> Result<Output> }`): installing a Flatpak entry runs `flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo` then `flatpak install --user --noninteractive flathub <id>`; progress lines of `flatpak install` are parsed into percentages (capture a real output into a fixture); an AppImage is downloaded with the existing downloader, checked against its SHA-256, moved to `~/Applications/<file>` and made executable; uninstall runs `flatpak uninstall --user --noninteractive <id>` or deletes the AppImage (only if GameUnite installed it).
-- [ ] **Step 2: Implement.** No `sudo`, never `--system`. If `flatpak` is missing (rare on desktops, never on SteamOS), the emulator falls back to its AppImage entry if any, else shows "Install Flatpak from your distribution" with a link.
-- [ ] **Step 3: Commit** `feat(install): Flatpak --user and AppImage installs on Linux`.
+- [x] **Step 1: Write the failing tests** with a fake command runner (`trait Runner { fn run(&self, program, args) -> Result<Output> }`): installing a Flatpak entry runs `flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo` then `flatpak install --user --noninteractive flathub <id>`; progress lines of `flatpak install` are parsed into percentages (capture a real output into a fixture); an AppImage is downloaded with the existing downloader, checked against its SHA-256, moved to `~/Applications/<file>` and made executable; uninstall runs `flatpak uninstall --user --noninteractive <id>` or deletes the AppImage (only if GameUnite installed it).
+- [x] **Step 2: Implement.** No `sudo`, never `--system`. If `flatpak` is missing (rare on desktops, never on SteamOS), the emulator falls back to its AppImage entry if any, else shows "Install Flatpak from your distribution" with a link.
+- [x] **Step 3: Commit** `feat(install): Flatpak --user and AppImage installs on Linux`.
 
 ### Task L2.3: Adapters, pads, quality and achievements on Linux
 
