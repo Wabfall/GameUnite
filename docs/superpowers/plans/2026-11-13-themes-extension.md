@@ -395,7 +395,7 @@ git commit -m "feat(themes): focus, veil, layout, text-on-image and per-system a
 **Files:**
 - Modify: `crates/gu-app/src/themes.rs`
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```rust
     fn theme_dir_with(files: &[(&str, usize)]) -> (tempfile::TempDir, PathBuf) {
@@ -463,12 +463,12 @@ git commit -m "feat(themes): focus, veil, layout, text-on-image and per-system a
     }
 ```
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `cargo test -p gu-app themes::tests`
 Expected: compile errors (`layer`, `sounds`, `preview`, `preview_file` unknown).
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 Next to `FONT_EXTENSIONS`:
 
@@ -605,12 +605,12 @@ pub fn preview_file(themes_dir: &Path, id: &str) -> Option<PathBuf> {
 }
 ```
 
-- [ ] **Step 4: Run the tests**
+- [x] **Step 4: Run the tests**
 
 Run: `cargo test -p gu-app themes::tests`
 Expected: all pass.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/gu-app/src/themes.rs
@@ -626,7 +626,7 @@ git commit -m "feat(themes): background layer, theme sounds and preview files"
 - Modify: `src-tauri/src/protocol.rs` (`respond`)
 - Modify: `src-tauri/src/state.rs` (one method next to `theme_file`, one test next to `theme_fonts_through_the_media_protocol`)
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 In `crates/gu-media/src/range.rs` tests:
 
@@ -661,12 +661,12 @@ In `src-tauri/src/state.rs` tests, after `theme_fonts_through_the_media_protocol
 
 Check the name of the state method wrapping `themes::set_value` (around `state.rs:2307`) and use it in place of `theme_set_value` if it differs.
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `cargo test -p gu-media audio_types` and `cargo test -p gameunite theme_previews`
 Expected: FAIL (`application/octet-stream`; `theme_preview` route answers 400).
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 `mime_for`, before `"pdf"`:
 
@@ -695,12 +695,12 @@ Expected: FAIL (`application/octet-stream`; `theme_preview` route answers 400).
     }
 ```
 
-- [ ] **Step 4: Run the tests**
+- [x] **Step 4: Run the tests**
 
 Run: `cargo test -p gu-media && cargo test -p gameunite theme_`
 Expected: PASS.
 
-- [ ] **Step 5: Regenerate bindings and commit**
+- [x] **Step 5: Regenerate bindings and commit**
 
 Run: `cargo test --workspace` (writes `ui/src/lib/bindings/ThemeFocus.ts`, `ThemeLayer.ts`, `LayerPlace.ts`, `TextOnImage.ts` and updates `Theme.ts`, `ThemeBackdrop.ts`, `ThemeEntry.ts`).
 Expected: all pass.
