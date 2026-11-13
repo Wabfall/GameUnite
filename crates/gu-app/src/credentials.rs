@@ -258,20 +258,18 @@ impl Secrets for FileSecrets {
 
 /// The credential store to use: a keyring, with the opt-in encrypted file on Linux when the
 /// keyring cannot be reached.
+#[cfg(target_os = "linux")]
 pub fn platform_secrets(config_dir: &Path, allow_file_fallback: bool) -> Arc<dyn Secrets> {
-    #[cfg(target_os = "linux")]
-    {
-        Arc::new(ChainSecrets::new(
-            Arc::new(KeyringSecrets),
-            Arc::new(FileSecrets::new(config_dir)),
-            allow_file_fallback,
-        ))
-    }
-    #[cfg(not(target_os = "linux"))]
-    {
-        let _ = (config_dir, allow_file_fallback);
-        Arc::new(KeyringSecrets)
-    }
+    Arc::new(ChainSecrets::new(
+        Arc::new(KeyringSecrets),
+        Arc::new(FileSecrets::new(config_dir)),
+        allow_file_fallback,
+    ))
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn platform_secrets(_config_dir: &Path, _allow_file_fallback: bool) -> Arc<dyn Secrets> {
+    Arc::new(KeyringSecrets)
 }
 
 /// For tests.

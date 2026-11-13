@@ -105,7 +105,7 @@ Copy a few real rules from `catalog/find_rules/linux.xml` (P0 Task 5) into the t
 
 ### Task L1.5: Manual test and PR
 
-- [ ] `docs/manual-tests/linux-l1.md`: a Linux desktop with Flatpak emulators and an ES-DE-style `~/ROMs`: every system launches; exit combo; Steam native and Flatpak; Heroic Epic and GOG games; keyring and fallback; autostart. PR "feat: GameUnite runs games on Linux (L1)".
+- [x] `docs/manual-tests/linux-l1.md`: a Linux desktop with Flatpak emulators and an ES-DE-style `~/ROMs`: every system launches; exit combo; Steam native and Flatpak; Heroic Epic and GOG games; keyring and fallback; autostart. PR "feat: GameUnite runs games on Linux (L1)".
 
 ---
 
