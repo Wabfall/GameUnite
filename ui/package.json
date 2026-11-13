@@ -10,8 +10,8 @@
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "test": "vitest run --passWithNoTests",
     "lint": "eslint .",
-    "format": "prettier --write . ../e2e --config .prettierrc.json",
-    "format:check": "prettier --check . ../e2e --config .prettierrc.json"
+    "format": "prettier --write . ../e2e",
+    "format:check": "prettier --check . ../e2e"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
