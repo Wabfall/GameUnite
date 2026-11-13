@@ -58,8 +58,9 @@ pub struct HomeSpec {
 }
 
 /// Row types understood by `home_rows` (spec §10.1).
-pub const ROW_TYPES: [&str; 13] = [
+pub const ROW_TYPES: [&str; 14] = [
     "continue",
+    "remote",
     "favorites",
     "because_you_played",
     "systems",
@@ -185,6 +186,15 @@ impl Library {
                 let mut r = HomeRow::new(spec, Shape::Wide);
                 r.games = self.list_games(&q(&|q| {
                     q.played_only = true;
+                    q.sort = SortBy::LastPlayedDesc;
+                    q.limit = limit(12);
+                }))?;
+                r
+            }
+            "remote" => {
+                let mut r = HomeRow::new(spec, Shape::Wide);
+                r.games = self.list_games(&q(&|q| {
+                    q.remote_only = true;
                     q.sort = SortBy::LastPlayedDesc;
                     q.limit = limit(12);
                 }))?;
@@ -613,6 +623,6 @@ mod tests {
             vec![r#"{"type":"random"}"#; 31].join(",")
         );
         assert_eq!(spec(&many).check(), Err("home_too_many".into()));
-        assert_eq!(ROW_TYPES.len(), 13);
+        assert_eq!(ROW_TYPES.len(), 14);
     }
 }

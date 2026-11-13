@@ -104,6 +104,7 @@ mod tests {
             kid,
             vec![
                 "continue",
+                "remote",
                 "favorites",
                 "systems",
                 "top_rated",

@@ -165,9 +165,9 @@ The process Apollo starts must live exactly as long as the game. GameUnite is us
 - Create: `crates/gu-link/src/client.rs`, `crates/gu-app/src/remote_client.rs`, `ui/src/views/RemotePlay.svelte` (client side), `ui/src/lib/remote.ts` (+ test)
 - Modify: `crates/gu-app/src/cli.rs` (`--remote-hosts`, `--remote-pair <host>`, `--remote-library <host>` for tests and support)
 
-- [ ] **Step 1: Failing tests**: `LinkClient::new(addr, pinned_fp, token)` refuses a server whose certificate fingerprint differs (test with two certificates from `cert.rs` and the Task 2 server); pairing flow against the test server stores `{ id, name, addr, fp, token, macs }` in `config_dir/remote/hosts.json`, token through `Secrets` (Credential Manager / Keychain / Secret Service), never in the JSON; the UI helper lists hosts found by mDNS minus paired ones, and paired ones with "online / asleep" from a 2-second `/v1/info` probe.
-- [ ] **Step 2: Implement**; Settings › Remote play (client side): "PCs on this network" (mDNS), A on one → "Enter the code shown on <host>" (on-screen keyboard, digits), paired list with "Forget"; a host can also be added by address for networks without multicast (VPN).
-- [ ] **Step 3: Commit** `feat(remote): pair with a host from the client`.
+- [x] **Step 1: Failing tests**: `LinkClient::new(addr, pinned_fp, token)` refuses a server whose certificate fingerprint differs (test with two certificates from `cert.rs` and the Task 2 server); pairing flow against the test server stores `{ id, name, addr, fp, token, macs }` in `config_dir/remote/hosts.json`, token through `Secrets` (Credential Manager / Keychain / Secret Service), never in the JSON; the UI helper lists hosts found by mDNS minus paired ones, and paired ones with "online / asleep" from a 2-second `/v1/info` probe.
+- [x] **Step 2: Implement**; Settings › Remote play (client side): "PCs on this network" (mDNS), A on one → "Enter the code shown on <host>" (on-screen keyboard, digits), paired list with "Forget"; a host can also be added by address for networks without multicast (VPN).
+- [x] **Step 3: Commit** `feat(remote): pair with a host from the client`.
 
 ### Task 7: Host games in the client library
 
@@ -182,37 +182,37 @@ ALTER TABLE games ADD COLUMN remote_alt_host TEXT; -- a local game also playable
 ALTER TABLE games ADD COLUMN remote_alt_game TEXT;
 ```
 
-- [ ] **Step 1: Failing tests**: syncing a host library (fake client) imports each item as a game of its system with `path = "remote/<host id>/<game id>"`, `source = "remote"`, `remote_host`/`remote_game` set, images downloaded into the client's media folder; a local game with the same store key (PC) or the same system and folded name (consoles) is not duplicated: the local row gets `remote_alt_*` instead; a host game removed from the host's list becomes missing like a deleted ROM; a remote game's play data is the host's (`playtime_s`, `last_played` written on each sync, not summed).
-- [ ] **Step 2: Implement** the sync as part of the import when at least one host is paired and reachable (2-second timeout; unreachable host: keep the rows as they are, no "missing"); images fetched in the background after the import, cached by `If-Modified-Since`.
-- [ ] **Step 3: Commit** `feat(remote): host games in the client library, merged with local copies`.
+- [x] **Step 1: Failing tests**: syncing a host library (fake client) imports each item as a game of its system with `path = "remote/<host id>/<game id>"`, `source = "remote"`, `remote_host`/`remote_game` set, images downloaded into the client's media folder; a local game with the same store key (PC) or the same system and folded name (consoles) is not duplicated: the local row gets `remote_alt_*` instead; a host game removed from the host's list becomes missing like a deleted ROM; a remote game's play data is the host's (`playtime_s`, `last_played` written on each sync, not summed).
+- [x] **Step 2: Implement** the sync as part of the import when at least one host is paired and reachable (2-second timeout; unreachable host: keep the rows as they are, no "missing"); images fetched in the background after the import, cached by `If-Modified-Since`.
+- [x] **Step 3: Commit** `feat(remote): host games in the client library, merged with local copies`.
 
 ### Task 8: Finding and starting Moonlight
 
 **Files:**
 - Create: `crates/gu-app/src/moonlight.rs`
 
-- [ ] **Step 1: Failing tests** with a fake environment: Moonlight found at `C:\Program Files\Moonlight Game Streaming\Moonlight.exe` (Windows), `/Applications/Moonlight.app/Contents/MacOS/Moonlight` or `~/Applications/…` (macOS), `PATH` `moonlight`, Flatpak `com.moonlight_stream.Moonlight` (`flatpak run`) or AppImage in `~/Applications` (Linux); `stream_args(host, app, screen)` = `["stream", host, app]` plus `--resolution WxH --fps N` when the client did not set them in Moonlight (setting `remote.pass_resolution`, default on); missing Moonlight → `NotInstalled` with the platform's official source (GitHub releases, Flathub, Homebrew `moonlight` cask).
-- [ ] **Step 2: Implement.** Check the CLI against the installed Moonlight's `--help` (Moonlight-qt: `Moonlight stream <host> <app>` with `--resolution`, `--fps`, `--bitrate`…). The host name passed is the one Moonlight knows: store the host's address and name at pairing; try the address first.
-- [ ] **Step 3: Commit** `feat(remote): find and start Moonlight on Windows, macOS and Linux`.
+- [x] **Step 1: Failing tests** with a fake environment: Moonlight found at `C:\Program Files\Moonlight Game Streaming\Moonlight.exe` (Windows), `/Applications/Moonlight.app/Contents/MacOS/Moonlight` or `~/Applications/…` (macOS), `PATH` `moonlight`, Flatpak `com.moonlight_stream.Moonlight` (`flatpak run`) or AppImage in `~/Applications` (Linux); `stream_args(host, app, screen)` = `["stream", host, app]` plus `--resolution WxH --fps N` when the client did not set them in Moonlight (setting `remote.pass_resolution`, default on); missing Moonlight → `NotInstalled` with the platform's official source (GitHub releases, Flathub, Homebrew `moonlight` cask).
+- [x] **Step 2: Implement.** Check the CLI against the installed Moonlight's `--help` (Moonlight-qt: `Moonlight stream <host> <app>` with `--resolution`, `--fps`, `--bitrate`…). The host name passed is the one Moonlight knows: store the host's address and name at pairing; try the address first.
+- [x] **Step 3: Commit** `feat(remote): find and start Moonlight on Windows, macOS and Linux`.
 
 ### Task 9: The Remote launch plan
 
 **Files:**
 - Modify: `crates/gu-app/src/resolve.rs` (`Plan::Remote { host, game }`), `crates/gu-app/src/play.rs`, `src-tauri/src/session.rs`, `ui/src/components/RemoteLaunch.svelte`, `ui/src/components/MoonlightBadge.svelte`, `Poster.svelte`, `Wide.svelte`, `ui/src/views/Game.svelte`
 
-- [ ] **Step 1: Failing tests** (fakes for link client, Moonlight runner, waker, clock):
+- [x] **Step 1: Failing tests** (fakes for link client, Moonlight runner, waker, clock):
   - awake host: steps `Connecting` → `Starting` (play request accepted) → `Streaming` (Moonlight process started) in that order, under 1 s of fake time;
   - asleep host: `/v1/info` fails → `Waking` (magic packets sent) → probes every second up to 90 s → then as above; never waking → `Failed { reason: "<host> did not wake up", fix: "Check Wake-on-LAN…" }`;
   - Moonlight exits → `Ended`: `/v1/status` gives the session's played seconds, written to the client's session for this game; Moonlight exits within 5 s of starting and the host reports no running game → `Failed` with "Moonlight could not connect: pair this device in Moonlight first";
   - a game with both a local and a host copy: `prepare` with `where = Local` gives the normal plan, `where = Remote` the remote one; default from the setting `remote.prefer` (`local`).
-- [ ] **Step 2: Implement** the plan in `play.rs` as a state machine driven by the existing session thread; events `remote-launch-step` feed `RemoteLaunch.svelte` (the connecting card of the mockup: game art, three steps with check marks and a spinner, B cancels before streaming starts). The exit combo on the client is not needed: the host's GameUnite sees the stream's virtual pad and ends the game itself (combo setting of the host); document it in the manual test.
-- [ ] **Step 3: UI**: `MoonlightBadge.svelte` (round dark pill with the stream icon, `aria-label` "Via Moonlight"), on tiles of remote games and of local games with a remote alternative (smaller); the game page shows "Plays on <host> through Moonlight" and, for a game with both, "Play here" (A) and "Play on <host>" (X); a home row "On <host>" (recently played remote games) added to the default home layout when a host is paired.
-- [ ] **Step 4: Run** all tests; **commit** `feat(remote): one-press remote play with wake, launch, stream and session card`.
+- [x] **Step 2: Implement** the plan in `play.rs` as a state machine driven by the existing session thread; events `remote-launch-step` feed `RemoteLaunch.svelte` (the connecting card of the mockup: game art, three steps with check marks and a spinner, B cancels before streaming starts). The exit combo on the client is not needed: the host's GameUnite sees the stream's virtual pad and ends the game itself (combo setting of the host); document it in the manual test.
+- [x] **Step 3: UI**: `MoonlightBadge.svelte` (round dark pill with the stream icon, `aria-label` "Via Moonlight"), on tiles of remote games and of local games with a remote alternative (smaller); the game page shows "Plays on <host> through Moonlight" and, for a game with both, "Play here" (A) and "Play on <host>" (X); a home row "On <host>" (recently played remote games) added to the default home layout when a host is paired.
+- [x] **Step 4: Run** all tests; **commit** `feat(remote): one-press remote play with wake, launch, stream and session card`.
 
 ### Task 10: Manual test from the Mac and PR
 
-- [ ] `docs/manual-tests/remote-r2.md`: pair the Mac with the PC; PC game and PS3 game from the Mac: time from A to the game on screen (target: under 3 s when the PC is awake); PC asleep: woken and played; quit in game → back on the Mac with the session card and play time; Moonlight not paired → clear card; the same from a second Windows PC and from Linux (Steam Deck Desktop Mode) when available.
-- [ ] Full check; PR "feat: remote play from desktop clients (R2)".
+- [x] `docs/manual-tests/remote-r2.md`: pair the Mac with the PC; PC game and PS3 game from the Mac: time from A to the game on screen (target: under 3 s when the PC is awake); PC asleep: woken and played; quit in game → back on the Mac with the session card and play time; Moonlight not paired → clear card; the same from a second Windows PC and from Linux (Steam Deck Desktop Mode) when available.
+- [x] Full check; PR "feat: remote play from desktop clients (R2)".
 
 ---
 

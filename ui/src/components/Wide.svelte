@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { GameSummary } from "../lib/bindings/GameSummary";
   import DownloadRing from "./DownloadRing.svelte";
+  import MoonlightBadge from "./MoonlightBadge.svelte";
   import { queued, tileState } from "../lib/downloads";
   import { HEART } from "../lib/icons";
   import { t } from "../lib/i18n";
@@ -50,6 +51,7 @@
     <div class="tname">{g.name}</div>
   {/if}
   <span class="heart"><svg viewBox="0 0 24 24"><path d={HEART} /></svg></span>
+  {#if g.remoteHost || g.remoteAltHost}<MoonlightBadge small={!!g.remoteAltHost} />{/if}
   {#if tile === "downloading"}
     <div class="dl-veil"></div>
     <span class="dl-ring"><DownloadRing fraction={fraction} size={54} label={g.name} showPercent /></span>

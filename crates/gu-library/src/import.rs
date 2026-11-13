@@ -40,6 +40,13 @@ pub struct ImportGame {
     pub install_uri: Option<String>,
     /// The library root the file was found in (`main` when there is only one root).
     pub root_id: String,
+    /// The host this game comes from (remote games only).
+    pub remote_host: Option<String>,
+    /// The host's game id (remote games only).
+    pub remote_game: Option<String>,
+    /// A local game also playable on this host.
+    pub remote_alt_host: Option<String>,
+    pub remote_alt_game: Option<String>,
     pub media: Vec<(MediaKind, PathBuf)>,
     pub seed_user: Option<SeedUser>,
 }
@@ -58,6 +65,10 @@ impl ImportGame {
             installed: true,
             install_uri: None,
             root_id: "main".into(),
+            remote_host: None,
+            remote_game: None,
+            remote_alt_host: None,
+            remote_alt_game: None,
             media: Vec::new(),
             seed_user: None,
         }
@@ -129,7 +140,9 @@ fn update_sql() -> String {
     format!(
         "UPDATE games SET {}, sort_name = CASE WHEN {} THEN sort_name ELSE ?13 END, \
          is_dir = ?14, source = ?15, launch_uri = ?16, alt_emulator = ?17, folderlink = ?18, install_dir = ?20, \
-         installed = ?21, install_uri = ?22, root_id = ?23, missing_since = NULL, updated_at = ?19 \
+         installed = ?21, install_uri = ?22, root_id = ?23, remote_host = COALESCE(?24, remote_host), \
+         remote_game = COALESCE(?25, remote_game), remote_alt_host = COALESCE(?26, remote_alt_host), \
+         remote_alt_game = COALESCE(?27, remote_alt_game), missing_since = NULL, updated_at = ?19 \
          WHERE id = ?1",
         sets.join(", "),
         locked("name")
@@ -138,8 +151,9 @@ fn update_sql() -> String {
 
 const INSERT_SQL: &str = "INSERT INTO games (system_id, path, name, description, release_date, developer, publisher, \
     genre, players_min, players_max, rating, kid_friendly, hidden, sort_name, is_dir, source, launch_uri, \
-    alt_emulator, folderlink, install_dir, installed, install_uri, root_id, added_at, updated_at) \
-    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?21, ?22, ?23, ?24, ?20, ?20)";
+    alt_emulator, folderlink, install_dir, installed, install_uri, root_id, remote_host, remote_game, \
+    remote_alt_host, remote_alt_game, added_at, updated_at) \
+    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?20, ?20)";
 
 impl Library {
     /// Marks the store games whose tools report an update (D2). Other games keep `0`.
@@ -354,7 +368,11 @@ fn insert_game(tx: &Transaction, system: &str, g: &ImportGame, now: i64) -> Resu
         dir_text(&g.install_dir),
         g.installed,
         g.install_uri,
-        g.root_id
+        g.root_id,
+        g.remote_host,
+        g.remote_game,
+        g.remote_alt_host,
+        g.remote_alt_game
     ])?;
     Ok(tx.last_insert_rowid())
 }
@@ -384,12 +402,20 @@ fn update_game(tx: &Transaction, sql: &str, id: i64, g: &ImportGame, now: i64) -
         dir_text(&g.install_dir),
         g.installed,
         g.install_uri,
-        g.root_id
+        g.root_id,
+        g.remote_host,
+        g.remote_game,
+        g.remote_alt_host,
+        g.remote_alt_game
     ])?;
     Ok(())
 }
 
-fn replace_media(tx: &Transaction, id: i64, media: &[(MediaKind, PathBuf)]) -> Result<()> {
+pub(crate) fn replace_media(
+    tx: &Transaction,
+    id: i64,
+    media: &[(MediaKind, PathBuf)],
+) -> Result<()> {
     tx.prepare_cached("DELETE FROM media WHERE game_id = ?1")?
         .execute([id])?;
     let mut stmt = tx
@@ -547,7 +573,7 @@ pub(crate) fn file_stem(path: &str) -> String {
     }
 }
 
-fn rebuild_fts(tx: &Transaction) -> Result<()> {
+pub(crate) fn rebuild_fts(tx: &Transaction) -> Result<()> {
     tx.execute_batch("DELETE FROM games_fts;")?;
     let rows: Vec<(i64, String, String, String, String, String, String)> = {
         let mut stmt = tx.prepare(

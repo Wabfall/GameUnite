@@ -12,6 +12,7 @@ import type { Nav } from "./bindings/Nav";
 import type { PadKind } from "./bindings/PadKind";
 import type { PreviewSound } from "./bindings/PreviewSound";
 import type { Queue } from "./bindings/Queue";
+import type { RemoteLaunchEvent } from "./bindings/RemoteLaunchEvent";
 import type { ScrapeScope } from "./bindings/ScrapeScope";
 import type { ScrapeStatus } from "./bindings/ScrapeStatus";
 import type { Settings } from "./bindings/Settings";
@@ -116,6 +117,8 @@ class Ui {
   session = $state<{ id: number; name: string } | null>(null);
   /** Last game ended normally (session panel). */
   ended = $state<Ended | null>(null);
+  /** Remote launch in progress (connecting card). */
+  remoteLaunch = $state<RemoteLaunchEvent | null>(null);
   pauseInterface = true;
   startHidden = false;
   mode = $state<Mode>("full");
@@ -567,16 +570,31 @@ class Ui {
     this.notify(t(this.sound ? "toast.sound.on" : "toast.sound.off"));
   }
 
+  /** Plays on the paired host: the connecting card follows `remote-launch-step`. */
+  async launchRemote(id: number, name: string): Promise<void> {
+    try {
+      await api.launchRemote(id);
+    } catch (e) {
+      if (!isFailure(e)) this.notify(t("toast.launch_failed", { name, error: String(e) }));
+      else await this.openModal({ kind: "launch_error", view: failureView(e) });
+    }
+  }
+
+  /** B on the connecting card: the host is not asked, Moonlight is stopped. */
+  async cancelRemote(): Promise<void> {
+    await api.stopGame();
+  }
+
   async launch(
     id: number,
     name: string,
     emulator: string | null = null,
     mode: "play" | "new" | "continue" = "play",
+    location: "local" | "remote" | null = null,
   ): Promise<void> {
-    sfx.play("launch");
     this.notify(t("toast.launching", { name }));
     try {
-      await api.launch(id, emulator, mode);
+      await api.launch(id, emulator, mode, location);
     } catch (e) {
       if (!isFailure(e)) this.notify(t("toast.launch_failed", { name, error: String(e) }));
       else if (e.kind === "already_running") this.notify(t("launch.already", { name: e.message }));

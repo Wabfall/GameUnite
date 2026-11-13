@@ -4,6 +4,7 @@ import { t } from "./i18n";
 /** Same list as the core (`gu_library::ROW_TYPES`). */
 export const ROW_TYPES = [
   "continue",
+  "remote",
   "favorites",
   "because_you_played",
   "systems",
@@ -44,6 +45,7 @@ const GAMES: RowOption[] = ["title", "shape", "limit"];
 export function rowOptions(type: string): RowOption[] {
   switch (type) {
     case "continue":
+    case "remote":
     case "favorites":
     case "random":
       return [...GAMES, "visibleInKidMode"];

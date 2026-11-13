@@ -1,6 +1,7 @@
 {
   "rows": [
     { "type": "continue", "shape": "wide", "limit": 12, "visibleInKidMode": true },
+    { "type": "remote", "shape": "wide", "limit": 12, "visibleInKidMode": true },
     { "type": "favorites", "shape": "poster", "limit": 18, "visibleInKidMode": true },
     { "type": "because_you_played", "basedOn": 1, "shape": "poster", "excludePlayed": true },
     { "type": "systems", "visibleInKidMode": true },

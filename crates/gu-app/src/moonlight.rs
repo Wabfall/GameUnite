@@ -1,0 +1,364 @@
+//! Finding Moonlight on this client and the arguments that start a stream (R2).
+
+use std::path::{Path, PathBuf};
+
+/// The platform whose install paths apply; tests choose it instead of the build target.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Platform {
+    Windows,
+    MacOs,
+    Linux,
+}
+
+impl Platform {
+    pub fn current() -> Self {
+        if cfg!(target_os = "windows") {
+            Self::Windows
+        } else if cfg!(target_os = "macos") {
+            Self::MacOs
+        } else {
+            Self::Linux
+        }
+    }
+}
+
+/// A stream's display settings, passed to Moonlight when the client has none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Screen {
+    pub width: u32,
+    pub height: u32,
+    pub fps: u32,
+}
+
+/// How Moonlight is installed here.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MoonlightKind {
+    Exe(PathBuf),
+    Flatpak,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Moonlight {
+    pub kind: MoonlightKind,
+}
+
+/// Moonlight is not installed; `hint` says where to get it on this platform.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NotInstalled {
+    pub hint: &'static str,
+}
+
+impl std::fmt::Display for NotInstalled {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Moonlight is not installed: {}", self.hint)
+    }
+}
+
+impl std::error::Error for NotInstalled {}
+
+/// What [`find_for`] needs to look at; a fake in tests, the real machine otherwise.
+pub trait MoonlightEnv {
+    fn exists(&self, path: &Path) -> bool;
+    fn which(&self, exe: &str) -> Option<PathBuf>;
+    fn home(&self) -> PathBuf;
+    /// Files in a folder (AppImage names are not fixed).
+    fn entries(&self, dir: &Path) -> Vec<PathBuf> {
+        let _ = dir;
+        Vec::new()
+    }
+}
+
+/// The real machine.
+pub struct RealMoonlightEnv;
+
+impl MoonlightEnv for RealMoonlightEnv {
+    fn exists(&self, path: &Path) -> bool {
+        path.exists()
+    }
+
+    fn which(&self, exe: &str) -> Option<PathBuf> {
+        let paths = std::env::var_os("PATH")?;
+        std::env::split_paths(&paths)
+            .map(|dir| dir.join(exe))
+            .find(|p| p.is_file())
+            .or_else(|| {
+                #[cfg(windows)]
+                {
+                    std::env::split_paths(&paths)
+                        .map(|dir| dir.join(format!("{exe}.exe")))
+                        .find(|p| p.is_file())
+                }
+                #[cfg(not(windows))]
+                {
+                    None
+                }
+            })
+    }
+
+    fn home(&self) -> PathBuf {
+        dirs::home_dir().unwrap_or_default()
+    }
+
+    fn entries(&self, dir: &Path) -> Vec<PathBuf> {
+        std::fs::read_dir(dir)
+            .map(|it| it.filter_map(|e| e.ok().map(|e| e.path())).collect())
+            .unwrap_or_default()
+    }
+}
+
+/// Moonlight on this platform, from the usual install places.
+pub fn find(env: &dyn MoonlightEnv) -> Result<Moonlight, NotInstalled> {
+    find_for(Platform::current(), env)
+}
+
+pub fn find_for(platform: Platform, env: &dyn MoonlightEnv) -> Result<Moonlight, NotInstalled> {
+    let home = env.home();
+    let exe = match platform {
+        Platform::Windows => [
+            PathBuf::from(r"C:\Program Files\Moonlight Game Streaming\Moonlight.exe"),
+            PathBuf::from(r"C:\Program Files (x86)\Moonlight Game Streaming\Moonlight.exe"),
+        ]
+        .into_iter()
+        .find(|p| env.exists(p))
+        .or_else(|| env.which("Moonlight")),
+        Platform::MacOs => [
+            PathBuf::from("/Applications/Moonlight.app/Contents/MacOS/Moonlight"),
+            home.join("Applications/Moonlight.app/Contents/MacOS/Moonlight"),
+        ]
+        .into_iter()
+        .find(|p| env.exists(p))
+        .or_else(|| env.which("moonlight")),
+        Platform::Linux => env.which("moonlight").or_else(|| {
+            let dir = home.join("Applications");
+            env.entries(&dir).into_iter().find(|p| {
+                p.file_name()
+                    .map(|n| {
+                        n.to_string_lossy()
+                            .to_ascii_lowercase()
+                            .contains("moonlight")
+                    })
+                    .unwrap_or(false)
+                    && p.extension()
+                        .map(|e| e.eq_ignore_ascii_case("appimage"))
+                        .unwrap_or(false)
+            })
+        }),
+    };
+    if let Some(exe) = exe {
+        return Ok(Moonlight {
+            kind: MoonlightKind::Exe(exe),
+        });
+    }
+    if platform == Platform::Linux && env.which("flatpak").is_some() {
+        return Ok(Moonlight {
+            kind: MoonlightKind::Flatpak,
+        });
+    }
+    Err(NotInstalled {
+        hint: match platform {
+            Platform::Windows => {
+                "install it from https://github.com/moonlight-stream/moonlight-qt/releases"
+            }
+            Platform::MacOs => "install it with: brew install --cask moonlight",
+            Platform::Linux => {
+                "install it from Flathub (com.moonlight_stream.Moonlight), your package manager or the GitHub releases (AppImage)"
+            }
+        },
+    })
+}
+
+/// `stream <host> <app>`, plus the resolution and frame rate when GameUnite passes them.
+pub fn stream_args(
+    host: &str,
+    app: &str,
+    screen: Option<Screen>,
+    pass_resolution: bool,
+) -> Vec<String> {
+    let mut out = vec!["stream".into(), host.into(), app.into()];
+    if pass_resolution {
+        if let Some(s) = screen {
+            out.push("--resolution".into());
+            out.push(format!("{}x{}", s.width, s.height));
+            out.push("--fps".into());
+            out.push(s.fps.to_string());
+        }
+    }
+    out
+}
+
+impl Moonlight {
+    /// Program and arguments that open the stream; Flatpak adds `run <app id>`.
+    pub fn command(
+        &self,
+        host: &str,
+        app: &str,
+        screen: Option<Screen>,
+        pass_resolution: bool,
+    ) -> (PathBuf, Vec<String>) {
+        let args = stream_args(host, app, screen, pass_resolution);
+        match &self.kind {
+            MoonlightKind::Exe(exe) => (exe.clone(), args),
+            MoonlightKind::Flatpak => {
+                let mut full = vec![
+                    "run".to_string(),
+                    "com.moonlight_stream.Moonlight".to_string(),
+                ];
+                full.extend(args);
+                (PathBuf::from("flatpak"), full)
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::{HashMap, HashSet};
+
+    #[derive(Default)]
+    struct FakeEnv {
+        files: HashSet<PathBuf>,
+        which: HashMap<String, PathBuf>,
+        home: PathBuf,
+        dirs: HashMap<PathBuf, Vec<PathBuf>>,
+    }
+
+    impl MoonlightEnv for FakeEnv {
+        fn exists(&self, path: &Path) -> bool {
+            self.files.contains(path)
+        }
+
+        fn which(&self, exe: &str) -> Option<PathBuf> {
+            self.which.get(exe).cloned()
+        }
+
+        fn home(&self) -> PathBuf {
+            self.home.clone()
+        }
+
+        fn entries(&self, dir: &Path) -> Vec<PathBuf> {
+            self.dirs.get(dir).cloned().unwrap_or_default()
+        }
+    }
+
+    #[test]
+    fn windows_installs_are_found() {
+        let exe = PathBuf::from(r"C:\Program Files\Moonlight Game Streaming\Moonlight.exe");
+        let env = FakeEnv {
+            files: [exe.clone()].into(),
+            ..FakeEnv::default()
+        };
+        assert_eq!(
+            find_for(Platform::Windows, &env).unwrap().kind,
+            MoonlightKind::Exe(exe)
+        );
+    }
+
+    #[test]
+    fn macos_finds_the_app_in_applications_and_at_home() {
+        let global = PathBuf::from("/Applications/Moonlight.app/Contents/MacOS/Moonlight");
+        let local = PathBuf::from("/Users/E/Applications/Moonlight.app/Contents/MacOS/Moonlight");
+        let env = FakeEnv {
+            files: [global.clone()].into(),
+            home: PathBuf::from("/Users/E"),
+            ..FakeEnv::default()
+        };
+        assert_eq!(
+            find_for(Platform::MacOs, &env).unwrap().kind,
+            MoonlightKind::Exe(global)
+        );
+        let env = FakeEnv {
+            files: [local.clone()].into(),
+            home: PathBuf::from("/Users/E"),
+            ..FakeEnv::default()
+        };
+        assert_eq!(
+            find_for(Platform::MacOs, &env).unwrap().kind,
+            MoonlightKind::Exe(local)
+        );
+    }
+
+    #[test]
+    fn linux_finds_path_flatpak_and_appimage() {
+        let env = FakeEnv {
+            which: [("moonlight".into(), PathBuf::from("/usr/bin/moonlight"))].into(),
+            ..FakeEnv::default()
+        };
+        assert_eq!(
+            find_for(Platform::Linux, &env).unwrap().kind,
+            MoonlightKind::Exe(PathBuf::from("/usr/bin/moonlight"))
+        );
+        let env = FakeEnv {
+            which: [("flatpak".into(), PathBuf::from("/usr/bin/flatpak"))].into(),
+            ..FakeEnv::default()
+        };
+        assert_eq!(
+            find_for(Platform::Linux, &env).unwrap().kind,
+            MoonlightKind::Flatpak
+        );
+        let home = PathBuf::from("/home/e");
+        let appimage = home.join("Applications/Moonlight-6.1.0-x86_64.AppImage");
+        let mut dirs = HashMap::new();
+        dirs.insert(home.join("Applications"), vec![appimage.clone()]);
+        let env = FakeEnv {
+            home,
+            dirs,
+            ..FakeEnv::default()
+        };
+        assert_eq!(
+            find_for(Platform::Linux, &env).unwrap().kind,
+            MoonlightKind::Exe(appimage)
+        );
+    }
+
+    #[test]
+    fn a_missing_moonlight_says_where_to_get_it() {
+        let err = find_for(Platform::Windows, &FakeEnv::default()).unwrap_err();
+        assert!(err.hint.contains("github.com/moonlight-stream"));
+        assert!(err.to_string().contains("not installed"));
+    }
+
+    #[test]
+    fn stream_arguments_pass_resolution_and_fps_only_when_asked() {
+        let screen = Screen {
+            width: 1920,
+            height: 1080,
+            fps: 60,
+        };
+        assert_eq!(
+            stream_args("pc", "GameUnite", Some(screen), true),
+            vec![
+                "stream",
+                "pc",
+                "GameUnite",
+                "--resolution",
+                "1920x1080",
+                "--fps",
+                "60"
+            ]
+        );
+        assert_eq!(
+            stream_args("pc", "GameUnite", Some(screen), false),
+            vec!["stream", "pc", "GameUnite"]
+        );
+    }
+
+    #[test]
+    fn flatpak_runs_the_app_id_before_the_stream_command() {
+        let m = Moonlight {
+            kind: MoonlightKind::Flatpak,
+        };
+        let (program, args) = m.command("pc", "GameUnite", None, false);
+        assert_eq!(program, PathBuf::from("flatpak"));
+        assert_eq!(
+            args,
+            vec![
+                "run",
+                "com.moonlight_stream.Moonlight",
+                "stream",
+                "pc",
+                "GameUnite"
+            ]
+        );
+    }
+}

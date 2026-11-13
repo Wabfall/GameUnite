@@ -5,8 +5,10 @@ import type { Achievement } from "./bindings/Achievement";
 import type { ApolloStatus } from "./bindings/ApolloStatus";
 import type { BiosLine } from "./bindings/BiosLine";
 import type { Capabilities } from "./bindings/Capabilities";
+import type { ClientHostView } from "./bindings/ClientHostView";
 import type { CollectionRow } from "./bindings/CollectionRow";
 import type { DeviceView } from "./bindings/DeviceView";
+import type { FoundHostView } from "./bindings/FoundHostView";
 import type { DirRow } from "./bindings/DirRow";
 import type { DownloadFinished } from "./bindings/DownloadFinished";
 import type { EditField } from "./bindings/EditField";
@@ -42,6 +44,7 @@ import type { PairingCode } from "./bindings/PairingCode";
 import type { Player } from "./bindings/Player";
 import type { QualityInfo } from "./bindings/QualityInfo";
 import type { Queue } from "./bindings/Queue";
+import type { RemoteLaunchEvent } from "./bindings/RemoteLaunchEvent";
 import type { RemoteStatus } from "./bindings/RemoteStatus";
 import type { ResumeInfo } from "./bindings/ResumeInfo";
 import type { RootRow } from "./bindings/RootRow";
@@ -128,8 +131,13 @@ export const api = {
   search: (text: string, offset = 0, limit = 60) => invoke<GameSummary[]>("search", { text, offset, limit }),
   toggleFavorite: (id: number) => invoke<boolean>("toggle_favorite", { id }),
   /** Rejects with a `LaunchFailure`. `emulator`: for this launch only. */
-  launch: (id: number, emulator: string | null = null, mode: "play" | "new" | "continue" = "play") =>
-    invoke<void>("launch", { id, emulator, mode }),
+  launch: (
+    id: number,
+    emulator: string | null = null,
+    mode: "play" | "new" | "continue" = "play",
+    location: "local" | "remote" | null = null,
+  ) => invoke<void>("launch", { id, emulator, mode, location }),
+  launchRemote: (id: number) => invoke<void>("launch_remote", { id }),
   /** The state "Continue" would load, or null. */
   resumeState: (id: number) => invoke<ResumeInfo | null>("resume_state", { id }),
   stopGame: () => invoke<boolean>("stop_game"),
@@ -216,6 +224,13 @@ export const api = {
   remoteRevoke: (id: string) => invoke<void>("remote_revoke", { id }),
   remoteApolloStatus: () => invoke<ApolloStatus>("remote_apollo_status"),
   remoteAddApollo: () => invoke<ApolloStatus>("remote_add_apollo"),
+  remoteDiscovered: () => invoke<FoundHostView[]>("remote_discovered"),
+  remoteHosts: () => invoke<ClientHostView[]>("remote_hosts"),
+  remoteFingerprint: (addr: string) => invoke<string>("remote_fingerprint", { addr }),
+  remotePairStart: (addr: string, fingerprint: string) => invoke<void>("remote_pair_start", { addr, fingerprint }),
+  remotePairFinish: (addr: string, fingerprint: string, code: string) =>
+    invoke<ClientHostView>("remote_pair_finish", { addr, fingerprint, code }),
+  remoteForget: (id: string) => invoke<void>("remote_forget", { id }),
   setupState: () => invoke<SetupState>("setup_state"),
   setupStepInfo: (step: Step) => invoke<unknown>("setup_step_info", { step }),
   setupStepApply: (step: Step, answers: Record<string, unknown>) =>
@@ -245,6 +260,8 @@ export const events = {
   installProgress: on<InstallProgress>("install_progress"),
   remotePairingCode: on<PairingCode>("remote_pairing_code"),
   remoteDevicesChanged: on<null>("remote_devices_changed"),
+  remoteHostsChanged: on<null>("remote_hosts_changed"),
+  remoteLaunchStep: on<RemoteLaunchEvent>("remote_launch_step"),
   downloadsChanged: on<Queue>("downloads-changed"),
   downloadFinished: on<DownloadFinished>("download-finished"),
 };

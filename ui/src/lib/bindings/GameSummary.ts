@@ -30,6 +30,14 @@ installed: boolean,
  */
 key: string, 
 /**
+ * A game that lives on a paired host.
+ */
+remoteHost: string | null, 
+/**
+ * A local game that can also be played on this host.
+ */
+remoteAltHost: string | null, 
+/**
  * A newer version is available (Epic / GOG through their tools, D2).
  */
 updateAvailable: boolean, };

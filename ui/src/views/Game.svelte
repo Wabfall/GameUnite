@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
   import { api } from "../lib/api";
+  import type { ClientHostView } from "../lib/bindings/ClientHostView";
   import type { EmulatorChoice } from "../lib/bindings/EmulatorChoice";
   import type { GameDetail } from "../lib/bindings/GameDetail";
   import type { GameProgress } from "../lib/bindings/GameProgress";
@@ -34,12 +35,17 @@
   let cheevos = $state<GameProgress | null>(null);
   let cheevosId = -1;
   let cheevosSeenVersion = -1;
+  let hosts = $state<ClientHostView[]>([]);
 
   const g = $derived(d?.summary);
   const bg = $derived(g ? art(g, "backdrop") : null);
   const fav = $derived(g ? ui.isFav(g) : false);
   const dl = $derived(g ? ui.downloads.items.find((x) => x.key === g.key) : undefined);
   const store = $derived(d ? storeLabel(d.path) : "");
+  const remote = $derived(d?.remote ?? null);
+  const remoteHost = $derived(
+    remote ? (hosts.find((h) => h.id === remote.host)?.name ?? remote.host) : "",
+  );
   /** Opened while the home video of this game played: that video goes on behind the page. */
   const adopted = $derived(ui.handoff === pkey && ui.preview?.id === id);
   /** The home video shows through (until it ends: then the page's own backdrop). */
@@ -50,6 +56,7 @@
     try {
       d = await api.game(id);
       sim = await api.similar(id);
+      hosts = await api.remoteHosts().catch(() => []);
       [choice, discs, resume] = await Promise.all([
         api.emulatorChoice(id).catch(() => null),
         api.discs(id).catch(() => []),
@@ -171,20 +178,34 @@
           <GameLogo {g} />
           <GameMeta {g} />
           {#if g.hidden}<span class="chip hidden-chip">{t("game.hidden")}</span>{/if}
+          {#if remote}
+            <span class="chip remote-chip">
+              {t("game.remote.on", { host: remoteHost })}
+            </span>
+          {/if}
           <div class="actions">
-            {#if g.installed === false || dl || g.updateAvailable}
+            {#if remote && !remote.alt}
+              <button class="fx btn" data-act="remote" tabindex="-1" onclick={() => ui.launchRemote(g.id, g.name)}>
+                <svg viewBox="0 0 16 16"><path d={PLAY} /></svg>{t("game.play_on", { host: remoteHost })}
+              </button>
+            {:else if g.installed === false || dl || g.updateAvailable}
               <InstallPanel {g} {store} />
             {:else if resume}
-              <button class="fx btn" data-act="continue" tabindex="-1" onclick={() => ui.launch(g.id, g.name, null, "continue")}>
+                <button class="fx btn" data-act="continue" tabindex="-1" onclick={() => ui.launch(g.id, g.name, null, "continue", "local")}>
                 <svg viewBox="0 0 16 16"><path d={PLAY} /></svg>{t("game.continue", { name: resume.emulatorName })}
               </button>
-              <button class="fx btn" data-act="new" tabindex="-1" onclick={() => ui.launch(g.id, g.name, null, "new")}>
+                <button class="fx btn" data-act="new" tabindex="-1" onclick={() => ui.launch(g.id, g.name, null, "new", "local")}>
                 {t("game.new_game")}
               </button>
             {:else}
-              <button class="fx btn" data-act="play" tabindex="-1" onclick={() => ui.launch(g.id, g.name)}>
+              <button class="fx btn" data-act="play" tabindex="-1" onclick={() => ui.launch(g.id, g.name, null, "play", "local")}>
                 <svg viewBox="0 0 16 16"><path d={PLAY} /></svg>{t("game.play", { store })}
               </button>
+              {#if remote?.alt}
+                <button class="fx btn" data-act="remote" tabindex="-1" onclick={() => ui.launchRemote(g.id, g.name)}>
+                  {t("game.play_on", { host: remoteHost })}
+                </button>
+              {/if}
             {/if}
             {#if ui.mode === "full"}
               <button class="fx btn" class:lovd={fav} data-act="fav" tabindex="-1" onclick={() => ui.toggleFavorite(g.id, g.name)}>

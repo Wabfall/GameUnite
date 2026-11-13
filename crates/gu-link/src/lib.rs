@@ -1,6 +1,7 @@
 //! GameUnite link: the protocol shared by the host and its clients (R1 to R4).
 
 pub mod cert;
+pub mod client;
 pub mod local;
 pub mod mdns;
 pub mod pairing;

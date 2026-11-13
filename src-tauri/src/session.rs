@@ -3,9 +3,19 @@
 use crate::foreground;
 use crate::state::AppState;
 use gu_app::cli::{parse_flags, CliCommand};
-use gu_app::play::{FailureKind, LaunchFailure};
+use gu_app::moonlight::{self, RealMoonlightEnv, Screen};
+use gu_app::play::{Ended, FailureKind, LaunchFailure, Started};
+use gu_app::remote_client;
+use gu_app::remote_play::{self, Clock, MoonlightStream, RemoteLink, Step, Streamer, Waker};
+use gu_app::resolve::Plan;
 use gu_app::save_state::LaunchMode;
+use gu_link::client::LinkClient;
+use gu_link::Status;
+use serde::Serialize;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
+use ts_rs::TS;
 
 /// Starts a game, then follows it in its own thread until `game_ended`.
 pub fn launch(
@@ -103,6 +113,282 @@ pub fn launch_from_cli(app: &AppHandle, cmd: CliCommand) {
         foreground::bring_to_front(app);
         let _ = app.emit("launch_failed", &f);
     }
+}
+
+/// One step of the connecting card on the client.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct RemoteLaunchEvent {
+    #[ts(type = "number")]
+    pub id: i64,
+    pub name: String,
+    pub host: String,
+    pub state: Step,
+}
+
+struct LinkAdapter(LinkClient);
+
+impl RemoteLink for LinkAdapter {
+    fn is_up(&self) -> bool {
+        self.0.info().is_ok()
+    }
+
+    fn play(&self, game: &str) -> Result<(), String> {
+        self.0.play(game).map_err(|e| format!("{e:#}"))
+    }
+
+    fn status(&self) -> Status {
+        self.0.status().unwrap_or_default()
+    }
+}
+
+struct WakeAdapter {
+    macs: Vec<String>,
+    ip: std::net::IpAddr,
+}
+
+impl Waker for WakeAdapter {
+    fn wake(&self) -> Result<(), String> {
+        if self.macs.is_empty() {
+            return Err("the host has no MAC address: Wake-on-LAN is impossible".into());
+        }
+        let targets = [self.ip, std::net::IpAddr::V4(std::net::Ipv4Addr::BROADCAST)];
+        for mac in &self.macs {
+            gu_link::wake::send(mac, &targets).map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    }
+}
+
+struct MoonlightAdapter {
+    program: std::path::PathBuf,
+    args: Vec<String>,
+}
+
+impl Streamer for MoonlightAdapter {
+    fn start(&self) -> Result<Box<dyn MoonlightStream>, String> {
+        let child = std::process::Command::new(&self.program)
+            .args(&self.args)
+            .spawn()
+            .map_err(|e| format!("starting {}: {e}", self.program.display()))?;
+        Ok(Box::new(MoonlightProcess { child }))
+    }
+}
+
+struct MoonlightProcess {
+    child: std::process::Child,
+}
+
+impl MoonlightStream for MoonlightProcess {
+    fn exited(&mut self) -> bool {
+        matches!(self.child.try_wait(), Ok(Some(_)) | Err(_))
+    }
+
+    fn stop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+struct RealClock(Instant);
+
+impl Clock for RealClock {
+    fn sleep(&self, d: Duration) {
+        std::thread::sleep(d);
+    }
+
+    fn now_ms(&self) -> u64 {
+        self.0.elapsed().as_millis() as u64
+    }
+}
+
+/// Plays `id` on its paired host through Moonlight, following the stream here.
+pub fn launch_remote(app: &AppHandle, id: i64) -> Result<(), LaunchFailure> {
+    let state = app.state::<AppState>();
+    let (target, stop) = state.begin_remote(id)?;
+    let Plan::Remote { host, game } = target.plan.clone() else {
+        state.finish_remote();
+        return Err(LaunchFailure::new(
+            id,
+            &target.name,
+            FailureKind::Failed,
+            "this game is not shared by a host",
+        ));
+    };
+    let hosts = remote_client::load_hosts(&state.paths.config_dir.join("remote"));
+    let Some(paired) = hosts.into_iter().find(|h| h.id == host) else {
+        state.finish_remote();
+        return Err(LaunchFailure::new(
+            id,
+            &target.name,
+            FailureKind::Failed,
+            "the host is not paired any more",
+        ));
+    };
+    let started = Started {
+        id,
+        name: target.name.clone(),
+        emulator: Some("Moonlight".into()),
+        background: false,
+        messages: Vec::new(),
+    };
+    let _ = app.emit("game_started", &started);
+    let handle = app.clone();
+    let name = target.name.clone();
+    let spawn_name = name.clone();
+    let host_name = paired.name.clone();
+    std::thread::Builder::new()
+        .name("remote-game".into())
+        .spawn(move || {
+            let state = handle.state::<AppState>();
+            let link =
+                remote_client::client_for_timeout(&paired, state.secrets(), Duration::from_secs(2));
+            let client = match link {
+                Ok(c) => c,
+                Err(e) => {
+                    state.finish_remote();
+                    let _ = handle.emit(
+                        "remote_launch_step",
+                        RemoteLaunchEvent {
+                            id,
+                            name: name.clone(),
+                            host: host_name.clone(),
+                            state: Step::Failed {
+                                reason: "The host refused the connection".into(),
+                                fix: format!("{e:#}"),
+                            },
+                        },
+                    );
+                    let _ = handle.emit(
+                        "launch_failed",
+                        LaunchFailure::new(id, &name, FailureKind::Failed, format!("{e:#}")),
+                    );
+                    return;
+                }
+            };
+            let settings = state.settings();
+            let screen = handle
+                .get_webview_window("main")
+                .and_then(|w| w.inner_size().ok())
+                .filter(|s| s.width > 0 && s.height > 0)
+                .map(|s| Screen {
+                    width: s.width,
+                    height: s.height,
+                    fps: 60,
+                });
+            let moon = match moonlight::find(&RealMoonlightEnv) {
+                Ok(m) => m,
+                Err(e) => {
+                    state.finish_remote();
+                    let _ = handle.emit(
+                        "remote_launch_step",
+                        RemoteLaunchEvent {
+                            id,
+                            name: name.clone(),
+                            host: host_name.clone(),
+                            state: Step::Failed {
+                                reason: "Moonlight is not installed".into(),
+                                fix: e.hint.to_string(),
+                            },
+                        },
+                    );
+                    let _ = handle.emit(
+                        "launch_failed",
+                        LaunchFailure::new(id, &name, FailureKind::Failed, e.to_string()),
+                    );
+                    return;
+                }
+            };
+            let host_addr = paired
+                .socket_addr()
+                .map(|a| a.ip().to_string())
+                .unwrap_or_else(|_| paired.addr.clone());
+            let (program, args) = moon.command(
+                &host_addr,
+                "GameUnite",
+                screen,
+                settings.remote.pass_resolution,
+            );
+            let streamer = MoonlightAdapter { program, args };
+            let ip = paired
+                .socket_addr()
+                .map(|a| a.ip())
+                .unwrap_or(std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST));
+            let waker = WakeAdapter {
+                macs: paired.macs.clone(),
+                ip,
+            };
+            let clock = RealClock(Instant::now());
+            let cancel = Arc::clone(&stop);
+            let mut on_step = |step: &Step| {
+                let _ = handle.emit(
+                    "remote_launch_step",
+                    RemoteLaunchEvent {
+                        id,
+                        name: name.clone(),
+                        host: host_name.clone(),
+                        state: step.clone(),
+                    },
+                );
+            };
+            let outcome = remote_play::run(
+                remote_play::RemoteRun {
+                    link: &LinkAdapter(client),
+                    waker: &waker,
+                    streamer: &streamer,
+                    clock: &clock,
+                    host_name: &host_name,
+                    game: &game,
+                    cancel: cancel.as_ref(),
+                },
+                &mut on_step,
+            );
+            state.finish_remote();
+            match outcome {
+                remote_play::Outcome::Played(played) => {
+                    state.sync_remote_hosts();
+                    let total = state
+                        .game(id)
+                        .ok()
+                        .flatten()
+                        .map(|d| d.summary.playtime_s)
+                        .unwrap_or(played as i64)
+                        .max(played as i64);
+                    let ended = Ended {
+                        id,
+                        name: name.clone(),
+                        emulator: Some("Moonlight".into()),
+                        duration_s: played as i64,
+                        playtime_s: total,
+                        exit_code: None,
+                        quick_exit: false,
+                        log_tail: Vec::new(),
+                        log_path: None,
+                        messages: Vec::new(),
+                        alternatives: Vec::new(),
+                    };
+                    let _ = handle.emit("game_ended", &ended);
+                }
+                remote_play::Outcome::Failed(f) => {
+                    let _ = handle.emit(
+                        "launch_failed",
+                        LaunchFailure::new(
+                            id,
+                            &name,
+                            FailureKind::Failed,
+                            format!("{} {}", f.reason, f.fix),
+                        ),
+                    );
+                }
+                remote_play::Outcome::Cancelled => {}
+            }
+        })
+        .map_err(|e| {
+            state.finish_remote();
+            LaunchFailure::new(id, &spawn_name, FailureKind::Failed, e.to_string())
+        })?;
+    Ok(())
 }
 
 /// A second `gameunite` started: its launch request comes here, anything else shows the window.

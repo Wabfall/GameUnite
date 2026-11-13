@@ -205,8 +205,19 @@ pub fn launch(
     id: i64,
     emulator: Option<String>,
     mode: Option<gu_app::save_state::LaunchMode>,
+    location: Option<gu_app::resolve::PlayLocation>,
 ) -> Result<(), LaunchFailure> {
+    let prefer = location.unwrap_or_else(|| app.state::<AppState>().settings().remote.prefer);
+    if prefer == gu_app::resolve::PlayLocation::Remote {
+        return crate::session::launch_remote(&app, id);
+    }
     crate::session::launch(&app, id, emulator, mode.unwrap_or_default())
+}
+
+/// Plays a game on its paired host through Moonlight.
+#[tauri::command(async)]
+pub fn launch_remote(app: AppHandle, id: i64) -> Result<(), LaunchFailure> {
+    crate::session::launch_remote(&app, id)
 }
 
 /// Closes the running game, as the exit combo does. False when no game runs.

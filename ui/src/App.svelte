@@ -24,6 +24,7 @@
   import LaunchError from "./components/LaunchError.svelte";
   import ReportModal from "./components/ReportModal.svelte";
   import RemoteCode from "./components/RemoteCode.svelte";
+  import RemoteLaunch from "./components/RemoteLaunch.svelte";
   import Screensaver from "./components/Screensaver.svelte";
   import SessionEnd from "./components/SessionEnd.svelte";
   import Stage from "./components/Stage.svelte";
@@ -514,6 +515,21 @@
         pairingTimer = setTimeout(() => (pairing = null), 125_000);
       }),
       events.remoteDevicesChanged(() => (ui.settingsVersion++)),
+      events.remoteHostsChanged(() => (ui.settingsVersion++)),
+      events.remoteLaunchStep((e) => {
+        const step = e.state.step;
+        if (step === "streaming") {
+          ui.remoteLaunch = null;
+          return;
+        }
+        if (step === "cancelled" || step === "failed") {
+          ui.remoteLaunch = null;
+          ui.session = null;
+          ui.inGame = false;
+          return;
+        }
+        ui.remoteLaunch = e;
+      }),
       events.downloadsChanged((q) => ui.setDownloads(q)),
       events.downloadFinished((d) => {
         ui.notify(t("download.ready", { name: d.name }), {
@@ -679,5 +695,6 @@
 {/if}
 {#if ui.saver}<Screensaver />{/if}
 {#if pairing}<RemoteCode code={pairing.code} client={pairing.client} />{/if}
+<RemoteLaunch />
 <SessionEnd />
 

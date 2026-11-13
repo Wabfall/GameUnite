@@ -74,6 +74,12 @@ pub enum CliCommand {
     SteamDisconnect,
     /// Refreshes the owned lists, then imports.
     StoresRefresh,
+    /// Paired remote-play hosts and whether they answer.
+    RemoteHosts,
+    /// Finds a host on the network, asks its code on the standard input and pairs.
+    RemotePair(String),
+    /// Prints the library a paired host shares, as JSON.
+    RemoteLibrary(String),
     /// Forgets the setup progress and opens the first-run setup.
     Setup,
 }
@@ -172,6 +178,9 @@ pub fn parse_flags(args: &[String]) -> anyhow::Result<Option<CliCommand>> {
             "--steam-connect" => cmd = Some(CliCommand::SteamConnect(value(&mut it, a)?)),
             "--steam-disconnect" => cmd = Some(CliCommand::SteamDisconnect),
             "--stores-refresh" => cmd = Some(CliCommand::StoresRefresh),
+            "--remote-hosts" => cmd = Some(CliCommand::RemoteHosts),
+            "--remote-pair" => cmd = Some(CliCommand::RemotePair(value(&mut it, a)?)),
+            "--remote-library" => cmd = Some(CliCommand::RemoteLibrary(value(&mut it, a)?)),
             "--setup" => cmd = Some(CliCommand::Setup),
             "--limit" => limit = value(&mut it, a)?.parse().context("--limit")?,
             "--json" => {}
@@ -750,6 +759,74 @@ pub fn run_console(
             ));
             Ok(out)
         }
+        CliCommand::RemoteHosts => {
+            let dir = paths.config_dir.join("remote");
+            let hosts = crate::remote_client::load_hosts(&dir);
+            let mut out = String::new();
+            for h in hosts {
+                let state = match crate::remote_client::probe(&h, &KeyringSecrets) {
+                    crate::remote_client::HostState::Online => "online",
+                    crate::remote_client::HostState::Asleep => "asleep",
+                };
+                out.push_str(&format!("{}\t{}\t{}\n", h.name, h.addr, state));
+            }
+            if out.is_empty() {
+                out.push_str("no host paired\n");
+            }
+            Ok(out)
+        }
+        CliCommand::RemotePair(host) => {
+            let (addr, fingerprint, name) = if let Ok(addr) = host.parse::<std::net::SocketAddr>() {
+                let fp =
+                    gu_link::client::fetch_fingerprint(addr, std::time::Duration::from_secs(5))?;
+                (addr, fp, host.clone())
+            } else {
+                let found = gu_link::mdns::Mdns::new()?
+                    .browse(std::time::Duration::from_secs(3))?
+                    .into_iter()
+                    .find(|h| {
+                        h.id == *host
+                            || h.name == *host
+                            || h.addresses
+                                .iter()
+                                .any(|ip| format!("{ip}:{}", h.port) == *host)
+                    })
+                    .ok_or_else(|| anyhow!("no host {host} found on the network"))?;
+                let addr = found
+                    .addresses
+                    .first()
+                    .map(|ip| format!("{ip}:{}", found.port))
+                    .ok_or_else(|| anyhow!("{host} announced no address"))?
+                    .parse()?;
+                (addr, found.fingerprint, found.name)
+            };
+            eprint!("code shown on {name}: ");
+            let mut code = String::new();
+            std::io::stdin().read_line(&mut code)?;
+            let client = crate::remote_client::pairing_client(addr, &fingerprint)?;
+            let local = std::env::var("COMPUTERNAME")
+                .or_else(|_| std::env::var("HOSTNAME"))
+                .unwrap_or_else(|_| "GameUnite".into());
+            client.start_pairing(&local)?;
+            let paired = crate::remote_client::finish_pairing(
+                &paths.config_dir.join("remote"),
+                &KeyringSecrets,
+                &client,
+                addr,
+                &fingerprint,
+                code.trim(),
+            )?;
+            Ok(format!("paired with {}\n", paired.name))
+        }
+        CliCommand::RemoteLibrary(host) => {
+            let dir = paths.config_dir.join("remote");
+            let paired = crate::remote_client::load_hosts(&dir)
+                .into_iter()
+                .find(|h| h.id == *host || h.name == *host)
+                .ok_or_else(|| anyhow!("no paired host {host}"))?;
+            let client = crate::remote_client::client_for(&paired, &KeyringSecrets)?;
+            Ok(serde_json::to_string_pretty(&client.library()?)? + "\n")
+        }
         CliCommand::Launch(_) | CliCommand::Continue => bail!("this command opens the interface"),
         CliCommand::Setup => Ok(String::new()),
     }
@@ -824,6 +901,23 @@ mod tests {
 
     fn parse(args: &[&str]) -> anyhow::Result<Option<CliCommand>> {
         parse_flags(&args.iter().map(|s| s.to_string()).collect::<Vec<_>>())
+    }
+
+    #[test]
+    fn remote_client_flags_are_console_commands() {
+        assert_eq!(
+            parse(&["--remote-hosts"]).unwrap(),
+            Some(CliCommand::RemoteHosts)
+        );
+        assert_eq!(
+            parse(&["--remote-pair", "Wabfall-PC"]).unwrap(),
+            Some(CliCommand::RemotePair("Wabfall-PC".into()))
+        );
+        assert_eq!(
+            parse(&["--remote-library", "Wabfall-PC"]).unwrap(),
+            Some(CliCommand::RemoteLibrary("Wabfall-PC".into()))
+        );
+        assert!(CliCommand::RemoteHosts.is_console());
     }
 
     #[test]
