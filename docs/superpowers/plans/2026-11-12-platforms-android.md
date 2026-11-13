@@ -153,6 +153,8 @@ Add one test per real command family of the Android catalog (pick five systems w
 
 ### Task A1.4: PC games through Moonlight (spike, then build)
 
+Superseded by R3 ([`2026-11-12-remote-play-r1-r4.md`](2026-11-12-remote-play-r1-r4.md) task 11): the A1.4 code path is kept and extended by R3.
+
 - [x] **Step 1: Spike (half a day), result written in the spec's section 7.4.** Recommended design to validate: the GameUnite instance on the PC exposes a small LAN endpoint (off by default, enabled in Settings › Streaming, paired once with a 6-digit code shown on the TV) that returns its PC game list (S4 data: key, name, images) and accepts "next session: launch <key>"; the Android app shows those games in a "PC" system, and "Play" first sends the "next session" request, then starts Moonlight on the host's GameUnite app (Moonlight intent: check Moonlight Android's shortcut intent, `com.limelight` `ShortcutTrampoline` with host and app extras, in its source); on the PC, GameUnite started by Apollo/Sunshine for that session launches the requested game. Alternatives to compare: Moonlight's own app list (needs GameStream pairing and certificates in GameUnite), Sunshine/Apollo's web API (needs the admin password).
 - [x] **Step 2: Build the chosen design** with tests on both sides (the R2 link already has the desktop side; Android side with a fake plugin), then a manual test from the handheld to the PC (in `docs/manual-tests/android-a1.md`, for Wabfall).
 - [x] **Step 3: Commit** `feat(android): PC games start a Moonlight stream on the PC`.
