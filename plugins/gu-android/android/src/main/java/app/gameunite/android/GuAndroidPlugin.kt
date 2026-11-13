@@ -1,14 +1,19 @@
 package app.gameunite.android
 
 import android.app.Activity
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.hardware.input.InputManager
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.webkit.WebView
+import androidx.appcompat.app.AppCompatActivity
 import app.tauri.annotation.Command
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
@@ -30,6 +35,7 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
     private val heldByKey = mutableSetOf<String>()
     private val heldByStick = mutableSetOf<String>()
     private var lastPadId = -1
+    private val secrets by lazy { KeystoreSecrets(activity.applicationContext) }
 
     private val deviceListener = object : InputManager.InputDeviceListener {
         override fun onInputDeviceAdded(deviceId: Int) {
@@ -83,6 +89,55 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
         if (first != null) padChanged(first, true)
     }
 
+    /** The app's private files folder: the Rust side builds `AppPaths::in_dir` from it. */
+    @Command
+    fun filesDir(invoke: Invoke) {
+        invoke.resolveObject(activity.filesDir.absolutePath)
+    }
+
+    /** Enables or disables the home-screen alias, then lets Android ask which home app to use. */
+    @Command
+    fun setHomeApp(invoke: Invoke) {
+        val on = invoke.getArgs().getBoolean("on")
+        val component = ComponentName(activity.packageName, "app.gameunite.HomeAlias")
+        val state = if (on) {
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        } else {
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        }
+        activity.packageManager.setComponentEnabledSetting(
+            component,
+            state,
+            PackageManager.DONT_KILL_APP
+        )
+        activity.startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+        invoke.resolve()
+    }
+
+    @Command
+    fun secretSet(invoke: Invoke) {
+        val args = invoke.getArgs()
+        if (secrets.set(args.getString("entry"), args.getString("value"))) {
+            invoke.resolve()
+        } else {
+            invoke.reject("the Keystore refused the entry")
+        }
+    }
+
+    @Command
+    fun secretGet(invoke: Invoke) {
+        invoke.resolveObject(mapOf("value" to secrets.get(invoke.getArgs().getString("entry"))))
+    }
+
+    @Command
+    fun secretDelete(invoke: Invoke) {
+        if (secrets.delete(invoke.getArgs().getString("entry"))) {
+            invoke.resolve()
+        } else {
+            invoke.reject("the Keystore refused the deletion")
+        }
+    }
+
     /** Name, vendor and product ids of the connected pads: nothing personal. */
     @Command
     fun padInfo(invoke: Invoke) {
@@ -96,6 +151,14 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
             )
         }
         invoke.resolveObject(devices)
+    }
+
+    override fun onPause(activity: AppCompatActivity) {
+        emitJson("app-paused", "null")
+    }
+
+    override fun onResume(activity: AppCompatActivity) {
+        emitJson("app-resumed", "null")
     }
 
     private fun onKey(event: KeyEvent) {

@@ -538,6 +538,12 @@
           run: () => void playKey(d.key),
         });
       }),
+      // Android lifecycle: previews stop and the interface sleeps while the app is away.
+      events.appPaused(() => {
+        ui.paused = true;
+        ui.preview = null;
+      }),
+      events.appResumed(() => (ui.paused = false)),
       // Another window in front (a game, a browser): GameUnite goes quiet.
       getCurrentWindow().onFocusChanged(({ payload }) => (ui.focused = payload)),
     ];
@@ -599,17 +605,17 @@
     const kept = top?.kind === "game" && top.key === ui.handoff && ui.preview?.id === top.id;
     if (!kept) ui.handoff = null;
     if (kept) return;
-    if (ui.tab !== "home" || ui.pages.length) ui.preview = null;
+    if (ui.paused || ui.tab !== "home" || ui.pages.length) ui.preview = null;
   });
 
   $effect(() => {
     document.body.classList.toggle("ingame", ui.inGame);
     // During a game the interface sleeps: no sound, the audio device is let go.
-    sfx.sleep(ui.inGame);
+    sfx.sleep(ui.inGame || ui.paused);
   });
 
   $effect(() => {
-    sfx.allowed = ui.focused && !ui.inGame;
+    sfx.allowed = ui.focused && !ui.inGame && !ui.paused;
   });
 
   $effect(() => {

@@ -3,6 +3,7 @@
 
 mod auth_window;
 mod commands;
+mod commands_android;
 mod commands_downloads;
 mod commands_frontends;
 mod commands_remote;
@@ -13,6 +14,8 @@ mod commands_setup;
 mod commands_stores;
 #[cfg(desktop)]
 mod console;
+#[cfg(target_os = "android")]
+mod credentials_android;
 mod downloads;
 mod events;
 mod foreground;
@@ -68,9 +71,38 @@ fn init_logging(dir: &std::path::Path) -> Option<tracing_appender::non_blocking:
     Some(guard)
 }
 
+#[cfg(target_os = "android")]
+static LOG_GUARD: std::sync::OnceLock<tracing_appender::non_blocking::WorkerGuard> =
+    std::sync::OnceLock::new();
+
+/// Android's folders only exist once the plugin knows the app's files dir: the state is built
+/// and managed inside `.setup`, unlike desktop where it exists before the builder.
+#[cfg(target_os = "android")]
+fn android_boot(app: &tauri::App) -> anyhow::Result<()> {
+    use gu_android::GuAndroidExt;
+    let files = app.gu_android().files_dir().map_err(anyhow::Error::msg)?;
+    let paths = AppPaths::in_dir(std::path::Path::new(&files));
+    paths.ensure_dirs()?;
+    if let Some(guard) = init_logging(&paths.log_dir) {
+        let _ = LOG_GUARD.set(guard);
+    }
+    tracing::info!("GameUnite {} starting", env!("CARGO_PKG_VERSION"));
+    if std::env::var_os("GAMEUNITE_HOME").is_none() {
+        std::env::set_var("GAMEUNITE_HOME", &files);
+    }
+    let had_settings = paths.settings_path().is_file();
+    let state = AppState::load(paths)?;
+    commands_setup::ensure_state(&state, had_settings);
+    state.set_secrets(credentials_android::secrets(app.handle()));
+    app.manage(state);
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(desktop)]
     let args: Vec<String> = std::env::args().skip(1).collect();
+    #[cfg(desktop)]
     let paths = AppPaths::detect();
     // Apollo/Sunshine starts this process first; GameUnite is usually already running.
     #[cfg(desktop)]
@@ -86,56 +118,49 @@ pub fn run() {
             std::process::exit(2);
         }
     };
-    #[cfg(not(desktop))]
-    let cli: Option<gu_app::cli::CliCommand> = None;
     // A data folder of its own (end-to-end tests): no single instance with the usual GameUnite,
     // no Windows start entry, no update check, and a WebView2 profile of its own.
     #[cfg(desktop)]
     let isolated = std::env::var_os(gu_core::paths::DATA_DIR_ENV).is_some_and(|d| !d.is_empty());
-    #[cfg(not(desktop))]
-    let isolated = false;
     #[cfg(desktop)]
-    if matches!(&cli, Some(gu_app::cli::CliCommand::Setup)) {
-        let _ = std::fs::remove_file(paths.setup_path());
-    }
-    #[cfg(desktop)]
-    let opens_setup = matches!(&cli, Some(gu_app::cli::CliCommand::Setup));
-    #[cfg(not(desktop))]
-    let opens_setup = false;
-    #[cfg(desktop)]
-    if isolated && std::env::var_os("WEBVIEW2_USER_DATA_FOLDER").is_none() {
-        std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", paths.cache_dir.join("webview"));
-    }
-    let _ = paths.ensure_dirs();
-    #[cfg(desktop)]
-    if let Some(cmd) = cli.as_ref().filter(|c| c.is_console()) {
-        console::attach();
-        std::process::exit(console::run(cmd, &paths));
-    }
-    if let Err(e) =
-        gu_quality::target::set_override(&paths.cache_dir.join("display-target.json"), None)
-    {
-        tracing::warn!("clearing display target: {e}");
-    }
-    let _log = init_logging(&paths.log_dir);
-    tracing::info!("GameUnite {} starting", env!("CARGO_PKG_VERSION"));
-    let had_settings = paths.settings_path().is_file();
-    let state = match AppState::load(paths) {
-        Ok(s) => s,
-        Err(e) => {
-            tracing::error!("cannot start: {e:#}");
-            eprintln!("GameUnite cannot start: {e:#}");
-            std::process::exit(1);
+    let (desktop_state, _desktop_log) = {
+        let opens_setup = matches!(&cli, Some(gu_app::cli::CliCommand::Setup));
+        if opens_setup {
+            let _ = std::fs::remove_file(paths.setup_path());
         }
+        if isolated && std::env::var_os("WEBVIEW2_USER_DATA_FOLDER").is_none() {
+            std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", paths.cache_dir.join("webview"));
+        }
+        let _ = paths.ensure_dirs();
+        if let Some(cmd) = cli.as_ref().filter(|c| c.is_console()) {
+            console::attach();
+            std::process::exit(console::run(cmd, &paths));
+        }
+        if let Err(e) =
+            gu_quality::target::set_override(&paths.cache_dir.join("display-target.json"), None)
+        {
+            tracing::warn!("clearing display target: {e}");
+        }
+        let log = init_logging(&paths.log_dir);
+        tracing::info!("GameUnite {} starting", env!("CARGO_PKG_VERSION"));
+        let had_settings = paths.settings_path().is_file();
+        let state = match AppState::load(paths) {
+            Ok(s) => s,
+            Err(e) => {
+                tracing::error!("cannot start: {e:#}");
+                eprintln!("GameUnite cannot start: {e:#}");
+                std::process::exit(1);
+            }
+        };
+        if !opens_setup {
+            commands_setup::ensure_state(&state, had_settings);
+        }
+        state.set_startup(cli);
+        if args.iter().any(|a| a == "--hidden") {
+            state.set_start_hidden(true);
+        }
+        (Some(state), log)
     };
-    if !opens_setup {
-        commands_setup::ensure_state(&state, had_settings);
-    }
-    state.set_startup(cli);
-    #[cfg(desktop)]
-    if args.iter().any(|a| a == "--hidden") {
-        state.set_start_hidden(true);
-    }
     #[allow(unused_mut)]
     let mut builder = tauri::Builder::default();
     #[cfg(desktop)]
@@ -154,9 +179,12 @@ pub fn run() {
         // Pads and TV remotes: the Kotlin plugin emits the same `nav` events as `gu-input`.
         builder = builder.plugin(gu_android::init());
     }
-    let mut builder = builder
-        .plugin(tauri_plugin_notification::init())
-        .manage(state);
+    #[allow(unused_mut)]
+    let mut builder = builder.plugin(tauri_plugin_notification::init());
+    #[cfg(desktop)]
+    if let Some(state) = desktop_state {
+        builder = builder.manage(state);
+    }
     #[cfg(desktop)]
     {
         builder = builder.register_asynchronous_uri_scheme_protocol("gu", protocol::handler);
@@ -315,8 +343,12 @@ pub fn run() {
             commands_remote_client::remote_downloads,
             commands_remote_client::remote_install,
             commands_remote_client::remote_resync,
+            commands_android::set_home_app,
         ])
         .setup(move |app| {
+            #[cfg(target_os = "android")]
+            android_boot(app)
+                .map_err(|e| -> Box<dyn std::error::Error> { format!("{e:#}").into() })?;
             let handle = app.handle().clone();
             commands::start_import(handle.clone());
             rom_watch::restart(&handle);
@@ -328,6 +360,7 @@ pub fn run() {
             scraper::start(handle.clone());
             install::start(handle.clone());
             downloads::start(handle.clone());
+            #[cfg(desktop)]
             let state = handle.state::<AppState>();
             #[cfg(desktop)]
             if !isolated {
