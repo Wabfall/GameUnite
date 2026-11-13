@@ -49,7 +49,7 @@ In `crates/gu-app/src/themes.rs` (`Theme`, `#[serde(default)]`), validated by `c
 `ui/src/styles/salon.css` replaces the matching hard-coded values of the focused tile (`scale(1.1)`, the shadow `rgba(0,0,0,.6)`, the tilt) with these variables. With the defaults the result on screen is the same as today. Other focusable items (`.tab.f`, `.btn.f`, `.chipb.f`, `.key.f`) do not change: only tiles are tunable.
 
 Attributes `theme.css` can target:
-- on `body`: `data-theme="<id>"`, `data-layout="rows"`, `data-view="<view>"` (`home`, `games`, `game`, `system`, `collection`, `settings`…: the current tab, or the kind of the open page);
+- on `body`: `data-theme="<id>"`, `data-layout="rows"`, `data-view="<view>"` (the current tab: `home`, `systems`, `collections`, `favorites`, `search`; or the kind of the open page: `game`, `system`, `collection`, `settings`…);
 - on the root of a system page and of a game page: `data-system="<id>"`.
 
 An `accents` color for that system overrides `--accent` and `--on-accent` (computed by `textOn`) on that page's root.
@@ -59,7 +59,7 @@ An `accents` color for that system overrides `--accent` and `--on-accent` (compu
 - **Layouts**: the part of `ui/src/views/Home.svelte` that draws the hero and the rows moves to `ui/src/layouts/Rows.svelte`. `ui/src/layouts/index.ts` maps `layout` → component (`rows` only). `Home.svelte` keeps the state (rows, hero, focus, alignment) and renders the chosen component. A future layout = one more component and one more accepted value in `check()`.
 - **Background**: `ui/src/components/Stage.svelte` adds the theme's layer and the `--bg-lift` veil. With reduced animations a video layer is not played (`replace` then shows the background color only).
 - **Sounds**: `ui/src/lib/sfx.ts` loads and decodes the active theme's files (Web Audio, same master volume and compressor); a sound that is not loaded or failed falls back to the synthesised one. Changing theme reloads the sounds.
-- **Text over the image**: `textOnImage: "auto"` sets `--on-image` on `.hero` from the average brightness of the background (16×16 canvas) at each background change; `theme` leaves it to `--fg`.
+- **Text over the image**: `textOnImage: "auto"` sets `--on-image` on the root element (read by `.hero`) from the average brightness of the background (16×16 canvas) at each background change; `theme` leaves it to `--fg`.
 - **Bounce**: a keyframe on the `scale` property, disabled by the existing `reduced` class.
 - **Preview**: the theme choice (Settings › Theme) shows each theme's `preview`, served by `gu://localhost/theme-preview/<id>`.
 
