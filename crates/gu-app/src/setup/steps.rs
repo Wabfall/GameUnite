@@ -280,6 +280,8 @@ pub struct SummaryItem {
 #[ts(export)]
 pub struct SummaryInfo {
     pub items: Vec<SummaryItem>,
+    /// Linux: Steam is installed, so the shortcut can be offered.
+    pub steam_installed: bool,
 }
 
 /// Where a step's result lives in the settings afterwards.
@@ -297,7 +299,7 @@ pub fn section_for_step(step: Step) -> Option<&'static str> {
     }
 }
 
-pub fn summary(state: &SetupState, running: &[Step]) -> SummaryInfo {
+pub fn summary(state: &SetupState, running: &[Step], steam_installed: bool) -> SummaryInfo {
     let items = Step::ALL
         .iter()
         .map(|step| {
@@ -315,7 +317,10 @@ pub fn summary(state: &SetupState, running: &[Step]) -> SummaryInfo {
             }
         })
         .collect();
-    SummaryInfo { items }
+    SummaryInfo {
+        items,
+        steam_installed,
+    }
 }
 
 #[cfg(test)]
@@ -395,7 +400,7 @@ mod tests {
         state.mark(Step::Welcome, StepStatus::Done, 1);
         state.mark(Step::Existing, StepStatus::Skipped, 2);
         state.mark(Step::Bios, StepStatus::Failed, 3);
-        let s = summary(&state, &[Step::Emulators]);
+        let s = summary(&state, &[Step::Emulators], false);
         let get = |step: Step| s.items.iter().find(|i| i.step == step).unwrap();
         assert_eq!(get(Step::Welcome).status, "done");
         assert_eq!(get(Step::Existing).status, "skipped");

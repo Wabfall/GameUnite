@@ -983,6 +983,9 @@
   "emu.gatekeeper.open": "Open Privacy & Security",
   "emu.gatekeeper.retry": "Try again",
   "frontends.kind.openEmu": "OpenEmu",
+  "set.addToSteam": "Add GameUnite to Steam",
+  "set.addToSteam.done": "GameUnite added to Steam ({n} account(s)): restart Steam to see it",
+  "setup.summary.steam": "Steam is installed: GameUnite can appear in its library as a non-Steam game (close Steam first, or switch to Desktop Mode).",
   "secrets.fallback.ask": "No password keyring is unlocked. Store GameUnite's account keys in an encrypted file in its config folder?",
   "secrets.fallback.yes": "Use an encrypted file"
 }

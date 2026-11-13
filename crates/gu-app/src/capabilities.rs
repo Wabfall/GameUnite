@@ -22,6 +22,8 @@ pub struct Capabilities {
     pub launches_by_intent: bool,
     /// Start with the system (Run key, Login Item, XDG autostart, home app).
     pub can_autostart: bool,
+    /// Linux: add GameUnite to Steam as a non-Steam game (L3).
+    pub can_add_to_steam: bool,
     /// The stores whose games can be found and launched on this platform.
     pub stores: Vec<&'static str>,
 }
@@ -42,6 +44,7 @@ impl Capabilities {
                 can_configure_emulators: true,
                 launches_by_intent: false,
                 can_autostart: true,
+                can_add_to_steam: false,
                 stores: WINDOWS_STORES.to_vec(),
             },
             Platform::MacOs => Self {
@@ -53,6 +56,7 @@ impl Capabilities {
                 can_configure_emulators: true,
                 launches_by_intent: false,
                 can_autostart: true,
+                can_add_to_steam: false,
                 stores: MACOS_STORES.to_vec(),
             },
             Platform::Linux => Self {
@@ -64,6 +68,7 @@ impl Capabilities {
                 can_configure_emulators: true,
                 launches_by_intent: false,
                 can_autostart: true,
+                can_add_to_steam: true,
                 stores: LINUX_STORES.to_vec(),
             },
             Platform::Android => Self {
@@ -75,6 +80,7 @@ impl Capabilities {
                 can_configure_emulators: false,
                 launches_by_intent: true,
                 can_autostart: true,
+                can_add_to_steam: false,
                 stores: Vec::new(),
             },
         }

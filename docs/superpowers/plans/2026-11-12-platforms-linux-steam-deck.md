@@ -152,10 +152,10 @@ Steam keeps non-Steam games in `~/.local/share/Steam/userdata/<account id>/confi
 **Files:**
 - Create: `crates/gu-pcgames/src/vdf_binary.rs`, `crates/gu-app/src/steam_shortcut.rs`
 
-- [ ] **Step 1: Write the failing tests**: `vdf_binary::parse(bytes)` → tree and `write(tree)` → bytes round-trip on a fixture `shortcuts.vdf` captured from a real Steam (anonymised, two shortcuts); `shortcut_app_id("\"/home/deck/Applications/GameUnite.AppImage\"", "GameUnite")` equals the value Steam shows for that shortcut (capture it on the Deck: Steam shows it in the shortcut's URL `steam://rungameid/<64-bit id>`; the 32-bit id is `id >> 32`); `add_shortcut(tree, exe, name, start_dir, launch_options)` appends an entry with the next index, does nothing if an entry with the same `Exe` exists, and sets `AllowDesktopConfig`, `AllowOverlay` to 1 and `tags` to `{ "0": "GameUnite" }`.
-- [ ] **Step 2: Implement**, then `steam_shortcut::install(steam_dir, exe, artwork)`: refuses while Steam runs (process list) with a message ("Close Steam (Steam menu › Exit) or switch to Desktop Mode, then try again"), adds the shortcut for every `userdata/<id>` that has a `config` folder (one per account on the machine), copies the artwork (GameUnite's icon and hero images, shipped in `src-tauri/steam-artwork/`) to `config/grid/`, and writes a backup `shortcuts.vdf.bak-<date>` first. The setup's last step offers it on Linux when Steam is installed (with confirmation, spec 6.3); Settings › Start-up has "Add GameUnite to Steam".
+- [x] **Step 1: Write the failing tests**: `vdf_binary::parse(bytes)` → tree and `write(tree)` → bytes round-trip on a fixture `shortcuts.vdf` captured from a real Steam (anonymised, two shortcuts); `shortcut_app_id("\"/home/deck/Applications/GameUnite.AppImage\"", "GameUnite")` equals the value Steam shows for that shortcut (capture it on the Deck: Steam shows it in the shortcut's URL `steam://rungameid/<64-bit id>`; the 32-bit id is `id >> 32`); `add_shortcut(tree, exe, name, start_dir, launch_options)` appends an entry with the next index, does nothing if an entry with the same `Exe` exists, and sets `AllowDesktopConfig`, `AllowOverlay` to 1 and `tags` to `{ "0": "GameUnite" }`.
+- [x] **Step 2: Implement**, then `steam_shortcut::install(steam_dir, exe, artwork)`: refuses while Steam runs (process list) with a message ("Close Steam (Steam menu › Exit) or switch to Desktop Mode, then try again"), adds the shortcut for every `userdata/<id>` that has a `config` folder (one per account on the machine), copies the artwork (GameUnite's icon and hero images, shipped in `src-tauri/steam-artwork/`) to `config/grid/`, and writes a backup `shortcuts.vdf.bak-<date>` first. The setup's last step offers it on Linux when Steam is installed (with confirmation, spec 6.3); Settings › Start-up has "Add GameUnite to Steam".
 - [ ] **Step 3: Check on the Deck**: Desktop Mode, add, switch to Gaming Mode: GameUnite is in the library with its artwork and starts.
-- [ ] **Step 4: Commit** `feat(steamdeck): add GameUnite to Steam as a non-Steam game, with artwork`.
+- [x] **Step 4: Commit** `feat(steamdeck): add GameUnite to Steam as a non-Steam game, with artwork`.
 
 ### Task L3.2: Gaming Mode behaviour and Steam Input template
 
@@ -173,22 +173,22 @@ Steam keeps non-Steam games in `~/.local/share/Steam/userdata/<account id>/confi
 **Files:**
 - Modify: `crates/gu-app/src/setup/probe.rs`, `crates/gu-emu/src/discover/` (Linux sources), `crates/gu-frontends/` (EmuDeck recognition)
 
-- [ ] **Step 1: Write the failing tests**: `default_starts(Platform::Linux, home, mounts)` includes `~/ROMs`, `~/Emulation/roms`, every `/run/media/<user>/<label>` and `/run/media/<label>` (SteamOS mounts SD cards at `/run/media/deck/<label>` or `/run/media/mmcblk0p1`: list what the Deck shows), and `<mount>/Emulation/roms` first when present (EmuDeck layout, `source: EmuDeck`); S2 discovery on Linux: Flatpak apps from `flatpak list --user --app --columns=application` and the system list, AppImages in `~/Applications`, `~/AppImages`, `~/.local/bin`, `~/bin`, `<mount>/Emulation/tools` (EmuDeck keeps some there), and `PATH`.
-- [ ] **Step 2: Implement**; EmuDeck's folder names are mostly ES-DE ids (S1 aliases cover the rest: add aliases if a test with its real folder list fails).
-- [ ] **Step 3: Commit** `feat(setup): SD cards, EmuDeck layout and Linux emulator locations`.
+- [x] **Step 1: Write the failing tests**: `default_starts(Platform::Linux, home, mounts)` includes `~/ROMs`, `~/Emulation/roms`, every `/run/media/<user>/<label>` and `/run/media/<label>` (SteamOS mounts SD cards at `/run/media/deck/<label>` or `/run/media/mmcblk0p1`: list what the Deck shows), and `<mount>/Emulation/roms` first when present (EmuDeck layout, `source: EmuDeck`); S2 discovery on Linux: Flatpak apps from `flatpak list --user --app --columns=application` and the system list, AppImages in `~/Applications`, `~/AppImages`, `~/.local/bin`, `~/bin`, `<mount>/Emulation/tools` (EmuDeck keeps some there), and `PATH`.
+- [x] **Step 2: Implement**; EmuDeck's folder names are mostly ES-DE ids (S1 aliases cover the rest: add aliases if a test with its real folder list fails).
+- [x] **Step 3: Commit** `feat(setup): SD cards, EmuDeck layout and Linux emulator locations`.
 
 ### Task L3.4: AppImage release and updates
 
 **Files:**
 - Modify: `.github/workflows/release.yml`, `src-tauri/tauri.conf.json`
 
-- [ ] **Step 1:** `bundle.targets` on Linux: `["appimage"]`; release job on `ubuntu-22.04` (the oldest supported glibc that still has the WebKitGTK 4.1 packages, so the AppImage runs on SteamOS and older distributions: check SteamOS's glibc version and pick the runner accordingly); upload the AppImage and the updater signature; `latest.json` gets `linux-x86_64`.
+- [x] **Step 1:** `bundle.targets` on Linux: `["appimage"]`; release job on `ubuntu-22.04` (the oldest supported glibc that still has the WebKitGTK 4.1 packages, so the AppImage runs on SteamOS and older distributions: check SteamOS's glibc version and pick the runner accordingly); upload the AppImage and the updater signature; `latest.json` gets `linux-x86_64`.
 - [ ] **Step 2:** On the Deck: download the AppImage in Desktop Mode, put it in `~/Applications`, start it, run the setup, add to Steam; then update from an older build through the updater.
-- [ ] **Step 3: Commit** `build: AppImage in releases, with updates`.
+- [x] **Step 3: Commit** `build: AppImage in releases, with updates`.
 
 ### Task L3.5: The test from zero on a Steam Deck
 
-- [ ] **Step 1:** Write `docs/manual-tests/steam-deck-from-zero.md` from spec section 6.3: a Deck (or a new SteamOS user after a factory reset, if acceptable) with no emulator; an SD card with ROMs in a random layout; only Desktop Mode for downloading the AppImage, then everything in Gaming Mode with the Deck's controls: setup, emulators installed as Flatpaks, first game, exit combo, return, sleep, a second system. Time to first game: under 10 minutes from the first start of GameUnite.
+- [x] **Step 1:** Write `docs/manual-tests/steam-deck-from-zero.md` from spec section 6.3: a Deck (or a new SteamOS user after a factory reset, if acceptable) with no emulator; an SD card with ROMs in a random layout; only Desktop Mode for downloading the AppImage, then everything in Gaming Mode with the Deck's controls: setup, emulators installed as Flatpaks, first game, exit combo, return, sleep, a second system. Time to first game: under 10 minutes from the first start of GameUnite.
 - [ ] **Step 2:** Run it, write times and problems, fix (one commit each, with tests), run again.
 - [ ] **Step 3:** PR "feat: Steam Deck in Gaming Mode, AppImage release (L3)" with the filled checklist.
 

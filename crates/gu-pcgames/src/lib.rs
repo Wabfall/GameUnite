@@ -12,6 +12,7 @@ pub mod steam;
 pub mod ubisoft;
 pub mod uninstall;
 pub mod vdf;
+pub mod vdf_binary;
 pub mod xbox;
 
 use gu_core::{GameMeta, MediaKind};

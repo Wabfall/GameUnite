@@ -23,6 +23,10 @@ launchesByIntent: boolean,
  */
 canAutostart: boolean, 
 /**
+ * Linux: add GameUnite to Steam as a non-Steam game (L3).
+ */
+canAddToSteam: boolean, 
+/**
  * The stores whose games can be found and launched on this platform.
  */
 stores: Array<string>, };

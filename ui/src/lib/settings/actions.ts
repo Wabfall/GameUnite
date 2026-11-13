@@ -36,6 +36,15 @@ async function askRemoteCode(name: string, addr: string, fingerprint: string): P
 export const actions = {
   changeMode: () => ui.changeMode(),
   newCode: () => ui.newCode(),
+  addToSteam: async () => {
+    try {
+      const n = await api.steamAddShortcut();
+      ui.settingsVersion++;
+      ui.notify(t("set.addToSteam.done", { n }));
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
+  },
   startSaver: () => ui.startSaver(),
   /** Android: enables or disables the home-screen alias, then lets the system confirm. */
   setHomeApp: async () => {

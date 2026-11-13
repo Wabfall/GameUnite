@@ -90,6 +90,8 @@ export const api = {
   storesStatus: () => invoke<StoresStatus>("stores_status"),
   steamConnect: (key: string) => invoke<number>("steam_connect", { key }),
   steamDisconnect: () => invoke<void>("steam_disconnect"),
+  /** Linux: add GameUnite to Steam as a non-Steam game (L3). */
+  steamAddShortcut: () => invoke<number>("steam_add_shortcut"),
   /** Opens the store's sign-in window (D2): "epic" or "gog". */
   storeConnect: (store: string) => invoke<void>("store_connect", { store }),
   /** The phone fallback: a code typed on the on-screen keyboard. */

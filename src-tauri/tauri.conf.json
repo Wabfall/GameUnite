@@ -29,6 +29,7 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
+    "createUpdaterArtifacts": true,
     "resources": {
       "resources/SDL3.dll": "./",
       "resources/SDL3.dylib": "./",

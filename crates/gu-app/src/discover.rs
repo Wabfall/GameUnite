@@ -2,6 +2,8 @@
 
 use crate::settings::Settings;
 use gu_core::AppPaths;
+#[cfg(target_os = "linux")]
+use gu_emu::discover::linux::LinuxDiscoverEnv;
 use gu_emu::discover::pick::{conflicts, pick};
 #[cfg(any(windows, target_os = "macos"))]
 use gu_emu::discover::real::RealDiscoverEnv;
@@ -123,7 +125,18 @@ pub fn run(
     run_with(paths, settings, rules, espath, &env)
 }
 
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(target_os = "linux")]
+pub fn run(
+    paths: &AppPaths,
+    settings: &Settings,
+    rules: &FindRules,
+    espath: Option<&Path>,
+) -> Found {
+    let env = LinuxDiscoverEnv::new(settings.emulators.extra_dirs.clone());
+    run_with(paths, settings, rules, espath, &env)
+}
+
+#[cfg(all(not(windows), not(target_os = "linux"), not(target_os = "macos")))]
 pub fn run(
     paths: &AppPaths,
     settings: &Settings,
@@ -201,10 +214,10 @@ fn candidate(
     })
 }
 
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(all(not(windows), not(target_os = "linux"), not(target_os = "macos")))]
 struct NeverEnv;
 
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(all(not(windows), not(target_os = "linux"), not(target_os = "macos")))]
 impl gu_emu::DirEnv for NeverEnv {
     fn exists(&self, _p: &Path) -> bool {
         false
@@ -217,7 +230,7 @@ impl gu_emu::DirEnv for NeverEnv {
     }
 }
 
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(all(not(windows), not(target_os = "linux"), not(target_os = "macos")))]
 impl DiscoverEnv for NeverEnv {
     fn list_dir(&self, _dir: &Path) -> Vec<PathBuf> {
         Vec::new()
