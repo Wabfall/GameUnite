@@ -7,8 +7,13 @@ pub use self::windows::*;
 
 #[cfg(unix)]
 mod unix;
+
 #[cfg(all(unix, not(target_os = "macos")))]
-pub use unix::*;
+mod linux;
+#[cfg(all(unix, not(target_os = "macos")))]
+pub use linux::{close_windows, in_gamescope};
+#[cfg(all(unix, not(target_os = "macos")))]
+pub use unix::{process_names, processes, terminate, Job};
 
 #[cfg(target_os = "macos")]
 mod macos;

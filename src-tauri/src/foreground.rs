@@ -14,6 +14,16 @@ pub fn bring_to_front(app: &AppHandle) {
     }
     #[cfg(target_os = "macos")]
     let _ = app.run_on_main_thread(|| macos::activate());
+    #[cfg(target_os = "linux")]
+    {
+        // gamescope shows the newest window: there is nothing to force. On a desktop,
+        // Wayland compositors may refuse focus stealing: the window stays behind and the
+        // user clicks it (KDE and GNOME behaviour is in the manual test).
+        if !gu_launcher::in_gamescope() {
+            let _ = w.set_always_on_top(true);
+            let _ = w.set_always_on_top(false);
+        }
+    }
     let _ = w.set_focus();
 }
 
