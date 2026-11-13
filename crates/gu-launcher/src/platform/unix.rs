@@ -53,7 +53,7 @@ impl Job {
         while let Some(pid) = frontier.pop() {
             if sys.process(pid).is_some() {
                 out.insert(pid.as_u32());
-                for (child, _) in sys.processes() {
+                for child in sys.processes().keys() {
                     if child.as_u32() != pid.as_u32()
                         && sys.process(*child).and_then(|c| c.parent()) == Some(pid)
                     {

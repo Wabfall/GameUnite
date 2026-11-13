@@ -112,6 +112,7 @@ pub fn open_uri(uri: &str) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(windows)]
     use std::path::PathBuf;
 
     const INFO_PLIST_WITH_EXECUTABLE_DOLPHIN: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -161,6 +162,7 @@ mod tests {
         }
     }
 
+    #[cfg(windows)]
     #[test]
     fn passes_the_raw_command_line_and_start_dir() {
         let tmp = tempfile::tempdir().unwrap();
@@ -172,12 +174,14 @@ mod tests {
         assert_eq!(text.trim(), "ok");
     }
 
+    #[cfg(windows)]
     #[test]
     fn exit_code_is_visible() {
         let code = spawn(&cmd("/C exit 7")).unwrap().wait().unwrap().code();
         assert_eq!(code, Some(7));
     }
 
+    #[cfg(windows)]
     #[test]
     fn escaped_rom_path_with_specials_launches() {
         use crate::command::{resolve, LaunchContext};
