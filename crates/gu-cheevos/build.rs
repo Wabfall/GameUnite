@@ -6,7 +6,10 @@ fn main() {
     let mut b = cc::Build::new();
     b.include(root.join("include"))
         .include(&src)
-        .warnings(false);
+        .warnings(false)
+        // rcheevos is C99. cc picks clang on macOS (and MSVC on Windows, which ignores this
+        // flag); GNU C99 keeps the BSD/POSIX declarations the sources use.
+        .flag_if_supported("-std=gnu99");
     for f in [
         "rhash/hash.c",
         "rhash/hash_disc.c",
