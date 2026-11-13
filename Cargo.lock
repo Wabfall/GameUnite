@@ -2207,6 +2207,7 @@ dependencies = [
  "gu-emu",
  "gu-esde",
  "gu-events",
+ "gu-frontends",
  "gu-http",
  "gu-input",
  "gu-install",
@@ -2310,7 +2311,10 @@ dependencies = [
 name = "gu-frontends"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "gu-core",
+ "gu-esde",
+ "quick-xml 0.37.5",
  "serde",
  "tempfile",
 ]
