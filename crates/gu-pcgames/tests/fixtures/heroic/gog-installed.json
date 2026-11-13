@@ -1,0 +1,21 @@
+{
+  "installed": [
+    {
+      "platform": "windows",
+      "executable": "",
+      "install_path": "/home/deck/Games/Heroic/The Witcher 3",
+      "install_size": "48.56 GiB",
+      "is_dlc": false,
+      "version": "1.32",
+      "appName": "1207664663",
+      "installedDLCs": [],
+      "language": "en-US"
+    },
+    {
+      "platform": "windows",
+      "install_path": "/home/deck/Games/Heroic/The Witcher 3",
+      "is_dlc": true,
+      "appName": "1207664664"
+    }
+  ]
+}

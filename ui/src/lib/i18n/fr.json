@@ -420,6 +420,10 @@
   "set.language": "Langue",
   "set.language.system": "Celle du système",
   "set.mode": "Mode",
+  "set.homeApp": "Utiliser GameUnite comme écran d'accueil",
+  "set.homeApp.on": "Utiliser GameUnite comme écran d'accueil",
+  "set.homeApp.off": "Ne plus l'utiliser comme écran d'accueil",
+  "set.homeApp.done": "Android va vous demander de confirmer",
   "set.startFullscreen": "Démarrer en plein écran",
   "set.startWithWindows": "Démarrer avec Windows",
   "set.previews": "Aperçus vidéo",
@@ -981,5 +985,7 @@
   "frontends.kind.openEmu": "OpenEmu",
   "set.addToSteam": "Ajouter GameUnite à Steam",
   "set.addToSteam.done": "GameUnite ajouté à Steam ({n} compte(s)) : relancez Steam pour le voir",
-  "setup.summary.steam": "Steam est installé : GameUnite peut apparaître dans sa bibliothèque comme jeu non Steam (fermez Steam, ou passez en mode Bureau)."
+  "setup.summary.steam": "Steam est installé : GameUnite peut apparaître dans sa bibliothèque comme jeu non Steam (fermez Steam, ou passez en mode Bureau).",
+  "secrets.fallback.ask": "Aucun trousseau de mots de passe n'est déverrouillé. Stocker les clés de compte de GameUnite dans un fichier chiffré de son dossier de configuration ?",
+  "secrets.fallback.yes": "Utiliser un fichier chiffré"
 }

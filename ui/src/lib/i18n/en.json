@@ -420,6 +420,10 @@
   "set.language": "Language",
   "set.language.system": "The system's",
   "set.mode": "Mode",
+  "set.homeApp": "Use GameUnite as home screen",
+  "set.homeApp.on": "Use GameUnite as home screen",
+  "set.homeApp.off": "Stop using it as the home screen",
+  "set.homeApp.done": "Android will ask you to confirm",
   "set.startFullscreen": "Start in full screen",
   "set.startWithWindows": "Start with Windows",
   "set.previews": "Preview videos",
@@ -981,5 +985,7 @@
   "frontends.kind.openEmu": "OpenEmu",
   "set.addToSteam": "Add GameUnite to Steam",
   "set.addToSteam.done": "GameUnite added to Steam ({n} account(s)): restart Steam to see it",
-  "setup.summary.steam": "Steam is installed: GameUnite can appear in its library as a non-Steam game (close Steam first, or switch to Desktop Mode)."
+  "setup.summary.steam": "Steam is installed: GameUnite can appear in its library as a non-Steam game (close Steam first, or switch to Desktop Mode).",
+  "secrets.fallback.ask": "No password keyring is unlocked. Store GameUnite's account keys in an encrypted file in its config folder?",
+  "secrets.fallback.yes": "Use an encrypted file"
 }

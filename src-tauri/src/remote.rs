@@ -333,6 +333,7 @@ impl gu_link::local::SessionApi for LocalSession {
         // No game asked: the stream shows the interface, which stays until the user quits it.
         if let Some(w) = self.app.get_webview_window("main") {
             let _ = w.show();
+            #[cfg(desktop)]
             let _ = w.set_fullscreen(true);
         }
         crate::foreground::bring_to_front(&self.app);

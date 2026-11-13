@@ -3,7 +3,7 @@
 
 use gu_core::AppPaths;
 use gu_esde::find_rules::{FindRules, Rule, RuleKind};
-use gu_install::installs::Installs;
+use gu_install::installs::{Installs, LinuxInstall};
 use gu_install::Catalog;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -80,21 +80,37 @@ pub fn add_installed(rules: &mut FindRules, installs: &Installs, root: &Path) {
             continue;
         };
         let exe = root.join(id).join(&inst.exe);
+        let entries = match &inst.linux {
+            Some(LinuxInstall::Flatpak { id }) => vec![
+                format!("~/.local/share/flatpak/exports/bin/{id}"),
+                format!("/var/lib/flatpak/exports/bin/{id}"),
+            ],
+            Some(LinuxInstall::AppImage { path }) => {
+                vec![path.to_string_lossy().into_owned()]
+            }
+            None => vec![exe.to_string_lossy().into_owned()],
+        };
         for name in def.esde_rules {
             rules.emulators.entry(name.to_string()).or_default().insert(
                 0,
                 Rule {
                     kind: RuleKind::StaticPath,
-                    entries: vec![exe.to_string_lossy().into_owned()],
+                    entries: entries.clone(),
                 },
             );
         }
         if *id == "retroarch" {
+            let cores = match &inst.linux {
+                Some(LinuxInstall::Flatpak { id }) => {
+                    vec![format!("~/.var/app/{id}/config/retroarch/cores")]
+                }
+                _ => vec![root.join(id).join("cores").to_string_lossy().into_owned()],
+            };
             rules.cores.entry("RETROARCH".into()).or_default().insert(
                 0,
                 Rule {
                     kind: RuleKind::CorePath,
-                    entries: vec![root.join(id).join("cores").to_string_lossy().into_owned()],
+                    entries: cores,
                 },
             );
         }
@@ -556,6 +572,7 @@ mod offer_tests {
                 files: vec![],
                 exe: "retroarch.exe".into(),
                 at: 0,
+                linux: None,
             },
         );
         assert_eq!(
@@ -591,6 +608,7 @@ mod tests {
                 files: vec![],
                 exe: "pcsx2-qt.exe".into(),
                 at: 0,
+                linux: None,
             },
         );
         ins.emulators.insert(
@@ -600,6 +618,7 @@ mod tests {
                 files: vec![],
                 exe: "retroarch.exe".into(),
                 at: 0,
+                linux: None,
             },
         );
         add_installed(&mut rules, &ins, Path::new(r"C:\GU\emulators"));
@@ -620,6 +639,48 @@ mod tests {
         assert_eq!(
             rules.cores["RETROARCH"][0].entries[0],
             r"C:\GU\emulators\retroarch\cores"
+        );
+    }
+
+    #[test]
+    fn linux_installs_point_at_the_flatpak_export_or_the_appimage() {
+        let mut rules = FindRules::default();
+        let mut ins = Installs::default();
+        ins.emulators.insert(
+            "pcsx2".into(),
+            Installed {
+                version: "flatpak".into(),
+                files: vec![],
+                exe: "net.pcsx2.PCSX2".into(),
+                at: 0,
+                linux: Some(LinuxInstall::Flatpak {
+                    id: "net.pcsx2.PCSX2".into(),
+                }),
+            },
+        );
+        ins.emulators.insert(
+            "dolphin".into(),
+            Installed {
+                version: "1".into(),
+                files: vec![],
+                exe: "Dolphin.AppImage".into(),
+                at: 0,
+                linux: Some(LinuxInstall::AppImage {
+                    path: PathBuf::from("/home/u/Applications/Dolphin.AppImage"),
+                }),
+            },
+        );
+        add_installed(&mut rules, &ins, Path::new("/home/u/.local/gameunite"));
+        assert_eq!(
+            rules.emulators["PCSX2"][0].entries,
+            vec![
+                "~/.local/share/flatpak/exports/bin/net.pcsx2.PCSX2".to_string(),
+                "/var/lib/flatpak/exports/bin/net.pcsx2.PCSX2".to_string(),
+            ]
+        );
+        assert_eq!(
+            rules.emulators["DOLPHIN"][0].entries,
+            vec!["/home/u/Applications/Dolphin.AppImage".to_string()]
         );
     }
 }

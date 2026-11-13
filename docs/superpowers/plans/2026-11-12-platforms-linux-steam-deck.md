@@ -44,7 +44,7 @@ docs/manual-tests/linux-l1.md, linux-l2.md, steam-deck-from-zero.md  NEW
 **Files:**
 - Modify: `crates/gu-launcher/src/find.rs`, `crates/gu-launcher/src/spawn.rs`
 
-- [ ] **Step 1: Write the failing tests** with `FakeEnv` (home `/home/u`):
+- [x] **Step 1: Write the failing tests** with `FakeEnv` (home `/home/u`):
 
 ```rust
 #[test]
@@ -68,8 +68,8 @@ fn linux_rules_find_flatpaks_and_appimages() {
 
 Copy a few real rules from `catalog/find_rules/linux.xml` (P0 Task 5) into the test rather than inventing them.
 
-- [ ] **Step 2: Run them to verify they fail.** Expected: FAIL only if M1's `~` expansion misses `~/.local/...` or the glob in `~/Applications`; otherwise the test passes at once: keep it as a regression test and move on.
-- [ ] **Step 3: Implement** what fails; in `spawn.rs` on Linux, an AppImage without the exec bit gets it (`chmod u+x`) before launch, with a log line; `open_uri` uses `xdg-open` (already) and `steam://` URIs go through `steam` when `xdg-open` has no handler (Steam Deck in Gaming Mode).
+- [x] **Step 2: Run them to verify they fail.** Expected: FAIL only if M1's `~` expansion misses `~/.local/...` or the glob in `~/Applications`; otherwise the test passes at once: keep it as a regression test and move on.
+- [x] **Step 3: Implement** what fails; in `spawn.rs` on Linux, an AppImage without the exec bit gets it (`chmod u+x`) before launch, with a log line; `open_uri` uses `xdg-open` (already) and `steam://` URIs go through `steam` when `xdg-open` has no handler (Steam Deck in Gaming Mode).
 - [ ] **Step 4: Commit** `feat(launcher): Flatpak exports and AppImages from ES-DE's Linux rules`.
 
 ### Task L1.2: Ending games and coming back on Linux
@@ -78,10 +78,10 @@ Copy a few real rules from `catalog/find_rules/linux.xml` (P0 Task 5) into the t
 - Create: `crates/gu-launcher/src/platform/linux.rs`
 - Modify: `src-tauri/src/foreground.rs`
 
-- [ ] **Step 1: Write the failing test** (`#[cfg(target_os = "linux")]`): `close_windows(&[pid])` of a `sleep` child sends `SIGTERM` and returns 1; the process ends.
-- [ ] **Step 2: Implement**: `close_windows` = `SIGTERM` to each pid (Linux apps save on `SIGTERM` or on their window close; X11/Wayland window closing per pid is not portable, so do not try); `in_gamescope()` = `GAMESCOPE_WAYLAND_DISPLAY` or `SteamDeck`/`SteamOS` session variables (`XDG_CURRENT_DESKTOP=gamescope`): in gamescope the newest window is shown, nothing to do; on a desktop, `window.set_focus()` plus `window.set_always_on_top(true)` then `false` (Wayland compositors refuse focus stealing: document that GameUnite may stay behind on some desktops and the user clicks it; KDE and GNOME behaviour noted in the manual test).
+- [x] **Step 1: Write the failing test** (`#[cfg(target_os = "linux")]`): `close_windows(&[pid])` of a `sleep` child sends `SIGTERM` and returns 1; the process ends.
+- [x] **Step 2: Implement**: `close_windows` = `SIGTERM` to each pid (Linux apps save on `SIGTERM` or on their window close; X11/Wayland window closing per pid is not portable, so do not try); `in_gamescope()` = `GAMESCOPE_WAYLAND_DISPLAY` or `SteamDeck`/`SteamOS` session variables (`XDG_CURRENT_DESKTOP=gamescope`): in gamescope the newest window is shown, nothing to do; on a desktop, `window.set_focus()` plus `window.set_always_on_top(true)` then `false` (Wayland compositors refuse focus stealing: document that GameUnite may stay behind on some desktops and the user clicks it; KDE and GNOME behaviour noted in the manual test).
 - [ ] **Step 3: Check** on the Linux VM: launch through a Flatpak RetroArch and a Flatpak Dolphin, quit by the exit combo, the session ends, GameUnite is shown again (or noted).
-- [ ] **Step 4: Commit** `feat(linux): end games with SIGTERM, come back after a game`.
+- [x] **Step 4: Commit** `feat(linux): end games with SIGTERM, come back after a game`.
 
 ### Task L1.3: Controllers, credentials, autostart
 
@@ -91,7 +91,7 @@ Copy a few real rules from `catalog/find_rules/linux.xml` (P0 Task 5) into the t
 - [ ] **Step 1: Controllers.** Run GameUnite on the VM with a USB controller passed through, and on the Deck in Desktop Mode: `gilrs` (evdev) sees the pad, in the background too. Record the pad names for glyphs (Steam Deck's built-in pad appears as "Steam Deck" or as a virtual Xbox pad under Steam Input) and add them to the pad family table with a test.
 - [ ] **Step 2: Credentials — failing test**: `ChainSecrets(primary, fallback)`: when `primary.set` fails with "no secret service", the value goes to `fallback` only if `settings.secrets.allow_file_fallback` is true; otherwise the error reaches the UI, which asks "No password keyring is unlocked. Store GameUnite's account keys in an encrypted file in its config folder?" and sets the flag on yes. `FileSecrets` stores entries in `config_dir/secrets.bin`, encrypted with ChaCha20-Poly1305 (`chacha20poly1305` crate) with a key in `config_dir/secrets.key` (mode 0600). Test both with a temp folder and a failing fake primary.
 - [ ] **Step 3: Autostart — failing test**: `sync(want)` writes or removes `~/.config/autostart/gameunite.desktop` (`[Desktop Entry] Type=Application Name=GameUnite Exec=<path> --hidden X-GNOME-Autostart-enabled=true`), with `$APPIMAGE` as the path when running from an AppImage.
-- [ ] **Step 4: Implement**, run the tests, commit `feat(linux): controllers, Secret Service with an opt-in file fallback, XDG autostart`.
+- [x] **Step 4: Implement**, run the tests, commit `feat(linux): controllers, Secret Service with an opt-in file fallback, XDG autostart`.
 
 ### Task L1.4: Steam and Heroic on Linux
 
@@ -99,13 +99,13 @@ Copy a few real rules from `catalog/find_rules/linux.xml` (P0 Task 5) into the t
 - Modify: `crates/gu-pcgames/src/platform.rs`
 - Create: `crates/gu-pcgames/src/heroic.rs`
 
-- [ ] **Step 1: Write the failing tests**: `steam_dirs(home)` returns the existing ones among `~/.local/share/Steam`, `~/.steam/steam` (symlink: deduplicate by canonical path) and the Flatpak `~/.var/app/com.valvesoftware.Steam/.local/share/Steam`; Steam games found there are listed like on Windows (same VDF code), Proton games included (they are just Steam apps; tools like "Proton 9.0" and "Steam Linux Runtime" are already excluded). Heroic: `heroic_games(config_dir)` reads `legendaryConfig/legendary/installed.json` (Epic installs) and `gog_store/installed.json` (GOG installs) under Heroic's config folder (`~/.config/heroic` or the Flatpak `~/.var/app/com.heroicgameslauncher.hgl/config/heroic`), and launches them with `heroic://launch/<runner>/<app name>` (check the URI format in Heroic's documentation; it was `heroic://launch/<app name>` in older versions). Use fixtures captured from a Heroic install (anonymised).
-- [ ] **Step 2: Implement**, behind `cfg(target_os = "linux")` for the paths (parsers are not cfg'd, so they are tested everywhere). S4's owned lists (Steam Web API, Legendary metadata, GOG Galaxy) work unchanged; Galaxy does not exist on Linux, so GOG owned games come only through Heroic's `gog_store/library.json` if present (add it with a test).
-- [ ] **Step 3: Commit** `feat(pcgames): Steam (native, Flatpak, Proton) and Heroic on Linux`.
+- [x] **Step 1: Write the failing tests**: `steam_dirs(home)` returns the existing ones among `~/.local/share/Steam`, `~/.steam/steam` (symlink: deduplicate by canonical path) and the Flatpak `~/.var/app/com.valvesoftware.Steam/.local/share/Steam`; Steam games found there are listed like on Windows (same VDF code), Proton games included (they are just Steam apps; tools like "Proton 9.0" and "Steam Linux Runtime" are already excluded). Heroic: `heroic_games(config_dir)` reads `legendaryConfig/legendary/installed.json` (Epic installs) and `gog_store/installed.json` (GOG installs) under Heroic's config folder (`~/.config/heroic` or the Flatpak `~/.var/app/com.heroicgameslauncher.hgl/config/heroic`), and launches them with `heroic://launch/<runner>/<app name>` (check the URI format in Heroic's documentation; it was `heroic://launch/<app name>` in older versions). Use fixtures captured from a Heroic install (anonymised).
+- [x] **Step 2: Implement**, behind `cfg(target_os = "linux")` for the paths (parsers are not cfg'd, so they are tested everywhere). S4's owned lists (Steam Web API, Legendary metadata, GOG Galaxy) work unchanged; Galaxy does not exist on Linux, so GOG owned games come only through Heroic's `gog_store/library.json` if present (add it with a test).
+- [x] **Step 3: Commit** `feat(pcgames): Steam (native, Flatpak, Proton) and Heroic on Linux`.
 
 ### Task L1.5: Manual test and PR
 
-- [ ] `docs/manual-tests/linux-l1.md`: a Linux desktop with Flatpak emulators and an ES-DE-style `~/ROMs`: every system launches; exit combo; Steam native and Flatpak; Heroic Epic and GOG games; keyring and fallback; autostart. PR "feat: GameUnite runs games on Linux (L1)".
+- [x] `docs/manual-tests/linux-l1.md`: a Linux desktop with Flatpak emulators and an ES-DE-style `~/ROMs`: every system launches; exit combo; Steam native and Flatpak; Heroic Epic and GOG games; keyring and fallback; autostart. PR "feat: GameUnite runs games on Linux (L1)".
 
 ---
 
@@ -116,9 +116,9 @@ Copy a few real rules from `catalog/find_rules/linux.xml` (P0 Task 5) into the t
 **Files:**
 - Modify: `crates/gu-install/src/catalog.rs`, `catalog/sources.toml`, `crates/gu-install/src/bin/catalog-refresh.rs`, `catalog/emulators.json`
 
-- [ ] **Step 1: Write the failing test**: a `linux-x64` entry is either `{ "flatpak": "org.libretro.RetroArch" }` or `{ "url": …, "sha256": …, "archive": "appimage", "file": "RetroArch-Linux-x86_64.AppImage" }`; `validate` requires one of the two, and a Flatpak id must look like a reverse-DNS id.
-- [ ] **Step 2: Implement**, then fill `sources.toml` per emulator: Flatpak from Flathub when the emulator's authors publish or endorse it there (RetroArch, Dolphin, PCSX2, PPSSPP, melonDS, Azahar, Cemu, RPCS3, xemu, Flycast, DuckStation: check each Flathub page's "verified" badge and the project's own recommendation); AppImage when the authors recommend it (e.g. RPCS3 and Cemu publish AppImages; prefer what their download page puts first). `catalog-refresh` reads the latest AppImage like other GitHub assets; Flatpak entries need no version (Flatpak updates them).
-- [ ] **Step 3: Commit** `feat(catalog): Linux emulators from Flathub or as AppImages`.
+- [x] **Step 1: Write the failing test**: a `linux-x64` entry is either `{ "flatpak": "org.libretro.RetroArch" }` or `{ "url": …, "sha256": …, "archive": "appimage", "file": "RetroArch-Linux-x86_64.AppImage" }`; `validate` requires one of the two, and a Flatpak id must look like a reverse-DNS id.
+- [x] **Step 2: Implement**, then fill `sources.toml` per emulator: Flatpak from Flathub when the emulator's authors publish or endorse it there (RetroArch, Dolphin, PCSX2, PPSSPP, melonDS, Azahar, Cemu, RPCS3, xemu, Flycast, DuckStation: check each Flathub page's "verified" badge and the project's own recommendation); AppImage when the authors recommend it (e.g. RPCS3 and Cemu publish AppImages; prefer what their download page puts first). `catalog-refresh` reads the latest AppImage like other GitHub assets; Flatpak entries need no version (Flatpak updates them).
+- [x] **Step 3: Commit** `feat(catalog): Linux emulators from Flathub or as AppImages`.
 
 ### Task L2.2: Installing
 
@@ -126,20 +126,20 @@ Copy a few real rules from `catalog/find_rules/linux.xml` (P0 Task 5) into the t
 - Create: `crates/gu-install/src/linux.rs`
 - Modify: `crates/gu-install/src/installs.rs`, `src-tauri/src/install.rs`
 
-- [ ] **Step 1: Write the failing tests** with a fake command runner (`trait Runner { fn run(&self, program, args) -> Result<Output> }`): installing a Flatpak entry runs `flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo` then `flatpak install --user --noninteractive flathub <id>`; progress lines of `flatpak install` are parsed into percentages (capture a real output into a fixture); an AppImage is downloaded with the existing downloader, checked against its SHA-256, moved to `~/Applications/<file>` and made executable; uninstall runs `flatpak uninstall --user --noninteractive <id>` or deletes the AppImage (only if GameUnite installed it).
-- [ ] **Step 2: Implement.** No `sudo`, never `--system`. If `flatpak` is missing (rare on desktops, never on SteamOS), the emulator falls back to its AppImage entry if any, else shows "Install Flatpak from your distribution" with a link.
-- [ ] **Step 3: Commit** `feat(install): Flatpak --user and AppImage installs on Linux`.
+- [x] **Step 1: Write the failing tests** with a fake command runner (`trait Runner { fn run(&self, program, args) -> Result<Output> }`): installing a Flatpak entry runs `flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo` then `flatpak install --user --noninteractive flathub <id>`; progress lines of `flatpak install` are parsed into percentages (capture a real output into a fixture); an AppImage is downloaded with the existing downloader, checked against its SHA-256, moved to `~/Applications/<file>` and made executable; uninstall runs `flatpak uninstall --user --noninteractive <id>` or deletes the AppImage (only if GameUnite installed it).
+- [x] **Step 2: Implement.** No `sudo`, never `--system`. If `flatpak` is missing (rare on desktops, never on SteamOS), the emulator falls back to its AppImage entry if any, else shows "Install Flatpak from your distribution" with a link.
+- [x] **Step 3: Commit** `feat(install): Flatpak --user and AppImage installs on Linux`.
 
 ### Task L2.3: Adapters, pads, quality and achievements on Linux
 
 **Files:**
 - Modify: `crates/gu-emu/src/known.rs`, `crates/gu-emu/src/detect.rs`, `crates/gu-pads/…`, `crates/gu-quality/…`, `src-tauri/tauri.conf.json` (`libSDL3.so` resource on Linux)
 
-- [ ] **Step 1: Data roots — failing tests**: `detect` on a Flatpak export (`…/exports/bin/net.pcsx2.PCSX2`) gives the data root `~/.var/app/net.pcsx2.PCSX2/config/PCSX2`; on a native or AppImage binary, `~/.config/PCSX2` (portable markers next to an AppImage are not possible: AppImages are read-only; RetroArch AppImage uses `~/.config/retroarch`). Add per emulator a `flatpak_id` and `xdg_root` to `EmulatorDef`, filled from a real first start of each emulator on the Linux VM.
-- [ ] **Step 2: SDL3 and GUIDs**: ship `libSDL3.so` (or rely on the system's SDL3 if present: decide by testing on SteamOS, which may not ship SDL3), add Linux GUID columns from the dump tool, tests.
-- [ ] **Step 3: Quality — failing test**: GPU from Vulkan (`vulkaninfo --summary` parsed, or `ash` enumeration if already a dependency; the summary parser is enough and testable with a fixture) and from `/sys/class/drm/card*/device/{vendor,device}`; screen from the Tauri monitor API; the Steam Deck (`/sys/devices/virtual/dmi/id/board_vendor` = `Valve`, product `Jupiter` or `Galileo`) gets its own preset: 1280×800 handheld, docked output when the current monitor is external.
-- [ ] **Step 4: Achievements**: `gu-cheevos` builds with gcc; tests run in the Linux CI job.
-- [ ] **Step 5: Check on the VM and the Deck (Desktop Mode)**: RetroArch, PCSX2 and Dolphin installed from GameUnite as Flatpaks; one game each with mappings, quality and achievements. Manual test `docs/manual-tests/linux-l2.md`, PR "feat: emulators installed and configured on Linux (L2)".
+- [x] **Step 1: Data roots — failing tests**: `detect` on a Flatpak export (`…/exports/bin/net.pcsx2.PCSX2`) gives the data root `~/.var/app/net.pcsx2.PCSX2/config/PCSX2`; on a native or AppImage binary, `~/.config/PCSX2` (portable markers next to an AppImage are not possible: AppImages are read-only; RetroArch AppImage uses `~/.config/retroarch`). Add per emulator a `flatpak_id` and `xdg_root` to `EmulatorDef`, filled from a real first start of each emulator on the Linux VM.
+- [x] **Step 2: SDL3 and GUIDs**: ship `libSDL3.so` (or rely on the system's SDL3 if present: decide by testing on SteamOS, which may not ship SDL3), add Linux GUID columns from the dump tool, tests.
+- [x] **Step 3: Quality — failing test**: GPU from Vulkan (`vulkaninfo --summary` parsed, or `ash` enumeration if already a dependency; the summary parser is enough and testable with a fixture) and from `/sys/class/drm/card*/device/{vendor,device}`; screen from the Tauri monitor API; the Steam Deck (`/sys/devices/virtual/dmi/id/board_vendor` = `Valve`, product `Jupiter` or `Galileo`) gets its own preset: 1280×800 handheld, docked output when the current monitor is external.
+- [x] **Step 4: Achievements**: `gu-cheevos` builds with gcc; tests run in the Linux CI job.
+- [x] **Step 5: Check on the VM and the Deck (Desktop Mode)**: RetroArch, PCSX2 and Dolphin installed from GameUnite as Flatpaks; one game each with mappings, quality and achievements. Manual test `docs/manual-tests/linux-l2.md`, PR "feat: emulators installed and configured on Linux (L2)".
 
 ---
 

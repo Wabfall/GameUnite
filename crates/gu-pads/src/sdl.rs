@@ -9,7 +9,9 @@ use std::path::PathBuf;
 /// SDL's shared library name on this platform.
 #[cfg(target_os = "macos")]
 pub const SDL_LIBRARY: &str = "SDL3.dylib";
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "linux")]
+pub const SDL_LIBRARY: &str = "libSDL3.so.0";
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 pub const SDL_LIBRARY: &str = "SDL3.dll";
 
 /// Environment variable that overrides the library path.

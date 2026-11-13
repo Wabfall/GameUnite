@@ -52,6 +52,9 @@
         "exe": "",
         "app": "Azahar.app",
         "portable": []
+      },
+      "linux-x64": {
+        "flatpak": "org.azahar_emu.Azahar"
       }
     },
     {
@@ -105,6 +108,9 @@
         "exe": "",
         "app": "Cemu.app",
         "portable": []
+      },
+      "linux-x64": {
+        "flatpak": "info.cemu.Cemu"
       }
     },
     {
@@ -159,6 +165,9 @@
         "exe": "",
         "app": "Dolphin.app",
         "portable": []
+      },
+      "linux-x64": {
+        "flatpak": "org.DolphinEmu.dolphin-emu"
       }
     },
     {
@@ -178,7 +187,10 @@
       "assetPattern": "^duckstation-windows-x64-release( \\(\\d+\\))?\\.zip$",
       "windows-x64": null,
       "macos-arm64": null,
-      "macos-x64": null
+      "macos-x64": null,
+      "linux-x64": {
+        "flatpak": "org.duckstation.DuckStation"
+      }
     },
     {
       "id": "eden",
@@ -248,6 +260,9 @@
         "exe": "",
         "app": "Flycast.app",
         "portable": []
+      },
+      "linux-x64": {
+        "flatpak": "org.flycast.Flycast"
       }
     },
     {
@@ -380,6 +395,9 @@
         "exe": "",
         "app": "melonDS.app",
         "portable": []
+      },
+      "linux-x64": {
+        "flatpak": "net.kuribo64.melonDS"
       }
     },
     {
@@ -433,6 +451,9 @@
         "exe": "",
         "app": "PCSX2-v2.8.2.app",
         "portable": []
+      },
+      "linux-x64": {
+        "flatpak": "net.pcsx2.PCSX2"
       }
     },
     {
@@ -482,6 +503,9 @@
         "exe": "",
         "app": "PPSSPPSDL.app",
         "portable": []
+      },
+      "linux-x64": {
+        "flatpak": "org.ppsspp.PPSSPP"
       }
     },
     {
@@ -545,6 +569,9 @@
         "exe": "",
         "app": "RetroArch.app",
         "portable": []
+      },
+      "linux-x64": {
+        "flatpak": "org.libretro.RetroArch"
       }
     },
     {
@@ -594,6 +621,9 @@
         "exe": "",
         "app": "RPCS3.app",
         "portable": []
+      },
+      "linux-x64": {
+        "flatpak": "net.rpcs3.RPCS3"
       }
     },
     {
@@ -714,6 +744,9 @@
         "exe": "",
         "app": "xemu.app",
         "portable": []
+      },
+      "linux-x64": {
+        "flatpak": "app.xemu.xemu"
       }
     },
     {

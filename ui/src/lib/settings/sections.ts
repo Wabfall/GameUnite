@@ -132,6 +132,9 @@ function interfaceItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
     toggle("startFullscreen", t("set.startFullscreen"), "interface.startFullscreen"),
     toggle("startWithWindows", t("set.startWithWindows"), "interface.startWithWindows", "canAutostart"),
     { kind: "action", id: "addToSteam", label: t("set.addToSteam"), needs: "canAddToSteam", run: a.addToSteam },
+    ...(ui.capabilities?.platform === "android"
+      ? [{ kind: "action" as const, id: "homeApp", label: t("set.homeApp"), run: a.setHomeApp }]
+      : []),
     { kind: "sep", id: "sep2" },
     toggle("previews", t("set.previews"), "interface.previews"),
     {
@@ -279,7 +282,7 @@ function cheevosItems(_s: Settings, c: SectionCtx, _a: Actions): Item[] {
             "",
             async (password) => {
               try {
-                await api.cheevosLogin(user, key, password);
+                await ui.withSecretFallback(() => api.cheevosLogin(user, key, password));
                 await ui.closeModal();
                 ui.settingsVersion++;
                 ui.notify(t("cheevos.login.done"));
@@ -401,7 +404,7 @@ function storesItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
       "",
       async (key) => {
         try {
-          const n = await api.steamConnect(key);
+          const n = await ui.withSecretFallback(() => api.steamConnect(key));
           await ui.closeModal();
           ui.settingsVersion++;
           ui.notify(t("store.steam.connected", { n }));

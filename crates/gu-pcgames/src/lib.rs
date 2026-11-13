@@ -5,6 +5,7 @@ pub mod battlenet;
 pub mod ea;
 pub mod epic;
 pub mod gog;
+pub mod heroic;
 pub mod legendary_games;
 pub mod platform;
 pub mod steam;
@@ -170,6 +171,12 @@ pub fn detect_all_tools(sources: PcSources, owned: &[PcGame], tools: &ToolOutput
         local_owned.extend(gog::gog_owned(&platform::galaxy_db()));
         if let Some(json) = tools.gog_installed {
             installed.extend(legendary_games::gog_installed_list(json));
+        }
+        // Linux: Heroic keeps installs outside Galaxy, which does not exist there.
+        #[cfg(target_os = "linux")]
+        if let Some(dir) = platform::heroic_config_dir() {
+            installed.extend(heroic::heroic_games(&dir));
+            local_owned.extend(heroic::heroic_owned(&dir));
         }
     }
     if sources.ea || sources.battlenet {

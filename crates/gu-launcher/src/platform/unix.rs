@@ -103,17 +103,6 @@ pub fn processes() -> Vec<(u32, PathBuf)> {
         .collect()
 }
 
-/// Linux: polite close is not available without a toolkit; ask the processes to stop.
-#[cfg(not(target_os = "macos"))]
-pub fn close_windows(pids: &[u32]) -> usize {
-    for &pid in pids {
-        unsafe {
-            libc::kill(pid as libc::pid_t, libc::SIGTERM);
-        }
-    }
-    pids.len()
-}
-
 pub fn terminate(pids: &[u32]) {
     for &pid in pids {
         unsafe {

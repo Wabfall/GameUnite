@@ -6,7 +6,7 @@ use crate::events::{
 };
 use anyhow::{anyhow, bail, Context};
 use gu_app::cli::{launch_target, CliCommand};
-use gu_app::credentials::{self as creds, KeyringSecrets, Secrets};
+use gu_app::credentials::{self as creds, Secrets};
 use gu_app::esde_sync::{self, FlushReport, ESDE_PROCESS};
 use gu_app::home::{load_home, reset_home, save_home};
 use gu_app::media_files::{copy_as_cover, media_root};
@@ -91,13 +91,42 @@ fn new_http_client() -> Option<Arc<dyn Http>> {
     ReqwestHttp::on_own_thread().map(|h| Arc::new(h) as Arc<dyn Http>)
 }
 
-/// The end-to-end tests keep credentials in memory instead of the Windows keyring.
-fn test_secrets() -> Arc<dyn Secrets> {
+/// The end-to-end tests keep credentials in memory instead of the platform keyring.
+fn test_secrets(config_dir: &Path, allow_file_fallback: bool) -> Arc<dyn Secrets> {
     #[cfg(debug_assertions)]
     if std::env::var_os("GU_TEST_SECRETS").is_some() {
         return Arc::new(gu_app::credentials::MemSecrets::default());
     }
-    Arc::new(KeyringSecrets)
+    gu_app::credentials::platform_secrets(config_dir, allow_file_fallback)
+}
+
+/// Swappable credential store: the Android Keystore bridge is only known once Tauri's plugin
+/// layer is up, after `AppState` was built.
+struct SecretsSlot(Mutex<Arc<dyn Secrets>>);
+
+impl Secrets for SecretsSlot {
+    fn get(&self, entry: &str) -> Option<String> {
+        locked(&self.0).get(entry)
+    }
+
+    fn set(&self, entry: &str, value: &str) -> anyhow::Result<()> {
+        locked(&self.0).set(entry, value)
+    }
+
+    fn delete(&self, entry: &str) -> anyhow::Result<()> {
+        locked(&self.0).delete(entry)
+    }
+
+    fn set_file_fallback(&self, allow: bool) {
+        locked(&self.0).set_file_fallback(allow);
+    }
+}
+
+impl SecretsSlot {
+    #[cfg_attr(not(any(test, target_os = "android")), allow(dead_code))]
+    fn replace(&self, secrets: Arc<dyn Secrets>) {
+        *locked(&self.0) = secrets;
+    }
 }
 
 pub struct AppState {
@@ -131,7 +160,7 @@ pub struct AppState {
     install_status: Mutex<InstallProgress>,
     downloads: Mutex<crate::downloads::Manager>,
     downloads_waker: Mutex<Option<mpsc::Sender<()>>>,
-    secrets: Arc<dyn Secrets>,
+    secrets: Arc<SecretsSlot>,
     http: Mutex<Option<Arc<dyn Http>>>,
     /// The last finished game and its played seconds, for the link's status.
     last_session: Mutex<Option<(String, u64)>>,
@@ -180,6 +209,7 @@ impl AppState {
             Library::open_read_only(&paths.db_path()).context("opening the library for media")?;
         let queue = gu_downloads::Queue::load(&crate::downloads::queue_path(&paths.config_dir));
         let download_paths = paths.clone();
+        let secrets = test_secrets(&paths.config_dir, settings.secrets.allow_file_fallback);
         let state = Self {
             thumbs: ThumbCache::new(paths.thumbs_dir()),
             paths,
@@ -212,7 +242,7 @@ impl AppState {
             }),
             downloads: Mutex::new(crate::downloads::Manager::production(queue, download_paths)),
             downloads_waker: Mutex::new(None),
-            secrets: test_secrets(),
+            secrets: Arc::new(SecretsSlot(Mutex::new(secrets))),
             http: Mutex::new(None),
             last_session: Mutex::new(None),
             pending_plays: gu_app::remote_host::PendingPlays::default(),
@@ -1524,9 +1554,10 @@ impl AppState {
         Ok(locked(&self.lib).set_disc_choice(id, disc)?)
     }
 
-    #[cfg(test)]
-    pub fn set_secrets(&mut self, s: Box<dyn Secrets>) {
-        self.secrets = Arc::from(s);
+    /// Replaces the credential store (Android's Keystore bridge, known once the plugin is up).
+    #[cfg_attr(not(any(test, target_os = "android")), allow(dead_code))]
+    pub fn set_secrets(&self, s: Arc<dyn Secrets>) {
+        self.secrets.replace(s);
     }
 
     #[cfg(test)]
@@ -2034,6 +2065,18 @@ impl AppState {
                 tracing::warn!("start with macOS: {e}");
             }
         }
+        #[cfg(target_os = "linux")]
+        {
+            let want = self.settings().interface.start_with_windows;
+            match gu_app::autostart::XdgAutostart::for_current_exe() {
+                Some(item) => {
+                    if let Err(e) = gu_app::autostart::sync_login(&item, want) {
+                        tracing::warn!("start with Linux: {e}");
+                    }
+                }
+                None => tracing::warn!("start with Linux: no config folder or executable"),
+            }
+        }
     }
 
     /// Redoes what a change needs; true when an import must run.
@@ -2067,6 +2110,8 @@ impl AppState {
         let (next, effects) =
             apply_setting(&self.settings(), path, value).map_err(anyhow::Error::msg)?;
         let saved = self.update_settings(|s| *s = next)?;
+        self.secrets
+            .set_file_fallback(saved.secrets.allow_file_fallback);
         let reimport = self.apply_effects(&effects);
         tracing::info!("setting {path} changed");
         Ok(SettingsChanged {
@@ -2082,6 +2127,8 @@ impl AppState {
             let r = reset(s);
             *s = r;
         })?;
+        self.secrets
+            .set_file_fallback(saved.secrets.allow_file_fallback);
         let reimport = self.apply_effects(&[
             Effect::Input,
             Effect::Autostart,
@@ -2771,10 +2818,10 @@ mod tests {
     fn scraper_through_the_state() {
         use gu_app::credentials::{set_dev, MemSecrets};
         use gu_scraper::http::FakeHttp;
-        let (_tmp, mut s) = state();
+        let (_tmp, s) = state();
         let secrets = MemSecrets::default();
         set_dev(&secrets, "dev", "pw").unwrap();
-        s.set_secrets(Box::new(secrets));
+        s.set_secrets(Arc::new(secrets));
         let http = Arc::new(FakeHttp::new());
         http.on("jeuInfos.php", 404, "");
         s.set_http(http.clone());

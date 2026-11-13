@@ -29,6 +29,10 @@ impl DirEnv for RealDiscoverEnv {
     fn known(&self, name: &str) -> Option<PathBuf> {
         RealDirs.known(name)
     }
+
+    fn home(&self) -> Option<PathBuf> {
+        RealDirs.home()
+    }
 }
 
 impl DiscoverEnv for RealDiscoverEnv {

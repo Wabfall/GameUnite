@@ -46,6 +46,26 @@ export const actions = {
     }
   },
   startSaver: () => ui.startSaver(),
+  /** Android: enables or disables the home-screen alias, then lets the system confirm. */
+  setHomeApp: async () => {
+    await ui.openModal({
+      kind: "choice",
+      title: t("set.homeApp"),
+      options: [
+        { id: "on", label: t("set.homeApp.on") },
+        { id: "off", label: t("set.homeApp.off") },
+      ],
+      pick: async (id) => {
+        await ui.closeModal();
+        try {
+          await api.setHomeApp(id === "on");
+          ui.notify(t("set.homeApp.done"));
+        } catch (e) {
+          ui.notify(ui.errorText(e));
+        }
+      },
+    });
+  },
   /** A dialog with lines of text (scripts report, unreadable files). */
   report: (title: string, text: string, lines: string[]) => ui.openModal({ kind: "report", title, text, lines }),
   openFolder: async (which: "config" | "logs" | "scripts" | "themes") => {

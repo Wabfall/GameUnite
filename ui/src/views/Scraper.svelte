@@ -52,7 +52,7 @@
           t("scraper.account.password"),
           "",
           async (pw) => {
-            await act(() => api.scraperSetAccount(login, pw));
+            await act(() => ui.withSecretFallback(() => api.scraperSetAccount(login, pw)));
             await ui.closeModal();
           },
           { secret: true, allowEmpty: true, max: 100 },

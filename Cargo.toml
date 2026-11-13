@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/*", "src-tauri"]
+members = ["crates/*", "plugins/*", "src-tauri"]
 
 [workspace.package]
 version = "0.1.0"
@@ -37,6 +37,7 @@ anyhow = "1"
 base64 = "0.22"
 blake3 = "1"
 cc = "1"
+chacha20poly1305 = "0.10"
 chd = "0.4"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 clap = { version = "4", features = ["derive"] }
