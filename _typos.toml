@@ -1,0 +1,46 @@
+# typos: spelling mistakes in code, comments and docs. `typos` checks, `typos -w` fixes.
+# https://github.com/crate-ci/typos/blob/master/docs/reference.md
+
+[files]
+extend-exclude = [
+    # French documents and translations: typos only knows English.
+    "docs/superpowers/",
+    "docs/manual-tests/",
+    "docs/mockups/",
+    "ui/src/lib/i18n/fr.json",
+    # Data written by others: system and emulator names, ROM names.
+    "catalog/systems.json",
+    "**/fixtures/**",
+    # Vendored or generated.
+    "crates/gu-cheevos/rcheevos/",
+    "src-tauri/gen/",
+    "ui/src/lib/bindings/",
+    "*.lock",
+    "package-lock.json",
+]
+
+[default.extend-words]
+# French words in test strings and French UI labels.
+complet = "complet"
+confirme = "confirme"
+copie = "copie"
+cours = "cours"
+formes = "formes"
+hybrides = "hybrides"
+installe = "installe"
+larges = "larges"
+listent = "listent"
+patchs = "patchs"
+registre = "registre"
+seconde = "seconde"
+sur = "sur"
+# Names and abbreviations: CC-BY-NC-ND, Origin's OFR ids, emulators (INES, NooDS, Nestopia UE), "ANDed",
+# the .sav extension, a two-byte test body.
+nd = "nd"
+ofr = "ofr"
+ines = "ines"
+noo = "noo"
+ue = "ue"
+ded = "ded"
+sav = "sav"
+fo = "fo"
