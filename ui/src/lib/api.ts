@@ -164,6 +164,8 @@ export const api = {
   resetSettings: () => invoke<SettingsChanged>("settings_reset"),
   inputMap: () => invoke<InputMap>("input_map"),
   inputCapture: (on: boolean) => invoke<void>("input_capture", { on }),
+  /** Android: enables or disables the home-screen alias, then opens the system home setting. */
+  setHomeApp: (on: boolean) => invoke<void>("set_home_app", { on }),
   remapPad: (kind: string, action: string, btn: string) => invoke<InputMap>("remap_pad", { kind, action, btn }),
   resetPad: (kind: string) => invoke<InputMap>("reset_pad", { kind }),
   systemList: () => invoke<SystemEntry[]>("system_list"),
@@ -276,4 +278,6 @@ export const events = {
   remoteLaunchStep: on<RemoteLaunchEvent>("remote_launch_step"),
   downloadsChanged: on<Queue>("downloads-changed"),
   downloadFinished: on<DownloadFinished>("download-finished"),
+  appPaused: on<null>("app-paused"),
+  appResumed: on<null>("app-resumed"),
 };

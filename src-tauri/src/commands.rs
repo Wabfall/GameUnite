@@ -552,11 +552,13 @@ pub fn import_warnings(app: AppHandle) -> Vec<String> {
     app.state::<AppState>().import_warnings()
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 pub async fn check_update(app: AppHandle) -> CmdResult<Option<UpdateInfo>> {
     crate::updates::check(&app).await
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 pub async fn install_update(app: AppHandle) -> CmdResult<()> {
     crate::updates::install(&app).await

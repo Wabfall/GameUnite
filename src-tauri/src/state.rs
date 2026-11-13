@@ -100,6 +100,31 @@ fn test_secrets() -> Arc<dyn Secrets> {
     Arc::new(KeyringSecrets)
 }
 
+/// Swappable credential store: the Android Keystore bridge is only known once Tauri's plugin
+/// layer is up, after `AppState` was built.
+struct SecretsSlot(Mutex<Arc<dyn Secrets>>);
+
+impl Secrets for SecretsSlot {
+    fn get(&self, entry: &str) -> Option<String> {
+        locked(&self.0).get(entry)
+    }
+
+    fn set(&self, entry: &str, value: &str) -> anyhow::Result<()> {
+        locked(&self.0).set(entry, value)
+    }
+
+    fn delete(&self, entry: &str) -> anyhow::Result<()> {
+        locked(&self.0).delete(entry)
+    }
+}
+
+impl SecretsSlot {
+    #[cfg_attr(not(any(test, target_os = "android")), allow(dead_code))]
+    fn replace(&self, secrets: Arc<dyn Secrets>) {
+        *locked(&self.0) = secrets;
+    }
+}
+
 pub struct AppState {
     pub paths: AppPaths,
     home: PathBuf,
@@ -131,7 +156,7 @@ pub struct AppState {
     install_status: Mutex<InstallProgress>,
     downloads: Mutex<crate::downloads::Manager>,
     downloads_waker: Mutex<Option<mpsc::Sender<()>>>,
-    secrets: Arc<dyn Secrets>,
+    secrets: Arc<SecretsSlot>,
     http: Mutex<Option<Arc<dyn Http>>>,
     /// The last finished game and its played seconds, for the link's status.
     last_session: Mutex<Option<(String, u64)>>,
@@ -212,7 +237,7 @@ impl AppState {
             }),
             downloads: Mutex::new(crate::downloads::Manager::production(queue, download_paths)),
             downloads_waker: Mutex::new(None),
-            secrets: test_secrets(),
+            secrets: Arc::new(SecretsSlot(Mutex::new(test_secrets()))),
             http: Mutex::new(None),
             last_session: Mutex::new(None),
             pending_plays: gu_app::remote_host::PendingPlays::default(),
@@ -1524,9 +1549,10 @@ impl AppState {
         Ok(locked(&self.lib).set_disc_choice(id, disc)?)
     }
 
-    #[cfg(test)]
-    pub fn set_secrets(&mut self, s: Box<dyn Secrets>) {
-        self.secrets = Arc::from(s);
+    /// Replaces the credential store (Android's Keystore bridge, known once the plugin is up).
+    #[cfg_attr(not(any(test, target_os = "android")), allow(dead_code))]
+    pub fn set_secrets(&self, s: Arc<dyn Secrets>) {
+        self.secrets.replace(s);
     }
 
     #[cfg(test)]
@@ -2771,10 +2797,10 @@ mod tests {
     fn scraper_through_the_state() {
         use gu_app::credentials::{set_dev, MemSecrets};
         use gu_scraper::http::FakeHttp;
-        let (_tmp, mut s) = state();
+        let (_tmp, s) = state();
         let secrets = MemSecrets::default();
         set_dev(&secrets, "dev", "pw").unwrap();
-        s.set_secrets(Box::new(secrets));
+        s.set_secrets(Arc::new(secrets));
         let http = Arc::new(FakeHttp::new());
         http.on("jeuInfos.php", 404, "");
         s.set_http(http.clone());

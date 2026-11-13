@@ -131,6 +131,9 @@ function interfaceItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
     { kind: "sep", id: "sep1" },
     toggle("startFullscreen", t("set.startFullscreen"), "interface.startFullscreen"),
     toggle("startWithWindows", t("set.startWithWindows"), "interface.startWithWindows", "canAutostart"),
+    ...(ui.capabilities?.platform === "android"
+      ? [{ kind: "action" as const, id: "homeApp", label: t("set.homeApp"), run: a.setHomeApp }]
+      : []),
     { kind: "sep", id: "sep2" },
     toggle("previews", t("set.previews"), "interface.previews"),
     {
