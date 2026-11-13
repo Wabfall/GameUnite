@@ -1,5 +1,7 @@
 //! Windows registry and well-known folders.
 
+#[cfg(target_os = "macos")]
+use std::path::Path;
 use std::path::PathBuf;
 
 /// Steam folder used instead of the one in the registry (tests, portable setups).
@@ -35,7 +37,22 @@ pub fn ubisoft_installs() -> Vec<(String, PathBuf)> {
         .collect()
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+pub fn steam_dir() -> Option<PathBuf> {
+    if let Some(dir) = std::env::var_os(STEAM_DIR_ENV) {
+        return Some(PathBuf::from(dir));
+    }
+    steam_dir_in(&dirs::home_dir()?)
+}
+
+/// macOS Steam folder under a given home (tests pass a temporary one).
+#[cfg(target_os = "macos")]
+pub fn steam_dir_in(home: &Path) -> Option<PathBuf> {
+    let dir = home.join("Library/Application Support/Steam");
+    dir.is_dir().then_some(dir)
+}
+
+#[cfg(all(not(windows), not(target_os = "macos")))]
 pub fn steam_dir() -> Option<PathBuf> {
     std::env::var_os(STEAM_DIR_ENV).map(PathBuf::from)
 }
@@ -45,10 +62,23 @@ pub fn ubisoft_installs() -> Vec<(String, PathBuf)> {
     Vec::new()
 }
 
+#[cfg(windows)]
 pub fn epic_manifests_dir() -> PathBuf {
     let program_data = std::env::var_os("ProgramData")
         .map_or_else(|| PathBuf::from(r"C:\ProgramData"), PathBuf::from);
     program_data.join(r"Epic\EpicGamesLauncher\Data\Manifests")
+}
+
+#[cfg(target_os = "macos")]
+pub fn epic_manifests_dir() -> PathBuf {
+    dirs::home_dir()
+        .unwrap_or_default()
+        .join("Library/Application Support/Epic/EpicGamesLauncher/Data/Manifests")
+}
+
+#[cfg(all(not(windows), not(target_os = "macos")))]
+pub fn epic_manifests_dir() -> PathBuf {
+    PathBuf::from(".")
 }
 
 /// Legendary's metadata folders: Heroic's copy first, then a standalone Legendary.
@@ -106,12 +136,25 @@ pub fn gog_installs() -> Vec<crate::gog::GogInstall> {
     Vec::new()
 }
 
+#[cfg(windows)]
 pub fn galaxy_db() -> PathBuf {
     let program_data = std::env::var_os("ProgramData")
         .map_or_else(|| PathBuf::from(r"C:\ProgramData"), PathBuf::from);
     program_data.join(r"GOG.com\Galaxy\storage\galaxy-2.0.db")
 }
 
+/// GOG Galaxy's database on macOS (verify on a Mac with Galaxy installed: M1 step 3).
+#[cfg(target_os = "macos")]
+pub fn galaxy_db() -> PathBuf {
+    PathBuf::from("/Users/Shared/GOG.com/Galaxy/Storage/galaxy-2.0.db")
+}
+
+#[cfg(all(not(windows), not(target_os = "macos")))]
+pub fn galaxy_db() -> PathBuf {
+    PathBuf::from(".")
+}
+
+#[cfg(windows)]
 pub fn uninstall_entries() -> Vec<crate::uninstall::UninstallEntry> {
     gu_winreg::uninstall_entries()
         .into_iter()
@@ -155,4 +198,19 @@ pub fn appx_packages() -> Vec<(String, PathBuf)> {
 #[cfg(not(windows))]
 pub fn appx_packages() -> Vec<(String, PathBuf)> {
     Vec::new()
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finds_steam_in_the_mac_library() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("Library/Application Support/Steam");
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!(steam_dir_in(tmp.path()), Some(dir));
+        let empty = tempfile::tempdir().unwrap();
+        assert_eq!(steam_dir_in(empty.path()), None);
+    }
 }

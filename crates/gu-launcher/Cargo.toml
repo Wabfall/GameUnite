@@ -7,14 +7,25 @@ publish.workspace = true
 
 [dependencies]
 gu-esde.workspace = true
+dirs.workspace = true
 glob.workspace = true
+plist.workspace = true
 regex.workspace = true
+shell-words.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 winreg.workspace = true
 windows.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+sysinfo.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2.workspace = true
+objc2-app-kit = { workspace = true, features = ["NSRunningApplication", "libc"] }
 
 [dev-dependencies]
 tempfile.workspace = true
