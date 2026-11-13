@@ -179,3 +179,13 @@ A light theme. Its `clic.ogg` must sit next to `theme.json`, otherwise the theme
 ```
 
 Every value is within `check()`: the colors are 6-digit hex, `glassOpacity`, `dim` and `lift` are between 0 and 1, `blur` is below 60, `bounce` is a boolean, and `move` is a known sound key with an `.ogg` file.
+
+## 9. A complete example: Néon
+
+`themes/neon/` in the repository is a full theme to read or to start from: an 80s night, hot pink tubes around the focused tile, a cyan print offset, a striped sun and a scrolling grid behind the pages. It uses most of what this guide describes:
+
+- `theme.json`: colors, a shipped display font (`fonts.display`), sharp corners (`radius: 0`), the focus glow and outline, one accent per system (`accents`) and a `preview`.
+- `theme.css`: scanlines (`body::after`), the sun and the grid (`.veil::before`, `.veil::after`), capitals and text shadows on titles, the cyan offset (`box-shadow`) on focused items, and at the end the rules that stop every animation with reduced animations.
+- `BarlowCondensed-ExtraBoldItalic.ttf` with its license (`OFL.txt`). A theme font ships in one cut: `body { font-synthesis: none; }` in `theme.css` keeps the browser from thickening or slanting it again where the interface asks for another weight.
+
+To use it, copy the folder to `<configuration>\themes\neon\` and choose "Néon" in Settings › Theme. `e2e/tests/theme-neon.spec.ts` loads it as shipped; with `GU_THEME_SHOTS=<folder>` the same test writes screenshots of the theme (how `preview.jpg` was made).
