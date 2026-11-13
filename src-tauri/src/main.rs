@@ -4,6 +4,7 @@ mod auth_window;
 mod commands;
 mod commands_downloads;
 mod commands_frontends;
+mod commands_linux;
 mod commands_remote;
 mod commands_remote_client;
 mod commands_roots;
@@ -210,6 +211,7 @@ fn main() {
             commands::stores_status,
             commands::steam_connect,
             commands::steam_disconnect,
+            commands_linux::steam_add_shortcut,
             commands::install_store_game,
             commands_downloads::downloads,
             commands_downloads::install_game,

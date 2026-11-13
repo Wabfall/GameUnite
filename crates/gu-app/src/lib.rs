@@ -34,6 +34,7 @@ pub mod settings;
 pub mod settings_edit;
 pub mod setup;
 pub mod steam;
+pub mod steam_shortcut;
 pub mod store_auth;
 pub mod stores;
 pub mod themes;

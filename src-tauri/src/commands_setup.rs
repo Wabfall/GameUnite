@@ -297,7 +297,11 @@ fn step_info(state: &AppState, step: Step) -> anyhow::Result<serde_json::Value> 
                 running.push(Step::Emulators);
             }
             let setup = load(&state.paths.setup_path());
-            serde_json::to_value(steps::summary(&setup, &running))?
+            serde_json::to_value(steps::summary(
+                &setup,
+                &running,
+                gu_app::steam_shortcut::steam_dir().is_some(),
+            ))?
         }
     })
 }

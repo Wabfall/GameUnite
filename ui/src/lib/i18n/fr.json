@@ -975,8 +975,11 @@
   "download.install_on_host_started": "Installation lancée sur {host}",
   "download.confirm_on_host": "Confirme sur {host} (fenêtre Steam)",
   "emu.gatekeeper.title": "macOS bloque {name} car l'application n'est pas notariée par Apple.",
-  "emu.gatekeeper.steps": "Ouvrez-la une fois : Réglages Système › Confidentialité et sécurité › Ouvrir quand même, puis choisissez Réessayer.",
+  "emu.gatekeeper.steps": "Ouvrez-la une fois : Réglages Système > Confidentialité et sécurité > Ouvrir quand même, puis choisissez Réessayer.",
   "emu.gatekeeper.open": "Ouvrir Confidentialité et sécurité",
   "emu.gatekeeper.retry": "Réessayer",
-  "frontends.kind.openEmu": "OpenEmu"
+  "frontends.kind.openEmu": "OpenEmu",
+  "set.addToSteam": "Ajouter GameUnite à Steam",
+  "set.addToSteam.done": "GameUnite ajouté à Steam ({n} compte(s)) : relancez Steam pour le voir",
+  "setup.summary.steam": "Steam est installé : GameUnite peut apparaître dans sa bibliothèque comme jeu non Steam (fermez Steam, ou passez en mode Bureau)."
 }

@@ -131,6 +131,7 @@ function interfaceItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
     { kind: "sep", id: "sep1" },
     toggle("startFullscreen", t("set.startFullscreen"), "interface.startFullscreen"),
     toggle("startWithWindows", t("set.startWithWindows"), "interface.startWithWindows", "canAutostart"),
+    { kind: "action", id: "addToSteam", label: t("set.addToSteam"), needs: "canAddToSteam", run: a.addToSteam },
     { kind: "sep", id: "sep2" },
     toggle("previews", t("set.previews"), "interface.previews"),
     {

@@ -6,6 +6,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+crc32fast.workspace = true
 dirs.workspace = true
 gu-core.workspace = true
 gu-winreg.workspace = true

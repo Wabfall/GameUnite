@@ -12,6 +12,7 @@ const android = {
   canConfigureEmulators: false,
   launchesByIntent: true,
   canAutostart: true,
+  canAddToSteam: false,
   stores: [],
 } as Capabilities;
 
@@ -24,6 +25,7 @@ const windows = {
   canConfigureEmulators: true,
   launchesByIntent: false,
   canAutostart: true,
+  canAddToSteam: false,
   stores: ["steam", "epic", "gog", "ubisoft", "ea", "battlenet", "xbox"],
 } as Capabilities;
 
