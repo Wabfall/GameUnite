@@ -4,6 +4,7 @@
 
 [retroarch]
 name = "RetroArch"
+flatpak = "org.libretro.RetroArch"
 systems = ["nes", "snes", "n64", "gb", "gbc", "gba", "megadrive", "mastersystem", "gamegear", "pcengine", "psx", "saturn", "arcade", "neogeo", "atari2600"]
 license = "GPL-3.0-only"
 license_url = "https://github.com/libretro/RetroArch/blob/master/COPYING"
@@ -27,6 +28,7 @@ app = "RetroArch.app"
 
 [pcsx2]
 name = "PCSX2"
+flatpak = "net.pcsx2.PCSX2"
 systems = ["ps2"]
 license = "GPL-3.0-or-later"
 license_url = "https://github.com/PCSX2/pcsx2/blob/master/COPYING.GPLv3"
@@ -47,6 +49,7 @@ app = "PCSX2-v{version}.app"
 
 [dolphin]
 name = "Dolphin"
+flatpak = "org.DolphinEmu.dolphin-emu"
 systems = ["gc", "wii"]
 license = "GPL-2.0-or-later"
 license_url = "https://github.com/dolphin-emu/dolphin/blob/master/COPYING"
@@ -70,6 +73,7 @@ app = "Dolphin.app"
 
 [ppsspp]
 name = "PPSSPP"
+flatpak = "org.ppsspp.PPSSPP"
 systems = ["psp"]
 license = "GPL-2.0-or-later"
 license_url = "https://github.com/hrydgard/ppsspp/blob/master/LICENSE.TXT"
@@ -90,6 +94,7 @@ app = "PPSSPPSDL.app"
 
 [melonds]
 name = "melonDS"
+flatpak = "net.kuribo64.melonDS"
 systems = ["nds"]
 license = "GPL-3.0-or-later"
 license_url = "https://github.com/melonDS-emu/melonDS/blob/master/LICENSE"
@@ -109,6 +114,7 @@ app = "melonDS.app"
 
 [azahar]
 name = "Azahar"
+flatpak = "org.azahar_emu.Azahar"
 systems = ["n3ds"]
 license = "GPL-2.0-only"
 license_url = "https://github.com/azahar-emu/azahar/blob/master/license.txt"
@@ -130,6 +136,7 @@ app = "Azahar.app"
 
 [cemu]
 name = "Cemu"
+flatpak = "info.cemu.Cemu"
 systems = ["wiiu"]
 license = "MPL-2.0"
 license_url = "https://github.com/cemu-project/Cemu/blob/main/LICENSE.txt"
@@ -151,6 +158,7 @@ app = "Cemu.app"
 
 [rpcs3]
 name = "RPCS3"
+flatpak = "net.rpcs3.RPCS3"
 systems = ["ps3"]
 license = "GPL-2.0-only"
 license_url = "https://github.com/RPCS3/rpcs3/blob/master/LICENSE"
@@ -171,6 +179,7 @@ app = "RPCS3.app"
 
 [xemu]
 name = "xemu"
+flatpak = "app.xemu.xemu"
 systems = ["xbox"]
 license = "GPL-2.0-only"
 license_url = "https://github.com/xemu-project/xemu/blob/master/LICENSE"
@@ -205,6 +214,7 @@ portable = [{ touch = "portable.txt" }]
 
 [flycast]
 name = "Flycast"
+flatpak = "org.flycast.Flycast"
 systems = ["dreamcast", "naomi", "atomiswave"]
 license = "GPL-2.0-only"
 license_url = "https://github.com/flyinghead/flycast/blob/master/LICENSE"
@@ -261,6 +271,7 @@ exe = "mame.exe"
 
 [duckstation]
 name = "DuckStation"
+flatpak = "org.duckstation.DuckStation"
 systems = ["psx"]
 license = "CC-BY-NC-ND-4.0"
 license_url = "https://github.com/stenzek/duckstation/blob/master/LICENSE"

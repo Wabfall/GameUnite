@@ -266,10 +266,14 @@ pub use DxgiProbe as Probe;
 #[cfg(target_os = "macos")]
 pub use MetalProbe as Probe;
 
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(target_os = "linux")]
+pub use linux::LinuxProbe as Probe;
+
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 pub struct Probe;
 
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
+
 impl HardwareProbe for Probe {
     fn gpu(&self) -> Option<Gpu> {
         None
@@ -277,6 +281,110 @@ impl HardwareProbe for Probe {
 
     fn display(&self) -> Option<Display> {
         None
+    }
+}
+
+/// Linux: Vulkan's summary or `/sys/class/drm`, and the Deck's 1280x800 screen.
+#[cfg(target_os = "linux")]
+mod linux {
+    use super::*;
+
+    pub struct LinuxProbe;
+
+    /// `GPU0: … vendorID = 0x10de … deviceType = PHYSICAL_DEVICE_TYPE_DISCRETE_GPU
+    /// deviceName = NVIDIA GeForce …` of `vulkaninfo --summary`.
+    pub fn parse_vulkan_summary(text: &str) -> Option<Gpu> {
+        let block = text
+            .split("GPU0:")
+            .nth(1)?
+            .split("GPU1:")
+            .next()
+            .unwrap_or_default();
+        let field = |name: &str| {
+            block
+                .lines()
+                .find_map(|l| l.trim().strip_prefix(name)?.trim().strip_prefix('='))
+                .map(str::trim)
+        };
+        let vendor = field("vendorID")
+            .and_then(|v| u32::from_str_radix(v.trim_start_matches("0x"), 16).ok())
+            .map(GpuVendor::from_pci)?;
+        let name = field("deviceName")?.to_string();
+        let integrated = field("deviceType").is_some_and(|t| t.contains("INTEGRATED"))
+            || vendor == GpuVendor::Intel;
+        Some(Gpu {
+            name,
+            vendor,
+            vram_mb: 0,
+            integrated,
+        })
+    }
+
+    fn sysfs_gpu() -> Option<Gpu> {
+        for card in std::fs::read_dir("/sys/class/drm").ok()?.flatten() {
+            let name = card.file_name().to_string_lossy().into_owned();
+            if !name
+                .strip_prefix("card")
+                .is_some_and(|n| n.chars().all(|c| c.is_ascii_digit()))
+            {
+                continue;
+            }
+            let device = card.path().join("device");
+            let read = |f: &str| std::fs::read_to_string(device.join(f)).ok();
+            let vendor = read("vendor")
+                .and_then(|v| u32::from_str_radix(v.trim().trim_start_matches("0x"), 16).ok())
+                .map(GpuVendor::from_pci)?;
+            let vram = read("mem_info_vram_total")
+                .and_then(|v| v.trim().parse::<u64>().ok())
+                .map(|b| (b / (1024 * 1024)) as u32)
+                .unwrap_or(0);
+            let name = read("uevent")
+                .and_then(|u| {
+                    u.lines()
+                        .find_map(|l| l.strip_prefix("DRIVER=").map(str::to_string))
+                })
+                .unwrap_or_else(|| format!("{vendor:?}"));
+            return Some(Gpu {
+                name,
+                vendor,
+                vram_mb: vram,
+                integrated: vram < 512,
+            });
+        }
+        None
+    }
+
+    /// `board_vendor` and `product_name` of the DMI: a Steam Deck (Jupiter LCD, Galileo OLED).
+    pub fn is_deck_from(board_vendor: &str, product_name: &str) -> bool {
+        board_vendor.trim().eq_ignore_ascii_case("Valve")
+            && matches!(product_name.trim(), "Jupiter" | "Galileo")
+    }
+
+    pub fn is_steam_deck() -> bool {
+        let read = |f: &str| {
+            std::fs::read_to_string(format!("/sys/devices/virtual/dmi/id/{f}")).unwrap_or_default()
+        };
+        is_deck_from(&read("board_vendor"), &read("product_name"))
+    }
+
+    impl HardwareProbe for LinuxProbe {
+        fn gpu(&self) -> Option<Gpu> {
+            sysfs_gpu().or_else(|| {
+                let out = std::process::Command::new("vulkaninfo")
+                    .arg("--summary")
+                    .output()
+                    .ok()?;
+                parse_vulkan_summary(&String::from_utf8_lossy(&out.stdout))
+            })
+        }
+
+        fn display(&self) -> Option<Display> {
+            is_steam_deck().then_some(Display {
+                width: 1280,
+                height: 800,
+                hz: 60,
+            })
+        }
     }
 }
 
@@ -296,5 +404,25 @@ mod tests {
     #[ignore = "prints the real hardware"]
     fn real_probe() {
         println!("{:?} {:?}", DxgiProbe.gpu(), DxgiProbe.display());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn vulkan_summary_gives_the_gpu() {
+        let text = "Devices:\n========\nGPU0:\n\tapiVersion = 4206819\n\tvendorID = 0x10de\n\tdeviceID = 0x2684\n\tdeviceType = PHYSICAL_DEVICE_TYPE_DISCRETE_GPU\n\tdeviceName = NVIDIA GeForce RTX 4090\n";
+        let gpu = linux::parse_vulkan_summary(text).unwrap();
+        assert_eq!(gpu.name, "NVIDIA GeForce RTX 4090");
+        assert_eq!(gpu.vendor, GpuVendor::Nvidia);
+        assert!(!gpu.integrated);
+        assert!(linux::parse_vulkan_summary("no devices").is_none());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_steam_deck_is_recognised_by_its_dmi() {
+        assert!(linux::is_deck_from("Valve", "Jupiter"));
+        assert!(linux::is_deck_from("Valve", "Galileo"));
+        assert!(!linux::is_deck_from("Valve", "Other"));
+        assert!(!linux::is_deck_from("ASUSTeK", "Jupiter"));
     }
 }

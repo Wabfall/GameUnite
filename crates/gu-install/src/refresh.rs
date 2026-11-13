@@ -1,7 +1,9 @@
 //! `catalog/sources.toml` → `Catalog`: finds the latest release of each emulator, downloads
 //! it, and writes its SHA-256 and size. Used by the `catalog-refresh` maintenance binary.
 
-use crate::catalog::{Archive, Asset, Catalog, Entry, Kind, Policy, PortableStep};
+use crate::catalog::{
+    Archive, Asset, Catalog, Entry, Kind, LinuxAppImage, LinuxAsset, Policy, PortableStep,
+};
 use gu_http::Http;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -31,6 +33,13 @@ pub struct Source {
     pub version: Option<String>,
     pub url: Option<String>,
     pub archive: Option<Archive>,
+    /// Linux: Flathub id, installed with `flatpak install --user`.
+    pub flatpak: Option<String>,
+    /// Linux: GitHub repo and asset regex of an AppImage (when no Flatpak).
+    pub linux_github: Option<String>,
+    pub linux_asset: Option<String>,
+    /// Name of the AppImage in `~/Applications`; default: the asset's file name.
+    pub linux_file: Option<String>,
     #[serde(default)]
     pub root: String,
     pub exe: Option<String>,
@@ -202,6 +211,51 @@ fn macos_asset_of(src: &MacosSource, http: &dyn Http) -> Result<Asset, String> {
     })
 }
 
+/// Linux side of an entry: Flathub id, or an AppImage from GitHub (hashed here).
+fn linux_asset_of(src: &Source, http: &dyn Http) -> Result<Option<LinuxAsset>, String> {
+    if let Some(id) = &src.flatpak {
+        if !crate::catalog::valid_flatpak_id(id) {
+            return Err(format!("bad Flathub id {id}"));
+        }
+        return Ok(Some(LinuxAsset::Flatpak {
+            flatpak: id.clone(),
+        }));
+    }
+    let Some(repo) = &src.linux_github else {
+        return Ok(None);
+    };
+    let asset = src
+        .linux_asset
+        .as_deref()
+        .ok_or("linux_asset regex missing")?;
+    let spec = Spec {
+        github: Some(repo),
+        asset: Some(asset),
+        prerelease: src.prerelease,
+        page: None,
+        version: None,
+        url: None,
+    };
+    let (version, url) = latest(&spec, http)?;
+    let r = http.get(&url)?;
+    if r.status != 200 {
+        return Err(format!("{url}: HTTP {}", r.status));
+    }
+    let file = src
+        .linux_file
+        .clone()
+        .or_else(|| url.rsplit('/').next().map(str::to_string))
+        .ok_or("linux_file missing")?;
+    Ok(Some(LinuxAsset::AppImage(LinuxAppImage {
+        version,
+        url,
+        sha256: format!("{:x}", Sha256::digest(&r.body)),
+        size: r.body.len() as u64,
+        archive: Archive::AppImage,
+        file,
+    })))
+}
+
 /// The catalogue for these sources; entries that fail are left out and reported (the
 /// binary then keeps the previous entry, see `merge_previous`).
 pub fn refresh(sources: &Sources, http: &dyn Http, version: u32) -> (Catalog, Vec<String>) {
@@ -228,6 +282,13 @@ pub fn refresh(sources: &Sources, http: &dyn Http, version: u32) -> (Catalog, Ve
             },
             None => (None, None),
         };
+        let linux_x64 = match linux_asset_of(s, http) {
+            Ok(a) => a,
+            Err(e) => {
+                errors.push(format!("{id}: linux: {e}"));
+                None
+            }
+        };
         emulators.push(Entry {
             id: id.clone(),
             name: s.name.clone(),
@@ -244,6 +305,7 @@ pub fn refresh(sources: &Sources, http: &dyn Http, version: u32) -> (Catalog, Ve
             windows_x64,
             macos_arm64,
             macos_x64,
+            linux_x64,
         });
     }
     (
@@ -270,6 +332,9 @@ pub fn merge_previous(mut new: Catalog, old: &Catalog) -> Catalog {
                 if e.macos_x64.is_none() {
                     e.macos_x64 = o.macos_x64.clone();
                 }
+                if e.linux_x64.is_none() {
+                    e.linux_x64 = o.linux_x64.clone();
+                }
             }
             None => new.emulators.push(o.clone()),
         }
@@ -286,6 +351,7 @@ mod tests {
     const SRC: &str = r#"
 [pcsx2]
 name = "PCSX2"
+flatpak = "net.pcsx2.PCSX2"
 systems = ["ps2"]
 license = "GPL-3.0-or-later"
 license_url = "https://l"
@@ -374,6 +440,12 @@ exe = "legendary.exe"
         assert_eq!(
             p.sha256,
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+        assert_eq!(
+            cat.entry("pcsx2").unwrap().linux_x64,
+            Some(LinuxAsset::Flatpak {
+                flatpak: "net.pcsx2.PCSX2".into()
+            })
         );
         let d = cat.entry("dolphin").unwrap().windows_x64.clone().unwrap();
         assert_eq!(d.version, "2506");
