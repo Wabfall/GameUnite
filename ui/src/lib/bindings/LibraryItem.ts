@@ -13,6 +13,10 @@ id: string, system: string, name: string,
  */
 key: string | null, 
 /**
+ * False for an owned PC game the host has not installed.
+ */
+installed: boolean, 
+/**
  * `(media kind, path on the host)`.
  */
 images: Array<[string, string]>, playtimeS: number, lastPlayed: number | null, playersMax: number | null, genre: string | null, year: number | null, description: string | null, };

@@ -51,6 +51,7 @@ pub fn shared_items(
                 system: game.system_id,
                 name: game.name,
                 key,
+                installed: game.installed,
                 images: game
                     .media
                     .iter()

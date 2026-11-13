@@ -1,6 +1,6 @@
 //! The client side of the link: a host's HTTPS API, with its certificate pinned at pairing.
 
-use crate::{Info, LibraryItem, Status};
+use crate::{DownloadsView, Info, InstallRequest, LibraryItem, Status};
 use anyhow::{anyhow, Context};
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
@@ -300,6 +300,33 @@ impl LinkClient {
         }
         response.json().context("reading the host status")
     }
+
+    pub fn downloads(&self) -> anyhow::Result<DownloadsView> {
+        let response = self.request(reqwest::Method::GET, "/v1/downloads").send()?;
+        if !response.status().is_success() {
+            return Err(anyhow!("host answered {}", response.status()));
+        }
+        response.json().context("reading the host downloads")
+    }
+
+    pub fn install(&self, game: &str) -> anyhow::Result<()> {
+        let response = self
+            .request(reqwest::Method::POST, "/v1/install")
+            .json(&InstallRequest {
+                game: game.to_string(),
+            })
+            .send()?;
+        let status = response.status();
+        if !status.is_success() {
+            let error = response
+                .json::<serde_json::Value>()
+                .ok()
+                .and_then(|v| v["error"].as_str().map(str::to_string))
+                .unwrap_or_else(|| status.to_string());
+            return Err(anyhow!("the host refused to install: {error}"));
+        }
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -308,12 +335,13 @@ mod tests {
     use crate::cert;
     use crate::pairing::Pairing;
     use crate::server::{self, HostApi, ServerHandle};
-    use crate::{PlayRequest, Status};
+    use crate::{PlayRequest, RemoteDownload, Status};
     use std::path::PathBuf;
     use std::sync::Mutex;
 
     struct FakeHost {
         code: Mutex<Option<String>>,
+        installed: Mutex<Vec<String>>,
     }
 
     impl HostApi for FakeHost {
@@ -334,6 +362,7 @@ mod tests {
                 system: "pcgames".into(),
                 name: "Game".into(),
                 key: Some("steam:7".into()),
+                installed: true,
                 images: vec![("cover".into(), "/v1/image/7/cover".into())],
                 playtime_s: 60,
                 last_played: None,
@@ -360,6 +389,23 @@ mod tests {
             Status::default()
         }
 
+        fn downloads(&self) -> DownloadsView {
+            let download =
+                gu_downloads::Download::new("steam:7", "Game", gu_downloads::Backend::Steam, 100);
+            DownloadsView {
+                items: vec![RemoteDownload::new(&download, Some("7".into()))],
+                completed: Vec::new(),
+            }
+        }
+
+        fn install(&self, game: &str) -> Result<(), server::ApiError> {
+            if game != "7" {
+                return Err(server::ApiError::bad_request("unknown game"));
+            }
+            self.installed.lock().unwrap().push(game.to_string());
+            Ok(())
+        }
+
         fn show_code(&self, code: &str, _client: &str) {
             *self.code.lock().unwrap() = Some(code.to_string());
         }
@@ -369,6 +415,7 @@ mod tests {
         let cert = cert::ensure(&dir.join("remote"), "test").unwrap();
         let host = Arc::new(FakeHost {
             code: Mutex::new(None),
+            installed: Mutex::new(Vec::new()),
         });
         let server = server::start(
             "127.0.0.1:0".parse().unwrap(),
@@ -409,5 +456,27 @@ mod tests {
         let with_token =
             LinkClient::new(server.addr, &server.fingerprint, Some(&paired.token)).unwrap();
         assert_eq!(with_token.library().unwrap()[0].name, "Game");
+    }
+
+    #[test]
+    fn paired_client_reads_downloads_and_installs() {
+        let dir = tempfile::tempdir().unwrap();
+        let (server, host) = serve(dir.path());
+        let client = LinkClient::new(server.addr, &server.fingerprint, None).unwrap();
+        client.start_pairing("Mac").unwrap();
+        let code = host.code.lock().unwrap().clone().expect("a code was shown");
+        let paired = client.finish_pairing(&code).unwrap();
+        let with_token =
+            LinkClient::new(server.addr, &server.fingerprint, Some(&paired.token)).unwrap();
+
+        let downloads = with_token.downloads().unwrap();
+        assert_eq!(downloads.items[0].key, "steam:7");
+        assert_eq!(downloads.items[0].game.as_deref(), Some("7"));
+
+        with_token.install("7").unwrap();
+        assert_eq!(host.installed.lock().unwrap().as_slice(), ["7"]);
+
+        let refused = with_token.install("9").unwrap_err().to_string();
+        assert!(refused.contains("unknown game"), "{refused}");
     }
 }

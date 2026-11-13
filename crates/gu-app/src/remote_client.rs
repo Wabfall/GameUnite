@@ -299,6 +299,7 @@ mod tests {
                 system: "ps3".into(),
                 name: "Demon's Souls".into(),
                 key: None,
+                installed: true,
                 images: vec![("cover".into(), "/v1/image/1/cover".into())],
                 playtime_s: 42,
                 last_played: Some(7),
