@@ -91,7 +91,7 @@ Copy a few real rules from `catalog/find_rules/linux.xml` (P0 Task 5) into the t
 - [ ] **Step 1: Controllers.** Run GameUnite on the VM with a USB controller passed through, and on the Deck in Desktop Mode: `gilrs` (evdev) sees the pad, in the background too. Record the pad names for glyphs (Steam Deck's built-in pad appears as "Steam Deck" or as a virtual Xbox pad under Steam Input) and add them to the pad family table with a test.
 - [ ] **Step 2: Credentials Ã¢â‚¬â€ failing test**: `ChainSecrets(primary, fallback)`: when `primary.set` fails with "no secret service", the value goes to `fallback` only if `settings.secrets.allow_file_fallback` is true; otherwise the error reaches the UI, which asks "No password keyring is unlocked. Store GameUnite's account keys in an encrypted file in its config folder?" and sets the flag on yes. `FileSecrets` stores entries in `config_dir/secrets.bin`, encrypted with ChaCha20-Poly1305 (`chacha20poly1305` crate) with a key in `config_dir/secrets.key` (mode 0600). Test both with a temp folder and a failing fake primary.
 - [ ] **Step 3: Autostart Ã¢â‚¬â€ failing test**: `sync(want)` writes or removes `~/.config/autostart/gameunite.desktop` (`[Desktop Entry] Type=Application Name=GameUnite Exec=<path> --hidden X-GNOME-Autostart-enabled=true`), with `$APPIMAGE` as the path when running from an AppImage.
-- [ ] **Step 4: Implement**, run the tests, commit `feat(linux): controllers, Secret Service with an opt-in file fallback, XDG autostart`.
+- [x] **Step 4: Implement**, run the tests, commit `feat(linux): controllers, Secret Service with an opt-in file fallback, XDG autostart`.
 
 ### Task L1.4: Steam and Heroic on Linux
 

@@ -390,6 +390,19 @@ class Ui {
     return s;
   }
 
+  /** Runs a credential save; when no keyring is unlocked (Linux), offers the encrypted file
+   * in GameUnite's config folder and retries once. */
+  async withSecretFallback<T>(f: () => Promise<T>): Promise<T> {
+    try {
+      return await f();
+    } catch (e) {
+      if (!/secret service|keyring|org\.freedesktop\.secrets/i.test(String(e))) throw e;
+      if (!(await this.confirm(t("secrets.fallback.ask"), t("secrets.fallback.yes")))) throw e;
+      await api.setSetting("secrets.allowFileFallback", true);
+      return await f();
+    }
+  }
+
   /** After a mode change: every view is built again from the home. */
   async resetViews(): Promise<void> {
     this.pages = [];

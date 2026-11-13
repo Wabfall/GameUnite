@@ -14,6 +14,7 @@ import type { QualitySettings } from "./QualitySettings";
 import type { RemoteSettings } from "./RemoteSettings";
 import type { ScraperSettings } from "./ScraperSettings";
 import type { ScreensaverSettings } from "./ScreensaverSettings";
+import type { SecretsSettings } from "./SecretsSettings";
 import type { SystemsSettings } from "./SystemsSettings";
 import type { UpdateSettings } from "./UpdateSettings";
 
@@ -25,4 +26,4 @@ language: string | null, input: InputSettings, library: LibrarySettings, systems
 /**
  * Emulators already on the machine (S2): the user's choice and extra folders to search.
  */
-emulators: EmulatorSettings, esde: EsdeCompat, launch: LaunchSettings, events: EventSettings, interface: InterfaceSettings, kid: KidSettings, screensaver: ScreensaverSettings, display: DisplaySettings, quality: QualitySettings, updates: UpdateSettings, scraper: ScraperSettings, cheevos: CheevosSettings, remote: RemoteSettings, };
+emulators: EmulatorSettings, esde: EsdeCompat, launch: LaunchSettings, events: EventSettings, interface: InterfaceSettings, kid: KidSettings, screensaver: ScreensaverSettings, display: DisplaySettings, quality: QualitySettings, updates: UpdateSettings, scraper: ScraperSettings, cheevos: CheevosSettings, remote: RemoteSettings, secrets: SecretsSettings, };
