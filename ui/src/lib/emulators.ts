@@ -13,7 +13,9 @@ export function rowState(r: EmulatorRow): RowState {
 
 /** Emulators the library needs (systems with games) first, then by name. */
 export function sortRows(rows: EmulatorRow[]): EmulatorRow[] {
-  return [...rows].sort((a, b) => Number(b.systems.length > 0) - Number(a.systems.length > 0) || a.name.localeCompare(b.name));
+  return [...rows].sort(
+    (a, b) => Number(b.systems.length > 0) - Number(a.systems.length > 0) || a.name.localeCompare(b.name),
+  );
 }
 
 export function sheetActions(r: EmulatorRow): SheetAction[] {

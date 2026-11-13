@@ -56,12 +56,16 @@
       <div class="meta"><span>{plural("meta.collections", cols.length)}</span></div>
     </header>
     {#if failed}
-      <div class="empty">{t("error.load")} <button class="fx chipb" tabindex="-1" onclick={load}>{t("error.retry")}</button></div>
+      <div class="empty">
+        {t("error.load")} <button class="fx chipb" tabindex="-1" onclick={load}>{t("error.retry")}</button>
+      </div>
     {/if}
     {#each groups as [group, list] (group)}
       <section class="sect">
         <h2>{group}</h2>
-        <div class="grid colls">{#each list as c (c.id)}<CollectionTile {c} />{/each}</div>
+        <div class="grid colls">
+          {#each list as c (c.id)}<CollectionTile {c} />{/each}
+        </div>
       </section>
     {/each}
   </div>

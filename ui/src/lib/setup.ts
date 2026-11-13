@@ -84,8 +84,7 @@ function tickedFrontend(value: unknown): Record<string, unknown>[] {
     if (
       best < 0 ||
       modified > currentModified ||
-      (modified === currentModified &&
-        (rank[frontend.kind ?? ""] ?? 9) < (rank[current?.kind ?? ""] ?? 9))
+      (modified === currentModified && (rank[frontend.kind ?? ""] ?? 9) < (rank[current?.kind ?? ""] ?? 9))
     ) {
       best = index;
     }
@@ -118,7 +117,11 @@ export function defaultAnswers(step: Step, info: unknown): Record<string, unknow
       return { stores };
     }
     case "roms": {
-      const candidates = (i.candidates ?? []) as { path: string; system: string | null; counts: Record<string, number> }[];
+      const candidates = (i.candidates ?? []) as {
+        path: string;
+        system: string | null;
+        counts: Record<string, number>;
+      }[];
       return {
         roots: candidates
           .filter((c) => Object.values(c.counts ?? {}).some((n) => n > 0))

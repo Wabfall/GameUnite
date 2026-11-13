@@ -61,7 +61,11 @@ test.describe("theme extension points", () => {
   test("variables, layer, veil and attributes", async ({ gu }) => {
     await gu.expectFocusName(/.+/);
     const body = gu.page.locator("body");
-    await expect.poll(() => gu.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--focus-scale").trim())).toBe("1.2");
+    await expect
+      .poll(() =>
+        gu.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--focus-scale").trim()),
+      )
+      .toBe("1.2");
     await expect(body).toHaveAttribute("data-theme", "essai");
     await expect(body).toHaveAttribute("data-layout", "rows");
     await expect(body).toHaveAttribute("data-view", "home");
@@ -74,7 +78,9 @@ test.describe("theme extension points", () => {
     await gu.tab("systems");
     await gu.nav("down", "accept");
     await expect(gu.view).toHaveAttribute("data-system", "snes");
-    await expect.poll(() => gu.view.evaluate((el) => getComputedStyle(el).getPropertyValue("--accent").trim())).toBe("#7b5cff");
+    await expect
+      .poll(() => gu.view.evaluate((el) => getComputedStyle(el).getPropertyValue("--accent").trim()))
+      .toBe("#7b5cff");
     await expect(gu.page.locator("body")).toHaveAttribute("data-view", "system");
   });
 
@@ -85,7 +91,9 @@ test.describe("theme extension points", () => {
     await gu.nav("down", "accept");
     const scroller = gu.view.locator(".scroller");
     await expect(scroller).toHaveAttribute("data-system", "snes");
-    await expect.poll(() => scroller.evaluate((el) => getComputedStyle(el).getPropertyValue("--accent").trim())).toBe("#7b5cff");
+    await expect
+      .poll(() => scroller.evaluate((el) => getComputedStyle(el).getPropertyValue("--accent").trim()))
+      .toBe("#7b5cff");
   });
 
   test("the theme choice shows the preview image", async ({ gu }) => {

@@ -129,7 +129,15 @@ export const SYSTEMS: FixtureSystem[] = [
     ext: ".m3u .chd",
     commands: [["Joue 2 s", play(2)]],
     games: [
-      { file: "Snatcher.m3u", name: "Snatcher", genre: "Aventure", rating: 0.9, players: 1, year: 1994, developer: "Konami" },
+      {
+        file: "Snatcher.m3u",
+        name: "Snatcher",
+        genre: "Aventure",
+        rating: 0.9,
+        players: 1,
+        year: 1994,
+        developer: "Konami",
+      },
     ],
   },
   {
@@ -234,7 +242,8 @@ export function makeFixture(root: string, settings: Record<string, unknown> = {}
   const roms = join(root, "roms");
   const data = join(root, "gameunite");
   const sysDir = join(app, "resources", "systems", "windows");
-  for (const d of [sysDir, join(esdeData, "settings"), join(esdeData, "collections"), data]) mkdirSync(d, { recursive: true });
+  for (const d of [sysDir, join(esdeData, "settings"), join(esdeData, "collections"), data])
+    mkdirSync(d, { recursive: true });
   writeFileSync(join(app, "ES-DE.exe"), "");
 
   const systems = SYSTEMS.map(
@@ -279,7 +288,8 @@ ${s.commands.map(([l, c]) => `    <command label="${esc(l)}">${esc(c)}</command>
       // A screenshot for one game in three: illustrations of the home and the screensaver.
       if (gi % 3 === 0) writeFileSync(join(shots, `${stem}.png`), png(64, 36, COLORS[(si + gi + 2) % COLORS.length]));
       if (g.manual) writeFileSync(join(manuals, `${stem}.pdf`), pdf(`Manuel ${g.name}`));
-      const f = (tag: string, v: unknown) => (v === undefined || v === false ? "" : `\t\t<${tag}>${esc(String(v))}</${tag}>\n`);
+      const f = (tag: string, v: unknown) =>
+        v === undefined || v === false ? "" : `\t\t<${tag}>${esc(String(v))}</${tag}>\n`;
       return (
         `\t<game>\n\t\t<path>./${esc(g.file)}</path>\n` +
         f("name", g.name) +
@@ -317,7 +327,16 @@ ${s.commands.map(([l, c]) => `    <command label="${esc(l)}">${esc(c)}</command>
     romDir: roms,
     // The suite asserts the French UI strings (the UI ships in French and English).
     language: "fr",
-    pcGames: { steam: false, epic: false, ubisoft: false, gog: false, ea: false, battlenet: false, xbox: false, showOwned: false },
+    pcGames: {
+      steam: false,
+      epic: false,
+      ubisoft: false,
+      gog: false,
+      ea: false,
+      battlenet: false,
+      xbox: false,
+      showOwned: false,
+    },
     screensaver: { delayMin: 0 },
     launch: { minimizeOnLaunch: false, returnToFront: false },
     scraper: { sources: [] },

@@ -50,7 +50,9 @@
     task?.cancel();
     const page = await doc.getPage(nav.page);
     const base = page.getViewport({ scale: 1 });
-    const vp = page.getViewport({ scale: nav.scale(base.width, base.height, scroller.clientWidth, scroller.clientHeight) });
+    const vp = page.getViewport({
+      scale: nav.scale(base.width, base.height, scroller.clientWidth, scroller.clientHeight),
+    });
     const dpr = window.devicePixelRatio || 1;
     canvas.width = Math.floor(vp.width * dpr);
     canvas.height = Math.floor(vp.height * dpr);

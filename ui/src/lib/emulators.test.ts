@@ -4,13 +4,34 @@ import type { EmulatorRow } from "./bindings/EmulatorRow";
 import { candidateOrder, rowState, sheetActions, sortRows, statusLine } from "./emulators";
 
 const cand = (p: Partial<CandidateRow>): CandidateRow => ({
-  exe: "C:\\x.exe", version: null, source: "folder", portable: false, chosen: false, recommended: false, ...p,
+  exe: "C:\\x.exe",
+  version: null,
+  source: "folder",
+  portable: false,
+  chosen: false,
+  recommended: false,
+  ...p,
 });
 
 const row = (p: Partial<EmulatorRow>): EmulatorRow => ({
-  id: "x", name: "X", policy: "direct", policyNote: "", license: "GPL-2.0-only", licenseUrl: "https://l",
-  homepage: "https://h", donateUrl: null, installed: null, update: null, found: null, candidates: [],
-  userChoice: null, systems: [], pads: false, quality: false, cheevos: false, ...p,
+  id: "x",
+  name: "X",
+  policy: "direct",
+  policyNote: "",
+  license: "GPL-2.0-only",
+  licenseUrl: "https://l",
+  homepage: "https://h",
+  donateUrl: null,
+  installed: null,
+  update: null,
+  found: null,
+  candidates: [],
+  userChoice: null,
+  systems: [],
+  pads: false,
+  quality: false,
+  cheevos: false,
+  ...p,
 });
 
 describe("emulators view model", () => {
@@ -23,7 +44,11 @@ describe("emulators view model", () => {
   });
 
   it("needed emulators first, then by name", () => {
-    const list = sortRows([row({ id: "b", name: "B" }), row({ id: "a", name: "A" }), row({ id: "c", name: "C", systems: ["ps2"] })]);
+    const list = sortRows([
+      row({ id: "b", name: "B" }),
+      row({ id: "a", name: "A" }),
+      row({ id: "c", name: "C", systems: ["ps2"] }),
+    ]);
     expect(list.map((r) => r.id)).toEqual(["c", "a", "b"]);
   });
 
@@ -41,9 +66,11 @@ describe("emulators view model", () => {
     expect(statusLine(row({ found: pcsx2.exe, candidates: [pcsx2] }))).toBe(
       "Found: D:\\Emulation\\PCSX2\\pcsx2-qt.exe · 2.2.0 · portable",
     );
-    expect(statusLine(row({ found: "A\\pcsx2.exe", candidates: [cand({ exe: "A\\pcsx2.exe" }), cand({ exe: "B\\pcsx2.exe" })] }))).toBe(
-      "Found twice: choose",
-    );
+    expect(
+      statusLine(
+        row({ found: "A\\pcsx2.exe", candidates: [cand({ exe: "A\\pcsx2.exe" }), cand({ exe: "B\\pcsx2.exe" })] }),
+      ),
+    ).toBe("Found twice: choose");
   });
 
   it("recommended install first, then the newest", () => {

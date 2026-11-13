@@ -18,7 +18,13 @@
 <header class="top" class:gone bind:this={el}>
   <nav class="tabs" aria-label="Sections">
     {#each TABS as tab (tab)}
-      <button class="fx tab" class:on={ui.tab === tab} data-tab={tab} tabindex="-1" onclick={() => ui.switchTab(tab, true)}>
+      <button
+        class="fx tab"
+        class:on={ui.tab === tab}
+        data-tab={tab}
+        tabindex="-1"
+        onclick={() => ui.switchTab(tab, true)}
+      >
         {#if icons[tab]}
           <svg viewBox="0 0 24 24"><path d={icons[tab]} /></svg><span>{t(`tabs.${tab}`)}</span>
         {:else}

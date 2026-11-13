@@ -5,7 +5,15 @@
   import type { SetupState } from "../lib/bindings/SetupState";
   import type { Step } from "../lib/bindings/Step";
   import { t } from "../lib/i18n";
-  import { defaultAnswers, firstShownStep, nextStep, previousStep, progress, STEP_ORDER, stepsToShow } from "../lib/setup";
+  import {
+    defaultAnswers,
+    firstShownStep,
+    nextStep,
+    previousStep,
+    progress,
+    STEP_ORDER,
+    stepsToShow,
+  } from "../lib/setup";
   import { ui } from "../lib/ui.svelte";
   import Accounts from "../components/setup/Accounts.svelte";
   import Bios from "../components/setup/Bios.svelte";
@@ -104,7 +112,11 @@
     else if (only) await finish();
   }
 
-  function toggleChoice(title: string, options: { id: string; label: string; on: boolean }[], set: (id: string) => void) {
+  function toggleChoice(
+    title: string,
+    options: { id: string; label: string; on: boolean }[],
+    set: (id: string) => void,
+  ) {
     void ui.openModal({
       kind: "choice",
       title,
@@ -121,30 +133,38 @@
     const a = answers[current] ?? {};
     switch (current) {
       case "welcome":
-        toggleChoice(t("setup.welcome.language"), [
-          { id: "fr", label: "FranÃ§ais", on: a.language === "fr" },
-          { id: "en", label: "English", on: a.language === "en" },
-        ], (id) => (a.language = id));
+        toggleChoice(
+          t("setup.welcome.language"),
+          [
+            { id: "fr", label: "FranÃ§ais", on: a.language === "fr" },
+            { id: "en", label: "English", on: a.language === "en" },
+          ],
+          (id) => (a.language = id),
+        );
         return;
       case "existing":
-        toggleChoice(t("setup.existing.import"), [
-          { id: "import", label: t("setup.existing.import"), on: a.import === true },
-          { id: "sync", label: t("setup.existing.sync"), on: a.sync === true },
-          ...((a.frontends ?? []) as { kind: string; dir: string; import?: boolean }[]).map((f, i) => ({
-            id: `f:${i}`,
-            label: `${t(`frontends.kind.${f.kind}`)} \u00b7 ${f.dir}`,
-            on: f.import === true,
-          })),
-        ], (id) => {
-          if (id.startsWith("f:")) {
-            const index = Number(id.slice(2));
-            const list = (a.frontends ?? []) as { import?: boolean }[];
-            list[index] = { ...list[index], import: !list[index].import };
-            a.frontends = list;
-          } else {
-            a[id] = !a[id];
-          }
-        });
+        toggleChoice(
+          t("setup.existing.import"),
+          [
+            { id: "import", label: t("setup.existing.import"), on: a.import === true },
+            { id: "sync", label: t("setup.existing.sync"), on: a.sync === true },
+            ...((a.frontends ?? []) as { kind: string; dir: string; import?: boolean }[]).map((f, i) => ({
+              id: `f:${i}`,
+              label: `${t(`frontends.kind.${f.kind}`)} \u00b7 ${f.dir}`,
+              on: f.import === true,
+            })),
+          ],
+          (id) => {
+            if (id.startsWith("f:")) {
+              const index = Number(id.slice(2));
+              const list = (a.frontends ?? []) as { import?: boolean }[];
+              list[index] = { ...list[index], import: !list[index].import };
+              a.frontends = list;
+            } else {
+              a[id] = !a[id];
+            }
+          },
+        );
         return;
       case "stores":
         toggleChoice(
@@ -191,22 +211,35 @@
         return;
       }
       case "bios":
-        await ui.askText(t("setup.bios.pick"), a.folder ?? "", (path) => {
-          a.folder = path.trim();
-          void ui.closeModal();
-        }, { hint: t("setup.bios.hint") });
+        await ui.askText(
+          t("setup.bios.pick"),
+          a.folder ?? "",
+          (path) => {
+            a.folder = path.trim();
+            void ui.closeModal();
+          },
+          { hint: t("setup.bios.hint") },
+        );
         return;
       case "quality":
-        toggleChoice(t("setup.quality.widescreen"), [
-          { id: "on", label: t("common.on"), on: a.widescreen === true },
-          { id: "off", label: t("common.off"), on: a.widescreen === false },
-        ], (id) => (a.widescreen = id === "on"));
+        toggleChoice(
+          t("setup.quality.widescreen"),
+          [
+            { id: "on", label: t("common.on"), on: a.widescreen === true },
+            { id: "off", label: t("common.off"), on: a.widescreen === false },
+          ],
+          (id) => (a.widescreen = id === "on"),
+        );
         return;
       case "startup":
-        toggleChoice(t("setup.startup.found"), [
-          { id: "startWithWindows", label: t("set.startWithWindows"), on: a.startWithWindows === true },
-          { id: "fullscreen", label: t("set.startFullscreen"), on: a.fullscreen === true },
-        ], (id) => (a[id] = !a[id]));
+        toggleChoice(
+          t("setup.startup.found"),
+          [
+            { id: "startWithWindows", label: t("set.startWithWindows"), on: a.startWithWindows === true },
+            { id: "fullscreen", label: t("set.startFullscreen"), on: a.fullscreen === true },
+          ],
+          (id) => (a[id] = !a[id]),
+        );
         return;
       default:
         return;
@@ -283,4 +316,3 @@
     {/if}
   </div>
 </div>
-

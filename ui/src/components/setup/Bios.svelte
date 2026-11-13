@@ -7,10 +7,15 @@
   const needing = $derived(systems.filter((s) => s.state === "missing"));
 
   function pickFolder() {
-    void ui.askText(t("setup.bios.pick"), "", (path) => {
-      answers.folder = path.trim();
-      void ui.closeModal();
-    }, { hint: t("setup.bios.hint") });
+    void ui.askText(
+      t("setup.bios.pick"),
+      "",
+      (path) => {
+        answers.folder = path.trim();
+        void ui.closeModal();
+      },
+      { hint: t("setup.bios.hint") },
+    );
   }
 </script>
 

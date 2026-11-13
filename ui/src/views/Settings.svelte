@@ -11,7 +11,12 @@
   let root = $state<HTMLElement>();
   const items = $derived(
     ui.settings
-      ? sectionItems(ui.settingsSection, ui.settings, { ...ctx, theme: ui.theme, inputMap: ui.inputMap ?? ctx.inputMap }, actions)
+      ? sectionItems(
+          ui.settingsSection,
+          ui.settings,
+          { ...ctx, theme: ui.theme, inputMap: ui.inputMap ?? ctx.inputMap },
+          actions,
+        )
       : [],
   );
 

@@ -92,7 +92,8 @@
   {#if layer && !layerVideo}
     <img class="layer" src={themeFile(layer.file)} alt="" style:opacity={layer.opacity} />
   {:else if layer && !ui.theme?.reducedMotion && !ui.inGame && !osReducedMotion()}
-    <video class="layer" src={themeFile(layer.file)} style:opacity={layer.opacity} autoplay loop muted playsinline></video>
+    <video class="layer" src={themeFile(layer.file)} style:opacity={layer.opacity} autoplay loop muted playsinline
+    ></video>
   {/if}
   <div class="lift"></div>
 </div>

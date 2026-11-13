@@ -52,7 +52,9 @@ test.describe("metadata editor", () => {
     await expect(kid).not.toHaveClass(/\bon\b/);
     await kid.click();
     await expect(kid).toHaveClass(/\bon\b/);
-    await expect.poll(() => gu.gamelist("snes"), { timeout: 10_000 }).toMatch(/Super Metroid \(Europe\)[\s\S]*?<kidgame>true<\/kidgame>/);
+    await expect
+      .poll(() => gu.gamelist("snes"), { timeout: 10_000 })
+      .toMatch(/Super Metroid \(Europe\)[\s\S]*?<kidgame>true<\/kidgame>/);
   });
 });
 
@@ -79,7 +81,9 @@ test.describe("modes", () => {
     await expect(gu.modal).not.toContainText("Modifier la fiche…");
     await expect(gu.modal).not.toContainText("Réglages…");
     await gu.closeModals();
-    const err = await gu.invoke("edit_game", { id: 1, field: "name", value: { kind: "text", value: "x" } }).catch((e) => String(e));
+    const err = await gu
+      .invoke("edit_game", { id: 1, field: "name", value: { kind: "text", value: "x" } })
+      .catch((e) => String(e));
     expect(err).toContain("mode_locked");
     await menu(gu, "Mode…");
     await gu.pick("Complet");
@@ -109,7 +113,9 @@ test.describe("modes", () => {
     await gu.view.locator('.fx[data-sys="snes"]').click();
     const kid = ALL_GAMES.filter((g) => g.system === "snes" && g.kidgame).length;
     await expect(gu.view.locator(".grid .fx")).toHaveCount(kid);
-    const shown = await gu.view.locator(".grid .fx").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.name));
+    const shown = await gu.view
+      .locator(".grid .fx")
+      .evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.name));
     expect(shown).not.toContain("Super Metroid");
   });
 });

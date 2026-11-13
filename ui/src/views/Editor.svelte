@@ -217,7 +217,9 @@
             {#if r.kind === "flag"}
               <span class="toggle" class:on={r.on}></span>
             {:else}
-              <span class="val">{r.value}{#if r.locked}<span class="lock" title={t("edit.locked")}>✎</span>{/if}</span>
+              <span class="val"
+                >{r.value}{#if r.locked}<span class="lock" title={t("edit.locked")}>✎</span>{/if}</span
+              >
             {/if}
           </button>
         {/each}
@@ -230,7 +232,8 @@
         </div>
         {#if covers.length}
           <button class="fx mi" tabindex="-1" onclick={changeCover}>
-            <span>{t("edit.cover.change")}</span><span class="val">{t("edit.cover.choices", { n: covers.length })}</span>
+            <span>{t("edit.cover.change")}</span><span class="val">{t("edit.cover.choices", { n: covers.length })}</span
+            >
           </button>
         {/if}
         <button

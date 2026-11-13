@@ -16,7 +16,9 @@ test.describe("launching", () => {
     await gu.nav("accept");
     await expect(gu.toast).toContainText("Lancement de ActRaiser");
     // The controller no longer moves the UI during the game.
-    await expect(gu.page.locator("body")).toHaveClass(/in-game|paused/, { timeout: 5_000 }).catch(() => {});
+    await expect(gu.page.locator("body"))
+      .toHaveClass(/in-game|paused/, { timeout: 5_000 })
+      .catch(() => {});
     await expect(gu.page.locator(".session-end.on")).toContainText("Session terminée", { timeout: 20_000 });
     const d = await gu.invoke<{ summary: { playCount: number; playtimeS: number } }>("game", {
       id: Number(await gu.page.locator("[data-gpage]").getAttribute("data-g")),
@@ -24,9 +26,15 @@ test.describe("launching", () => {
     expect(d.summary.playCount).toBe(4);
     expect(d.summary.playtimeS).toBeGreaterThanOrEqual(4);
     await expect
-      .poll(() => /ActRaiser \(France\)[\s\S]*?<playcount>4<\/playcount>[\s\S]*?<playtime>\d+<\/playtime>/.test(gu.gamelist("snes")), {
-        timeout: 10_000,
-      })
+      .poll(
+        () =>
+          /ActRaiser \(France\)[\s\S]*?<playcount>4<\/playcount>[\s\S]*?<playtime>\d+<\/playtime>/.test(
+            gu.gamelist("snes"),
+          ),
+        {
+          timeout: 10_000,
+        },
+      )
       .toBe(true);
   });
 
@@ -68,7 +76,9 @@ test.describe("launching", () => {
     await expect(gu.modal.locator(".opt.off", { hasText: "Absent" })).toBeVisible();
     await gu.pick(/^Joue 2 s/);
     await expect(emu).toContainText("Émulateur : Joue 2 s");
-    await expect.poll(() => gu.gamelist("snes"), { timeout: 10_000 }).toMatch(/ActRaiser \(France\)[\s\S]*?<altemulator>Joue 2 s<\/altemulator>/);
+    await expect
+      .poll(() => gu.gamelist("snes"), { timeout: 10_000 })
+      .toMatch(/ActRaiser \(France\)[\s\S]*?<altemulator>Joue 2 s<\/altemulator>/);
     await emu.click();
     await gu.pick(/Par défaut/);
     await expect(emu).toContainText("Émulateur : Joue 5 s");
@@ -87,7 +97,9 @@ test.describe("event scripts", () => {
     await gu.nav("accept", "accept");
     await expect(gu.toast).toContainText("mode jeu activé", { timeout: 10_000 });
     // game-end messages go to the end-of-game panel.
-    await expect(gu.page.locator(".session-end.on")).toContainText("sauvegarde synchronisée ActRaiser", { timeout: 20_000 });
+    await expect(gu.page.locator(".session-end.on")).toContainText("sauvegarde synchronisée ActRaiser", {
+      timeout: 20_000,
+    });
   });
 });
 

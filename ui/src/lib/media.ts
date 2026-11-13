@@ -5,9 +5,7 @@ export type Want = MediaKind | "art";
 
 /** WebView2 exposes custom schemes as http://<scheme>.localhost. */
 export const MEDIA_BASE =
-  typeof navigator !== "undefined" && /Windows/.test(navigator.userAgent)
-    ? "http://gu.localhost/"
-    : "gu://localhost/";
+  typeof navigator !== "undefined" && /Windows/.test(navigator.userAgent) ? "http://gu.localhost/" : "gu://localhost/";
 
 /** Games whose images changed in this session: their URLs change so the WebView reloads them. */
 const versions = new Map<number, number>();

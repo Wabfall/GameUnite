@@ -516,8 +516,8 @@
         clearTimeout(pairingTimer);
         pairingTimer = setTimeout(() => (pairing = null), 125_000);
       }),
-      events.remoteDevicesChanged(() => (ui.settingsVersion++)),
-      events.remoteHostsChanged(() => (ui.settingsVersion++)),
+      events.remoteDevicesChanged(() => ui.settingsVersion++),
+      events.remoteHostsChanged(() => ui.settingsVersion++),
       events.remoteLaunchStep((e) => {
         const step = e.state.step;
         if (step === "streaming") {
@@ -713,11 +713,16 @@
 {#if ui.modal}
   {@const m = ui.modal}
   <div id="modal" class="modal-wrap">
-    {#if m.kind === "choice"}<ChoiceModal {m} />{:else if m.kind === "text"}<TextModal {m} />{:else if m.kind === "code"}<CodeModal {m} />{:else if m.kind === "filter"}<FilterModal {m} />{:else if m.kind === "capture"}<CaptureModal {m} />{:else if m.kind === "report"}<ReportModal {m} />{:else if m.kind === "launch_error"}<LaunchError view={m.view} />{/if}
+    {#if m.kind === "choice"}<ChoiceModal {m} />{:else if m.kind === "text"}<TextModal
+        {m}
+      />{:else if m.kind === "code"}<CodeModal {m} />{:else if m.kind === "filter"}<FilterModal
+        {m}
+      />{:else if m.kind === "capture"}<CaptureModal {m} />{:else if m.kind === "report"}<ReportModal
+        {m}
+      />{:else if m.kind === "launch_error"}<LaunchError view={m.view} />{/if}
   </div>
 {/if}
 {#if ui.saver}<Screensaver />{/if}
 {#if pairing}<RemoteCode code={pairing.code} client={pairing.client} />{/if}
 <RemoteLaunch />
 <SessionEnd />
-

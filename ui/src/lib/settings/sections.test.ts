@@ -10,7 +10,17 @@ export const noActions = new Proxy({}, { get: () => () => undefined }) as Action
 
 export const settings = {
   language: null,
-  interface: { mode: "full", code: [], startFullscreen: true, startWithWindows: false, previews: true, previewDelayMs: 1300, previewSound: "auto", uiSounds: true, uiSoundVolume: 60 },
+  interface: {
+    mode: "full",
+    code: [],
+    startFullscreen: true,
+    startWithWindows: false,
+    previews: true,
+    previewDelayMs: 1300,
+    previewSound: "auto",
+    uiSounds: true,
+    uiSoundVolume: 60,
+  },
   screensaver: { delayMin: 10, kind: "video", source: "all" },
 } as unknown as Settings;
 
@@ -20,7 +30,20 @@ describe("settings sections", () => {
   it("Interface: language, mode, start, previews", () => {
     const items = sectionItems("interface", settings, emptyContext(), noActions);
     expect(items.map((i) => i.id)).toEqual([
-      "language", "mode", "code", "sep1", "startFullscreen", "startWithWindows", "addToSteam", "sep2", "previews", "previewDelay", "previewSound", "sep3", "uiSounds", "uiSoundVolume",
+      "language",
+      "mode",
+      "code",
+      "sep1",
+      "startFullscreen",
+      "startWithWindows",
+      "addToSteam",
+      "sep2",
+      "previews",
+      "previewDelay",
+      "previewSound",
+      "sep3",
+      "uiSounds",
+      "uiSoundVolume",
     ]);
     const lang = items[0];
     if (lang.kind !== "choice") throw new Error();
@@ -29,7 +52,10 @@ describe("settings sections", () => {
   });
 
   it("Screensaver: the collections are sources", () => {
-    const ctx = { ...emptyContext(), collections: [{ id: 1, name: "Canapé", kind: "custom", hidden: false }] } as ReturnType<typeof emptyContext>;
+    const ctx = {
+      ...emptyContext(),
+      collections: [{ id: 1, name: "Canapé", kind: "custom", hidden: false }],
+    } as ReturnType<typeof emptyContext>;
     const src = sectionItems("saver", settings, ctx, noActions).find((i) => i.id === "source");
     if (src?.kind !== "choice") throw new Error();
     expect(src.options.map((o) => o.value)).toEqual(["all", "favorites", "collection:Canapé"]);
@@ -38,7 +64,18 @@ describe("settings sections", () => {
   it("Launching, Library, Events and About have their lines", () => {
     const full = {
       ...settings,
-      launch: { emulatorWindow: "fullscreen", exitCombo: true, killAfterS: 6, pcKillAfterS: 12, selfExitEmulators: ["retroarch"], pauseInterface: true, minimizeOnLaunch: false, returnToFront: true, trackPlaytime: true, emulatorLogs: {} },
+      launch: {
+        emulatorWindow: "fullscreen",
+        exitCombo: true,
+        killAfterS: 6,
+        pcKillAfterS: 12,
+        selfExitEmulators: ["retroarch"],
+        pauseInterface: true,
+        minimizeOnLaunch: false,
+        returnToFront: true,
+        trackPlaytime: true,
+        emulatorLogs: {},
+      },
       esde: { writeBack: true },
       esdeDataDir: null,
       esdeInstallDir: null,
@@ -52,7 +89,14 @@ describe("settings sections", () => {
     const ctx: SectionCtx = {
       ...emptyContext(),
       systems: [
-        { id: "snes", fullName: "Super Nintendo", manufacturer: "Nintendo", gameCount: 3, hidden: false, source: "builtIn" },
+        {
+          id: "snes",
+          fullName: "Super Nintendo",
+          manufacturer: "Nintendo",
+          gameCount: 3,
+          hidden: false,
+          source: "builtIn",
+        },
         { id: "nes", fullName: "NES", manufacturer: "Nintendo", gameCount: 1, hidden: true, source: "override" },
       ],
       scripts: [{ event: "game-start", scripts: ["game-mode.bat"] }],
@@ -72,12 +116,32 @@ describe("settings sections", () => {
   it("Controls: glyphs, pads, keyboard, exit combo; a pad lists its 10 actions", () => {
     const s = {
       ...settings,
-      input: { nintendoConfirmEast: true, glyphs: "auto", profiles: {}, keyboard: {}, exitButtons: ["select", "start"] },
+      input: {
+        nintendoConfirmEast: true,
+        glyphs: "auto",
+        profiles: {},
+        keyboard: {},
+        exitButtons: ["select", "start"],
+      },
       launch: { exitCombo: true },
     } as unknown as Settings;
     const map = { profiles: { xbox: { accept: "south", favorite: "north" } }, customized: [] };
     const ids = sectionItems("controls", s, { ...emptyContext(), inputMap: map }, noActions).map((i) => i.id);
-    expect(ids).toEqual(["glyphs", "confirmEast", "sep1", "pad:xbox", "pad:playstation", "pad:nintendo", "pad:generic", "keyboard", "sep2", "exitCombo", "exitButtons", "sep3", "players"]);
+    expect(ids).toEqual([
+      "glyphs",
+      "confirmEast",
+      "sep1",
+      "pad:xbox",
+      "pad:playstation",
+      "pad:nintendo",
+      "pad:generic",
+      "keyboard",
+      "sep2",
+      "exitCombo",
+      "exitButtons",
+      "sep3",
+      "players",
+    ]);
     const pad = subItems("pad:xbox", s, map, noActions);
     expect(pad.filter((i) => i.kind === "action" && i.id.startsWith("act:")).length).toBe(10);
     expect(pad.find((i) => i.id === "act:accept")).toMatchObject({ value: "A" });
@@ -85,7 +149,10 @@ describe("settings sections", () => {
   });
 
   it("Theme: Salon can only be duplicated; a user theme has its own lines", () => {
-    const s = { ...settings, display: { theme: "salon", density: "auto", textScale: 100, overscan: 0 } } as unknown as Settings;
+    const s = {
+      ...settings,
+      display: { theme: "salon", density: "auto", textScale: 100, overscan: 0 },
+    } as unknown as Settings;
     const salon = { id: "salon", name: "Salon", builtin: true, theme: {} } as never;
     const ids = (theme: unknown) =>
       sectionItems("theme", s, { ...emptyContext(), theme: theme as never }, noActions).map((i) => i.id);
@@ -105,16 +172,43 @@ describe("settings sections", () => {
       },
     };
     expect(ids(mine)).toEqual([
-      "theme", "duplicate", "sep1", "accent", "background", "favorite", "sizes", "radius", "blur", "dim", "anchor", "videos", "animations", "delete",
-      "sep2", "density", "textScale", "overscan",
+      "theme",
+      "duplicate",
+      "sep1",
+      "accent",
+      "background",
+      "favorite",
+      "sizes",
+      "radius",
+      "blur",
+      "dim",
+      "anchor",
+      "videos",
+      "animations",
+      "delete",
+      "sep2",
+      "density",
+      "textScale",
+      "overscan",
     ]);
-    const accent = sectionItems("theme", s, { ...emptyContext(), theme: mine as never }, noActions).find((i) => i.id === "accent");
+    const accent = sectionItems("theme", s, { ...emptyContext(), theme: mine as never }, noActions).find(
+      (i) => i.id === "accent",
+    );
     expect(accent).toMatchObject({ value: "Bleu" });
   });
 
   it("theme choice: a theme with a preview shows its image", () => {
-    const s = { ...settings, display: { theme: "salon", density: "auto", textScale: 100, overscan: 0 } } as unknown as Settings;
-    const c = { ...emptyContext(), themes: [{ id: "salon", name: "Salon", builtin: true, preview: false }, { id: "neon", name: "Néon", builtin: false, preview: true }] } as never;
+    const s = {
+      ...settings,
+      display: { theme: "salon", density: "auto", textScale: 100, overscan: 0 },
+    } as unknown as Settings;
+    const c = {
+      ...emptyContext(),
+      themes: [
+        { id: "salon", name: "Salon", builtin: true, preview: false },
+        { id: "neon", name: "Néon", builtin: false, preview: true },
+      ],
+    } as never;
     const item = sectionItems("theme", s, c, noActions).find((i) => i.id === "theme");
     const opts = item?.kind === "choice" ? item.options : [];
     expect(opts.find((o) => o.value === "neon")?.image).toMatch(/theme-preview\/neon$/);
@@ -126,9 +220,29 @@ describe("settings sections", () => {
   });
 
   it("Scraper: the screen first, then what to fill", () => {
-    const s = { ...settings, scraper: { sources: ["screenscraper", "launchbox", "libretro"], regions: ["fr"], languages: ["fr"], media: ["cover"], fields: [], overwrite: false, duringGame: false, retryDays: 30 } } as unknown as Settings;
+    const s = {
+      ...settings,
+      scraper: {
+        sources: ["screenscraper", "launchbox", "libretro"],
+        regions: ["fr"],
+        languages: ["fr"],
+        media: ["cover"],
+        fields: [],
+        overwrite: false,
+        duringGame: false,
+        retryDays: 30,
+      },
+    } as unknown as Settings;
     expect(sectionItems("scraper", s, emptyContext(), noActions).map((i) => i.id)).toEqual([
-      "screen", "overwrite", "duringGame", "retryDays", "sep1", "sources", "regions", "languages", "media",
+      "screen",
+      "overwrite",
+      "duringGame",
+      "retryDays",
+      "sep1",
+      "sources",
+      "regions",
+      "languages",
+      "media",
     ]);
   });
 
@@ -136,13 +250,32 @@ describe("settings sections", () => {
     const s = {
       ...settings,
       pcGames: {
-        steam: true, epic: true, ubisoft: true, gog: true, ea: true, battlenet: true, xbox: true,
-        showOwned: true, steamId: null, exclude: [], hideEsdeDuplicates: true,
+        steam: true,
+        epic: true,
+        ubisoft: true,
+        gog: true,
+        ea: true,
+        battlenet: true,
+        xbox: true,
+        showOwned: true,
+        steamId: null,
+        exclude: [],
+        hideEsdeDuplicates: true,
       },
     } as unknown as Settings;
     const ids = sectionItems("stores", s, emptyContext(), noActions).map((i) => i.id);
     expect(ids).toEqual(
-      expect.arrayContaining(["steam", "steamAccount", "epic", "gog", "ubisoft", "ea", "battlenet", "xbox", "showOwned"]),
+      expect.arrayContaining([
+        "steam",
+        "steamAccount",
+        "epic",
+        "gog",
+        "ubisoft",
+        "ea",
+        "battlenet",
+        "xbox",
+        "showOwned",
+      ]),
     );
   });
 });

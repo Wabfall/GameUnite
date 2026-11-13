@@ -41,7 +41,17 @@ test.describe("première installation", () => {
     await expect(gu.view.locator('[data-sys="gba"]')).toBeVisible();
 
     const setup = JSON.parse(readFileSync(join(gu.fx.data, "setup.json"), "utf8"));
-    for (const step of ["welcome", "stores", "roms", "emulators", "players", "quality", "accounts", "startup", "summary"]) {
+    for (const step of [
+      "welcome",
+      "stores",
+      "roms",
+      "emulators",
+      "players",
+      "quality",
+      "accounts",
+      "startup",
+      "summary",
+    ]) {
       expect(setup.steps[step]?.status, step).toBe("done");
     }
   });

@@ -7,7 +7,10 @@ export type Tone = "ok" | "warn" | "bad" | "faint";
 
 /** What a game got, as in mock-up 10. */
 export function lineText(l: ScrapeLine, tr: Tr = t, retryDays = 30): { text: string; tone: Tone } {
-  const what = [...(l.fields.length ? [tr("scraper.what.fields")] : []), ...l.media.map((k) => tr(`media.kind.${k}`))].join(", ");
+  const what = [
+    ...(l.fields.length ? [tr("scraper.what.fields")] : []),
+    ...l.media.map((k) => tr(`media.kind.${k}`)),
+  ].join(", ");
   switch (l.status) {
     case "found":
       return { text: tr("scraper.line.found", { what }), tone: "ok" };

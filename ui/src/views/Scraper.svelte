@@ -19,7 +19,9 @@
   });
 
   const at = (secs: number) =>
-    new Intl.DateTimeFormat(undefined, { weekday: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(secs * 1000));
+    new Intl.DateTimeFormat(undefined, { weekday: "long", hour: "2-digit", minute: "2-digit" }).format(
+      new Date(secs * 1000),
+    );
 
   const title = $derived.by(() => {
     if (!s) return "";
@@ -76,7 +78,9 @@
     <div class="scraper-body">
       <div class="panel" style="width: 36vw; max-height: none">
         <div>
-          <div class="meta-row"><span>{s.current ?? t("scraper.queue")}</span><span>{s.done} / {s.done + s.queued}</span></div>
+          <div class="meta-row">
+            <span>{s.current ?? t("scraper.queue")}</span><span>{s.done} / {s.done + s.queued}</span>
+          </div>
           <div class="bar"><i style:width="{progress(s) * 100}%"></i></div>
         </div>
         {#if s.quota}
@@ -110,7 +114,13 @@
         <div class="eyebrow soft">{t("scraper.recent")}</div>
         {#each s.recent as l (l.id)}
           {@const x = lineText(l)}
-          <button class="fx mi" data-g={l.id} data-name={l.name} tabindex="-1" onclick={() => ui.open({ kind: "game", id: l.id })}>
+          <button
+            class="fx mi"
+            data-g={l.id}
+            data-name={l.name}
+            tabindex="-1"
+            onclick={() => ui.open({ kind: "game", id: l.id })}
+          >
             <span>{l.name}</span><span class="val line-{x.tone}">{x.text}</span>
           </button>
         {:else}

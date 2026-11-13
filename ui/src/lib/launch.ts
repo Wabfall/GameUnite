@@ -35,7 +35,14 @@ export function looksLikeGatekeeper(exitCode: number | null, log: string[]): boo
   );
 }
 
-export type ChoiceOption = { id: string; label: string; detail?: string; image?: string; disabled?: boolean; on?: boolean };
+export type ChoiceOption = {
+  id: string;
+  label: string;
+  detail?: string;
+  image?: string;
+  disabled?: boolean;
+  on?: boolean;
+};
 
 export function isFailure(e: unknown): e is LaunchFailure {
   return typeof e === "object" && e !== null && "kind" in e && "message" in e && "id" in e;
@@ -58,9 +65,7 @@ export function failureView(f: LaunchFailure): LaunchErrorView {
     id: f.id,
     name: f.name,
     eyebrow: "",
-    title: gatekeeper
-      ? t("emu.gatekeeper.title", { name: f.name })
-      : t("launch.failed.title", { name: f.name }),
+    title: gatekeeper ? t("emu.gatekeeper.title", { name: f.name }) : t("launch.failed.title", { name: f.name }),
     text: gatekeeper ? t("emu.gatekeeper.steps", { name: f.name }) : text,
     lines: f.kind === "emulator_not_found" ? f.tried : [],
     alternatives: f.alternatives,
@@ -69,7 +74,9 @@ export function failureView(f: LaunchFailure): LaunchErrorView {
     install: f.install
       ? {
           id: f.install.id,
-          label: t(f.install.core ? "launch.install_core" : "launch.install", { name: f.install.core ?? f.install.name }),
+          label: t(f.install.core ? "launch.install_core" : "launch.install", {
+            name: f.install.core ?? f.install.name,
+          }),
           core: f.install.core,
           guided: f.install.guided,
         }
@@ -87,9 +94,7 @@ export function quickExitView(e: Ended): LaunchErrorView {
     id: e.id,
     name: e.name,
     eyebrow: t("launch.quick.eyebrow", { n: e.durationS }),
-    title: gatekeeper
-      ? t("emu.gatekeeper.title", { name: e.name })
-      : t("launch.quick.title", { name: e.name }),
+    title: gatekeeper ? t("emu.gatekeeper.title", { name: e.name }) : t("launch.quick.title", { name: e.name }),
     text: gatekeeper ? t("emu.gatekeeper.steps", { name: e.name }) : parts.filter(Boolean).join(" "),
     lines: gatekeeper ? [] : e.logTail,
     alternatives: gatekeeper ? [] : e.alternatives,

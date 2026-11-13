@@ -64,7 +64,8 @@ test.describe("composable home screen", () => {
     await gu.pick("Une console");
     await gu.pick(/Mega Drive/);
     await expect(rows).toHaveCount(before + 1);
-    const home = () => JSON.parse(readFileSync(join(gu.fx.data, "home.json"), "utf8")) as { rows: { type: string; system?: string }[] };
+    const home = () =>
+      JSON.parse(readFileSync(join(gu.fx.data, "home.json"), "utf8")) as { rows: { type: string; system?: string }[] };
     expect(home().rows.at(-1)).toMatchObject({ type: "system", system: "megadrive" });
     // Delete: Y on the row, then confirm.
     await rows.last().hover();
@@ -94,9 +95,13 @@ test.describe("themes", () => {
     await item(gu, "accent").click();
     await gu.pick("Bleu");
     await expect
-      .poll(() => gu.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim()))
+      .poll(() =>
+        gu.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim()),
+      )
       .not.toBe("");
-    const accent = await gu.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim());
+    const accent = await gu.page.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
+    );
     const theme = JSON.parse(readFileSync(join(gu.fx.data, "themes", "mon-theme", "theme.json"), "utf8"));
     expect(theme.colors.accent.toLowerCase()).toBe(accent.toLowerCase());
   });

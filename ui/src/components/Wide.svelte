@@ -17,9 +17,7 @@
     dl?.state.kind === "running" && dl.progress.total ? dl.progress.done / dl.progress.total : null,
   );
   const localIndex = $derived(ui.downloads.items.findIndex((d) => d.key === g.key));
-  const place = $derived(
-    localIndex >= 0 ? localIndex + 1 : hostDownloadPlace(g, ui.hostDownloads),
-  );
+  const place = $derived(localIndex >= 0 ? localIndex + 1 : hostDownloadPlace(g, ui.hostDownloads));
   let loaded = $state(false);
   let failed = $state(false);
   let logoLoaded = $state(false);
@@ -43,14 +41,29 @@
 >
   <div class="clip">
     {#if a && !failed}
-      <img class="art" class:soft={a.soft} class:ld={loaded} src={a.url} alt="" loading="lazy"
-        onload={() => (loaded = true)} onerror={() => (failed = true)} />
+      <img
+        class="art"
+        class:soft={a.soft}
+        class:ld={loaded}
+        src={a.url}
+        alt=""
+        loading="lazy"
+        onload={() => (loaded = true)}
+        onerror={() => (failed = true)}
+      />
     {/if}
     <div class="shade"></div>
   </div>
   {#if has(g, "marquee") && !logoFailed}
-    <img class="tlogo" class:ld={logoLoaded} src={mediaUrl(g.id, "marquee", "wide")} alt="" loading="lazy"
-      onload={() => (logoLoaded = true)} onerror={() => (logoFailed = true)} />
+    <img
+      class="tlogo"
+      class:ld={logoLoaded}
+      src={mediaUrl(g.id, "marquee", "wide")}
+      alt=""
+      loading="lazy"
+      onload={() => (logoLoaded = true)}
+      onerror={() => (logoFailed = true)}
+    />
   {:else}
     <div class="tname">{g.name}</div>
   {/if}
@@ -58,7 +71,7 @@
   {#if g.remoteHost || g.remoteAltHost}<MoonlightBadge small={!!g.remoteAltHost} />{/if}
   {#if tile === "downloading"}
     <div class="dl-veil"></div>
-    <span class="dl-ring"><DownloadRing fraction={fraction} size={54} label={g.name} showPercent /></span>
+    <span class="dl-ring"><DownloadRing {fraction} size={54} label={g.name} showPercent /></span>
   {:else if tile === "queued"}
     <span class="dl-queue">{t("download.in_queue", { n: place })}</span>
   {:else if tile === "failed"}

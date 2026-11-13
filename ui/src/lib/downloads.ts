@@ -100,9 +100,7 @@ export function statusLine(d: Download, lang: "fr" | "en"): string {
     default: {
       const parts: string[] = [];
       if (d.progress.total !== null) {
-        parts.push(
-          `${sizeText(d.progress.done, lang)} / ${sizeText(d.progress.total, lang)} ${fr ? "Go" : "GB"}`,
-        );
+        parts.push(`${sizeText(d.progress.done, lang)} / ${sizeText(d.progress.total, lang)} ${fr ? "Go" : "GB"}`);
       } else if (d.progress.done > 0) {
         parts.push(`${sizeText(d.progress.done, lang)} ${fr ? "Go" : "GB"}`);
       }

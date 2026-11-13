@@ -95,8 +95,7 @@ export const api = {
   /** Opens the store's sign-in window (D2): "epic" or "gog". */
   storeConnect: (store: string) => invoke<void>("store_connect", { store }),
   /** The phone fallback: a code typed on the on-screen keyboard. */
-  storeConnectCode: (store: string, code: string) =>
-    invoke<void>("store_connect_code", { store, code }),
+  storeConnectCode: (store: string, code: string) => invoke<void>("store_connect_code", { store, code }),
   /** The sign-in page to open on a phone; the QR would encode it. */
   storeLoginUrl: (store: string) => invoke<string>("store_login_url", { store }),
   storeDisconnect: (store: string) => invoke<void>("store_disconnect", { store }),
@@ -114,8 +113,7 @@ export const api = {
   installTarget: (id: number) => invoke<InstallTarget>("install_target", { id }),
   uninstallGame: (id: number) => invoke<void>("uninstall_game", { id }),
   /** Folder the next installs of this store go to (Y on the install panel). */
-  setLibraryDir: (store: string, folder: string) =>
-    invoke<void>("set_library_dir", { store, folder }),
+  setLibraryDir: (store: string, folder: string) => invoke<void>("set_library_dir", { store, folder }),
   systems: () => invoke<SystemRow[]>("systems"),
   collections: (includeHidden = false) => invoke<CollectionRow[]>("collections", { includeHidden }),
   genres: (query: Partial<GameQuery>) => invoke<GenreCount[]>("genres", { query }),
@@ -150,8 +148,7 @@ export const api = {
   emulatorChoice: (id: number) => invoke<EmulatorChoice | null>("emulator_choice", { id }),
   setGameEmulator: (id: number, label: string | null) => invoke<void>("set_game_emulator", { id, label }),
   systemEmulatorChoice: (system: string) => invoke<EmulatorChoice | null>("system_emulator_choice", { system }),
-  setSystemEmulator: (system: string, label: string | null) =>
-    invoke<void>("set_system_emulator", { system, label }),
+  setSystemEmulator: (system: string, label: string | null) => invoke<void>("set_system_emulator", { system, label }),
   discs: (id: number) => invoke<string[]>("discs", { id }),
   setDisc: (id: number, disc: string | null) => invoke<void>("set_disc", { id, disc }),
   qualityInfo: () => invoke<QualityInfo>("quality_info"),
@@ -256,8 +253,7 @@ export const api = {
   remoteResync: () => invoke<void>("remote_resync"),
   setupState: () => invoke<SetupState>("setup_state"),
   setupStepInfo: (step: Step) => invoke<unknown>("setup_step_info", { step }),
-  setupStepApply: (step: Step, answers: Record<string, unknown>) =>
-    invoke<void>("setup_step_apply", { step, answers }),
+  setupStepApply: (step: Step, answers: Record<string, unknown>) => invoke<void>("setup_step_apply", { step, answers }),
   setupStepSkip: (step: Step) => invoke<void>("setup_step_skip", { step }),
   setupReset: () => invoke<void>("setup_reset"),
 };

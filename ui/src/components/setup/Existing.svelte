@@ -26,7 +26,12 @@
   <div class="set-panel wide">
     <div class="set-items">
       {#if found.found || found.games}
-        <button class="fx set-item" data-existing="import" tabindex="-1" onclick={() => (answers.import = !answers.import)}>
+        <button
+          class="fx set-item"
+          data-existing="import"
+          tabindex="-1"
+          onclick={() => (answers.import = !answers.import)}
+        >
           <span>{t("setup.existing.import")}</span>
           <i class="toggle" class:on={answers.import}></i>
         </button>

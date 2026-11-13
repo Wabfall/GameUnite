@@ -9,9 +9,14 @@
   <div class="opts">
     {#each m.options as o (o.id)}
       {#if o.disabled}
-        <div class="opt off"><span>{o.label}</span>{#if o.detail}<small>{o.detail}</small>{/if}</div>
+        <div class="opt off">
+          <span>{o.label}</span>{#if o.detail}<small>{o.detail}</small>{/if}
+        </div>
       {:else}
-        <button class="fx opt" class:on={o.on} data-opt={o.id} tabindex="-1" onclick={() => m.pick(o.id)}>{#if o.image}<img class="opt-img" src={o.image} alt="" />{/if}<span>{o.label}</span>{#if o.detail}<small>{o.detail}</small>{/if}
+        <button class="fx opt" class:on={o.on} data-opt={o.id} tabindex="-1" onclick={() => m.pick(o.id)}
+          >{#if o.image}<img class="opt-img" src={o.image} alt="" />{/if}<span>{o.label}</span>{#if o.detail}<small
+              >{o.detail}</small
+            >{/if}
         </button>
       {/if}
     {/each}

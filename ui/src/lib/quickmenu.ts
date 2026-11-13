@@ -21,7 +21,11 @@ export function qualityEntries(q: GameQuality, has: { widescreen: boolean; fps60
     },
   ];
   if (has.widescreen) {
-    out.push({ id: "widescreen", label: t("quality.widescreen"), value: t(q.widescreen === false ? "common.off" : "common.on") });
+    out.push({
+      id: "widescreen",
+      label: t("quality.widescreen"),
+      value: t(q.widescreen === false ? "common.off" : "common.on"),
+    });
   }
   if (has.fps60) {
     out.push({ id: "fps60", label: t("quality.fps60"), value: t(q.fps60 ? "common.on" : "common.off") });
@@ -69,7 +73,8 @@ export async function openQuickMenu(target: MenuTarget): Promise<void> {
           pc: gameDetail?.summary.systemId === "pcgames" ? gameDetail.path : undefined,
         }
       : undefined,
-    system: top?.kind === "system" ? { id: top.id, name: systems.find((s) => s.id === top.id)?.name ?? top.id } : undefined,
+    system:
+      top?.kind === "system" ? { id: top.id, name: systems.find((s) => s.id === top.id)?.name ?? top.id } : undefined,
     showHiddenGames: ui.showHiddenGames,
     inCollection:
       target.game && pageCol?.kind === "custom" && gameCols.includes(pageCol.id)

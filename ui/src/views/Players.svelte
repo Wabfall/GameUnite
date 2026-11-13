@@ -25,7 +25,9 @@
 
   const memo = $derived(
     ui.settings
-      ? memoLines(ui.settings.input.gameHotkeys, (b: PadBtn) => buttonLabel(labels, (b === "back" ? "select" : b) as Btn))
+      ? memoLines(ui.settings.input.gameHotkeys, (b: PadBtn) =>
+          buttonLabel(labels, (b === "back" ? "select" : b) as Btn),
+        )
       : [],
   );
 
@@ -70,7 +72,7 @@
             <button class="fx chipb" tabindex="-1" onclick={load}>{t("error.retry")}</button>
           </div>
         {:else if players.length}
-          <PlayersList {players} makeFirst={makeFirst} />
+          <PlayersList {players} {makeFirst} />
         {:else}
           <p class="note">{t("players.none")}</p>
         {/if}

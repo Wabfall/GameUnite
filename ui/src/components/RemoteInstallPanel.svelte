@@ -17,7 +17,7 @@
 {#if dl}
   <div class="install-panel downloading" data-download={dl.key}>
     <div class="ip-head">
-      <DownloadRing fraction={fraction} size={40} label={dl.name} showPercent />
+      <DownloadRing {fraction} size={40} label={dl.name} showPercent />
       <span>{statusLine(dl, lang())}</span>
     </div>
     {#if dl.backend === "steam" && dl.state.kind === "waitingForClient"}

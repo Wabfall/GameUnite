@@ -35,7 +35,15 @@
 <div class="saver" aria-hidden="true">
   {#key g.id}
     {#if s.video}
-      <video class="saver-media" src={mediaUrl(g.id, "video")} autoplay muted playsinline onended={() => next()} onerror={() => next(1000)}></video>
+      <video
+        class="saver-media"
+        src={mediaUrl(g.id, "video")}
+        autoplay
+        muted
+        playsinline
+        onended={() => next()}
+        onerror={() => next(1000)}
+      ></video>
     {:else}
       <img class="saver-media kb" src={mediaUrl(g.id, "art", "backdrop")} alt="" onerror={() => next(1000)} />
     {/if}

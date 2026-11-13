@@ -4,7 +4,9 @@
 
   let { info, answers = $bindable({}) }: { info: any; answers: any } = $props();
   const found = $derived(info ?? {});
-  const candidates = $derived((found.candidates ?? []) as { path: string; system: string | null; counts: Record<string, number> }[]);
+  const candidates = $derived(
+    (found.candidates ?? []) as { path: string; system: string | null; counts: Record<string, number> }[],
+  );
   const systems = $derived((found.scratchSystems ?? []) as string[]);
 
   function selected(path: string): boolean {
@@ -23,17 +25,27 @@
       .join(" · ");
   }
   function addFolder() {
-    void ui.askText(t("setup.roms.add"), "", (path) => {
-      if (!path.trim()) return;
-      answers.extraPaths = [...(answers.extraPaths ?? []), path.trim()];
-      void ui.closeModal();
-    }, { hint: t("setup.roms.add_hint") });
+    void ui.askText(
+      t("setup.roms.add"),
+      "",
+      (path) => {
+        if (!path.trim()) return;
+        answers.extraPaths = [...(answers.extraPaths ?? []), path.trim()];
+        void ui.closeModal();
+      },
+      { hint: t("setup.roms.add_hint") },
+    );
   }
   function pickDrive() {
-    void ui.askText(t("setup.roms.scratch_drive"), "", (path) => {
-      answers.scratchDrive = path.trim();
-      void ui.closeModal();
-    }, { hint: t("setup.roms.scratch_hint") });
+    void ui.askText(
+      t("setup.roms.scratch_drive"),
+      "",
+      (path) => {
+        answers.scratchDrive = path.trim();
+        void ui.closeModal();
+      },
+      { hint: t("setup.roms.scratch_hint") },
+    );
   }
   function toggleSystem(id: string) {
     const list = (answers.scratchSystems ?? []) as string[];
@@ -61,7 +73,12 @@
       <button class="fx set-item" data-roms-action="add" tabindex="-1" onclick={addFolder}>
         <span>{t("setup.roms.add")}</span>
       </button>
-      <button class="fx set-item" data-roms-action="scratch" tabindex="-1" onclick={() => (answers.scratch = !answers.scratch)}>
+      <button
+        class="fx set-item"
+        data-roms-action="scratch"
+        tabindex="-1"
+        onclick={() => (answers.scratch = !answers.scratch)}
+      >
         <span>{t("setup.roms.scratch")}</span>
         <i class="toggle" class:on={answers.scratch}></i>
       </button>

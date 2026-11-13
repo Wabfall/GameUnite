@@ -26,7 +26,13 @@ describe("setting items", () => {
     expect(valueText(choice, s, "Oui", "Non")).toBe("6 s");
     if (choice.kind !== "choice") throw new Error();
     expect(choiceOptions(choice, s).map((o) => o.on)).toEqual([false, true]);
-    const lang: Item = { kind: "choice", id: "l", label: "Langue", path: "language", options: [{ value: null, label: "Système" }] };
+    const lang: Item = {
+      kind: "choice",
+      id: "l",
+      label: "Langue",
+      path: "language",
+      options: [{ value: null, label: "Système" }],
+    };
     expect(valueText(lang, s, "", "")).toBe("Système");
   });
 });

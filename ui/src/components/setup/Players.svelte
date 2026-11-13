@@ -25,7 +25,7 @@
   <div class="set-panel wide">
     <div class="set-items">
       {#if players.length}
-        <PlayersList {players} makeFirst={makeFirst} />
+        <PlayersList {players} {makeFirst} />
       {:else}
         <p class="note">{t("players.none")}</p>
       {/if}

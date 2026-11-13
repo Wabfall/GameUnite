@@ -46,10 +46,9 @@ export class Gu {
   async emit(event: string, payload: unknown): Promise<void> {
     await this.page.evaluate(
       ([event, payload]) =>
-        (window as unknown as { __TAURI_INTERNALS__: { invoke: (c: string, a: unknown) => Promise<unknown> } }).__TAURI_INTERNALS__.invoke(
-          "plugin:event|emit",
-          { event, payload },
-        ),
+        (
+          window as unknown as { __TAURI_INTERNALS__: { invoke: (c: string, a: unknown) => Promise<unknown> } }
+        ).__TAURI_INTERNALS__.invoke("plugin:event|emit", { event, payload }),
       [event, payload] as const,
     );
   }
@@ -279,7 +278,16 @@ export const test = base.extend<{
       delete clean.esdeDataDir;
       delete clean.esdeInstallDir;
       delete clean.romDir;
-      clean.pcGames = { steam: false, epic: false, ubisoft: false, gog: false, ea: false, battlenet: false, xbox: false, showOwned: false };
+      clean.pcGames = {
+        steam: false,
+        epic: false,
+        ubisoft: false,
+        gog: false,
+        ea: false,
+        battlenet: false,
+        xbox: false,
+        showOwned: false,
+      };
       clean.library = { roots: [] };
       writeFileSync(join(fx.data, "settings.json"), JSON.stringify(clean, null, 2));
       home = join(root, "home");
@@ -322,7 +330,8 @@ export const test = base.extend<{
     if (failed || crashed) {
       // Kept for the log (`gameunite/logs`) and the library as the test left it.
       await info.attach("data folder", { body: root });
-      if (crashed) throw new Error(`gameunite.exe exited during the test (code ${running.child.exitCode}); data in ${root}`);
+      if (crashed)
+        throw new Error(`gameunite.exe exited during the test (code ${running.child.exitCode}); data in ${root}`);
       return;
     }
     // WebView2 lets go of its profile a moment after the process ends.

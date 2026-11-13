@@ -30,7 +30,13 @@
   }
 
   async function saveOrder() {
-    await ui.setSetting("library.systemOrder", systemOrder(list.map((s) => s.id), hidden));
+    await ui.setSetting(
+      "library.systemOrder",
+      systemOrder(
+        list.map((s) => s.id),
+        hidden,
+      ),
+    );
   }
 
   async function toggle(i: number) {
@@ -93,7 +99,8 @@
         {#each list as s, i (s.id)}
           <button class="fx set-item" class:grab={grab === i} data-sys-row={i} tabindex="-1" onclick={() => toggle(i)}>
             <span>
-              {grab === i ? "⇅" : "≡"} {s.fullName}
+              {grab === i ? "⇅" : "≡"}
+              {s.fullName}
               {#if s.source === "override"}
                 <em class="src">{t("systems.source.override")}</em>
               {:else if s.source === "esde"}

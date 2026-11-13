@@ -15,7 +15,13 @@ class FakeCtx {
   }
   createOscillator() {
     const ramp = () => {};
-    return { type: "", frequency: { setValueAtTime: ramp, exponentialRampToValueAtTime: ramp }, connect: (n: unknown) => n, start: () => this.started.push("osc"), stop: () => {} };
+    return {
+      type: "",
+      frequency: { setValueAtTime: ramp, exponentialRampToValueAtTime: ramp },
+      connect: (n: unknown) => n,
+      start: () => this.started.push("osc"),
+      stop: () => {},
+    };
   }
   createBufferSource() {
     return { buffer: null as unknown, connect: (n: unknown) => n, start: () => this.started.push("file") };
@@ -33,12 +39,15 @@ describe("theme sounds", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("keeps only known sound keys", () => {
-    expect(themeSoundUrls({ move: "clic.ogg", boom: "x.ogg" }, "http://gu.localhost/")).toEqual({ move: "http://gu.localhost/theme/clic.ogg" });
+    expect(themeSoundUrls({ move: "clic.ogg", boom: "x.ogg" }, "http://gu.localhost/")).toEqual({
+      move: "http://gu.localhost/theme/clic.ogg",
+    });
   });
 
   it("plays the theme's file, and the synthesised sound when it failed", async () => {
     vi.stubGlobal("AudioContext", FakeCtx);
-    const fetcher = async (url: string) => new Response(url.endsWith("ok.ogg") ? new Uint8Array([1, 2]) : new Uint8Array());
+    const fetcher = async (url: string) =>
+      new Response(url.endsWith("ok.ogg") ? new Uint8Array([1, 2]) : new Uint8Array());
     await sfx.setThemeSounds({ move: "http://x/ok.ogg", accept: "http://x/bad.ogg" }, fetcher);
     const ctx = (sfx as unknown as { ctx: FakeCtx }).ctx;
     sfx.play("move");

@@ -104,7 +104,11 @@ export const actions = {
       await ui.openModal({
         kind: "choice",
         title,
-        options: list.map((v, i) => ({ id: v, label: `${i + 1}. ${label(v)}`, detail: i ? t("set.list.top") : undefined })),
+        options: list.map((v, i) => ({
+          id: v,
+          label: `${i + 1}. ${label(v)}`,
+          detail: i ? t("set.list.top") : undefined,
+        })),
         pick: async (id) => {
           const next = [id, ...list.filter((x) => x !== id)];
           if (await ui.setSetting(path, next)) await show(next);
@@ -174,7 +178,11 @@ export const actions = {
     }
   },
   /** A list of values for a theme line; `set` applies the one picked. */
-  themeChoice: (title: string, options: { value: unknown; label: string; on: boolean }[], set: (v: unknown) => Promise<void>) =>
+  themeChoice: (
+    title: string,
+    options: { value: unknown; label: string; on: boolean }[],
+    set: (v: unknown) => Promise<void>,
+  ) =>
     ui.openModal({
       kind: "choice",
       title,
@@ -282,20 +290,26 @@ export const actions = {
   },
   /** A host on a network without multicast: address, then fingerprint, then code. */
   addRemoteByAddress: async () => {
-    await ui.askText(t("set.remote.client.address"), "", async (v) => {
-      const addr = v.trim().includes(":") ? v.trim() : `${v.trim()}:47800`;
-      try {
-        const fingerprint = await api.remoteFingerprint(addr);
-        await api.remotePairStart(addr, fingerprint);
-        await ui.closeModal();
-        await askRemoteCode(addr, addr, fingerprint);
-      } catch (e) {
-        ui.notify(ui.errorText(e));
-      }
-    }, { max: 80 });
+    await ui.askText(
+      t("set.remote.client.address"),
+      "",
+      async (v) => {
+        const addr = v.trim().includes(":") ? v.trim() : `${v.trim()}:47800`;
+        try {
+          const fingerprint = await api.remoteFingerprint(addr);
+          await api.remotePairStart(addr, fingerprint);
+          await ui.closeModal();
+          await askRemoteCode(addr, addr, fingerprint);
+        } catch (e) {
+          ui.notify(ui.errorText(e));
+        }
+      },
+      { max: 80 },
+    );
   },
   forgetRemoteHost: async (host: ClientHostView) => {
-    if (!(await ui.confirm(t("set.remote.client.forget.confirm", { name: host.name }), t("set.remote.client.forget")))) return;
+    if (!(await ui.confirm(t("set.remote.client.forget.confirm", { name: host.name }), t("set.remote.client.forget"))))
+      return;
     try {
       await api.remoteForget(host.id);
       ui.settingsVersion++;
@@ -422,7 +436,11 @@ export const actions = {
       const lines = runs.map((r) =>
         [
           r.script,
-          r.error ? t("set.events.error", { e: r.error }) : r.timedOut ? t("set.events.timeout") : t("set.events.code", { c: r.exitCode ?? "?" }),
+          r.error
+            ? t("set.events.error", { e: r.error })
+            : r.timedOut
+              ? t("set.events.timeout")
+              : t("set.events.code", { c: r.exitCode ?? "?" }),
           ...r.toasts.map((m) => `  « ${m} »`),
         ].join(" · "),
       );
@@ -439,9 +457,7 @@ export const actions = {
         return;
       }
       const android = ui.capabilities?.platform === "android";
-      const found = android
-        ? t("android.update.found", { v: u.version })
-        : t("set.update.found", { v: u.version });
+      const found = android ? t("android.update.found", { v: u.version }) : t("set.update.found", { v: u.version });
       if (await ui.confirm(found, t("set.update.install"))) {
         ui.notify(t(android ? "android.update.installing" : "set.update.installing"));
         await api.installUpdate();
