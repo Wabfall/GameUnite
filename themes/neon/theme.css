@@ -1,0 +1,120 @@
+/* Néon: a tropical night in the 80s. Hot pink tubes, a cyan print offset, a grid running to the
+   horizon. The values are in theme.json; this file only adds what the variables do not cover.
+   Everything that moves stops with reduced animations (end of the file). */
+
+:root {
+  --neon-pink: 255, 42, 157;
+  --neon-cyan: 25, 230, 255;
+  --neon-sun: 255, 225, 77;
+  --neon-night: 18, 4, 44;
+}
+
+/* The display font ships in one cut (extra-bold italic): never thicken or slant it again. */
+body { font-synthesis: none; }
+
+/* ---------- scanlines, over everything but the manual reader ---------- */
+body::after { content: ""; position: fixed; inset: 0; z-index: 60; pointer-events: none; mix-blend-mode: multiply;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .18) 0, rgba(0, 0, 0, .18) 1px, transparent 1px, transparent 3px); }
+body[data-view="manual"]::after { display: none; }
+
+/* ---------- background: the game's image, saturated, under a pink and cyan haze ---------- */
+.stage img.soft { filter: blur(var(--bg-blur)) saturate(1.7) contrast(1.08) brightness(var(--bg-dim)); }
+.stage::after { background:
+  linear-gradient(90deg, rgba(var(--ink-rgb), .94) 0%, rgba(var(--ink-rgb), .5) 36%, rgba(var(--ink-rgb), 0) 64%),
+  linear-gradient(0deg, var(--ink) 6%, rgba(var(--ink-rgb), .86) 40%, rgba(var(--ink-rgb), 0) 66%),
+  linear-gradient(200deg, rgba(var(--neon-pink), .3) 0%, rgba(var(--neon-pink), 0) 42%),
+  linear-gradient(340deg, rgba(var(--neon-cyan), .16) 0%, rgba(var(--neon-cyan), 0) 38%); }
+.g-bg::after { background:
+  linear-gradient(90deg, rgba(var(--ink-rgb), .95) 0%, rgba(var(--ink-rgb), .72) 44%, rgba(var(--ink-rgb), .12) 78%),
+  linear-gradient(0deg, rgba(var(--ink-rgb), .92), rgba(var(--ink-rgb), 0) 55%),
+  linear-gradient(200deg, rgba(var(--neon-pink), .28) 0%, rgba(var(--neon-pink), 0) 45%); }
+
+/* ---------- pages without a game image: a striped sun setting behind a grid ---------- */
+.veil { overflow: hidden; background: rgba(var(--ink-rgb), .88); }
+.veil::before { content: ""; position: absolute; right: 9vw; bottom: 26vh; width: 46vh; aspect-ratio: 1; border-radius: 50%; translate: 0 36%; opacity: .6;
+  background: linear-gradient(180deg, rgb(var(--neon-sun)) 0%, #ff8a3d 38%, rgb(var(--neon-pink)) 78%);
+  -webkit-mask-image: linear-gradient(180deg, #000 0 46%, transparent 46% 48.5%, #000 48.5% 55%, transparent 55% 58.5%, #000 58.5% 64%, transparent 64% 69%, #000 69% 73.5%, transparent 73.5% 80%, #000 80% 83.5%, transparent 83.5%);
+  mask-image: linear-gradient(180deg, #000 0 46%, transparent 46% 48.5%, #000 48.5% 55%, transparent 55% 58.5%, #000 58.5% 64%, transparent 64% 69%, #000 69% 73.5%, transparent 73.5% 80%, #000 80% 83.5%, transparent 83.5%); }
+.veil::after { content: ""; position: absolute; left: 0; right: 0; top: 74vh; height: 34vh; transform-origin: 50% 0; transform: perspective(40vh) rotateX(70deg);
+  border-top: 2px solid rgb(var(--neon-cyan)); box-shadow: 0 -6px 34px rgba(var(--neon-pink), .7);
+  background-color: var(--ink);
+  background-image:
+    linear-gradient(180deg, var(--ink) 0%, rgba(var(--ink-rgb), 0) 60%),
+    linear-gradient(rgba(var(--neon-pink), .5) 2px, transparent 2px),
+    linear-gradient(90deg, rgba(var(--neon-pink), .5) 2px, transparent 2px);
+  background-size: 100% 100%, 100% 4vh, 6vh 100%;
+  background-position: 0 0, 0 0, 50% 0;
+  animation: neon-floor 1.8s linear infinite; }
+@keyframes neon-floor { to { background-position: 0 0, 0 4vh, 50% 0; } }
+
+/* ---------- top bar ---------- */
+.tabs { padding: 4px; box-shadow: inset 0 0 0 1px rgba(var(--neon-pink), .6), 5px 5px 0 rgba(var(--neon-cyan), .5); }
+.tab { padding: 7px 18px; font-size: calc(17px * var(--fs)); letter-spacing: .06em; text-transform: uppercase; }
+.tab.on { background: none; color: rgb(var(--neon-cyan)); text-shadow: 0 0 12px rgba(var(--neon-cyan), .8); box-shadow: inset 0 -2px 0 rgb(var(--neon-cyan)); }
+.tab.f { background: var(--accent); color: var(--on-accent); text-shadow: none; box-shadow: 3px 3px 0 rgb(var(--neon-cyan)); }
+.clock { font-size: calc(21px * var(--fs)); letter-spacing: .06em; color: rgb(var(--neon-cyan)); text-shadow: 0 0 12px rgba(var(--neon-cyan), .7); }
+
+/* ---------- titles: slanted capitals with a print offset ---------- */
+.hero-name, .p-head h1, .saver-name, .editor-head h1, .scraper-head h1 { text-transform: uppercase; letter-spacing: .01em; line-height: .95;
+  text-shadow: .045em .045em 0 rgb(var(--neon-pink)), -.02em -.02em 0 rgba(var(--neon-cyan), .9), 0 0 .5em rgba(var(--neon-pink), .55); }
+.hero-name { font-size: calc(clamp(38px, 5.6vw, 84px) * var(--fs)); transform: rotate(-2.5deg); transform-origin: 0 100%; animation: neon-slide .5s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes neon-slide { from { opacity: 0; transform: rotate(-2.5deg) translate(-36px, 12px); } }
+.p-head h1 { font-size: calc(clamp(40px, 5.4vw, 80px) * var(--fs)); }
+.hero-logo { filter: drop-shadow(3px 3px 0 rgba(var(--neon-pink), .85)) drop-shadow(0 0 22px rgba(var(--neon-pink), .35)); }
+.hero-svg { filter: brightness(0) invert(1) drop-shadow(3px 3px 0 rgb(var(--neon-pink))) drop-shadow(0 0 18px rgba(var(--neon-pink), .5)); }
+.hero .meta .chip, .meta .chip { border-color: rgba(var(--neon-cyan), .7); color: rgb(var(--neon-cyan)); }
+.row h2, .sect h2, .set-h, .dl-block h2 { font-size: calc(22px * var(--fs)); letter-spacing: .06em; text-transform: uppercase; }
+.row.cur h2 { color: rgb(var(--neon-cyan)); text-shadow: 0 0 14px rgba(var(--neon-cyan), .7); animation: neon-breathe 4.5s ease-in-out infinite; }
+@keyframes neon-breathe { 50% { text-shadow: 0 0 24px rgba(var(--neon-cyan), .95); } }
+.facts dt, .filter-modal h3 { color: rgba(var(--neon-cyan), .8); }
+
+/* ---------- tiles: a lit tube around the focused one ---------- */
+.tile { box-shadow: 0 10px 22px rgba(0, 0, 0, .55); }
+.tile .shade { background: linear-gradient(0deg, rgba(var(--ink-rgb), .88), rgba(var(--ink-rgb), 0) 60%); }
+.tile .shade.strong { background: linear-gradient(20deg, rgba(var(--ink-rgb), .9) 10%, rgba(var(--neon-pink), .18) 75%); }
+.tile .tname { font-size: calc(21px * var(--fs)); letter-spacing: .02em; line-height: 1; text-transform: uppercase; }
+.tile.poster .tname { font-size: calc(18px * var(--fs)); }
+.tile .cname { letter-spacing: .01em; text-transform: uppercase; text-shadow: .05em .05em 0 rgb(var(--neon-pink)); }
+.tile .ccount { color: rgb(var(--neon-cyan)); }
+.tile .slogo { filter: brightness(0) invert(1) drop-shadow(0 0 10px rgba(var(--neon-pink), .8)); }
+.tile .glare { background: radial-gradient(circle at var(--gx, 30%) var(--gy, 0%), rgba(var(--neon-cyan), .3), rgba(var(--neon-cyan), 0) 55%); }
+.tile.f { box-shadow:
+  0 0 0 var(--focus-outline, 0px) var(--accent),
+  6px 6px 0 var(--focus-outline, 0px) rgba(var(--neon-cyan), .95),
+  0 0 var(--focus-glow-size, 0px) var(--focus-glow, transparent),
+  0 26px 46px rgba(0, 0, 0, var(--focus-shadow, .6)); }
+.tile.f::after { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .6); animation: neon-tube 8s linear infinite; }
+@keyframes neon-tube { 0%, 93%, 95%, 96.5%, 98%, 100% { opacity: 1; } 94% { opacity: .5; } 97% { opacity: .7; } }
+.tile.more { font-size: calc(17px * var(--fs)); letter-spacing: .05em; text-transform: uppercase; }
+.tile.more.f b { color: var(--on-accent); }
+/* Small enough to stay clear of the next row's title under the zoomed tile. */
+.cap { top: calc(100% + 14px); font-family: var(--display); font-size: calc(14px * var(--fs)); letter-spacing: .05em; text-transform: uppercase; color: rgb(var(--neon-cyan)); text-shadow: 0 0 10px rgba(var(--neon-cyan), .6); }
+
+/* ---------- buttons, chips, keys, lists ---------- */
+.btn { font-size: calc(18px * var(--fs)); letter-spacing: .05em; text-transform: uppercase; box-shadow: inset 0 0 0 2px rgba(var(--neon-pink), .6); }
+.btn.ghost { box-shadow: inset 0 0 0 2px rgba(var(--neon-cyan), .5); }
+.btn.f { box-shadow: 5px 5px 0 rgb(var(--neon-cyan)), 0 0 30px rgba(var(--neon-pink), .55); }
+.chipb.on { color: rgb(var(--neon-cyan)); box-shadow: inset 0 0 0 1px rgba(var(--neon-cyan), .6); }
+.chipb.f, .key.f, .opt.f, .set-sec.f, .set-item.f, .toast-action.f { box-shadow: 4px 4px 0 rgb(var(--neon-cyan)); }
+.key { font-size: calc(clamp(16px, 1.5vw, 24px) * var(--fs)); }
+.set-sec.on { color: rgb(var(--neon-cyan)); }
+.set-sec.f, .set-item.f { color: var(--on-accent); }
+.toggle.on { background: rgb(var(--neon-pink)); box-shadow: 0 0 12px rgba(var(--neon-pink), .7); }
+.query { text-transform: uppercase; }
+.query .caret { background: rgb(var(--neon-cyan)); box-shadow: 0 0 12px rgb(var(--neon-cyan)); }
+.ruler span.on { color: var(--on-accent); background: var(--accent); }
+.hints b, .saver-hint b { border-color: rgba(var(--neon-pink), .9); }
+
+/* ---------- panels: night glass, pink edge, cyan offset ---------- */
+.panel { background: rgba(var(--neon-night), .96); box-shadow: 0 0 0 2px rgb(var(--neon-pink)), 10px 10px 0 rgba(var(--neon-cyan), .85), 0 30px 80px rgba(0, 0, 0, .7); }
+.panel h2, .dl-info h2 { font-size: calc(32px * var(--fs)); letter-spacing: .03em; text-transform: uppercase; }
+.toast, .session-end { background: rgba(var(--neon-night), .94); box-shadow: 0 0 0 1px rgba(var(--neon-pink), .9), 5px 5px 0 rgba(var(--neon-cyan), .7); }
+.bigletter { background: rgba(var(--neon-night), .94); color: rgb(var(--neon-pink)); text-shadow: 5px 5px 0 rgb(var(--neon-cyan)); box-shadow: 0 0 0 2px rgb(var(--neon-pink)), 0 0 60px rgba(var(--neon-pink), .5); }
+.g-cover { box-shadow: 0 0 0 2px rgb(var(--neon-pink)), 9px 9px 0 rgba(var(--neon-cyan), .85), 0 30px 60px rgba(0, 0, 0, .6); }
+.code-modal .slot.on { box-shadow: 4px 4px 0 rgb(var(--neon-cyan)); }
+
+/* ---------- reduced animations: nothing scrolls, breathes or flickers ---------- */
+body.reduced .veil::after, body.reduced .row.cur h2, body.reduced .tile.f::after, body.reduced .hero-name { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .veil::after, .row.cur h2, .tile.f::after, .hero-name { animation: none !important; }
+}

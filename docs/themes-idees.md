@@ -23,6 +23,8 @@ Mood: soft, bright, cosy. A living room on a Sunday morning. Made for Animal Cro
 
 ## Neon (retro-futuristic, 80s spirit)
 
+A first version exists: `themes/neon/` (see `docs/themes.md`, section 9). Not done yet: sounds, chromatic aberration, camera shake.
+
 Mood: tropical night, VHS, synthwave, the colorful violence of Hotline Miami. Take inspiration from the aesthetic, never copy a game (no logo, font or visual from Hotline Miami).
 
 - Very dark purple-black background, perspective grid or striped sun on the horizon.

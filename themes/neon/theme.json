@@ -1,0 +1,60 @@
+{
+  "name": "Néon",
+  "version": "1.0",
+  "author": "GameUnite",
+  "colors": {
+    "background": "#0d0221",
+    "surface": "#1b0a3a",
+    "glass": "#2b0f5e",
+    "glassOpacity": 0.55,
+    "text": "#fbeaff",
+    "accent": "#ff2a9d",
+    "accentText": "#14021f",
+    "favorite": "#ffe14d"
+  },
+  "fonts": {
+    "display": { "family": "Barlow Condensed", "file": "BarlowCondensed-ExtraBoldItalic.ttf" },
+    "text": null
+  },
+  "radius": 0,
+  "backdrop": { "blur": 14, "dim": 0.62 },
+  "focus": {
+    "scale": 108,
+    "tilt": true,
+    "bounce": true,
+    "glow": "#ff2a9d",
+    "glowSize": 38,
+    "outline": 3,
+    "shadow": 0.7
+  },
+  "accents": {
+    "arcade": "#ffe14d",
+    "dreamcast": "#ff9a3d",
+    "gamegear": "#3dffa2",
+    "gb": "#3dffa2",
+    "gba": "#c79bff",
+    "gbc": "#ffe14d",
+    "gc": "#c79bff",
+    "mastersystem": "#ff7a6b",
+    "megadrive": "#19e6ff",
+    "n3ds": "#ff7a6b",
+    "n64": "#3dffa2",
+    "nds": "#ff5cb8",
+    "neogeo": "#ffe14d",
+    "nes": "#ff7a6b",
+    "pcengine": "#ff9a3d",
+    "ps2": "#19e6ff",
+    "ps3": "#ff9a3d",
+    "psp": "#c79bff",
+    "psx": "#ffe14d",
+    "saturn": "#ff9a3d",
+    "snes": "#c79bff",
+    "switch": "#ff7a6b",
+    "wii": "#19e6ff",
+    "wiiu": "#19e6ff",
+    "windows": "#ff5cb8",
+    "xbox": "#3dffa2",
+    "xbox360": "#3dffa2"
+  },
+  "preview": "preview.jpg"
+}
