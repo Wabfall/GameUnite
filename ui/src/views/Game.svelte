@@ -19,6 +19,7 @@
   import GameMeta from "../components/GameMeta.svelte";
   import InstallPanel from "../components/InstallPanel.svelte";
   import Poster from "../components/Poster.svelte";
+  import RemoteInstallPanel from "../components/RemoteInstallPanel.svelte";
 
   let { id, pkey, active }: { id: number; pkey: number; active: boolean } = $props();
   let d = $state<GameDetail | null>(null);
@@ -185,9 +186,13 @@
           {/if}
           <div class="actions">
             {#if remote && !remote.alt}
-              <button class="fx btn" data-act="remote" tabindex="-1" onclick={() => ui.launchRemote(g.id, g.name)}>
-                <svg viewBox="0 0 16 16"><path d={PLAY} /></svg>{t("game.play_on", { host: remoteHost })}
-              </button>
+              {#if g.installed === false}
+                <RemoteInstallPanel {g} {remote} hostName={remoteHost} />
+              {:else}
+                <button class="fx btn" data-act="remote" tabindex="-1" onclick={() => ui.launchRemote(g.id, g.name)}>
+                  <svg viewBox="0 0 16 16"><path d={PLAY} /></svg>{t("game.play_on", { host: remoteHost })}
+                </button>
+              {/if}
             {:else if g.installed === false || dl || g.updateAvailable}
               <InstallPanel {g} {store} />
             {:else if resume}

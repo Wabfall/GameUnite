@@ -63,6 +63,12 @@
   }
 
   $effect(() => {
+    void ui.refreshRemoteDownloads();
+    const timer = setInterval(() => void ui.refreshRemoteDownloads(), 2000);
+    return () => clearInterval(timer);
+  });
+
+  $effect(() => {
     ui.extraHints = [["sound", t("download.move_top")]];
     ui.navHook = (n) => {
       if (n !== "sound") return false;
@@ -141,4 +147,31 @@
       {/each}
     </section>
   {/if}
+
+  {#each ui.hostDownloads as h (h.host)}
+    {#if h.online && (h.downloads.items.length || h.downloads.completed.length)}
+      <section class="dl-block">
+        <h2>{t("download.on_host", { host: h.name })}</h2>
+        {#each h.downloads.items as d (d.key)}
+          <div class="dl-line">
+            {#if d.state.kind === "running" && d.progress.total}
+              <DownloadRing
+                fraction={d.progress.done / d.progress.total}
+                size={30}
+                label={d.name}
+              />
+            {/if}
+            <span class="dl-name">{d.name}</span>
+            <span class="dl-status">{statusLine(d, lang())}</span>
+          </div>
+        {/each}
+        {#each h.downloads.completed as d (d.key)}
+          <div class="dl-line done">
+            <span class="dl-name">{d.name}</span>
+            <span class="dl-status">{statusLine(d, lang())}</span>
+          </div>
+        {/each}
+      </section>
+    {/if}
+  {/each}
 </div>

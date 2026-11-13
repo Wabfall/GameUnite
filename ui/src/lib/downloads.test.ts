@@ -1,6 +1,55 @@
 import { describe, expect, it } from "vitest";
 import type { Download } from "./bindings/Download";
-import { overall, ringDash, statusLine, tileState } from "./downloads";
+import type { GameSummary } from "./bindings/GameSummary";
+import type { HostDownloadsView } from "./bindings/HostDownloadsView";
+import type { RemoteDownload } from "./bindings/RemoteDownload";
+import { hostDownload, hostDownloadPlace, overall, ringDash, statusLine, tileState } from "./downloads";
+
+const game = (over: Partial<GameSummary> = {}): GameSummary => ({
+  id: 1,
+  systemId: "steam",
+  systemName: "Steam",
+  name: "Silksong",
+  year: null,
+  genre: null,
+  rating: null,
+  playersMax: null,
+  favorite: false,
+  lastPlayed: null,
+  playtimeS: 0,
+  playCount: 0,
+  media: [],
+  excerpt: null,
+  hidden: false,
+  installed: false,
+  key: "steam:1",
+  remoteHost: null,
+  remoteAltHost: null,
+  updateAvailable: false,
+  remoteGame: null,
+  ...over,
+});
+
+const remote = (over: Partial<RemoteDownload> = {}): RemoteDownload => ({
+  key: "steam:1",
+  name: "Silksong",
+  backend: "steam",
+  state: { kind: "running" },
+  progress: { done: 1e9, total: 2e9, speedBps: null, etaS: null },
+  addedAt: 0,
+  finishedAt: null,
+  update: false,
+  game: null,
+  ...over,
+});
+
+const host = (items: RemoteDownload[], over: Partial<HostDownloadsView> = {}): HostDownloadsView => ({
+  host: "h1",
+  name: "Salon",
+  online: true,
+  downloads: { items, completed: [] },
+  ...over,
+});
 
 describe("downloads display", () => {
   const running: Download = {
@@ -50,5 +99,33 @@ describe("downloads display", () => {
         },
       ]),
     ).toBeCloseTo(4.5e9 / 8.2e9);
+  });
+});
+
+describe("host downloads", () => {
+  it("matches a remote-only row by its host library row id", () => {
+    const only = remote({ key: "steam:9", game: "42" });
+    const g = game({ remoteHost: "h1", remoteGame: "42", key: "remote:h1:42" });
+    expect(hostDownload(g, [host([only])])).toBe(only);
+  });
+
+  it("matches a local row with a remote alternative by its store key", () => {
+    const copy = remote({ key: "steam:1", game: "7" });
+    const g = game({ remoteAltHost: "h1", remoteHost: null, key: "steam:1" });
+    expect(hostDownload(g, [host([copy])])).toBe(copy);
+  });
+
+  it("does not match when the host is offline", () => {
+    const only = remote({ key: "steam:9", game: "42" });
+    const g = game({ remoteHost: "h1", remoteGame: "42", key: "remote:h1:42" });
+    expect(hostDownload(g, [host([only], { online: false })])).toBeUndefined();
+  });
+
+  it("gives the 1-based place of the item in its host queue", () => {
+    const first = remote({ key: "steam:8", game: "41" });
+    const second = remote({ key: "steam:9", game: "42" });
+    const g = game({ remoteHost: "h1", remoteGame: "42", key: "remote:h1:42" });
+    expect(hostDownloadPlace(g, [host([first, second])])).toBe(2);
+    expect(hostDownloadPlace(game({ key: "epic:A" }), [host([first, second])])).toBe(0);
   });
 });

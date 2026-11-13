@@ -28,6 +28,7 @@ import type { GameSummary } from "./bindings/GameSummary";
 import type { GenreCount } from "./bindings/GenreCount";
 import type { HomeRow } from "./bindings/HomeRow";
 import type { HomeSpec } from "./bindings/HomeSpec";
+import type { HostDownloadsView } from "./bindings/HostDownloadsView";
 import type { InputMap } from "./bindings/InputMap";
 import type { InstallProgress } from "./bindings/InstallProgress";
 import type { InstallTarget } from "./bindings/InstallTarget";
@@ -231,6 +232,9 @@ export const api = {
   remotePairFinish: (addr: string, fingerprint: string, code: string) =>
     invoke<ClientHostView>("remote_pair_finish", { addr, fingerprint, code }),
   remoteForget: (id: string) => invoke<void>("remote_forget", { id }),
+  remoteDownloads: () => invoke<HostDownloadsView[]>("remote_downloads"),
+  remoteInstall: (host: string, game: string) => invoke<void>("remote_install", { host, game }),
+  remoteResync: () => invoke<void>("remote_resync"),
   setupState: () => invoke<SetupState>("setup_state"),
   setupStepInfo: (step: Step) => invoke<unknown>("setup_step_info", { step }),
   setupStepApply: (step: Step, answers: Record<string, unknown>) =>
