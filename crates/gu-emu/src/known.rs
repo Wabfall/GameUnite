@@ -30,6 +30,10 @@ pub struct EmulatorDef {
     pub exe_starts: &'static [&'static str],
     /// ES-DE find-rule names (`es_find_rules.xml`) that point to this emulator.
     pub esde_rules: &'static [&'static str],
+    /// Flathub id: its exports bin is the executable and `~/.var/app/<id>/config` its data.
+    pub flatpak_id: Option<&'static str>,
+    /// Data folder under `~/.config` (native or AppImage) and under the Flatpak's `config`.
+    pub xdg_root: Option<&'static str>,
     /// `(marker, data root relative to the executable's folder)`.
     pub portable: &'static [(Marker, &'static str)],
     /// Data root of a non-portable install: `%APPDATA%`, `%LOCALAPPDATA%`, `%DOCUMENTS%`.
@@ -64,6 +68,8 @@ pub static KNOWN: &[EmulatorDef] = &[
         name: "RetroArch",
         exe_starts: &["retroarch"],
         esde_rules: &["RETROARCH"],
+        flatpak_id: Some("org.libretro.RetroArch"),
+        xdg_root: Some("retroarch"),
         portable: &[(Marker::Always, "")],
         installed: None,
         // RetroArch puts retroarch.cfg and retroarch-core-options.cfg in .../RetroArch/config.
@@ -87,6 +93,8 @@ pub static KNOWN: &[EmulatorDef] = &[
         name: "PCSX2",
         exe_starts: &["pcsx2"],
         esde_rules: &["PCSX2"],
+        flatpak_id: Some("net.pcsx2.PCSX2"),
+        xdg_root: Some("PCSX2"),
         portable: &[
             (Marker::File("portable.ini"), ""),
             (Marker::File("portable.txt"), ""),
@@ -105,6 +113,8 @@ pub static KNOWN: &[EmulatorDef] = &[
         name: "DuckStation",
         exe_starts: &["duckstation"],
         esde_rules: &["DUCKSTATION"],
+        flatpak_id: Some("org.duckstation.DuckStation"),
+        xdg_root: Some("duckstation"),
         portable: &[(Marker::File("portable.txt"), "")],
         installed: Some(r"%DOCUMENTS%\DuckStation"),
         installed_macos: Some("~/Library/Application Support/DuckStation"),
@@ -120,6 +130,8 @@ pub static KNOWN: &[EmulatorDef] = &[
         name: "Dolphin",
         exe_starts: &["dolphin"],
         esde_rules: &["DOLPHIN"],
+        flatpak_id: Some("org.DolphinEmu.dolphin-emu"),
+        xdg_root: Some("dolphin-emu"),
         portable: &[
             (Marker::File("portable.txt"), "User"),
             (Marker::Dir("User"), "User"),
@@ -170,6 +182,8 @@ pub static KNOWN: &[EmulatorDef] = &[
         name: "PPSSPP",
         exe_starts: &["ppsspp"],
         esde_rules: &["PPSSPP"],
+        flatpak_id: Some("org.ppsspp.PPSSPP"),
+        xdg_root: Some("ppsspp"),
         portable: &[(Marker::UnlessFile("installed.txt"), "memstick")],
         installed: Some(r"%DOCUMENTS%\PPSSPP"),
         // The official macOS build keeps its user data in ~/.config/ppsspp (PPSSPP docs).
@@ -193,6 +207,8 @@ pub static KNOWN: &[EmulatorDef] = &[
         name: "Azahar",
         exe_starts: &["azahar", "citra", "lime3ds"],
         esde_rules: &["AZAHAR", "CITRA", "LIME3DS"],
+        flatpak_id: Some("org.azahar_emu.Azahar"),
+        xdg_root: Some("azahar"),
         portable: &[(Marker::Dir("user"), "user")],
         installed: Some(r"%APPDATA%\Azahar"),
         installed_macos: Some("~/Library/Application Support/Azahar"),
@@ -208,6 +224,8 @@ pub static KNOWN: &[EmulatorDef] = &[
         name: "Eden",
         exe_starts: &["eden", "yuzu", "suyu", "citron", "sudachi", "torzu"],
         esde_rules: &["EDEN"],
+        flatpak_id: Some("dev.eden_emu.eden"),
+        xdg_root: Some("eden"),
         portable: &[(Marker::Dir("user"), "user")],
         installed: Some(r"%APPDATA%\eden"),
         installed_macos: Some("~/Library/Application Support/eden"),
@@ -223,6 +241,8 @@ pub static KNOWN: &[EmulatorDef] = &[
         name: "Ryujinx",
         exe_starts: &["ryujinx"],
         esde_rules: &["RYUJINX"],
+        flatpak_id: None,
+        xdg_root: Some("Ryujinx"),
         portable: &[(Marker::Dir("portable"), "portable")],
         installed: Some(r"%APPDATA%\Ryujinx"),
         installed_macos: Some("~/Library/Application Support/Ryujinx"),
@@ -238,6 +258,8 @@ pub static KNOWN: &[EmulatorDef] = &[
         name: "Cemu",
         exe_starts: &["cemu"],
         esde_rules: &["CEMU"],
+        flatpak_id: Some("info.cemu.Cemu"),
+        xdg_root: Some("Cemu"),
         portable: &[
             (Marker::Dir("portable"), "portable"),
             (Marker::File("settings.xml"), ""),
@@ -278,6 +300,8 @@ pub static KNOWN: &[EmulatorDef] = &[
         name: "RPCS3",
         exe_starts: &["rpcs3"],
         esde_rules: &["RPCS3"],
+        flatpak_id: Some("net.rpcs3.RPCS3"),
+        xdg_root: Some("rpcs3"),
         portable: &[(Marker::Always, "")],
         installed: None,
         installed_macos: Some("~/Library/Application Support/rpcs3"),
@@ -313,6 +337,8 @@ pub static KNOWN: &[EmulatorDef] = &[
         name: "xemu",
         exe_starts: &["xemu"],
         esde_rules: &["XEMU"],
+        flatpak_id: Some("app.xemu.xemu"),
+        xdg_root: Some("xemu"),
         portable: &[(Marker::File("xemu.toml"), "")],
         installed: Some(r"%APPDATA%\xemu\xemu"),
         installed_macos: Some("~/Library/Application Support/xemu/xemu"),
@@ -328,6 +354,8 @@ pub static KNOWN: &[EmulatorDef] = &[
         name: "Xenia Canary",
         exe_starts: &["xenia"],
         esde_rules: &["XENIA"],
+        flatpak_id: None,
+        xdg_root: Some("xenia"),
         portable: &[(Marker::File("portable.txt"), "")],
         installed: Some(r"%DOCUMENTS%\Xenia"),
         // Xenia is DirectX/Windows only: no macOS data root.
@@ -344,6 +372,8 @@ pub static KNOWN: &[EmulatorDef] = &[
         name: "melonDS",
         exe_starts: &["melonds"],
         esde_rules: &["MELONDS"],
+        flatpak_id: Some("net.kuribo64.melonDS"),
+        xdg_root: Some("melonDS"),
         portable: &[(Marker::Always, "")],
         installed: None,
         // Qt's ConfigLocation is ~/Library/Preferences on macOS; melonDS.toml lives there.
@@ -356,6 +386,8 @@ pub static KNOWN: &[EmulatorDef] = &[
         name: "Flycast",
         exe_starts: &["flycast"],
         esde_rules: &["FLYCAST"],
+        flatpak_id: Some("org.flycast.Flycast"),
+        xdg_root: Some("flycast"),
         portable: &[(Marker::Always, "")],
         installed: None,
         installed_macos: Some("~/Library/Application Support/Flycast"),
@@ -367,6 +399,8 @@ pub static KNOWN: &[EmulatorDef] = &[
         name: "MAME",
         exe_starts: &["mame"],
         esde_rules: &["MAME"],
+        flatpak_id: Some("org.mamedev.MAME"),
+        xdg_root: Some("mame"),
         portable: &[(Marker::Always, "")],
         installed: None,
         // MAME's macOS inipath starts with $HOME/Library/Application Support/mame.
@@ -379,6 +413,8 @@ pub static KNOWN: &[EmulatorDef] = &[
         name: "Vita3K",
         exe_starts: &["vita3k"],
         esde_rules: &["VITA3K"],
+        flatpak_id: None,
+        xdg_root: Some("Vita3K"),
         portable: &[(Marker::Always, "")],
         installed: None,
         // Vita3K's macOS pref path is ~/Library/Application Support/Vita3K/Vita3K.
@@ -391,6 +427,8 @@ pub static KNOWN: &[EmulatorDef] = &[
         name: "shadPS4",
         exe_starts: &["shadps4"],
         esde_rules: &["SHADPS4"],
+        flatpak_id: Some("net.shadps4.shadPS4"),
+        xdg_root: Some("shadPS4"),
         portable: &[(Marker::Always, "")],
         installed: None,
         // The macOS build's user folder is not documented yet; no adapter reads it.
@@ -402,6 +440,13 @@ pub static KNOWN: &[EmulatorDef] = &[
 
 /// The emulator of an executable, from the longest matching start of its name.
 pub fn identify(exe: &Path) -> Option<&'static EmulatorDef> {
+    let file = exe.file_name()?.to_string_lossy().to_lowercase();
+    if let Some(def) = KNOWN.iter().find(|e| {
+        e.flatpak_id
+            .is_some_and(|id| id.eq_ignore_ascii_case(&file))
+    }) {
+        return Some(def);
+    }
     let stem = exe.file_stem()?.to_string_lossy().to_lowercase();
     KNOWN
         .iter()
@@ -453,6 +498,26 @@ mod tests {
             "xenia"
         );
         assert!(identify(Path::new(r"C:\x\notepad.exe")).is_none());
+    }
+
+    #[test]
+    fn flatpak_exports_are_identified_by_their_id() {
+        assert_eq!(
+            identify(Path::new(
+                "/home/u/.local/share/flatpak/exports/bin/net.pcsx2.PCSX2"
+            ))
+            .unwrap()
+            .id,
+            "pcsx2"
+        );
+        assert_eq!(
+            identify(Path::new(
+                "/var/lib/flatpak/exports/bin/org.libretro.RetroArch"
+            ))
+            .unwrap()
+            .id,
+            "retroarch"
+        );
     }
 
     #[test]

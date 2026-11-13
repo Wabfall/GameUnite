@@ -140,9 +140,14 @@ pub(crate) mod tests {
                     "APPDATA" => PathBuf::from(r"C:\Users\u\AppData\Roaming"),
                     "LOCALAPPDATA" => PathBuf::from(r"C:\Users\u\AppData\Local"),
                     "DOCUMENTS" => PathBuf::from(r"C:\Users\u\Documents"),
+                    "HOME" => PathBuf::from(r"C:\Users\u"),
                     _ => return None,
                 })
             })
+        }
+
+        fn home(&self) -> Option<PathBuf> {
+            self.known("HOME")
         }
     }
 

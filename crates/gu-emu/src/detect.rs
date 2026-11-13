@@ -36,6 +36,8 @@ pub trait DirEnv {
     fn is_dir(&self, p: &Path) -> bool;
     /// `APPDATA`, `LOCALAPPDATA`, `DOCUMENTS`, `HOME`.
     fn known(&self, name: &str) -> Option<PathBuf>;
+    /// `$HOME`, for the Linux XDG and Flatpak roots.
+    fn home(&self) -> Option<PathBuf>;
 }
 
 pub struct RealDirs;
@@ -55,6 +57,10 @@ impl DirEnv for RealDirs {
             "HOME" => dirs::home_dir(),
             _ => None,
         }
+    }
+
+    fn home(&self) -> Option<PathBuf> {
+        dirs::home_dir()
     }
 }
 
@@ -85,6 +91,34 @@ fn expand(template: &str, env: &dyn DirEnv) -> Option<PathBuf> {
 }
 
 /// Detection for the running system.
+/// A Flatpak export (`…/exports/bin/<id>`) keeps its data in the app's sandbox.
+fn flatpak_root(exe: &Path, def: &EmulatorDef, env: &dyn DirEnv) -> Option<PathBuf> {
+    let id = def.flatpak_id?;
+    let text = exe.to_string_lossy();
+    if !(text.ends_with(&format!("/exports/bin/{id}"))
+        || text.contains(&format!("/.var/app/{id}/")))
+    {
+        return None;
+    }
+    Some(
+        env.home()?
+            .join(".var/app")
+            .join(id)
+            .join("config")
+            .join(def.xdg_root?),
+    )
+}
+
+/// Native and AppImage installs on Linux use `~/.config/<xdg_root>`.
+fn xdg_root(exe: &Path, def: &EmulatorDef, env: &dyn DirEnv) -> Option<PathBuf> {
+    let text = exe.to_string_lossy();
+    if !(cfg!(not(windows)) || text.starts_with('/')) {
+        return None;
+    }
+    Some(env.home()?.join(".config").join(def.xdg_root?))
+}
+
+>>>>>>> cbe83a9 (feat(linux): Flatpak data roots, system SDL3, Vulkan GPU and the Deck preset)
 pub fn detect(exe: &Path, env: &dyn DirEnv) -> Option<Detected> {
     detect_on(exe, env, HostOs::current())
 }
@@ -113,10 +147,16 @@ pub fn detect_on(exe: &Path, env: &dyn DirEnv, host: HostOs) -> Option<Detected>
             hit.then(|| dir.join(root))
         })
     };
-    let (layout, root) = match (portable, installed) {
-        (Some(root), _) => (Layout::Portable, root),
-        (None, Some(t)) => (Layout::Installed, expand(t, env)?),
-        (None, None) => (Layout::Portable, dir.clone()),
+    let (layout, root) = if let Some(root) = flatpak_root(exe, def, env) {
+        (Layout::Installed, root)
+    } else if let Some(root) = xdg_root(exe, def, env) {
+        (Layout::Installed, root)
+    } else {
+        match (portable, installed) {
+            (Some(root), _) => (Layout::Portable, root),
+            (None, Some(t)) => (Layout::Installed, expand(t, env)?),
+            (None, None) => (Layout::Portable, dir.clone()),
+        }
     };
     Some(Detected {
         def,
@@ -200,6 +240,9 @@ mod tests {
         }
         fn known(&self, name: &str) -> Option<PathBuf> {
             self.known.get(name).cloned()
+        }
+        fn home(&self) -> Option<PathBuf> {
+            self.known.get("HOME").cloned()
         }
     }
 
@@ -391,6 +434,29 @@ mod tests {
             .unwrap()
             .to_string_lossy()
             .contains("{GAME}"));
+    }
+
+    #[test]
+    fn flatpak_and_linux_appimage_roots() {
+        let mut f = fake();
+        f.known.insert("HOME".into(), PathBuf::from("/home/u"));
+        let d = detect(
+            Path::new("/home/u/.local/share/flatpak/exports/bin/net.pcsx2.PCSX2"),
+            &f,
+        )
+        .unwrap();
+        assert_eq!(
+            d.root,
+            PathBuf::from("/home/u/.var/app/net.pcsx2.PCSX2/config/PCSX2")
+        );
+        assert_eq!(d.layout, Layout::Installed);
+
+        let d = detect(Path::new("/home/u/Applications/PCSX2.AppImage"), &f).unwrap();
+        assert_eq!(d.root, PathBuf::from("/home/u/.config/PCSX2"));
+        assert_eq!(d.layout, Layout::Installed);
+
+        let d = detect(Path::new("/usr/bin/retroarch"), &f).unwrap();
+        assert_eq!(d.root, PathBuf::from("/home/u/.config/retroarch"));
     }
 
     #[test]
