@@ -166,6 +166,11 @@ pub fn uninstall_entries() -> Vec<crate::uninstall::UninstallEntry> {
         .collect()
 }
 
+#[cfg(not(windows))]
+pub fn uninstall_entries() -> Vec<crate::uninstall::UninstallEntry> {
+    Vec::new()
+}
+
 /// `<drive>:\XboxGames` on every fixed drive that has one.
 pub fn xbox_roots() -> Vec<PathBuf> {
     ('C'..='Z')
