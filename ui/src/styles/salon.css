@@ -107,7 +107,7 @@ body.handoff .stage::after { opacity: 0; }
 
 /* ---------- vignettes ---------- */
 .tile { position: relative; flex: none; border: 0; padding: 0; background: var(--ink-2); border-radius: calc(12px * var(--rk)); cursor: pointer; outline: none; text-align: left;
-  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1);
+  transform: perspective(900px) rotateX(calc(var(--rx, 0deg) * var(--focus-tilt, 1))) rotateY(calc(var(--ry, 0deg) * var(--focus-tilt, 1))) scale(1);
   transition: transform .28s cubic-bezier(.2,.8,.2,1), box-shadow .28s; box-shadow: 0 8px 18px rgba(0,0,0,.35); }
 .tile.wide, .tile.coll { width: var(--tile-w); aspect-ratio: 16 / 9; }
 .tile.poster { width: var(--poster-w); aspect-ratio: 2 / 3; }
@@ -131,7 +131,10 @@ body.handoff .stage::after { opacity: 0; }
 .tile.fav .heart { display: grid; }
 .tile.more { display: grid; place-items: center; background: var(--glass); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); font-family: var(--display); font-weight: 700; font-size: calc(15px * var(--fs)); color: var(--fg-dim); text-align: center; line-height: 1.4; }
 .tile.more b { display: block; font-size: calc(30px * var(--fs)); font-weight: 600; color: var(--fg); }
-.tile.f { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.1); box-shadow: 0 26px 46px rgba(0,0,0,.6); z-index: 2; }
+.tile.f { transform: perspective(900px) rotateX(calc(var(--rx, 0deg) * var(--focus-tilt, 1))) rotateY(calc(var(--ry, 0deg) * var(--focus-tilt, 1))) scale(var(--focus-scale, 1.1));
+  box-shadow: 0 26px 46px rgba(0,0,0,var(--focus-shadow, .6)), 0 0 var(--focus-glow-size, 0px) var(--focus-glow, transparent), 0 0 0 var(--focus-outline, 0px) var(--accent);
+  animation: var(--focus-anim, none); z-index: 2; }
+@keyframes gu-bounce { 0% { scale: 1; } 45% { scale: 1.045; } 100% { scale: 1; } }
 .tile.f .glare { opacity: 1; }
 .tile.f::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(255,255,255,.28); pointer-events: none; }
 .tile.more.f { background: var(--accent); color: var(--on-accent); }
