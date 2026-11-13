@@ -191,7 +191,7 @@ Superseded by R3 ([`2026-11-12-remote-play-r1-r4.md`](2026-11-12-remote-play-r1-
 
 - [x] **Step 1:** S3's steps on Android: welcome, ROM folders (SAF picker instead of the probe: Android cannot scan storage without a grant; propose "Pick your ROM folder" first, then optional others), emulators (A2.2), BIOS (A2.3), streaming host (A1.4), accounts (ScreenScraper, RetroAchievements), home app (A0.3), usage access (optional, A1.2). Steps hidden through P0's capabilities and `stepsToShow`.
 - [x] **Step 2:** e2e is desktop-only; write `android-a2.md`: a freshly reset handheld set up from GameUnite alone, every system confirmation counted, until a first game runs.
-- [ ] **Step 3:** PR "feat: emulators and setup on Android (A2)".
+- [x] **Step 3:** PR "feat: emulators and setup on Android (A2)".
 
 ---
 
