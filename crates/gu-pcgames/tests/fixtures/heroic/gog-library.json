@@ -1,0 +1,21 @@
+{
+  "games": [
+    {
+      "runner": "gog",
+      "app_name": "1207664663",
+      "title": "The Witcher 3",
+      "is_installed": true,
+      "folder_name": "The Witcher 3",
+      "namespace": "the_witcher_3_wild_hunt"
+    },
+    {
+      "runner": "gog",
+      "app_name": "1207659013",
+      "title": "Akalabeth: World of Doom",
+      "is_installed": false,
+      "folder_name": "",
+      "namespace": "akalabeth_world_of_doom"
+    }
+  ],
+  "totalGames": 2
+}
