@@ -9,6 +9,8 @@ import type { ClientHostView } from "./bindings/ClientHostView";
 import type { CollectionRow } from "./bindings/CollectionRow";
 import type { DeviceView } from "./bindings/DeviceView";
 import type { FoundHostView } from "./bindings/FoundHostView";
+import type { FrontendReport } from "./bindings/FrontendReport";
+import type { FrontendRow } from "./bindings/FrontendRow";
 import type { DirRow } from "./bindings/DirRow";
 import type { DownloadFinished } from "./bindings/DownloadFinished";
 import type { EditField } from "./bindings/EditField";
@@ -31,6 +33,7 @@ import type { HomeSpec } from "./bindings/HomeSpec";
 import type { InputMap } from "./bindings/InputMap";
 import type { InstallProgress } from "./bindings/InstallProgress";
 import type { InstallTarget } from "./bindings/InstallTarget";
+import type { Kind } from "./bindings/Kind";
 import type { LaunchFailure } from "./bindings/LaunchFailure";
 import type { LibraryChanged } from "./bindings/LibraryChanged";
 import type { MediaKind } from "./bindings/MediaKind";
@@ -164,6 +167,11 @@ export const api = {
   resetPad: (kind: string) => invoke<InputMap>("reset_pad", { kind }),
   systemList: () => invoke<SystemEntry[]>("system_list"),
   rootsList: () => invoke<RootRow[]>("roots_list"),
+  /** RetroBat, LaunchBox, Pegasus and Playnite found on this PC. */
+  frontendsDetect: () => invoke<FrontendRow[]>("frontends_detect"),
+  /** Dry run: the preview report; a real run merges the other frontend's library. */
+  frontendImport: (kind: Kind, dir: string, dryRun: boolean) =>
+    invoke<FrontendReport>("frontend_import", { kind, dir, dryRun }),
   rootAdd: (path: string, system: string | null) => invoke<string>("root_add", { path, system }),
   rootRemove: (id: string) => invoke<void>("root_remove", { id }),
   rootSetWatch: (id: string, on: boolean) => invoke<void>("root_set_watch", { id, on }),

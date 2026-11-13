@@ -69,6 +69,19 @@ pub struct StartupInfo {
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
+pub struct ExistingFrontend {
+    pub kind: gu_frontends::Kind,
+    /// The install folder, the Pegasus metadata file, or Playnite's library folder.
+    pub dir: String,
+    pub games: usize,
+    /// Most recent modification of its data files, in Unix seconds (0: unknown).
+    #[ts(type = "number")]
+    pub modified: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct ExistingInfo {
     pub found: bool,
     pub location: Option<String>,
@@ -76,6 +89,8 @@ pub struct ExistingInfo {
     pub import: bool,
     /// Keep the ES-DE gamelists in sync only when ES-DE was used in the last 30 days.
     pub sync: bool,
+    /// RetroBat, LaunchBox, Pegasus and Playnite found on this PC.
+    pub frontends: Vec<ExistingFrontend>,
 }
 
 pub fn existing_info(
@@ -83,6 +98,7 @@ pub fn existing_info(
     games: u32,
     last_used: Option<i64>,
     now: i64,
+    frontends: Vec<ExistingFrontend>,
 ) -> ExistingInfo {
     let recent = last_used.is_some_and(|at| now - at <= 30 * 86_400 && now - at >= -86_400);
     ExistingInfo {
@@ -91,6 +107,7 @@ pub fn existing_info(
         games,
         import: games > 0,
         sync: games > 0 && recent,
+        frontends,
     }
 }
 
@@ -311,17 +328,17 @@ mod tests {
     fn existing_esde_is_imported_and_synced_only_when_recent() {
         let dir = Path::new(r"C:\ES-DE");
         let now = 1_000_000_000;
-        let old = existing_info(Some(dir), 120, Some(now - 40 * 86_400), now);
+        let old = existing_info(Some(dir), 120, Some(now - 40 * 86_400), now, Vec::new());
         assert!(old.found && old.import);
         assert!(!old.sync, "used 40 days ago");
 
-        let recent = existing_info(Some(dir), 120, Some(now - 3 * 86_400), now);
+        let recent = existing_info(Some(dir), 120, Some(now - 3 * 86_400), now, Vec::new());
         assert!(recent.import && recent.sync);
 
-        let empty = existing_info(Some(dir), 0, Some(now - 3 * 86_400), now);
+        let empty = existing_info(Some(dir), 0, Some(now - 3 * 86_400), now, Vec::new());
         assert!(empty.found && !empty.import && !empty.sync);
 
-        let none = existing_info(None, 0, None, now);
+        let none = existing_info(None, 0, None, now, Vec::new());
         assert!(!none.found && !none.import && !none.sync);
     }
 

@@ -31,4 +31,18 @@ describe("setup flow", () => {
     expect((stores.stores as Record<string, boolean>).gog).toBe(true);
     expect((stores.stores as Record<string, boolean>).steam).toBe(true);
   });
+
+  it("shows the existing step for another frontend and ticks the latest one only", () => {
+    const shown = stepsToShow({ existing: { found: false, frontends: [{ kind: "pegasus", dir: "E:\\roms" }] } });
+    expect(shown).toContain("existing");
+
+    const answers = defaultAnswers("existing", {
+      frontends: [
+        { kind: "pegasus", dir: "E:\\roms", games: 12, modified: 20 },
+        { kind: "playnite", dir: "C:\\Playnite", games: 3, modified: 20 },
+      ],
+    });
+    const ticked = (answers.frontends as { kind: string; import: boolean }[]).filter((f) => f.import);
+    expect(ticked.map((f) => f.kind)).toEqual(["playnite"]);
+  });
 });

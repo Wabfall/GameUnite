@@ -1820,6 +1820,7 @@ dependencies = [
  "gu-downloads",
  "gu-emu",
  "gu-events",
+ "gu-frontends",
  "gu-http",
  "gu-input",
  "gu-install",
@@ -2317,6 +2318,7 @@ dependencies = [
  "quick-xml 0.37.5",
  "serde",
  "tempfile",
+ "ts-rs",
 ]
 
 [[package]]

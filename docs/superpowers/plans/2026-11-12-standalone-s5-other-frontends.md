@@ -274,9 +274,9 @@ fn reads_gamelists_media_and_collections() {
 - Create: `ui/src/views/ImportFrontend.svelte`
 - Modify: `ui/src/components/setup/Existing.svelte` (S3), `ui/src/lib/settings/sections.ts`, i18n files
 
-- [ ] **Step 1: Write the failing Vitest test** for a `reportLines(report)` helper (new `ui/src/lib/frontends.ts`): "212 games matched", "48 descriptions and 30 covers added", "12 favorites", "3 collections", "15 games not in your game folders: add E:\other?" (only the non-zero lines, in this order).
-- [ ] **Step 2: Run it to verify it fails**, then **implement**: the screen runs a dry run first and shows its report, A imports, then shows the final report with "Add this folder" buttons for the suggested roots (S1's `root_add`, then a re-import). The setup's `existing` step lists every detected frontend next to ES-DE with "Import" ticked for the most recently used one only (most recent modification date of its data files). Settings › Library gets "Import from another frontend".
-- [ ] **Step 3: Run** `npm --prefix ui run test && npm --prefix ui run check && cargo test --workspace`. Expected: PASS.
+- [x] **Step 1: Write the failing Vitest test** for a `reportLines(report)` helper (new `ui/src/lib/frontends.ts`): "212 games matched", "48 descriptions and 30 covers added", "12 favorites", "3 collections", "15 games not in your game folders: add E:\other?" (only the non-zero lines, in this order).
+- [x] **Step 2: Run it to verify it fails**, then **implement**: the screen runs a dry run first and shows its report, A imports, then shows the final report with "Add this folder" buttons for the suggested roots (S1's `root_add`, then a re-import). The setup's `existing` step lists every detected frontend next to ES-DE with "Import" ticked for the most recently used one only (most recent modification date of its data files). Settings › Library gets "Import from another frontend".
+- [x] **Step 3: Run** `npm --prefix ui run test && npm --prefix ui run check && cargo test --workspace`. Expected: PASS.
 - [ ] **Step 4: Commit** `feat(ui): import from another frontend, with a preview and a report`.
 
 ---

@@ -15,6 +15,7 @@ gu-core.workspace = true
 gu-downloads.workspace = true
 gu-emu.workspace = true
 gu-events.workspace = true
+gu-frontends.workspace = true
 gu-http.workspace = true
 gu-input.workspace = true
 gu-install.workspace = true

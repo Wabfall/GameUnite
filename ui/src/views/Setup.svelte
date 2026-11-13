@@ -130,7 +130,21 @@
         toggleChoice(t("setup.existing.import"), [
           { id: "import", label: t("setup.existing.import"), on: a.import === true },
           { id: "sync", label: t("setup.existing.sync"), on: a.sync === true },
-        ], (id) => (a[id] = !a[id]));
+          ...((a.frontends ?? []) as { kind: string; dir: string; import?: boolean }[]).map((f, i) => ({
+            id: `f:${i}`,
+            label: `${t(`frontends.kind.${f.kind}`)} \u00b7 ${f.dir}`,
+            on: f.import === true,
+          })),
+        ], (id) => {
+          if (id.startsWith("f:")) {
+            const index = Number(id.slice(2));
+            const list = (a.frontends ?? []) as { import?: boolean }[];
+            list[index] = { ...list[index], import: !list[index].import };
+            a.frontends = list;
+          } else {
+            a[id] = !a[id];
+          }
+        });
         return;
       case "stores":
         toggleChoice(

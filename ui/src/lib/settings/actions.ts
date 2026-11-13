@@ -53,6 +53,7 @@ export const actions = {
   openEmulators: () => ui.open({ kind: "emulators" }),
   openSystemFiles: () => ui.open({ kind: "system_files" }),
   openRoots: () => ui.open({ kind: "roots" }),
+  openImportFrontend: () => ui.open({ kind: "import_frontend" }),
   openUnrecognised: () => ui.open({ kind: "unrecognised" }),
   openOrganise: (rootId: string) => ui.open({ kind: "organise", rootId }),
   openPlayers: () => ui.open({ kind: "players" }),

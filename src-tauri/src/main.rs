@@ -3,6 +3,7 @@
 mod auth_window;
 mod commands;
 mod commands_downloads;
+mod commands_frontends;
 mod commands_remote;
 mod commands_remote_client;
 mod commands_roots;
@@ -187,6 +188,8 @@ fn main() {
             commands_roots::organise_plan,
             commands_roots::organise_apply,
             commands_roots::organise_undo,
+            commands_frontends::frontends_detect,
+            commands_frontends::frontend_import,
             commands::home_spec,
             commands::set_home_spec,
             commands::reset_home,

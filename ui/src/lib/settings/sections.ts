@@ -341,6 +341,7 @@ function libraryItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
     { kind: "action", id: "systems", label: t("set.systems"), value: `${shown} / ${c.systems.length}`, run: a.openSystemsEditor },
     { kind: "sep", id: "sep1" },
     toggle("showHidden", t("set.showHiddenGames"), "library.showHiddenGames"),
+    { kind: "action", id: "importFrontend", label: t("frontends.settings"), run: a.openImportFrontend },
     { kind: "sep", id: "sep2" },
     {
       kind: "choice",
