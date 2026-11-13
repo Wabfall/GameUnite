@@ -97,6 +97,16 @@ pub fn serve_file(path: &Path, range: Option<&str>) -> Response<Vec<u8>> {
 
 pub fn respond(state: &AppState, req: &Request<Vec<u8>>) -> Response<Vec<u8>> {
     let uri = req.uri();
+    if let Some(id) = uri
+        .path()
+        .trim_start_matches('/')
+        .strip_prefix("theme-preview/")
+    {
+        return match state.theme_preview(id) {
+            Some(p) => serve_file(&p, None),
+            None => status(StatusCode::NOT_FOUND),
+        };
+    }
     if let Some(name) = uri.path().trim_start_matches('/').strip_prefix("theme/") {
         return match state.theme_file(name) {
             Some(p) => serve_file(&p, None),

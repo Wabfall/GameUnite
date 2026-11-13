@@ -2326,6 +2326,10 @@ impl AppState {
         )
     }
 
+    pub fn theme_preview(&self, id: &str) -> Option<PathBuf> {
+        themes::preview_file(&self.paths.themes_dir(), id)
+    }
+
     pub fn event_scripts(&self) -> Vec<EventScripts> {
         let root = self.paths.scripts_dir();
         Event::ALL
@@ -2957,6 +2961,32 @@ mod tests {
         );
         assert_eq!(
             get("gu://localhost/theme/absent.woff2").status(),
+            StatusCode::NOT_FOUND
+        );
+    }
+
+    #[test]
+    fn theme_previews_through_the_media_protocol() {
+        use crate::protocol::respond;
+        use tauri::http::{Request, StatusCode};
+        let (_tmp, s) = state();
+        let id = s.duplicate_theme("salon", "Apercu").unwrap();
+        let dir = s.paths.themes_dir().join(&id);
+        std::fs::write(dir.join("apercu.png"), b"png").unwrap();
+        s.set_theme_value(&id, "preview", json!("apercu.png"))
+            .unwrap();
+        let get = |u: &str| respond(&s, &Request::builder().uri(u).body(Vec::new()).unwrap());
+        // Not the active theme: its preview is still served.
+        assert_eq!(
+            get(&format!("gu://localhost/theme-preview/{id}")).status(),
+            StatusCode::OK
+        );
+        assert_eq!(
+            get("gu://localhost/theme-preview/salon").status(),
+            StatusCode::NOT_FOUND
+        );
+        assert_eq!(
+            get("gu://localhost/theme-preview/..%2F..").status(),
             StatusCode::NOT_FOUND
         );
     }

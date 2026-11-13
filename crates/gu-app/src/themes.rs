@@ -363,9 +363,7 @@ fn file_ok(dir: Option<&Path>, name: &str, exts: &[&str], max: u64) -> bool {
     {
         return false;
     }
-    dir.is_none_or(|d| {
-        std::fs::metadata(d.join(name)).is_ok_and(|m| m.is_file() && m.len() <= max)
-    })
+    dir.is_none_or(|d| std::fs::metadata(d.join(name)).is_ok_and(|m| m.is_file() && m.len() <= max))
 }
 
 /// Refusals: `theme_invalid:<path>`.
@@ -785,9 +783,8 @@ mod tests {
             ("gros.wav", 1_048_577),
             ("apercu.png", 10),
         ]);
-        let ok = |j: serde_json::Value| {
-            check(&serde_json::from_value::<Theme>(j).unwrap(), Some(&dir))
-        };
+        let ok =
+            |j: serde_json::Value| check(&serde_json::from_value::<Theme>(j).unwrap(), Some(&dir));
         assert_eq!(
             ok(json!({
                 "backdrop": { "layer": { "file": "fond.webm", "place": "replace", "opacity": 0.8 } },
@@ -796,18 +793,44 @@ mod tests {
             })),
             Ok(())
         );
-        assert_eq!(ok(json!({ "backdrop": { "layer": { "file": "absent.png" } } })), Err("theme_invalid:backdrop.layer".into()));
-        assert_eq!(ok(json!({ "backdrop": { "layer": { "file": "clic.ogg" } } })), Err("theme_invalid:backdrop.layer".into()));
-        assert_eq!(ok(json!({ "backdrop": { "layer": { "file": "fond.webm", "opacity": 2 } } })), Err("theme_invalid:backdrop.layer".into()));
-        assert_eq!(ok(json!({ "sounds": { "boom": "clic.ogg" } })), Err("theme_invalid:sounds.boom".into()));
-        assert_eq!(ok(json!({ "sounds": { "move": "gros.wav" } })), Err("theme_invalid:sounds.move".into()));
-        assert_eq!(ok(json!({ "sounds": { "move": "../clic.ogg" } })), Err("theme_invalid:sounds.move".into()));
-        assert_eq!(ok(json!({ "preview": "clic.ogg" })), Err("theme_invalid:preview".into()));
+        assert_eq!(
+            ok(json!({ "backdrop": { "layer": { "file": "absent.png" } } })),
+            Err("theme_invalid:backdrop.layer".into())
+        );
+        assert_eq!(
+            ok(json!({ "backdrop": { "layer": { "file": "clic.ogg" } } })),
+            Err("theme_invalid:backdrop.layer".into())
+        );
+        assert_eq!(
+            ok(json!({ "backdrop": { "layer": { "file": "fond.webm", "opacity": 2 } } })),
+            Err("theme_invalid:backdrop.layer".into())
+        );
+        assert_eq!(
+            ok(json!({ "sounds": { "boom": "clic.ogg" } })),
+            Err("theme_invalid:sounds.boom".into())
+        );
+        assert_eq!(
+            ok(json!({ "sounds": { "move": "gros.wav" } })),
+            Err("theme_invalid:sounds.move".into())
+        );
+        assert_eq!(
+            ok(json!({ "sounds": { "move": "../clic.ogg" } })),
+            Err("theme_invalid:sounds.move".into())
+        );
+        assert_eq!(
+            ok(json!({ "preview": "clic.ogg" })),
+            Err("theme_invalid:preview".into())
+        );
     }
 
     #[test]
     fn duplicate_copies_sounds_layers_and_preview() {
-        let (tmp, dir) = theme_dir_with(&[("clic.ogg", 10), ("fond.mp4", 10), ("apercu.webp", 10), ("notes.txt", 10)]);
+        let (tmp, dir) = theme_dir_with(&[
+            ("clic.ogg", 10),
+            ("fond.mp4", 10),
+            ("apercu.webp", 10),
+            ("notes.txt", 10),
+        ]);
         std::fs::write(
             dir.join("theme.json"),
             r#"{"sounds":{"move":"clic.ogg"},"backdrop":{"layer":{"file":"fond.mp4"}},"preview":"apercu.webp"}"#,
@@ -825,8 +848,15 @@ mod tests {
     #[test]
     fn preview_file_and_list() {
         let (tmp, dir) = theme_dir_with(&[("apercu.png", 10)]);
-        std::fs::write(dir.join("theme.json"), r#"{"name":"Essai","preview":"apercu.png"}"#).unwrap();
-        assert_eq!(preview_file(tmp.path(), "essai"), Some(dir.join("apercu.png")));
+        std::fs::write(
+            dir.join("theme.json"),
+            r#"{"name":"Essai","preview":"apercu.png"}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            preview_file(tmp.path(), "essai"),
+            Some(dir.join("apercu.png"))
+        );
         assert_eq!(preview_file(tmp.path(), "salon"), None);
         let l = list(tmp.path());
         assert!(l.iter().any(|e| e.id == "essai" && e.preview));

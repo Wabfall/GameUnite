@@ -54,6 +54,9 @@ pub fn mime_for(path: &Path) -> &'static str {
         "mp4" | "m4v" => "video/mp4",
         "webm" => "video/webm",
         "mkv" => "video/x-matroska",
+        "ogg" => "audio/ogg",
+        "wav" => "audio/wav",
+        "mp3" => "audio/mpeg",
         "pdf" => "application/pdf",
         _ => "application/octet-stream",
     }
@@ -63,6 +66,13 @@ pub fn mime_for(path: &Path) -> &'static str {
 mod tests {
     use super::*;
     use std::path::Path;
+
+    #[test]
+    fn audio_types() {
+        assert_eq!(mime_for(Path::new("a.ogg")), "audio/ogg");
+        assert_eq!(mime_for(Path::new("a.WAV")), "audio/wav");
+        assert_eq!(mime_for(Path::new("a.mp3")), "audio/mpeg");
+    }
 
     #[test]
     fn parses_ranges() {
