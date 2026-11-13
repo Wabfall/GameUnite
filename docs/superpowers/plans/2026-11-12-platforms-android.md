@@ -198,10 +198,10 @@ Add one test per real command family of the Android catalog (pick five systems w
 ### Task A3.1: Signed APK on GitHub Releases
 
 - [ ] **Step 1:** Create a release keystore (outside the repository; store it and its passwords in the password manager like the other secrets, and as GitHub Actions secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`). Losing it means users cannot update: keep two copies.
-- [ ] **Step 2:** Release job: `npm run tauri android build -- --apk --target aarch64` (and `armv7` only if a target device needs it), sign with `apksigner` (or Gradle signing config reading the secrets), upload `GameUnite-<version>-arm64.apk` to the GitHub release with its SHA-256 in the release notes.
-- [ ] **Step 3:** Updates: Tauri's updater does not cover Android; GameUnite on Android checks the GitHub latest release (same JSON endpoint as desktop or the GitHub API), and offers to download and install the new APK through A2.2's installer. Test from an older build.
-- [ ] **Step 4:** Obtainium: add the repository URL in Obtainium on the handheld, it finds the APK by its name pattern and installs it; write the steps in the README.
-- [ ] **Step 5:** `android-a3.md` and PR "build: signed Android APK on GitHub Releases (A3)".
+- [x] **Step 2:** Release job: `npm run tauri android build -- --apk --target aarch64` (and `armv7` only if a target device needs it), sign with `apksigner` (or Gradle signing config reading the secrets), upload `GameUnite-<version>-arm64.apk` to the GitHub release with its SHA-256 in the release notes.
+- [x] **Step 3:** Updates: Tauri's updater does not cover Android; GameUnite on Android checks the GitHub latest release (same JSON endpoint as desktop or the GitHub API), and offers to download and install the new APK through A2.2's installer. Test from an older build.
+- [x] **Step 4:** Obtainium: add the repository URL in Obtainium on the handheld, it finds the APK by its name pattern and installs it; write the steps in the README.
+- [x] **Step 5:** `android-a3.md` and PR "build: signed Android APK on GitHub Releases (A3)".
 
 ---
 
