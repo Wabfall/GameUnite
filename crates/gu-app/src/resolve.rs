@@ -430,6 +430,9 @@ mod tests {
         fn which(&self, _exe: &str) -> Option<PathBuf> {
             None
         }
+        fn home(&self) -> Option<PathBuf> {
+            None
+        }
         fn exists(&self, path: &Path) -> bool {
             self.files.contains(path)
         }
