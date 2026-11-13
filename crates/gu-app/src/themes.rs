@@ -668,4 +668,35 @@ mod tests {
         assert_eq!(v.id, "salon");
         assert!(v.warning.is_some());
     }
+
+    /// Salon's variables as they were before the theme extension work: never edit these lines.
+    const SALON_VARS: [(&str, &str); 19] = [
+        ("--ink", "#0b0c10"),
+        ("--ink-rgb", "11, 12, 16"),
+        ("--ink-2", "#15171d"),
+        ("--glass", "rgba(42, 44, 54, 0.55)"),
+        ("--fg", "#f4f5f7"),
+        ("--fg-rgb", "244, 245, 247"),
+        ("--glass-hi", "rgba(244, 245, 247, .16)"),
+        ("--fg-dim", "rgba(244, 245, 247, .64)"),
+        ("--fg-faint", "rgba(244, 245, 247, .38)"),
+        ("--accent", "#f4f5f7"),
+        ("--on-accent", "#0b0c10"),
+        ("--heart", "#ff5a6e"),
+        ("--k-tile", "1"),
+        ("--k-poster", "1"),
+        ("--k-sys", "1"),
+        ("--rk", "1"),
+        ("--bg-blur", "18px"),
+        ("--bg-dim", "0.75"),
+        ("--anchor-base", "55vh"),
+    ];
+
+    #[test]
+    fn salon_variables_do_not_change() {
+        let v = css_vars(&salon());
+        for (k, want) in SALON_VARS {
+            assert_eq!(v.get(k).map(String::as_str), Some(want), "{k}");
+        }
+    }
 }
