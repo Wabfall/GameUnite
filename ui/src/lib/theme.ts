@@ -71,3 +71,30 @@ export function systemAccent(node: HTMLElement, p: AccentParam): { update: (p: A
   apply(p);
   return { update: apply };
 }
+
+/** Mean relative luminance (0 to 1) of RGBA pixels. */
+export function averageLuminance(px: Uint8ClampedArray): number {
+  let sum = 0;
+  const n = px.length / 4;
+  for (let i = 0; i < px.length; i += 4) sum += (0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]) / 255;
+  return n ? sum / n : 0;
+}
+
+/** Text color over an image of that luminance. */
+export function onImage(lum: number): string {
+  return lum > 0.55 ? "#0b0c10" : "#ffffff";
+}
+
+/** Luminance of a loaded image, from a 16×16 copy; null if the canvas is not readable. */
+export function imageLuminance(img: HTMLImageElement): number | null {
+  try {
+    const c = document.createElement("canvas");
+    c.width = c.height = 16;
+    const ctx = c.getContext("2d");
+    if (!ctx) return null;
+    ctx.drawImage(img, 0, 0, 16, 16);
+    return averageLuminance(ctx.getImageData(0, 0, 16, 16).data);
+  } catch {
+    return null;
+  }
+}

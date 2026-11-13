@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ThemeView } from "./bindings/ThemeView";
-import { applyTheme, fontFaces, systemAccent, textOn, themeFile } from "./theme";
+import { applyTheme, averageLuminance, fontFaces, onImage, systemAccent, textOn, themeFile } from "./theme";
 
 const view = (over: Partial<ThemeView> = {}): ThemeView =>
   ({
@@ -63,5 +63,14 @@ describe("theme", () => {
     expect(el.style.getPropertyValue("--accent")).toBe("");
     a.update({ system: null, accents: {} });
     expect(el.dataset.system).toBeUndefined();
+  });
+
+  it("average luminance of RGBA pixels, and the text color over it", () => {
+    const white = new Uint8ClampedArray([255, 255, 255, 255, 255, 255, 255, 255]);
+    const black = new Uint8ClampedArray([0, 0, 0, 255, 0, 0, 0, 255]);
+    expect(averageLuminance(white)).toBeCloseTo(1);
+    expect(averageLuminance(black)).toBe(0);
+    expect(onImage(0.8)).toBe("#0b0c10");
+    expect(onImage(0.2)).toBe("#ffffff");
   });
 });
