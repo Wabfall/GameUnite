@@ -112,6 +112,15 @@ describe("settings sections", () => {
     expect(accent).toMatchObject({ value: "Bleu" });
   });
 
+  it("theme choice: a theme with a preview shows its image", () => {
+    const s = { ...settings, display: { theme: "salon", density: "auto", textScale: 100, overscan: 0 } } as unknown as Settings;
+    const c = { ...emptyContext(), themes: [{ id: "salon", name: "Salon", builtin: true, preview: false }, { id: "neon", name: "Néon", builtin: false, preview: true }] } as never;
+    const item = sectionItems("theme", s, c, noActions).find((i) => i.id === "theme");
+    const opts = item?.kind === "choice" ? item.options : [];
+    expect(opts.find((o) => o.value === "neon")?.image).toMatch(/theme-preview\/neon$/);
+    expect(opts.find((o) => o.value === "salon")?.image).toBeUndefined();
+  });
+
   it("Home: the editor and the default home", () => {
     expect(sectionItems("home", settings, emptyContext(), noActions).map((i) => i.id)).toEqual(["rows", "reset"]);
   });

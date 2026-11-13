@@ -251,7 +251,7 @@ async function stop(r: Running): Promise<void> {
 export const test = base.extend<{
   settings: Record<string, unknown>;
   videos: string[];
-  files: Record<string, string>;
+  files: Record<string, string | Buffer>;
   /** Files written under the ROM folder before it starts (`snes/game.zip`). */
   roms: Record<string, string | Buffer>;
   env: Record<string, string>;

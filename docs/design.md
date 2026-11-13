@@ -298,6 +298,8 @@ A theme is a `themes/<name>/` folder:
 
 The "Salon" theme (the prototype's) is built in. "Duplicate" creates an editable copy from the settings (colors, sizes, blur); built-in themes are never modified. An invalid theme is reported and replaced by Salon.
 
+The full list of fields, CSS variables and attributes is in docs/themes.md.
+
 ### 10.3 Display
 
 Automatic density based on window size (16:9 TV, 21:9 ultrawide, 16:10, small screen), configurable: text size, tile size, safe margins for TVs that crop the picture (overscan, 0 to 5 %).

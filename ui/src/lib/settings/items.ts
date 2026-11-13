@@ -5,7 +5,7 @@ import type { ChoiceOption } from "../launch";
 export const SECTIONS = ["interface", "home", "theme", "controls", "launch", "emulators", "quality", "cheevos", "library", "stores", "remote", "scraper", "saver", "parental", "events", "setup", "about"] as const;
 export type SectionId = (typeof SECTIONS)[number];
 
-export type Opt = { value: unknown; label: string; detail?: string };
+export type Opt = { value: unknown; label: string; detail?: string; image?: string };
 
 /** Capability a line needs to be useful; it is hidden when the platform lacks it. */
 export type Need = keyof Capabilities;
@@ -54,7 +54,7 @@ export function valueText(item: Item, s: unknown, on: string, off: string): stri
 /** The options of a choice, the current one ticked; ids are indexes. */
 export function choiceOptions(item: Extract<Item, { kind: "choice" }>, s: unknown): ChoiceOption[] {
   const v = getPath(s, item.path);
-  return item.options.map((o, i) => ({ id: String(i), label: o.label, detail: o.detail, on: same(o.value, v) }));
+  return item.options.map((o, i) => ({ id: String(i), label: o.label, detail: o.detail, image: o.image, on: same(o.value, v) }));
 }
 
 /** `1300` â†’ `1,3 s` in French. */

@@ -1,4 +1,6 @@
 /** Interface sounds, console style: short, soft, synthesised with Web Audio (no files). */
+import { themeFile } from "./theme";
+
 export type Sfx = "move" | "accept" | "back" | "tab" | "bump" | "open" | "toggle" | "launch" | "error";
 
 type Tone = {
@@ -64,16 +66,50 @@ const SOUNDS: Record<Sfx, { tones: Tone[]; noise?: { dur: number; gain: number; 
 /** Two moves closer than this play one tick (key repeat, fast stick). */
 const MIN_GAP_MS = 45;
 
+const KINDS: Sfx[] = ["move", "accept", "back", "tab", "bump", "open", "toggle", "launch", "error"];
+
+/** URLs of a theme's sound files, unknown keys dropped. */
+export function themeSoundUrls(sounds: { [k in string]?: string }, base?: string): Partial<Record<Sfx, string>> {
+  const out: Partial<Record<Sfx, string>> = {};
+  for (const k of KINDS) {
+    const f = sounds[k];
+    if (f) out[k] = themeFile(f, base);
+  }
+  return out;
+}
+
 class SoundFx {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private noiseBuf: AudioBuffer | null = null;
   private lastMove = 0;
+  private buffers = new Map<Sfx, AudioBuffer>();
+  private themeGen = 0;
   enabled = true;
   /** 0 to 1. */
   volume = 0.6;
   /** False while the window is not in front or a game runs: no sound at all. */
   allowed = true;
+
+  /** Loads the active theme's sounds; a missing or broken one keeps the synthesised sound. */
+  async setThemeSounds(urls: Partial<Record<Sfx, string>>, fetcher: (u: string) => Promise<Response> = fetch): Promise<void> {
+    const gen = ++this.themeGen;
+    this.buffers.clear();
+    const entries = Object.entries(urls) as [Sfx, string][];
+    if (!entries.length) return;
+    const ctx = this.context();
+    if (!ctx) return;
+    await Promise.all(
+      entries.map(async ([k, url]) => {
+        try {
+          const buf = await ctx.decodeAudioData(await (await fetcher(url)).arrayBuffer());
+          if (gen === this.themeGen) this.buffers.set(k, buf);
+        } catch (e) {
+          console.warn(`theme sound ${k}: ${e}`);
+        }
+      }),
+    );
+  }
 
   play(kind: Sfx): void {
     if (!this.enabled || !this.allowed || this.volume <= 0) return;
@@ -86,6 +122,14 @@ class SoundFx {
     if (!ctx || !this.master) return;
     if (ctx.state === "suspended") void ctx.resume();
     this.master.gain.value = this.volume * 0.9;
+    const buf = this.buffers.get(kind);
+    if (buf) {
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(this.master);
+      src.start(ctx.currentTime + 0.005);
+      return;
+    }
     const s = SOUNDS[kind];
     const t0 = ctx.currentTime + 0.005;
     for (const tone of s.tones) this.tone(ctx, tone, t0);

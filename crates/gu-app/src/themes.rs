@@ -14,6 +14,16 @@ pub const SALON: &str = "salon";
 pub const SALON_JSON: &str = include_str!("../../../themes/salon/theme.json");
 const FONT_EXTENSIONS: [&str; 4] = ["woff2", "woff", "ttf", "otf"];
 const MAX_CSS: u64 = 256 * 1024;
+const AUDIO_EXTENSIONS: [&str; 3] = ["ogg", "wav", "mp3"];
+const IMAGE_EXTENSIONS: [&str; 4] = ["png", "jpg", "jpeg", "webp"];
+const VIDEO_EXTENSIONS: [&str; 2] = ["webm", "mp4"];
+const MAX_SOUND: u64 = 1024 * 1024;
+const MAX_IMAGE: u64 = 8 * 1024 * 1024;
+const MAX_VIDEO: u64 = 64 * 1024 * 1024;
+/// The interface sounds of `ui/src/lib/sfx.ts`.
+pub const SOUND_KEYS: [&str; 9] = [
+    "move", "accept", "back", "tab", "bump", "open", "toggle", "launch", "error",
+];
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default, rename_all = "camelCase")]
@@ -81,6 +91,52 @@ impl Default for ThemeSizes {
     }
 }
 
+/// The focused tile (spec 2026-11-13 §1).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(default, rename_all = "camelCase")]
+#[ts(export)]
+pub struct ThemeFocus {
+    /// Percent of the tile's size.
+    pub scale: u32,
+    pub tilt: bool,
+    pub bounce: bool,
+    pub glow: Option<String>,
+    /// Pixels; used only with `glow`.
+    pub glow_size: u32,
+    /// Pixels, in the accent color.
+    pub outline: u32,
+    /// Opacity of the drop shadow.
+    pub shadow: f64,
+}
+
+impl Default for ThemeFocus {
+    fn default() -> Self {
+        Self {
+            scale: 110,
+            tilt: true,
+            bounce: false,
+            glow: None,
+            glow_size: 24,
+            outline: 0,
+            shadow: 0.6,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum TextOnImage {
+    /// The theme's text color.
+    #[default]
+    Theme,
+    /// Dark or light from the background's brightness.
+    Auto,
+}
+
+/// Home layouts the interface knows (`ui/src/layouts/index.ts`).
+pub const LAYOUTS: [&str; 1] = ["rows"];
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default, rename_all = "camelCase")]
 #[ts(export)]
@@ -89,6 +145,10 @@ pub struct ThemeBackdrop {
     pub blur: u32,
     /// Brightness of that blurred cover, 0 to 1.
     pub dim: f64,
+    /// White veil over the background, 0 to 1 (light themes).
+    pub lift: f64,
+    /// An image or video of the theme's folder.
+    pub layer: Option<ThemeLayer>,
 }
 
 impl Default for ThemeBackdrop {
@@ -96,6 +156,39 @@ impl Default for ThemeBackdrop {
         Self {
             blur: 18,
             dim: 0.75,
+            lift: 0.0,
+            layer: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum LayerPlace {
+    /// On top of the game's image and video, under the gradients.
+    #[default]
+    Over,
+    /// Instead of the game's image and video.
+    Replace,
+}
+
+/// An image or looping video of the theme's folder, part of the background.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(default, rename_all = "camelCase")]
+#[ts(export)]
+pub struct ThemeLayer {
+    pub file: String,
+    pub place: LayerPlace,
+    pub opacity: f64,
+}
+
+impl Default for ThemeLayer {
+    fn default() -> Self {
+        Self {
+            file: String::new(),
+            place: LayerPlace::Over,
+            opacity: 1.0,
         }
     }
 }
@@ -128,6 +221,16 @@ pub struct Theme {
     pub anchor: u32,
     pub videos: bool,
     pub animations: Animations,
+    /// Home layout, one of `LAYOUTS`.
+    pub layout: String,
+    pub focus: ThemeFocus,
+    pub text_on_image: TextOnImage,
+    /// System id → accent color on that system's pages.
+    pub accents: BTreeMap<String, String>,
+    /// Sound key (`SOUND_KEYS`) -> file of the theme.
+    pub sounds: BTreeMap<String, String>,
+    /// Preview image, a file of the theme.
+    pub preview: Option<String>,
 }
 
 impl Default for Theme {
@@ -145,6 +248,12 @@ impl Default for Theme {
             anchor: 55,
             videos: true,
             animations: Animations::Normal,
+            layout: "rows".into(),
+            focus: ThemeFocus::default(),
+            text_on_image: TextOnImage::Theme,
+            accents: BTreeMap::new(),
+            sounds: BTreeMap::new(),
+            preview: None,
         }
     }
 }
@@ -156,6 +265,7 @@ pub struct ThemeEntry {
     pub id: String,
     pub name: String,
     pub builtin: bool,
+    pub preview: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -237,6 +347,25 @@ fn safe_file(name: &str) -> bool {
         && !name.starts_with('.')
 }
 
+fn ext_of(name: &str) -> String {
+    Path::new(name)
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase()
+}
+
+/// A plain file name of the theme's folder, with an allowed extension, at most `max` bytes.
+fn file_ok(dir: Option<&Path>, name: &str, exts: &[&str], max: u64) -> bool {
+    if !safe_file(name)
+        || name.contains([' ', '%', '#', '?'])
+        || !exts.contains(&ext_of(name).as_str())
+    {
+        return false;
+    }
+    dir.is_none_or(|d| std::fs::metadata(d.join(name)).is_ok_and(|m| m.is_file() && m.len() <= max))
+}
+
 /// Refusals: `theme_invalid:<path>`.
 pub fn check(t: &Theme, dir: Option<&Path>) -> Result<(), String> {
     let bad = |what: &str| Err(format!("theme_invalid:{what}"));
@@ -274,6 +403,52 @@ pub fn check(t: &Theme, dir: Option<&Path>) -> Result<(), String> {
     }
     if !(0.0..=1.0).contains(&t.backdrop.dim) {
         return bad("backdrop.dim");
+    }
+    if !LAYOUTS.contains(&t.layout.as_str()) {
+        return bad("layout");
+    }
+    let f = &t.focus;
+    if !(100..=130).contains(&f.scale) {
+        return bad("focus.scale");
+    }
+    if f.glow.as_deref().is_some_and(|g| rgb(g).is_none()) {
+        return bad("focus.glow");
+    }
+    if f.glow_size > 60 {
+        return bad("focus.glowSize");
+    }
+    if f.outline > 8 {
+        return bad("focus.outline");
+    }
+    if !(0.0..=1.0).contains(&f.shadow) {
+        return bad("focus.shadow");
+    }
+    if !(0.0..=1.0).contains(&t.backdrop.lift) {
+        return bad("backdrop.lift");
+    }
+    if let Some((k, _)) = t.accents.iter().find(|(_, c)| rgb(c).is_none()) {
+        return bad(&format!("accents.{k}"));
+    }
+    if let Some(l) = &t.backdrop.layer {
+        let video = VIDEO_EXTENSIONS.contains(&ext_of(&l.file).as_str());
+        let file = if video {
+            file_ok(dir, &l.file, &VIDEO_EXTENSIONS, MAX_VIDEO)
+        } else {
+            file_ok(dir, &l.file, &IMAGE_EXTENSIONS, MAX_IMAGE)
+        };
+        if !file || !(0.0..=1.0).contains(&l.opacity) {
+            return bad("backdrop.layer");
+        }
+    }
+    for (k, f) in &t.sounds {
+        if !SOUND_KEYS.contains(&k.as_str()) || !file_ok(dir, f, &AUDIO_EXTENSIONS, MAX_SOUND) {
+            return bad(&format!("sounds.{k}"));
+        }
+    }
+    if let Some(p) = &t.preview {
+        if !file_ok(dir, p, &IMAGE_EXTENSIONS, MAX_IMAGE) {
+            return bad("preview");
+        }
     }
     if !(35..=75).contains(&t.anchor) {
         return bad("anchor");
@@ -340,6 +515,29 @@ pub fn css_vars(t: &Theme) -> BTreeMap<String, String> {
     put("--bg-blur", format!("{}px", t.backdrop.blur));
     put("--bg-dim", format!("{}", t.backdrop.dim));
     put("--anchor-base", format!("{}vh", t.anchor));
+    let f = &t.focus;
+    put("--focus-scale", ratio(f.scale));
+    put("--focus-tilt", if f.tilt { "1" } else { "0" }.into());
+    put(
+        "--focus-glow",
+        f.glow.clone().unwrap_or_else(|| "transparent".into()),
+    );
+    put(
+        "--focus-glow-size",
+        format!("{}px", if f.glow.is_some() { f.glow_size } else { 0 }),
+    );
+    put("--focus-outline", format!("{}px", f.outline));
+    put("--focus-shadow", format!("{}", f.shadow));
+    put(
+        "--focus-anim",
+        if f.bounce {
+            "gu-bounce .36s cubic-bezier(.2,.8,.2,1)"
+        } else {
+            "none"
+        }
+        .into(),
+    );
+    put("--bg-lift", format!("{}", t.backdrop.lift));
     if let Some(f) = &t.fonts.display {
         put(
             "--display",
@@ -436,6 +634,7 @@ pub fn list(themes_dir: &Path) -> Vec<ThemeEntry> {
                     id,
                     name: t.name,
                     builtin: false,
+                    preview: t.preview.is_some(),
                 });
             }
         }
@@ -444,6 +643,7 @@ pub fn list(themes_dir: &Path) -> Vec<ThemeEntry> {
         id: SALON.into(),
         name: salon().name,
         builtin: true,
+        preview: false,
     });
     out.sort_by(|a, b| a.id.cmp(&b.id));
     out
@@ -493,7 +693,15 @@ pub fn duplicate(themes_dir: &Path, from: &str, name: &str) -> Result<String, St
                 .and_then(|x| x.to_str())
                 .unwrap_or("")
                 .to_ascii_lowercase();
-            if f == "theme.css" || FONT_EXTENSIONS.contains(&ext.as_str()) {
+            let media = [
+                &FONT_EXTENSIONS[..],
+                &AUDIO_EXTENSIONS[..],
+                &IMAGE_EXTENSIONS[..],
+                &VIDEO_EXTENSIONS[..],
+            ]
+            .iter()
+            .any(|l| l.contains(&ext.as_str()));
+            if f == "theme.css" || media {
                 std::fs::copy(e.path(), dir.join(&f)).map_err(|e| e.to_string())?;
             }
         }
@@ -545,10 +753,115 @@ pub fn file(themes_dir: &Path, id: &str, name: &str) -> Option<PathBuf> {
     p.is_file().then_some(p)
 }
 
+/// The preview image of a user theme (not only the active one), for the theme choice.
+pub fn preview_file(themes_dir: &Path, id: &str) -> Option<PathBuf> {
+    let (t, _) = read_user(themes_dir, id).ok()?;
+    file(themes_dir, id, t.preview.as_deref()?)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+    use std::path::PathBuf;
+
+    fn theme_dir_with(files: &[(&str, usize)]) -> (tempfile::TempDir, PathBuf) {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("essai");
+        std::fs::create_dir_all(&dir).unwrap();
+        for (name, len) in files {
+            std::fs::write(dir.join(name), vec![0u8; *len]).unwrap();
+        }
+        (tmp, dir)
+    }
+
+    #[test]
+    fn file_fields_are_checked() {
+        let (_tmp, dir) = theme_dir_with(&[
+            ("fond.webm", 10),
+            ("clic.ogg", 10),
+            ("gros.wav", 1_048_577),
+            ("apercu.png", 10),
+        ]);
+        let ok =
+            |j: serde_json::Value| check(&serde_json::from_value::<Theme>(j).unwrap(), Some(&dir));
+        assert_eq!(
+            ok(json!({
+                "backdrop": { "layer": { "file": "fond.webm", "place": "replace", "opacity": 0.8 } },
+                "sounds": { "move": "clic.ogg" },
+                "preview": "apercu.png"
+            })),
+            Ok(())
+        );
+        assert_eq!(
+            ok(json!({ "backdrop": { "layer": { "file": "absent.png" } } })),
+            Err("theme_invalid:backdrop.layer".into())
+        );
+        assert_eq!(
+            ok(json!({ "backdrop": { "layer": { "file": "clic.ogg" } } })),
+            Err("theme_invalid:backdrop.layer".into())
+        );
+        assert_eq!(
+            ok(json!({ "backdrop": { "layer": { "file": "fond.webm", "opacity": 2 } } })),
+            Err("theme_invalid:backdrop.layer".into())
+        );
+        assert_eq!(
+            ok(json!({ "sounds": { "boom": "clic.ogg" } })),
+            Err("theme_invalid:sounds.boom".into())
+        );
+        assert_eq!(
+            ok(json!({ "sounds": { "move": "gros.wav" } })),
+            Err("theme_invalid:sounds.move".into())
+        );
+        assert_eq!(
+            ok(json!({ "sounds": { "move": "../clic.ogg" } })),
+            Err("theme_invalid:sounds.move".into())
+        );
+        assert_eq!(
+            ok(json!({ "preview": "clic.ogg" })),
+            Err("theme_invalid:preview".into())
+        );
+    }
+
+    #[test]
+    fn duplicate_copies_sounds_layers_and_preview() {
+        let (tmp, dir) = theme_dir_with(&[
+            ("clic.ogg", 10),
+            ("fond.mp4", 10),
+            ("apercu.webp", 10),
+            ("notes.txt", 10),
+        ]);
+        std::fs::write(
+            dir.join("theme.json"),
+            r#"{"sounds":{"move":"clic.ogg"},"backdrop":{"layer":{"file":"fond.mp4"}},"preview":"apercu.webp"}"#,
+        )
+        .unwrap();
+        let id = duplicate(tmp.path(), "essai", "Copie").unwrap();
+        let copy = tmp.path().join(&id);
+        for f in ["clic.ogg", "fond.mp4", "apercu.webp"] {
+            assert!(copy.join(f).is_file(), "{f}");
+        }
+        assert!(!copy.join("notes.txt").exists());
+        assert_eq!(load(tmp.path(), &id).warning, None);
+    }
+
+    #[test]
+    fn preview_file_and_list() {
+        let (tmp, dir) = theme_dir_with(&[("apercu.png", 10)]);
+        std::fs::write(
+            dir.join("theme.json"),
+            r#"{"name":"Essai","preview":"apercu.png"}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            preview_file(tmp.path(), "essai"),
+            Some(dir.join("apercu.png"))
+        );
+        assert_eq!(preview_file(tmp.path(), "salon"), None);
+        let l = list(tmp.path());
+        assert!(l.iter().any(|e| e.id == "essai" && e.preview));
+        assert!(l.iter().any(|e| e.id == "salon" && !e.preview));
+    }
 
     #[test]
     fn salon_is_built_in_and_matches_the_defaults() {
@@ -573,7 +886,8 @@ mod tests {
             vec![ThemeEntry {
                 id: "salon".into(),
                 name: "Salon".into(),
-                builtin: true
+                builtin: true,
+                preview: false
             }]
         );
     }
@@ -667,5 +981,115 @@ mod tests {
         let v = load(tmp.path(), "absent");
         assert_eq!(v.id, "salon");
         assert!(v.warning.is_some());
+    }
+
+    /// Salon's variables as they were before the theme extension work: never edit these lines.
+    const SALON_VARS: [(&str, &str); 19] = [
+        ("--ink", "#0b0c10"),
+        ("--ink-rgb", "11, 12, 16"),
+        ("--ink-2", "#15171d"),
+        ("--glass", "rgba(42, 44, 54, 0.55)"),
+        ("--fg", "#f4f5f7"),
+        ("--fg-rgb", "244, 245, 247"),
+        ("--glass-hi", "rgba(244, 245, 247, .16)"),
+        ("--fg-dim", "rgba(244, 245, 247, .64)"),
+        ("--fg-faint", "rgba(244, 245, 247, .38)"),
+        ("--accent", "#f4f5f7"),
+        ("--on-accent", "#0b0c10"),
+        ("--heart", "#ff5a6e"),
+        ("--k-tile", "1"),
+        ("--k-poster", "1"),
+        ("--k-sys", "1"),
+        ("--rk", "1"),
+        ("--bg-blur", "18px"),
+        ("--bg-dim", "0.75"),
+        ("--anchor-base", "55vh"),
+    ];
+
+    #[test]
+    fn salon_variables_do_not_change() {
+        let v = css_vars(&salon());
+        for (k, want) in SALON_VARS {
+            assert_eq!(v.get(k).map(String::as_str), Some(want), "{k}");
+        }
+    }
+
+    #[test]
+    fn new_fields_default_to_salon() {
+        let v = css_vars(&salon());
+        for (k, want) in [
+            ("--focus-scale", "1.1"),
+            ("--focus-tilt", "1"),
+            ("--focus-glow", "transparent"),
+            ("--focus-glow-size", "0px"),
+            ("--focus-outline", "0px"),
+            ("--focus-shadow", "0.6"),
+            ("--focus-anim", "none"),
+            ("--bg-lift", "0"),
+        ] {
+            assert_eq!(v.get(k).map(String::as_str), Some(want), "{k}");
+        }
+        let t = salon();
+        assert_eq!(t.layout, "rows");
+        assert_eq!(t.text_on_image, TextOnImage::Theme);
+        assert!(t.accents.is_empty());
+    }
+
+    #[test]
+    fn focus_and_veil_values() {
+        let t: Theme = serde_json::from_value(json!({
+            "focus": { "scale": 120, "tilt": false, "bounce": true, "glow": "#ff00ff", "glowSize": 30, "outline": 2, "shadow": 0.2 },
+            "backdrop": { "lift": 0.4 },
+            "textOnImage": "auto",
+            "accents": { "snes": "#7b5cff" }
+        }))
+        .unwrap();
+        assert_eq!(check(&t, None), Ok(()));
+        let v = css_vars(&t);
+        assert_eq!(v["--focus-scale"], "1.2");
+        assert_eq!(v["--focus-tilt"], "0");
+        assert_eq!(v["--focus-glow"], "#ff00ff");
+        assert_eq!(v["--focus-glow-size"], "30px");
+        assert_eq!(v["--focus-outline"], "2px");
+        assert_eq!(v["--focus-shadow"], "0.2");
+        assert!(v["--focus-anim"].starts_with("gu-bounce "));
+        assert_eq!(v["--bg-lift"], "0.4");
+    }
+
+    #[test]
+    fn new_fields_are_checked() {
+        let bad = |j: serde_json::Value| check(&serde_json::from_value::<Theme>(j).unwrap(), None);
+        assert_eq!(
+            bad(json!({ "layout": "xmb" })),
+            Err("theme_invalid:layout".into())
+        );
+        assert_eq!(
+            bad(json!({ "focus": { "scale": 140 } })),
+            Err("theme_invalid:focus.scale".into())
+        );
+        assert_eq!(
+            bad(json!({ "focus": { "glow": "rose" } })),
+            Err("theme_invalid:focus.glow".into())
+        );
+        assert_eq!(
+            bad(json!({ "focus": { "glowSize": 61 } })),
+            Err("theme_invalid:focus.glowSize".into())
+        );
+        assert_eq!(
+            bad(json!({ "focus": { "outline": 9 } })),
+            Err("theme_invalid:focus.outline".into())
+        );
+        assert_eq!(
+            bad(json!({ "focus": { "shadow": 1.5 } })),
+            Err("theme_invalid:focus.shadow".into())
+        );
+        assert_eq!(
+            bad(json!({ "backdrop": { "lift": -0.1 } })),
+            Err("theme_invalid:backdrop.lift".into())
+        );
+        assert_eq!(
+            bad(json!({ "accents": { "snes": "violet" } })),
+            Err("theme_invalid:accents.snes".into())
+        );
     }
 }
