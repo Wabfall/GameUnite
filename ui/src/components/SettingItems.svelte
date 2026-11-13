@@ -31,7 +31,7 @@
     {#if it.kind === "sep"}
       <div class="set-sep"></div>
     {:else if it.kind === "info"}
-      <div class="set-item info"><span>{it.label}</span><small>{it.value}</small></div>
+      <div class="set-item info" data-item={it.id}><span>{it.label}</span><small>{it.value}</small></div>
     {:else}
       <button
         class="fx set-item"

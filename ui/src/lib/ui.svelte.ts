@@ -15,6 +15,7 @@ import type { Queue } from "./bindings/Queue";
 import type { ScrapeScope } from "./bindings/ScrapeScope";
 import type { ScrapeStatus } from "./bindings/ScrapeStatus";
 import type { Settings } from "./bindings/Settings";
+import type { Step } from "./bindings/Step";
 import type { ThemeView } from "./bindings/ThemeView";
 import { applyDisplay } from "./display";
 import { defaultActions, type Action, type GlyphCtx } from "./glyphs";
@@ -48,7 +49,8 @@ export type NewPage =
   | { kind: "unrecognised" }
   | { kind: "organise"; rootId: string }
   | { kind: "players" }
-  | { kind: "downloads" };
+  | { kind: "downloads" }
+  | { kind: "setup"; only?: Step };
 export type Page = NewPage & { key: number };
 
 export type Modal =

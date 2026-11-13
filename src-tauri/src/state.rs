@@ -218,7 +218,11 @@ impl AppState {
             tracing::warn!("settings.json ignored: {e:#}");
             Settings::default()
         });
-        let home = dirs::home_dir().context("no home folder")?;
+        let home = std::env::var_os("GAMEUNITE_HOME")
+            .filter(|d| !d.is_empty())
+            .map(PathBuf::from)
+            .or_else(dirs::home_dir)
+            .context("no home folder")?;
         let mut state = Self::new(paths, home, settings)?;
         state.http = Mutex::new(new_http_client());
         if locked(&state.http).is_none() {
@@ -234,8 +238,12 @@ impl AppState {
         if !self.settings().library.roots.is_empty() {
             return;
         }
-        let rom_root =
-            load_sources(&self.settings(), &self.home, &self.paths.systems_dir()).rom_root;
+        let src = load_sources(&self.settings(), &self.home, &self.paths.systems_dir());
+        let rom_root = src.rom_root.clone();
+        // A clean PC has nothing to migrate: the first-run setup asks where the games are.
+        if self.settings().rom_dir.is_none() && src.location.is_none() && !rom_root.is_dir() {
+            return;
+        }
         if let Err(e) = self.update_settings(|s| {
             gu_app::roots::migrate_rom_dir(&mut s.library, Some(&rom_root));
         }) {
