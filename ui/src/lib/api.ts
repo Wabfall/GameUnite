@@ -168,6 +168,8 @@ export const api = {
   inputCapture: (on: boolean) => invoke<void>("input_capture", { on }),
   /** Android: enables or disables the home-screen alias, then opens the system home setting. */
   setHomeApp: (on: boolean) => invoke<void>("set_home_app", { on }),
+  /** Android: the app came back to the front; an intent game has ended. */
+  androidResumed: () => invoke<void>("android_resumed"),
   remapPad: (kind: string, action: string, btn: string) => invoke<InputMap>("remap_pad", { kind, action, btn }),
   resetPad: (kind: string) => invoke<InputMap>("reset_pad", { kind }),
   systemList: () => invoke<SystemEntry[]>("system_list"),

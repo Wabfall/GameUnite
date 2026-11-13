@@ -135,10 +135,10 @@ Add one test per real command family of the Android catalog (pick five systems w
 **Files:**
 - Modify: `GuAndroidPlugin.kt` (`launchIntent`), `crates/gu-app/src/play.rs` (an `Intent` plan), `crates/gu-app/src/android/session.rs` (new)
 
-- [ ] **Step 1: Write the failing tests** (Rust, fake plugin): an `Intent` plan calls the plugin with the `IntentSpec` serialised; the session starts at launch and ends at the next `app-resumed` event; a resume within 5 s of the launch (the emulator refused the intent and returned at once) ends the session as a failure with "The emulator closed right away" and no play time; with usage access granted, the session's duration is replaced by `UsageStatsManager`'s foreground time of the emulator's package over the interval (plugin command `usageTime(package, from, to)`; fake in the test).
-- [ ] **Step 2: Implement**: Kotlin `launchIntent` builds the `Intent`, adds `FLAG_GRANT_READ_URI_PERMISSION` when `grant_read`, `FLAG_ACTIVITY_NEW_TASK`, starts it, and returns the error text of `ActivityNotFoundException` / `SecurityException`; play time logic in `android/session.rs`; the launch error screen gets the Android cases (emulator not installed → install offer from A2; needs a file path → explanation).
+- [x] **Step 1: Write the failing tests** (Rust, fake plugin): an `Intent` plan calls the plugin with the `IntentSpec` serialised; the session starts at launch and ends at the next `app-resumed` event; a resume within 5 s of the launch (the emulator refused the intent and returned at once) ends the session as a failure with "The emulator closed right away" and no play time; with usage access granted, the session's duration is replaced by `UsageStatsManager`'s foreground time of the emulator's package over the interval (plugin command `usageTime(package, from, to)`; fake in the test).
+- [x] **Step 2: Implement**: Kotlin `launchIntent` builds the `Intent`, adds `FLAG_GRANT_READ_URI_PERMISSION` when `grant_read`, `FLAG_ACTIVITY_NEW_TASK`, starts it, and returns the error text of `ActivityNotFoundException` / `SecurityException`; play time logic in `android/session.rs`; the launch error screen gets the Android cases (emulator not installed → install offer from A2; needs a file path → explanation).
 - [ ] **Step 3: Check** on the handheld with RetroArch, Dolphin, AetherSX2/NetherSX2-class PS2 emulator if installed, PPSSPP, DuckStation: one game each starts and play time is recorded when coming back.
-- [ ] **Step 4: Commit** `feat(android): launch games through intents and count play time`.
+- [x] **Step 4: Commit** `feat(android): launch games through intents and count play time`.
 
 ### Task A1.3: Storage Access Framework
 

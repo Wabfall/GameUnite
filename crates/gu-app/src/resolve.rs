@@ -6,7 +6,9 @@ use anyhow::{anyhow, bail, Context};
 use gu_core::GameId;
 use gu_esde::m3u::{is_m3u, m3u_discs};
 use gu_esde::systems::SystemDef;
-use gu_launcher::{choose_command, resolve, HostEnv, LaunchContext, Resolved};
+use gu_launcher::{
+    choose_command, resolve, HostEnv, IntentCtx, IntentError, IntentSpec, LaunchContext, Resolved,
+};
 use gu_library::{LaunchPrefs, Library};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -39,6 +41,8 @@ pub struct EmulatorChoice {
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Plan {
     Command(Resolved),
+    /// Android: the emulator is started with this intent, not a command line.
+    Intent(IntentSpec),
     Store {
         uri: String,
         install_dir: Option<PathBuf>,
@@ -116,6 +120,24 @@ fn launch_path(p: &LaunchPrefs, dir: &Path) -> (String, Option<PathBuf>) {
     (p.path.clone(), p.is_dir.then(|| dir.join(&p.path)))
 }
 
+/// The pure part of an Android launch: a catalog command and an `androidpackage` component
+/// become an intent (spec §7.2).
+pub fn plan_intent(
+    template: &str,
+    component: &str,
+    rom_path: Option<&str>,
+    rom_saf: &str,
+) -> Result<IntentSpec, IntentError> {
+    gu_launcher::parse_intent(
+        template,
+        &IntentCtx {
+            component,
+            rom_path,
+            rom_saf,
+        },
+    )
+}
+
 /// What starts game `id` on this machine. `emulator`: a label for this launch only.
 pub fn prepare(
     src: &Sources,
@@ -186,39 +208,66 @@ pub fn prepare_at(
         prefs.push(Some(label));
     }
     let cmd = choose_command(def, &prefs)?;
-    let (dir, rom_root) = launch_dirs(src, &p, def);
+    let (dir, _rom_root) = launch_dirs(src, &p, def);
     let (game_path, entry_dir) = launch_path(&p, &dir);
     let started = if entry_dir.is_none() {
         dir.join(&game_path).to_string_lossy().into_owned()
     } else {
         String::new()
     };
-    let ctx = LaunchContext {
-        rom_root: &rom_root,
-        system_dir: &dir,
-        game_path: &game_path,
-        entry_dir: entry_dir.as_deref(),
-        espath: src.espath(),
-        rules: &src.rules,
-    };
-    let mut r = resolve(&cmd.template, &ctx, env).with_context(|| {
+    let script_path = dir.join(&p.path).to_string_lossy().into_owned();
+    let context = || {
         format!(
             "{}/{} with \"{}\"",
             p.system_id,
             p.path,
             cmd.label.as_deref().unwrap_or("default")
         )
-    })?;
-    r.label = cmd.label.clone();
-    Ok(Target {
-        id,
-        name: p.name.clone(),
-        system_id: p.system_id.clone(),
-        system_full: def.full_name.clone(),
-        script_path: dir.join(&p.path).to_string_lossy().into_owned(),
-        game_path: started,
-        plan: Plan::Command(r),
-    })
+    };
+    #[cfg(target_os = "android")]
+    {
+        let emulator = emulator_names(&cmd.template)
+            .into_iter()
+            .next()
+            .with_context(|| format!("{}: the command names no emulator", context()))?;
+        let found = gu_launcher::find::find_emulator(&src.rules, emulator, src.espath(), env)?;
+        let component = found.path.to_string_lossy();
+        let rom = dir.join(&game_path).to_string_lossy().into_owned();
+        // A1.3 gives the document URI of the ROM; until then path-only commands work and the
+        // others say they miss their SAF URI.
+        let spec = plan_intent(&cmd.template, &component, Some(&rom), "").with_context(context)?;
+        return Ok(Target {
+            id,
+            name: p.name.clone(),
+            system_id: p.system_id.clone(),
+            system_full: def.full_name.clone(),
+            script_path,
+            game_path: started,
+            plan: Plan::Intent(spec),
+        });
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let ctx = LaunchContext {
+            rom_root: &_rom_root,
+            system_dir: &dir,
+            game_path: &game_path,
+            entry_dir: entry_dir.as_deref(),
+            espath: src.espath(),
+            rules: &src.rules,
+        };
+        let mut r = resolve(&cmd.template, &ctx, env).with_context(context)?;
+        r.label = cmd.label.clone();
+        Ok(Target {
+            id,
+            name: p.name.clone(),
+            system_id: p.system_id.clone(),
+            system_full: def.full_name.clone(),
+            script_path,
+            game_path: started,
+            plan: Plan::Command(r),
+        })
+    }
 }
 
 /// `<system>/<path>` to its command (ROM games only; `gameunite-cli check-systems`).
@@ -234,6 +283,7 @@ pub fn resolve_game(
         .ok_or_else(|| anyhow!("{system}/{path} is not in the library"))?;
     match prepare(src, lib, id, None, env)?.plan {
         Plan::Command(r) => Ok(r),
+        Plan::Intent(_) => bail!("{system}/{path} starts through an Android intent"),
         Plan::Store { .. } => bail!("{system}/{path} is a store game"),
         Plan::Remote { .. } => bail!("{system}/{path} is a remote game"),
     }
@@ -631,5 +681,97 @@ mod tests {
             vec!["RETROARCH"]
         );
         assert!(emulator_names("%ROM%").is_empty());
+    }
+
+    fn android_template(system: &str, label: Option<&str>) -> String {
+        let catalog = gu_systems::catalog();
+        let def = catalog
+            .systems
+            .iter()
+            .find(|s| s.id == system)
+            .unwrap_or_else(|| panic!("{system} is not in the catalog"));
+        def.commands_for(gu_core::Platform::Android)
+            .iter()
+            .find(|c| label.is_none_or(|label| c.label.as_deref() == Some(label)))
+            .unwrap_or_else(|| panic!("{system} has no Android command {label:?}"))
+            .template
+            .clone()
+    }
+
+    #[test]
+    fn the_catalog_retroarch_command_becomes_an_intent() {
+        let spec = plan_intent(
+            &android_template("snes", None),
+            "com.retroarch.aarch64/com.retroarch.browser.retroactivity.RetroActivityFuture",
+            Some("/storage/emulated/0/ROMs/snes/Mario.sfc"),
+            "",
+        )
+        .unwrap();
+        assert_eq!(spec.package, "com.retroarch.aarch64");
+        assert_eq!(
+            spec.activity.as_deref(),
+            Some("com.retroarch.browser.retroactivity.RetroActivityFuture")
+        );
+        assert_eq!(
+            spec.extras["CONFIGFILE"],
+            gu_launcher::Extra::Str(
+                "/storage/emulated/0/Android/data/com.retroarch.aarch64/files/retroarch.cfg".into()
+            )
+        );
+        assert_eq!(
+            spec.extras["ROM"],
+            gu_launcher::Extra::Str("/storage/emulated/0/ROMs/snes/Mario.sfc".into())
+        );
+    }
+
+    #[test]
+    fn the_catalog_dolphin_command_receives_the_saf_uri() {
+        let spec = plan_intent(
+            &android_template("gc", Some("Dolphin (Standalone)")),
+            "org.dolphinemu.dolphinemu/.ui.main.TvMainActivity",
+            None,
+            "content://dolphin/doc",
+        )
+        .unwrap();
+        assert_eq!(spec.action.as_deref(), Some("android.intent.action.MAIN"));
+        assert_eq!(
+            spec.category.as_deref(),
+            Some("android.intent.category.LEANBACK_LAUNCHER")
+        );
+        assert_eq!(
+            spec.extras["AutoStartFile"],
+            gu_launcher::Extra::Str("content://dolphin/doc".into())
+        );
+        assert!(spec.grant_read);
+    }
+
+    #[test]
+    fn the_catalog_ppsspp_command_opens_the_document() {
+        let spec = plan_intent(
+            &android_template("psp", Some("PPSSPP (Standalone)")),
+            "org.ppsspp.ppsspp/org.ppsspp.ppsspp.PpssppActivity",
+            None,
+            "content://ppsspp/doc",
+        )
+        .unwrap();
+        assert_eq!(spec.action.as_deref(), Some("android.intent.action.VIEW"));
+        assert_eq!(
+            spec.category.as_deref(),
+            Some("android.intent.category.DEFAULT")
+        );
+        assert_eq!(spec.data.as_deref(), Some("content://ppsspp/doc"));
+        assert!(spec.grant_read);
+    }
+
+    #[test]
+    fn a_path_only_catalog_command_without_a_path_says_so() {
+        let err = plan_intent(
+            &android_template("psx", Some("ePSXe (Standalone)")),
+            "com.epsxe.ePSXe/.ePSXe",
+            None,
+            "content://psx/doc",
+        )
+        .unwrap_err();
+        assert_eq!(err, IntentError::NeedsFilePath);
     }
 }

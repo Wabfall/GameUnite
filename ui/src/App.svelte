@@ -544,7 +544,10 @@
         ui.paused = true;
         ui.preview = null;
       }),
-      events.appResumed(() => (ui.paused = false)),
+      events.appResumed(() => {
+        ui.paused = false;
+        if (ui.capabilities?.platform === "android") void api.androidResumed();
+      }),
       // Another window in front (a game, a browser): GameUnite goes quiet.
       getCurrentWindow().onFocusChanged(({ payload }) => (ui.focused = payload)),
     ];

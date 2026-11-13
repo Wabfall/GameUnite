@@ -7,6 +7,9 @@ const COMMANDS: &[&str] = &[
     "secretSet",
     "secretGet",
     "secretDelete",
+    "launchIntent",
+    "usageTime",
+    "packages",
 ];
 
 fn main() {

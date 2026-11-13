@@ -66,7 +66,19 @@ pub fn launch(
                         ended.duration_s,
                         ended.exit_code
                     );
-                    let _ = handle.emit("game_ended", &ended);
+                    #[cfg(target_os = "android")]
+                    let closed_right_away = ended.quick_exit;
+                    #[cfg(not(target_os = "android"))]
+                    let closed_right_away = false;
+                    if closed_right_away {
+                        // The emulator refused the intent and came back at once (§7.2).
+                        let _ = handle.emit(
+                            "launch_failed",
+                            gu_app::android::closed_right_away(ended.id, &ended.name),
+                        );
+                    } else {
+                        let _ = handle.emit("game_ended", &ended);
+                    }
                 }
                 Err(_) => {
                     // A panic must not leave the game slot occupied until a restart.

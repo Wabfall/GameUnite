@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-pub trait HostEnv {
+pub trait HostEnv: Send + Sync {
     /// `HKCU`/`HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\<exe>` default value.
     fn registry_app_path(&self, exe: &str) -> Option<PathBuf>;
     /// `<key>\<value name>` in `HKCU` then `HKLM`.
