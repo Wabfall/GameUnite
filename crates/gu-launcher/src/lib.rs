@@ -14,9 +14,9 @@ pub mod window;
 pub use command::{choose_command, resolve, LaunchContext, Resolved};
 pub use env::{HostEnv, RealEnv};
 pub use find::{find_core, find_emulator, Found};
+pub use intent::{parse_intent, Extra, Flag, IntentCtx, IntentError, IntentSpec};
 #[cfg(all(unix, not(target_os = "macos")))]
 pub use platform::in_gamescope;
-pub use intent::{parse_intent, Extra, Flag, IntentCtx, IntentError, IntentSpec};
 pub use process::{close_windows, is_running, pids_under, processes, terminate, Tracked};
 pub use spawn::{open_uri, spawn};
 pub use watch::{Status, Watch};
