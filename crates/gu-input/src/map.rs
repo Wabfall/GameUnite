@@ -190,7 +190,13 @@ pub fn pad_kind(vendor: Option<u16>, name: &str) -> PadKind {
         _ => {}
     }
     let n = name.to_lowercase();
-    if n.contains("xbox") || n.contains("xinput") {
+    if n.contains("xbox")
+        || n.contains("xinput")
+        // The Deck's pads, and the virtual Xbox pad Steam Input presents for them.
+        || n.contains("steam deck")
+        || n.contains("steam controller")
+        || n.contains("steam virtual gamepad")
+    {
         PadKind::Xbox
     } else if n.contains("ps3")
         || n.contains("ps4")
@@ -253,6 +259,13 @@ mod tests {
             PadKind::PlayStation
         );
         assert_eq!(pad_kind(Some(0x1234), "Generic USB"), PadKind::Generic);
+        assert_eq!(
+            pad_kind(None, "Steam Deck Controller"),
+            PadKind::Xbox,
+            "the Deck's built-in pad has ABXY positions"
+        );
+        assert_eq!(pad_kind(None, "Steam Virtual Gamepad"), PadKind::Xbox);
+        assert_eq!(pad_kind(None, "Steam Controller"), PadKind::Xbox);
     }
 
     #[test]

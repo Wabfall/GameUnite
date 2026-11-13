@@ -979,8 +979,10 @@
   "download.install_on_host_started": "Install started on {host}",
   "download.confirm_on_host": "Confirm on {host} (Steam's window)",
   "emu.gatekeeper.title": "macOS blocks {name} because it is not notarized by Apple.",
-  "emu.gatekeeper.steps": "Open it once: System Settings › Privacy & Security › Open Anyway, then choose Try again.",
+  "emu.gatekeeper.steps": "Open it once: System Settings > Privacy & Security > Open Anyway, then choose Try again.",
   "emu.gatekeeper.open": "Open Privacy & Security",
   "emu.gatekeeper.retry": "Try again",
-  "frontends.kind.openEmu": "OpenEmu"
+  "frontends.kind.openEmu": "OpenEmu",
+  "secrets.fallback.ask": "No password keyring is unlocked. Store GameUnite's account keys in an encrypted file in its config folder?",
+  "secrets.fallback.yes": "Use an encrypted file"
 }

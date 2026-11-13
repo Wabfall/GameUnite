@@ -1,0 +1,19 @@
+{
+  "5b60142e120c4f2d88027595c21d4a04": {
+    "app_name": "5b60142e120c4f2d88027595c21d4a04",
+    "title": "DOOM 64",
+    "install_path": "/home/deck/Games/Heroic/DOOM 64",
+    "executable": "DOOM64_x64.exe",
+    "is_dlc": false,
+    "platform": "Windows",
+    "version": "2124"
+  },
+  "dlc0000000000000000000000000001": {
+    "app_name": "dlc0000000000000000000000000001",
+    "title": "DOOM 64 Bonus Pack",
+    "install_path": "/home/deck/Games/Heroic/DOOM 64",
+    "is_dlc": true,
+    "platform": "Windows",
+    "version": "1"
+  }
+}

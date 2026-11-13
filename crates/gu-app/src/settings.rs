@@ -36,6 +36,16 @@ pub struct Settings {
     pub scraper: ScraperSettings,
     pub cheevos: CheevosSettings,
     pub remote: RemoteSettings,
+    pub secrets: SecretsSettings,
+}
+
+/// Credentials that cannot reach the platform keyring (Linux).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(default, rename_all = "camelCase")]
+#[ts(export)]
+pub struct SecretsSettings {
+    /// The user accepted an encrypted file in the config folder when no keyring is unlocked.
+    pub allow_file_fallback: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]

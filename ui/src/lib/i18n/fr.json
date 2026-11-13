@@ -979,8 +979,10 @@
   "download.install_on_host_started": "Installation lancée sur {host}",
   "download.confirm_on_host": "Confirme sur {host} (fenêtre Steam)",
   "emu.gatekeeper.title": "macOS bloque {name} car l'application n'est pas notariée par Apple.",
-  "emu.gatekeeper.steps": "Ouvrez-la une fois : Réglages Système › Confidentialité et sécurité › Ouvrir quand même, puis choisissez Réessayer.",
+  "emu.gatekeeper.steps": "Ouvrez-la une fois : Réglages Système > Confidentialité et sécurité > Ouvrir quand même, puis choisissez Réessayer.",
   "emu.gatekeeper.open": "Ouvrir Confidentialité et sécurité",
   "emu.gatekeeper.retry": "Réessayer",
-  "frontends.kind.openEmu": "OpenEmu"
+  "frontends.kind.openEmu": "OpenEmu",
+  "secrets.fallback.ask": "Aucun trousseau de mots de passe n'est déverrouillé. Stocker les clés de compte de GameUnite dans un fichier chiffré de son dossier de configuration ?",
+  "secrets.fallback.yes": "Utiliser un fichier chiffré"
 }

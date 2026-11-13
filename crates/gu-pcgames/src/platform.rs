@@ -1,8 +1,6 @@
 //! Windows registry and well-known folders.
 
-#[cfg(target_os = "macos")]
-use std::path::Path;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// Steam folder used instead of the one in the registry (tests, portable setups).
 pub const STEAM_DIR_ENV: &str = "GAMEUNITE_STEAM_DIR";
@@ -54,7 +52,50 @@ pub fn steam_dir_in(home: &Path) -> Option<PathBuf> {
 
 #[cfg(all(not(windows), not(target_os = "macos")))]
 pub fn steam_dir() -> Option<PathBuf> {
-    std::env::var_os(STEAM_DIR_ENV).map(PathBuf::from)
+    if let Some(dir) = std::env::var_os(STEAM_DIR_ENV) {
+        return Some(PathBuf::from(dir));
+    }
+    steam_dirs(&dirs::home_dir()?).into_iter().next()
+}
+
+/// Linux Steam folders that exist: native, the `~/.steam/steam` symlink and the Flatpak.
+/// Symlinks to the same folder are deduplicated by canonical path.
+pub fn steam_dirs(home: &Path) -> Vec<PathBuf> {
+    let candidates = [
+        home.join(".local/share/Steam"),
+        home.join(".steam/steam"),
+        home.join(".var/app/com.valvesoftware.Steam/.local/share/Steam"),
+    ];
+    let mut out: Vec<PathBuf> = Vec::new();
+    for dir in candidates {
+        if !dir.is_dir() {
+            continue;
+        }
+        let canonical = dir.canonicalize().unwrap_or_else(|_| dir.clone());
+        if !out
+            .iter()
+            .any(|d| d.canonicalize().unwrap_or_else(|_| d.clone()) == canonical)
+        {
+            out.push(dir);
+        }
+    }
+    out
+}
+
+/// The Heroic config folder to read: the first existing one.
+pub fn heroic_config_dir() -> Option<PathBuf> {
+    heroic_config_dirs(&dirs::home_dir()?).into_iter().next()
+}
+
+/// Heroic's config folders that exist: native, then the Flatpak.
+pub fn heroic_config_dirs(home: &Path) -> Vec<PathBuf> {
+    [
+        home.join(".config/heroic"),
+        home.join(".var/app/com.heroicgameslauncher.hgl/config/heroic"),
+    ]
+    .into_iter()
+    .filter(|d| d.is_dir())
+    .collect()
 }
 
 #[cfg(not(windows))]
@@ -100,9 +141,12 @@ pub fn heroic_gog_installed() -> PathBuf {
             .map_or_else(|| PathBuf::from(r"C:\Users"), PathBuf::from)
             .join(r"heroic\gog_store\installed.json")
     } else {
-        std::env::var_os("HOME")
-            .map_or_else(|| PathBuf::from("."), PathBuf::from)
-            .join(".config/heroic/gog_store/installed.json")
+        let home = std::env::var_os("HOME").map_or_else(|| PathBuf::from("."), PathBuf::from);
+        heroic_config_dirs(&home)
+            .into_iter()
+            .next()
+            .unwrap_or_else(|| home.join(".config/heroic"))
+            .join("gog_store/installed.json")
     }
 }
 
@@ -217,5 +261,51 @@ mod tests {
         assert_eq!(steam_dir_in(tmp.path()), Some(dir));
         let empty = tempfile::tempdir().unwrap();
         assert_eq!(steam_dir_in(empty.path()), None);
+    }
+}
+
+#[cfg(test)]
+mod linux_path_tests {
+    use super::*;
+
+    #[test]
+    fn finds_native_and_flatpak_steam_folders() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path();
+        assert!(steam_dirs(home).is_empty());
+        let native = home.join(".local/share/Steam");
+        let flatpak = home.join(".var/app/com.valvesoftware.Steam/.local/share/Steam");
+        std::fs::create_dir_all(&native).unwrap();
+        std::fs::create_dir_all(&flatpak).unwrap();
+        std::fs::create_dir_all(home.join(".steam/steam")).unwrap();
+        let dirs = steam_dirs(home);
+        assert_eq!(dirs.len(), 3);
+        assert!(dirs.contains(&native));
+        assert!(dirs.contains(&flatpak));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_steam_symlink_is_not_listed_twice() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path();
+        let real = home.join(".local/share/Steam");
+        std::fs::create_dir_all(&real).unwrap();
+        std::fs::create_dir_all(home.join(".steam")).unwrap();
+        std::os::unix::fs::symlink(&real, home.join(".steam/steam")).unwrap();
+        assert_eq!(steam_dirs(home), vec![real]);
+    }
+
+    #[test]
+    fn finds_heroic_native_and_flatpak_folders() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path();
+        assert!(heroic_config_dirs(home).is_empty());
+        let native = home.join(".config/heroic");
+        let flatpak = home.join(".var/app/com.heroicgameslauncher.hgl/config/heroic");
+        std::fs::create_dir_all(&native).unwrap();
+        assert_eq!(heroic_config_dirs(home), vec![native.clone()]);
+        std::fs::create_dir_all(&flatpak).unwrap();
+        assert_eq!(heroic_config_dirs(home), vec![native, flatpak]);
     }
 }
