@@ -1,85 +1,84 @@
-# Thèmes : préparer le moteur aux thèmes riches
+# Themes: room for rich themes
 
-Date : 13/11/2026. Branche `themes-idees`. Idées de départ : `docs/themes-idees.md` (Pastel, Néon, Console).
+Date: 2026-11-13. Branch `themes-idees`. Starting ideas: `docs/themes-idees.md` (Pastel, Neon, Console).
 
-## But
+## Goal
 
-Laisser de la place à des thèmes très différents de Salon (thème clair, néons animés, menus façon console) **sans changer Salon d'un pixel**. Ce chantier ne fait aucun nouveau thème : il ajoute les points d'extension dont ils auront besoin.
+Make room for themes very different from Salon (a light theme, animated neon, console-like menus) **without changing a single pixel of Salon**. This work ships no new theme: it adds the extension points those themes will need.
 
-Hors périmètre : les dispositions autres que les rangées (XMB, accueil plein écran), les variations selon l'heure ou la saison, les thèmes Pastel, Néon et Console eux-mêmes.
+Out of scope: layouts other than rows (XMB, full-screen home), changes by time of day or season, the Pastel, Neon and Console themes themselves.
 
-## Principe
+## Principle
 
-Un seul format de thème, celui d'aujourd'hui (spec §10.2), enrichi de champs **facultatifs**. Un champ absent prend la valeur qui reproduit Salon tel qu'il est. Un `theme.json` existant reste valide et s'affiche à l'identique. Pas de numéro de version de format.
+One theme format, today's (design §10.2), extended with **optional** fields. A missing field takes the value that reproduces Salon as it is. An existing `theme.json` stays valid and looks the same. No format version number.
 
-Un thème reste fait de données (`theme.json`), de CSS (`theme.css`) et de fichiers (polices, sons, images, vidéos) : jamais de JavaScript.
+A theme is still data (`theme.json`), CSS (`theme.css`) and files (fonts, sounds, images, videos): never JavaScript.
 
-## 1. Nouveaux champs de `theme.json`
+## 1. New `theme.json` fields
 
-Dans `crates/gu-app/src/themes.rs` (`Theme`, `#[serde(default)]`), validés par `check()` (refus `theme_invalid:<champ>`, thème remplacé par Salon avec un avertissement, comme aujourd'hui).
+In `crates/gu-app/src/themes.rs` (`Theme`, `#[serde(default)]`), validated by `check()` (refusal `theme_invalid:<field>`, the theme replaced by Salon with a warning, as today).
 
-| Champ | Type | Défaut (= Salon) | Rôle |
+| Field | Type | Default (= Salon) | Purpose |
 |---|---|---|---|
-| `layout` | chaîne | `"rows"` | Disposition de l'accueil. Seule valeur acceptée pour l'instant : `rows`. |
-| `focus.scale` | % (100 à 130) | 110 | Agrandissement de la tuile sélectionnée. |
-| `focus.tilt` | booléen | `true` | Inclinaison 3D qui suit le déplacement. |
-| `focus.bounce` | booléen | `false` | Petit rebond à la sélection. |
-| `focus.glow` | couleur ou `null` | `null` | Lueur autour de la tuile sélectionnée. |
-| `focus.glowSize` | px (0 à 60) | 0 | Taille de la lueur. |
-| `focus.outline` | px (0 à 8) | 0 | Contour de la tuile sélectionnée (couleur `accent`). |
-| `focus.shadow` | 0 à 1 | 0,6 | Opacité de l'ombre portée de la tuile sélectionnée. |
-| `backdrop.lift` | 0 à 1 | 0 | Éclaircit le fond (voile clair), pour les thèmes clairs ; `dim` continue d'assombrir. |
-| `backdrop.layer` | objet ou `null` | `null` | Calque fourni par le thème (voir ci-dessous). |
-| `textOnImage` | `"light"`, `"dark"`, `"auto"` | `"light"` | Couleur des textes posés sur une image (titre, méta). `auto` : choisie selon la luminosité moyenne de l'image. |
-| `sounds` | objet | `{}` | Un fichier par son d'interface ; un son absent garde le son synthétisé actuel. |
-| `accents` | objet | `{}` | Couleur d'accent par système (`"snes": "#7b5cff"`), appliquée sur les pages et tuiles de ce système. |
-| `preview` | fichier ou `null` | `null` | Image d'aperçu affichée dans le choix du thème. |
+| `layout` | string | `"rows"` | Home layout. Only accepted value for now: `rows`. |
+| `focus.scale` | % (100 to 130) | 110 | Zoom of the focused tile. |
+| `focus.tilt` | bool | `true` | 3D tilt that follows the pointer. |
+| `focus.bounce` | bool | `false` | Small bounce when a tile gets the focus. |
+| `focus.glow` | color or `null` | `null` | Glow around the focused tile. |
+| `focus.glowSize` | px (0 to 60) | 24 | Size of that glow (unused without `glow`). |
+| `focus.outline` | px (0 to 8) | 0 | Outline of the focused tile, in the `accent` color. |
+| `focus.shadow` | 0 to 1 | 0.6 | Opacity of the focused tile's drop shadow. |
+| `backdrop.lift` | 0 to 1 | 0 | Light veil over the background, for light themes (`dim` still darkens). |
+| `backdrop.layer` | object or `null` | `null` | A layer the theme ships (below). |
+| `textOnImage` | `"theme"`, `"auto"` | `"theme"` | Color of the hero text written over the background image. `theme`: the theme's text color. `auto`: dark or light from the image's average brightness. |
+| `sounds` | object | `{}` | One file per interface sound; a missing sound keeps today's synthesised one. |
+| `accents` | object | `{}` | Accent color per system (`"snes": "#7b5cff"`), on that system's page and on its games' pages. |
+| `preview` | file or `null` | `null` | Preview image shown when choosing a theme. |
 
-`backdrop.layer` :
-- `file` : image (png, jpg, webp) ou vidéo en boucle, muette (webm, mp4) du dossier du thème ;
-- `place` : `"under"` (sous l'image du jeu, visible là où elle est transparente ou atténuée), `"over"` (par-dessus, avec `opacity`), `"replace"` (à la place de l'image du jeu) ;
-- `opacity` : 0 à 1 (défaut 1).
+`backdrop.layer`:
+- `file`: an image (png, jpg, webp) or a looping, muted video (webm, mp4) of the theme's folder;
+- `place`: `"over"` (on top of the game's image and video, under the gradients, at `opacity`) or `"replace"` (instead of the game's image and video);
+- `opacity`: 0 to 1 (default 1).
 
-`sounds` : clés `move`, `accept`, `back`, `tab`, `bump`, `open`, `toggle`, `launch`, `error` (les sons de `ui/src/lib/sfx.ts`), valeur = fichier du thème (ogg, wav, mp3). Clé inconnue : refus.
+`sounds`: keys `move`, `accept`, `back`, `tab`, `bump`, `open`, `toggle`, `launch`, `error` (the sounds of `ui/src/lib/sfx.ts`); value = a file of the theme (ogg, wav, mp3). Unknown key: refused.
 
-## 2. Variables CSS et attributs
+## 2. CSS variables and attributes
 
-`css_vars()` ajoute, toujours présentes, avec les valeurs de Salon par défaut : `--focus-scale`, `--focus-tilt` (1 ou 0), `--focus-glow`, `--focus-glow-size`, `--focus-outline`, `--focus-shadow`, `--bg-lift`, `--on-image`.
+`css_vars()` adds, always present, Salon's values by default: `--focus-scale`, `--focus-tilt` (1 or 0), `--focus-glow`, `--focus-glow-size`, `--focus-outline`, `--focus-shadow`, `--focus-anim`, `--bg-lift`.
 
-`ui/src/styles/salon.css` remplace ses valeurs en dur correspondantes (`scale(1.1)` du `.tile.f`, ombre `rgba(0,0,0,.6)`, etc.) par ces variables. Avec les défauts, le CSS calculé est identique à aujourd'hui. Les autres éléments focalisables (`.tab.f`, `.btn.f`, `.chipb.f`, `.key.f`) ne changent pas : seul le focus des tuiles et jaquettes est réglable.
+`ui/src/styles/salon.css` replaces the matching hard-coded values of the focused tile (`scale(1.1)`, the shadow `rgba(0,0,0,.6)`, the tilt) with these variables. With the defaults the result on screen is the same as today. Other focusable items (`.tab.f`, `.btn.f`, `.chipb.f`, `.key.f`) do not change: only tiles are tunable.
 
-`body` reçoit des attributs que `theme.css` peut viser :
-- `data-theme="<id>"`, `data-layout="rows"` ;
-- `data-view="<vue>"` (home, game, system, collection, settings…) ;
-- `data-system="<id>"` sur une page de système ou la fiche d'un jeu.
+Attributes `theme.css` can target:
+- on `body`: `data-theme="<id>"`, `data-layout="rows"`, `data-view="<view>"` (`home`, `games`, `game`, `system`, `collection`, `settings`…: the current tab, or the kind of the open page);
+- on the root of a system page and of a game page: `data-system="<id>"`.
 
-La couleur de `accents` du système courant remplace `--accent` (et `--on-accent`, calculé par `textOn`) le temps de la page concernée.
+An `accents` color for that system overrides `--accent` and `--on-accent` (computed by `textOn`) on that page's root.
 
 ## 3. Interface
 
-- **Dispositions** : le contenu de `ui/src/views/Home.svelte` qui dessine les rangées part dans `ui/src/layouts/Rows.svelte`. `ui/src/layouts/index.ts` associe `layout` → composant (`rows` seulement). `Home.svelte` garde l'état (rangées chargées, focus, raccourcis) et affiche le composant choisi. Une future disposition = un composant de plus et une valeur acceptée de plus dans `check()`.
-- **Fond** : `ui/src/components/Stage.svelte` ajoute le calque du thème (`under`/`over`/`replace`) et le voile `--bg-lift`. En animations réduites, une vidéo de calque est remplacée par sa première image (ou n'est pas lue si le thème ne fournit qu'une vidéo : seul le fond du jeu reste).
-- **Sons** : `ui/src/lib/sfx.ts` charge et décode les fichiers du thème actif (Web Audio, même volume maître et même compresseur) ; un son non chargé ou en échec retombe sur le son synthétisé. Changer de thème recharge les sons.
-- **Texte sur image** : `textOnImage` règle `--on-image` ; en `auto`, la luminosité est calculée sur une miniature de l'image de fond (canvas 16×16) à chaque changement de fond.
-- **Rebond et lueur** : définis dans `salon.css` mais coupés par la classe `reduced` existante.
-- **Aperçu** : le choix du thème dans Réglages › Thème affiche `preview` s'il existe.
+- **Layouts**: the part of `ui/src/views/Home.svelte` that draws the hero and the rows moves to `ui/src/layouts/Rows.svelte`. `ui/src/layouts/index.ts` maps `layout` → component (`rows` only). `Home.svelte` keeps the state (rows, hero, focus, alignment) and renders the chosen component. A future layout = one more component and one more accepted value in `check()`.
+- **Background**: `ui/src/components/Stage.svelte` adds the theme's layer and the `--bg-lift` veil. With reduced animations a video layer is not played (`replace` then shows the background color only).
+- **Sounds**: `ui/src/lib/sfx.ts` loads and decodes the active theme's files (Web Audio, same master volume and compressor); a sound that is not loaded or failed falls back to the synthesised one. Changing theme reloads the sounds.
+- **Text over the image**: `textOnImage: "auto"` sets `--on-image` on `.hero` from the average brightness of the background (16×16 canvas) at each background change; `theme` leaves it to `--fg`.
+- **Bounce**: a keyframe on the `scale` property, disabled by the existing `reduced` class.
+- **Preview**: the theme choice (Settings › Theme) shows each theme's `preview`, served by `gu://localhost/theme-preview/<id>`.
 
-## 4. Fichiers et sécurité
+## 4. Files and security
 
-- Sons, calque et aperçu suivent les règles des polices : nom de fichier simple dans le dossier du thème (`safe_file`), présent sur le disque, extension dans la liste autorisée, servis par `gu://localhost/theme/<fichier>` (déjà limité au dossier du thème actif, `src-tauri/src/protocol.rs`), avec le type MIME correspondant.
-- Tailles maximales : son 1 Mo, image 8 Mo, vidéo 64 Mo. Au-delà : refus `theme_invalid:<champ>`.
-- « Dupliquer » copie aussi ces fichiers (aujourd'hui : `theme.css` et polices seulement).
+- Sounds, layer and preview follow the font rules: a plain file name in the theme's folder (`safe_file`), present on disk, extension in the allowed list, served by `gu://localhost/theme/<file>` (already limited to the active theme's folder, `src-tauri/src/protocol.rs`) with the right MIME type; the preview of any listed theme by `theme-preview/<id>` (only the file its `theme.json` names).
+- Maximum sizes: sound 1 MB, image 8 MB, video 64 MB. Over that: refused, `theme_invalid:<field>`.
+- "Duplicate" also copies these files (today: `theme.css` and fonts only).
 
-## 5. Garantie « Salon inchangé »
+## 5. "Salon unchanged" guarantee
 
-1. **Captures de référence** : avant toute autre modification, ajout de tests Playwright (`e2e/`) qui photographient Salon sur l'accueil, la fiche d'un jeu, une page de système et les réglages (`toHaveScreenshot`, animations et vidéos coupées), et enregistrement des images de référence. Après le chantier, ces tests passent sans mise à jour des références.
-2. **Rust** : test que `css_vars(salon())` contient toutes les variables d'avant, mêmes valeurs, et les nouvelles avec leurs défauts ; test que `themes/salon/theme.json` n'a pas changé.
-3. **Thème d'essai** (`tests/fixtures/themes/essai/`) qui utilise tous les nouveaux champs : tests Rust de validation (valeurs hors bornes, fichiers absents, clés inconnues) et test e2e qui vérifie que le focus, le calque, le voile, l'accent par système et un son de thème ont bien un effet.
+1. **Reference screenshots**: before any other change, Playwright tests (`e2e/`) photograph Salon on the home screen, a game page, a system page and the settings (`toHaveScreenshot`, previews off), and the reference images are committed. After the work these tests pass without updating the references.
+2. **Rust**: a test that `css_vars(salon())` has all the previous variables with the same values, and the new ones with their defaults; `themes/salon/theme.json` does not change.
+3. **Test theme** (written by the e2e tests in the data folder) using every new field: Rust validation tests (out-of-range values, missing files, unknown keys) and an e2e test checking that the focus, layer, veil, per-system accent and attributes take effect.
 
 ## 6. Documentation
 
-`docs/themes.md` : guide pour faire un thème (dossier, tous les champs avec bornes et défauts, variables CSS, attributs `data-*`, formats et tailles des fichiers, ce qu'on ne peut pas faire). La spec §10.2 de `docs/design.md` renvoie vers lui.
+`docs/themes.md`: how to make a theme (folder, every field with its range and default, CSS variables, `data-*` attributes, file formats and sizes, what a theme cannot do). Design §10.2 of `docs/design.md` links to it.
 
-## Erreurs
+## Errors
 
-Inchangé : un thème invalide est signalé dans Réglages › Thème et remplacé par Salon. Un fichier de son ou de calque qui échoue au chargement (présent mais illisible) n'invalide pas le thème : le son synthétisé ou le fond du jeu seul est utilisé, et l'erreur est écrite dans le journal.
+Unchanged: an invalid theme is reported in Settings › Theme and replaced by Salon. A sound or layer file that fails to load (present but unreadable) does not invalidate the theme: the synthesised sound or the game's background alone is used, and the error is logged in the console.

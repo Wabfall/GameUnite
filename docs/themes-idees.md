@@ -1,67 +1,67 @@
-# Idées de thèmes
+# Theme ideas
 
-Carnet d'idées, sans maquettes. Rien n'est décidé : on note, on trie plus tard.
+A notebook of ideas, no mockups. Nothing is decided: we write things down and sort them later. The engine work these themes need is specified in `docs/superpowers/specs/2026-11-13-themes-extension-design.md`.
 
-Rappel de ce que le moteur sait faire aujourd'hui (`themes/<nom>/theme.json`, spec §10.2) : couleurs (fond, surface, verre + opacité, texte, accent, favori), deux polices embarquées (titres, texte), tailles (tuile, jaquette, système), formes par type de rangée, arrondi des coins, flou et assombrissement du fond, ancrage des rangées, vidéos oui/non, animations normales/réduites, et un `theme.css` libre pour le reste. Ce qui manque au moteur pour un thème est noté en fin de chaque fiche (« Il faudrait »).
+What the engine does today (`themes/<name>/theme.json`, design §10.2): colors (background, surface, glass + opacity, text, accent, favorite), two shipped fonts (display, text), sizes (tile, box art, system), shapes per row type, corner radius, background blur and dimming, row anchor, videos on/off, normal/reduced animations, and a free `theme.css` for the rest. What a theme would still need is noted at the end of each entry ("Needs").
 
-## Salon (existant)
+## Salon (existing)
 
-Le classique, façon Apple TV : sombre, verre dépoli, accent blanc, fond = l'image du jeu floutée. Sert de référence et de thème de secours.
+The classic, Apple TV style: dark, frosted glass, white accent, the game's blurred image as background. The reference and the fallback theme.
 
 ## Pastel
 
-Ambiance : douce, lumineuse, cosy. Un salon un dimanche matin. Pensé pour Animal Crossing, Kirby, Pokémon, Yoshi.
+Mood: soft, bright, cosy. A living room on a Sunday morning. Made for Animal Crossing, Kirby, Pokémon, Yoshi.
 
-- Fond clair (crème, lavande très pâle), pas de noir. Premier thème clair : vérifier la lisibilité des textes posés sur les images.
-- Couleurs : rose poudré, menthe, pêche, bleu ciel, lilas ; une couleur d'accent par système ou par collection ?
-- Verre : dépoli laiteux plutôt que fumé ; fond du jeu flouté et fortement éclairci au lieu d'assombri.
-- Formes : coins très arrondis, tuiles « bonbon », ombres colorées douces plutôt que noires.
-- Police : ronde et grasse pour les titres (type Nunito / Baloo / Fredoka, à embarquer), texte simple.
-- Mouvement : petits rebonds à la sélection, focus qui « gonfle » légèrement.
-- Détails : motifs discrets en fond (pois, nuages), favori en cœur.
-- Il faudrait : un réglage « éclaircir » du fond (aujourd'hui `dim` ne fait qu'assombrir) ; couleur de texte sur image automatique (clair/sombre selon l'image).
+- Light background (cream, very pale lavender), no black. First light theme: check text over images stays readable.
+- Colors: powder pink, mint, peach, sky blue, lilac; one accent color per system or collection?
+- Glass: milky frosted rather than smoked; the game's background blurred and strongly lightened instead of darkened.
+- Shapes: very round corners, "candy" tiles, soft colored shadows rather than black ones.
+- Font: round and bold for titles (Nunito / Baloo / Fredoka type, shipped with the theme), plain text font.
+- Motion: small bounces on focus, the focused tile "inflates" slightly.
+- Details: discreet background patterns (dots, clouds), favorite as a heart.
+- Needs: a "lighten" background setting (today `dim` only darkens); automatic text color over images.
 
-## Néon (rétrofuturiste, esprit années 80)
+## Neon (retro-futuristic, 80s spirit)
 
-Ambiance : nuit tropicale, VHS, synthwave, violence colorée à la Hotline Miami. S'inspirer de l'esthétique, pas copier un jeu (ni logo, ni police, ni visuel de Hotline Miami).
+Mood: tropical night, VHS, synthwave, the colorful violence of Hotline Miami. Take inspiration from the aesthetic, never copy a game (no logo, font or visual from Hotline Miami).
 
-- Fond très sombre violet-noir, grille en perspective ou soleil rayé à l'horizon.
-- Couleurs : magenta, cyan, jaune acide, orange ; accent qui change lentement de teinte.
-- Néons : contours lumineux (glow) sur la tuile sélectionnée, texte en lueur, léger scintillement.
-- Effets : aberration chromatique sur le focus, scanlines / grain VHS discrets, petites secousses de caméra à la validation.
-- Police : capitales géométriques grasses, italique penché ; titres qui glissent en biais.
-- Formes : coins vifs (arrondi 0), tuiles inclinées de quelques degrés ?
-- Sons : bips synthétiques, « whoosh » de cassette.
-- Accessibilité : tous les effets (scintillement, secousses, aberration) coupés en animations réduites ; éviter le clignotement rapide.
-- Il faudrait : des sons d'interface par thème ; un fond animé (shader ou vidéo en boucle fournie par le thème) ; les variables de focus (glow, couleur, épaisseur) exposées au thème plutôt que tout en CSS.
+- Very dark purple-black background, perspective grid or striped sun on the horizon.
+- Colors: magenta, cyan, acid yellow, orange; an accent that slowly shifts hue.
+- Neon: glowing outlines on the focused tile, glowing text, slight flicker.
+- Effects: chromatic aberration on focus, discreet scanlines / VHS grain, small camera shakes on confirm.
+- Font: bold geometric capitals, slanted italics; titles sliding in diagonally.
+- Shapes: sharp corners (radius 0), tiles tilted a few degrees?
+- Sounds: synth blips, cassette "whoosh".
+- Accessibility: every effect (flicker, shake, aberration) off with reduced animations; no fast flashing.
+- Needs: interface sounds per theme; an animated background (looping video shipped by the theme); focus style variables (glow, color, thickness) exposed to the theme rather than all in CSS.
 
-## Console (esprit PlayStation)
+## Console (PlayStation spirit)
 
-Ambiance : menu de console de salon, sobre et « matériel ». Évoquer l'esprit des menus de console (XMB, accueil PS5), sans reprendre logos, icônes, sons ni marques de Sony.
+Mood: a living-room console menu, sober and "hardware". Evoke console menus (XMB, PS5 home) without taking Sony's logos, icons, sounds or brands.
 
-- Variante « XMB » : barre horizontale de catégories (systèmes) croisée par une liste verticale de jeux ; fond de vagues lumineuses lentes dont la couleur suit l'heure ou le mois.
-- Variante « accueil moderne » : grande image du jeu en plein écran, rangée de petites icônes carrées en haut, gros bouton « Jouer », informations en bas à gauche.
-- Couleurs : bleu nuit dégradé, blanc, accent bleu clair ; reflets fins.
-- Police : fine, géométrique, beaucoup d'espace entre les lettres.
-- Mouvement : transitions lentes et fluides, fond qui respire.
-- Sons : petits clics doux et graves.
-- Il faudrait : pouvoir changer la disposition (une liste verticale croisée avec une barre horizontale n'est pas une rangée de tuiles) : des mises en page choisies par le thème, pas seulement des couleurs ; fond animé et couleur selon l'heure.
+- "XMB" variant: a horizontal bar of categories (systems) crossed by a vertical list of games; slow glowing waves in the background whose color follows the hour or month.
+- "Modern home" variant: the game's big image full screen, a row of small square icons at the top, a big "Play" button, information bottom left.
+- Colors: night-blue gradient, white, light-blue accent; thin reflections.
+- Font: thin, geometric, wide letter spacing.
+- Motion: slow fluid transitions, a breathing background.
+- Sounds: soft low clicks.
+- Needs: other layouts (a vertical list crossed by a horizontal bar is not a row of tiles): layouts chosen by the theme, not only colors; animated background and color by time of day.
 
-## Autres pistes (en vrac)
+## Other leads
 
-- **Cartouche / Game Boy** : vert 4 teintes, pixels, police bitmap.
-- **Arcade CRT** : cadre de borne, courbure d'écran, attract mode.
-- **Magazine** : mise en page éditoriale, grandes typos, jaquettes comme des couvertures.
-- **Saisons** : le thème change avec le calendrier (neige en décembre…).
-- **Par système** : chaque console a sa couleur et ses textures dans un même thème.
+- **Cartridge / Game Boy**: 4 shades of green, pixels, bitmap font.
+- **Arcade CRT**: cabinet frame, screen curvature, attract mode.
+- **Magazine**: editorial layout, big type, box art like covers.
+- **Seasons**: the theme follows the calendar (snow in December…).
+- **Per system**: each console has its color and textures within one theme.
 
-## Ce que ces thèmes demandent au moteur (à trier)
+## What these themes ask of the engine
 
-1. Sons d'interface fournis par le thème (navigation, validation, retour, lancement).
-2. Fond animé fourni par le thème (vidéo en boucle, ou shader), au-dessus ou à la place de l'image du jeu.
-3. Fond éclairci (thèmes clairs) et couleur du texte adaptée à l'image.
-4. Style du focus exposé (lueur, couleur, épaisseur, échelle, rebond).
-5. Mises en page alternatives choisies par le thème (rangées, XMB, accueil plein écran).
-6. Couleur d'accent par système / collection, et variation selon l'heure ou la date.
-7. Un mode « effets réduits » qui coupe proprement tout ce qui clignote ou bouge.
-8. Aperçu des thèmes dans les réglages (vignette fournie par le thème).
+1. Interface sounds shipped by the theme (move, confirm, back, launch).
+2. An animated background shipped by the theme (looping video), over or instead of the game's image.
+3. A lightened background (light themes) and text color matched to the image.
+4. Exposed focus style (glow, color, thickness, scale, bounce).
+5. Other layouts chosen by the theme (rows, XMB, full-screen home).
+6. Accent color per system / collection, and changes by time or date.
+7. A clean "reduced effects" mode that turns off everything that flickers or moves.
+8. Theme previews in the settings (image shipped by the theme).
