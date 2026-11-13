@@ -597,6 +597,7 @@ mod tests {
                 system_name: "PC".into(),
                 name: "Portal".into(),
                 key: Some("steam:1".into()),
+                installed: true,
                 playtime_s: 0,
                 last_played: None,
                 players_max: None,

@@ -568,7 +568,10 @@
     void api
       .downloads()
       .then((q) => ui.setDownloads(q))
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => void ui.refreshRemoteDownloads());
+    // The hosts' queues, for the tiles while the Downloads screen is closed (R4).
+    const remoteTimer = setInterval(() => void ui.refreshRemoteDownloads(), 5000);
     // First run: the setup opens by itself until every step was answered.
     void api
       .setupState()
@@ -579,6 +582,7 @@
     return () => {
       unlisten.forEach((p) => p.then((f) => f()));
       clearInterval(saverTimer);
+      clearInterval(remoteTimer);
       clearTimeout(pairingTimer);
       document.removeEventListener("pointermove", onPointerMove);
       document.removeEventListener("click", onClickCapture, true);

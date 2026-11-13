@@ -969,5 +969,9 @@
   "frontends.line.favorites": "{n} favorites",
   "frontends.line.collections": "{n} collections",
   "frontends.line.notFound": "{n} games not in your game folders",
-  "frontends.line.notFoundRoots": "{n} games not in your game folders: add {roots}?"
+  "frontends.line.notFoundRoots": "{n} games not in your game folders: add {roots}?",
+  "download.on_host": "On {host}",
+  "download.install_on_host": "Install on {host}",
+  "download.install_on_host_started": "Install started on {host}",
+  "download.confirm_on_host": "Confirm on {host} (Steam's window)"
 }

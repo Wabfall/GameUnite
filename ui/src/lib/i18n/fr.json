@@ -969,5 +969,9 @@
   "frontends.line.favorites": "{n} favoris",
   "frontends.line.collections": "{n} collections",
   "frontends.line.notFound": "{n} jeux hors de vos dossiers de jeux",
-  "frontends.line.notFoundRoots": "{n} jeux hors de vos dossiers de jeux : ajouter {roots} ?"
+  "frontends.line.notFoundRoots": "{n} jeux hors de vos dossiers de jeux : ajouter {roots} ?",
+  "download.on_host": "Sur {host}",
+  "download.install_on_host": "Installer sur {host}",
+  "download.install_on_host_started": "Installation lancée sur {host}",
+  "download.confirm_on_host": "Confirme sur {host} (fenêtre Steam)"
 }

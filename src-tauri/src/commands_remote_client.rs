@@ -30,6 +30,16 @@ pub struct ClientHostView {
     pub macs: Vec<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct HostDownloadsView {
+    pub host: String,
+    pub name: String,
+    pub online: bool,
+    pub downloads: gu_link::DownloadsView,
+}
+
 impl ClientHostView {
     fn new(host: &PairedHost, secrets: &dyn gu_app::credentials::Secrets) -> Self {
         Self {
@@ -147,5 +157,49 @@ pub fn remote_forget(app: AppHandle, id: String) -> CmdResult<()> {
         format!("{e:#}")
     })?;
     let _ = app.emit("remote_hosts_changed", ());
+    Ok(())
+}
+
+/// The download queues of the paired hosts, with an empty queue for an offline one.
+#[tauri::command(async)]
+pub fn remote_downloads(app: AppHandle) -> Vec<HostDownloadsView> {
+    let state = app.state::<AppState>();
+    remote_client::downloads(
+        &remote_client::load_hosts(&remote_dir(&app)),
+        state.secrets(),
+    )
+    .into_iter()
+    .map(|out| HostDownloadsView {
+        host: out.host.id,
+        name: out.host.name,
+        online: out.downloads.is_some(),
+        downloads: out.downloads.unwrap_or_default(),
+    })
+    .collect()
+}
+
+/// Asks a paired host to install one of its shared games.
+#[tauri::command(async)]
+pub fn remote_install(app: AppHandle, host: String, game: String) -> CmdResult<()> {
+    let state = app.state::<AppState>();
+    let hosts = remote_client::load_hosts(&remote_dir(&app));
+    let paired = hosts
+        .iter()
+        .find(|h| h.id == host)
+        .ok_or_else(|| format!("unknown host {host}"))?;
+    remote_client::install(paired, state.secrets(), &game).map_err(|e| {
+        tracing::warn!("remote install on {host}: {e:#}");
+        format!("{e:#}")
+    })
+}
+
+/// Fetches the paired hosts' libraries again.
+#[tauri::command(async)]
+pub fn remote_resync(app: AppHandle) -> CmdResult<()> {
+    app.state::<AppState>().sync_remote_hosts();
+    let _ = app.emit(
+        "library_changed",
+        crate::events::LibraryChanged::refreshed(),
+    );
     Ok(())
 }

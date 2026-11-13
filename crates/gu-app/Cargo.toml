@@ -53,4 +53,5 @@ keyring = { workspace = true, features = ["apple-native"] }
 keyring = { workspace = true, features = ["sync-secret-service", "crypto-rust"] }
 
 [dev-dependencies]
+gu-downloads.workspace = true
 tempfile.workspace = true

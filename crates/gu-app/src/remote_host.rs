@@ -13,8 +13,9 @@ pub const MOONLIGHT_APP: &str = "GameUnite";
 pub const PENDING_TTL_S: i64 = 60;
 pub const PORT_CLASH_NOTE: &str = "Sunshine/Apollo use ports 47984-48010; 47800 is free";
 
-/// Games the host shares: installed PC games, then the games of the shared systems that have
-/// an emulator (not hidden, not missing), with their images as host paths.
+/// Games the host shares: its PC games (installed or merely owned), then the games of the
+/// shared systems that have an emulator (not hidden, not missing), with their images as host
+/// paths.
 pub fn shared_items(
     lib: &Library,
     settings: &RemoteSettings,
@@ -31,7 +32,7 @@ pub fn shared_items(
         }
         let query = GameQuery {
             system: Some(system.clone()),
-            installed_only: system == PC_SYSTEM,
+            installed_only: false,
             sort: SortBy::Name,
             limit: 10_000,
             ..GameQuery::default()
@@ -51,6 +52,7 @@ pub fn shared_items(
                 system: game.system_id,
                 name: game.name,
                 key,
+                installed: game.installed,
                 images: game
                     .media
                     .iter()
@@ -184,7 +186,7 @@ mod tests {
     }
 
     #[test]
-    fn shares_installed_pc_games_and_systems_with_an_emulator() {
+    fn shares_owned_pc_games_and_systems_with_an_emulator() {
         let lib = lib();
         let settings = RemoteSettings {
             shared_systems: vec![
@@ -197,12 +199,20 @@ mod tests {
         };
         let items = shared_items(&lib, &settings, |system| system == "ps3");
         let names: Vec<&str> = items.iter().map(|i| i.name.as_str()).collect();
-        assert_eq!(names, vec!["Installed", "Demon's Souls"]);
-        let pc = &items[0];
-        assert_eq!(pc.key.as_deref(), Some("steam:1"));
-        assert_eq!(pc.system, "pcgames");
-        let ps3 = &items[1];
+        assert_eq!(names, vec!["Installed", "Owned", "Demon's Souls"]);
+        let installed = &items[0];
+        assert_eq!(installed.key.as_deref(), Some("steam:1"));
+        assert_eq!(installed.system, "pcgames");
+        assert!(installed.installed, "an installed PC game says so");
+        let owned = &items[1];
+        assert_eq!(owned.key.as_deref(), Some("steam:2"));
+        assert!(
+            !owned.installed,
+            "an owned PC game is shared, not installed"
+        );
+        let ps3 = &items[2];
         assert_eq!(ps3.key, None);
+        assert!(ps3.installed, "an emulated game is always installed");
         assert_eq!(
             ps3.images,
             vec![("cover".to_string(), format!("/v1/image/{}/cover", ps3.id))]

@@ -5,6 +5,7 @@ import { api } from "./api";
 import type { Capabilities } from "./bindings/Capabilities";
 import type { Ended } from "./bindings/Ended";
 import type { GameSummary } from "./bindings/GameSummary";
+import type { HostDownloadsView } from "./bindings/HostDownloadsView";
 import type { InputMap } from "./bindings/InputMap";
 import type { MediaKind } from "./bindings/MediaKind";
 import type { ModeChange } from "./bindings/ModeChange";
@@ -26,6 +27,7 @@ import { emulatorOptions, failureView, isFailure, type ChoiceOption, type Launch
 import { listOf, type ListCtl } from "./listctl";
 import { bumpMedia } from "./media";
 import type { Mode } from "./menu";
+import { hasFinished } from "./remote";
 import { SECTIONS, type SectionId } from "./settings/items";
 import { applyTheme } from "./theme";
 
@@ -159,6 +161,8 @@ class Ui {
   scrapeStatus = $state<ScrapeStatus | null>(null);
   /** The download queue, kept by the `downloads-changed` event. */
   downloads = $state<Queue>({ items: [], completed: [] });
+  /** The paired hosts' download queues, polled while the app runs (R4). */
+  hostDownloads = $state<HostDownloadsView[]>([]);
   /** Set by App: gives the focus to an element. */
   focusEl: (el: HTMLElement) => void = () => {};
   /** Set by App: starts the screensaver now. */
@@ -219,6 +223,30 @@ class Ui {
   /** The queue as the core just gave it. */
   setDownloads(q: Queue): void {
     this.downloads = q;
+  }
+
+  /** Polls the paired hosts; a finished item triggers one library resync. Silent when offline. */
+  async refreshRemoteDownloads(): Promise<void> {
+    try {
+      const next = await api.remoteDownloads();
+      const resync = hasFinished(this.hostDownloads, next);
+      this.hostDownloads = next;
+      if (resync) await api.remoteResync();
+    } catch {
+      // Offline client or host: the next poll will tell.
+    }
+  }
+
+  /** Asks a host to install a game of its library (R4). */
+  async installOnHost(host: string, game: string, name = host): Promise<void> {
+    try {
+      await api.remoteInstall(host, game);
+      this.notify(t("download.install_on_host_started", { host: name }));
+    } catch (e) {
+      this.notify(this.errorText(e));
+    } finally {
+      await this.refreshRemoteDownloads();
+    }
   }
 
   /** Installs an owned store game; the core queues it and opens the store's window. */

@@ -37,6 +37,8 @@ pub struct LibraryItem {
     pub name: String,
     /// Store key of a PC game (`steam:123`), used by a client to merge its local copy.
     pub key: Option<String>,
+    /// False for an owned PC game the host has not installed.
+    pub installed: bool,
     /// `(media kind, path on the host)`.
     pub images: Vec<(String, String)>,
     #[ts(type = "number")]
@@ -71,4 +73,56 @@ pub struct Status {
     /// Last finished session: `(game id, played seconds)`.
     #[ts(type = "[string, number] | null")]
     pub last_session: Option<(String, u64)>,
+}
+
+/// One download of the host, without its file paths.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct RemoteDownload {
+    pub key: String,
+    pub name: String,
+    pub backend: gu_downloads::Backend,
+    pub state: gu_downloads::State,
+    pub progress: gu_downloads::Progress,
+    #[ts(type = "number")]
+    pub added_at: i64,
+    #[ts(type = "number | null")]
+    pub finished_at: Option<i64>,
+    pub update: bool,
+    /// Host library row id when the download matches a game the host shares.
+    pub game: Option<String>,
+}
+
+impl RemoteDownload {
+    pub fn new(d: &gu_downloads::Download, game: Option<String>) -> Self {
+        Self {
+            key: d.key.clone(),
+            name: d.name.clone(),
+            backend: d.backend,
+            state: d.state.clone(),
+            progress: d.progress.clone(),
+            added_at: d.added_at,
+            finished_at: d.finished_at,
+            update: d.update,
+            game,
+        }
+    }
+}
+
+/// The host's downloads: running ones, then the latest finished.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct DownloadsView {
+    pub items: Vec<RemoteDownload>,
+    pub completed: Vec<RemoteDownload>,
+}
+
+/// A client asking the host to install a game.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct InstallRequest {
+    pub game: String,
 }
