@@ -10,7 +10,7 @@ use gu_app::setup::{load, save, SetupState, Step, StepStatus};
 use gu_library::GameQuery;
 use gu_library::SystemRow;
 use std::collections::BTreeSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -23,6 +23,15 @@ fn err(e: anyhow::Error) -> String {
 
 fn now() -> i64 {
     chrono::Utc::now().timestamp()
+}
+
+/// The user's home, or the test home of the end-to-end tests.
+fn home_dir() -> PathBuf {
+    std::env::var_os("GAMEUNITE_HOME")
+        .filter(|d| !d.is_empty())
+        .map(PathBuf::from)
+        .or_else(dirs::home_dir)
+        .unwrap_or_else(|| PathBuf::from("."))
 }
 
 fn systems_with_games(state: &AppState) -> Vec<String> {
@@ -218,7 +227,11 @@ fn step_info(state: &AppState, step: Step) -> anyhow::Result<serde_json::Value> 
         }
         Step::Roms => serde_json::to_value(RomsInfo {
             candidates: probe::probe(
-                &probe::default_starts(),
+                &probe::default_starts(
+                    gu_core::platform::current(),
+                    &home_dir(),
+                    &probe::volumes(gu_core::platform::current()),
+                ),
                 gu_systems::catalog(),
                 Duration::from_secs(3),
             ),

@@ -1,11 +1,11 @@
 //! Emulators already on the machine (standalone spec section 6).
 
 pub mod pick;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 pub mod real;
 pub mod sources;
 
-use crate::detect::{detect, DirEnv, Layout};
+use crate::detect::{detect, DirEnv, HostOs, Layout};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -59,6 +59,11 @@ pub trait DiscoverEnv: DirEnv {
 
 /// `already`: candidates known from elsewhere (GameUnite installs, ES-DE rules), kept first.
 pub fn discover(env: &dyn DiscoverEnv, already: &[Candidate]) -> Vec<Candidate> {
+    discover_on(env, already, HostOs::current())
+}
+
+/// `discover` with the layout rules of `host`, so macOS bundles can be tested elsewhere.
+pub fn discover_on(env: &dyn DiscoverEnv, already: &[Candidate], host: HostOs) -> Vec<Candidate> {
     let mut out: Vec<Candidate> = already.to_vec();
     let push = |exe: PathBuf, source: Source, out: &mut Vec<Candidate>| {
         if out.iter().any(|c| env.same_file(&c.exe, &exe)) {
@@ -76,22 +81,22 @@ pub fn discover(env: &dyn DiscoverEnv, already: &[Candidate]) -> Vec<Candidate> 
             source,
         });
     };
-    for exe in sources::uninstall(env) {
+    for exe in sources::uninstall(env, host) {
         push(exe, Source::Uninstall, &mut out);
     }
-    for exe in sources::scoop(env) {
+    for exe in sources::scoop(env, host) {
         push(exe, Source::Scoop, &mut out);
     }
-    for exe in sources::shortcuts(env) {
+    for exe in sources::shortcuts(env, host) {
         push(exe, Source::Shortcut, &mut out);
     }
-    for exe in sources::path(env) {
+    for exe in sources::path(env, host) {
         push(exe, Source::Path, &mut out);
     }
-    for exe in sources::steam(env) {
+    for exe in sources::steam(env, host) {
         push(exe, Source::Steam, &mut out);
     }
-    for exe in sources::folders(env) {
+    for exe in sources::folders(env, host) {
         push(exe, Source::Folder, &mut out);
     }
     out
@@ -221,5 +226,53 @@ pub(crate) mod tests {
         env.shortcuts = vec![exe.clone()];
         let found = discover(&env, &[]);
         assert_eq!(found.iter().filter(|c| c.id == "retroarch").count(), 1);
+    }
+
+    #[test]
+    fn macos_bundles_in_applications_and_the_caskroom_are_found() {
+        let home = PathBuf::from("/Users/u");
+        let mut env = FakeEnv {
+            common: vec![
+                PathBuf::from("/Applications"),
+                home.join("Applications"),
+                PathBuf::from("/opt/homebrew/Caskroom"),
+            ],
+            ..FakeEnv::default()
+        };
+        env.known.insert("HOME".into(), home.clone());
+        let dolphin = PathBuf::from("/Applications/Dolphin.app/Contents/MacOS/Dolphin");
+        let retroarch = home.join("Applications/RetroArch.app/Contents/MacOS/RetroArch");
+        let pcsx2 =
+            PathBuf::from("/opt/homebrew/Caskroom/pcsx2/2.2.0/PCSX2.app/Contents/MacOS/PCSX2");
+        env.files.insert(dolphin.clone(), "2412".into());
+        env.files.insert(retroarch.clone(), "".into());
+        env.files.insert(pcsx2.clone(), "2.2.0".into());
+
+        let found = discover_on(&env, &[], HostOs::MacOs);
+
+        let get = |id: &str| found.iter().find(|c| c.id == id).unwrap();
+        assert_eq!(get("dolphin").exe, dolphin);
+        assert_eq!(get("dolphin").source, Source::Folder);
+        assert_eq!(get("retroarch").exe, retroarch);
+        assert_eq!(get("retroarch").source, Source::Folder);
+        assert_eq!(get("pcsx2").exe, pcsx2);
+        assert_eq!(get("pcsx2").source, Source::Folder);
+    }
+
+    #[test]
+    fn macos_path_entries_without_an_extension_are_recognised() {
+        let mut env = FakeEnv {
+            path: vec![PathBuf::from("/opt/homebrew/bin")],
+            ..FakeEnv::default()
+        };
+        let retroarch = PathBuf::from("/opt/homebrew/bin/retroarch");
+        env.files.insert(retroarch.clone(), "".into());
+
+        let found = discover_on(&env, &[], HostOs::MacOs);
+
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].id, "retroarch");
+        assert_eq!(found[0].exe, retroarch);
+        assert_eq!(found[0].source, Source::Path);
     }
 }

@@ -3,7 +3,7 @@ import type { Kind } from "./Kind";
 
 export type ExistingFrontend = { kind: Kind, 
 /**
- * The install folder, the Pegasus metadata file, or Playnite's library folder.
+ * The install folder, the Pegasus metadata file, Playnite's or OpenEmu's library folder.
  */
 dir: string, games: number, 
 /**

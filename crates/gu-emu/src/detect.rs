@@ -9,20 +9,23 @@ pub enum Layout {
     Installed,
 }
 
-/// The conventions of the running system; passed explicitly so tests can use a fake layout
-/// whatever the host is.
+/// The operating system whose layout discovery follows. Tests on one host can ask for the
+/// rules of another (macOS bundles on a Windows CI machine).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HostOs {
     Windows,
     MacOs,
+    Other,
 }
 
 impl HostOs {
-    pub fn current() -> Self {
-        if cfg!(target_os = "macos") {
-            HostOs::MacOs
+    pub const fn current() -> Self {
+        if cfg!(windows) {
+            Self::Windows
+        } else if cfg!(target_os = "macos") {
+            Self::MacOs
         } else {
-            HostOs::Windows
+            Self::Other
         }
     }
 }
@@ -31,7 +34,7 @@ impl HostOs {
 pub trait DirEnv {
     fn exists(&self, p: &Path) -> bool;
     fn is_dir(&self, p: &Path) -> bool;
-    /// `APPDATA`, `LOCALAPPDATA`, `DOCUMENTS` (Windows) and `HOME` (macOS `~` templates).
+    /// `APPDATA`, `LOCALAPPDATA`, `DOCUMENTS`, `HOME`.
     fn known(&self, name: &str) -> Option<PathBuf>;
 }
 
@@ -92,7 +95,7 @@ pub fn detect_on(exe: &Path, env: &dyn DirEnv, host: HostOs) -> Option<Detected>
     let def = identify(exe)?;
     let dir = exe.parent()?.to_path_buf();
     let installed = match host {
-        HostOs::Windows => def.installed,
+        HostOs::Windows | HostOs::Other => def.installed,
         HostOs::MacOs => def.installed_macos,
     };
     // Portable layouts are a Windows convention for now (M2.4 only adds macOS data roots): on

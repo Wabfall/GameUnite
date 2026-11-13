@@ -3,7 +3,7 @@
 use crate::settings::Settings;
 use gu_core::AppPaths;
 use gu_emu::discover::pick::{conflicts, pick};
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 use gu_emu::discover::real::RealDiscoverEnv;
 use gu_emu::discover::{discover, Candidate, DiscoverEnv, Source};
 use gu_esde::find_rules::{FindRules, Rule, RuleKind};
@@ -112,7 +112,7 @@ fn count_files(dir: &Path, depth: u8) -> usize {
 }
 
 /// Runs discovery with the real machine and saves the result.
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 pub fn run(
     paths: &AppPaths,
     settings: &Settings,
@@ -123,7 +123,7 @@ pub fn run(
     run_with(paths, settings, rules, espath, &env)
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn run(
     paths: &AppPaths,
     settings: &Settings,
@@ -201,10 +201,10 @@ fn candidate(
     })
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 struct NeverEnv;
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 impl gu_emu::DirEnv for NeverEnv {
     fn exists(&self, _p: &Path) -> bool {
         false
@@ -217,7 +217,7 @@ impl gu_emu::DirEnv for NeverEnv {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 impl DiscoverEnv for NeverEnv {
     fn list_dir(&self, _dir: &Path) -> Vec<PathBuf> {
         Vec::new()

@@ -945,7 +945,7 @@
   "setup.existing.import_frontend": "Import this frontend",
   "frontends.settings": "Import from another frontend",
   "frontends.title": "Import from another frontend",
-  "frontends.help": "Bring metadata, covers, favorites, play time and collections from RetroBat, LaunchBox, Pegasus or Playnite. Nothing is changed in the other frontend.",
+  "frontends.help": "Bring metadata, covers, favorites, play time and collections from RetroBat, LaunchBox, Pegasus, Playnite or OpenEmu. Nothing is changed in the other frontend.",
   "frontends.loading": "Looking for other frontends...",
   "frontends.none": "No frontend found. Add its folder as a game folder first (Settings > Library > Game folders).",
   "frontends.kind.retroBat": "RetroBat",
@@ -977,5 +977,6 @@
   "emu.gatekeeper.title": "macOS blocks {name} because it is not notarized by Apple.",
   "emu.gatekeeper.steps": "Open it once: System Settings › Privacy & Security › Open Anyway, then choose Try again.",
   "emu.gatekeeper.open": "Open Privacy & Security",
-  "emu.gatekeeper.retry": "Try again"
+  "emu.gatekeeper.retry": "Try again",
+  "frontends.kind.openEmu": "OpenEmu"
 }

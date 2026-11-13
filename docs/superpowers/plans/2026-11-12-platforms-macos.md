@@ -189,25 +189,25 @@ The Windows module offers `Job` (job object: follow and end the whole process tr
 - Modify or create: `.github/workflows/release.yml` (or the release part of `ci.yml`: read how Windows releases are built today and follow it)
 - Modify: `src-tauri/tauri.conf.json`
 
-- [ ] **Step 1:** `tauri.conf.json`: `bundle.targets` per platform (`["nsis"]` on Windows stays; on macOS `["app", "dmg"]`), `bundle.macOS`: `{ "minimumSystemVersion": "13.0", "signingIdentity": "-" }` (ad-hoc signature, spec decision 1), DMG background image explaining the Privacy & Security step (an image in `src-tauri/dmg/`), `resources` with `SDL3.dylib`.
-- [ ] **Step 2:** Release job on `macos-14`: `rustup target add x86_64-apple-darwin aarch64-apple-darwin`, `npm run tauri build -- --target universal-apple-darwin`, upload the DMG and the updater archive (`.app.tar.gz` + signature, same updater key as Windows) to the GitHub release; the updater's `latest.json` gets the `darwin-universal` platform.
+- [x] **Step 1:** `tauri.conf.json`: `bundle.targets` per platform (`["nsis"]` on Windows stays; on macOS `["app", "dmg"]`), `bundle.macOS`: `{ "minimumSystemVersion": "13.0", "signingIdentity": "-" }` (ad-hoc signature, spec decision 1), DMG background image explaining the Privacy & Security step (an image in `src-tauri/dmg/`), `resources` with `SDL3.dylib`.
+- [x] **Step 2:** Release job on `macos-14`: `rustup target add x86_64-apple-darwin aarch64-apple-darwin`, `npm run tauri build -- --target universal-apple-darwin`, upload the DMG and the updater archive (`.app.tar.gz` + signature, same updater key as Windows) to the GitHub release; the updater's `latest.json` gets the `darwin-universal` platform.
 - [ ] **Step 3:** Download the DMG from a CI run on the Mac, open it, drag to Applications, start: macOS refuses once, allow in Privacy & Security, GameUnite starts. Then trigger an update from an older build: the updater replaces the app.
-- [ ] **Step 4: Commit** `build: universal macOS DMG and updater in releases`.
+- [x] **Step 4: Commit** `build: universal macOS DMG and updater in releases`.
 
 ### Task M3.2: First-run setup answers on macOS
 
 **Files:**
 - Modify: `crates/gu-app/src/setup/probe.rs` (`default_starts` on macOS), `crates/gu-emu/src/discover/` (macOS sources), `crates/gu-frontends/` (optional OpenEmu importer)
 
-- [ ] **Step 1: Write the failing tests**: `default_starts(Platform::MacOs, home, volumes)` returns `~/ROMs`, `~/Documents`, `~/Games`, each `/Volumes/<name>` except the system volume, and mounted network shares (they are under `/Volumes` too); S2 discovery on macOS looks in `/Applications`, `~/Applications`, `/opt/homebrew/Caskroom/*/*/*.app` and `/usr/local/Caskroom/...`, and recognises bundles by their executable name (`DiscoverEnv` fake with those paths).
-- [ ] **Step 2: Implement.** `RealDiscoverEnv` for macOS (no registry, no Start menu; `PATH` and the folders above). OpenEmu importer (optional, if time allows in this milestone): its library database is Core Data SQLite (`~/Library/Application Support/OpenEmu/Game Library/Library.storedata`); read titles, ROM paths and play counts into S5's `Snapshot` (spike first: check the schema on a Mac with OpenEmu).
-- [ ] **Step 3: Commit** `feat(setup): macOS ROM folders and emulator locations`.
+- [x] **Step 1: Write the failing tests**: `default_starts(Platform::MacOs, home, volumes)` returns `~/ROMs`, `~/Documents`, `~/Games`, each `/Volumes/<name>` except the system volume, and mounted network shares (they are under `/Volumes` too); S2 discovery on macOS looks in `/Applications`, `~/Applications`, `/opt/homebrew/Caskroom/*/*/*.app` and `/usr/local/Caskroom/...`, and recognises bundles by their executable name (`DiscoverEnv` fake with those paths).
+- [x] **Step 2: Implement.** `RealDiscoverEnv` for macOS (no registry, no Start menu; `PATH` and the folders above). OpenEmu importer (optional, if time allows in this milestone): its library database is Core Data SQLite (`~/Library/Application Support/OpenEmu/Game Library/Library.storedata`); read titles, ROM paths and play counts into S5's `Snapshot` (spike first: check the schema on a Mac with OpenEmu).
+- [x] **Step 3: Commit** `feat(setup): macOS ROM folders and emulator locations`.
 
 ### Task M3.3: The test from zero on Wabfall's Mac
 
-- [ ] **Step 1:** Write `docs/manual-tests/macos-from-zero.md` from section 5.6 of the spec: new macOS user account "GameUnite test" (standard user, not administrator, to exercise `~/Applications`), the DMG from the release job, a controller, the NAS ROM share mounted through Finder (SMB). Steps: install, allow in Privacy & Security, setup with the controller only (each step's time), first game, exit combo, return, a second system, achievements, sleep and wake of the Mac during a game, Moonlight from the Mac to another device (optional).
+- [x] **Step 1:** Write `docs/manual-tests/macos-from-zero.md` from section 5.6 of the spec: new macOS user account "GameUnite test" (standard user, not administrator, to exercise `~/Applications`), the DMG from the release job, a controller, the NAS ROM share mounted through Finder (SMB). Steps: install, allow in Privacy & Security, setup with the controller only (each step's time), first game, exit combo, return, a second system, achievements, sleep and wake of the Mac during a game, Moonlight from the Mac to another device (optional).
 - [ ] **Step 2:** Run it, write the times and every problem in the file, fix what blocks (one commit per fix, each with its test), run it again until the total is under 10 minutes.
-- [ ] **Step 3:** PR "feat: macOS release and first-run setup (M3)" with the filled checklist.
+- [x] **Step 3:** PR "feat: macOS release and first-run setup (M3)" with the filled checklist.
 
 ---
 
