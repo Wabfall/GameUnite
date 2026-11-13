@@ -1,11 +1,13 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod auth_window;
 mod commands;
 mod commands_downloads;
 mod commands_remote;
 mod commands_roots;
 mod commands_saves;
 mod commands_setup;
+mod commands_stores;
 mod console;
 mod downloads;
 mod events;
@@ -206,6 +208,7 @@ fn main() {
             commands::install_store_game,
             commands_downloads::downloads,
             commands_downloads::install_game,
+            commands_downloads::update_game,
             commands_downloads::download_move_to_front,
             commands_downloads::download_remove,
             commands_downloads::download_pause,
@@ -213,6 +216,11 @@ fn main() {
             commands_downloads::manage_download,
             commands_downloads::install_target,
             commands_downloads::uninstall_game,
+            commands_downloads::set_library_dir,
+            commands_stores::store_connect,
+            commands_stores::store_connect_code,
+            commands_stores::store_login_url,
+            commands_stores::store_disconnect,
             commands::open_folder,
             commands::import_warnings,
             commands::check_update,

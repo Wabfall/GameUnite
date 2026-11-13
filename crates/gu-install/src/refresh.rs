@@ -1,7 +1,7 @@
 //! `catalog/sources.toml` → `Catalog`: finds the latest release of each emulator, downloads
 //! it, and writes its SHA-256 and size. Used by the `catalog-refresh` maintenance binary.
 
-use crate::catalog::{Archive, Asset, Catalog, Entry, Policy, PortableStep};
+use crate::catalog::{Archive, Asset, Catalog, Entry, Kind, Policy, PortableStep};
 use gu_http::Http;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -10,6 +10,9 @@ use std::collections::BTreeMap;
 #[derive(Debug, Clone, Deserialize)]
 pub struct Source {
     pub name: String,
+    #[serde(default)]
+    pub kind: Kind,
+    #[serde(default)]
     pub systems: Vec<String>,
     pub license: String,
     pub license_url: String,
@@ -147,6 +150,7 @@ pub fn refresh(sources: &Sources, http: &dyn Http, version: u32) -> (Catalog, Ve
         emulators.push(Entry {
             id: id.clone(),
             name: s.name.clone(),
+            kind: s.kind,
             systems: s.systems.clone(),
             license: s.license.clone(),
             license_url: s.license_url.clone(),
@@ -220,6 +224,18 @@ policy = "guided"
 policy_note = "n"
 download_page = "https://d"
 asset_pattern = 'x\.zip'
+
+[legendary]
+name = "Legendary"
+kind = "tool"
+license = "GPL-3.0-only"
+license_url = "https://l"
+homepage = "https://h"
+policy = "direct"
+github = "legendary-gl/legendary"
+asset = '^legendary_windows_x64\.exe$'
+archive = "exe"
+exe = "legendary.exe"
 "#;
 
     fn http() -> FakeHttp {
@@ -239,6 +255,14 @@ asset_pattern = 'x\.zip'
             "releases/2503/dolphin x releases/2506/dolphin y releases/2412/dolphin",
         );
         h.on("dolphin-2506-x64.7z", 200, b"xyz".to_vec());
+        h.on(
+            "api.github.com/repos/legendary-gl/legendary/releases",
+            200,
+            r#"[{"tag_name":"0.21.1","prerelease":false,"assets":[
+                {"name":"legendary_linux_x64","browser_download_url":"https://g/l"},
+                {"name":"legendary_windows_x64.exe","browser_download_url":"https://g/legendary.exe"}]}]"#,
+        );
+        h.on("g/legendary.exe", 200, b"exe".to_vec());
         h
     }
 
@@ -265,6 +289,16 @@ asset_pattern = 'x\.zip'
         let g = cat.entry("duckstation").unwrap();
         assert_eq!(g.policy, Policy::Guided);
         assert!(g.windows_x64.is_none());
+        let tool = cat.entry("legendary").unwrap();
+        assert_eq!(tool.kind, Kind::Tool);
+        assert!(tool.systems.is_empty());
+        assert_eq!(tool.windows_x64.as_ref().unwrap().version, "0.21.1");
+        assert_eq!(tool.windows_x64.as_ref().unwrap().archive, Archive::Exe);
+        assert_eq!(
+            cat.emulators().map(|e| e.id.as_str()).collect::<Vec<_>>(),
+            vec!["dolphin", "duckstation", "pcsx2"],
+            "tools come last (sorted by id) and are not emulators"
+        );
     }
 
     #[test]
@@ -272,7 +306,7 @@ asset_pattern = 'x\.zip'
         let sources: Sources = toml::from_str(SRC).unwrap();
         let h = FakeHttp::new();
         let (cat, errors) = refresh(&sources, &h, 1);
-        assert_eq!(errors.len(), 2, "{errors:?}");
+        assert_eq!(errors.len(), 3, "{errors:?}");
         assert!(cat.entry("pcsx2").is_none());
     }
 

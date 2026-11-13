@@ -352,6 +352,29 @@ function libraryItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
 }
 
 function storesItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
+  const connectByCode = async (store: "epic" | "gog") => {
+    try {
+      const url = await api.storeLoginUrl(store);
+      await ui.askText(
+        t("store.phone"),
+        "",
+        async (code) => {
+          try {
+            await api.storeConnectCode(store, code);
+            await ui.closeModal();
+            ui.settingsVersion++;
+            ui.notify(t(`store.${store}.connected`));
+          } catch (e) {
+            await ui.closeModal();
+            ui.notify(ui.errorText(e));
+          }
+        },
+        { hint: t("store.phone.hint", { url }) },
+      );
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
+  };
   const st = c.stores;
   const connected = st?.steamConnected ?? false;
   const when = st?.steamRefreshedAt
@@ -387,6 +410,25 @@ function storesItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
       ui.notify(ui.errorText(e));
     }
   };
+  const connectTool = async (store: "epic" | "gog") => {
+    try {
+      await api.storeConnect(store);
+      ui.settingsVersion++;
+      ui.notify(t(`store.${store}.connected`));
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
+  };
+  const disconnectTool = async (store: "epic" | "gog") => {
+    if (!(await ui.confirm(t(`store.${store}.disconnect`), t(`store.${store}.disconnect`)))) return;
+    try {
+      await api.storeDisconnect(store);
+      ui.settingsVersion++;
+      ui.notify(t(`store.${store}.disconnected`));
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
+  };
   return [
     toggle("steam", "Steam", "pcGames.steam"),
     {
@@ -397,7 +439,25 @@ function storesItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
       run: connected ? disconnect : connect,
     },
     toggle("epic", "Epic Games", "pcGames.epic"),
+    {
+      kind: "action",
+      id: "epicAccount",
+      label: t("store.epic.account"),
+      value: st?.epicConnected ? t("store.epic.connected") : t("store.epic.connect"),
+      run: () => (st?.epicConnected ? disconnectTool("epic") : connectTool("epic")),
+    },
+    { kind: "action", id: "epicPhone", label: t("store.phone"), value: "", run: () => connectByCode("epic") },
     toggle("gog", "GOG", "pcGames.gog"),
+    {
+      kind: "action",
+      id: "gogAccount",
+      label: t("store.gog.account"),
+      value: st?.gogConnected ? t("store.gog.connected") : t("store.gog.connect"),
+      run: () => (st?.gogConnected ? disconnectTool("gog") : connectTool("gog")),
+    },
+    { kind: "action", id: "gogPhone", label: t("store.phone"), value: "", run: () => connectByCode("gog") },
+    { kind: "info", id: "toolsNote", label: "", value: t("store.tools.note") },
+    toggle("pauseDownloads", t("download.pause_while_playing"), "pcGames.pauseWhilePlaying"),
     toggle("ubisoft", "Ubisoft Connect", "pcGames.ubisoft"),
     toggle("ea", "EA app", "pcGames.ea"),
     toggle("battlenet", "Battle.net", "pcGames.battlenet"),

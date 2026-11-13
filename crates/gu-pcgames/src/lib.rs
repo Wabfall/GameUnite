@@ -5,6 +5,7 @@ pub mod battlenet;
 pub mod ea;
 pub mod epic;
 pub mod gog;
+pub mod legendary_games;
 pub mod platform;
 pub mod steam;
 pub mod ubisoft;
@@ -125,10 +126,27 @@ pub struct PcSources {
     pub xbox: bool,
 }
 
+/// JSON answers of Legendary and gogdl, cached on disk by `gu-app` (the network and processes
+/// stay there); the import itself reads files only.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ToolOutputs<'a> {
+    /// `legendary list --json`.
+    pub legendary_owned: Option<&'a str>,
+    /// `legendary list-installed --json`.
+    pub legendary_installed: Option<&'a str>,
+    /// Heroic's `gog_store/installed.json` (gogdl installs live there).
+    pub gog_installed: Option<&'a str>,
+}
+
 /// Installed games of the enabled stores, plus the owned lists the caller already has
 /// (Steam Web API cache: the network stays in `gu-app`). Offline owned lists (Epic through
 /// Legendary, GOG Galaxy) are read here.
 pub fn detect_all(sources: PcSources, owned: &[PcGame]) -> Vec<PcGame> {
+    detect_all_tools(sources, owned, &ToolOutputs::default())
+}
+
+/// Same, with the cached answers of the stores' tools (D2).
+pub fn detect_all_tools(sources: PcSources, owned: &[PcGame], tools: &ToolOutputs) -> Vec<PcGame> {
     let mut installed = Vec::new();
     let mut local_owned = Vec::new();
     if sources.steam {
@@ -139,6 +157,9 @@ pub fn detect_all(sources: PcSources, owned: &[PcGame]) -> Vec<PcGame> {
     if sources.epic {
         installed.extend(epic::epic_games(&platform::epic_manifests_dir()));
         local_owned.extend(epic::epic_owned(&platform::legendary_metadata_dirs()));
+        if let Some(json) = tools.legendary_owned {
+            local_owned.extend(legendary_games::epic_owned_list(json));
+        }
     }
     if sources.ubisoft {
         installed.extend(ubisoft::ubisoft_games(&platform::ubisoft_installs()));
@@ -146,6 +167,9 @@ pub fn detect_all(sources: PcSources, owned: &[PcGame]) -> Vec<PcGame> {
     if sources.gog {
         installed.extend(gog::gog_installed(&platform::gog_installs()));
         local_owned.extend(gog::gog_owned(&platform::galaxy_db()));
+        if let Some(json) = tools.gog_installed {
+            installed.extend(legendary_games::gog_installed_list(json));
+        }
     }
     if sources.ea || sources.battlenet {
         let entries = platform::uninstall_entries();
@@ -162,8 +186,24 @@ pub fn detect_all(sources: PcSources, owned: &[PcGame]) -> Vec<PcGame> {
             &platform::appx_packages(),
         ));
     }
+    // An Epic game the launcher shows installed keeps the launcher's entry: Legendary only
+    // adds the ones the launcher does not know.
+    if sources.epic {
+        if let Some(json) = tools.legendary_installed {
+            add_missing_installed(&mut installed, legendary_games::epic_installed_list(json));
+        }
+    }
     local_owned.extend(owned.iter().cloned());
     merge_owned(installed, local_owned)
+}
+
+/// Adds the entries whose key is not installed yet (the launcher wins over the tool).
+fn add_missing_installed(installed: &mut Vec<PcGame>, extra: Vec<PcGame>) {
+    for g in extra {
+        if !installed.iter().any(|x| x.key() == g.key()) {
+            installed.push(g);
+        }
+    }
 }
 
 #[cfg(test)]
@@ -229,5 +269,21 @@ mod tests {
         let all = detect_all(PcSources::default(), &owned);
         let ids: Vec<_> = all.iter().map(|g| g.id.as_str()).collect();
         assert_eq!(ids, vec!["1", "2"]);
+    }
+
+    #[test]
+    fn a_launcher_install_wins_over_the_tools_entry() {
+        let mut from_launcher = game(Store::Epic, "Min", true);
+        from_launcher.launch_uri = "com.epicgames.launcher://apps/Min?action=launch".into();
+        let mut from_tool = game(Store::Epic, "Min", true);
+        from_tool.launch_uri = "legendary:Min".into();
+        let other = game(Store::Epic, "Sun", true);
+        let mut installed = vec![from_launcher];
+        add_missing_installed(&mut installed, vec![from_tool, other]);
+        assert_eq!(installed.len(), 2);
+        assert_eq!(
+            installed[0].launch_uri,
+            "com.epicgames.launcher://apps/Min?action=launch"
+        );
     }
 }

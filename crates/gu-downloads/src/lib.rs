@@ -4,8 +4,11 @@
 //! of install: Steam's manifest, a client that only opens, or a tool run by GameUnite (D2).
 
 pub mod client;
+pub mod gogdl;
+pub mod legendary;
 pub mod speed;
 pub mod steam;
+pub mod tool;
 
 use serde::{Deserialize, Serialize};
 use std::path::Path;

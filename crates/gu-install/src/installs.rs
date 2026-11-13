@@ -74,6 +74,7 @@ pub fn install(
         crate::catalog::Archive::Zip => "zip",
         crate::catalog::Archive::SevenZ => "7z",
         crate::catalog::Archive::Sfx => "exe",
+        crate::catalog::Archive::Exe => "exe",
     };
     let file = fetch(
         http,
@@ -100,7 +101,16 @@ pub fn install_archive(
         .join("_telechargements")
         .join(format!("{id}-{}", asset.version));
     let _ = std::fs::remove_dir_all(&staging);
-    extract(asset.archive, archive, &staging).map_err(InstallError::Other)?;
+    if asset.archive == crate::catalog::Archive::Exe {
+        // A single executable: installed under the name the catalogue gives it.
+        let to = safe_join(&staging, &asset.exe).ok_or_else(|| other("bad exe"))?;
+        if let Some(p) = to.parent() {
+            std::fs::create_dir_all(p).map_err(other)?;
+        }
+        std::fs::copy(archive, &to).map_err(other)?;
+    } else {
+        extract(asset.archive, archive, &staging).map_err(InstallError::Other)?;
+    }
     let source = if asset.root.is_empty() {
         staging.clone()
     } else {
@@ -272,6 +282,7 @@ mod tests {
         Entry {
             id: "xemu".into(),
             name: "xemu".into(),
+            kind: crate::catalog::Kind::Emulator,
             systems: vec!["xbox".into()],
             license: "GPL-2.0-only".into(),
             license_url: "https://l".into(),
@@ -393,6 +404,37 @@ mod tests {
             install(&FakeHttp::new(), &e, d.path(), &mut ins, 1),
             Err(InstallError::NotDirect(_))
         ));
+    }
+
+    #[test]
+    fn a_single_executable_asset_is_installed_as_is() {
+        let d = tempfile::tempdir().unwrap();
+        let root = d.path().join("tools");
+        let body = b"MZ legendary".to_vec();
+        let h = FakeHttp::new();
+        h.on("legendary-0.21.1.exe", 200, body.clone());
+        let mut e = entry("0.21.1", &body);
+        e.id = "legendary".into();
+        e.name = "Legendary".into();
+        e.kind = crate::catalog::Kind::Tool;
+        e.systems = Vec::new();
+        e.windows_x64 = Some(Asset {
+            version: "0.21.1".into(),
+            url: "https://s/legendary-0.21.1.exe".into(),
+            sha256: format!("{:x}", Sha256::digest(&body)),
+            size: body.len() as u64,
+            archive: Archive::Exe,
+            root: String::new(),
+            exe: "legendary.exe".into(),
+            portable: Vec::new(),
+        });
+        let mut ins = Installs::default();
+        install(&h, &e, &root, &mut ins, 1).unwrap();
+        assert_eq!(
+            std::fs::read(root.join("legendary").join("legendary.exe")).unwrap(),
+            body
+        );
+        assert_eq!(ins.emulators["legendary"].exe, "legendary.exe");
     }
 
     #[test]

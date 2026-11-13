@@ -603,11 +603,13 @@ pub fn run_import_with_steam(
     } else {
         Vec::new()
     };
-    let mut pc: Vec<PcGame> = gu_pcgames::detect_all(pc_settings.pc_sources(), &owned)
-        .into_iter()
-        .filter(|g| pc_settings.show_owned || g.installed)
-        .filter(|g| !pc_settings.exclude.contains(&g.key()))
-        .collect();
+    let tools = crate::stores::tool_lists(&paths.cache_dir);
+    let mut pc: Vec<PcGame> =
+        gu_pcgames::detect_all_tools(pc_settings.pc_sources(), &owned, &tools.outputs())
+            .into_iter()
+            .filter(|g| pc_settings.show_owned || g.installed)
+            .filter(|g| !pc_settings.exclude.contains(&g.key()))
+            .collect();
     crate::steam::enrich(
         &mut pc,
         http,
@@ -626,6 +628,8 @@ pub fn run_import_with_steam(
     let mut lib = Library::open(&paths.db_path())?;
     let now = chrono::Utc::now().timestamp();
     let mut report = lib.apply_import(&batch, now)?;
+    let updates = crate::stores::cached_updates(&paths.cache_dir);
+    lib.set_updates(&updates)?;
     lib.replace_unrecognised(&src.unrecognised, now)?;
     lib.apply_system_prefs(
         &settings.library.hidden_systems,

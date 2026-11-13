@@ -30,6 +30,15 @@ pub fn install_game(app: AppHandle, id: i64) -> CmdResult<Queue> {
     Ok(q)
 }
 
+/// Queues the update of an Epic / GOG game installed by the tools (D2).
+#[tauri::command(async)]
+pub fn update_game(app: AppHandle, id: i64) -> CmdResult<Queue> {
+    app.state::<AppState>().update_game(id).map_err(err)?;
+    let q = app.state::<AppState>().downloads();
+    changed(&app, q.clone());
+    Ok(q)
+}
+
 #[tauri::command(async)]
 pub fn download_move_to_front(app: AppHandle, key: String) -> CmdResult<Queue> {
     app.state::<AppState>().move_download_to_front(&key);
@@ -77,4 +86,17 @@ pub fn install_target(app: AppHandle, id: i64) -> CmdResult<InstallTarget> {
 #[tauri::command(async)]
 pub fn uninstall_game(app: AppHandle, id: i64) -> CmdResult<()> {
     app.state::<AppState>().uninstall_game(id).map_err(err)
+}
+
+/// The install panel's "change folder" (Y): next installs of this store go there.
+#[tauri::command(async)]
+pub fn set_library_dir(app: AppHandle, store: String, folder: String) -> CmdResult<()> {
+    let store = match store.as_str() {
+        "epic" => gu_pcgames::Store::Epic,
+        "gog" => gu_pcgames::Store::Gog,
+        other => return Err(format!("unknown store {other}")),
+    };
+    app.state::<AppState>()
+        .set_library_dir(store, &folder)
+        .map_err(err)
 }

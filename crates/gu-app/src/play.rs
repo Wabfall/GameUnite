@@ -113,6 +113,9 @@ pub struct PlayConfig {
     pub cache_dir: PathBuf,
     /// Emulator settings applied before the launch; `None` in tests and old callers.
     pub prepare: Option<std::sync::Arc<crate::prepare::Preparer>>,
+    /// Legendary (D2): installed games launch through `legendary launch <app>`.
+    pub legendary: Option<PathBuf>,
+    pub legendary_config: PathBuf,
 }
 
 impl PlayConfig {
@@ -147,6 +150,8 @@ impl PlayConfig {
                 paths,
                 crate::prepare::sources(s, paths, secrets),
             ))),
+            legendary: crate::store_auth::tool_exe(paths, "legendary"),
+            legendary_config: crate::store_auth::legendary_config(paths),
         }
     }
 }
@@ -324,8 +329,31 @@ pub fn start(
             ))
         })?)),
         Plan::Store { uri, install_dir } => {
-            open_uri(uri)
-                .map_err(|e| undo(fail(FailureKind::Failed, format!("opening {uri}: {e}"))))?;
+            if let Some(app) = uri.strip_prefix("legendary:") {
+                let exe = cfg.legendary.as_ref().ok_or_else(|| {
+                    undo(fail(
+                        FailureKind::Failed,
+                        "Legendary is not installed (Réglages › Magasins)".into(),
+                    ))
+                })?;
+                let mut c = std::process::Command::new(exe);
+                c.args(["launch", app])
+                    .env("LEGENDARY_CONFIG_PATH", &cfg.legendary_config);
+                #[cfg(windows)]
+                {
+                    use std::os::windows::process::CommandExt;
+                    c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+                }
+                c.spawn().map_err(|e| {
+                    undo(fail(
+                        FailureKind::Failed,
+                        format!("starting Legendary: {e}"),
+                    ))
+                })?;
+            } else {
+                open_uri(uri)
+                    .map_err(|e| undo(fail(FailureKind::Failed, format!("opening {uri}: {e}"))))?;
+            }
             install_dir
                 .clone()
                 .map(|d| Watch::folder(d, cfg.appear_timeout))

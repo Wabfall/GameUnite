@@ -55,6 +55,7 @@ fn part_file(app: &AppHandle, job: &InstallJob) -> Option<(PathBuf, u64)> {
         Archive::Zip => "zip",
         Archive::SevenZ => "7z",
         Archive::Sfx => "exe",
+        Archive::Exe => "exe",
     };
     let part = app
         .state::<AppState>()

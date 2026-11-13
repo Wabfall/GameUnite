@@ -63,6 +63,19 @@ pub fn legendary_metadata_dirs() -> Vec<PathBuf> {
     dirs
 }
 
+/// Heroic's record of installed GOG games (`gog_store/installed.json`).
+pub fn heroic_gog_installed() -> PathBuf {
+    if cfg!(windows) {
+        std::env::var_os("APPDATA")
+            .map_or_else(|| PathBuf::from(r"C:\Users"), PathBuf::from)
+            .join(r"heroic\gog_store\installed.json")
+    } else {
+        std::env::var_os("HOME")
+            .map_or_else(|| PathBuf::from("."), PathBuf::from)
+            .join(".config/heroic/gog_store/installed.json")
+    }
+}
+
 #[cfg(windows)]
 pub fn gog_installs() -> Vec<crate::gog::GogInstall> {
     use winreg::{enums::HKEY_LOCAL_MACHINE, RegKey};

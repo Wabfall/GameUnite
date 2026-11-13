@@ -21,6 +21,17 @@ pub enum Archive {
     SevenZ,
     /// Self-extracting 7z (`.exe`), run with `-y -o<dir>` after its hash was checked.
     Sfx,
+    /// A single executable, copied as is (Legendary's and gogdl's release assets).
+    Exe,
+}
+
+/// A catalogue entry is an emulator, or a tool GameUnite runs for the stores (D2).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    #[default]
+    Emulator,
+    Tool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -53,7 +64,11 @@ pub struct Entry {
     /// `gu-emu` id.
     pub id: String,
     pub name: String,
+    /// Emulator (default) or tool run for the stores (Legendary, gogdl).
+    #[serde(default)]
+    pub kind: Kind,
     /// ES-DE system ids it is the usual emulator for.
+    #[serde(default)]
     pub systems: Vec<String>,
     /// SPDX identifier.
     pub license: String,
@@ -103,6 +118,11 @@ impl Catalog {
         self.emulators.iter().find(|e| e.id == id)
     }
 
+    /// The entries that are emulators: tools are not offered in Réglages › Émulateurs.
+    pub fn emulators(&self) -> impl Iterator<Item = &Entry> {
+        self.emulators.iter().filter(|e| e.kind == Kind::Emulator)
+    }
+
     /// The entry of an ES-DE find-rule name (`PCSX2`, `RETROARCH`…).
     pub fn for_rule(&self, rule: &str) -> Option<&Entry> {
         let def = gu_emu::KNOWN
@@ -120,7 +140,7 @@ impl Catalog {
             if !seen.insert(&e.id) {
                 out.push(at("twice"));
             }
-            if gu_emu::by_id(&e.id).is_none() {
+            if gu_emu::by_id(&e.id).is_none() && e.kind == Kind::Emulator {
                 out.push(at("unknown to gu-emu"));
             }
             for (name, url) in [("licenseUrl", &e.license_url), ("homepage", &e.homepage)] {
@@ -174,6 +194,7 @@ mod tests {
         Entry {
             id: "pcsx2".into(),
             name: "PCSX2".into(),
+            kind: Kind::Emulator,
             systems: vec!["ps2".into()],
             license: "GPL-3.0-or-later".into(),
             license_url: "https://github.com/PCSX2/pcsx2/blob/master/COPYING.GPLv3".into(),
@@ -251,5 +272,32 @@ mod tests {
     fn the_embedded_catalogue_is_valid() {
         let c = Catalog::embedded();
         assert_eq!(c.validate(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_tool_is_valid_without_systems_and_is_not_an_emulator() {
+        let mut tool = entry();
+        tool.id = "legendary".into();
+        tool.name = "Legendary".into();
+        tool.kind = Kind::Tool;
+        tool.systems = Vec::new();
+        tool.windows_x64 = Some(Asset {
+            version: "0.21.1".into(),
+            url: "https://github.com/legendary-gl/legendary/releases/download/0.21.1/legendary_windows_x64.exe".into(),
+            sha256: "a".repeat(64),
+            size: 1,
+            archive: Archive::Exe,
+            root: String::new(),
+            exe: "legendary.exe".into(),
+            portable: Vec::new(),
+        });
+        let c = Catalog {
+            catalog_version: 1,
+            emulators: vec![tool, entry()],
+        };
+        assert_eq!(c.validate(), Vec::<String>::new());
+        let ids: Vec<_> = c.emulators().map(|e| e.id.as_str()).collect();
+        assert_eq!(ids, vec!["pcsx2"], "a tool is not offered as an emulator");
+        assert_eq!(c.entry("legendary").unwrap().kind, Kind::Tool);
     }
 }
