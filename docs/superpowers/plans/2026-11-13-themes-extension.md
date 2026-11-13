@@ -910,7 +910,7 @@ git commit -m "feat(themes): per-system accent color and data-system"
 - Modify: `ui/src/components/Stage.svelte`
 - Modify: `ui/src/styles/salon.css` (stage block near line 42, `.hero` near line 82)
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
   it("average luminance of RGBA pixels, and the text color over it", () => {
@@ -923,12 +923,12 @@ git commit -m "feat(themes): per-system accent color and data-system"
   });
 ```
 
-- [ ] **Step 2: Run it to see it fail**
+- [x] **Step 2: Run it to see it fail**
 
 Run: `npm --prefix ui test -- theme`
 Expected: FAIL (not exported).
 
-- [ ] **Step 3: Implement the helpers** (in `theme.ts`)
+- [x] **Step 3: Implement the helpers** (in `theme.ts`)
 
 ```ts
 /** Mean relative luminance (0 to 1) of RGBA pixels. */
@@ -959,7 +959,7 @@ export function imageLuminance(img: HTMLImageElement): number | null {
 }
 ```
 
-- [ ] **Step 4: Stage: layer, veil, `auto` text color**
+- [x] **Step 4: Stage: layer, veil, `auto` text color**
 
 In `Stage.svelte` script (imports: `themeFile`, `imageLuminance`, `onImage` from `../lib/theme`):
 
@@ -1013,12 +1013,12 @@ and in the `.hero` rule add `color: var(--on-image, var(--fg));`.
 
 Check: the `crossOrigin` change does not stop images from loading (the existing e2e tests cover the backdrop: `navigation.spec.ts`).
 
-- [ ] **Step 5: Run checks, Salon unchanged**
+- [x] **Step 5: Run checks, Salon unchanged**
 
 Run: `npm --prefix ui test && npm --prefix ui run check && npm run e2e:build && npm run e2e -- theme-look navigation`
 Expected: all pass, no snapshot update.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add ui/src/lib/theme.ts ui/src/lib/theme.test.ts ui/src/components/Stage.svelte ui/src/styles/salon.css
@@ -1034,7 +1034,7 @@ git commit -m "feat(themes): background layer, light veil and automatic text col
 - Create: `ui/src/lib/sfx.test.ts`
 - Modify: `ui/src/lib/ui.svelte.ts` (`reloadTheme`, near line 552)
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -1092,12 +1092,12 @@ describe("theme sounds", () => {
 });
 ```
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `npm --prefix ui test -- sfx`
 Expected: FAIL (`themeSoundUrls`, `setThemeSounds` missing).
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 In `sfx.ts`, after `MIN_GAP_MS` (import `themeFile` from `./theme`):
 
@@ -1161,12 +1161,12 @@ In `ui.svelte.ts` `reloadTheme`, after `applyTheme(v);` (import `themeSoundUrls`
       void sfx.setThemeSounds(themeSoundUrls(v.theme.sounds));
 ```
 
-- [ ] **Step 4: Run the tests**
+- [x] **Step 4: Run the tests**
 
 Run: `npm --prefix ui test && npm --prefix ui run check`
 Expected: PASS, 0 errors.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add ui/src/lib/sfx.ts ui/src/lib/sfx.test.ts ui/src/lib/ui.svelte.ts
