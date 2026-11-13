@@ -60,7 +60,7 @@ All fields are optional: a missing one takes its default, which is Salon's value
 | `focus.glowSize` | integer px, 0 to 60 (used only with `glow`) | `24` |
 | `focus.outline` | integer px, 0 to 8, in the accent color | `0` |
 | `focus.shadow` | number, 0 to 1: opacity of the drop shadow | `0.6` |
-| `textOnImage` | `"theme"` (theme text color) or `"auto"` (dark or light from the background's brightness) | `"theme"` |
+| `textOnImage` | `"theme"` (theme text color) or `"auto"` (the hero title and its secondary text, dark or light, from the background's brightness) | `"theme"` |
 | `sounds` | object: key among `move`, `accept`, `back`, `tab`, `bump`, `open`, `toggle`, `launch`, `error` → file of the folder (`ogg`, `wav`, `mp3`) | `{}` |
 | `accents` | object: system id → color, applied on that system's page and its games' pages | `{}` |
 | `preview` | image file of the folder (`png`, `jpg`, `jpeg`, `webp`) or `null`; shown in the theme choice | `null` |
@@ -99,9 +99,9 @@ All fields are optional: a missing one takes its default, which is Salon's value
 | `--display` | `fonts.display.family`, only if set | display font |
 | `--text` | `fonts.text.family`, only if set | text font |
 
-`--on-image` is not in `css_vars()`: with `textOnImage: "auto"` the interface sets it on `<html>` for the hero text, from the background's brightness.
+`--on-image` and `--on-image-rgb` are not in `css_vars()`: with `textOnImage: "auto"` the interface sets them on `<html>` from the background's brightness; the hero title and its secondary text (meta line, chips, status, blurb) follow them.
 
-The variables are inline styles on `<html>`: a `:root { --accent: … }` rule in `theme.css` does not override them. Change values in `theme.json`.
+The variables are inline styles on `<html>`: a `:root { --accent: … }` rule in `theme.css` does not override them. Change values in `theme.json`. The same goes for per-system accents (`accents`): they are inline styles on the system page's section and on a game page's `.scroller`, so `theme.css` cannot override `--accent` there either.
 
 ## 4. Attributes for `theme.css`
 
@@ -110,7 +110,7 @@ The interface sets these attributes; `theme.css` loads after the base CSS and ca
 - `body[data-theme]`: the theme's folder id (`salon` for Salon).
 - `body[data-layout]`: the layout, `rows`.
 - `body[data-view]`: the current tab when no page is open: `home`, `systems`, `collections`, `favorites`, `search`. When a page is open, its kind: `game`, `system`, `collection`, `edit`, `scraper`, `emulators`, `emulator`, `settings`, `settings_sub`, `home_editor`, `systems_editor`, `roots`, `organise`, `import_frontend`, `players`, `downloads`, `setup`…
-- `[data-system]`: the system id, on a system page (its page section) and on a game page (its `.scroller`).
+- `[data-system]`: the system id, on a system page (its page section) and on a game page (its `.scroller`, the scroll container; not the page root).
 
 ```css
 /* body[data-theme]: a rule for this theme only */
@@ -137,13 +137,15 @@ body[data-view="favorites"] .tile { filter: saturate(1.2); }
 | `theme.css` | `theme.css` | 256 KB (larger: ignored without an error) | the stylesheet |
 
 - A file is a **plain name** in the folder: no folder part (`/`, `\`, `:`), no space, `%`, `#` or `?`, no leading dot. It must exist; a missing or oversized file (or a wrong extension) makes the theme invalid.
-- Served by `gu://localhost/theme/<file>` (the active theme only) and previews by `gu://localhost/theme-preview/<id>` (any listed theme, its `preview` file only).
+- Served by `gu://localhost/theme/<file>` (the active theme only) and previews by `gu://localhost/theme-preview/<id>` (any listed theme, its `preview` file only). Both are served with `Cache-Control: no-cache` (two themes may use the same file name) and support `Range` requests, so a large video layer is streamed.
 
 ## 6. Reduced animations
 
 `"animations": "reduced"` adds the `reduced` class to `<body>`, which:
 - cuts every transition and animation to 0.01 ms, including the focus bounce (`focus.bounce`);
 - does not play a video layer (`backdrop.layer` with a video). With `place: "replace"`, the background color alone remains.
+
+The video layer also stops while a game runs and when the operating system asks for reduced motion (`prefers-reduced-motion`).
 
 ## 7. What a theme cannot do
 

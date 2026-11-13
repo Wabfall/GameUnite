@@ -50,7 +50,7 @@ In `crates/gu-app/src/themes.rs` (`Theme`, `#[serde(default)]`), validated by `c
 
 Attributes `theme.css` can target:
 - on `body`: `data-theme="<id>"`, `data-layout="rows"`, `data-view="<view>"` (the current tab: `home`, `systems`, `collections`, `favorites`, `search`; or the kind of the open page: `game`, `system`, `collection`, `settings`…);
-- on the root of a system page and of a game page: `data-system="<id>"`.
+- `data-system="<id>"` on the root of a system page and on the scroll container (`.scroller`) of a game page.
 
 An `accents` color for that system overrides `--accent` and `--on-accent` (computed by `textOn`) on that page's root.
 
