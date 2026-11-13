@@ -1,6 +1,9 @@
 //! GameUnite's app crate: the desktop entry point (`main.rs`) and, on mobile, Tauri's
 //! `mobile_entry_point` both run [`run`].
 
+// The Android release check; kept in the test build so its `FakeHttp` tests run on desktop.
+#[cfg(any(target_os = "android", test))]
+mod android_update;
 mod auth_window;
 mod commands;
 mod commands_android;
@@ -14,6 +17,8 @@ mod commands_roots_saf;
 mod commands_saves;
 mod commands_setup;
 mod commands_stores;
+#[cfg(target_os = "android")]
+mod commands_update_android;
 #[cfg(desktop)]
 mod console;
 #[cfg(target_os = "android")]
@@ -357,6 +362,10 @@ pub fn run() {
             commands_remote_client::remote_resync,
             commands_android::set_home_app,
             commands_android::android_resumed,
+            #[cfg(target_os = "android")]
+            commands_update_android::check_update,
+            #[cfg(target_os = "android")]
+            commands_update_android::install_update,
         ])
         .setup(move |app| {
             #[cfg(target_os = "android")]
@@ -380,6 +389,8 @@ pub fn run() {
                 updates::check_at_startup(handle.clone());
                 state.sync_autostart();
             }
+            #[cfg(target_os = "android")]
+            commands_update_android::check_at_startup(handle.clone());
             remote::sync(&handle);
             remote::start_local(&handle);
             #[cfg(desktop)]

@@ -54,4 +54,9 @@ impl<R: Runtime> GuAndroid<R> {
     pub fn file_path(&self, _document: &str) -> Result<Option<String>, String> {
         Ok(None)
     }
+
+    /// The system installer only exists on Android.
+    pub fn install_apk(&self, _path: &str) -> Result<(), String> {
+        Err("the system installer is Android only".into())
+    }
 }

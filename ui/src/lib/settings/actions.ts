@@ -438,8 +438,12 @@ export const actions = {
         ui.notify(t("error.update_none"));
         return;
       }
-      if (await ui.confirm(t("set.update.found", { v: u.version }), t("set.update.install"))) {
-        ui.notify(t("set.update.installing"));
+      const android = ui.capabilities?.platform === "android";
+      const found = android
+        ? t("android.update.found", { v: u.version })
+        : t("set.update.found", { v: u.version });
+      if (await ui.confirm(found, t("set.update.install"))) {
+        ui.notify(t(android ? "android.update.installing" : "set.update.installing"));
         await api.installUpdate();
       }
     } catch (e) {

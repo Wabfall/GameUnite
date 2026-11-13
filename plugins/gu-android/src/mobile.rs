@@ -22,6 +22,11 @@ struct SecretSetArgs<'a> {
     value: &'a str,
 }
 
+#[derive(Serialize)]
+struct InstallArgs<'a> {
+    path: &'a str,
+}
+
 #[derive(serde::Deserialize)]
 struct SecretValue {
     value: Option<String>,
@@ -164,5 +169,12 @@ impl<R: Runtime> GuAndroid<R> {
             .run_mobile_plugin("filePath", DocumentArgs { document })
             .map_err(|e| e.to_string())?;
         Ok(found.path)
+    }
+
+    /// Hands an APK to the system installer (GameUnite's own update, or an emulator).
+    pub fn install_apk(&self, path: &str) -> Result<(), String> {
+        self.0
+            .run_mobile_plugin("installApk", InstallArgs { path })
+            .map_err(|e| e.to_string())
     }
 }
