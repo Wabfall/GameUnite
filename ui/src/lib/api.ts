@@ -51,8 +51,10 @@ import type { ScrapeStatus } from "./bindings/ScrapeStatus";
 import type { Screensaver } from "./bindings/Screensaver";
 import type { Settings } from "./bindings/Settings";
 import type { SettingsChanged } from "./bindings/SettingsChanged";
+import type { SetupState } from "./bindings/SetupState";
 import type { SortBy } from "./bindings/SortBy";
 import type { Started } from "./bindings/Started";
+import type { Step } from "./bindings/Step";
 import type { StoresStatus } from "./bindings/StoresStatus";
 import type { SystemEntry } from "./bindings/SystemEntry";
 import type { SystemRow } from "./bindings/SystemRow";
@@ -201,6 +203,12 @@ export const api = {
   remoteRevoke: (id: string) => invoke<void>("remote_revoke", { id }),
   remoteApolloStatus: () => invoke<ApolloStatus>("remote_apollo_status"),
   remoteAddApollo: () => invoke<ApolloStatus>("remote_add_apollo"),
+  setupState: () => invoke<SetupState>("setup_state"),
+  setupStepInfo: (step: Step) => invoke<unknown>("setup_step_info", { step }),
+  setupStepApply: (step: Step, answers: Record<string, unknown>) =>
+    invoke<void>("setup_step_apply", { step, answers }),
+  setupStepSkip: (step: Step) => invoke<void>("setup_step_skip", { step }),
+  setupReset: () => invoke<void>("setup_reset"),
 };
 
 const on =

@@ -14,6 +14,8 @@ import type { RemoteStatus } from "../bindings/RemoteStatus";
 import type { RootRow } from "../bindings/RootRow";
 import type { UnrecognisedRow } from "../bindings/UnrecognisedRow";
 import type { Settings } from "../bindings/Settings";
+import type { SetupState } from "../bindings/SetupState";
+import type { Step } from "../bindings/Step";
 import type { StoresStatus } from "../bindings/StoresStatus";
 import type { SystemEntry } from "../bindings/SystemEntry";
 import type { Tier } from "../bindings/Tier";
@@ -47,6 +49,7 @@ export type SectionCtx = {
   apollo: ApolloStatus | null;
   roots: RootRow[];
   unrecognised: UnrecognisedRow[];
+  setup: SetupState | null;
   /** A code exists (Kiosk and Kid modes). */
   hasCode: boolean;
 };
@@ -69,11 +72,12 @@ export const emptyContext = (): SectionCtx => ({
   apollo: null,
   roots: [],
   unrecognised: [],
+  setup: null,
   hasCode: false,
 });
 
 export async function loadContext(): Promise<SectionCtx> {
-  const [themes, systems, collections, scripts, about, warnings, home, mode, inputMap, quality, cheevosUser, stores, remoteDevices, remoteStatus, apollo, roots, unrecognised] = await Promise.all([
+  const [themes, systems, collections, scripts, about, warnings, home, mode, inputMap, quality, cheevosUser, stores, remoteDevices, remoteStatus, apollo, roots, unrecognised, setup] = await Promise.all([
     api.themes().catch(() => []),
     api.systemList().catch(() => []),
     api.collections(true).catch(() => []),
@@ -91,8 +95,9 @@ export async function loadContext(): Promise<SectionCtx> {
     api.remoteApolloStatus().catch(() => null),
     api.rootsList().catch(() => []),
     api.unrecognisedList().catch(() => []),
+    api.setupState().catch(() => null),
   ]);
-  return { themes, systems, collections, scripts, about, warnings, home, inputMap, quality, cheevosUser, stores, remoteDevices, remoteStatus, apollo, roots, unrecognised, theme: null, hasCode: mode?.hasCode ?? false };
+  return { themes, systems, collections, scripts, about, warnings, home, inputMap, quality, cheevosUser, stores, remoteDevices, remoteStatus, apollo, roots, unrecognised, setup, theme: null, hasCode: mode?.hasCode ?? false };
 }
 
 const toggle = (id: string, label: string, path: string, needs?: Need): Item => ({ kind: "toggle", id, label, path, needs });
@@ -806,6 +811,33 @@ function scraperItems(s: Settings, _c: SectionCtx, a: Actions): Item[] {
   ];
 }
 
+function setupItems(_s: Settings, c: SectionCtx, a: Actions): Item[] {
+  const steps = c.setup?.steps ?? {};
+  const skipped = Object.values(steps).filter((r) => r?.status === "skipped").length;
+  const failed = Object.entries(steps)
+    .filter(([, r]) => r?.status === "failed")
+    .map(([step]) => step as Step);
+  return [
+    { kind: "action", id: "run", label: t("setup.run"), run: () => a.resetSetup() },
+    {
+      kind: "info",
+      id: "skipped",
+      label: t("setup.skipped"),
+      value: skipped ? t("setup.skipped.n", { n: skipped }) : t("setup.skipped.none"),
+    },
+    { kind: "sep", id: "setupSep" },
+    ...failed.map(
+      (step): Item => ({
+        kind: "action",
+        id: `setup:${step}`,
+        label: t(`setup.step.${step}`),
+        value: t("setup.redo"),
+        run: () => a.openSetup(step),
+      }),
+    ),
+  ];
+}
+
 type Builder = (s: Settings, c: SectionCtx, a: Actions) => Item[];
 
 /** Filled section by section (tasks 14 to 18). */
@@ -825,6 +857,7 @@ const BUILDERS: Partial<Record<SectionId, Builder>> = {
   theme: themeItems,
   parental: parentalItems,
   events: eventsItems,
+  setup: setupItems,
   about: aboutItems,
 };
 

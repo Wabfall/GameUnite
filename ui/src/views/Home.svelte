@@ -60,6 +60,12 @@
   async function checkAssistant(): Promise<void> {
     if (assistantDismissed || storedAssistant()) return;
     try {
+      const setup = await api.setupState();
+      if (setup.steps.emulators === undefined) {
+        // The first-run setup proposes the missing emulators itself, in order.
+        assistant = [];
+        return;
+      }
       const list = await api.emulators();
       assistant = list.filter((r) => r.systems.length > 0 && rowState(r) === "absent" && r.policy === "direct");
     } catch {

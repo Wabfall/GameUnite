@@ -1,6 +1,6 @@
-# Standalone S3: first-run setup, implementation plan
+﻿# Standalone S3: first-run setup, implementation plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** On a clean Windows PC, a user installs GameUnite, plugs in a controller, and is playing in under 10 minutes with a controller only: a full-screen setup detects what is there (ES-DE, stores, ROM folders, emulators, BIOS, controllers, GPU), proposes a good default at each step ("press A all the way"), asks only what it cannot guess, runs long work in the background, and can be resumed, re-run or skipped step by step.
 
@@ -47,7 +47,7 @@ docs/manual-tests/standalone-s3.md      NEW
 | 8 | `quality` | GPU, screen | level from E3's detection | E3 `quality_info` |
 | 9 | `accounts` | ScreenScraper, RetroAchievements set or not | skip (both optional) | existing login flows |
 | 10 | `startup` | autostart state | start with Windows, full screen | `autostart::sync` |
-| 11 | `summary` | what ran, what runs, what was skipped | "Let's play" | — |
+| 11 | `summary` | what ran, what runs, what was skipped | "Let's play" | â€” |
 
 ---
 
@@ -57,7 +57,7 @@ docs/manual-tests/standalone-s3.md      NEW
 - Create: `crates/gu-app/src/setup/mod.rs`
 - Modify: `crates/gu-app/src/lib.rs` (`pub mod setup;`), `crates/gu-core/src/paths.rs` (`setup_path()` = `config_dir/setup.json`)
 
-- [ ] **Step 1: Write the failing tests**:
+- [x] **Step 1: Write the failing tests**:
 
 ```rust
 #[cfg(test)]
@@ -115,9 +115,9 @@ mod tests {
 }
 ```
 
-- [ ] **Step 2: Run them to verify they fail.** Run: `cargo test -p gu-app setup`. Expected: FAIL.
+- [x] **Step 2: Run them to verify they fail.** Run: `cargo test -p gu-app setup`. Expected: FAIL.
 
-- [ ] **Step 3: Implement**:
+- [x] **Step 3: Implement**:
 
 ```rust
 //! First-run setup state (spec 7.3): `config_dir\setup.json`.
@@ -178,7 +178,7 @@ pub struct StepRecord {
 #[ts(export)]
 pub struct SetupState {
     pub steps: BTreeMap<Step, StepRecord>,
-    /// Answers given (`roms.scratch`, `existing.sync`…), to resume and to re-run.
+    /// Answers given (`roms.scratch`, `existing.sync`â€¦), to resume and to re-run.
     #[ts(type = "Record<string, unknown>")]
     pub answers: BTreeMap<String, serde_json::Value>,
 }
@@ -206,12 +206,12 @@ impl SetupState {
         self.next().is_some()
     }
 
-    /// Failed steps, shown in Settings › Setup.
+    /// Failed steps, shown in Settings â€º Setup.
     pub fn incomplete(&self) -> Vec<Step> {
         self.steps.iter().filter(|(_, r)| r.status == StepStatus::Failed).map(|(s, _)| *s).collect()
     }
 
-    /// A step whose result got worse (a root folder disappeared…) is asked again.
+    /// A step whose result got worse (a root folder disappearedâ€¦) is asked again.
     pub fn reopen(&mut self, step: Step) {
         self.steps.remove(&step);
     }
@@ -228,10 +228,10 @@ pub fn save(path: &Path, s: &SetupState) -> std::io::Result<()> {
 
 `BTreeMap<Step, _>` serialises with string keys through serde's enum key support; check the JSON looks like `{"steps":{"welcome":{...}}}` and add `#[serde(rename_all)]`-compatible handling if `serde_json` refuses enum keys (then key the map by `String`).
 
-At start-up (`state.rs`): if `setup.json` does not exist and the library database already has games or `settings.json` existed before this start, write `SetupState::for_existing_install()` (existing users are not pushed into the setup; Settings › Setup lets them run it).
+At start-up (`state.rs`): if `setup.json` does not exist and the library database already has games or `settings.json` existed before this start, write `SetupState::for_existing_install()` (existing users are not pushed into the setup; Settings â€º Setup lets them run it).
 
-- [ ] **Step 4: Run the tests.** Expected: PASS.
-- [ ] **Step 5: Commit**
+- [x] **Step 4: Run the tests.** Expected: PASS.
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates src-tauri
@@ -245,7 +245,7 @@ git commit -m "feat(app): first-run setup state"
 **Files:**
 - Create: `crates/gu-app/src/setup/probe.rs`
 
-- [ ] **Step 1: Write the failing tests**:
+- [x] **Step 1: Write the failing tests**:
 
 ```rust
 #[cfg(test)]
@@ -287,12 +287,12 @@ mod tests {
 }
 ```
 
-- [ ] **Step 2: Run them to verify they fail.** Run: `cargo test -p gu-app probe`. Expected: FAIL.
+- [x] **Step 2: Run them to verify they fail.** Run: `cargo test -p gu-app probe`. Expected: FAIL.
 
-- [ ] **Step 3: Implement**: `pub struct Candidate { path, multi_system: bool, system: Option<String>, counts: BTreeMap<String, usize>, source: CandidateSource }` (`#[derive(TS)]`); `pub fn probe(starts: &[PathBuf], catalog, budget: Duration) -> Vec<Candidate>`: breadth-first walk from each start, depth 4, skipping system and program folders (`Windows`, `Program Files*`, `ProgramData`, `AppData`, `$Recycle.Bin`, `node_modules`, `.git`, `steamapps`); a folder whose sub-folders include at least one system alias (S1 `Recogniser::folder`) is a multi-system candidate (counts: files with a system extension in each recognised sub-folder, one level, capped at 10,000); a folder whose files are mostly recognised by `Recogniser::extension` for one system is a single-system candidate; stop walking below a candidate; stop when the budget is over and return what was found. `pub fn default_starts() -> Vec<PathBuf>`: every fixed and network drive root, `%USERPROFILE%`, `%USERPROFILE%\Documents`, `%USERPROFILE%\Games`, and the ROM folder of an ES-DE, EmuDeck or RetroBat install when one is detected (put first, `source` says which). Results sorted by total games, descending.
+- [x] **Step 3: Implement**: `pub struct Candidate { path, multi_system: bool, system: Option<String>, counts: BTreeMap<String, usize>, source: CandidateSource }` (`#[derive(TS)]`); `pub fn probe(starts: &[PathBuf], catalog, budget: Duration) -> Vec<Candidate>`: breadth-first walk from each start, depth 4, skipping system and program folders (`Windows`, `Program Files*`, `ProgramData`, `AppData`, `$Recycle.Bin`, `node_modules`, `.git`, `steamapps`); a folder whose sub-folders include at least one system alias (S1 `Recogniser::folder`) is a multi-system candidate (counts: files with a system extension in each recognised sub-folder, one level, capped at 10,000); a folder whose files are mostly recognised by `Recogniser::extension` for one system is a single-system candidate; stop walking below a candidate; stop when the budget is over and return what was found. `pub fn default_starts() -> Vec<PathBuf>`: every fixed and network drive root, `%USERPROFILE%`, `%USERPROFILE%\Documents`, `%USERPROFILE%\Games`, and the ROM folder of an ES-DE, EmuDeck or RetroBat install when one is detected (put first, `source` says which). Results sorted by total games, descending.
 
-- [ ] **Step 4: Run the tests.** Expected: PASS.
-- [ ] **Step 5: Commit**
+- [x] **Step 4: Run the tests.** Expected: PASS.
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/gu-app
@@ -306,7 +306,7 @@ git commit -m "feat(setup): find candidate ROM folders within a time budget"
 **Files:**
 - Create: `crates/gu-app/src/setup/scratch.rs`
 
-- [ ] **Step 1: Write the failing test**:
+- [x] **Step 1: Write the failing test**:
 
 ```rust
 #[cfg(test)]
@@ -326,10 +326,10 @@ mod tests {
 }
 ```
 
-- [ ] **Step 2: Run it to verify it fails.** Expected: FAIL.
-- [ ] **Step 3: Implement**: `create(drive_root, systems, catalog) -> io::Result<PathBuf>` makes `<drive>\Games\roms\<id>` for each system (existing folders are fine, nothing is overwritten) with an `_info.txt` naming the system and its extensions (in the interface language: pass the text in, or keep it English and short; `_info.txt` is debris for S1 so it is never imported). The default system list for "from scratch" is the systems whose default emulator can be installed directly by E1 (`policy: direct`).
-- [ ] **Step 4: Run the test.** Expected: PASS.
-- [ ] **Step 5: Commit**
+- [x] **Step 2: Run it to verify it fails.** Expected: FAIL.
+- [x] **Step 3: Implement**: `create(drive_root, systems, catalog) -> io::Result<PathBuf>` makes `<drive>\Games\roms\<id>` for each system (existing folders are fine, nothing is overwritten) with an `_info.txt` naming the system and its extensions (in the interface language: pass the text in, or keep it English and short; `_info.txt` is debris for S1 so it is never imported). The default system list for "from scratch" is the systems whose default emulator can be installed directly by E1 (`policy: direct`).
+- [x] **Step 4: Run the test.** Expected: PASS.
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates/gu-app
@@ -344,37 +344,37 @@ git commit -m "feat(setup): create a ROM folder layout for a new collection"
 - Create: `crates/gu-app/src/setup/steps.rs`
 - Modify: `src-tauri/src/commands.rs`, `src-tauri/src/state.rs`
 
-- [ ] **Step 1: Write the failing tests** for the pure parts of `steps.rs`:
+- [x] **Step 1: Write the failing tests** for the pure parts of `steps.rs`:
   - `existing_info(location, games, last_used)` proposes `import: true` when ES-DE has games and `sync: true` only when `es_settings.xml` changed in the last 30 days;
   - `emulators_info(systems_with_games, found, catalog)` returns, per system, `present` (S2 candidate or GameUnite install), `install` (direct), `guided` (with E1's explanation), `configure_only`;
   - `bios_info(systems_with_games, table, folder)` returns per system `ok`, `missing` (names), `notNeeded`;
   - `summary(state, running_jobs)` lists done, running and skipped steps with where to find each later (`settings section id`).
   Write each test with two or three cases built from small literal inputs.
-- [ ] **Step 2: Run them to verify they fail.** Run: `cargo test -p gu-app steps`. Expected: FAIL.
-- [ ] **Step 3: Implement** the functions, then the commands:
+- [x] **Step 2: Run them to verify they fail.** Run: `cargo test -p gu-app steps`. Expected: FAIL.
+- [x] **Step 3: Implement** the functions, then the commands:
 
 ```rust
 #[tauri::command(async)]
-pub fn setup_state(app: AppHandle) -> CmdResult<SetupState> { … }
+pub fn setup_state(app: AppHandle) -> CmdResult<SetupState> { â€¦ }
 
 /// What the step found and proposes (a JSON object per step, typed on the UI side).
 #[tauri::command(async)]
-pub fn setup_step_info(app: AppHandle, step: Step) -> CmdResult<serde_json::Value> { … }
+pub fn setup_step_info(app: AppHandle, step: Step) -> CmdResult<serde_json::Value> { â€¦ }
 
 /// Applies the step with the user's answers, records it as done (or failed, with the error).
 #[tauri::command(async)]
-pub fn setup_step_apply(app: AppHandle, step: Step, answers: serde_json::Value) -> CmdResult<()> { … }
+pub fn setup_step_apply(app: AppHandle, step: Step, answers: serde_json::Value) -> CmdResult<()> { â€¦ }
 
 #[tauri::command(async)]
-pub fn setup_step_skip(app: AppHandle, step: Step) -> CmdResult<()> { … }
+pub fn setup_step_skip(app: AppHandle, step: Step) -> CmdResult<()> { â€¦ }
 ```
 
 Each step's `info` and `apply` live in `AppState` methods that call the existing features: `roms` apply adds the ticked candidates with S1's `add_root` (multi-system or single-system as probed) and starts an import in the background; `emulators` apply queues E1 installs (direct ones start at once, guided ones open their page one at a time, as the Emulators view does) and does not wait for them; `bios` apply runs E1's `bios::import` on a chosen folder; `startup` apply calls `autostart::sync`. Typed results: define one `#[derive(TS)]` struct per step info (`ExistingInfo`, `StoresInfo`, `RomsInfo`, `EmulatorsInfo`, `BiosInfo`, `QualityInfo`, `AccountsInfo`, `StartupInfo`, `SummaryInfo`) and return them as `serde_json::Value` from one command, or one command per step if the generic one gets awkward in TypeScript (decide while writing the UI; keep it consistent).
 
 Re-open rule (spec 7.1, "a step whose state got worse"): at start-up, if a root of `library.roots` is missing and it is not a network root, `reopen(Step::Roms)`; if a system with games lost its emulator (S2 finds none and no GameUnite install), `reopen(Step::Emulators)`. The setup then opens on that step only (Task 6).
 
-- [ ] **Step 4: Run** `cargo test --workspace`. Expected: PASS.
-- [ ] **Step 5: Commit**
+- [x] **Step 4: Run** `cargo test --workspace`. Expected: PASS.
+- [x] **Step 5: Commit**
 
 ```bash
 git add crates src-tauri ui/src/lib/bindings
@@ -388,7 +388,7 @@ git commit -m "feat(setup): step information and actions on top of the existing 
 **Files:**
 - Create: `ui/src/lib/setup.ts`, `ui/src/lib/setup.test.ts`
 
-- [ ] **Step 1: Write the failing tests**:
+- [x] **Step 1: Write the failing tests**:
 
 ```ts
 import { describe, expect, it } from "vitest";
@@ -416,10 +416,10 @@ describe("setup flow", () => {
 });
 ```
 
-- [ ] **Step 2: Run them to verify they fail.** Run: `npm --prefix ui run test`. Expected: FAIL.
-- [ ] **Step 3: Implement** `setup.ts` with the types from the generated bindings (`Step`, `SetupState`), `STEP_ORDER` matching the Rust `Step::ALL`, `stepsToShow(infos)` (a step with nothing found and nothing to propose is marked skipped automatically and not shown: no ES-DE → no `existing`; no system needing a BIOS → no `bios`), `firstStep`, `nextStep`, `progress`.
-- [ ] **Step 4: Run the tests.** Expected: PASS.
-- [ ] **Step 5: Commit**
+- [x] **Step 2: Run them to verify they fail.** Run: `npm --prefix ui run test`. Expected: FAIL.
+- [x] **Step 3: Implement** `setup.ts` with the types from the generated bindings (`Step`, `SetupState`), `STEP_ORDER` matching the Rust `Step::ALL`, `stepsToShow(infos)` (a step with nothing found and nothing to propose is marked skipped automatically and not shown: no ES-DE â†’ no `existing`; no system needing a BIOS â†’ no `bios`), `firstStep`, `nextStep`, `progress`.
+- [x] **Step 4: Run the tests.** Expected: PASS.
+- [x] **Step 5: Commit**
 
 ```bash
 git add ui/src/lib/setup.ts ui/src/lib/setup.test.ts
@@ -434,18 +434,18 @@ git commit -m "feat(ui): setup flow logic"
 - Create: `ui/src/views/Setup.svelte`, `ui/src/components/setup/{Welcome,Existing,Stores,Roms,Emulators,Bios,Players,Quality,Accounts,Startup,Summary}.svelte`
 - Modify: `ui/src/lib/ui.svelte.ts` (page kind `{ kind: "setup"; only?: Step }`), `ui/src/App.svelte`, `ui/src/views/Home.svelte`, `ui/src/lib/settings/sections.ts`, i18n files
 
-- [ ] **Step 1:** Read `ui/src/views/Players.svelte`, `Emulators.svelte` and `SystemFiles.svelte`: the `players`, `emulators` and `bios` steps reuse their content. Extract the list part of each into a component (`PlayersList.svelte`, …) used by both the view and the step, rather than copying markup.
-- [ ] **Step 2: Implement `Setup.svelte`**: full screen (no top bar), a progress line ("Step 4 of 9"), the step component, and a hints bar with A "Do it" / X "Change" / Y "Skip" / B "Back" (use the existing `Hints` component and keymap). It loads `setup_state` and every step's `setup_step_info` in parallel at open, computes `stepsToShow`, and opens `firstStep` (or `only` when opened for one step). A step calls `setup_step_apply` with its answers, then the view moves on without waiting for background work (imports, installs): those show in the `summary` step and in the existing install progress component.
-- [ ] **Step 3: Implement each step component** with the found / proposed / A layout of the table at the top of this plan. Specific points:
+- [x] **Step 1:** Read `ui/src/views/Players.svelte`, `Emulators.svelte` and `SystemFiles.svelte`: the `players`, `emulators` and `bios` steps reuse their content. Extract the list part of each into a component (`PlayersList.svelte`, â€¦) used by both the view and the step, rather than copying markup.
+- [x] **Step 2: Implement `Setup.svelte`**: full screen (no top bar), a progress line ("Step 4 of 9"), the step component, and a hints bar with A "Do it" / X "Change" / Y "Skip" / B "Back" (use the existing `Hints` component and keymap). It loads `setup_state` and every step's `setup_step_info` in parallel at open, computes `stepsToShow`, and opens `firstStep` (or `only` when opened for one step). A step calls `setup_step_apply` with its answers, then the view moves on without waiting for background work (imports, installs): those show in the `summary` step and in the existing install progress component.
+- [x] **Step 3: Implement each step component** with the found / proposed / A layout of the table at the top of this plan. Specific points:
   - `Welcome`: "Press A on your controller" detects the pad family (glyphs) through the existing input code; language list with the system language first.
-  - `Roms`: candidate list with counts ("SNES 120 · GBA 45"), all ticked when they have games; "Add another folder" opens S1's `FolderPicker`; "I'm starting from scratch" asks the drive (picker at drive level), creates the folders (Task 3), and opens the folder in Explorer when not over Moonlight (if the session is a stream, show the path and a QR code is not needed: the user is at the PC or will copy files later).
+  - `Roms`: candidate list with counts ("SNES 120 Â· GBA 45"), all ticked when they have games; "Add another folder" opens S1's `FolderPicker`; "I'm starting from scratch" asks the drive (picker at drive level), creates the folders (Task 3), and opens the folder in Explorer when not over Moonlight (if the session is a stream, show the path and a QR code is not needed: the user is at the PC or will copy files later).
   - `Stores`: S4's Stores section items in a compact form; Steam connection stays optional.
   - `Accounts`: the existing ScreenScraper and RetroAchievements login flows (they already use the on-screen keyboard).
   - `Summary`: done / running / skipped with the Settings section where each lives; "Let's play" opens Home.
-- [ ] **Step 4: First run**: `App.svelte` opens `{ kind: "setup" }` when `setup_state` says `needsSetup`; `Home.svelte` hides the "consoles have games but no emulator" banner while the setup has not passed the `emulators` step; Settings gets a "Setup" entry: "Run the setup again" (clears the state after confirmation and opens it), and one line per incomplete step opening `{ kind: "setup", only: step }`.
-- [ ] **Step 5: i18n**: `setup.*` keys in English and French for every visible string (titles, proposals, buttons, summary lines). Follow the existing tone of each file.
-- [ ] **Step 6: Run** `npm --prefix ui run test && npm --prefix ui run check`. Expected: PASS.
-- [ ] **Step 7: Commit**
+- [x] **Step 4: First run**: `App.svelte` opens `{ kind: "setup" }` when `setup_state` says `needsSetup`; `Home.svelte` hides the "consoles have games but no emulator" banner while the setup has not passed the `emulators` step; Settings gets a "Setup" entry: "Run the setup again" (clears the state after confirmation and opens it), and one line per incomplete step opening `{ kind: "setup", only: step }`.
+- [x] **Step 5: i18n**: `setup.*` keys in English and French for every visible string (titles, proposals, buttons, summary lines). Follow the existing tone of each file.
+- [x] **Step 6: Run** `npm --prefix ui run test && npm --prefix ui run check`. Expected: PASS.
+- [x] **Step 7: Commit**
 
 ```bash
 git add ui
@@ -460,10 +460,10 @@ git commit -m "feat(ui): full-screen first-run setup, controller first"
 - Modify: `crates/gu-app/src/cli.rs` (`--setup`: clears `setup.json` and starts the app; the window opens on the setup), `src-tauri/src/main.rs` or `lib.rs` (pass the flag to the UI, the way other start-up flags are passed)
 - Create: `e2e/tests/setup.spec.ts`
 
-- [ ] **Step 1:** Read `e2e/fixture.ts`: add a fixture variant with no `setup.json`, an empty library, a temporary home with `Games/roms/snes/a.sfc` and `Games/roms/gba/b.gba`, and the test emulator catalogue (`GU_TEST_CATALOG`) where RetroArch is installable from a local file.
-- [ ] **Step 2: Write the test**: the app opens on the setup; pressing A (keyboard Enter mapped to A in the e2e helpers) at every step reaches the summary; then Home lists SNES and GBA with their games; `setup.json` has every shown step done. A second test: Y at every step reaches the summary with everything skipped and Settings shows "Setup: N steps skipped".
-- [ ] **Step 3: Run it.** Run: `npm run e2e -- setup`. Expected: PASS.
-- [ ] **Step 4: Commit**
+- [x] **Step 1:** Read `e2e/fixture.ts`: add a fixture variant with no `setup.json`, an empty library, a temporary home with `Games/roms/snes/a.sfc` and `Games/roms/gba/b.gba`, and the test emulator catalogue (`GU_TEST_CATALOG`) where RetroArch is installable from a local file.
+- [x] **Step 2: Write the test**: the app opens on the setup; pressing A (keyboard Enter mapped to A in the e2e helpers) at every step reaches the summary; then Home lists SNES and GBA with their games; `setup.json` has every shown step done. A second test: Y at every step reaches the summary with everything skipped and Settings shows "Setup: N steps skipped".
+- [x] **Step 3: Run it.** Run: `npm run e2e -- setup`. Expected: PASS.
+- [x] **Step 4: Commit**
 
 ```bash
 git add crates src-tauri e2e
@@ -477,15 +477,15 @@ git commit -m "test(e2e): first-run setup with A all the way, and with every ste
 **Files:**
 - Create: `docs/manual-tests/standalone-s3.md`
 
-- [ ] **Step 1: Manual test** (the milestone's acceptance test, spec section 12):
+- [x] **Step 1: Manual test** (the milestone's acceptance test, spec section 12):
   1. Clean Windows VM (or new local account), a USB drive with a ROM folder (SNES, GBA, PS1 CHD, PS2), a controller: install GameUnite, go through the setup with the controller only, time it from the installer's end to the first game running. Target: under 10 minutes. Write the time and the steps that took longest.
   2. Same over Moonlight from another device.
-  3. ES-DE user upgrading: the setup does not open by itself; Settings › Setup › Run again shows ES-DE found and import already done.
+  3. ES-DE user upgrading: the setup does not open by itself; Settings â€º Setup â€º Run again shows ES-DE found and import already done.
   4. Interrupt the setup (close the window) at the emulators step: it resumes there.
   5. Remove the ROM drive and restart: the setup opens on the ROM step only.
   6. "Start from scratch": folders created, `_info.txt` present, never imported as games.
-- [ ] **Step 2: Full check**: `cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && npm --prefix ui run test && npm --prefix ui run check && npm run e2e`. Expected: PASS.
-- [ ] **Step 3: Commit and open the PR** "feat: first-run setup (standalone S3)".
+- [x] **Step 2: Full check**: `cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && npm --prefix ui run test && npm --prefix ui run check && npm run e2e`. Expected: PASS.
+- [x] **Step 3: Commit and open the PR** "feat: first-run setup (standalone S3)".
 
 ---
 
@@ -501,3 +501,4 @@ git commit -m "test(e2e): first-run setup with A all the way, and with every ste
 | 7.2 the eleven steps | table at the top, Tasks 4 and 6 |
 | 7.3 `setup.json` with status, date, answers; "Setup incomplete" in Settings | Tasks 1, 6 |
 | Milestone test: clean VM, controller only, under 10 minutes | Task 8 |
+

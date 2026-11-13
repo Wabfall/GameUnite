@@ -2,6 +2,7 @@ import { api } from "../api";
 import type { Btn } from "../bindings/Btn";
 import type { DeviceView } from "../bindings/DeviceView";
 import type { PadKind } from "../bindings/PadKind";
+import type { Step } from "../bindings/Step";
 import type { SystemEntry } from "../bindings/SystemEntry";
 import { buttonLabel } from "../glyphs";
 import { plural, t } from "../i18n";
@@ -34,6 +35,18 @@ export const actions = {
   openUnrecognised: () => ui.open({ kind: "unrecognised" }),
   openOrganise: (rootId: string) => ui.open({ kind: "organise", rootId }),
   openPlayers: () => ui.open({ kind: "players" }),
+  openSetup: (step: Step) => ui.open({ kind: "setup", only: step }),
+  /** Forgets the setup progress, then opens the setup from the first step. */
+  resetSetup: async () => {
+    if (!(await ui.confirm(t("setup.run.confirm"), t("setup.run.yes")))) return;
+    try {
+      await api.setupReset();
+      ui.settingsVersion++;
+      await ui.open({ kind: "setup" });
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
+  },
   /** An ordered list (sources, regions, languages): A moves the entry picked to the top. */
   reorderList: async (path: string, title: string, current: string[], label: (v: string) => string) => {
     const show = async (list: string[]): Promise<void> => {
