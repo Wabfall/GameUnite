@@ -243,7 +243,7 @@ mod tests {
         let existing = steam.join("userdata/100/config/shortcuts.vdf");
         std::fs::write(
             &existing,
-            &std::fs::read("tests/fixtures/steam/shortcuts.vdf").unwrap(),
+            std::fs::read("tests/fixtures/steam/shortcuts.vdf").unwrap(),
         )
         .unwrap();
         let exe = tmp.path().join("Applications/GameUnite.AppImage");

@@ -20,7 +20,7 @@ describe("settings sections", () => {
   it("Interface: language, mode, start, previews", () => {
     const items = sectionItems("interface", settings, emptyContext(), noActions);
     expect(items.map((i) => i.id)).toEqual([
-      "language", "mode", "code", "sep1", "startFullscreen", "startWithWindows", "sep2", "previews", "previewDelay", "previewSound", "sep3", "uiSounds", "uiSoundVolume",
+      "language", "mode", "code", "sep1", "startFullscreen", "startWithWindows", "addToSteam", "sep2", "previews", "previewDelay", "previewSound", "sep3", "uiSounds", "uiSoundVolume",
     ]);
     const lang = items[0];
     if (lang.kind !== "choice") throw new Error();
