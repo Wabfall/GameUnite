@@ -1,0 +1,23 @@
+# Hand-written Pegasus metadata fixture.
+collection: Nintendo Entertainment System
+shortname: nes
+
+game: Game A
+file: Game A.nes
+developer: Studio A
+publisher: Publisher A
+genre: Platformer
+players: 1-2
+release: 1990-12-16
+rating: 80%
+description: First line of the description.
+ Second line of the description.
+.
+ Fourth line after a paragraph break.
+
+game: Game B
+file: Game B.nes
+players: 2+
+release: 1991
+rating: 0.5
+description: Single line.

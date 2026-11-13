@@ -149,6 +149,17 @@ fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+/// Reads a frontend's library (`dir` is the install folder, a Pegasus metadata file or a
+/// Playnite library folder).
+pub(crate) fn frontend_snapshot(kind: gu_frontends::Kind, dir: &Path) -> gu_frontends::Snapshot {
+    match kind {
+        gu_frontends::Kind::RetroBat => gu_frontends::retrobat::read(dir),
+        gu_frontends::Kind::LaunchBox => gu_frontends::launchbox::read(dir),
+        gu_frontends::Kind::Pegasus => gu_frontends::pegasus::read(dir),
+        gu_frontends::Kind::Playnite => gu_frontends::playnite::read(dir),
+    }
+}
+
 /// A badge file name from the media site: no folder, no traversal.
 pub(crate) fn valid_badge_name(name: &str) -> bool {
     !name.is_empty()
@@ -1120,6 +1131,39 @@ impl AppState {
     pub fn library_roots(&self) -> Vec<gu_app::roots::LibraryRoot> {
         let settings = self.settings();
         gu_app::roots::effective_roots(&settings, &self.sources().rom_root)
+    }
+
+    /// The user's home folder (Playnite's `%APPDATA%` lives under it).
+    pub fn home(&self) -> &Path {
+        &self.home
+    }
+
+    /// The ES-DE ROM folder in use.
+    pub fn rom_root(&self) -> PathBuf {
+        self.sources().rom_root.clone()
+    }
+
+    /// Merges another frontend's snapshot into the library. A dry run changes nothing.
+    pub fn frontend_import(
+        &self,
+        kind: gu_frontends::Kind,
+        dir: &Path,
+        dry_run: bool,
+    ) -> anyhow::Result<gu_app::frontends::FrontendReport> {
+        self.require_full()?;
+        let snapshot = frontend_snapshot(kind, dir);
+        let src = self.sources();
+        let report = gu_app::frontends::merge(
+            &mut locked(&self.lib),
+            &src.dirs,
+            &snapshot,
+            &self.paths.media_dir(),
+            dry_run,
+        )?;
+        if !dry_run {
+            self.wake_esde_writer();
+        }
+        Ok(report)
     }
 
     pub fn root_path(&self, id: &str) -> Option<PathBuf> {

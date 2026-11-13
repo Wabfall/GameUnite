@@ -40,6 +40,7 @@
   import Game from "./views/Game.svelte";
   import Home from "./views/Home.svelte";
   import HomeEditor from "./views/HomeEditor.svelte";
+  import ImportFrontend from "./views/ImportFrontend.svelte";
   import Manual from "./views/Manual.svelte";
   import Organise from "./views/Organise.svelte";
   import Players from "./views/Players.svelte";
@@ -675,6 +676,8 @@
         <Unrecognised />
       {:else if p.kind === "organise"}
         <Organise rootId={p.rootId} />
+      {:else if p.kind === "import_frontend"}
+        <ImportFrontend />
       {:else if p.kind === "players"}
         <Players />
       {:else if p.kind === "downloads"}

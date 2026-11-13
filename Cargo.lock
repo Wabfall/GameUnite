@@ -1820,6 +1820,7 @@ dependencies = [
  "gu-downloads",
  "gu-emu",
  "gu-events",
+ "gu-frontends",
  "gu-http",
  "gu-input",
  "gu-install",
@@ -2208,6 +2209,7 @@ dependencies = [
  "gu-emu",
  "gu-esde",
  "gu-events",
+ "gu-frontends",
  "gu-http",
  "gu-input",
  "gu-install",
@@ -2305,6 +2307,19 @@ name = "gu-events"
 version = "0.1.0"
 dependencies = [
  "tempfile",
+]
+
+[[package]]
+name = "gu-frontends"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "gu-core",
+ "gu-esde",
+ "quick-xml 0.37.5",
+ "serde",
+ "tempfile",
+ "ts-rs",
 ]
 
 [[package]]

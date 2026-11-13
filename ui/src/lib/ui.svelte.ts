@@ -51,6 +51,7 @@ export type NewPage =
   | { kind: "roots" }
   | { kind: "unrecognised" }
   | { kind: "organise"; rootId: string }
+  | { kind: "import_frontend" }
   | { kind: "players" }
   | { kind: "downloads" }
   | { kind: "setup"; only?: Step };

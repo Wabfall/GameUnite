@@ -1,0 +1,21 @@
+<?xml version="1.0" standalone="yes"?>
+<LaunchBox>
+  <Game>
+    <ID>game-1</ID>
+    <Title>Sonic: The Hedgehog</Title>
+    <ApplicationPath>Games\NES\Sonic - The Hedgehog.nes</ApplicationPath>
+    <Platform>Nintendo Entertainment System</Platform>
+    <Favorite>true</Favorite>
+    <PlayCount>3</PlayCount>
+    <PlayTime>3725</PlayTime>
+    <LastPlayedDate>2024-05-01T20:30:00.0000000</LastPlayedDate>
+    <Notes>A fast platform game.</Notes>
+    <Developer>Sonic Team</Developer>
+    <Publisher>Sega</Publisher>
+    <ReleaseDate>1991-06-23T00:00:00.0000000</ReleaseDate>
+    <Genre>Platform</Genre>
+    <MaxPlayers>1</MaxPlayers>
+    <CommunityStarRating>4.5</CommunityStarRating>
+    <Hide>false</Hide>
+  </Game>
+</LaunchBox>

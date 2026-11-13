@@ -180,7 +180,7 @@ pub struct QuotaRow {
 }
 
 /// The name a game gets without a gamelist entry (with and without a folder extension).
-fn is_default_name(name: &str, path: &str) -> bool {
+pub(crate) fn is_default_name(name: &str, path: &str) -> bool {
     let file = path.rsplit('/').next().unwrap_or(path);
     let stem = match file.rfind('.') {
         Some(i) if i > 0 => &file[..i],

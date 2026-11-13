@@ -1,0 +1,32 @@
+<?xml version="1.0" standalone="yes"?>
+<LaunchBox>
+  <Game>
+    <ID>game-2</ID>
+    <Title>Streets of Rage 2</Title>
+    <ApplicationPath>Games\NES\..\Sega\Streets of Rage 2.md</ApplicationPath>
+    <Platform>Sega Genesis</Platform>
+    <Favorite>false</Favorite>
+    <PlayCount>0</PlayCount>
+    <PlayTime>0</PlayTime>
+    <Developer>Ancient</Developer>
+    <Publisher>Sega</Publisher>
+    <ReleaseDate>1992-12-15</ReleaseDate>
+    <Genre>Beat 'em up</Genre>
+    <MaxPlayers>1-4</MaxPlayers>
+    <CommunityStarRating>0</CommunityStarRating>
+    <Hide>false</Hide>
+  </Game>
+  <Game>
+    <ID>game-3</ID>
+    <Title>Sonic the Hedgehog 2</Title>
+    <ApplicationPath>Games\Sega\Sonic the Hedgehog 2.md</ApplicationPath>
+    <Platform>Sega Genesis</Platform>
+    <Favorite>false</Favorite>
+    <Hide>true</Hide>
+  </Game>
+  <Game>
+    <ID>game-4</ID>
+    <Title>Broken entry</Title>
+    <Platform>Sega Genesis</Platform>
+  </Game>
+</LaunchBox>

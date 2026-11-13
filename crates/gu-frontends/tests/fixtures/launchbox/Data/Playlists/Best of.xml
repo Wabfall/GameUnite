@@ -1,0 +1,17 @@
+<?xml version="1.0" standalone="yes"?>
+<LaunchBox>
+  <Playlist>
+    <Name>Best of</Name>
+    <Games>
+      <PlaylistGame>
+        <GameId>game-1</GameId>
+      </PlaylistGame>
+      <PlaylistGame>
+        <GameId>game-2</GameId>
+      </PlaylistGame>
+      <PlaylistGame>
+        <GameId>game-99</GameId>
+      </PlaylistGame>
+    </Games>
+  </Playlist>
+</LaunchBox>

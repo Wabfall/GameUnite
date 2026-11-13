@@ -1,0 +1,36 @@
+<?xml version="1.0"?>
+<gameList>
+	<game>
+		<path>./Game A.sfc</path>
+		<name>Game A</name>
+		<desc>A hand-written RetroBat game.</desc>
+		<releasedate>19940101T000000</releasedate>
+		<developer>Dev A</developer>
+		<publisher>Pub A</publisher>
+		<genre>RPG</genre>
+		<players>1-2</players>
+		<rating>0.9</rating>
+		<favorite>true</favorite>
+		<playcount>3</playcount>
+		<gametime>3725</gametime>
+		<lastplayed>20260801T203000</lastplayed>
+		<image>./images/Game A-screen.png</image>
+		<thumbnail>./images/Game A-image.png</thumbnail>
+		<marquee>./images/Game A-logo.png</marquee>
+		<video>./videos/Game A.mp4</video>
+		<fanart>./images/Game A-fanart.png</fanart>
+		<manual>./manuals/Game A.pdf</manual>
+	</game>
+	<game>
+		<path>./Game B.sfc</path>
+		<name>Game B</name>
+		<image>./images/Game B.png</image>
+		<hidden>true</hidden>
+	</game>
+	<game>
+		<path>.\sub\Game C.sfc</path>
+		<name>Game C</name>
+		<gametime>60</gametime>
+		<image>./images/Game C missing.png</image>
+	</game>
+</gameList>

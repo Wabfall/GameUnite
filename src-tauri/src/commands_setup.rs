@@ -3,14 +3,16 @@
 use crate::state::AppState;
 use gu_app::setup::probe;
 use gu_app::setup::scratch;
-use gu_app::setup::steps::{self, AccountsInfo, PlayersInfo, RomsInfo, StoresInfo, WelcomeInfo};
+use gu_app::setup::steps::{
+    self, AccountsInfo, ExistingFrontend, PlayersInfo, RomsInfo, StoresInfo, WelcomeInfo,
+};
 use gu_app::setup::{load, save, SetupState, Step, StepStatus};
 use gu_library::GameQuery;
 use gu_library::SystemRow;
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::time::{Duration, UNIX_EPOCH};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 type CmdResult<T> = Result<T, String>;
 
@@ -178,11 +180,21 @@ fn step_info(state: &AppState, step: Step) -> anyhow::Result<serde_json::Value> 
             let location = src.location.as_ref().map(|l| l.data_dir.clone());
             let games = state.count_games(&GameQuery::default()).unwrap_or(0) as u32;
             let used = location.as_deref().and_then(last_used);
+            let frontends = crate::commands_frontends::detect_frontends(state)
+                .into_iter()
+                .map(|row| ExistingFrontend {
+                    kind: row.kind,
+                    dir: row.dir,
+                    games: row.games,
+                    modified: row.modified,
+                })
+                .collect();
             serde_json::to_value(steps::existing_info(
                 location.as_deref(),
                 games,
                 used,
                 now(),
+                frontends,
             ))?
         }
         Step::Stores => {
@@ -297,6 +309,36 @@ fn apply_step(app: &AppHandle, step: Step, answers: &serde_json::Value) -> anyho
                     state.settings_set("esde.writeBack", serde_json::json!(sync))?;
                 }
                 crate::commands::start_import(app.clone());
+            }
+            // Other frontends picked in the setup: same import as the Import screen, after
+            // the ES-DE import. A failure is reported once and never blocks the setup.
+            let mut warned = false;
+            for frontend in value_at(answers, "frontends")
+                .and_then(|v| v.as_array())
+                .into_iter()
+                .flatten()
+            {
+                if frontend.get("import").and_then(|v| v.as_bool()) != Some(true) {
+                    continue;
+                }
+                let (Some(kind), Some(dir)) = (
+                    frontend.get("kind").and_then(|v| v.as_str()),
+                    frontend.get("dir").and_then(|v| v.as_str()),
+                ) else {
+                    continue;
+                };
+                let Ok(kind) =
+                    serde_json::from_value::<gu_frontends::Kind>(serde_json::json!(kind))
+                else {
+                    continue;
+                };
+                if let Err(e) = crate::commands_frontends::import(app, kind, dir, false) {
+                    tracing::warn!("frontend import: {e:#}");
+                    if !warned {
+                        warned = true;
+                        let _ = app.emit("toast", format!("Import from {kind:?} failed: {e:#}"));
+                    }
+                }
             }
         }
         Step::Stores => {

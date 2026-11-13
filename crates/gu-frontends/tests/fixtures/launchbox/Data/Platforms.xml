@@ -1,0 +1,11 @@
+<?xml version="1.0" standalone="yes"?>
+<LaunchBox>
+  <Platform>
+    <Name>Nintendo Entertainment System</Name>
+    <Folder>Nintendo Entertainment System</Folder>
+  </Platform>
+  <Platform>
+    <Name>Sega Genesis</Name>
+    <Folder>Sega Genesis</Folder>
+  </Platform>
+</LaunchBox>

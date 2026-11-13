@@ -26,7 +26,11 @@ function showStep(step: Step, info: AnyInfo): boolean {
   if (!info) return step === "welcome" || step === "summary";
   switch (step) {
     case "existing":
-      return info.found === true || Number(info.games ?? 0) > 0;
+      return (
+        info.found === true ||
+        Number(info.games ?? 0) > 0 ||
+        (Array.isArray(info.frontends) && info.frontends.length > 0)
+      );
     case "bios": {
       const systems = info.systems;
       return Array.isArray(systems) && systems.some((s) => (s as { state?: string }).state !== "notNeeded");
@@ -67,6 +71,28 @@ export function progress(shown: Step[], current: Step): { index: number; total: 
   return { index: shown.indexOf(current) + 1, total: shown.length };
 }
 
+/** The most recently used frontend, ties going to Playnite, LaunchBox, RetroBat, Pegasus. */
+function tickedFrontend(value: unknown): Record<string, unknown>[] {
+  if (!Array.isArray(value)) return [];
+  const rank: Record<string, number> = { playnite: 0, launchBox: 1, retroBat: 2, pegasus: 3 };
+  let best = -1;
+  value.forEach((entry, index) => {
+    const frontend = entry as { kind?: string; modified?: number };
+    const current = value[best] as { kind?: string; modified?: number } | undefined;
+    const modified = Number(frontend.modified ?? 0);
+    const currentModified = Number(current?.modified ?? -1);
+    if (
+      best < 0 ||
+      modified > currentModified ||
+      (modified === currentModified &&
+        (rank[frontend.kind ?? ""] ?? 9) < (rank[current?.kind ?? ""] ?? 9))
+    ) {
+      best = index;
+    }
+  });
+  return value.map((entry, index) => ({ ...(entry as Record<string, unknown>), import: index === best }));
+}
+
 /** Default answers of a step, from what its information found. */
 export function defaultAnswers(step: Step, info: unknown): Record<string, unknown> {
   const i = (info ?? {}) as Record<string, unknown>;
@@ -78,7 +104,11 @@ export function defaultAnswers(step: Step, info: unknown): Record<string, unknow
         fullscreen: true,
       };
     case "existing":
-      return { import: i.import === true, sync: i.sync === true };
+      return {
+        import: i.import === true,
+        sync: i.sync === true,
+        frontends: tickedFrontend(i.frontends),
+      };
     case "stores": {
       const detected = (i.detected ?? {}) as Record<string, boolean>;
       const stores: Record<string, boolean> = {};
