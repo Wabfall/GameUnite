@@ -8,8 +8,19 @@ use std::path::{Path, PathBuf};
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Found {
     pub path: PathBuf,
+    /// Arguments the rule entry adds after `path|…` (Flatpak's `flatpak run --command=…`).
+    pub args: Option<String>,
     /// Rule that matched, e.g. `staticpath: %ESPATH%\…\retroarch.exe`.
     pub rule: String,
+}
+
+/// ES-DE writes `path|arguments` in an entry when the program needs arguments (Flatpak
+/// commands that differ from the export name).
+fn split_entry(entry: &str) -> (&str, Option<&str>) {
+    match entry.split_once('|') {
+        Some((path, args)) => (path, Some(args)),
+        None => (entry, None),
+    }
 }
 
 fn expand(entry: &str, espath: Option<&Path>, home: Option<&Path>) -> Option<String> {
@@ -41,24 +52,25 @@ pub fn find_emulator(
     let mut tried = Vec::new();
     for rule in list {
         for entry in &rule.entries {
+            let (target, extra) = split_entry(entry);
             let hit = match rule.kind {
                 RuleKind::WinRegistryPath => {
-                    tried.push(format!("registry App Paths {entry}"));
-                    env.registry_app_path(entry).filter(|p| env.exists(p))
+                    tried.push(format!("registry App Paths {target}"));
+                    env.registry_app_path(target).filter(|p| env.exists(p))
                 }
                 RuleKind::WinRegistryValue => {
-                    tried.push(format!("registry value {entry}"));
-                    env.registry_value(entry)
+                    tried.push(format!("registry value {target}"));
+                    env.registry_value(target)
                         .map(PathBuf::from)
                         .filter(|p| env.exists(p))
                 }
                 RuleKind::SystemPath => {
-                    tried.push(format!("PATH {entry}"));
-                    env.which(entry)
+                    tried.push(format!("PATH {target}"));
+                    env.which(target)
                 }
                 RuleKind::StaticPath => {
-                    let Some(p) = expand(entry, espath, env.home().as_deref()) else {
-                        tried.push(format!("{entry} (ES-DE folder unknown)"));
+                    let Some(p) = expand(target, espath, env.home().as_deref()) else {
+                        tried.push(format!("{target} (ES-DE folder unknown)"));
                         continue;
                     };
                     tried.push(p.clone());
@@ -73,6 +85,7 @@ pub fn find_emulator(
             if let Some(path) = hit {
                 return Ok(Found {
                     path,
+                    args: extra.map(str::to_string),
                     rule: format!("{}: {entry}", rule.kind.as_str()),
                 });
             }
@@ -143,6 +156,13 @@ pub(crate) mod tests {
         pub fn with_files(files: &[&str]) -> Self {
             Self {
                 files: files.iter().map(PathBuf::from).collect(),
+                ..Self::default()
+            }
+        }
+
+        pub fn home(home: &str) -> Self {
+            Self {
+                home: Some(PathBuf::from(home)),
                 ..Self::default()
             }
         }
@@ -289,6 +309,55 @@ pub(crate) mod tests {
         assert_eq!(
             find_emulator(&rules, "RETROARCH", None, &env).unwrap().path,
             home.join("Applications/RetroArch.app/Contents/MacOS/RetroArch")
+        );
+    }
+
+    #[test]
+    fn linux_rules_find_flatpaks_and_appimages() {
+        let rules = parse_find_rules(
+            r#"<ruleList><emulator name="RETROARCH">
+        <rule type="systempath"><entry>retroarch</entry><entry>org.libretro.RetroArch</entry></rule>
+        <rule type="staticpath"><entry>/var/lib/flatpak/exports/bin/org.libretro.RetroArch</entry>
+          <entry>~/.local/share/flatpak/exports/bin/org.libretro.RetroArch</entry>
+          <entry>~/Applications/RetroArch-Linux*.AppImage</entry></rule></emulator></ruleList>"#,
+        )
+        .unwrap();
+        let mut env = FakeEnv::home("/home/u");
+        env.files
+            .insert("/home/u/.local/share/flatpak/exports/bin/org.libretro.RetroArch".into());
+        let f = find_emulator(&rules, "RETROARCH", None, &env).unwrap();
+        assert_eq!(
+            f.path,
+            PathBuf::from("/home/u/.local/share/flatpak/exports/bin/org.libretro.RetroArch")
+        );
+
+        let mut env = FakeEnv::home("/home/u");
+        env.files
+            .insert("/home/u/Applications/RetroArch-Linux-x86_64.AppImage".into());
+        let f = find_emulator(&rules, "RETROARCH", None, &env).unwrap();
+        assert!(f.path.ends_with("RetroArch-Linux-x86_64.AppImage"));
+    }
+
+    #[test]
+    fn linux_rules_keep_flatpak_arguments_after_the_bar() {
+        let rules = parse_find_rules(
+            r#"<ruleList><emulator name="MEDNAFEN"><rule type="staticpath">
+              <entry>~/.local/share/flatpak/exports/bin/com.github.AmatCoder.mednaffe|flatpak run --command=mednafen com.github.AmatCoder.mednaffe</entry>
+            </rule></emulator></ruleList>"#,
+        )
+        .unwrap();
+        let mut env = FakeEnv::home("/home/u");
+        env.files.insert(
+            "/home/u/.local/share/flatpak/exports/bin/com.github.AmatCoder.mednaffe".into(),
+        );
+        let f = find_emulator(&rules, "MEDNAFEN", None, &env).unwrap();
+        assert_eq!(
+            f.path,
+            PathBuf::from("/home/u/.local/share/flatpak/exports/bin/com.github.AmatCoder.mednaffe")
+        );
+        assert_eq!(
+            f.args.as_deref(),
+            Some("flatpak run --command=mednafen com.github.AmatCoder.mednaffe")
         );
     }
 

@@ -15,6 +15,26 @@ fn argv_of(args: &str) -> io::Result<Vec<String>> {
     shell_words::split(args).map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))
 }
 
+/// AppImages downloaded or copied without their exec bit cannot start: set it before launch.
+#[cfg(unix)]
+fn make_appimage_executable(path: &std::path::Path) -> io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    let is_appimage = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("AppImage"));
+    if !is_appimage {
+        return Ok(());
+    }
+    let mut perms = std::fs::metadata(path)?.permissions();
+    if perms.mode() & 0o111 == 0 {
+        perms.set_mode(perms.mode() | 0o755);
+        std::fs::set_permissions(path, perms)?;
+        tracing::info!(path = %path.display(), "set the exec bit on an AppImage");
+    }
+    Ok(())
+}
+
 /// The executable inside a macOS `.app` bundle, read from `CFBundleExecutable`.
 pub fn bundle_executable(app: &std::path::Path) -> Option<std::path::PathBuf> {
     if app.extension().and_then(|e| e.to_str()) != Some("app") {
@@ -36,6 +56,7 @@ fn command(r: &Resolved) -> io::Result<Command> {
     let mut cmd = {
         use std::os::unix::process::CommandExt;
         let program = bundle_executable(&r.program).unwrap_or_else(|| r.program.clone());
+        make_appimage_executable(&program)?;
         let mut c = Command::new(program);
         c.args(argv_of(&r.args)?);
         // Its own process group: the game and its helpers can be followed and ended together.
@@ -105,7 +126,13 @@ pub fn open_uri(uri: &str) -> io::Result<()> {
     }
     #[cfg(all(not(windows), not(target_os = "macos")))]
     {
-        Command::new("xdg-open").arg(uri).spawn().map(|_| ())
+        match Command::new("xdg-open").arg(uri).status() {
+            Ok(s) if s.success() => Ok(()),
+            // Gaming Mode has no desktop URI handler; Steam itself takes `steam://` URIs.
+            _ if uri.starts_with("steam://") => Command::new("steam").arg(uri).spawn().map(|_| ()),
+            Ok(s) => Err(io::Error::other(format!("xdg-open failed: {s}"))),
+            Err(e) => Err(e),
+        }
     }
 }
 
@@ -137,6 +164,27 @@ mod tests {
             Some(app.join("Contents/MacOS/Dolphin"))
         );
         assert_eq!(bundle_executable(&tmp.path().join("plain")), None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn appimages_get_their_exec_bit() {
+        use std::os::unix::fs::PermissionsExt;
+        let tmp = tempfile::tempdir().unwrap();
+        let image = tmp.path().join("RetroArch-Linux-x86_64.AppImage");
+        std::fs::write(&image, b"x").unwrap();
+        std::fs::set_permissions(&image, std::fs::Permissions::from_mode(0o644)).unwrap();
+        make_appimage_executable(&image).unwrap();
+        let mode = std::fs::metadata(&image).unwrap().permissions().mode();
+        assert_eq!(mode & 0o111, 0o111);
+        let other = tmp.path().join("retroarch");
+        std::fs::write(&other, b"x").unwrap();
+        std::fs::set_permissions(&other, std::fs::Permissions::from_mode(0o644)).unwrap();
+        make_appimage_executable(&other).unwrap();
+        assert_eq!(
+            std::fs::metadata(&other).unwrap().permissions().mode() & 0o111,
+            0
+        );
     }
 
     #[cfg(unix)]
