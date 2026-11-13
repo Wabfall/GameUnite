@@ -67,10 +67,10 @@ docs/manual-tests/android-a0.md … android-a3.md  NEW
 **Files:**
 - Modify: `AndroidManifest.xml`, `GuAndroidPlugin.kt`, `crates/gu-app/src/credentials.rs`, `src-tauri/src/sleep.rs` (mobile branch)
 
-- [ ] **Step 1: Home app**: an activity alias `HomeAlias` with `CATEGORY_HOME` + `CATEGORY_DEFAULT`, disabled by default (`android:enabled="false"`); the plugin's `setHomeApp(on)` enables or disables it through `PackageManager.setComponentEnabledSetting`, then opens `Settings.ACTION_HOME_SETTINGS` so the user confirms the choice (Android requires it). Settings › Start-up shows "Use GameUnite as home screen" on Android only (capability from P0).
-- [ ] **Step 2: Keystore — failing test** (Rust, with a fake plugin bridge): `KeystoreSecrets::set/get/delete` call the plugin's `secretSet/secretGet/secretDelete`; the Kotlin side encrypts with an AES-GCM key from `AndroidKeyStore` (alias `gameunite`) and stores ciphertext in `SharedPreferences` (Kotlin unit test with Robolectric if available, else an instrumented test on the device).
-- [ ] **Step 3: Lifecycle**: the plugin emits `app-paused` / `app-resumed` from `onPause` / `onResume`; the UI's sleep logic and preview playback stop on pause.
-- [ ] **Step 4: Paths**: `AppPaths::in_dir(<Context.filesDir>)` from the plugin's `filesDir` command at start-up (P0 left Android out of `detect`).
+- [x] **Step 1: Home app**: an activity alias `HomeAlias` with `CATEGORY_HOME` + `CATEGORY_DEFAULT`, disabled by default (`android:enabled="false"`); the plugin's `setHomeApp(on)` enables or disables it through `PackageManager.setComponentEnabledSetting`, then opens `Settings.ACTION_HOME_SETTINGS` so the user confirms the choice (Android requires it). Settings › Start-up shows "Use GameUnite as home screen" on Android only (capability from P0).
+- [x] **Step 2: Keystore — failing test** (Rust, with a fake plugin bridge): `KeystoreSecrets::set/get/delete` call the plugin's `secretSet/secretGet/secretDelete`; the Kotlin side encrypts with an AES-GCM key from `AndroidKeyStore` (alias `gameunite`) and stores ciphertext in `SharedPreferences` (Kotlin unit test with Robolectric if available, else an instrumented test on the device).
+- [x] **Step 3: Lifecycle**: the plugin emits `app-paused` / `app-resumed` from `onPause` / `onResume`; the UI's sleep logic and preview playback stop on pause.
+- [x] **Step 4: Paths**: `AppPaths::in_dir(<Context.filesDir>)` from the plugin's `filesDir` command at start-up (P0 left Android out of `detect`).
 - [ ] **Step 5: Manual test** `android-a0.md` (opens, browses an imported library copied into the app folder for the test, pads, remote, touch, home app on/off, Keystore entry survives a restart) and PR "feat: GameUnite opens on Android (A0)".
 
 ---
