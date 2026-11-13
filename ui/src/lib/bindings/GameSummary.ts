@@ -36,4 +36,8 @@ remoteHost: string | null,
 /**
  * A local game that can also be played on this host.
  */
-remoteAltHost: string | null, };
+remoteAltHost: string | null, 
+/**
+ * A newer version is available (Epic / GOG through their tools, D2).
+ */
+updateAvailable: boolean, };
