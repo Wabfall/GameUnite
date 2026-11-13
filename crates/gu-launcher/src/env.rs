@@ -14,6 +14,10 @@ pub trait HostEnv {
     fn exists(&self, path: &Path) -> bool;
     /// Matches of a pattern with `*`, sorted.
     fn glob(&self, pattern: &str) -> Vec<PathBuf>;
+    /// Packages installed on Android, for `androidpackage` find rules; empty elsewhere.
+    fn installed_packages(&self) -> Vec<String> {
+        Vec::new()
+    }
 }
 
 pub struct RealEnv;

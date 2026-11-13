@@ -85,7 +85,7 @@ ES-DE's Android `es_systems.xml` expresses intents in its command language, for 
 - Create: `crates/gu-launcher/src/intent.rs`
 - Modify: `crates/gu-launcher/src/find.rs` (resolve `androidpackage` through an `installed_packages` list in `HostEnv`)
 
-- [ ] **Step 1: Write the failing tests**:
+- [x] **Step 1: Write the failing tests**:
 
 ```rust
 #[test]
@@ -126,9 +126,9 @@ fn a_path_only_emulator_without_a_path_is_an_error() {
 
 Add one test per real command family of the Android catalog (pick five systems with different emulators from `catalog/systems.json`).
 
-- [ ] **Step 2: Run them to verify they fail.** Run: `cargo test -p gu-launcher intent`. Expected: FAIL.
-- [ ] **Step 3: Implement** `IntentSpec { package, activity: Option<String>, action, category, mime, data, extras: BTreeMap<String, Extra>, flags: Vec<Flag>, grant_read: bool }` (`Extra::{Str, Bool, Int, StrArray}`), `parse_intent(template, ctx)`; `.` activity shorthand expands with the package; `grant_read` is true whenever a `content://` URI is passed. `find.rs`: an `androidpackage` rule matches when its package is in `HostEnv::installed_packages()` (provided on Android by the plugin's `packages` command, queried once per launch screen; needs `<queries>` entries in the manifest for the emulator packages of the catalog, or `QUERY_ALL_PACKAGES`, which Google Play restricts: use `<queries>` generated from the catalog at build time).
-- [ ] **Step 4: Commit** `feat(launcher): ES-DE Android commands parsed into intents`.
+- [x] **Step 2: Run them to verify they fail.** Run: `cargo test -p gu-launcher intent`. Expected: FAIL.
+- [x] **Step 3: Implement** `IntentSpec { package, activity: Option<String>, action, category, mime, data, extras: BTreeMap<String, Extra>, flags: Vec<Flag>, grant_read: bool }` (`Extra::{Str, Bool, Int, StrArray}`), `parse_intent(template, ctx)`; `.` activity shorthand expands with the package; `grant_read` is true whenever a `content://` URI is passed. `find.rs`: an `androidpackage` rule matches when its package is in `HostEnv::installed_packages()` (provided on Android by the plugin's `packages` command, queried once per launch screen; needs `<queries>` entries in the manifest for the emulator packages of the catalog, or `QUERY_ALL_PACKAGES`, which Google Play restricts: use `<queries>` generated from the catalog at build time).
+- [x] **Step 4: Commit** `feat(launcher): ES-DE Android commands parsed into intents`.
 
 ### Task A1.2: Launching and play time
 
