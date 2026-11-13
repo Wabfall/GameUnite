@@ -399,8 +399,7 @@ pub fn uninstall(
         if let Some(linux) = &i.linux {
             return match linux {
                 LinuxInstall::Flatpak { id } => {
-                    crate::linux::flatpak_uninstall(&crate::linux::CommandRunner, id)
-                        .map_err(other)
+                    crate::linux::flatpak_uninstall(&crate::linux::CommandRunner, id).map_err(other)
                 }
                 LinuxInstall::AppImage { path } => {
                     crate::linux::appimage_uninstall(path).map_err(other)

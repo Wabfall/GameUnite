@@ -110,15 +110,14 @@ fn flatpak_root(exe: &Path, def: &EmulatorDef, env: &dyn DirEnv) -> Option<PathB
 }
 
 /// Native and AppImage installs on Linux use `~/.config/<xdg_root>`.
-fn xdg_root(exe: &Path, def: &EmulatorDef, env: &dyn DirEnv) -> Option<PathBuf> {
+fn xdg_root(exe: &Path, def: &EmulatorDef, env: &dyn DirEnv, host: HostOs) -> Option<PathBuf> {
     let text = exe.to_string_lossy();
-    if !(cfg!(not(windows)) || text.starts_with('/')) {
+    if host != HostOs::Other || !(cfg!(not(windows)) || text.starts_with('/')) {
         return None;
     }
     Some(env.home()?.join(".config").join(def.xdg_root?))
 }
 
->>>>>>> cbe83a9 (feat(linux): Flatpak data roots, system SDL3, Vulkan GPU and the Deck preset)
 pub fn detect(exe: &Path, env: &dyn DirEnv) -> Option<Detected> {
     detect_on(exe, env, HostOs::current())
 }
@@ -149,7 +148,7 @@ pub fn detect_on(exe: &Path, env: &dyn DirEnv, host: HostOs) -> Option<Detected>
     };
     let (layout, root) = if let Some(root) = flatpak_root(exe, def, env) {
         (Layout::Installed, root)
-    } else if let Some(root) = xdg_root(exe, def, env) {
+    } else if let Some(root) = xdg_root(exe, def, env, host) {
         (Layout::Installed, root)
     } else {
         match (portable, installed) {
@@ -440,9 +439,10 @@ mod tests {
     fn flatpak_and_linux_appimage_roots() {
         let mut f = fake();
         f.known.insert("HOME".into(), PathBuf::from("/home/u"));
-        let d = detect(
+        let d = detect_on(
             Path::new("/home/u/.local/share/flatpak/exports/bin/net.pcsx2.PCSX2"),
             &f,
+            HostOs::Other,
         )
         .unwrap();
         assert_eq!(
@@ -451,11 +451,16 @@ mod tests {
         );
         assert_eq!(d.layout, Layout::Installed);
 
-        let d = detect(Path::new("/home/u/Applications/PCSX2.AppImage"), &f).unwrap();
+        let d = detect_on(
+            Path::new("/home/u/Applications/PCSX2.AppImage"),
+            &f,
+            HostOs::Other,
+        )
+        .unwrap();
         assert_eq!(d.root, PathBuf::from("/home/u/.config/PCSX2"));
         assert_eq!(d.layout, Layout::Installed);
 
-        let d = detect(Path::new("/usr/bin/retroarch"), &f).unwrap();
+        let d = detect_on(Path::new("/usr/bin/retroarch"), &f, HostOs::Other).unwrap();
         assert_eq!(d.root, PathBuf::from("/home/u/.config/retroarch"));
     }
 
