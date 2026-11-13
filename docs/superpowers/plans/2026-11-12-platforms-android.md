@@ -169,9 +169,9 @@ Superseded by R3 ([`2026-11-12-remote-play-r1-r4.md`](2026-11-12-remote-play-r1-
 
 ### Task A2.1: Android entries in the catalogue
 
-- [ ] **Step 1: Failing test**: an `android-arm64` entry has `package`, and any of `playStore: true`, `fdroid: "<package>"`, `apk: { url, sha256 }`; `validate` requires at least one and https URLs.
-- [ ] **Step 2:** Fill `sources.toml` per emulator with the official channels only (author's GitHub releases, F-Droid, Play Store page) and the same per-emulator checks as on desktop; note which ones keep their configuration in shared storage (RetroArch: `Android/data` is private since Android 11, but RetroArch can use a config in shared storage; check each emulator).
-- [ ] **Step 3: Commit** `feat(catalog): Android emulators and their install channels`.
+- [x] **Step 1: Failing test**: an `android-arm64` entry has `package`, and any of `playStore: true`, `fdroid: "<package>"`, `apk: { url, sha256 }`; `validate` requires at least one and https URLs.
+- [x] **Step 2:** Fill `sources.toml` per emulator with the official channels only (author's GitHub releases, F-Droid, Play Store page) and the same per-emulator checks as on desktop; note which ones keep their configuration in shared storage (RetroArch: `Android/data` is private since Android 11, but RetroArch can use a config in shared storage; check each emulator). Channels and configuration notes are in the `[<id>.android]` comments of `catalog/sources.toml`.
+- [x] **Step 3: Commit** `feat(catalog): Android emulators and their install channels`.
 
 ### Task A2.2: Installing through the system installer
 

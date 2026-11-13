@@ -477,6 +477,7 @@ mod tests {
             macos_arm64: None,
             macos_x64: None,
             linux_x64: None,
+            android_arm64: None,
         }
     }
 

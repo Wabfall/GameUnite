@@ -87,6 +87,33 @@ pub struct LinuxAppImage {
     pub file: String,
 }
 
+/// The `android-arm64` entry of an emulator: its package and the official channels that can
+/// install it on Android. A direct APK carries the hash checked before the system installer runs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AndroidEntry {
+    /// Android application id (`com.retroarch.aarch64`).
+    pub package: String,
+    /// The official Google Play page exists for `package`.
+    #[serde(default)]
+    pub play_store: bool,
+    /// The package id published on F-Droid (it can differ from `package`).
+    #[serde(default)]
+    pub fdroid: Option<String>,
+    /// Official APK from the author's releases, checked with its SHA-256.
+    #[serde(default)]
+    pub apk: Option<AndroidApk>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AndroidApk {
+    pub version: String,
+    pub url: String,
+    pub sha256: String,
+    pub size: u64,
+}
+
 /// A catalogue entry is an emulator, or a tool GameUnite runs for the stores (D2).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -160,6 +187,8 @@ pub struct Entry {
     pub macos_x64: Option<Asset>,
     #[serde(default, rename = "linux-x64")]
     pub linux_x64: Option<LinuxAsset>,
+    #[serde(default, rename = "android-arm64")]
+    pub android_arm64: Option<AndroidEntry>,
 }
 
 impl Entry {
@@ -206,6 +235,24 @@ pub fn valid_flatpak_id(id: &str) -> bool {
             !p.is_empty()
                 && p.chars()
                     .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+        })
+}
+
+/// `com.retroarch.aarch64`, `org.dolphinemu.dolphinemu`: at least two dot-separated identifiers
+/// (Android application ids cannot contain `-`).
+pub fn valid_android_package(id: &str) -> bool {
+    let mut parts = id.split('.');
+    let Some(first) = parts.next() else {
+        return false;
+    };
+    !first.is_empty()
+        && first.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+        && first.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+        && parts.clone().count() >= 1
+        && parts.all(|p| {
+            !p.is_empty()
+                && p.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+                && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
         })
 }
 
@@ -324,6 +371,35 @@ impl Catalog {
                     out.push(at(&format!("{label} needs an app bundle")));
                 }
             }
+            if let Some(a) = &e.android_arm64 {
+                if !valid_android_package(&a.package) {
+                    out.push(at("android package must be a reverse-DNS id"));
+                }
+                if !a.play_store && a.fdroid.is_none() && a.apk.is_none() {
+                    out.push(at("android-arm64 needs at least one install channel"));
+                }
+                if a.fdroid
+                    .as_deref()
+                    .is_some_and(|id| !valid_android_package(id))
+                {
+                    out.push(at("android fdroid must be a package id"));
+                }
+                if let Some(apk) = &a.apk {
+                    if !url_ok(&apk.url) {
+                        out.push(at("android apk url must be https"));
+                    }
+                    if apk.sha256.len() != 64 || !apk.sha256.chars().all(|c| c.is_ascii_hexdigit())
+                    {
+                        out.push(at("android apk sha256 must be 64 hex characters"));
+                    }
+                    if apk.version.is_empty() {
+                        out.push(at("android apk version must not be empty"));
+                    }
+                    if apk.size == 0 {
+                        out.push(at("android apk size must be positive"));
+                    }
+                }
+            }
         }
         out
     }
@@ -363,6 +439,7 @@ mod tests {
             macos_arm64: None,
             macos_x64: None,
             linux_x64: None,
+            android_arm64: None,
         }
     }
 
@@ -461,6 +538,21 @@ mod tests {
         );
         let p: Policy = serde_json::from_str("\"configure-only\"").unwrap();
         assert_eq!(p, Policy::ConfigureOnly);
+
+        let mut android = entry();
+        android.android_arm64 = Some(AndroidEntry {
+            package: "org.example.emu".into(),
+            play_store: true,
+            fdroid: Some("org.example.emu".into()),
+            apk: None,
+        });
+        let s = serde_json::to_string(&android).unwrap();
+        assert!(
+            s.contains("\"android-arm64\"")
+                && s.contains("\"playStore\"")
+                && s.contains("\"fdroid\""),
+            "{s}"
+        );
     }
 
     #[test]
@@ -498,6 +590,99 @@ mod tests {
         let errors = c.validate();
         assert!(
             errors.iter().any(|x| x.contains("app bundle")),
+            "{errors:?}"
+        );
+    }
+
+    #[test]
+    fn android_entries_have_a_package_and_an_install_channel() {
+        let c = Catalog::embedded();
+        let retroarch = c
+            .entry("retroarch")
+            .unwrap()
+            .android_arm64
+            .as_ref()
+            .expect("RetroArch has an Android entry");
+        assert_eq!(retroarch.package, "com.retroarch");
+        assert_eq!(retroarch.fdroid.as_deref(), Some("com.retroarch"));
+
+        let flycast = c
+            .entry("flycast")
+            .unwrap()
+            .android_arm64
+            .as_ref()
+            .expect("Flycast has an Android entry");
+        assert_eq!(flycast.package, "com.flycast.emulator");
+        assert!(flycast.play_store);
+        let apk = flycast.apk.as_ref().expect("Flycast has a direct APK");
+        assert_eq!(apk.version, "2.7");
+        assert!(apk.url.starts_with("https://"));
+        assert_eq!(apk.sha256.len(), 64);
+        assert!(apk.size > 0);
+
+        let dolphin = c
+            .entry("dolphin")
+            .unwrap()
+            .android_arm64
+            .as_ref()
+            .expect("Dolphin has an Android entry");
+        assert!(dolphin.play_store);
+        assert_eq!(dolphin.fdroid.as_deref(), Some("org.dolphinemu.dolphinemu"));
+    }
+
+    #[test]
+    fn android_validation_requires_a_channel_https_and_a_hash() {
+        let mut e = entry();
+        e.android_arm64 = Some(AndroidEntry {
+            package: "org.example.emu".into(),
+            play_store: false,
+            fdroid: None,
+            apk: None,
+        });
+        let errors = Catalog {
+            catalog_version: 1,
+            emulators: vec![e.clone()],
+        }
+        .validate();
+        assert!(
+            errors
+                .iter()
+                .any(|x| x.contains("at least one install channel")),
+            "{errors:?}"
+        );
+
+        e.android_arm64 = Some(AndroidEntry {
+            package: "org.example.emu".into(),
+            play_store: false,
+            fdroid: None,
+            apk: Some(AndroidApk {
+                version: "1".into(),
+                url: "http://x/emu.apk".into(),
+                sha256: "zz".into(),
+                size: 1,
+            }),
+        });
+        let errors = Catalog {
+            catalog_version: 1,
+            emulators: vec![e.clone()],
+        }
+        .validate();
+        assert!(errors.iter().any(|x| x.contains("https")), "{errors:?}");
+        assert!(errors.iter().any(|x| x.contains("sha256")), "{errors:?}");
+
+        e.android_arm64 = Some(AndroidEntry {
+            package: "not-a-package".into(),
+            play_store: true,
+            fdroid: None,
+            apk: None,
+        });
+        let errors = Catalog {
+            catalog_version: 1,
+            emulators: vec![e],
+        }
+        .validate();
+        assert!(
+            errors.iter().any(|x| x.contains("android package")),
             "{errors:?}"
         );
     }
