@@ -1,9 +1,10 @@
 {
-  "catalogVersion": 4,
+  "catalogVersion": 5,
   "emulators": [
     {
       "id": "azahar",
       "name": "Azahar",
+      "kind": "emulator",
       "systems": [
         "n3ds"
       ],
@@ -12,7 +13,7 @@
       "homepage": "https://azahar-emu.org",
       "donateUrl": null,
       "policy": "direct",
-      "policyNote": "GPL-2.0; GitHub releases",
+      "policyNote": "GPL-2.0; GitHub releases; macOS universal zip from the same release",
       "downloadPage": null,
       "assetPattern": null,
       "windows-x64": {
@@ -23,16 +24,40 @@
         "archive": "zip",
         "root": "azahar-2124.3-windows-msvc",
         "exe": "azahar.exe",
+        "app": null,
         "portable": [
           {
             "dir": "user"
           }
         ]
+      },
+      "macos-arm64": {
+        "version": "2126.2",
+        "url": "https://github.com/azahar-emu/azahar/releases/download/2126.2/azahar-macos-universal-2126.2.zip",
+        "sha256": "582ff52594807fc11438a8ed1596bd6db8622b0e07a856372f6bd709dc9995e7",
+        "size": 114421135,
+        "archive": "zip",
+        "root": "",
+        "exe": "",
+        "app": "Azahar.app",
+        "portable": []
+      },
+      "macos-x64": {
+        "version": "2126.2",
+        "url": "https://github.com/azahar-emu/azahar/releases/download/2126.2/azahar-macos-universal-2126.2.zip",
+        "sha256": "582ff52594807fc11438a8ed1596bd6db8622b0e07a856372f6bd709dc9995e7",
+        "size": 114421135,
+        "archive": "zip",
+        "root": "",
+        "exe": "",
+        "app": "Azahar.app",
+        "portable": []
       }
     },
     {
       "id": "cemu",
       "name": "Cemu",
+      "kind": "emulator",
       "systems": [
         "wiiu"
       ],
@@ -41,7 +66,7 @@
       "homepage": "https://cemu.info",
       "donateUrl": null,
       "policy": "direct",
-      "policyNote": "MPL-2.0; GitHub releases",
+      "policyNote": "MPL-2.0; GitHub releases; official macOS 12 x64 DMG from the same release (runs on Apple Silicon through Rosetta)",
       "downloadPage": null,
       "assetPattern": null,
       "windows-x64": {
@@ -52,16 +77,40 @@
         "archive": "zip",
         "root": "Cemu_2.6",
         "exe": "Cemu.exe",
+        "app": null,
         "portable": [
           {
             "dir": "portable"
           }
         ]
+      },
+      "macos-arm64": {
+        "version": "2.6",
+        "url": "https://github.com/cemu-project/Cemu/releases/download/v2.6/cemu-2.6-macos-12-x64.dmg",
+        "sha256": "698c4b298f94983e4d6c30e9687ba8ff05094dd3930837c5104cddc0b0a49e4e",
+        "size": 36588188,
+        "archive": "dmg",
+        "root": "",
+        "exe": "",
+        "app": "Cemu.app",
+        "portable": []
+      },
+      "macos-x64": {
+        "version": "2.6",
+        "url": "https://github.com/cemu-project/Cemu/releases/download/v2.6/cemu-2.6-macos-12-x64.dmg",
+        "sha256": "698c4b298f94983e4d6c30e9687ba8ff05094dd3930837c5104cddc0b0a49e4e",
+        "size": 36588188,
+        "archive": "dmg",
+        "root": "",
+        "exe": "",
+        "app": "Cemu.app",
+        "portable": []
       }
     },
     {
       "id": "dolphin",
       "name": "Dolphin",
+      "kind": "emulator",
       "systems": [
         "gc",
         "wii"
@@ -71,7 +120,7 @@
       "homepage": "https://dolphin-emu.org",
       "donateUrl": null,
       "policy": "direct",
-      "policyNote": "GPL-2.0+; stable releases from dl.dolphin-emu.org",
+      "policyNote": "GPL-2.0+; stable releases from dl.dolphin-emu.org; macOS universal DMG listed by dolphin-emu.org/update/latest/beta",
       "downloadPage": null,
       "assetPattern": null,
       "windows-x64": {
@@ -82,16 +131,40 @@
         "archive": "7z",
         "root": "Dolphin-x64",
         "exe": "Dolphin.exe",
+        "app": null,
         "portable": [
           {
             "touch": "portable.txt"
           }
         ]
+      },
+      "macos-arm64": {
+        "version": "2609b",
+        "url": "https://dl.dolphin-emu.org/releases/2609b/dolphin-2609b-universal.dmg",
+        "sha256": "d7a3464ae2b71106e9bce9f53dfdbf5a6a3df2637ee8f3f78234f77653eb0a64",
+        "size": 43433850,
+        "archive": "dmg",
+        "root": "",
+        "exe": "",
+        "app": "Dolphin.app",
+        "portable": []
+      },
+      "macos-x64": {
+        "version": "2609b",
+        "url": "https://dl.dolphin-emu.org/releases/2609b/dolphin-2609b-universal.dmg",
+        "sha256": "d7a3464ae2b71106e9bce9f53dfdbf5a6a3df2637ee8f3f78234f77653eb0a64",
+        "size": 43433850,
+        "archive": "dmg",
+        "root": "",
+        "exe": "",
+        "app": "Dolphin.app",
+        "portable": []
       }
     },
     {
       "id": "duckstation",
       "name": "DuckStation",
+      "kind": "emulator",
       "systems": [
         "psx"
       ],
@@ -100,14 +173,17 @@
       "homepage": "https://www.duckstation.org",
       "donateUrl": null,
       "policy": "guided",
-      "policyNote": "Its author does not allow repackaging or third-party distribution: GameUnite opens the official page and installs the file you download.",
+      "policyNote": "Its author does not allow repackaging or third-party distribution: GameUnite opens the official page and installs the file you download. Same policy on macOS, where DuckStation publishes its official build on the same GitHub releases page.",
       "downloadPage": "https://github.com/stenzek/duckstation/releases/latest",
       "assetPattern": "^duckstation-windows-x64-release( \\(\\d+\\))?\\.zip$",
-      "windows-x64": null
+      "windows-x64": null,
+      "macos-arm64": null,
+      "macos-x64": null
     },
     {
       "id": "eden",
       "name": "Eden",
+      "kind": "emulator",
       "systems": [
         "switch"
       ],
@@ -116,14 +192,17 @@
       "homepage": "https://eden-emu.dev",
       "donateUrl": null,
       "policy": "configure-only",
-      "policyNote": "Switch emulators are the target of legal action by Nintendo (Yuzu 2024, takedown notices against Eden in 2026): GameUnite never downloads them. Already installed, it configures them.",
+      "policyNote": "Switch emulators are the target of legal action by Nintendo (Yuzu 2024, takedown notices against Eden in 2026): GameUnite never downloads them, on any platform. Already installed, it configures them (source: https://eden-emu.dev).",
       "downloadPage": null,
       "assetPattern": null,
-      "windows-x64": null
+      "windows-x64": null,
+      "macos-arm64": null,
+      "macos-x64": null
     },
     {
       "id": "flycast",
       "name": "Flycast",
+      "kind": "emulator",
       "systems": [
         "dreamcast",
         "naomi",
@@ -134,7 +213,7 @@
       "homepage": "https://github.com/flyinghead/flycast",
       "donateUrl": null,
       "policy": "direct",
-      "policyNote": "GPL-2.0; GitHub releases",
+      "policyNote": "GPL-2.0; GitHub releases; macOS universal zip from the same release",
       "downloadPage": null,
       "assetPattern": null,
       "windows-x64": {
@@ -145,6 +224,29 @@
         "archive": "zip",
         "root": "",
         "exe": "flycast.exe",
+        "app": null,
+        "portable": []
+      },
+      "macos-arm64": {
+        "version": "2.7",
+        "url": "https://github.com/flyinghead/flycast/releases/download/v2.7/flycast-macOS-2.7.zip",
+        "sha256": "dbd59cb88f52a95ea4de90693bb4ac156530452d5457f2cc4f656fdfd242fc26",
+        "size": 19424997,
+        "archive": "zip",
+        "root": "",
+        "exe": "",
+        "app": "Flycast.app",
+        "portable": []
+      },
+      "macos-x64": {
+        "version": "2.7",
+        "url": "https://github.com/flyinghead/flycast/releases/download/v2.7/flycast-macOS-2.7.zip",
+        "sha256": "dbd59cb88f52a95ea4de90693bb4ac156530452d5457f2cc4f656fdfd242fc26",
+        "size": 19424997,
+        "archive": "zip",
+        "root": "",
+        "exe": "",
+        "app": "Flycast.app",
         "portable": []
       }
     },
@@ -169,8 +271,11 @@
         "archive": "exe",
         "root": "",
         "exe": "gogdl.exe",
+        "app": null,
         "portable": []
-      }
+      },
+      "macos-arm64": null,
+      "macos-x64": null
     },
     {
       "id": "legendary",
@@ -193,12 +298,16 @@
         "archive": "exe",
         "root": "",
         "exe": "legendary.exe",
+        "app": null,
         "portable": []
-      }
+      },
+      "macos-arm64": null,
+      "macos-x64": null
     },
     {
       "id": "mame",
       "name": "MAME",
+      "kind": "emulator",
       "systems": [
         "mame"
       ],
@@ -207,7 +316,7 @@
       "homepage": "https://www.mamedev.org",
       "donateUrl": null,
       "policy": "direct",
-      "policyNote": "GPL-2.0+ (core BSD-3); GitHub releases, self-extracting archive",
+      "policyNote": "GPL-2.0+ (core BSD-3); Windows from GitHub releases (self-extracting archive); MAME publishes no official macOS binary (source, Windows and Linux only at https://www.mamedev.org/release.html), so on macOS GameUnite only configures an existing install",
       "downloadPage": null,
       "assetPattern": null,
       "windows-x64": {
@@ -218,12 +327,16 @@
         "archive": "sfx",
         "root": "",
         "exe": "mame.exe",
+        "app": null,
         "portable": []
-      }
+      },
+      "macos-arm64": null,
+      "macos-x64": null
     },
     {
       "id": "melonds",
       "name": "melonDS",
+      "kind": "emulator",
       "systems": [
         "nds"
       ],
@@ -232,7 +345,7 @@
       "homepage": "https://melonds.kuribo64.net",
       "donateUrl": null,
       "policy": "direct",
-      "policyNote": "GPL-3.0; GitHub releases",
+      "policyNote": "GPL-3.0; GitHub releases; macOS universal zip from the same release",
       "downloadPage": null,
       "assetPattern": null,
       "windows-x64": {
@@ -243,12 +356,36 @@
         "archive": "zip",
         "root": "",
         "exe": "melonDS.exe",
+        "app": null,
+        "portable": []
+      },
+      "macos-arm64": {
+        "version": "1.1",
+        "url": "https://github.com/melonDS-emu/melonDS/releases/download/1.1/melonDS-1.1-macOS-universal.zip",
+        "sha256": "79843a5e5cab93188bd11942bff5440b9505ee91c6f526f7e90c22e3cff6718d",
+        "size": 24378474,
+        "archive": "zip",
+        "root": "",
+        "exe": "",
+        "app": "melonDS.app",
+        "portable": []
+      },
+      "macos-x64": {
+        "version": "1.1",
+        "url": "https://github.com/melonDS-emu/melonDS/releases/download/1.1/melonDS-1.1-macOS-universal.zip",
+        "sha256": "79843a5e5cab93188bd11942bff5440b9505ee91c6f526f7e90c22e3cff6718d",
+        "size": 24378474,
+        "archive": "zip",
+        "root": "",
+        "exe": "",
+        "app": "melonDS.app",
         "portable": []
       }
     },
     {
       "id": "pcsx2",
       "name": "PCSX2",
+      "kind": "emulator",
       "systems": [
         "ps2"
       ],
@@ -257,7 +394,7 @@
       "homepage": "https://pcsx2.net",
       "donateUrl": null,
       "policy": "direct",
-      "policyNote": "GPL-3.0; GitHub releases",
+      "policyNote": "GPL-3.0; GitHub releases; macOS Qt tar.xz published in the same stable release (official PCSX2 build)",
       "downloadPage": null,
       "assetPattern": null,
       "windows-x64": {
@@ -268,16 +405,40 @@
         "archive": "7z",
         "root": "",
         "exe": "pcsx2-qt.exe",
+        "app": null,
         "portable": [
           {
             "touch": "portable.ini"
           }
         ]
+      },
+      "macos-arm64": {
+        "version": "2.8.2",
+        "url": "https://github.com/PCSX2/pcsx2/releases/download/v2.8.2/pcsx2-v2.8.2-macos-Qt.tar.xz",
+        "sha256": "3ed9eb40a33eae67134142c24255a079be444f0616ca29575a04a37981f7d426",
+        "size": 24377200,
+        "archive": "tar.xz",
+        "root": "",
+        "exe": "",
+        "app": "PCSX2-v2.8.2.app",
+        "portable": []
+      },
+      "macos-x64": {
+        "version": "2.8.2",
+        "url": "https://github.com/PCSX2/pcsx2/releases/download/v2.8.2/pcsx2-v2.8.2-macos-Qt.tar.xz",
+        "sha256": "3ed9eb40a33eae67134142c24255a079be444f0616ca29575a04a37981f7d426",
+        "size": 24377200,
+        "archive": "tar.xz",
+        "root": "",
+        "exe": "",
+        "app": "PCSX2-v2.8.2.app",
+        "portable": []
       }
     },
     {
       "id": "ppsspp",
       "name": "PPSSPP",
+      "kind": "emulator",
       "systems": [
         "psp"
       ],
@@ -286,7 +447,7 @@
       "homepage": "https://www.ppsspp.org",
       "donateUrl": "https://www.ppsspp.org/buygold",
       "policy": "direct",
-      "policyNote": "GPL-2.0+; official zip builds published as GitHub releases",
+      "policyNote": "GPL-2.0+; official zip builds published as GitHub releases; macOS PPSSPPSDL build from the same release",
       "downloadPage": null,
       "assetPattern": null,
       "windows-x64": {
@@ -297,12 +458,36 @@
         "archive": "zip",
         "root": "",
         "exe": "PPSSPPWindows64.exe",
+        "app": null,
+        "portable": []
+      },
+      "macos-arm64": {
+        "version": "1.20.4",
+        "url": "https://github.com/hrydgard/ppsspp/releases/download/v1.20.4/PPSSPPSDL-macOS-v1.20.4.zip",
+        "sha256": "fb32a215861a293c28f641bf47f3164766ba512214025f4457796c8d14242665",
+        "size": 37389023,
+        "archive": "zip",
+        "root": "",
+        "exe": "",
+        "app": "PPSSPPSDL.app",
+        "portable": []
+      },
+      "macos-x64": {
+        "version": "1.20.4",
+        "url": "https://github.com/hrydgard/ppsspp/releases/download/v1.20.4/PPSSPPSDL-macOS-v1.20.4.zip",
+        "sha256": "fb32a215861a293c28f641bf47f3164766ba512214025f4457796c8d14242665",
+        "size": 37389023,
+        "archive": "zip",
+        "root": "",
+        "exe": "",
+        "app": "PPSSPPSDL.app",
         "portable": []
       }
     },
     {
       "id": "retroarch",
       "name": "RetroArch",
+      "kind": "emulator",
       "systems": [
         "nes",
         "snes",
@@ -325,7 +510,7 @@
       "homepage": "https://www.retroarch.com",
       "donateUrl": "https://www.patreon.com/libretro",
       "policy": "direct",
-      "policyNote": "GPL-3.0; official stable builds on buildbot.libretro.com; cores downloaded separately, licence shown per core",
+      "policyNote": "GPL-3.0; official stable builds on buildbot.libretro.com; cores downloaded separately, licence shown per core; macOS universal DMG from the same buildbot (apple/osx/universal/RetroArch_Metal.dmg)",
       "downloadPage": null,
       "assetPattern": null,
       "windows-x64": {
@@ -336,12 +521,36 @@
         "archive": "7z",
         "root": "RetroArch-Win64",
         "exe": "retroarch.exe",
+        "app": null,
+        "portable": []
+      },
+      "macos-arm64": {
+        "version": "1.22.2",
+        "url": "https://buildbot.libretro.com/stable/1.22.2/apple/osx/universal/RetroArch_Metal.dmg",
+        "sha256": "81b79121ba26d539064ae13b4d0419a120c3d165afbe656cf5f5412b15fdb434",
+        "size": 232801022,
+        "archive": "dmg",
+        "root": "",
+        "exe": "",
+        "app": "RetroArch.app",
+        "portable": []
+      },
+      "macos-x64": {
+        "version": "1.22.2",
+        "url": "https://buildbot.libretro.com/stable/1.22.2/apple/osx/universal/RetroArch_Metal.dmg",
+        "sha256": "81b79121ba26d539064ae13b4d0419a120c3d165afbe656cf5f5412b15fdb434",
+        "size": 232801022,
+        "archive": "dmg",
+        "root": "",
+        "exe": "",
+        "app": "RetroArch.app",
         "portable": []
       }
     },
     {
       "id": "rpcs3",
       "name": "RPCS3",
+      "kind": "emulator",
       "systems": [
         "ps3"
       ],
@@ -350,7 +559,7 @@
       "homepage": "https://rpcs3.net",
       "donateUrl": "https://www.patreon.com/Nekotekina",
       "policy": "direct",
-      "policyNote": "GPL-2.0; official Windows builds published as GitHub releases of rpcs3-binaries-win",
+      "policyNote": "GPL-2.0; official Windows builds published as GitHub releases of rpcs3-binaries-win; macOS x64 build from rpcs3-binaries-mac (runs on Apple Silicon through Rosetta)",
       "downloadPage": null,
       "assetPattern": null,
       "windows-x64": {
@@ -361,12 +570,36 @@
         "archive": "7z",
         "root": "",
         "exe": "rpcs3.exe",
+        "app": null,
+        "portable": []
+      },
+      "macos-arm64": {
+        "version": "build-ffeb16fe1ec7a6a62ac317270dab20197b060ef9",
+        "url": "https://github.com/RPCS3/rpcs3-binaries-mac/releases/download/build-ffeb16fe1ec7a6a62ac317270dab20197b060ef9/rpcs3-v0.0.37-18146-ffeb16fe_macos.7z",
+        "sha256": "14150b90a45060cd218dad861ec0acd0bf77fcec4425f75b2fe9ba3110b6dc25",
+        "size": 69226013,
+        "archive": "7z",
+        "root": "",
+        "exe": "",
+        "app": "RPCS3.app",
+        "portable": []
+      },
+      "macos-x64": {
+        "version": "build-ffeb16fe1ec7a6a62ac317270dab20197b060ef9",
+        "url": "https://github.com/RPCS3/rpcs3-binaries-mac/releases/download/build-ffeb16fe1ec7a6a62ac317270dab20197b060ef9/rpcs3-v0.0.37-18146-ffeb16fe_macos.7z",
+        "sha256": "14150b90a45060cd218dad861ec0acd0bf77fcec4425f75b2fe9ba3110b6dc25",
+        "size": 69226013,
+        "archive": "7z",
+        "root": "",
+        "exe": "",
+        "app": "RPCS3.app",
         "portable": []
       }
     },
     {
       "id": "ryujinx",
       "name": "Ryujinx",
+      "kind": "emulator",
       "systems": [
         "switch"
       ],
@@ -375,14 +608,17 @@
       "homepage": "https://ryujinx.app",
       "donateUrl": null,
       "policy": "configure-only",
-      "policyNote": "Switch emulators are the target of legal action by Nintendo: GameUnite never downloads them. Already installed, it configures them.",
+      "policyNote": "Switch emulators are the target of legal action by Nintendo: GameUnite never downloads them, on any platform. Already installed, it configures them (source: https://ryujinx.app).",
       "downloadPage": null,
       "assetPattern": null,
-      "windows-x64": null
+      "windows-x64": null,
+      "macos-arm64": null,
+      "macos-x64": null
     },
     {
       "id": "shadps4",
       "name": "shadPS4",
+      "kind": "emulator",
       "systems": [
         "ps4"
       ],
@@ -402,12 +638,16 @@
         "archive": "zip",
         "root": "",
         "exe": "shadPS4.exe",
+        "app": null,
         "portable": []
-      }
+      },
+      "macos-arm64": null,
+      "macos-x64": null
     },
     {
       "id": "vita3k",
       "name": "Vita3K",
+      "kind": "emulator",
       "systems": [
         "psvita"
       ],
@@ -419,11 +659,14 @@
       "policyNote": "Vita3K only publishes a rolling build (the same file name replaced on every commit): no fixed SHA-256 can be checked, so GameUnite opens the official page and installs the file you download.",
       "downloadPage": "https://github.com/Vita3K/Vita3K/releases/tag/continuous",
       "assetPattern": "^windows-latest( \\(\\d+\\))?\\.zip$",
-      "windows-x64": null
+      "windows-x64": null,
+      "macos-arm64": null,
+      "macos-x64": null
     },
     {
       "id": "xemu",
       "name": "xemu",
+      "kind": "emulator",
       "systems": [
         "xbox"
       ],
@@ -432,7 +675,7 @@
       "homepage": "https://xemu.app",
       "donateUrl": null,
       "policy": "direct",
-      "policyNote": "GPL-2.0; GitHub releases",
+      "policyNote": "GPL-2.0; GitHub releases; macOS universal zip from the same release",
       "downloadPage": null,
       "assetPattern": null,
       "windows-x64": {
@@ -443,16 +686,40 @@
         "archive": "zip",
         "root": "",
         "exe": "xemu.exe",
+        "app": null,
         "portable": [
           {
             "touch": "xemu.toml"
           }
         ]
+      },
+      "macos-arm64": {
+        "version": "0.8.139",
+        "url": "https://github.com/xemu-project/xemu/releases/download/v0.8.139/xemu-0.8.139-macos-universal.zip",
+        "sha256": "9817aaa5e187a698416271a6ddc083a40d7ff5e09c3231cff32a692638c7427d",
+        "size": 21479533,
+        "archive": "zip",
+        "root": "",
+        "exe": "",
+        "app": "xemu.app",
+        "portable": []
+      },
+      "macos-x64": {
+        "version": "0.8.139",
+        "url": "https://github.com/xemu-project/xemu/releases/download/v0.8.139/xemu-0.8.139-macos-universal.zip",
+        "sha256": "9817aaa5e187a698416271a6ddc083a40d7ff5e09c3231cff32a692638c7427d",
+        "size": 21479533,
+        "archive": "zip",
+        "root": "",
+        "exe": "",
+        "app": "xemu.app",
+        "portable": []
       }
     },
     {
       "id": "xenia",
       "name": "Xenia Canary",
+      "kind": "emulator",
       "systems": [
         "xbox360"
       ],
@@ -472,12 +739,15 @@
         "archive": "zip",
         "root": "",
         "exe": "xenia_canary.exe",
+        "app": null,
         "portable": [
           {
             "touch": "portable.txt"
           }
         ]
-      }
+      },
+      "macos-arm64": null,
+      "macos-x64": null
     }
   ]
 }
