@@ -36,6 +36,24 @@ pub struct Source {
     pub exe: Option<String>,
     #[serde(default)]
     pub portable: Vec<PortableStep>,
+    pub macos: Option<MacosSource>,
+}
+
+/// The `[<emulator>.macos]` table: the official macOS asset and the `.app` it contains.
+#[derive(Debug, Clone, Deserialize)]
+pub struct MacosSource {
+    pub github: Option<String>,
+    pub asset: Option<String>,
+    #[serde(default)]
+    pub prerelease: bool,
+    pub page: Option<String>,
+    pub version: Option<String>,
+    pub url: Option<String>,
+    pub archive: Option<Archive>,
+    #[serde(default)]
+    pub root: String,
+    pub exe: Option<String>,
+    pub app: Option<String>,
 }
 
 pub type Sources = BTreeMap<String, Source>;
@@ -67,10 +85,42 @@ struct GhAsset {
     browser_download_url: String,
 }
 
+/// Where a release is found (GitHub, or a page and a URL template).
+struct Spec<'a> {
+    github: Option<&'a str>,
+    asset: Option<&'a str>,
+    prerelease: bool,
+    page: Option<&'a str>,
+    version: Option<&'a str>,
+    url: Option<&'a str>,
+}
+
+fn spec_of(src: &Source) -> Spec<'_> {
+    Spec {
+        github: src.github.as_deref(),
+        asset: src.asset.as_deref(),
+        prerelease: src.prerelease,
+        page: src.page.as_deref(),
+        version: src.version.as_deref(),
+        url: src.url.as_deref(),
+    }
+}
+
+fn spec_of_macos(src: &MacosSource) -> Spec<'_> {
+    Spec {
+        github: src.github.as_deref(),
+        asset: src.asset.as_deref(),
+        prerelease: src.prerelease,
+        page: src.page.as_deref(),
+        version: src.version.as_deref(),
+        url: src.url.as_deref(),
+    }
+}
+
 /// `(version, url)` of the latest release.
-fn latest(src: &Source, http: &dyn Http) -> Result<(String, String), String> {
-    if let Some(repo) = &src.github {
-        let re = regex::Regex::new(src.asset.as_deref().ok_or("asset regex missing")?)
+fn latest(spec: &Spec, http: &dyn Http) -> Result<(String, String), String> {
+    if let Some(repo) = spec.github {
+        let re = regex::Regex::new(spec.asset.ok_or("asset regex missing")?)
             .map_err(|e| e.to_string())?;
         for page in 1..=10 {
             let r = http.get(&format!(
@@ -84,7 +134,7 @@ fn latest(src: &Source, http: &dyn Http) -> Result<(String, String), String> {
             if releases.is_empty() {
                 break;
             }
-            for rel in releases.iter().filter(|r| src.prerelease || !r.prerelease) {
+            for rel in releases.iter().filter(|r| spec.prerelease || !r.prerelease) {
                 if let Some(a) = rel.assets.iter().find(|a| re.is_match(&a.name)) {
                     let v = rel.tag_name.trim_start_matches(['v', '.']).to_string();
                     return Ok((v, a.browser_download_url.clone()));
@@ -93,7 +143,7 @@ fn latest(src: &Source, http: &dyn Http) -> Result<(String, String), String> {
         }
         return Err(format!("GitHub {repo}: no release with a matching asset"));
     }
-    let (page, vre, url) = match (&src.page, &src.version, &src.url) {
+    let (page, vre, url) = match (spec.page, spec.version, spec.url) {
         (Some(p), Some(v), Some(u)) => (p, v, u),
         _ => return Err("neither github nor page/version/url".into()),
     };
@@ -113,7 +163,7 @@ fn latest(src: &Source, http: &dyn Http) -> Result<(String, String), String> {
 }
 
 fn asset_of(src: &Source, http: &dyn Http) -> Result<Asset, String> {
-    let (version, url) = latest(src, http)?;
+    let (version, url) = latest(&spec_of(src), http)?;
     let r = http.get(&url)?;
     if r.status != 200 {
         return Err(format!("{url}: HTTP {}", r.status));
@@ -127,7 +177,28 @@ fn asset_of(src: &Source, http: &dyn Http) -> Result<Asset, String> {
         archive: src.archive.ok_or("archive missing")?,
         root,
         exe: src.exe.clone().ok_or("exe missing")?,
+        app: None,
         portable: src.portable.clone(),
+    })
+}
+
+fn macos_asset_of(src: &MacosSource, http: &dyn Http) -> Result<Asset, String> {
+    let (version, url) = latest(&spec_of_macos(src), http)?;
+    let r = http.get(&url)?;
+    if r.status != 200 {
+        return Err(format!("{url}: HTTP {}", r.status));
+    }
+    let app = fill(src.app.as_deref().ok_or("macos app missing")?, &version);
+    Ok(Asset {
+        version: version.clone(),
+        url,
+        sha256: format!("{:x}", Sha256::digest(&r.body)),
+        size: r.body.len() as u64,
+        archive: src.archive.ok_or("archive missing")?,
+        root: fill(&src.root, &version),
+        exe: src.exe.clone().unwrap_or_default(),
+        app: Some(app),
+        portable: Vec::new(),
     })
 }
 
@@ -147,6 +218,16 @@ pub fn refresh(sources: &Sources, http: &dyn Http, version: u32) -> (Catalog, Ve
             },
             _ => None,
         };
+        let (macos_arm64, macos_x64) = match &s.macos {
+            Some(m) => match macos_asset_of(m, http) {
+                Ok(a) => (Some(a.clone()), Some(a)),
+                Err(e) => {
+                    errors.push(format!("{id} macos: {e}"));
+                    (None, None)
+                }
+            },
+            None => (None, None),
+        };
         emulators.push(Entry {
             id: id.clone(),
             name: s.name.clone(),
@@ -161,6 +242,8 @@ pub fn refresh(sources: &Sources, http: &dyn Http, version: u32) -> (Catalog, Ve
             download_page: s.download_page.clone(),
             asset_pattern: s.asset_pattern.clone(),
             windows_x64,
+            macos_arm64,
+            macos_x64,
         });
     }
     (
@@ -172,11 +255,23 @@ pub fn refresh(sources: &Sources, http: &dyn Http, version: u32) -> (Catalog, Ve
     )
 }
 
-/// Entries missing from `new` (their source failed) are taken from `old`.
+/// Entries missing from `new` (their source failed) are taken from `old`; an entry whose
+/// macOS source failed keeps its previous macOS downloads.
 pub fn merge_previous(mut new: Catalog, old: &Catalog) -> Catalog {
-    for e in &old.emulators {
-        if new.entry(&e.id).is_none() {
-            new.emulators.push(e.clone());
+    for o in &old.emulators {
+        match new.emulators.iter_mut().find(|e| e.id == o.id) {
+            Some(e) => {
+                if e.windows_x64.is_none() {
+                    e.windows_x64 = o.windows_x64.clone();
+                }
+                if e.macos_arm64.is_none() {
+                    e.macos_arm64 = o.macos_arm64.clone();
+                }
+                if e.macos_x64.is_none() {
+                    e.macos_x64 = o.macos_x64.clone();
+                }
+            }
+            None => new.emulators.push(o.clone()),
         }
     }
     new.emulators.sort_by(|a, b| a.id.cmp(&b.id));
@@ -308,6 +403,45 @@ exe = "legendary.exe"
         let (cat, errors) = refresh(&sources, &h, 1);
         assert_eq!(errors.len(), 3, "{errors:?}");
         assert!(cat.entry("pcsx2").is_none());
+    }
+
+    #[test]
+    fn a_macos_table_builds_both_macos_downloads() {
+        let src = r#"
+[dolphin]
+name = "Dolphin"
+systems = ["gc"]
+license = "GPL-2.0-or-later"
+license_url = "https://l"
+homepage = "https://h"
+policy = "direct"
+page = "https://dolphin-emu.org/download/"
+version = 'releases/(\d{4})/dolphin'
+url = "https://dl.dolphin-emu.org/releases/{version}/dolphin-{version}-x64.7z"
+archive = "7z"
+exe = "Dolphin.exe"
+
+[dolphin.macos]
+page = "https://dolphin-emu.org/download/"
+version = 'releases/(\d{4})/dolphin'
+url = "https://dl.dolphin-emu.org/releases/{version}/dolphin-{version}-universal.dmg"
+archive = "dmg"
+app = "Dolphin.app"
+"#;
+        let h = FakeHttp::new();
+        h.on("dolphin-emu.org/download/", 200, "releases/2506/dolphin");
+        h.on("dolphin-2506-x64.7z", 200, b"win".to_vec());
+        h.on("dolphin-2506-universal.dmg", 200, b"mac".to_vec());
+        let sources: Sources = toml::from_str(src).unwrap();
+        let (cat, errors) = refresh(&sources, &h, 1);
+        assert!(errors.is_empty(), "{errors:?}");
+        let e = cat.entry("dolphin").unwrap();
+        let m = e.macos_arm64.as_ref().unwrap();
+        assert_eq!(m.version, "2506");
+        assert_eq!(m.archive, Archive::Dmg);
+        assert_eq!(m.app.as_deref(), Some("Dolphin.app"));
+        assert_eq!(e.macos_x64.as_ref().unwrap().sha256, m.sha256);
+        assert_eq!(e.download_for(crate::catalog::Target::MacArm64), Some(m));
     }
 
     #[test]

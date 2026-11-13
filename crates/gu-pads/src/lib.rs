@@ -2,6 +2,7 @@
 //! player each pad is, and what to write in each emulator.
 
 pub mod adapters;
+pub mod guids;
 pub mod model;
 pub mod players;
 pub mod sdl;

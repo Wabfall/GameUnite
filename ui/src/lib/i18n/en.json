@@ -973,5 +973,9 @@
   "download.on_host": "On {host}",
   "download.install_on_host": "Install on {host}",
   "download.install_on_host_started": "Install started on {host}",
-  "download.confirm_on_host": "Confirm on {host} (Steam's window)"
+  "download.confirm_on_host": "Confirm on {host} (Steam's window)",
+  "emu.gatekeeper.title": "macOS blocks {name} because it is not notarized by Apple.",
+  "emu.gatekeeper.steps": "Open it once: System Settings › Privacy & Security › Open Anyway, then choose Try again.",
+  "emu.gatekeeper.open": "Open Privacy & Security",
+  "emu.gatekeeper.retry": "Try again"
 }

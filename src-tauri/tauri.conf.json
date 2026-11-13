@@ -29,7 +29,11 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
-    "resources": { "resources/SDL3.dll": "./", "resources/SDL3-LICENSE.txt": "./" },
+    "resources": {
+      "resources/SDL3.dll": "./",
+      "resources/SDL3.dylib": "./",
+      "resources/SDL3-LICENSE.txt": "./"
+    },
     "publisher": "GameUnite",
     "copyright": "© 2026 Wabfall",
     "category": "Game",

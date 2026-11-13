@@ -973,5 +973,9 @@
   "download.on_host": "Sur {host}",
   "download.install_on_host": "Installer sur {host}",
   "download.install_on_host_started": "Installation lancée sur {host}",
-  "download.confirm_on_host": "Confirme sur {host} (fenêtre Steam)"
+  "download.confirm_on_host": "Confirme sur {host} (fenêtre Steam)",
+  "emu.gatekeeper.title": "macOS bloque {name} car l'application n'est pas notariée par Apple.",
+  "emu.gatekeeper.steps": "Ouvrez-la une fois : Réglages Système › Confidentialité et sécurité › Ouvrir quand même, puis choisissez Réessayer.",
+  "emu.gatekeeper.open": "Ouvrir Confidentialité et sécurité",
+  "emu.gatekeeper.retry": "Réessayer"
 }
