@@ -1,4 +1,5 @@
-//! The real machine: file system, registry, environment (Windows).
+//! The real machine: file system, registry, environment (Windows), app bundles and `PATH`
+//! (macOS).
 
 use super::DiscoverEnv;
 use crate::detect::{DirEnv, RealDirs};
@@ -41,6 +42,7 @@ impl DiscoverEnv for RealDiscoverEnv {
         crate::version::file_version(exe)
     }
 
+    #[cfg(windows)]
     fn uninstall_entries(&self) -> Vec<(String, Option<PathBuf>, Option<PathBuf>)> {
         gu_winreg::uninstall_entries()
             .into_iter()
@@ -48,6 +50,12 @@ impl DiscoverEnv for RealDiscoverEnv {
             .collect()
     }
 
+    #[cfg(not(windows))]
+    fn uninstall_entries(&self) -> Vec<(String, Option<PathBuf>, Option<PathBuf>)> {
+        Vec::new()
+    }
+
+    #[cfg(windows)]
     fn scoop_root(&self) -> Option<PathBuf> {
         std::env::var_os("SCOOP")
             .filter(|d| !d.is_empty())
@@ -57,6 +65,11 @@ impl DiscoverEnv for RealDiscoverEnv {
                     .filter(|d| !d.is_empty())
                     .map(|home| PathBuf::from(home).join("scoop"))
             })
+    }
+
+    #[cfg(not(windows))]
+    fn scoop_root(&self) -> Option<PathBuf> {
+        None
     }
 
     fn path_dirs(&self) -> Vec<PathBuf> {
@@ -72,6 +85,7 @@ impl DiscoverEnv for RealDiscoverEnv {
             .unwrap_or_default()
     }
 
+    #[cfg(windows)]
     fn shortcut_targets(&self) -> Vec<PathBuf> {
         let mut roots = Vec::new();
         if let Some(appdata) = std::env::var_os("APPDATA").filter(|d| !d.is_empty()) {
@@ -100,12 +114,18 @@ impl DiscoverEnv for RealDiscoverEnv {
         out
     }
 
+    #[cfg(not(windows))]
+    fn shortcut_targets(&self) -> Vec<PathBuf> {
+        Vec::new()
+    }
+
     fn steam_libraries(&self) -> Vec<PathBuf> {
         gu_pcgames::platform::steam_dir()
             .map(|dir| gu_pcgames::steam::library_dirs(&dir))
             .unwrap_or_default()
     }
 
+    #[cfg(windows)]
     fn same_file(&self, a: &Path, b: &Path) -> bool {
         let norm = |p: &Path| p.to_string_lossy().replace('/', "\\").to_lowercase();
         if norm(a) == norm(b) {
@@ -120,6 +140,12 @@ impl DiscoverEnv for RealDiscoverEnv {
         matches!((file_id(a), file_id(b)), (Some(x), Some(y)) if x == y)
     }
 
+    #[cfg(not(windows))]
+    fn same_file(&self, a: &Path, b: &Path) -> bool {
+        a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase()
+    }
+
+    #[cfg(windows)]
     fn common_dirs(&self) -> Vec<PathBuf> {
         let mut dirs: Vec<PathBuf> = Vec::new();
         let mut add = |p: PathBuf| {
@@ -149,6 +175,36 @@ impl DiscoverEnv for RealDiscoverEnv {
         }
         dirs
     }
+
+    #[cfg(target_os = "macos")]
+    fn common_dirs(&self) -> Vec<PathBuf> {
+        let mut dirs: Vec<PathBuf> = Vec::new();
+        let mut add = |p: PathBuf| {
+            if p.is_dir() && !dirs.contains(&p) {
+                dirs.push(p);
+            }
+        };
+        add(PathBuf::from("/Applications"));
+        if let Some(home) = self.known("HOME") {
+            add(home.join("Applications"));
+        }
+        // Homebrew casks: `<root>/<cask>/<version>/<App>.app`.
+        add(PathBuf::from("/opt/homebrew/Caskroom"));
+        add(PathBuf::from("/usr/local/Caskroom"));
+        for extra in &self.extra_dirs {
+            add(extra.clone());
+        }
+        dirs
+    }
+
+    #[cfg(not(any(windows, target_os = "macos")))]
+    fn common_dirs(&self) -> Vec<PathBuf> {
+        self.extra_dirs
+            .iter()
+            .filter(|p| p.is_dir())
+            .cloned()
+            .collect()
+    }
 }
 
 /// Fixed drives only: `is_dir` on a disconnected network drive can block for seconds.
@@ -172,6 +228,7 @@ fn fixed_drives() -> Vec<PathBuf> {
 
 /// Volume serial and file index: two paths, local or through a shared name, that reach the
 /// same file give the same pair.
+#[cfg(windows)]
 fn file_id(p: &Path) -> Option<(u32, u32, u32)> {
     use std::os::windows::io::AsRawHandle;
     use windows::Win32::Foundation::HANDLE;
@@ -188,6 +245,7 @@ fn file_id(p: &Path) -> Option<(u32, u32, u32)> {
     ))
 }
 
+#[cfg(windows)]
 fn is_scoop_shims(p: &Path) -> bool {
     p.file_name()
         .is_some_and(|n| n.eq_ignore_ascii_case("shims"))
@@ -196,6 +254,12 @@ fn is_scoop_shims(p: &Path) -> bool {
             .is_some_and(|n| n.eq_ignore_ascii_case("scoop"))
 }
 
+#[cfg(not(windows))]
+fn is_scoop_shims(_p: &Path) -> bool {
+    false
+}
+
+#[cfg(windows)]
 fn shortcuts_in(dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(rd) = std::fs::read_dir(dir) else {
         return;
@@ -248,21 +312,25 @@ mod tests {
     #[test]
     #[ignore = "times each source on the dev PC"]
     fn real_sources() {
+        use crate::detect::HostOs;
         let env = RealDiscoverEnv::default();
+        let host = HostOs::current();
         let time = |name: &str, f: &dyn Fn() -> usize| {
             let started = std::time::Instant::now();
             let n = f();
             println!("{name}: {n} in {:?}", started.elapsed());
         };
         time("uninstall", &|| {
-            super::super::sources::uninstall(&env).len()
+            super::super::sources::uninstall(&env, host).len()
         });
-        time("scoop", &|| super::super::sources::scoop(&env).len());
+        time("scoop", &|| super::super::sources::scoop(&env, host).len());
         time("shortcuts", &|| {
-            super::super::sources::shortcuts(&env).len()
+            super::super::sources::shortcuts(&env, host).len()
         });
-        time("path", &|| super::super::sources::path(&env).len());
-        time("steam", &|| super::super::sources::steam(&env).len());
-        time("folders", &|| super::super::sources::folders(&env).len());
+        time("path", &|| super::super::sources::path(&env, host).len());
+        time("steam", &|| super::super::sources::steam(&env, host).len());
+        time("folders", &|| {
+            super::super::sources::folders(&env, host).len()
+        });
     }
 }

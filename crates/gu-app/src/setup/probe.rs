@@ -3,6 +3,7 @@
 //! The probe only looks at folder names and file extensions (S1's recogniser), never inside a
 //! game file: it is fast enough to run while the setup screen opens.
 
+use gu_core::platform::Platform;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -219,14 +220,46 @@ fn count_games(dir: &Path, system: &str, catalog: &gu_systems::Catalog) -> usize
         .count()
 }
 
-/// The usual places, frontends first: every drive root, the home folders, and an ES-DE,
-/// EmuDeck or RetroBat collection when one is detected.
-pub fn default_starts() -> Vec<PathBuf> {
-    let home = std::env::var_os("GAMEUNITE_HOME")
-        .filter(|d| !d.is_empty())
-        .map(PathBuf::from)
-        .or_else(dirs::home_dir)
-        .unwrap_or_else(|| PathBuf::from("."));
+/// The drives and mounted volumes to probe, for a platform.
+///
+/// Windows: every drive letter that exists. macOS: every entry of `/Volumes` except the
+/// system volume (one that resolves to `/`), mounted network shares included.
+pub fn volumes(platform: Platform) -> Vec<PathBuf> {
+    match platform {
+        Platform::Windows => ('A'..='Z')
+            .map(|letter| PathBuf::from(format!("{letter}:\\")))
+            .filter(|root| root.is_dir())
+            .collect(),
+        Platform::MacOs => volumes_under(Path::new("/Volumes"), Path::new("/")),
+        // Same start as before M3: the root, so Linux/Android probing keeps working.
+        Platform::Linux | Platform::Android => vec![PathBuf::from("/")],
+    }
+}
+
+fn volumes_under(root: &Path, system_root: &Path) -> Vec<PathBuf> {
+    let Ok(read) = std::fs::read_dir(root) else {
+        return Vec::new();
+    };
+    let system = std::fs::canonicalize(system_root).ok();
+    let mut out: Vec<PathBuf> = read
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.is_dir())
+        .filter(|path| {
+            system
+                .as_ref()
+                .is_none_or(|system| std::fs::canonicalize(path).ok().as_ref() != Some(system))
+        })
+        .collect();
+    out.sort();
+    out
+}
+
+/// The usual places for a platform, frontends first on Windows.
+///
+/// Windows: a detected ES-DE, EmuDeck or RetroBat collection, the home folders, then every
+/// existing drive root. macOS: `~/ROMs`, `~/Documents`, `~/Games`, then each mounted volume.
+pub fn default_starts(platform: Platform, home: &Path, volumes: &[PathBuf]) -> Vec<PathBuf> {
     let mut out = Vec::new();
     let mut push = |p: PathBuf| {
         if p.is_dir() && !out.contains(&p) {
@@ -234,35 +267,42 @@ pub fn default_starts() -> Vec<PathBuf> {
         }
     };
 
-    // A collection a frontend already manages.
-    let settings = crate::settings::Settings::default();
-    let src = crate::pipeline::load_sources(&settings, &home, &home.join(".gameunite-systems"));
-    if src.location.is_some() {
-        push(src.rom_root.clone());
-    }
-    for p in [
-        home.join("Emulation").join("roms"),
-        home.join("EmuDeck").join("roms"),
-        home.join("RetroBat").join("roms"),
-    ] {
-        push(p);
-    }
-    if let Some(appdata) = std::env::var_os("APPDATA") {
-        push(PathBuf::from(appdata).join("retrobat").join("roms"));
-    }
+    match platform {
+        Platform::MacOs => {
+            push(home.join("ROMs"));
+            push(home.join("Documents"));
+            push(home.join("Games"));
+        }
+        _ => {
+            // A collection a frontend already manages.
+            let settings = crate::settings::Settings::default();
+            let src =
+                crate::pipeline::load_sources(&settings, home, &home.join(".gameunite-systems"));
+            if src.location.is_some() {
+                push(src.rom_root.clone());
+            }
+            for p in [
+                home.join("Emulation").join("roms"),
+                home.join("EmuDeck").join("roms"),
+                home.join("RetroBat").join("roms"),
+            ] {
+                push(p);
+            }
+            if let Some(appdata) = std::env::var_os("APPDATA") {
+                push(PathBuf::from(appdata).join("retrobat").join("roms"));
+            }
 
-    push(home.clone());
-    push(home.join("Documents"));
-    push(home.join("Games"));
+            push(home.to_path_buf());
+            push(home.join("Documents"));
+            push(home.join("Games"));
+        }
+    }
 
     // A test home (end-to-end tests) stays inside that folder: never scan the real drives.
     if std::env::var_os("GAMEUNITE_HOME").is_none() {
-        #[cfg(windows)]
-        for letter in 'A'..='Z' {
-            push(PathBuf::from(format!("{letter}:\\")));
+        for volume in volumes {
+            push(volume.clone());
         }
-        #[cfg(not(windows))]
-        push(PathBuf::from("/"));
     }
 
     out
@@ -314,5 +354,63 @@ mod tests {
             Duration::from_millis(50),
         );
         assert!(start.elapsed() < Duration::from_millis(500));
+    }
+
+    #[test]
+    fn macos_starts_are_home_roms_then_each_volume() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path().join("home");
+        for dir in ["ROMs", "Documents", "Games"] {
+            std::fs::create_dir_all(home.join(dir)).unwrap();
+        }
+        let nas = tmp.path().join("volumes/NAS");
+        let usb = tmp.path().join("volumes/USB");
+        std::fs::create_dir_all(&nas).unwrap();
+        std::fs::create_dir_all(&usb).unwrap();
+
+        let found = default_starts(Platform::MacOs, &home, &[nas.clone(), usb.clone()]);
+
+        assert_eq!(
+            found,
+            vec![
+                home.join("ROMs"),
+                home.join("Documents"),
+                home.join("Games"),
+                nas,
+                usb,
+            ]
+        );
+    }
+
+    #[test]
+    fn windows_starts_keep_the_old_order() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path().join("home");
+        for dir in ["Emulation/roms", "Documents", "Games"] {
+            std::fs::create_dir_all(home.join(dir)).unwrap();
+        }
+        let drive = tmp.path().join("drive");
+        std::fs::create_dir_all(&drive).unwrap();
+
+        let found = default_starts(Platform::Windows, &home, std::slice::from_ref(&drive));
+
+        let at = |p: &Path| found.iter().position(|f| f == p).unwrap();
+        assert!(at(&home.join("Emulation").join("roms")) < at(&home));
+        assert!(at(&home) < at(&home.join("Documents")));
+        assert!(at(&home.join("Documents")) < at(&home.join("Games")));
+        assert!(at(&home.join("Games")) < at(&drive));
+        assert_eq!(found.last(), Some(&drive));
+    }
+
+    #[test]
+    fn macos_volumes_skip_the_system_volume() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("Volumes");
+        std::fs::create_dir_all(root.join("System")).unwrap();
+        std::fs::create_dir_all(root.join("NAS")).unwrap();
+
+        let found = volumes_under(&root, &root.join("System"));
+
+        assert_eq!(found, vec![root.join("NAS")]);
     }
 }

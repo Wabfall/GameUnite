@@ -71,7 +71,13 @@ pub(crate) fn detect_frontends(state: &AppState) -> Vec<FrontendRow> {
 
 /// The usual probe starts, plus Program Files where LaunchBox and RetroBat often install.
 fn starts() -> Vec<PathBuf> {
-    let mut starts = probe::default_starts();
+    let home = std::env::var_os("GAMEUNITE_HOME")
+        .filter(|d| !d.is_empty())
+        .map(PathBuf::from)
+        .or_else(dirs::home_dir)
+        .unwrap_or_else(|| PathBuf::from("."));
+    let platform = gu_core::platform::current();
+    let mut starts = probe::default_starts(platform, &home, &probe::volumes(platform));
     for variable in ["ProgramFiles", "ProgramFiles(x86)"] {
         if let Some(path) = std::env::var_os(variable) {
             starts.push(PathBuf::from(path));

@@ -9,11 +9,32 @@ pub enum Layout {
     Installed,
 }
 
+/// The operating system whose layout discovery follows. Tests on one host can ask for the
+/// rules of another (macOS bundles on a Windows CI machine).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HostOs {
+    Windows,
+    MacOs,
+    Other,
+}
+
+impl HostOs {
+    pub const fn current() -> Self {
+        if cfg!(windows) {
+            Self::Windows
+        } else if cfg!(target_os = "macos") {
+            Self::MacOs
+        } else {
+            Self::Other
+        }
+    }
+}
+
 /// The file system and known folders, behind a trait for tests.
 pub trait DirEnv {
     fn exists(&self, p: &Path) -> bool;
     fn is_dir(&self, p: &Path) -> bool;
-    /// `APPDATA`, `LOCALAPPDATA`, `DOCUMENTS`.
+    /// `APPDATA`, `LOCALAPPDATA`, `DOCUMENTS`, `HOME`.
     fn known(&self, name: &str) -> Option<PathBuf>;
 }
 
@@ -31,6 +52,7 @@ impl DirEnv for RealDirs {
             "APPDATA" => dirs::config_dir(),
             "LOCALAPPDATA" => dirs::cache_dir(),
             "DOCUMENTS" => dirs::document_dir(),
+            "HOME" => dirs::home_dir(),
             _ => None,
         }
     }

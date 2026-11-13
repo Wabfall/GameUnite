@@ -13,8 +13,10 @@ serde_json.workspace = true
 thiserror.workspace = true
 toml_edit.workspace = true
 
-[target.'cfg(windows)'.dependencies]
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 gu-pcgames.workspace = true
+
+[target.'cfg(windows)'.dependencies]
 gu-winreg.workspace = true
 lnk = "0.6.4"
 windows = { workspace = true, features = ["Win32_Storage_FileSystem"] }
