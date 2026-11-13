@@ -2,8 +2,10 @@
 
 use crate::events::LibraryChanged;
 use crate::state::{AppState, InstallJob};
-use gu_install::Archive;
-use std::path::PathBuf;
+use gu_install::catalog::Target;
+use gu_install::{macos, Archive};
+use serde::Serialize;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::Arc;
@@ -50,12 +52,14 @@ fn part_file(app: &AppHandle, job: &InstallJob) -> Option<(PathBuf, u64)> {
         return None;
     };
     let catalog = gu_app::emulators::catalog();
-    let asset = catalog.entry(id)?.windows_x64.as_ref()?;
+    let asset = catalog.entry(id)?.download_for(Target::current())?;
     let ext = match asset.archive {
         Archive::Zip => "zip",
         Archive::SevenZ => "7z",
         Archive::Sfx => "exe",
         Archive::Exe => "exe",
+        Archive::Dmg => "dmg",
+        Archive::TarXz => "tar.xz",
     };
     let part = app
         .state::<AppState>()
@@ -64,6 +68,82 @@ fn part_file(app: &AppHandle, job: &InstallJob) -> Option<(PathBuf, u64)> {
         .join("_telechargements")
         .join(format!("{id}-{}.{ext}.part", asset.version));
     Some((part, asset.size))
+}
+
+/// Gatekeeper's verdict on an emulator GameUnite installed, for Réglages › Émulateurs.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GatekeeperView {
+    pub id: String,
+    pub name: String,
+    pub bundle: String,
+    /// `accepted`, `needsApproval` or `unknown`.
+    pub status: String,
+}
+
+/// The `.app` bundle of an emulator GameUnite installed (macOS records its full path).
+fn installed_bundle(app: &AppHandle, id: &str) -> Option<PathBuf> {
+    let state = app.state::<AppState>();
+    let ins = gu_app::emulators::installed(&state.paths);
+    let exe = PathBuf::from(&ins.emulators.get(id)?.exe);
+    if !exe.is_absolute() {
+        return None;
+    }
+    exe.ancestors()
+        .find(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("app")))
+        .map(Path::to_path_buf)
+}
+
+/// `spctl --assess --type execute -vv` on the bundle GameUnite installed.
+#[tauri::command(async)]
+pub fn emulator_gatekeeper(app: AppHandle, id: String) -> Option<GatekeeperView> {
+    let bundle = installed_bundle(&app, &id)?;
+    let status = macos::gatekeeper_status(&bundle);
+    let name = gu_app::emulators::catalog()
+        .entry(&id)
+        .map(|e| e.name.clone())
+        .or_else(|| gu_emu::by_id(&id).map(|d| d.name.to_string()))
+        .unwrap_or_else(|| id.clone());
+    Some(GatekeeperView {
+        id,
+        name,
+        bundle: bundle.to_string_lossy().into_owned(),
+        status: status.as_str().to_string(),
+    })
+}
+
+/// System Settings › Privacy & Security, where the user allows a non-notarized app once.
+#[tauri::command(async)]
+pub fn open_privacy_settings() -> Result<(), String> {
+    macos::open_privacy_settings().map_err(|e| e.to_string())
+}
+
+/// "Try again": launches the emulator once, as the Privacy & Security step asks.
+#[tauri::command(async)]
+pub fn try_launch_emulator(app: AppHandle, id: String) -> Result<(), String> {
+    let bundle = installed_bundle(&app, &id)
+        .ok_or_else(|| "this emulator was not installed by GameUnite".to_string())?;
+    macos::launch_once(&bundle).map_err(|e| e.to_string())
+}
+
+/// A launch that failed the way Gatekeeper blocks a quarantined app: the interface shows the
+/// same step-by-step screen as after the install. Recognises `open`'s status and log line.
+pub fn is_gatekeeper_launch_failure(exit_code: Option<i32>, log: &[String]) -> bool {
+    let text = log.join("\n").to_lowercase();
+    let damaged = text.contains("damaged")
+        || text.contains("cannot be opened")
+        || text.contains("can’t be opened")
+        || text.contains("can't be opened")
+        || text.contains("apple cannot check it for malicious software")
+        || text.contains("unidentified developer");
+    let open_failed = text.contains("lsopenurlswithrole") || text.contains("error -10810");
+    damaged || (exit_code.is_some_and(|c| c != 0) && open_failed)
+}
+
+/// Lets the launch error screen ask the same question as the installer.
+#[tauri::command(async)]
+pub fn gatekeeper_launch_failure(exit_code: Option<i32>, log: Vec<String>) -> bool {
+    is_gatekeeper_launch_failure(exit_code, &log)
 }
 
 struct Ticker {
@@ -111,5 +191,43 @@ fn progress_ticker(app: AppHandle, job: InstallJob) -> Ticker {
     Ticker {
         stop_flag,
         handle: handle.ok(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Text shown by macOS after `open` on a quarantined, non-notarized app.
+    #[test]
+    fn recognizes_gatekeeper_blocking_a_launch() {
+        assert!(is_gatekeeper_launch_failure(
+            Some(1),
+            &["The application “RetroArch” can’t be opened.".to_string()]
+        ));
+        assert!(is_gatekeeper_launch_failure(
+            None,
+            &[
+                "“Dolphin” is damaged and can’t be opened. You should move it to the Trash."
+                    .to_string()
+            ]
+        ));
+        assert!(is_gatekeeper_launch_failure(
+            Some(1),
+            &["LSOpenURLsWithRole() failed with error -10810 for the file /Applications/Test.app.".to_string()]
+        ));
+    }
+
+    #[test]
+    fn a_normal_launch_log_is_not_gatekeeper() {
+        assert!(!is_gatekeeper_launch_failure(
+            Some(0),
+            &["Emulator started".to_string()]
+        ));
+        assert!(!is_gatekeeper_launch_failure(None, &[]));
+        assert!(!is_gatekeeper_launch_failure(
+            Some(3),
+            &["segmentation fault".to_string()]
+        ));
     }
 }

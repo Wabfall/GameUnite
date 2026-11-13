@@ -49,6 +49,11 @@ impl Installs {
 
     pub fn exe_path(&self, root: &Path, id: &str) -> Option<PathBuf> {
         let i = self.emulators.get(id)?;
+        let exe = Path::new(&i.exe);
+        // macOS records the full path: `/Applications/Foo.app/Contents/MacOS/Foo`.
+        if exe.is_absolute() {
+            return Some(exe.to_path_buf());
+        }
         safe_join(&root.join(id), &i.exe)
     }
 }
@@ -65,7 +70,10 @@ pub fn install(
     installs: &mut Installs,
     now: i64,
 ) -> Result<(), InstallError> {
-    let asset: &Asset = match (&entry.policy, &entry.windows_x64) {
+    let asset: &Asset = match (
+        &entry.policy,
+        entry.download_for(crate::catalog::Target::current()),
+    ) {
         (crate::catalog::Policy::Direct, Some(a)) => a,
         _ => return Err(InstallError::NotDirect(entry.name.clone())),
     };
@@ -75,6 +83,8 @@ pub fn install(
         crate::catalog::Archive::SevenZ => "7z",
         crate::catalog::Archive::Sfx => "exe",
         crate::catalog::Archive::Exe => "exe",
+        crate::catalog::Archive::Dmg => "dmg",
+        crate::catalog::Archive::TarXz => "tar.xz",
     };
     let file = fetch(
         http,
@@ -97,6 +107,24 @@ pub fn install_archive(
     installs: &mut Installs,
     now: i64,
 ) -> Result<(), InstallError> {
+    // On macOS an emulator is an `.app` bundle, wherever the archive puts it (M2.2).
+    #[cfg(target_os = "macos")]
+    if asset.app.is_some()
+        || matches!(
+            asset.archive,
+            crate::catalog::Archive::Dmg | crate::catalog::Archive::TarXz
+        )
+    {
+        return install_macos(
+            id,
+            asset.app.as_deref(),
+            archive,
+            &asset.version,
+            &crate::macos::default_destinations(),
+            installs,
+            now,
+        );
+    }
     let staging = root
         .join("_telechargements")
         .join(format!("{id}-{}", asset.version));
@@ -160,6 +188,58 @@ pub fn install_archive(
         },
     );
     Ok(())
+}
+
+/// Installs a macOS `.app` bundle from `archive` (`dmg`, `zip`, `7z` or `tar.xz`). The record
+/// stores the full executable path, which `gu-app`'s find rules use as it is. Replacing a
+/// bundle is allowed only when the record says GameUnite installed it.
+#[cfg(target_os = "macos")]
+pub fn install_macos(
+    id: &str,
+    app: Option<&str>,
+    archive: &Path,
+    version: &str,
+    dest_dirs: &[PathBuf],
+    installs: &mut Installs,
+    now: i64,
+) -> Result<(), InstallError> {
+    let owned = installs
+        .emulators
+        .get(id)
+        .and_then(|i| bundle_of_exe(Path::new(&i.exe)));
+    let mut dirs: Vec<PathBuf> = owned
+        .as_ref()
+        .and_then(|b| b.parent())
+        .map(Path::to_path_buf)
+        .into_iter()
+        .collect();
+    dirs.extend(dest_dirs.iter().cloned());
+    let replace = owned.as_ref().is_some_and(|b| b.exists());
+    let installed =
+        crate::macos::install_any(archive, app, &dirs, replace).map_err(|e| match e {
+            crate::macos::MacError::AlreadyInstalled(at) => {
+                InstallError::Other(format!("already installed by you at {}", at.display()))
+            }
+            crate::macos::MacError::Other(message) => InstallError::Other(message),
+        })?;
+    installs.emulators.insert(
+        id.to_string(),
+        Installed {
+            version: version.to_string(),
+            files: Vec::new(),
+            exe: installed.exe.to_string_lossy().into_owned(),
+            at: now,
+        },
+    );
+    Ok(())
+}
+
+/// The `.app` folder holding `exe`, when the record stores a full macOS path.
+#[cfg(target_os = "macos")]
+fn bundle_of_exe(exe: &Path) -> Option<PathBuf> {
+    exe.ancestors()
+        .find(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("app")))
+        .map(Path::to_path_buf)
 }
 
 /// The newest file of `dir` whose name matches `pattern` and that was modified after
@@ -228,6 +308,7 @@ pub fn install_guided(
         archive: kind,
         root: root_in,
         exe: exe_name,
+        app: None,
         portable: vec![PortableStep::Touch {
             touch: "portable.txt".into(),
         }],
@@ -245,6 +326,14 @@ pub fn uninstall(
 ) -> Result<(), InstallError> {
     let dest = root.join(id);
     if let Some(i) = installs.emulators.remove(id) {
+        // macOS: the record points at the bundle itself, outside `root`.
+        #[cfg(target_os = "macos")]
+        if let Some(bundle) = bundle_of_exe(Path::new(&i.exe)) {
+            if !keep_data {
+                std::fs::remove_dir_all(&bundle).map_err(other)?;
+            }
+            return Ok(());
+        }
         if keep_data {
             for rel in &i.files {
                 if let Some(p) = safe_join(&dest, rel) {
@@ -300,10 +389,13 @@ mod tests {
                 archive: Archive::Zip,
                 root: "xemu".into(),
                 exe: "xemu.exe".into(),
+                app: None,
                 portable: vec![PortableStep::Touch {
                     touch: "xemu.toml".into(),
                 }],
             }),
+            macos_arm64: None,
+            macos_x64: None,
         }
     }
 
@@ -426,6 +518,7 @@ mod tests {
             archive: Archive::Exe,
             root: String::new(),
             exe: "legendary.exe".into(),
+            app: None,
             portable: Vec::new(),
         });
         let mut ins = Installs::default();
@@ -435,6 +528,69 @@ mod tests {
             body
         );
         assert_eq!(ins.emulators["legendary"].exe, "legendary.exe");
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_macos_bundle_records_its_full_executable_path() {
+        let d = tempfile::tempdir().unwrap();
+        let archive = d.path().join("Test.zip");
+        std::fs::write(
+            &archive,
+            zip(&[
+                ("Test.app/Contents/Info.plist", "<plist/>"),
+                ("Test.app/Contents/MacOS/Test", "#!/bin/sh\nexit 0\n"),
+            ]),
+        )
+        .unwrap();
+        let apps = d.path().join("Applications");
+        let mut ins = Installs::default();
+        install_macos(
+            "test",
+            Some("Test.app"),
+            &archive,
+            "1.0",
+            &[apps.clone()],
+            &mut ins,
+            1,
+        )
+        .unwrap();
+        assert_eq!(
+            ins.emulators["test"].exe,
+            apps.join("Test.app/Contents/MacOS/Test")
+                .to_string_lossy()
+                .to_string()
+        );
+        assert!(ins
+            .exe_path(Path::new("/unused"), "test")
+            .is_some_and(|p| p.is_file()));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn an_existing_bundle_of_the_user_is_refused() {
+        let d = tempfile::tempdir().unwrap();
+        let archive = d.path().join("Test.zip");
+        std::fs::write(
+            &archive,
+            zip(&[("Test.app/Contents/MacOS/Test", "#!/bin/sh\n")]),
+        )
+        .unwrap();
+        let apps = d.path().join("Applications");
+        std::fs::create_dir_all(apps.join("Test.app")).unwrap();
+        let mut ins = Installs::default();
+        let err = install_macos(
+            "test",
+            Some("Test.app"),
+            &archive,
+            "1.0",
+            &[apps.clone()],
+            &mut ins,
+            1,
+        )
+        .unwrap_err();
+        assert!(err.to_string().contains("already installed by you at"));
+        assert!(!ins.emulators.contains_key("test"));
     }
 
     #[test]

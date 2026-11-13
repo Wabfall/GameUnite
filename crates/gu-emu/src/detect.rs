@@ -67,6 +67,13 @@ pub struct Detected {
 }
 
 fn expand(template: &str, env: &dyn DirEnv) -> Option<PathBuf> {
+    if let Some(rest) = template.strip_prefix("~/") {
+        let mut path = env.known("HOME")?;
+        for part in rest.split('/') {
+            path.push(part);
+        }
+        return Some(path);
+    }
     let mut s = template.to_string();
     for name in ["APPDATA", "LOCALAPPDATA", "DOCUMENTS"] {
         let token = format!("%{name}%");
@@ -77,19 +84,36 @@ fn expand(template: &str, env: &dyn DirEnv) -> Option<PathBuf> {
     Some(PathBuf::from(s))
 }
 
+/// Detection for the running system.
 pub fn detect(exe: &Path, env: &dyn DirEnv) -> Option<Detected> {
+    detect_on(exe, env, HostOs::current())
+}
+
+/// Detection with the system's conventions chosen by the caller, so a fake macOS layout can be
+/// tested on any host.
+pub fn detect_on(exe: &Path, env: &dyn DirEnv, host: HostOs) -> Option<Detected> {
     let def = identify(exe)?;
     let dir = exe.parent()?.to_path_buf();
-    let portable = def.portable.iter().find_map(|(m, root)| {
-        let hit = match m {
-            Marker::Always => true,
-            Marker::File(f) => env.exists(&dir.join(f)),
-            Marker::Dir(d) => env.is_dir(&dir.join(d)),
-            Marker::UnlessFile(f) => !env.exists(&dir.join(f)),
-        };
-        hit.then(|| dir.join(root))
-    });
-    let (layout, root) = match (portable, def.installed) {
+    let installed = match host {
+        HostOs::Windows | HostOs::Other => def.installed,
+        HostOs::MacOs => def.installed_macos,
+    };
+    // Portable layouts are a Windows convention for now (M2.4 only adds macOS data roots): on
+    // macOS, a known data root wins. Emulators without one fall back to their executable folder.
+    let portable = if host == HostOs::MacOs && installed.is_some() {
+        None
+    } else {
+        def.portable.iter().find_map(|(m, root)| {
+            let hit = match m {
+                Marker::Always => true,
+                Marker::File(f) => env.exists(&dir.join(f)),
+                Marker::Dir(d) => env.is_dir(&dir.join(d)),
+                Marker::UnlessFile(f) => !env.exists(&dir.join(f)),
+            };
+            hit.then(|| dir.join(root))
+        })
+    };
+    let (layout, root) = match (portable, installed) {
         (Some(root), _) => (Layout::Portable, root),
         (None, Some(t)) => (Layout::Installed, expand(t, env)?),
         (None, None) => (Layout::Portable, dir.clone()),
@@ -105,6 +129,17 @@ pub fn detect(exe: &Path, env: &dyn DirEnv) -> Option<Detected> {
 impl Detected {
     pub fn file_def(&self, role: &str) -> Option<&'static FileDef> {
         self.def.file(role)
+    }
+
+    /// A role's relative path under the root. Role paths stay written with `\` (the Windows
+    /// sources), so they are split on both separators and joined natively; on macOS a bare
+    /// `root.join("Config\\GFX.ini")` would be one strange file name.
+    fn join_rel(&self, rel: &str) -> PathBuf {
+        let mut path = self.root.clone();
+        for part in rel.split(['\\', '/']).filter(|s| !s.is_empty()) {
+            path.push(part);
+        }
+        path
     }
 
     /// Path of a file role: the first candidate that exists, else the first.
@@ -128,9 +163,9 @@ impl Detected {
                 let Some(g) = game else {
                     continue;
                 };
-                all.push(self.root.join(r.replace("{GAME}", g)));
+                all.push(self.join_rel(&r.replace("{GAME}", g)));
             } else {
-                all.push(self.root.join(r));
+                all.push(self.join_rel(r));
             }
         }
         all.iter()
@@ -175,6 +210,101 @@ mod tests {
         f.known
             .insert("DOCUMENTS".into(), PathBuf::from(r"C:\U\Documents"));
         f
+    }
+
+    fn fake_macos() -> Fake {
+        let mut f = Fake::default();
+        f.known.insert("HOME".into(), PathBuf::from(r"C:\U"));
+        f
+    }
+
+    #[test]
+    fn macos_data_roots_come_from_the_fake_home() {
+        let f = fake_macos();
+        let cases = [
+            (
+                r"/Applications/RetroArch.app/Contents/MacOS/RetroArch",
+                "retroarch",
+                "main",
+                r"C:\U\Library\Application Support\RetroArch\config\retroarch.cfg",
+            ),
+            (
+                r"/Applications/PCSX2.app/Contents/MacOS/PCSX2",
+                "pcsx2",
+                "main",
+                r"C:\U\Library\Application Support\PCSX2\inis\PCSX2.ini",
+            ),
+            (
+                r"/Applications/Dolphin.app/Contents/MacOS/Dolphin",
+                "dolphin",
+                "gfx",
+                r"C:\U\Library\Application Support\Dolphin\Config\GFX.ini",
+            ),
+            (
+                r"/Applications/PPSSPPSDL.app/Contents/MacOS/PPSSPPSDL",
+                "ppsspp",
+                "main",
+                r"C:\U\.config\ppsspp\PSP\SYSTEM\ppsspp.ini",
+            ),
+            (
+                r"/Applications/xemu.app/Contents/MacOS/xemu",
+                "xemu",
+                "main",
+                r"C:\U\Library\Application Support\xemu\xemu\xemu.toml",
+            ),
+        ];
+        for (exe, id, role, want) in cases {
+            let d = detect_on(Path::new(exe), &f, HostOs::MacOs).unwrap();
+            assert_eq!(d.def.id, id);
+            assert_eq!(d.layout, Layout::Installed, "{id}");
+            assert_eq!(
+                d.file_path_in(role, &f).unwrap(),
+                PathBuf::from(want),
+                "{id}"
+            );
+        }
+    }
+
+    #[test]
+    fn windows_detection_is_unchanged_by_detect_on() {
+        let f = fake();
+        let d = detect_on(
+            Path::new(r"C:\Program Files\PCSX2\pcsx2-qt.exe"),
+            &f,
+            HostOs::Windows,
+        )
+        .unwrap();
+        assert_eq!(
+            d.root,
+            PathBuf::from(r"C:\U\Documents\PCSX2"),
+            "Windows keeps its %DOCUMENTS% root"
+        );
+        let mut f = fake();
+        f.files
+            .insert(PathBuf::from(r"C:\Emu\Dolphin\portable.txt"));
+        let d = detect_on(
+            Path::new(r"C:\Emu\Dolphin\Dolphin.exe"),
+            &f,
+            HostOs::Windows,
+        )
+        .unwrap();
+        assert_eq!(d.layout, Layout::Portable, "Windows portable markers stay");
+    }
+
+    #[test]
+    fn an_emulator_without_a_macos_root_falls_back_to_its_folder() {
+        let f = fake_macos();
+        let d = detect_on(
+            Path::new(r"/Applications/Xenia.app/Contents/MacOS/xenia"),
+            &f,
+            HostOs::MacOs,
+        )
+        .unwrap();
+        assert_eq!(d.layout, Layout::Portable);
+        assert_eq!(
+            d.root,
+            PathBuf::from(r"/Applications/Xenia.app/Contents/MacOS")
+        );
     }
 
     #[test]

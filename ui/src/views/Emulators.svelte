@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
+  import { invoke } from "@tauri-apps/api/core";
   import { api, events } from "../lib/api";
   import type { EmulatorRow } from "../lib/bindings/EmulatorRow";
   import {
@@ -17,6 +18,8 @@
   let rows = $state<EmulatorRow[]>([]);
   let failed = $state(false);
   let searching = $state(false);
+  type Gatekeeper = { id: string; name: string; bundle: string; status: string };
+  let gatekeeper = $state<Gatekeeper | null>(null);
 
   const DOMAINS = ["pads", "quality", "cheevos"] as const;
   const row = $derived(id ? (rows.find((r) => r.id === id) ?? null) : null);
@@ -101,10 +104,34 @@
     else void ui.open({ kind: "emulator", id: r.id });
   }
 
+  async function checkGatekeeper(id: string) {
+    const g = await invoke<Gatekeeper | null>("emulator_gatekeeper", { id });
+    gatekeeper = g?.status === "needsApproval" ? g : null;
+  }
+
+  async function openPrivacy() {
+    try {
+      await invoke("open_privacy_settings");
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
+  }
+
+  async function tryAgain() {
+    if (!gatekeeper) return;
+    try {
+      await invoke("try_launch_emulator", { id: gatekeeper.id });
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
+  }
+
   async function run(r: EmulatorRow, a: SheetAction) {
     try {
-      if (a === "install" || a === "update") await api.installEmulator(r.id);
-      else if (a === "guided") {
+      if (a === "install" || a === "update") {
+        await api.installEmulator(r.id);
+        await checkGatekeeper(r.id);
+      } else if (a === "guided") {
         await ui.openModal({
           kind: "report",
           title: r.name,
@@ -112,7 +139,11 @@
           lines: [],
         });
         await api.guidedInstall(r.id);
-      } else if (a === "uninstall" || a === "uninstall_all") await api.uninstallEmulator(r.id, a === "uninstall");
+        await checkGatekeeper(r.id);
+      } else if (a === "uninstall" || a === "uninstall_all") {
+        await api.uninstallEmulator(r.id, a === "uninstall");
+        gatekeeper = null;
+      }
       await load();
     } catch (e) {
       ui.notify(ui.errorText(e));
@@ -156,6 +187,23 @@
           </div>
           {#if row.policyNote}<p class="note">{row.policyNote}</p>{/if}
         </div>
+        {#if gatekeeper && gatekeeper.id === row.id}
+          <div class="set-panel wide" data-emu-gatekeeper={gatekeeper.id}>
+            <div class="set-items">
+              <div class="set-item">
+                <span>{t("emu.gatekeeper.title", { name: gatekeeper.name })}</span>
+                <small>{t("emu.gatekeeper.steps", { name: gatekeeper.name })}</small>
+              </div>
+              <div class="set-sep"></div>
+              <button class="fx set-item" data-emu-action="gatekeeper-open" tabindex="-1" onclick={openPrivacy}>
+                <span>{t("emu.gatekeeper.open")}</span>
+              </button>
+              <button class="fx set-item" data-emu-action="gatekeeper-retry" tabindex="-1" onclick={tryAgain}>
+                <span>{t("emu.gatekeeper.retry")}</span>
+              </button>
+            </div>
+          </div>
+        {/if}
         <div class="set-panel wide">
           <div class="set-items">
             {#each sheetActions(row) as a (a)}

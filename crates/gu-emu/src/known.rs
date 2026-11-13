@@ -34,12 +34,24 @@ pub struct EmulatorDef {
     pub portable: &'static [(Marker, &'static str)],
     /// Data root of a non-portable install: `%APPDATA%`, `%LOCALAPPDATA%`, `%DOCUMENTS%`.
     pub installed: Option<&'static str>,
+    /// Data root on macOS (`~` is the home folder): `~/Library/Application Support/<name>`,
+    /// `~/Library/Preferences/<name>` or `~/.config/<name>` for apps that keep XDG paths.
+    pub installed_macos: Option<&'static str>,
+    /// True when the macOS settings live in a binary plist (NSUserDefaults): the text editors
+    /// cannot read or write it, so the emulator is "configure only" until plist support lands.
+    /// None of the emulators known today does; the flag lets catalogue entries say so.
+    pub macos_plist: bool,
     pub files: &'static [FileDef],
 }
 
 impl EmulatorDef {
     pub fn file(&self, role: &str) -> Option<&FileDef> {
         self.files.iter().find(|f| f.role == role)
+    }
+
+    /// The emulator's macOS settings are a binary plist, which GameUnite cannot edit yet.
+    pub fn configure_only_on_macos(&self) -> bool {
+        self.macos_plist
     }
 }
 
@@ -54,6 +66,9 @@ pub static KNOWN: &[EmulatorDef] = &[
         esde_rules: &["RETROARCH"],
         portable: &[(Marker::Always, "")],
         installed: None,
+        // RetroArch puts retroarch.cfg and retroarch-core-options.cfg in .../RetroArch/config.
+        installed_macos: Some("~/Library/Application Support/RetroArch/config"),
+        macos_plist: false,
         files: &[
             FileDef {
                 role: "main",
@@ -77,6 +92,8 @@ pub static KNOWN: &[EmulatorDef] = &[
             (Marker::File("portable.txt"), ""),
         ],
         installed: Some(r"%DOCUMENTS%\PCSX2"),
+        installed_macos: Some("~/Library/Application Support/PCSX2"),
+        macos_plist: false,
         files: &[FileDef {
             role: "main",
             format: SP,
@@ -90,6 +107,8 @@ pub static KNOWN: &[EmulatorDef] = &[
         esde_rules: &["DUCKSTATION"],
         portable: &[(Marker::File("portable.txt"), "")],
         installed: Some(r"%DOCUMENTS%\DuckStation"),
+        installed_macos: Some("~/Library/Application Support/DuckStation"),
+        macos_plist: false,
         files: &[FileDef {
             role: "main",
             format: SP,
@@ -106,6 +125,8 @@ pub static KNOWN: &[EmulatorDef] = &[
             (Marker::Dir("User"), "User"),
         ],
         installed: Some(r"%APPDATA%\Dolphin Emulator"),
+        installed_macos: Some("~/Library/Application Support/Dolphin"),
+        macos_plist: false,
         files: &[
             FileDef {
                 role: "main",
@@ -151,6 +172,9 @@ pub static KNOWN: &[EmulatorDef] = &[
         esde_rules: &["PPSSPP"],
         portable: &[(Marker::UnlessFile("installed.txt"), "memstick")],
         installed: Some(r"%DOCUMENTS%\PPSSPP"),
+        // The official macOS build keeps its user data in ~/.config/ppsspp (PPSSPP docs).
+        installed_macos: Some("~/.config/ppsspp"),
+        macos_plist: false,
         files: &[
             FileDef {
                 role: "main",
@@ -171,6 +195,8 @@ pub static KNOWN: &[EmulatorDef] = &[
         esde_rules: &["AZAHAR", "CITRA", "LIME3DS"],
         portable: &[(Marker::Dir("user"), "user")],
         installed: Some(r"%APPDATA%\Azahar"),
+        installed_macos: Some("~/Library/Application Support/Azahar"),
+        macos_plist: false,
         files: &[FileDef {
             role: "main",
             format: QT,
@@ -184,6 +210,8 @@ pub static KNOWN: &[EmulatorDef] = &[
         esde_rules: &["EDEN"],
         portable: &[(Marker::Dir("user"), "user")],
         installed: Some(r"%APPDATA%\eden"),
+        installed_macos: Some("~/Library/Application Support/eden"),
+        macos_plist: false,
         files: &[FileDef {
             role: "main",
             format: QT,
@@ -197,6 +225,8 @@ pub static KNOWN: &[EmulatorDef] = &[
         esde_rules: &["RYUJINX"],
         portable: &[(Marker::Dir("portable"), "portable")],
         installed: Some(r"%APPDATA%\Ryujinx"),
+        installed_macos: Some("~/Library/Application Support/Ryujinx"),
+        macos_plist: false,
         files: &[FileDef {
             role: "main",
             format: Format::Json,
@@ -213,6 +243,8 @@ pub static KNOWN: &[EmulatorDef] = &[
             (Marker::File("settings.xml"), ""),
         ],
         installed: Some(r"%APPDATA%\Cemu"),
+        installed_macos: Some("~/Library/Application Support/Cemu"),
+        macos_plist: false,
         files: &[
             FileDef {
                 role: "main",
@@ -248,6 +280,8 @@ pub static KNOWN: &[EmulatorDef] = &[
         esde_rules: &["RPCS3"],
         portable: &[(Marker::Always, "")],
         installed: None,
+        installed_macos: Some("~/Library/Application Support/rpcs3"),
+        macos_plist: false,
         files: &[
             FileDef {
                 role: "main",
@@ -281,6 +315,8 @@ pub static KNOWN: &[EmulatorDef] = &[
         esde_rules: &["XEMU"],
         portable: &[(Marker::File("xemu.toml"), "")],
         installed: Some(r"%APPDATA%\xemu\xemu"),
+        installed_macos: Some("~/Library/Application Support/xemu/xemu"),
+        macos_plist: false,
         files: &[FileDef {
             role: "main",
             format: Format::Toml,
@@ -294,6 +330,9 @@ pub static KNOWN: &[EmulatorDef] = &[
         esde_rules: &["XENIA"],
         portable: &[(Marker::File("portable.txt"), "")],
         installed: Some(r"%DOCUMENTS%\Xenia"),
+        // Xenia is DirectX/Windows only: no macOS data root.
+        installed_macos: None,
+        macos_plist: false,
         files: &[FileDef {
             role: "main",
             format: Format::Toml,
@@ -307,6 +346,9 @@ pub static KNOWN: &[EmulatorDef] = &[
         esde_rules: &["MELONDS"],
         portable: &[(Marker::Always, "")],
         installed: None,
+        // Qt's ConfigLocation is ~/Library/Preferences on macOS; melonDS.toml lives there.
+        installed_macos: Some("~/Library/Preferences/melonDS"),
+        macos_plist: false,
         files: &[],
     },
     EmulatorDef {
@@ -316,6 +358,8 @@ pub static KNOWN: &[EmulatorDef] = &[
         esde_rules: &["FLYCAST"],
         portable: &[(Marker::Always, "")],
         installed: None,
+        installed_macos: Some("~/Library/Application Support/Flycast"),
+        macos_plist: false,
         files: &[],
     },
     EmulatorDef {
@@ -325,6 +369,9 @@ pub static KNOWN: &[EmulatorDef] = &[
         esde_rules: &["MAME"],
         portable: &[(Marker::Always, "")],
         installed: None,
+        // MAME's macOS inipath starts with $HOME/Library/Application Support/mame.
+        installed_macos: Some("~/Library/Application Support/mame"),
+        macos_plist: false,
         files: &[],
     },
     EmulatorDef {
@@ -334,6 +381,9 @@ pub static KNOWN: &[EmulatorDef] = &[
         esde_rules: &["VITA3K"],
         portable: &[(Marker::Always, "")],
         installed: None,
+        // Vita3K's macOS pref path is ~/Library/Application Support/Vita3K/Vita3K.
+        installed_macos: Some("~/Library/Application Support/Vita3K/Vita3K"),
+        macos_plist: false,
         files: &[],
     },
     EmulatorDef {
@@ -343,6 +393,9 @@ pub static KNOWN: &[EmulatorDef] = &[
         esde_rules: &["SHADPS4"],
         portable: &[(Marker::Always, "")],
         installed: None,
+        // The macOS build's user folder is not documented yet; no adapter reads it.
+        installed_macos: None,
+        macos_plist: false,
         files: &[],
     },
 ];
@@ -428,6 +481,30 @@ mod tests {
     fn lookup_by_id() {
         assert_eq!(by_id("cemu").unwrap().name, "Cemu");
         assert!(by_id("nope").is_none());
+    }
+
+    #[test]
+    fn macos_roots_are_home_relative_and_never_windows_tokens() {
+        for e in KNOWN {
+            let Some(root) = e.installed_macos else {
+                continue;
+            };
+            assert!(
+                root.starts_with("~/"),
+                "{}: macOS root must start with ~/: {root}",
+                e.id
+            );
+            assert!(
+                !root.contains('%'),
+                "{}: Windows token in macOS root: {root}",
+                e.id
+            );
+            assert!(
+                !e.configure_only_on_macos(),
+                "{}: no known emulator stores its settings in a binary plist yet",
+                e.id
+            );
+        }
     }
 
     #[test]

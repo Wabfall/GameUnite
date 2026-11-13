@@ -10,13 +10,20 @@ license_url = "https://github.com/libretro/RetroArch/blob/master/COPYING"
 homepage = "https://www.retroarch.com"
 donate_url = "https://www.patreon.com/libretro"
 policy = "direct"
-policy_note = "GPL-3.0; official stable builds on buildbot.libretro.com; cores downloaded separately, licence shown per core"
+policy_note = "GPL-3.0; official stable builds on buildbot.libretro.com; cores downloaded separately, licence shown per core; macOS universal DMG from the same buildbot (apple/osx/universal/RetroArch_Metal.dmg)"
 page = "https://buildbot.libretro.com/stable/"
 version = '(\d+\.\d+\.\d+)/'
 url = "https://buildbot.libretro.com/stable/{version}/windows/x86_64/RetroArch.7z"
 archive = "7z"
 root = "RetroArch-Win64"
 exe = "retroarch.exe"
+
+[retroarch.macos]
+page = "https://buildbot.libretro.com/stable/"
+version = '(\d+\.\d+\.\d+)/'
+url = "https://buildbot.libretro.com/stable/{version}/apple/osx/universal/RetroArch_Metal.dmg"
+archive = "dmg"
+app = "RetroArch.app"
 
 [pcsx2]
 name = "PCSX2"
@@ -25,12 +32,18 @@ license = "GPL-3.0-or-later"
 license_url = "https://github.com/PCSX2/pcsx2/blob/master/COPYING.GPLv3"
 homepage = "https://pcsx2.net"
 policy = "direct"
-policy_note = "GPL-3.0; GitHub releases"
+policy_note = "GPL-3.0; GitHub releases; macOS Qt tar.xz published in the same stable release (official PCSX2 build)"
 github = "PCSX2/pcsx2"
 asset = '^pcsx2-v[\d.]+-windows-x64-Qt\.7z$'
 archive = "7z"
 exe = "pcsx2-qt.exe"
 portable = [{ touch = "portable.ini" }]
+
+[pcsx2.macos]
+github = "PCSX2/pcsx2"
+asset = '^pcsx2-v[\d.]+-macos-Qt\.tar\.xz$'
+archive = "tar.xz"
+app = "PCSX2-v{version}.app"
 
 [dolphin]
 name = "Dolphin"
@@ -39,7 +52,7 @@ license = "GPL-2.0-or-later"
 license_url = "https://github.com/dolphin-emu/dolphin/blob/master/COPYING"
 homepage = "https://dolphin-emu.org"
 policy = "direct"
-policy_note = "GPL-2.0+; stable releases from dl.dolphin-emu.org"
+policy_note = "GPL-2.0+; stable releases from dl.dolphin-emu.org; macOS universal DMG listed by dolphin-emu.org/update/latest/beta"
 page = "https://dolphin-emu.org/update/latest/beta/"
 version = '"shortrev":\s*"([^"]+)"'
 url = "https://dl.dolphin-emu.org/releases/{version}/dolphin-{version}-x64.7z"
@@ -47,6 +60,13 @@ archive = "7z"
 root = "Dolphin-x64"
 exe = "Dolphin.exe"
 portable = [{ touch = "portable.txt" }]
+
+[dolphin.macos]
+page = "https://dolphin-emu.org/update/latest/beta/"
+version = '"shortrev":\s*"([^"]+)"'
+url = "https://dl.dolphin-emu.org/releases/{version}/dolphin-{version}-universal.dmg"
+archive = "dmg"
+app = "Dolphin.app"
 
 [ppsspp]
 name = "PPSSPP"
@@ -56,11 +76,17 @@ license_url = "https://github.com/hrydgard/ppsspp/blob/master/LICENSE.TXT"
 homepage = "https://www.ppsspp.org"
 donate_url = "https://www.ppsspp.org/buygold"
 policy = "direct"
-policy_note = "GPL-2.0+; official zip builds published as GitHub releases"
+policy_note = "GPL-2.0+; official zip builds published as GitHub releases; macOS PPSSPPSDL build from the same release"
 github = "hrydgard/ppsspp"
 asset = '^PPSSPP-v[\d.]+-Windows-x64\.zip$'
 archive = "zip"
 exe = "PPSSPPWindows64.exe"
+
+[ppsspp.macos]
+github = "hrydgard/ppsspp"
+asset = '^PPSSPPSDL-macOS-v[\d.]+\.zip$'
+archive = "zip"
+app = "PPSSPPSDL.app"
 
 [melonds]
 name = "melonDS"
@@ -69,11 +95,17 @@ license = "GPL-3.0-or-later"
 license_url = "https://github.com/melonDS-emu/melonDS/blob/master/LICENSE"
 homepage = "https://melonds.kuribo64.net"
 policy = "direct"
-policy_note = "GPL-3.0; GitHub releases"
+policy_note = "GPL-3.0; GitHub releases; macOS universal zip from the same release"
 github = "melonDS-emu/melonDS"
 asset = '^melonDS-[\d.]+-windows-x86_64\.zip$'
 archive = "zip"
 exe = "melonDS.exe"
+
+[melonds.macos]
+github = "melonDS-emu/melonDS"
+asset = '^melonDS-[\d.]+-macOS-universal\.zip$'
+archive = "zip"
+app = "melonDS.app"
 
 [azahar]
 name = "Azahar"
@@ -82,13 +114,19 @@ license = "GPL-2.0-only"
 license_url = "https://github.com/azahar-emu/azahar/blob/master/license.txt"
 homepage = "https://azahar-emu.org"
 policy = "direct"
-policy_note = "GPL-2.0; GitHub releases"
+policy_note = "GPL-2.0; GitHub releases; macOS universal zip from the same release"
 github = "azahar-emu/azahar"
 asset = '^azahar-.*windows-msvc\.zip$'
 archive = "zip"
 root = "azahar-{version}-windows-msvc"
 exe = "azahar.exe"
 portable = [{ dir = "user" }]
+
+[azahar.macos]
+github = "azahar-emu/azahar"
+asset = '^azahar-macos-universal-[\d.]+\.zip$'
+archive = "zip"
+app = "Azahar.app"
 
 [cemu]
 name = "Cemu"
@@ -97,13 +135,19 @@ license = "MPL-2.0"
 license_url = "https://github.com/cemu-project/Cemu/blob/main/LICENSE.txt"
 homepage = "https://cemu.info"
 policy = "direct"
-policy_note = "MPL-2.0; GitHub releases"
+policy_note = "MPL-2.0; GitHub releases; official macOS 12 x64 DMG from the same release (runs on Apple Silicon through Rosetta)"
 github = "cemu-project/Cemu"
 asset = '^cemu-[\d.]+-windows-x64\.zip$'
 archive = "zip"
 root = "Cemu_{version}"
 exe = "Cemu.exe"
 portable = [{ dir = "portable" }]
+
+[cemu.macos]
+github = "cemu-project/Cemu"
+asset = '^cemu-[\d.]+-macos-.*\.dmg$'
+archive = "dmg"
+app = "Cemu.app"
 
 [rpcs3]
 name = "RPCS3"
@@ -113,11 +157,17 @@ license_url = "https://github.com/RPCS3/rpcs3/blob/master/LICENSE"
 homepage = "https://rpcs3.net"
 donate_url = "https://www.patreon.com/Nekotekina"
 policy = "direct"
-policy_note = "GPL-2.0; official Windows builds published as GitHub releases of rpcs3-binaries-win"
+policy_note = "GPL-2.0; official Windows builds published as GitHub releases of rpcs3-binaries-win; macOS x64 build from rpcs3-binaries-mac (runs on Apple Silicon through Rosetta)"
 github = "RPCS3/rpcs3-binaries-win"
 asset = '^rpcs3-v[\d.]+-\d+-[0-9a-f]+_win64(_msvc)?\.7z$'
 archive = "7z"
 exe = "rpcs3.exe"
+
+[rpcs3.macos]
+github = "RPCS3/rpcs3-binaries-mac"
+asset = '^rpcs3-v[\d.]+-\d+-[0-9a-f]+_macos\.7z$'
+archive = "7z"
+app = "RPCS3.app"
 
 [xemu]
 name = "xemu"
@@ -126,12 +176,18 @@ license = "GPL-2.0-only"
 license_url = "https://github.com/xemu-project/xemu/blob/master/LICENSE"
 homepage = "https://xemu.app"
 policy = "direct"
-policy_note = "GPL-2.0; GitHub releases"
+policy_note = "GPL-2.0; GitHub releases; macOS universal zip from the same release"
 github = "xemu-project/xemu"
 asset = '^xemu-win-x86_64-release\.zip$'
 archive = "zip"
 exe = "xemu.exe"
 portable = [{ touch = "xemu.toml" }]
+
+[xemu.macos]
+github = "xemu-project/xemu"
+asset = '^xemu-[\d.]+-macos-universal\.zip$'
+archive = "zip"
+app = "xemu.app"
 
 [xenia]
 name = "Xenia Canary"
@@ -154,11 +210,17 @@ license = "GPL-2.0-only"
 license_url = "https://github.com/flyinghead/flycast/blob/master/LICENSE"
 homepage = "https://github.com/flyinghead/flycast"
 policy = "direct"
-policy_note = "GPL-2.0; GitHub releases"
+policy_note = "GPL-2.0; GitHub releases; macOS universal zip from the same release"
 github = "flyinghead/flycast"
 asset = '^flycast-win64-[\d.]+\.zip$'
 archive = "zip"
 exe = "flycast.exe"
+
+[flycast.macos]
+github = "flyinghead/flycast"
+asset = '^flycast-macOS-[\d.]+\.zip$'
+archive = "zip"
+app = "Flycast.app"
 
 [vita3k]
 name = "Vita3K"
@@ -191,7 +253,7 @@ license = "GPL-2.0-or-later"
 license_url = "https://github.com/mamedev/mame/blob/master/COPYING"
 homepage = "https://www.mamedev.org"
 policy = "direct"
-policy_note = "GPL-2.0+ (core BSD-3); GitHub releases, self-extracting archive"
+policy_note = "GPL-2.0+ (core BSD-3); Windows from GitHub releases (self-extracting archive); MAME publishes no official macOS binary (source, Windows and Linux only at https://www.mamedev.org/release.html), so on macOS GameUnite only configures an existing install"
 github = "mamedev/mame"
 asset = '^mame\d+b_x64\.exe$'
 archive = "sfx"
@@ -204,7 +266,7 @@ license = "CC-BY-NC-ND-4.0"
 license_url = "https://github.com/stenzek/duckstation/blob/master/LICENSE"
 homepage = "https://www.duckstation.org"
 policy = "guided"
-policy_note = "Its author does not allow repackaging or third-party distribution: GameUnite opens the official page and installs the file you download."
+policy_note = "Its author does not allow repackaging or third-party distribution: GameUnite opens the official page and installs the file you download. Same policy on macOS, where DuckStation publishes its official build on the same GitHub releases page."
 download_page = "https://github.com/stenzek/duckstation/releases/latest"
 asset_pattern = '^duckstation-windows-x64-release( \(\d+\))?\.zip$'
 
@@ -215,7 +277,7 @@ license = "GPL-3.0-or-later"
 license_url = "https://git.eden-emu.dev/eden-emu/eden/src/branch/master/LICENSE.txt"
 homepage = "https://eden-emu.dev"
 policy = "configure-only"
-policy_note = "Switch emulators are the target of legal action by Nintendo (Yuzu 2024, takedown notices against Eden in 2026): GameUnite never downloads them. Already installed, it configures them."
+policy_note = "Switch emulators are the target of legal action by Nintendo (Yuzu 2024, takedown notices against Eden in 2026): GameUnite never downloads them, on any platform. Already installed, it configures them (source: https://eden-emu.dev)."
 
 [ryujinx]
 name = "Ryujinx"
@@ -224,7 +286,7 @@ license = "MIT"
 license_url = "https://opensource.org/license/mit"
 homepage = "https://ryujinx.app"
 policy = "configure-only"
-policy_note = "Switch emulators are the target of legal action by Nintendo: GameUnite never downloads them. Already installed, it configures them."
+policy_note = "Switch emulators are the target of legal action by Nintendo: GameUnite never downloads them, on any platform. Already installed, it configures them (source: https://ryujinx.app)."
 
 # Tools GameUnite runs for the stores (D2): single-file release assets.
 [legendary]
