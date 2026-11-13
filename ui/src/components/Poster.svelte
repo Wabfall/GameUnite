@@ -55,6 +55,9 @@
   {:else if g.installed === false}
     <span class="not-installed">{t("store.notInstalled")}</span>
   {/if}
+  {#if g.updateAvailable && tile === "installed"}
+    <span class="dl-update">{t("download.update")}</span>
+  {/if}
   <div class="glare"></div>
   <div class="cap">{g.name}</div>
 </button>

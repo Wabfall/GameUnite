@@ -54,8 +54,10 @@ import type { ScrapeStatus } from "./bindings/ScrapeStatus";
 import type { Screensaver } from "./bindings/Screensaver";
 import type { Settings } from "./bindings/Settings";
 import type { SettingsChanged } from "./bindings/SettingsChanged";
+import type { SetupState } from "./bindings/SetupState";
 import type { SortBy } from "./bindings/SortBy";
 import type { Started } from "./bindings/Started";
+import type { Step } from "./bindings/Step";
 import type { StoresStatus } from "./bindings/StoresStatus";
 import type { SystemEntry } from "./bindings/SystemEntry";
 import type { SystemRow } from "./bindings/SystemRow";
@@ -84,10 +86,20 @@ export const api = {
   storesStatus: () => invoke<StoresStatus>("stores_status"),
   steamConnect: (key: string) => invoke<number>("steam_connect", { key }),
   steamDisconnect: () => invoke<void>("steam_disconnect"),
+  /** Opens the store's sign-in window (D2): "epic" or "gog". */
+  storeConnect: (store: string) => invoke<void>("store_connect", { store }),
+  /** The phone fallback: a code typed on the on-screen keyboard. */
+  storeConnectCode: (store: string, code: string) =>
+    invoke<void>("store_connect_code", { store, code }),
+  /** The sign-in page to open on a phone; the QR would encode it. */
+  storeLoginUrl: (store: string) => invoke<string>("store_login_url", { store }),
+  storeDisconnect: (store: string) => invoke<void>("store_disconnect", { store }),
   installStoreGame: (id: number) => invoke<void>("install_store_game", { id }),
   downloads: () => invoke<Queue>("downloads"),
   /** Queues the install; the store's own window opens. */
   installGame: (id: number) => invoke<Queue>("install_game", { id }),
+  /** Queues the update of a tool-installed game (D2). */
+  updateGame: (id: number) => invoke<Queue>("update_game", { id }),
   downloadMoveToFront: (key: string) => invoke<Queue>("download_move_to_front", { key }),
   downloadRemove: (key: string) => invoke<Queue>("download_remove", { key }),
   downloadPause: (key: string) => invoke<Queue>("download_pause", { key }),
@@ -95,6 +107,9 @@ export const api = {
   manageDownload: (key: string) => invoke<void>("manage_download", { key }),
   installTarget: (id: number) => invoke<InstallTarget>("install_target", { id }),
   uninstallGame: (id: number) => invoke<void>("uninstall_game", { id }),
+  /** Folder the next installs of this store go to (Y on the install panel). */
+  setLibraryDir: (store: string, folder: string) =>
+    invoke<void>("set_library_dir", { store, folder }),
   systems: () => invoke<SystemRow[]>("systems"),
   collections: (includeHidden = false) => invoke<CollectionRow[]>("collections", { includeHidden }),
   genres: (query: Partial<GameQuery>) => invoke<GenreCount[]>("genres", { query }),
@@ -216,6 +231,12 @@ export const api = {
   remotePairFinish: (addr: string, fingerprint: string, code: string) =>
     invoke<ClientHostView>("remote_pair_finish", { addr, fingerprint, code }),
   remoteForget: (id: string) => invoke<void>("remote_forget", { id }),
+  setupState: () => invoke<SetupState>("setup_state"),
+  setupStepInfo: (step: Step) => invoke<unknown>("setup_step_info", { step }),
+  setupStepApply: (step: Step, answers: Record<string, unknown>) =>
+    invoke<void>("setup_step_apply", { step, answers }),
+  setupStepSkip: (step: Step) => invoke<void>("setup_step_skip", { step }),
+  setupReset: () => invoke<void>("setup_reset"),
 };
 
 const on =

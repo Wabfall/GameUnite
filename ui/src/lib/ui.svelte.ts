@@ -16,6 +16,7 @@ import type { RemoteLaunchEvent } from "./bindings/RemoteLaunchEvent";
 import type { ScrapeScope } from "./bindings/ScrapeScope";
 import type { ScrapeStatus } from "./bindings/ScrapeStatus";
 import type { Settings } from "./bindings/Settings";
+import type { Step } from "./bindings/Step";
 import type { ThemeView } from "./bindings/ThemeView";
 import { applyDisplay } from "./display";
 import { defaultActions, type Action, type GlyphCtx } from "./glyphs";
@@ -49,7 +50,8 @@ export type NewPage =
   | { kind: "unrecognised" }
   | { kind: "organise"; rootId: string }
   | { kind: "players" }
-  | { kind: "downloads" };
+  | { kind: "downloads" }
+  | { kind: "setup"; only?: Step };
 export type Page = NewPage & { key: number };
 
 export type Modal =
@@ -222,6 +224,15 @@ class Ui {
   async install(id: number): Promise<void> {
     try {
       this.setDownloads(await api.installGame(id));
+    } catch (e) {
+      this.notify(this.errorText(e));
+    }
+  }
+
+  /** Updates an Epic / GOG game installed by GameUnite (D2). */
+  async update(id: number): Promise<void> {
+    try {
+      this.setDownloads(await api.updateGame(id));
     } catch (e) {
       this.notify(this.errorText(e));
     }

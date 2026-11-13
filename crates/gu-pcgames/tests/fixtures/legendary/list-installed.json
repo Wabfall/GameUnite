@@ -1,0 +1,18 @@
+[
+  {
+    "app_name": "Min",
+    "title": "Hades",
+    "version": "1.38290",
+    "platform": "Windows",
+    "install_path": "D:/Games/Epic/Hades",
+    "executable": "Hades.exe",
+    "is_dlc": false
+  },
+  {
+    "app_name": "Dlc1",
+    "title": "Hades - Soundtrack",
+    "install_path": "D:/Games/Epic/Hades/Soundtrack",
+    "executable": "",
+    "is_dlc": true
+  }
+]

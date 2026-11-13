@@ -1,4 +1,4 @@
-<script lang="ts">
+﻿<script lang="ts">
   import { onMount } from "svelte";
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { api, events } from "./lib/api";
@@ -13,6 +13,7 @@
   import { listOf } from "./lib/listctl";
   import { openQuickMenu } from "./lib/quickmenu";
   import { Idle, shouldStart } from "./lib/screensaver";
+  import { STEP_ORDER } from "./lib/setup";
   import { sfx } from "./lib/sfx";
   import { TABS, ui, type Tab } from "./lib/ui.svelte";
   import ChoiceModal from "./components/ChoiceModal.svelte";
@@ -46,6 +47,7 @@
   import Scraper from "./views/Scraper.svelte";
   import Search from "./views/Search.svelte";
   import Settings from "./views/Settings.svelte";
+  import Setup from "./views/Setup.svelte";
   import SettingsSub from "./views/SettingsSub.svelte";
   import SystemFiles from "./views/SystemFiles.svelte";
   import SystemPage from "./views/SystemPage.svelte";
@@ -397,7 +399,7 @@
       return;
     }
     if (/^[a-z0-9]$/i.test(e.key) && ui.pages.length === 0) {
-      // A letter typed anywhere opens the search (spec §7.1).
+      // A letter typed anywhere opens the search (spec Â§7.1).
       e.preventDefault();
       ui.query = e.key.toLowerCase();
       void ui.switchTab("search", true);
@@ -566,6 +568,13 @@
       .downloads()
       .then((q) => ui.setDownloads(q))
       .catch(() => {});
+    // First run: the setup opens by itself until every step was answered.
+    void api
+      .setupState()
+      .then((s) => {
+        if (STEP_ORDER.some((step) => !s.steps[step])) void ui.open({ kind: "setup" });
+      })
+      .catch(() => {});
     return () => {
       unlisten.forEach((p) => p.then((f) => f()));
       clearInterval(saverTimer);
@@ -666,6 +675,8 @@
         <Players />
       {:else if p.kind === "downloads"}
         <Downloads />
+      {:else if p.kind === "setup"}
+        <Setup only={p.only} />
       {:else}
         <Game id={p.id} pkey={p.key} active={i === ui.pages.length - 1} />
       {/if}
@@ -686,3 +697,4 @@
 {#if pairing}<RemoteCode code={pairing.code} client={pairing.client} />{/if}
 <RemoteLaunch />
 <SessionEnd />
+

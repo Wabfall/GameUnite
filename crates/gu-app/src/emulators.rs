@@ -101,6 +101,24 @@ pub fn add_installed(rules: &mut FindRules, installs: &Installs, root: &Path) {
     }
 }
 
+/// Installs a catalogue tool (Legendary, gogdl) without turning it into an emulator.
+pub fn install_tool(paths: &AppPaths, http: &dyn gu_http::Http, id: &str) -> anyhow::Result<()> {
+    let cat = catalog();
+    let e = cat
+        .entry(id)
+        .ok_or_else(|| anyhow::anyhow!("{id} is not in the catalogue"))?;
+    let mut ins = installed(paths);
+    gu_install::installs::install(
+        http,
+        e,
+        &paths.emulators_dir(),
+        &mut ins,
+        chrono::Utc::now().timestamp(),
+    )?;
+    ins.save(&installs_path(paths))?;
+    Ok(())
+}
+
 pub fn installed(paths: &AppPaths) -> Installs {
     Installs::load(&installs_path(paths))
 }
@@ -170,8 +188,7 @@ pub fn rows(
                 ))
             })
             .collect();
-    cat.emulators
-        .iter()
+    cat.emulators()
         .map(|e| {
             let m = state.emulators.get(&e.id).cloned().unwrap_or_default();
             let installed = ins.emulators.get(&e.id).map(|i| i.version.clone());

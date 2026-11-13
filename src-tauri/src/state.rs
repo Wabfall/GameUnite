@@ -167,6 +167,7 @@ impl AppState {
         let media_lib =
             Library::open_read_only(&paths.db_path()).context("opening the library for media")?;
         let queue = gu_downloads::Queue::load(&crate::downloads::queue_path(&paths.config_dir));
+        let download_paths = paths.clone();
         let state = Self {
             thumbs: ThumbCache::new(paths.thumbs_dir()),
             paths,
@@ -197,7 +198,7 @@ impl AppState {
                 queued: 0,
                 last_error: None,
             }),
-            downloads: Mutex::new(crate::downloads::Manager::production(queue)),
+            downloads: Mutex::new(crate::downloads::Manager::production(queue, download_paths)),
             downloads_waker: Mutex::new(None),
             secrets: test_secrets(),
             http: Mutex::new(None),
@@ -217,7 +218,11 @@ impl AppState {
             tracing::warn!("settings.json ignored: {e:#}");
             Settings::default()
         });
-        let home = dirs::home_dir().context("no home folder")?;
+        let home = std::env::var_os("GAMEUNITE_HOME")
+            .filter(|d| !d.is_empty())
+            .map(PathBuf::from)
+            .or_else(dirs::home_dir)
+            .context("no home folder")?;
         let mut state = Self::new(paths, home, settings)?;
         state.http = Mutex::new(new_http_client());
         if locked(&state.http).is_none() {
@@ -233,8 +238,12 @@ impl AppState {
         if !self.settings().library.roots.is_empty() {
             return;
         }
-        let rom_root =
-            load_sources(&self.settings(), &self.home, &self.paths.systems_dir()).rom_root;
+        let src = load_sources(&self.settings(), &self.home, &self.paths.systems_dir());
+        let rom_root = src.rom_root.clone();
+        // A clean PC has nothing to migrate: the first-run setup asks where the games are.
+        if self.settings().rom_dir.is_none() && src.location.is_none() && !rom_root.is_dir() {
+            return;
+        }
         if let Err(e) = self.update_settings(|s| {
             gu_app::roots::migrate_rom_dir(&mut s.library, Some(&rom_root));
         }) {
@@ -281,6 +290,7 @@ impl AppState {
         if self.importing.swap(true, Ordering::SeqCst) {
             return Ok(None);
         }
+        self.refresh_tool_lists();
         let pc = self.settings().pc_games;
         if pc.steam && pc.show_owned && creds::steam_key(self.secrets.as_ref()).is_some() {
             let now = chrono::Utc::now().timestamp();
@@ -363,6 +373,8 @@ impl AppState {
             legendary: gu_pcgames::platform::legendary_metadata_dirs()
                 .iter()
                 .any(|d| d.is_dir()),
+            epic_connected: gu_app::store_auth::epic_connected(&self.paths),
+            gog_connected: gu_app::store_auth::gog_connected(&self.paths),
         }
     }
 
@@ -398,6 +410,111 @@ impl AppState {
         Ok(())
     }
 
+    fn tool_id(store: gu_pcgames::Store) -> anyhow::Result<&'static str> {
+        match store {
+            gu_pcgames::Store::Epic => Ok("legendary"),
+            gu_pcgames::Store::Gog => Ok("gogdl"),
+            _ => anyhow::bail!("sign-in is for Epic and GOG only"),
+        }
+    }
+
+    /// The tool of a store, installed from the catalogue when needed.
+    pub fn store_tool(&self, store: gu_pcgames::Store) -> anyhow::Result<PathBuf> {
+        let id = Self::tool_id(store)?;
+        let http = self.http()?;
+        gu_app::store_auth::ensure_tool(&self.paths, http.as_ref(), id)
+    }
+
+    /// Exchanges an authorization code for the tool's tokens. The tools answer with the
+    /// tokens: only their error text (never the tokens) is passed on.
+    pub fn store_connect_code(&self, store: gu_pcgames::Store, code: &str) -> anyhow::Result<()> {
+        let code = gu_app::store_auth::clean_code(code);
+        if code.len() < 8 {
+            anyhow::bail!("that authorization code looks too short");
+        }
+        let tool = self.store_tool(store)?;
+        let out = gu_app::store_auth::auth_command(store, &tool, &code, &self.paths)
+            .output()
+            .map_err(|e| anyhow::anyhow!("running {}: {e}", tool.display()))?;
+        if !out.status.success() {
+            let stderr = String::from_utf8_lossy(&out.stderr);
+            let stdout = String::from_utf8_lossy(&out.stdout);
+            let text: String = stdout
+                .lines()
+                .chain(stderr.lines())
+                .filter(|l| !l.trim().is_empty())
+                .rev()
+                .take(3)
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .collect::<Vec<_>>()
+                .join("\n");
+            anyhow::bail!("sign-in failed: {text}");
+        }
+        *locked(&self.sources) = None;
+        gu_app::stores::forget_tools(&self.paths.cache_dir);
+        gu_app::stores::forget_updates(&self.paths.cache_dir);
+        self.refresh_tool_lists();
+        Ok(())
+    }
+
+    pub fn store_disconnect(&self, store: gu_pcgames::Store) -> anyhow::Result<()> {
+        let id = Self::tool_id(store)?;
+        let tool = gu_app::store_auth::tool_exe(&self.paths, id);
+        gu_app::store_auth::disconnect(store, tool.as_deref(), &self.paths)?;
+        *locked(&self.sources) = None;
+        Ok(())
+    }
+
+    /// Refreshes the cached Legendary / Heroic answers (same lifetime as the Steam list).
+    /// Best effort: the import still runs on the last cache.
+    pub fn refresh_tool_lists(&self) {
+        let now = chrono::Utc::now().timestamp();
+        let cache = &self.paths.cache_dir;
+        if !gu_app::stores::tools_need_refresh(cache, now) {
+            return;
+        }
+        let pc = self.settings().pc_games;
+        if pc.epic {
+            if let Some(exe) = gu_app::store_auth::tool_exe(&self.paths, "legendary") {
+                let config = gu_app::store_auth::legendary_config(&self.paths);
+                if let Err(e) = gu_app::stores::refresh_legendary(cache, &exe, &config, now) {
+                    tracing::warn!("Legendary library: {e}");
+                    return;
+                }
+            }
+        }
+        if pc.gog {
+            if let Err(e) = gu_app::stores::cache_heroic_gog(cache) {
+                tracing::debug!("Heroic GOG installs: {e}");
+            }
+        }
+        if let Err(e) = gu_app::stores::stamp_tools(cache, now) {
+            tracing::warn!("saving the tools stamp: {e}");
+        }
+        if gu_app::stores::updates_need_refresh(cache, now) {
+            if pc.epic {
+                if let Some(exe) = gu_app::store_auth::tool_exe(&self.paths, "legendary") {
+                    let config = gu_app::store_auth::legendary_config(&self.paths);
+                    if let Err(e) =
+                        gu_app::stores::refresh_legendary_updates(cache, &exe, &config, now)
+                    {
+                        tracing::warn!("Legendary updates: {e}");
+                    }
+                }
+            }
+            if pc.gog {
+                if let Some(exe) = gu_app::store_auth::tool_exe(&self.paths, "gogdl") {
+                    let auth = gu_app::store_auth::gogdl_auth_file(&self.paths);
+                    if let Err(e) = gu_app::stores::refresh_gog_updates(cache, &exe, &auth, now) {
+                        tracing::warn!("gogdl updates: {e}");
+                    }
+                }
+            }
+        }
+    }
+
     pub fn install_store_game(&self, id: GameId) -> anyhow::Result<()> {
         self.install_game(id)
     }
@@ -405,6 +522,15 @@ impl AppState {
     /// Queues an owned store game and opens its client's install window (or waits for a
     /// client that only opens). S4's `install_store_game` is now an alias of this.
     pub fn install_game(&self, id: GameId) -> anyhow::Result<()> {
+        self.queue_game(id, false)
+    }
+
+    /// Queues the update of an installed Epic / GOG game (D2).
+    pub fn update_game(&self, id: GameId) -> anyhow::Result<()> {
+        self.queue_game(id, true)
+    }
+
+    fn queue_game(&self, id: GameId, update: bool) -> anyhow::Result<()> {
         use gu_downloads::{Backend, State};
         let p = locked(&self.lib)
             .launch_prefs(id)?
@@ -412,25 +538,40 @@ impl AppState {
         if p.system_id != gu_app::pipeline::PC_SYSTEM {
             bail!("{} is not a store game", p.name);
         }
-        if p.installed {
+        if p.installed && !update {
             return Ok(());
+        }
+        if update && !p.path.starts_with("epic:") && !p.path.starts_with("gog:") {
+            bail!("{} updates through its own store", p.name);
         }
         let prefix = p.path.split(':').next().unwrap_or_default();
         let backend = match prefix {
             "steam" => Backend::Steam,
             "ubisoft" | "ea" | "battlenet" | "xbox" => Backend::Client,
+            "epic" => {
+                self.store_tool(gu_pcgames::Store::Epic)?;
+                Backend::Legendary
+            }
+            "gog" => {
+                self.store_tool(gu_pcgames::Store::Gog)?;
+                Backend::Gogdl
+            }
             _ => bail!("{} cannot be installed from GameUnite yet", p.name),
         };
         let appid = p.path.split(':').nth(1).unwrap_or_default();
-        let install_uri = p
-            .install_uri
-            .clone()
-            .or_else(|| (prefix == "steam").then(|| format!("steam://install/{appid}")));
+        let install_uri = if update {
+            None
+        } else {
+            p.install_uri
+                .clone()
+                .or_else(|| (prefix == "steam").then(|| format!("steam://install/{appid}")))
+        };
         let spec = crate::downloads::StartSpec {
             key: p.path.clone(),
             name: p.name.clone(),
             backend,
             install_uri,
+            update,
         };
         let now = chrono::Utc::now().timestamp();
         let started = {
@@ -459,6 +600,28 @@ impl AppState {
         !locked(&self.downloads).queue.items.is_empty()
     }
 
+    /// A game is running (the downloads thread pauses tool downloads).
+    pub fn is_playing(&self) -> bool {
+        locked(&self.active).is_some()
+    }
+
+    pub fn pause_tool_downloads_for_game(&self) {
+        if locked(&self.downloads).pause_tools_for_game() {
+            self.save_downloads();
+        }
+    }
+
+    pub fn resume_tool_downloads_after_game(&self) {
+        if locked(&self.downloads).resume_tools_after_game(chrono::Utc::now().timestamp()) {
+            self.save_downloads();
+            self.wake_downloads();
+        }
+    }
+
+    pub fn pause_downloads_while_playing(&self) -> bool {
+        self.settings().pc_games.pause_while_playing
+    }
+
     pub fn move_download_to_front(&self, key: &str) {
         locked(&self.downloads).move_to_front(key);
         self.save_downloads();
@@ -473,6 +636,11 @@ impl AppState {
     }
 
     /// One tick: true when the queue changed, and the keys that just finished with their names.
+    /// The tool updated the game: its cache entry no longer reports an update.
+    pub fn mark_store_updated(&self, key: &str) {
+        gu_app::stores::mark_updated(&self.paths.cache_dir, key);
+    }
+
     pub fn tick_downloads(&self, now: i64) -> (bool, Vec<(String, String)>) {
         let mut m = locked(&self.downloads);
         let before = m.queue.clone();
@@ -566,19 +734,78 @@ impl AppState {
                 free: Some(free),
             });
         }
+        let (store, app) = match p.path.split_once(':') {
+            Some(("epic", app)) => (gu_pcgames::Store::Epic, app),
+            Some(("gog", app)) => (gu_pcgames::Store::Gog, app),
+            _ => {
+                return Ok(crate::downloads::InstallTarget {
+                    size: None,
+                    folder: String::new(),
+                    free: None,
+                })
+            }
+        };
+        let dirs = self.settings().pc_games.library_dirs;
+        let folder = gu_app::pc_library::dir_for(&dirs, store);
+        let _ = gu_app::pc_library::ensure_dir(&folder);
+        let size = match store {
+            gu_pcgames::Store::Epic => {
+                let id = Self::tool_id(store)?;
+                gu_app::store_auth::tool_exe(&self.paths, id).and_then(|exe| {
+                    gu_app::pc_library::epic_size(
+                        &exe,
+                        &gu_app::store_auth::legendary_config(&self.paths),
+                        app,
+                    )
+                    .ok()
+                    .flatten()
+                })
+            }
+            _ => {
+                let id = Self::tool_id(store)?;
+                gu_app::store_auth::tool_exe(&self.paths, id).and_then(|exe| {
+                    gu_app::pc_library::gog_info(
+                        &exe,
+                        &gu_app::store_auth::gogdl_auth_file(&self.paths),
+                        app,
+                    )
+                    .ok()
+                    .and_then(|i| i.size)
+                })
+            }
+        };
         Ok(crate::downloads::InstallTarget {
-            size: None,
-            folder: String::new(),
-            free: None,
+            size,
+            folder: folder.display().to_string(),
+            free: gu_app::disks::free_space(&folder),
         })
     }
 
-    /// Uninstalls from GameUnite: Steam's own uninstaller, else the store's page.
+    /// Changes the folder the next installs of a store go to.
+    pub fn set_library_dir(&self, store: gu_pcgames::Store, folder: &str) -> anyhow::Result<()> {
+        let dir = PathBuf::from(folder);
+        gu_app::pc_library::ensure_dir(&dir)?;
+        self.change_settings(|s| s.pc_games.library_dirs.set(store, dir))?;
+        Ok(())
+    }
+
+    /// Uninstalls from GameUnite: Steam's own uninstaller, Legendary/gogdl for tool installs,
+    /// else the store's page.
     pub fn uninstall_game(&self, id: GameId) -> anyhow::Result<()> {
         let p = locked(&self.lib)
             .launch_prefs(id)?
             .ok_or_else(|| anyhow!("game {id} is not in the library"))?;
         let appid = p.path.split(':').nth(1).unwrap_or_default();
+        if let Some(app) = p.path.strip_prefix("epic:") {
+            self.tool_uninstall(gu_pcgames::Store::Epic, app)?;
+            *locked(&self.sources) = None;
+            return Ok(());
+        }
+        if let Some(app) = p.path.strip_prefix("gog:") {
+            self.tool_uninstall(gu_pcgames::Store::Gog, app)?;
+            *locked(&self.sources) = None;
+            return Ok(());
+        }
         let uri = if p.path.starts_with("steam:") {
             format!("steam://uninstall/{appid}")
         } else {
@@ -589,6 +816,43 @@ impl AppState {
         };
         gu_launcher::spawn::open_uri(&uri)?;
         Ok(())
+    }
+
+    /// `legendary uninstall <app> -y`, or the gogdl install folder removed.
+    fn tool_uninstall(&self, store: gu_pcgames::Store, app: &str) -> anyhow::Result<()> {
+        let id = Self::tool_id(store)?;
+        let exe = gu_app::store_auth::tool_exe(&self.paths, id)
+            .ok_or_else(|| anyhow!("{id} is not installed"))?;
+        match store {
+            gu_pcgames::Store::Epic => {
+                let out = std::process::Command::new(&exe)
+                    .args(["uninstall", app, "-y"])
+                    .env(
+                        "LEGENDARY_CONFIG_PATH",
+                        gu_app::store_auth::legendary_config(&self.paths),
+                    )
+                    .output()?;
+                if !out.status.success() {
+                    anyhow::bail!("{}", String::from_utf8_lossy(&out.stderr).trim());
+                }
+                Ok(())
+            }
+            _ => {
+                let auth = gu_app::store_auth::gogdl_auth_file(&self.paths);
+                let info = gu_app::pc_library::gog_info(&exe, &auth, app)?;
+                let dirs = self.settings().pc_games.library_dirs;
+                let library = gu_app::pc_library::dir_for(&dirs, store);
+                let folder = info
+                    .folder
+                    .ok_or_else(|| anyhow!("gogdl does not know where {app} is installed"))?;
+                let dir = library.join(folder);
+                if dir.parent() != Some(library.as_path()) {
+                    anyhow::bail!("refusing to delete {}", dir.display());
+                }
+                std::fs::remove_dir_all(&dir)?;
+                Ok(())
+            }
+        }
     }
 
     pub fn set_downloads_waker(&self, tx: mpsc::Sender<()>) {

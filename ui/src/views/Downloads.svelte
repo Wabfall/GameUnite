@@ -39,6 +39,20 @@
     }
   }
 
+  async function togglePause(d: Download) {
+    try {
+      ui.setDownloads(
+        d.state.kind === "paused"
+          ? await api.downloadResume(d.key)
+          : await api.downloadPause(d.key),
+      );
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
+  }
+
+  const isTool = (d: Download) => d.backend === "legendary" || d.backend === "gogdl";
+
   async function play(d: Download) {
     try {
       const [g] = await api.search(d.key);
@@ -87,6 +101,10 @@
         <div class="actions">
           {#if current.backend === "steam"}
             <button class="fx btn" tabindex="-1" onclick={() => manage(current)}>{t("download.manage")}</button>
+          {:else if isTool(current)}
+            <button class="fx btn" tabindex="-1" onclick={() => togglePause(current)}>
+              {current.state.kind === "paused" ? t("download.resume") : t("download.pause")}
+            </button>
           {/if}
           <button class="fx btn ghost" tabindex="-1" onclick={() => forget(current.key)}>{t("download.remove")}</button>
         </div>

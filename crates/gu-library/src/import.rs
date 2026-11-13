@@ -156,6 +156,26 @@ const INSERT_SQL: &str = "INSERT INTO games (system_id, path, name, description,
     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?20, ?20)";
 
 impl Library {
+    /// Marks the store games whose tools report an update (D2). Other games keep `0`.
+    pub fn set_updates(&mut self, keys: &[String]) -> Result<()> {
+        let tx = self
+            .conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        tx.execute(
+            "UPDATE games SET update_available = 0 WHERE system_id = 'pcgames'",
+            [],
+        )?;
+        let mut stmt = tx.prepare_cached(
+            "UPDATE games SET update_available = 1 WHERE system_id = 'pcgames' AND path = ?1",
+        )?;
+        for key in keys {
+            stmt.execute([key])?;
+        }
+        drop(stmt);
+        tx.commit()?;
+        Ok(())
+    }
+
     pub fn apply_import(&mut self, batch: &ImportBatch, now: i64) -> Result<ImportReport> {
         let update = update_sql();
         let tx = self

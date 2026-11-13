@@ -76,6 +76,8 @@ pub struct GameSummary {
     pub remote_host: Option<String>,
     /// A local game that can also be played on this host.
     pub remote_alt_host: Option<String>,
+    /// A newer version is available (Epic / GOG through their tools, D2).
+    pub update_available: bool,
 }
 
 /// Where a game can be played remotely.
@@ -316,7 +318,7 @@ pub(crate) const SUMMARY_SELECT: &str = "SELECT g.id, g.system_id, s.name, g.nam
     CAST(substr(g.release_date, 1, 4) AS INTEGER), g.genre, g.rating, g.players_max, \
     COALESCE(u.favorite, 0), u.last_played, COALESCE(u.playtime_s, 0), COALESCE(u.play_count, 0), \
     (SELECT group_concat(kind, ',') FROM media m WHERE m.game_id = g.id), \
-    substr(g.description, 1, 400), g.hidden, g.installed, g.path, g.remote_host, g.remote_alt_host \
+    substr(g.description, 1, 400), g.hidden, g.installed, g.path, g.remote_host, g.remote_alt_host, g.update_available \
     FROM games g JOIN systems s ON s.id = g.system_id LEFT JOIN game_user u ON u.game_id = g.id";
 
 pub(crate) fn summary_from_row(r: &Row) -> rusqlite::Result<GameSummary> {
@@ -350,6 +352,7 @@ pub(crate) fn summary_from_row(r: &Row) -> rusqlite::Result<GameSummary> {
         key: r.get(16)?,
         remote_host: r.get(17)?,
         remote_alt_host: r.get(18)?,
+        update_available: r.get(19)?,
     })
 }
 

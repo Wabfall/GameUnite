@@ -1,11 +1,14 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod auth_window;
 mod commands;
 mod commands_downloads;
 mod commands_remote;
 mod commands_remote_client;
 mod commands_roots;
 mod commands_saves;
+mod commands_setup;
+mod commands_stores;
 mod console;
 mod downloads;
 mod events;
@@ -76,6 +79,10 @@ fn main() {
     // A data folder of its own (end-to-end tests): no single instance with the usual GameUnite,
     // no Windows start entry, no update check, and a WebView2 profile of its own.
     let isolated = std::env::var_os(gu_core::paths::DATA_DIR_ENV).is_some_and(|d| !d.is_empty());
+    if matches!(&cli, Some(gu_app::cli::CliCommand::Setup)) {
+        let _ = std::fs::remove_file(paths.setup_path());
+    }
+    let opens_setup = matches!(&cli, Some(gu_app::cli::CliCommand::Setup));
     if isolated && std::env::var_os("WEBVIEW2_USER_DATA_FOLDER").is_none() {
         std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", paths.cache_dir.join("webview"));
     }
@@ -91,6 +98,7 @@ fn main() {
     }
     let _log = init_logging(&paths.log_dir);
     tracing::info!("GameUnite {} starting", env!("CARGO_PKG_VERSION"));
+    let had_settings = paths.settings_path().is_file();
     let state = match AppState::load(paths) {
         Ok(s) => s,
         Err(e) => {
@@ -99,7 +107,13 @@ fn main() {
             std::process::exit(1);
         }
     };
-    state.set_startup(cli);
+    if !opens_setup {
+        commands_setup::ensure_state(&state, had_settings);
+    }
+    state.set_startup(match cli {
+        Some(gu_app::cli::CliCommand::Setup) => None,
+        other => other,
+    });
     if args.iter().any(|a| a == "--hidden") {
         state.set_start_hidden(true);
     }
@@ -196,6 +210,7 @@ fn main() {
             commands::install_store_game,
             commands_downloads::downloads,
             commands_downloads::install_game,
+            commands_downloads::update_game,
             commands_downloads::download_move_to_front,
             commands_downloads::download_remove,
             commands_downloads::download_pause,
@@ -203,6 +218,11 @@ fn main() {
             commands_downloads::manage_download,
             commands_downloads::install_target,
             commands_downloads::uninstall_game,
+            commands_downloads::set_library_dir,
+            commands_stores::store_connect,
+            commands_stores::store_connect_code,
+            commands_stores::store_login_url,
+            commands_stores::store_disconnect,
             commands::open_folder,
             commands::import_warnings,
             commands::check_update,
@@ -239,6 +259,11 @@ fn main() {
             commands::open_path,
             commands::pads,
             commands::set_player_one,
+            commands_setup::setup_state,
+            commands_setup::setup_step_info,
+            commands_setup::setup_step_apply,
+            commands_setup::setup_step_skip,
+            commands_setup::setup_reset,
             commands_remote::remote_status,
             commands_remote::remote_devices,
             commands_remote::remote_revoke,

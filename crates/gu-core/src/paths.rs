@@ -130,6 +130,11 @@ impl AppPaths {
         self.config_dir.join("settings.json")
     }
 
+    /// First-run setup progress (`S3`).
+    pub fn setup_path(&self) -> PathBuf {
+        self.config_dir.join("setup.json")
+    }
+
     pub fn thumbs_dir(&self) -> PathBuf {
         self.cache_dir.join("thumbs")
     }

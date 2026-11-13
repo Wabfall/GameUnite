@@ -86,6 +86,295 @@ pub fn disconnect_steam(cache_dir: &Path, secrets: &dyn Secrets) -> anyhow::Resu
     Ok(())
 }
 
+/// Cached answers of Legendary and gogdl for the import; the processes run here, never in
+/// `gu-pcgames`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ToolLists {
+    pub legendary_owned: Option<String>,
+    pub legendary_installed: Option<String>,
+    pub gog_installed: Option<String>,
+}
+
+impl ToolLists {
+    pub fn outputs(&self) -> gu_pcgames::ToolOutputs<'_> {
+        gu_pcgames::ToolOutputs {
+            legendary_owned: self.legendary_owned.as_deref(),
+            legendary_installed: self.legendary_installed.as_deref(),
+            gog_installed: self.gog_installed.as_deref(),
+        }
+    }
+}
+
+fn tool_file(cache_dir: &Path, name: &str) -> PathBuf {
+    cache_dir.join("stores").join(name)
+}
+
+pub fn legendary_owned_file(cache_dir: &Path) -> PathBuf {
+    tool_file(cache_dir, "legendary-owned.json")
+}
+
+pub fn legendary_installed_file(cache_dir: &Path) -> PathBuf {
+    tool_file(cache_dir, "legendary-installed.json")
+}
+
+pub fn gog_installed_file(cache_dir: &Path) -> PathBuf {
+    tool_file(cache_dir, "gog-installed.json")
+}
+
+fn tools_stamp(cache_dir: &Path) -> PathBuf {
+    tool_file(cache_dir, "tools.at")
+}
+
+/// Same lifetime as the Steam list.
+pub fn tools_need_refresh(cache_dir: &Path, now: i64) -> bool {
+    std::fs::read_to_string(tools_stamp(cache_dir))
+        .ok()
+        .and_then(|s| s.trim().parse::<i64>().ok())
+        .is_none_or(|at| now - at >= STEAM_TTL_S)
+}
+
+pub fn stamp_tools(cache_dir: &Path, now: i64) -> std::io::Result<()> {
+    std::fs::create_dir_all(cache_dir.join("stores"))?;
+    std::fs::write(tools_stamp(cache_dir), now.to_string())
+}
+
+/// A fresh sign-in should show the library now, not six hours later.
+pub fn forget_tools(cache_dir: &Path) {
+    let _ = std::fs::remove_file(tools_stamp(cache_dir));
+}
+
+fn run_tool(exe: &Path, args: &[&str], config: &Path) -> anyhow::Result<String> {
+    let mut c = std::process::Command::new(exe);
+    c.args(args).env("LEGENDARY_CONFIG_PATH", config);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    let out = c
+        .output()
+        .map_err(|e| anyhow::anyhow!("running {}: {e}", exe.display()))?;
+    if !out.status.success() {
+        let text = String::from_utf8_lossy(&out.stderr);
+        let last = text.lines().rev().find(|l| !l.trim().is_empty());
+        anyhow::bail!(
+            "{} {}: {}",
+            exe.display(),
+            args.join(" "),
+            last.unwrap_or("failed").trim()
+        );
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// Runs `legendary list --json` and `list-installed --json` and caches both. Returns the
+/// number of owned games.
+pub fn refresh_legendary(
+    cache_dir: &Path,
+    exe: &Path,
+    config: &Path,
+    now: i64,
+) -> anyhow::Result<usize> {
+    let owned = run_tool(exe, &["list", "--json"], config)?;
+    let installed = run_tool(exe, &["list-installed", "--json"], config)?;
+    let games: Vec<serde_json::Value> =
+        serde_json::from_str(&owned).map_err(|e| anyhow::anyhow!("legendary list: {e}"))?;
+    serde_json::from_str::<Vec<serde_json::Value>>(&installed)
+        .map_err(|e| anyhow::anyhow!("legendary list-installed: {e}"))?;
+    std::fs::create_dir_all(cache_dir.join("stores"))?;
+    std::fs::write(legendary_owned_file(cache_dir), &owned)?;
+    std::fs::write(legendary_installed_file(cache_dir), &installed)?;
+    stamp_tools(cache_dir, now)?;
+    Ok(games.len())
+}
+
+/// gogdl has no library command: Heroic's installed file (the tool's own record of installs)
+/// is copied for the offline import. Returns the number of installed games.
+pub fn cache_heroic_gog(cache_dir: &Path) -> anyhow::Result<usize> {
+    let src = gu_pcgames::platform::heroic_gog_installed();
+    let text =
+        std::fs::read_to_string(&src).map_err(|e| anyhow::anyhow!("{}: {e}", src.display()))?;
+    let v: serde_json::Value =
+        serde_json::from_str(&text).map_err(|e| anyhow::anyhow!("{}: {e}", src.display()))?;
+    let n = v
+        .get("installed")
+        .and_then(|i| i.as_array())
+        .map_or(0, Vec::len);
+    std::fs::create_dir_all(cache_dir.join("stores"))?;
+    std::fs::write(gog_installed_file(cache_dir), &text)?;
+    Ok(n)
+}
+
+pub fn tool_lists(cache_dir: &Path) -> ToolLists {
+    let read = |p: PathBuf| std::fs::read_to_string(p).ok();
+    ToolLists {
+        legendary_owned: read(legendary_owned_file(cache_dir)),
+        legendary_installed: read(legendary_installed_file(cache_dir)),
+        gog_installed: read(gog_installed_file(cache_dir)),
+    }
+}
+
+/// How often the tools are asked for updates.
+pub const UPDATES_TTL_S: i64 = 24 * 3600;
+
+fn updates_file(cache_dir: &Path) -> PathBuf {
+    tool_file(cache_dir, "updates.json")
+}
+
+fn updates_stamp(cache_dir: &Path) -> PathBuf {
+    tool_file(cache_dir, "updates.at")
+}
+
+pub fn updates_need_refresh(cache_dir: &Path, now: i64) -> bool {
+    std::fs::read_to_string(updates_stamp(cache_dir))
+        .ok()
+        .and_then(|s| s.trim().parse::<i64>().ok())
+        .is_none_or(|at| now - at >= UPDATES_TTL_S)
+}
+
+/// Library keys (`epic:<app>`, `gog:<id>`) whose tool reports an update.
+pub fn cached_updates(cache_dir: &Path) -> Vec<String> {
+    std::fs::read_to_string(updates_file(cache_dir))
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
+}
+
+fn write_updates(cache_dir: &Path, keys: &[String], now: i64) -> std::io::Result<()> {
+    std::fs::create_dir_all(cache_dir.join("stores"))?;
+    std::fs::write(updates_file(cache_dir), serde_json::to_string(keys)?)?;
+    std::fs::write(updates_stamp(cache_dir), now.to_string())
+}
+
+/// One CSV line, fields unquoted (`"a, b"` is one field).
+fn csv_line(line: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut field = String::new();
+    let mut quoted = false;
+    let mut chars = line.chars().peekable();
+    while let Some(c) = chars.next() {
+        match (quoted, c) {
+            (true, '"') => {
+                if chars.peek() == Some(&'"') {
+                    field.push('"');
+                    chars.next();
+                } else {
+                    quoted = false;
+                }
+            }
+            (false, '"') => quoted = true,
+            (false, ',') => out.push(std::mem::take(&mut field)),
+            (_, c) => field.push(c),
+        }
+    }
+    out.push(field);
+    out
+}
+
+/// `legendary list-installed --csv --check-updates`: the "Update available" column.
+pub fn refresh_legendary_updates(
+    cache_dir: &Path,
+    exe: &Path,
+    config: &Path,
+    now: i64,
+) -> anyhow::Result<usize> {
+    let text = run_tool(exe, &["list-installed", "--csv", "--check-updates"], config)?;
+    let mut lines = text.lines();
+    let header = csv_line(lines.next().unwrap_or_default());
+    let update_at = header
+        .iter()
+        .position(|h| h.trim() == "Update available")
+        .ok_or_else(|| anyhow::anyhow!("legendary: no update column"))?;
+    let keys: Vec<String> = lines
+        .filter_map(|l| {
+            let fields = csv_line(l);
+            let app = fields.first()?.trim();
+            let update = fields.get(update_at)?.trim().eq_ignore_ascii_case("true");
+            (update && !app.is_empty()).then(|| format!("epic:{app}"))
+        })
+        .collect();
+    write_updates(cache_dir, &keys, now)?;
+    Ok(keys.len())
+}
+
+/// The GOG side: gogdl has no update check, so each installed build id is compared with the
+/// one `gogdl info` reports.
+pub fn refresh_gog_updates(
+    cache_dir: &Path,
+    exe: &Path,
+    auth: &Path,
+    now: i64,
+) -> anyhow::Result<usize> {
+    let text = std::fs::read_to_string(gog_installed_file(cache_dir)).unwrap_or_default();
+    let v: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
+    let mut keys = Vec::new();
+    for r in v
+        .get("installed")
+        .and_then(|i| i.as_array())
+        .cloned()
+        .unwrap_or_default()
+    {
+        let id = r
+            .get("app_name")
+            .or_else(|| r.get("appName"))
+            .and_then(|a| a.as_str())
+            .unwrap_or_default()
+            .to_string();
+        let installed = r
+            .get("buildId")
+            .and_then(|b| b.as_str())
+            .unwrap_or_default();
+        if id.is_empty() || installed.is_empty() {
+            continue;
+        }
+        if let Ok(info) = gu_app_info(exe, auth, &id) {
+            if info.as_deref().is_some_and(|latest| latest != installed) {
+                keys.push(format!("gog:{id}"));
+            }
+        }
+    }
+    write_updates(cache_dir, &keys, now)?;
+    Ok(keys.len())
+}
+
+/// `buildId` of the latest build gogdl reports for a game.
+fn gu_app_info(exe: &Path, auth: &Path, id: &str) -> anyhow::Result<Option<String>> {
+    let auth_text = auth.to_string_lossy().into_owned();
+    let out = std::process::Command::new(exe)
+        .args([
+            "--auth-config-path",
+            &auth_text,
+            "info",
+            id,
+            "--platform",
+            "windows",
+        ])
+        .output()?;
+    if !out.status.success() {
+        anyhow::bail!("gogdl info {id} failed");
+    }
+    let text = String::from_utf8_lossy(&out.stdout);
+    let v: serde_json::Value = serde_json::from_str(text.trim()).unwrap_or_default();
+    Ok(v.get("buildId").and_then(|b| b.as_str()).map(String::from))
+}
+
+pub fn forget_updates(cache_dir: &Path) {
+    let _ = std::fs::remove_file(updates_stamp(cache_dir));
+}
+
+/// A game just updated: its "Update" pill goes without waiting for the next daily check.
+pub fn mark_updated(cache_dir: &Path, key: &str) {
+    let mut keys = cached_updates(cache_dir);
+    let before = keys.len();
+    keys.retain(|k| k != key);
+    if keys.len() != before {
+        let _ = std::fs::write(
+            updates_file(cache_dir),
+            serde_json::to_string(&keys).unwrap_or_default(),
+        );
+    }
+}
+
 /// Opens the store client on an owned game so the user can install it.
 pub fn open_install(lib: &gu_library::Library, id: gu_core::GameId) -> anyhow::Result<()> {
     let p = lib
@@ -170,5 +459,57 @@ mod tests {
         assert!(crate::credentials::steam_key(&secrets).is_none());
         assert!(owned_cached(tmp.path(), tmp.path()).is_empty());
         assert!(refreshed_at(tmp.path()).is_none());
+    }
+
+    #[test]
+    fn tool_lists_are_read_from_the_cache_and_expire() {
+        let tmp = tempfile::tempdir().unwrap();
+        assert!(tools_need_refresh(tmp.path(), 1000));
+        std::fs::create_dir_all(tmp.path().join("stores")).unwrap();
+        std::fs::write(legendary_owned_file(tmp.path()), r#"[{"app_name":"Min"}]"#).unwrap();
+        std::fs::write(legendary_installed_file(tmp.path()), "[]").unwrap();
+        std::fs::write(gog_installed_file(tmp.path()), r#"{"installed":[]}"#).unwrap();
+        stamp_tools(tmp.path(), 1000).unwrap();
+        let lists = tool_lists(tmp.path());
+        assert_eq!(
+            lists.outputs().legendary_owned,
+            Some(r#"[{"app_name":"Min"}]"#)
+        );
+        assert_eq!(lists.outputs().legendary_installed, Some("[]"));
+        assert_eq!(lists.outputs().gog_installed, Some(r#"{"installed":[]}"#));
+        assert!(!tools_need_refresh(tmp.path(), 1000 + 3600));
+        assert!(tools_need_refresh(tmp.path(), 1000 + 7 * 3600));
+        forget_tools(tmp.path());
+        assert!(
+            tools_need_refresh(tmp.path(), 1001),
+            "a sign-in refreshes now"
+        );
+    }
+
+    #[test]
+    fn csv_updates_are_parsed_with_quoted_titles() {
+        assert_eq!(
+            csv_line(r#"Min,"Hades, Deluxe",1.0,1.1,True,x"#),
+            vec!["Min", "Hades, Deluxe", "1.0", "1.1", "True", "x"]
+        );
+        assert_eq!(csv_line(r#"A,"say ""hi""""#), vec!["A", "say \"hi\""]);
+    }
+
+    #[test]
+    fn update_keys_are_read_from_the_cache() {
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(tmp.path().join("stores")).unwrap();
+        assert!(cached_updates(tmp.path()).is_empty());
+        std::fs::write(updates_file(tmp.path()), r#"["epic:Min","gog:9"]"#).unwrap();
+        assert_eq!(
+            cached_updates(tmp.path()),
+            vec!["epic:Min".to_string(), "gog:9".to_string()]
+        );
+        assert!(updates_need_refresh(tmp.path(), 1000));
+        std::fs::write(updates_stamp(tmp.path()), "1000").unwrap();
+        assert!(!updates_need_refresh(tmp.path(), 1000 + 3600));
+        assert!(updates_need_refresh(tmp.path(), 1000 + UPDATES_TTL_S));
+        forget_updates(tmp.path());
+        assert!(updates_need_refresh(tmp.path(), 1001));
     }
 }

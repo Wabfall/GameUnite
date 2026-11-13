@@ -14,7 +14,7 @@ pub const QUICK_EXIT_S: u64 = 5;
 /// What the connecting card shows.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(tag = "step", rename_all = "camelCase")]
-#[ts(export)]
+#[ts(export, rename = "RemoteStep")]
 pub enum Step {
     Connecting,
     Waking,

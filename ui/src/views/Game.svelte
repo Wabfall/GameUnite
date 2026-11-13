@@ -188,7 +188,7 @@
               <button class="fx btn" data-act="remote" tabindex="-1" onclick={() => ui.launchRemote(g.id, g.name)}>
                 <svg viewBox="0 0 16 16"><path d={PLAY} /></svg>{t("game.play_on", { host: remoteHost })}
               </button>
-            {:else if g.installed === false || dl}
+            {:else if g.installed === false || dl || g.updateAvailable}
               <InstallPanel {g} {store} />
             {:else if resume}
                 <button class="fx btn" data-act="continue" tabindex="-1" onclick={() => ui.launch(g.id, g.name, null, "continue", "local")}>

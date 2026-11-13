@@ -80,12 +80,17 @@ pub enum CliCommand {
     RemotePair(String),
     /// Prints the library a paired host shares, as JSON.
     RemoteLibrary(String),
+    /// Forgets the setup progress and opens the first-run setup.
+    Setup,
 }
 
 impl CliCommand {
     /// Runs without the interface, output on the console.
     pub fn is_console(&self) -> bool {
-        !matches!(self, CliCommand::Launch(_) | CliCommand::Continue)
+        !matches!(
+            self,
+            CliCommand::Launch(_) | CliCommand::Continue | CliCommand::Setup
+        )
     }
 }
 
@@ -176,6 +181,7 @@ pub fn parse_flags(args: &[String]) -> anyhow::Result<Option<CliCommand>> {
             "--remote-hosts" => cmd = Some(CliCommand::RemoteHosts),
             "--remote-pair" => cmd = Some(CliCommand::RemotePair(value(&mut it, a)?)),
             "--remote-library" => cmd = Some(CliCommand::RemoteLibrary(value(&mut it, a)?)),
+            "--setup" => cmd = Some(CliCommand::Setup),
             "--limit" => limit = value(&mut it, a)?.parse().context("--limit")?,
             "--json" => {}
             "--hidden" => {}
@@ -822,6 +828,7 @@ pub fn run_console(
             Ok(serde_json::to_string_pretty(&client.library()?)? + "\n")
         }
         CliCommand::Launch(_) | CliCommand::Continue => bail!("this command opens the interface"),
+        CliCommand::Setup => Ok(String::new()),
     }
 }
 
@@ -937,6 +944,8 @@ mod tests {
         );
         assert!(parse(&["--launch"]).is_err());
         assert!(parse(&["--nope"]).is_err());
+        assert_eq!(parse(&["--setup"]).unwrap(), Some(CliCommand::Setup));
+        assert!(!CliCommand::Setup.is_console());
         assert!(CliCommand::Import.is_console());
         assert!(!CliCommand::Continue.is_console());
     }

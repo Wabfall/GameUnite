@@ -16,6 +16,8 @@ import type { RemoteStatus } from "../bindings/RemoteStatus";
 import type { RootRow } from "../bindings/RootRow";
 import type { UnrecognisedRow } from "../bindings/UnrecognisedRow";
 import type { Settings } from "../bindings/Settings";
+import type { SetupState } from "../bindings/SetupState";
+import type { Step } from "../bindings/Step";
 import type { StoresStatus } from "../bindings/StoresStatus";
 import type { SystemEntry } from "../bindings/SystemEntry";
 import type { Tier } from "../bindings/Tier";
@@ -52,6 +54,7 @@ export type SectionCtx = {
   apollo: ApolloStatus | null;
   roots: RootRow[];
   unrecognised: UnrecognisedRow[];
+  setup: SetupState | null;
   /** A code exists (Kiosk and Kid modes). */
   hasCode: boolean;
 };
@@ -76,11 +79,12 @@ export const emptyContext = (): SectionCtx => ({
   apollo: null,
   roots: [],
   unrecognised: [],
+  setup: null,
   hasCode: false,
 });
 
 export async function loadContext(): Promise<SectionCtx> {
-  const [themes, systems, collections, scripts, about, warnings, home, mode, inputMap, quality, cheevosUser, stores, remoteDevices, remoteStatus, remoteFound, remoteClientHosts, apollo, roots, unrecognised] = await Promise.all([
+  const [themes, systems, collections, scripts, about, warnings, home, mode, inputMap, quality, cheevosUser, stores, remoteDevices, remoteStatus, remoteFound, remoteClientHosts, apollo, roots, unrecognised, setup] = await Promise.all([
     api.themes().catch(() => []),
     api.systemList().catch(() => []),
     api.collections(true).catch(() => []),
@@ -100,8 +104,9 @@ export async function loadContext(): Promise<SectionCtx> {
     api.remoteApolloStatus().catch(() => null),
     api.rootsList().catch(() => []),
     api.unrecognisedList().catch(() => []),
+    api.setupState().catch(() => null),
   ]);
-  return { themes, systems, collections, scripts, about, warnings, home, inputMap, quality, cheevosUser, stores, remoteDevices, remoteStatus, remoteFound, remoteClientHosts, apollo, roots, unrecognised, theme: null, hasCode: mode?.hasCode ?? false };
+  return { themes, systems, collections, scripts, about, warnings, home, inputMap, quality, cheevosUser, stores, remoteDevices, remoteStatus, remoteFound, remoteClientHosts, apollo, roots, unrecognised, setup, theme: null, hasCode: mode?.hasCode ?? false };
 }
 
 const toggle = (id: string, label: string, path: string, needs?: Need): Item => ({ kind: "toggle", id, label, path, needs });
@@ -356,6 +361,29 @@ function libraryItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
 }
 
 function storesItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
+  const connectByCode = async (store: "epic" | "gog") => {
+    try {
+      const url = await api.storeLoginUrl(store);
+      await ui.askText(
+        t("store.phone"),
+        "",
+        async (code) => {
+          try {
+            await api.storeConnectCode(store, code);
+            await ui.closeModal();
+            ui.settingsVersion++;
+            ui.notify(t(`store.${store}.connected`));
+          } catch (e) {
+            await ui.closeModal();
+            ui.notify(ui.errorText(e));
+          }
+        },
+        { hint: t("store.phone.hint", { url }) },
+      );
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
+  };
   const st = c.stores;
   const connected = st?.steamConnected ?? false;
   const when = st?.steamRefreshedAt
@@ -391,6 +419,25 @@ function storesItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
       ui.notify(ui.errorText(e));
     }
   };
+  const connectTool = async (store: "epic" | "gog") => {
+    try {
+      await api.storeConnect(store);
+      ui.settingsVersion++;
+      ui.notify(t(`store.${store}.connected`));
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
+  };
+  const disconnectTool = async (store: "epic" | "gog") => {
+    if (!(await ui.confirm(t(`store.${store}.disconnect`), t(`store.${store}.disconnect`)))) return;
+    try {
+      await api.storeDisconnect(store);
+      ui.settingsVersion++;
+      ui.notify(t(`store.${store}.disconnected`));
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
+  };
   return [
     toggle("steam", "Steam", "pcGames.steam"),
     {
@@ -401,7 +448,25 @@ function storesItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
       run: connected ? disconnect : connect,
     },
     toggle("epic", "Epic Games", "pcGames.epic"),
+    {
+      kind: "action",
+      id: "epicAccount",
+      label: t("store.epic.account"),
+      value: st?.epicConnected ? t("store.epic.connected") : t("store.epic.connect"),
+      run: () => (st?.epicConnected ? disconnectTool("epic") : connectTool("epic")),
+    },
+    { kind: "action", id: "epicPhone", label: t("store.phone"), value: "", run: () => connectByCode("epic") },
     toggle("gog", "GOG", "pcGames.gog"),
+    {
+      kind: "action",
+      id: "gogAccount",
+      label: t("store.gog.account"),
+      value: st?.gogConnected ? t("store.gog.connected") : t("store.gog.connect"),
+      run: () => (st?.gogConnected ? disconnectTool("gog") : connectTool("gog")),
+    },
+    { kind: "action", id: "gogPhone", label: t("store.phone"), value: "", run: () => connectByCode("gog") },
+    { kind: "info", id: "toolsNote", label: "", value: t("store.tools.note") },
+    toggle("pauseDownloads", t("download.pause_while_playing"), "pcGames.pauseWhilePlaying"),
     toggle("ubisoft", "Ubisoft Connect", "pcGames.ubisoft"),
     toggle("ea", "EA app", "pcGames.ea"),
     toggle("battlenet", "Battle.net", "pcGames.battlenet"),
@@ -872,6 +937,33 @@ function scraperItems(s: Settings, _c: SectionCtx, a: Actions): Item[] {
   ];
 }
 
+function setupItems(_s: Settings, c: SectionCtx, a: Actions): Item[] {
+  const steps = c.setup?.steps ?? {};
+  const skipped = Object.values(steps).filter((r) => r?.status === "skipped").length;
+  const failed = Object.entries(steps)
+    .filter(([, r]) => r?.status === "failed")
+    .map(([step]) => step as Step);
+  return [
+    { kind: "action", id: "run", label: t("setup.run"), run: () => a.resetSetup() },
+    {
+      kind: "info",
+      id: "skipped",
+      label: t("setup.skipped"),
+      value: skipped ? t("setup.skipped.n", { n: skipped }) : t("setup.skipped.none"),
+    },
+    { kind: "sep", id: "setupSep" },
+    ...failed.map(
+      (step): Item => ({
+        kind: "action",
+        id: `setup:${step}`,
+        label: t(`setup.step.${step}`),
+        value: t("setup.redo"),
+        run: () => a.openSetup(step),
+      }),
+    ),
+  ];
+}
+
 type Builder = (s: Settings, c: SectionCtx, a: Actions) => Item[];
 
 /** Filled section by section (tasks 14 to 18). */
@@ -891,6 +983,7 @@ const BUILDERS: Partial<Record<SectionId, Builder>> = {
   theme: themeItems,
   parental: parentalItems,
   events: eventsItems,
+  setup: setupItems,
   about: aboutItems,
 };
 

@@ -1,0 +1,429 @@
+//! First-run setup commands (standalone S3): state, per-step information and actions.
+
+use crate::state::AppState;
+use gu_app::setup::probe;
+use gu_app::setup::scratch;
+use gu_app::setup::steps::{self, AccountsInfo, PlayersInfo, RomsInfo, StoresInfo, WelcomeInfo};
+use gu_app::setup::{load, save, SetupState, Step, StepStatus};
+use gu_library::GameQuery;
+use gu_library::SystemRow;
+use std::collections::BTreeSet;
+use std::path::Path;
+use std::time::{Duration, UNIX_EPOCH};
+use tauri::{AppHandle, Manager};
+
+type CmdResult<T> = Result<T, String>;
+
+fn err(e: anyhow::Error) -> String {
+    tracing::warn!("{e:#}");
+    format!("{e:#}")
+}
+
+fn now() -> i64 {
+    chrono::Utc::now().timestamp()
+}
+
+fn systems_with_games(state: &AppState) -> Vec<String> {
+    state
+        .systems()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|s: &SystemRow| s.game_count > 0)
+        .map(|s| s.id)
+        .collect()
+}
+
+/// Emulator ids present on the machine, by any of the three ways GameUnite finds them.
+fn present_emulators(state: &AppState) -> BTreeSet<String> {
+    let mut out: BTreeSet<String> = gu_app::emulators::installed(&state.paths)
+        .emulators
+        .keys()
+        .cloned()
+        .collect();
+    let settings = state.settings();
+    for c in gu_app::discover::chosen(&state.paths, &settings) {
+        out.insert(c.id);
+    }
+    let mut src = gu_app::pipeline::load_sources(
+        &settings,
+        &std::env::var_os("GAMEUNITE_HOME")
+            .map(std::path::PathBuf::from)
+            .or_else(dirs::home_dir)
+            .unwrap_or_else(|| std::path::PathBuf::from(".")),
+        &state.paths.systems_dir(),
+    );
+    gu_app::emulators::add_installed(
+        &mut src.rules,
+        &gu_app::emulators::installed(&state.paths),
+        &state.paths.emulators_dir(),
+    );
+    gu_app::discover::add_found(
+        &mut src.rules,
+        &gu_app::discover::chosen(&state.paths, &settings),
+    );
+    for (_, exe) in gu_app::resolve::default_programs(&src, &gu_launcher::RealEnv) {
+        if let Some(d) = gu_emu::identify(&exe) {
+            out.insert(d.id.to_string());
+        }
+    }
+    out
+}
+
+/// At start-up: an existing install is not sent to the setup, and a step whose result got
+/// worse is asked again.
+pub fn ensure_state(state: &AppState, had_settings: bool) {
+    let path = state.paths.setup_path();
+    if !path.is_file() {
+        let games = state
+            .systems()
+            .map(|rows| rows.iter().any(|s| s.game_count > 0))
+            .unwrap_or(false);
+        if had_settings || games {
+            if let Err(e) = save(&path, &SetupState::for_existing_install()) {
+                tracing::warn!("setup.json: {e}");
+            }
+        }
+        return;
+    }
+    let mut setup = load(&path);
+    if setup
+        .answers
+        .get("existingInstall")
+        .and_then(|v| v.as_bool())
+        == Some(true)
+    {
+        return;
+    }
+    if setup.status(Step::Roms).is_some()
+        && state
+            .library_roots()
+            .iter()
+            .any(|r| !gu_app::watch::is_network(&r.path) && !r.path.is_dir())
+    {
+        setup.reopen(Step::Roms);
+    }
+    if setup.status(Step::Emulators).is_some() {
+        let systems = systems_with_games(state);
+        if !systems.is_empty() {
+            let info = steps::emulators_info(
+                &systems,
+                &present_emulators(state),
+                &gu_app::emulators::catalog(),
+            );
+            if info
+                .systems
+                .iter()
+                .any(|s| !s.present && (s.install || s.guided))
+            {
+                setup.reopen(Step::Emulators);
+            }
+        }
+    }
+    if let Err(e) = save(&path, &setup) {
+        tracing::warn!("setup.json: {e}");
+    }
+}
+
+fn value_at<'a>(answers: &'a serde_json::Value, key: &str) -> Option<&'a serde_json::Value> {
+    answers.get(key)
+}
+
+fn strings_at(answers: &serde_json::Value, key: &str) -> Vec<String> {
+    value_at(answers, key)
+        .and_then(|v| v.as_array())
+        .map(|a| {
+            a.iter()
+                .filter_map(|v| v.as_str().map(String::from))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn bool_at(answers: &serde_json::Value, key: &str) -> Option<bool> {
+    value_at(answers, key).and_then(|v| v.as_bool())
+}
+
+/// Last modification of `es_settings.xml`, in Unix seconds.
+fn last_used(data_dir: &Path) -> Option<i64> {
+    let modified = std::fs::metadata(data_dir.join("settings").join("es_settings.xml"))
+        .ok()?
+        .modified()
+        .ok()?;
+    modified
+        .duration_since(UNIX_EPOCH)
+        .ok()
+        .map(|d| d.as_secs() as i64)
+}
+
+fn step_info(state: &AppState, step: Step) -> anyhow::Result<serde_json::Value> {
+    let settings = state.settings();
+    let src = gu_app::pipeline::load_sources(
+        &settings,
+        &std::env::var_os("GAMEUNITE_HOME")
+            .map(std::path::PathBuf::from)
+            .or_else(dirs::home_dir)
+            .unwrap_or_else(|| std::path::PathBuf::from(".")),
+        &state.paths.systems_dir(),
+    );
+    Ok(match step {
+        Step::Welcome => {
+            let pad = state.pad_state();
+            serde_json::to_value(WelcomeInfo {
+                language: settings.language.clone(),
+                pad: pad.as_ref().map(|p| p.name.clone()),
+                pad_kind: pad.as_ref().map(|p| p.kind.as_str().to_string()),
+            })?
+        }
+        Step::Existing => {
+            let location = src.location.as_ref().map(|l| l.data_dir.clone());
+            let games = state.count_games(&GameQuery::default()).unwrap_or(0) as u32;
+            let used = location.as_deref().and_then(last_used);
+            serde_json::to_value(steps::existing_info(
+                location.as_deref(),
+                games,
+                used,
+                now(),
+            ))?
+        }
+        Step::Stores => {
+            let st = state.stores_status();
+            let mut detected = std::collections::BTreeMap::new();
+            detected.insert(
+                "steam".to_string(),
+                gu_pcgames::platform::steam_dir().is_some(),
+            );
+            detected.insert("gog".to_string(), st.gog_galaxy);
+            detected.insert("epic".to_string(), st.legendary);
+            serde_json::to_value(StoresInfo {
+                steam_installed: gu_pcgames::platform::steam_dir().is_some(),
+                gog_galaxy: st.gog_galaxy,
+                heroic: st.legendary,
+                steam_connected: st.steam_connected,
+                steam_id: st.steam_id.clone(),
+                steam_owned: st.steam_owned as u32,
+                detected,
+            })?
+        }
+        Step::Roms => serde_json::to_value(RomsInfo {
+            candidates: probe::probe(
+                &probe::default_starts(),
+                gu_systems::catalog(),
+                Duration::from_secs(3),
+            ),
+            scratch_systems: scratch::default_systems(&gu_install::Catalog::embedded()),
+        })?,
+        Step::Emulators => {
+            let systems = systems_with_games(state);
+            serde_json::to_value(steps::emulators_info(
+                &systems,
+                &present_emulators(state),
+                &gu_app::emulators::catalog(),
+            ))?
+        }
+        Step::Bios => {
+            let systems = systems_with_games(state);
+            let table = gu_install::bios::table_embedded();
+            let mut src = src;
+            gu_app::emulators::add_installed(
+                &mut src.rules,
+                &gu_app::emulators::installed(&state.paths),
+                &state.paths.emulators_dir(),
+            );
+            gu_app::discover::add_found(
+                &mut src.rules,
+                &gu_app::discover::chosen(&state.paths, &settings),
+            );
+            let folder = |system: &str| {
+                let def = table.get(system)?;
+                let exe = gu_app::resolve::default_programs(&src, &gu_launcher::RealEnv)
+                    .into_iter()
+                    .map(|(_, exe)| exe)
+                    .find(|exe| gu_emu::identify(exe).is_some_and(|d| d.id == def.emulator));
+                gu_app::emulators::bios_folder(def, &|id| {
+                    if id == def.emulator {
+                        exe.clone()
+                    } else {
+                        None
+                    }
+                })
+            };
+            serde_json::to_value(steps::bios_info(&systems, &table, &folder))?
+        }
+        Step::Players => serde_json::to_value(PlayersInfo {
+            players: state.players(),
+        })?,
+        Step::Quality => serde_json::to_value(gu_app::quality::quality_info(
+            &gu_quality::hardware::Probe,
+            &state.paths.cache_dir.join("display-target.json"),
+            &settings.quality,
+            0,
+        ))?,
+        Step::Accounts => serde_json::to_value(AccountsInfo {
+            scraper: state.scrape_status().account,
+            cheevos: state.cheevos_account(),
+        })?,
+        Step::Startup => serde_json::to_value(steps::StartupInfo {
+            start_with_windows: settings.interface.start_with_windows,
+            fullscreen: settings.interface.start_fullscreen,
+        })?,
+        Step::Summary => {
+            let mut running = Vec::new();
+            if state.install_progress().job.is_some() {
+                running.push(Step::Emulators);
+            }
+            let setup = load(&state.paths.setup_path());
+            serde_json::to_value(steps::summary(&setup, &running))?
+        }
+    })
+}
+
+fn apply_step(app: &AppHandle, step: Step, answers: &serde_json::Value) -> anyhow::Result<()> {
+    let state = app.state::<AppState>();
+    match step {
+        Step::Welcome => {
+            if let Some(language) = value_at(answers, "language").and_then(|v| v.as_str()) {
+                state.settings_set("language", serde_json::json!(language))?;
+            }
+            if let Some(density) = value_at(answers, "density").and_then(|v| v.as_str()) {
+                state.settings_set("display.density", serde_json::json!(density))?;
+            }
+            if let Some(fullscreen) = bool_at(answers, "fullscreen") {
+                state.settings_set("interface.startFullscreen", serde_json::json!(fullscreen))?;
+            }
+        }
+        Step::Existing => {
+            if bool_at(answers, "import").unwrap_or(true) {
+                if let Some(sync) = bool_at(answers, "sync") {
+                    state.settings_set("esde.writeBack", serde_json::json!(sync))?;
+                }
+                crate::commands::start_import(app.clone());
+            }
+        }
+        Step::Stores => {
+            if let Some(map) = value_at(answers, "stores").and_then(|v| v.as_object()) {
+                for key in ["steam", "epic", "ubisoft", "gog", "ea", "battlenet", "xbox"] {
+                    if let Some(on) = map.get(key).and_then(|v| v.as_bool()) {
+                        state.settings_set(&format!("pcGames.{key}"), serde_json::json!(on))?;
+                    }
+                }
+            }
+        }
+        Step::Roms => {
+            if bool_at(answers, "scratch").unwrap_or(false) {
+                if let Some(drive) = value_at(answers, "scratchDrive").and_then(|v| v.as_str()) {
+                    let systems = strings_at(answers, "scratchSystems");
+                    let systems = if systems.is_empty() {
+                        scratch::default_systems(&gu_install::Catalog::embedded())
+                    } else {
+                        systems
+                    };
+                    let root = scratch::create(Path::new(drive), &systems, gu_systems::catalog())?;
+                    state.change_settings(|s| {
+                        gu_app::roots::add_root(&mut s.library, root, None);
+                    })?;
+                }
+            }
+            if let Some(roots) = value_at(answers, "roots").and_then(|v| v.as_array()) {
+                for root in roots {
+                    let Some(path) = root.get("path").and_then(|v| v.as_str()) else {
+                        continue;
+                    };
+                    let system = root
+                        .get("system")
+                        .and_then(|v| v.as_str())
+                        .map(String::from);
+                    state.change_settings(|s| {
+                        gu_app::roots::add_root(
+                            &mut s.library,
+                            std::path::PathBuf::from(path),
+                            system.clone(),
+                        );
+                    })?;
+                }
+            }
+            for path in strings_at(answers, "extraPaths") {
+                state.change_settings(|s| {
+                    gu_app::roots::add_root(&mut s.library, std::path::PathBuf::from(path), None);
+                })?;
+            }
+            crate::rom_watch::restart(app);
+            crate::commands::start_import(app.clone());
+        }
+        Step::Emulators => {
+            state.run_discovery()?;
+            let wanted: BTreeSet<String> = strings_at(answers, "install").into_iter().collect();
+            if !wanted.is_empty() {
+                for id in wanted {
+                    state.queue_install(crate::state::InstallJob::Install { id });
+                }
+            }
+        }
+        Step::Bios => {
+            if let Some(folder) = value_at(answers, "folder").and_then(|v| v.as_str()) {
+                if !folder.is_empty() {
+                    state.import_system_files(Path::new(folder))?;
+                }
+            }
+        }
+        Step::Players | Step::Accounts | Step::Summary => {}
+        Step::Quality => {
+            if let Some(widescreen) = bool_at(answers, "widescreen") {
+                state.settings_set("quality.widescreen", serde_json::json!(widescreen))?;
+            }
+        }
+        Step::Startup => {
+            if let Some(on) = bool_at(answers, "startWithWindows") {
+                state.settings_set("interface.startWithWindows", serde_json::json!(on))?;
+            }
+            if let Some(on) = bool_at(answers, "fullscreen") {
+                state.settings_set("interface.startFullscreen", serde_json::json!(on))?;
+            }
+            state.sync_autostart();
+        }
+    }
+    Ok(())
+}
+
+fn record(app: &AppHandle, step: Step, status: StepStatus) -> CmdResult<()> {
+    let state = app.state::<AppState>();
+    let path = state.paths.setup_path();
+    let mut setup = load(&path);
+    setup.mark(step, status, now());
+    save(&path, &setup).map_err(|e| e.to_string())
+}
+
+#[tauri::command(async)]
+pub fn setup_state(app: AppHandle) -> SetupState {
+    load(&app.state::<AppState>().paths.setup_path())
+}
+
+#[tauri::command(async)]
+pub fn setup_step_info(app: AppHandle, step: Step) -> CmdResult<serde_json::Value> {
+    step_info(&app.state::<AppState>(), step).map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn setup_step_apply(app: AppHandle, step: Step, answers: serde_json::Value) -> CmdResult<()> {
+    match apply_step(&app, step, &answers) {
+        Ok(()) => record(&app, step, StepStatus::Done),
+        Err(e) => {
+            let _ = record(&app, step, StepStatus::Failed);
+            Err(err(e))
+        }
+    }
+}
+
+#[tauri::command(async)]
+pub fn setup_step_skip(app: AppHandle, step: Step) -> CmdResult<()> {
+    record(&app, step, StepStatus::Skipped)
+}
+
+#[tauri::command(async)]
+pub fn setup_reset(app: AppHandle) -> CmdResult<()> {
+    let path = app.state::<AppState>().paths.setup_path();
+    match std::fs::remove_file(&path) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(e.to_string()),
+    }
+}

@@ -175,6 +175,10 @@ pub struct PcGamesSettings {
     pub exclude: Vec<String>,
     /// Skip ES-DE `windows` entries that launch a detected store game.
     pub hide_esde_duplicates: bool,
+    /// D2: folders Epic and GOG installs go to (proposed on first install).
+    pub library_dirs: crate::pc_library::PcGameDirs,
+    /// D2: stop tool downloads while a game runs (default on).
+    pub pause_while_playing: bool,
 }
 
 impl Default for PcGamesSettings {
@@ -191,6 +195,8 @@ impl Default for PcGamesSettings {
             steam_id: None,
             exclude: Vec::new(),
             hide_esde_duplicates: true,
+            library_dirs: crate::pc_library::PcGameDirs::default(),
+            pause_while_playing: true,
         }
     }
 }

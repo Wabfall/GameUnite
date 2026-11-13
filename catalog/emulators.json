@@ -1,5 +1,5 @@
 {
-  "catalogVersion": 3,
+  "catalogVersion": 4,
   "emulators": [
     {
       "id": "azahar",
@@ -145,6 +145,54 @@
         "archive": "zip",
         "root": "",
         "exe": "flycast.exe",
+        "portable": []
+      }
+    },
+    {
+      "id": "gogdl",
+      "name": "gogdl",
+      "kind": "tool",
+      "systems": [],
+      "license": "GPL-3.0-only",
+      "licenseUrl": "https://github.com/Heroic-Games-Launcher/heroic-gogdl/blob/main/LICENSE",
+      "homepage": "https://github.com/Heroic-Games-Launcher/heroic-gogdl",
+      "donateUrl": null,
+      "policy": "direct",
+      "policyNote": "GPL-3.0; official single-file Windows asset on GitHub releases",
+      "downloadPage": null,
+      "assetPattern": null,
+      "windows-x64": {
+        "version": "1.4.0",
+        "url": "https://github.com/Heroic-Games-Launcher/heroic-gogdl/releases/download/v1.4.0/gogdl_windows_x86_64.exe",
+        "sha256": "291b653e6dbf7a394a3342ed0ebcea2cbc83e5f66d030777d65ccdd60d18ab02",
+        "size": 12471749,
+        "archive": "exe",
+        "root": "",
+        "exe": "gogdl.exe",
+        "portable": []
+      }
+    },
+    {
+      "id": "legendary",
+      "name": "Legendary",
+      "kind": "tool",
+      "systems": [],
+      "license": "GPL-3.0-only",
+      "licenseUrl": "https://github.com/legendary-gl/legendary/blob/master/LICENSE",
+      "homepage": "https://github.com/legendary-gl/legendary",
+      "donateUrl": null,
+      "policy": "direct",
+      "policyNote": "GPL-3.0; official single-file Windows asset on GitHub releases",
+      "downloadPage": null,
+      "assetPattern": null,
+      "windows-x64": {
+        "version": "0.21.1",
+        "url": "https://github.com/legendary-gl/legendary/releases/download/0.21.1/legendary_windows_x64.exe",
+        "sha256": "6be77857dc0a6dd33ea7442ce8b5291944ec6da53757f81ca95b57ce794baf5b",
+        "size": 17654404,
+        "archive": "exe",
+        "root": "",
+        "exe": "legendary.exe",
         "portable": []
       }
     },

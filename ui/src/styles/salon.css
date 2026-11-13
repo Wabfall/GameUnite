@@ -371,6 +371,7 @@ body.reduced *, body.reduced *::before, body.reduced *::after { transition-durat
 .tile .dl-ring { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); }
 .tile .dl-queue, .tile .dl-failed { position: absolute; top: 7px; left: 7px; padding: 2px 8px; border-radius: 999px; background: rgba(var(--ink-rgb), .78); font-size: calc(10px * var(--fs)); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 .tile .dl-failed { color: var(--warn, #e0a64b); }
+.tile .dl-update { position: absolute; top: 7px; right: 7px; padding: 2px 8px; border-radius: 999px; background: var(--warn, #e0a64b); color: #000; font-size: calc(10px * var(--fs)); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 .install-panel { display: flex; flex-direction: column; gap: 10px; width: min(460px, 100%); }
 .install-panel .bar { width: 100%; }
 .ip-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: calc(14px * var(--fs)); color: var(--fg-dim); }

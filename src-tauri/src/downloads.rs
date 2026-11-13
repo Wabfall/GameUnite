@@ -5,13 +5,20 @@
 //! [`start`].
 
 use gu_downloads::client::ClientTracker;
+use gu_downloads::gogdl::GogdlParser;
+use gu_downloads::legendary::LegendaryParser;
 use gu_downloads::steam::{steam_libraries, SteamTracker};
+use gu_downloads::tool::{RealRunner, ToolPlan, ToolTracker};
 use gu_downloads::{now_s, Backend, Download, Progress, Queue, State};
-use std::collections::HashMap;
+use gu_pcgames::Store;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager as _};
+
+use crate::state::AppState;
+use gu_core::AppPaths;
 
 /// Where an install goes, for the game page's install panel.
 #[derive(Debug, Clone, serde::Serialize, ts_rs::TS)]
@@ -30,6 +37,10 @@ pub struct InstallTarget {
 /// What a tracker reports for its install.
 pub trait Tracker: Send {
     fn poll_at(&mut self, now: i64) -> (State, Progress);
+    /// Stops the process when the tracker owns one (tools).
+    fn pause(&mut self) {}
+    /// Stops the process and deletes what it was installing (tools).
+    fn cancel(&mut self) {}
 }
 
 impl Tracker for SteamTracker {
@@ -44,6 +55,20 @@ impl Tracker for ClientTracker {
     }
 }
 
+impl Tracker for ToolTracker {
+    fn poll_at(&mut self, now: i64) -> (State, Progress) {
+        ToolTracker::poll_at(self, now)
+    }
+
+    fn pause(&mut self) {
+        ToolTracker::pause(self);
+    }
+
+    fn cancel(&mut self) {
+        ToolTracker::cancel(self);
+    }
+}
+
 /// What `install_game` resolved before the manager takes it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StartSpec {
@@ -52,6 +77,8 @@ pub struct StartSpec {
     pub backend: Backend,
     /// Opened once (`steam://install/<appid>`): the user confirms in the store's window.
     pub install_uri: Option<String>,
+    /// An update of an installed game rather than a first install (D2).
+    pub update: bool,
 }
 
 type OpenUri = Box<dyn Fn(&str) + Send>;
@@ -62,6 +89,8 @@ pub struct Manager {
     trackers: HashMap<String, Box<dyn Tracker>>,
     open: OpenUri,
     make: NewTracker,
+    /// Tool downloads stopped because a game is running, resumed when it ends.
+    auto_paused: HashSet<String>,
 }
 
 impl Manager {
@@ -71,6 +100,7 @@ impl Manager {
             trackers: HashMap::new(),
             open,
             make,
+            auto_paused: HashSet::new(),
         }
     }
 
@@ -79,16 +109,65 @@ impl Manager {
         if self.queue.get(&spec.key).is_some() {
             return Ok(false);
         }
+        let tool = matches!(spec.backend, Backend::Legendary | Backend::Gogdl);
+        let mut d = Download::new(&spec.key, &spec.name, spec.backend, now);
+        d.update = spec.update;
+        if tool && self.tool_active(spec.backend) {
+            // One tool download at a time per store: this one waits its turn in the queue.
+            d.state = State::Queued;
+            self.queue.push(d);
+            return Ok(true);
+        }
         let tracker = (self.make)(spec)
             .ok_or_else(|| format!("{} cannot be installed from GameUnite", spec.name))?;
         if let Some(uri) = &spec.install_uri {
             (self.open)(uri);
         }
-        let mut d = Download::new(&spec.key, &spec.name, spec.backend, now);
-        d.state = State::WaitingForClient;
+        d.state = if tool {
+            State::Running
+        } else {
+            State::WaitingForClient
+        };
         self.queue.push(d);
         self.trackers.insert(spec.key.clone(), tracker);
         Ok(true)
+    }
+
+    /// A tool download of this store is running (or starting).
+    fn tool_active(&self, backend: Backend) -> bool {
+        self.queue.items.iter().any(|d| {
+            d.backend == backend && matches!(d.state, State::WaitingForClient | State::Running)
+        })
+    }
+
+    /// Starts the next queued tool download of each store, one per store.
+    fn start_waiting_tools(&mut self) {
+        for backend in [Backend::Legendary, Backend::Gogdl] {
+            if self.tool_active(backend) {
+                continue;
+            }
+            let Some(spec) = self
+                .queue
+                .items
+                .iter()
+                .find(|d| d.backend == backend && d.state == State::Queued)
+                .map(|d| StartSpec {
+                    key: d.key.clone(),
+                    name: d.name.clone(),
+                    backend: d.backend,
+                    install_uri: None,
+                    update: d.update,
+                })
+            else {
+                continue;
+            };
+            if let Some(t) = (self.make)(&spec) {
+                if let Some(d) = self.queue.get_mut(&spec.key) {
+                    d.state = State::Running;
+                }
+                self.trackers.insert(spec.key, t);
+            }
+        }
     }
 
     /// Tracks again an item found in `downloads.json` (no window opened).
@@ -98,7 +177,12 @@ impl Manager {
             name: d.name.clone(),
             backend: d.backend,
             install_uri: None,
+            update: d.update,
         };
+        let tool = matches!(d.backend, Backend::Legendary | Backend::Gogdl);
+        if tool && self.tool_active(d.backend) {
+            return;
+        }
         if let Some(t) = (self.make)(&spec) {
             self.trackers.insert(d.key.clone(), t);
         }
@@ -125,6 +209,7 @@ impl Manager {
             self.queue.set_state(key, State::Done, now);
             self.trackers.remove(key);
         }
+        self.start_waiting_tools();
         finished
     }
 
@@ -133,18 +218,60 @@ impl Manager {
     }
 
     pub fn remove(&mut self, key: &str) {
+        if let Some(t) = self.trackers.remove(key) {
+            let mut t = t;
+            t.cancel();
+        }
         self.queue.remove(key);
-        self.trackers.remove(key);
+        self.auto_paused.remove(key);
     }
 
     /// A paused item forgets its tracker and starts again from the queue.
     pub fn pause(&mut self, key: &str) {
         if let Some(d) = self.queue.get_mut(key) {
-            if d.state == State::Running || d.state == State::WaitingForClient {
+            if matches!(
+                d.state,
+                State::Running | State::WaitingForClient | State::Queued
+            ) {
                 d.state = State::Paused;
-                self.trackers.remove(key);
+                if let Some(mut t) = self.trackers.remove(key) {
+                    t.pause();
+                }
             }
         }
+    }
+
+    /// "Pause downloads while playing": stops the tool processes, remembering them.
+    pub fn pause_tools_for_game(&mut self) -> bool {
+        let keys: Vec<String> = self
+            .queue
+            .items
+            .iter()
+            .filter(|d| {
+                matches!(d.backend, Backend::Legendary | Backend::Gogdl)
+                    && matches!(
+                        d.state,
+                        State::Queued | State::WaitingForClient | State::Running
+                    )
+            })
+            .map(|d| d.key.clone())
+            .collect();
+        let any = !keys.is_empty();
+        for key in keys {
+            self.pause(&key);
+            self.auto_paused.insert(key);
+        }
+        any
+    }
+
+    /// A game ended: the tool downloads it stopped start again.
+    pub fn resume_tools_after_game(&mut self, now: i64) -> bool {
+        let keys: Vec<String> = self.auto_paused.drain().collect();
+        let any = !keys.is_empty();
+        for key in keys {
+            self.resume_one(&key, now);
+        }
+        any
     }
 
     pub fn resume_one(&mut self, key: &str, now: i64) {
@@ -159,6 +286,7 @@ impl Manager {
             name: d.name.clone(),
             backend: d.backend,
             install_uri: None,
+            update: d.update,
         };
         if let Some(t) = (self.make)(&spec) {
             if let Some(item) = self.queue.get_mut(key) {
@@ -206,13 +334,13 @@ fn detected(prefix: &str, key: &str) -> bool {
         .any(|g| g.installed && g.key() == key)
 }
 
-fn tracker_for(spec: &StartSpec) -> Option<Box<dyn Tracker>> {
+fn tracker_for(spec: &StartSpec, paths: &AppPaths) -> Option<Box<dyn Tracker>> {
     let prefix = spec.key.split(':').next()?.to_string();
+    let id = spec.key.split(':').nth(1)?.to_string();
     match spec.backend {
         Backend::Steam => {
             let dir = gu_pcgames::platform::steam_dir()?;
-            let appid = spec.key.split(':').nth(1)?;
-            Some(Box::new(SteamTracker::new(appid, steam_libraries(&dir))))
+            Some(Box::new(SteamTracker::new(&id, steam_libraries(&dir))))
         }
         Backend::Client => {
             let key = spec.key.clone();
@@ -221,13 +349,90 @@ fn tracker_for(spec: &StartSpec) -> Option<Box<dyn Tracker>> {
                 Box::new(move |k: &str| detected(&prefix, k)),
             )))
         }
-        Backend::Legendary | Backend::Gogdl => None,
+        Backend::Legendary => {
+            let exe = gu_app::store_auth::tool_exe(paths, "legendary")?;
+            let settings = gu_app::settings::load_settings(&paths.settings_path());
+            let dirs = settings
+                .map(|s| s.pc_games.library_dirs)
+                .unwrap_or_default();
+            let library =
+                gu_app::pc_library::ensure_dir(&gu_app::pc_library::dir_for(&dirs, Store::Epic))
+                    .ok()?;
+            let plan = ToolPlan {
+                program: exe,
+                args: if spec.update {
+                    vec!["update".into(), id.clone(), "-y".into()]
+                } else {
+                    vec![
+                        "install".into(),
+                        id.clone(),
+                        "--base-path".into(),
+                        library.display().to_string(),
+                        "--game-folder".into(),
+                        id.clone(),
+                        "-y".into(),
+                        "--skip-sdl".into(),
+                    ]
+                },
+                env: vec![(
+                    "LEGENDARY_CONFIG_PATH".into(),
+                    gu_app::store_auth::legendary_config(paths)
+                        .display()
+                        .to_string(),
+                )],
+                game_dir: Some(library.join(&id)),
+                library_dir: library,
+            };
+            let (tracker, _) = ToolTracker::start(
+                plan,
+                Box::new(RealRunner),
+                Box::new(LegendaryParser::default()),
+            );
+            Some(Box::new(tracker))
+        }
+        Backend::Gogdl => {
+            let exe = gu_app::store_auth::tool_exe(paths, "gogdl")?;
+            let auth = gu_app::store_auth::gogdl_auth_file(paths);
+            let settings = gu_app::settings::load_settings(&paths.settings_path());
+            let dirs = settings
+                .map(|s| s.pc_games.library_dirs)
+                .unwrap_or_default();
+            let library =
+                gu_app::pc_library::ensure_dir(&gu_app::pc_library::dir_for(&dirs, Store::Gog))
+                    .ok()?;
+            let folder = gu_app::pc_library::gog_info(&exe, &auth, &id)
+                .ok()
+                .and_then(|i| i.folder);
+            let plan = ToolPlan {
+                program: exe,
+                args: vec![
+                    "--auth-config-path".into(),
+                    auth.display().to_string(),
+                    "download".into(),
+                    id,
+                    "--platform".into(),
+                    "windows".into(),
+                    "--path".into(),
+                    library.display().to_string(),
+                ],
+                env: Vec::new(),
+                game_dir: folder.map(|f| library.join(f)),
+                library_dir: library,
+            };
+            let (tracker, _) =
+                ToolTracker::start(plan, Box::new(RealRunner), Box::new(GogdlParser::default()));
+            Some(Box::new(tracker))
+        }
     }
 }
 
 impl Manager {
-    pub fn production(queue: Queue) -> Self {
-        Self::new(queue, Box::new(open_uri), Box::new(tracker_for))
+    pub fn production(queue: Queue, paths: AppPaths) -> Self {
+        Self::new(
+            queue,
+            Box::new(open_uri),
+            Box::new(move |spec| tracker_for(spec, &paths)),
+        )
     }
 }
 
@@ -256,11 +461,19 @@ pub fn start(app: AppHandle) {
                 Duration::from_secs(60)
             };
             if active {
+                if state.pause_downloads_while_playing() {
+                    if state.is_playing() {
+                        state.pause_tool_downloads_for_game();
+                    } else {
+                        state.resume_tool_downloads_after_game();
+                    }
+                }
                 let (changed, finished) = state.tick_downloads(now_s());
                 if changed {
                     let _ = app.emit("downloads-changed", state.downloads());
                 }
                 for (key, name) in finished {
+                    state.mark_store_updated(&key);
                     if let Err(e) = state.import_now() {
                         tracing::warn!("import after {key}: {e:#}");
                     }
@@ -287,8 +500,6 @@ pub fn start(app: AppHandle) {
         tracing::warn!("downloads not started: {e}");
     }
 }
-
-use crate::state::AppState;
 
 #[cfg(test)]
 mod tests {
@@ -332,11 +543,10 @@ mod tests {
             Queue::default(),
             Box::new(move |uri| opened.lock().unwrap().push(uri.to_string())),
             Box::new(move |spec| match spec.backend {
-                Backend::Steam | Backend::Client => {
+                Backend::Steam | Backend::Client | Backend::Legendary | Backend::Gogdl => {
                     let states = runs.pop_front().unwrap_or_else(|| vec![State::Done]);
                     Some(Box::new(Fake::new(states)) as Box<dyn Tracker>)
                 }
-                _ => None,
             }),
         )
     }
@@ -347,6 +557,7 @@ mod tests {
             name: "Game".into(),
             backend,
             install_uri: uri.map(str::to_string),
+            update: false,
         }
     }
 
@@ -399,7 +610,7 @@ mod tests {
 
     #[test]
     fn a_no_tracker_game_is_refused() {
-        let mut m = manager(vec![], Arc::new(Mutex::new(Vec::new())));
+        let mut m = Manager::new(Queue::default(), Box::new(|_| {}), Box::new(|_| None));
         assert!(m
             .start(&spec("epic:A", Backend::Legendary, None), 10)
             .is_err());
@@ -439,5 +650,40 @@ mod tests {
         assert_eq!(m.queue.get("steam:2").unwrap().state, State::Paused);
         m.remove("steam:1");
         assert!(m.queue.get("steam:1").is_none());
+    }
+
+    #[test]
+    fn one_tool_download_runs_at_a_time_per_store() {
+        let opened = Arc::new(Mutex::new(Vec::new()));
+        let mut m = manager(
+            vec![
+                vec![State::Running, State::Done],
+                vec![State::Running, State::Running],
+            ],
+            opened,
+        );
+        m.start(&spec("epic:A", Backend::Legendary, None), 10)
+            .unwrap();
+        m.start(&spec("epic:B", Backend::Legendary, None), 10)
+            .unwrap();
+        m.start(&spec("gog:9", Backend::Gogdl, None), 10).unwrap();
+        assert_eq!(m.queue.get("epic:A").unwrap().state, State::Running);
+        assert_eq!(
+            m.queue.get("epic:B").unwrap().state,
+            State::Queued,
+            "the second Epic install waits for the first"
+        );
+        assert_eq!(
+            m.queue.get("gog:9").unwrap().state,
+            State::Running,
+            "GOG runs beside Epic"
+        );
+        assert!(m.tick(11).is_empty());
+        assert_eq!(m.tick(12), vec!["epic:A"]);
+        assert_eq!(
+            m.queue.get("epic:B").unwrap().state,
+            State::Running,
+            "the next Epic install starts when the first finishes"
+        );
     }
 }
