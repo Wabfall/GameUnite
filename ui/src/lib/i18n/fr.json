@@ -766,6 +766,7 @@
   "roots.folders.one": "{n} dossier",
   "roots.folders.other": "{n} dossiers",
   "roots.add": "Ajouter un dossier",
+  "roots.pickFolder": "Choisir un dossier",
   "roots.all": "Toutes les consoles",
   "roots.watch": "Surveiller les changements",
   "roots.network": "Réseau : relu toutes les {n} min",

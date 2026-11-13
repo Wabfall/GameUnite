@@ -1,6 +1,7 @@
 //! Which system a folder or a file belongs to (spec 5.2, steps 1 to 3).
 
 use crate::{fold, Catalog};
+use gu_core::{Loc, Storage};
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -51,6 +52,17 @@ impl<'c> Recogniser<'c> {
             return Some((id, Confidence::Sure));
         }
         let id = crate::sniff::sniff(path)?;
+        let id = self.catalog.get(id).map(|s| s.id.as_str())?;
+        Some((id, Confidence::Sure))
+    }
+
+    /// Same, reading through a `Storage`: local folders and SAF trees (spec §7.3).
+    pub fn file_in(&self, storage: &dyn Storage, loc: &Loc) -> Option<(&'c str, Confidence)> {
+        let name = loc.file_name()?;
+        if let Some(id) = self.extension(&name) {
+            return Some((id, Confidence::Sure));
+        }
+        let id = crate::sniff::sniff_loc(storage, loc)?;
         let id = self.catalog.get(id).map(|s| s.id.as_str())?;
         Some((id, Confidence::Sure))
     }

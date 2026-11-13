@@ -285,6 +285,7 @@ mod tests {
             }),
             esde_settings: EsdeSettings::default(),
             rom_root: tmp.path().join("roms"),
+            storage: std::sync::Arc::new(gu_core::FsStorage),
             dirs: Vec::new(),
             unrecognised: Vec::new(),
             media_root: tmp.path().join("media"),

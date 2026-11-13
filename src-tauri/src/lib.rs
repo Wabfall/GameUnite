@@ -10,6 +10,7 @@ mod commands_linux;
 mod commands_remote;
 mod commands_remote_client;
 mod commands_roots;
+mod commands_roots_saf;
 mod commands_saves;
 mod commands_setup;
 mod commands_stores;
@@ -95,6 +96,9 @@ fn android_boot(app: &tauri::App) -> anyhow::Result<()> {
     let state = AppState::load(paths)?;
     commands_setup::ensure_state(&state, had_settings);
     state.set_secrets(credentials_android::secrets(app.handle()));
+    state.set_host_env(commands_android::host_env(app.handle().clone()));
+    state.set_intent_host(commands_android::intent_host(app.handle().clone()));
+    state.set_storage(commands_android::storage(app.handle().clone()));
     app.manage(state);
     Ok(())
 }
@@ -249,6 +253,8 @@ pub fn run() {
             commands_roots::organise_plan,
             commands_roots::organise_apply,
             commands_roots::organise_undo,
+            commands_roots_saf::pick_rom_folder,
+            commands_roots_saf::root_add_saf,
             commands_frontends::frontends_detect,
             commands_frontends::frontend_import,
             commands::home_spec,
@@ -350,6 +356,7 @@ pub fn run() {
             commands_remote_client::remote_install,
             commands_remote_client::remote_resync,
             commands_android::set_home_app,
+            commands_android::android_resumed,
         ])
         .setup(move |app| {
             #[cfg(target_os = "android")]

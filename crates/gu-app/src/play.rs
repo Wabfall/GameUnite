@@ -1,6 +1,7 @@
 //! One game session, from the game-start scripts to the game-end scripts (spec §6.2, §6.3).
 //! Used by the interface and by the command line alike; no Tauri here.
 
+use crate::android::{IntentEnd, IntentHost, IntentSession};
 use crate::resolve::{Plan, Target};
 use crate::save_state::LaunchMode;
 use crate::settings::Settings;
@@ -85,12 +86,29 @@ impl LaunchFailure {
             }
             _ => {}
         }
+        if let Some(gu_launcher::IntentError::NeedsFilePath) =
+            e.downcast_ref::<gu_launcher::IntentError>()
+        {
+            f.kind = FailureKind::Failed;
+            f.message = "This emulator only accepts a file path, but Android gave GameUnite a \
+                         document URI. Choose another emulator, or use a ROM folder Android \
+                         exposes as a file path."
+                .into();
+        }
+        #[cfg(target_os = "android")]
+        if f.kind == FailureKind::EmulatorNotFound {
+            // A2 adds the Play Store, F-Droid and APK offers; until then the install screen
+            // only explains what is missing.
+            f.message = "This emulator is not installed on this device. Install it, then try \
+                         again."
+                .into();
+        }
         f
     }
 }
 
 /// Launch settings, read once per game.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct PlayConfig {
     pub scripts_dir: PathBuf,
     pub script_timeout: Duration,
@@ -116,6 +134,8 @@ pub struct PlayConfig {
     /// Legendary (D2): installed games launch through `legendary launch <app>`.
     pub legendary: Option<PathBuf>,
     pub legendary_config: PathBuf,
+    /// Android: starts intents and reads usage stats; `None` on desktop.
+    pub intent_host: Option<Arc<dyn IntentHost>>,
 }
 
 impl PlayConfig {
@@ -152,6 +172,7 @@ impl PlayConfig {
             ))),
             legendary: crate::store_auth::tool_exe(paths, "legendary"),
             legendary_config: crate::store_auth::legendary_config(paths),
+            intent_host: None,
         }
     }
 }
@@ -219,6 +240,7 @@ fn game_args(t: &Target) -> GameArgs {
 pub struct Running {
     target: Target,
     watch: Option<Watch>,
+    intent: Option<IntentSession>,
     session: i64,
     started: Instant,
     emulator: Option<PathBuf>,
@@ -295,6 +317,7 @@ pub fn start(
             Some(r.program.clone()),
             r.run_in_background,
         ),
+        Plan::Intent(spec) => (Some(spec.package.clone()), None, false),
         Plan::Store { .. } => (None, None, false),
         Plan::Remote { .. } => {
             return Err(fail(
@@ -327,6 +350,7 @@ pub fn start(
         );
         f
     };
+    let mut intent = None;
     let watch = match &target.plan {
         Plan::Command(r) => Some(Watch::Process(Tracked::spawn(r).map_err(|e| {
             undo(fail(
@@ -334,6 +358,18 @@ pub fn start(
                 format!("starting {}: {e}", r.program.display()),
             ))
         })?)),
+        Plan::Intent(spec) => {
+            let host = cfg.intent_host.as_deref().ok_or_else(|| {
+                undo(fail(
+                    FailureKind::Failed,
+                    "Android intents are not available on this platform".into(),
+                ))
+            })?;
+            intent = Some(
+                IntentSession::start(host, spec).map_err(|e| undo(fail(FailureKind::Failed, e)))?,
+            );
+            None
+        }
         Plan::Store { uri, install_dir } => {
             if let Some(app) = uri.strip_prefix("legendary:") {
                 let exe = cfg.legendary.as_ref().ok_or_else(|| {
@@ -381,6 +417,7 @@ pub fn start(
         Running {
             target,
             watch,
+            intent,
             session,
             started: Instant::now(),
             emulator,
@@ -406,6 +443,11 @@ impl Running {
         self.stop.clone()
     }
 
+    /// Android: the signal the app state sets when the app comes back to the front.
+    pub fn intent_signal(&self) -> Option<Arc<crate::android::IntentSignal>> {
+        self.intent.as_ref().map(IntentSession::signal)
+    }
+
     fn exits_by_itself(&self, cfg: &PlayConfig) -> bool {
         let Some(exe) = &self.emulator else {
             return false;
@@ -425,9 +467,12 @@ impl Running {
         cfg: &PlayConfig,
         alternatives: impl FnOnce(Option<&str>) -> Vec<String>,
     ) -> Ended {
+        if self.intent.is_some() {
+            return self.wait_intent(lib, cfg);
+        }
         let grace = match self.target.plan {
             Plan::Store { .. } => cfg.pc_close_grace,
-            Plan::Command(_) | Plan::Remote { .. } => cfg.close_grace,
+            Plan::Command(_) | Plan::Intent(_) | Plan::Remote { .. } => cfg.close_grace,
         };
         let self_exit = self.exits_by_itself(cfg);
         let mut stopping: Option<Instant> = None;
@@ -514,11 +559,64 @@ impl Running {
             alternatives,
         }
     }
+
+    /// Android: blocks until the app resumes, then counts the interval (or usage stats).
+    fn wait_intent(mut self, lib: &Mutex<Library>, cfg: &PlayConfig) -> Ended {
+        let session = self.intent.take().expect("an intent session");
+        session.wait();
+        let now = chrono::Utc::now().timestamp();
+        let end = session.outcome(cfg.intent_host.as_deref(), session.elapsed(), now);
+        let quick = end == IntentEnd::ClosedRightAway;
+        let expected = match end {
+            IntentEnd::ClosedRightAway => 0,
+            IntentEnd::Played { duration_s } => duration_s,
+        };
+        let count = cfg.track_playtime && !quick;
+        let totals = locked(lib)
+            .session_end_with_duration(self.session, now, None, Some(expected), count)
+            .ok();
+        let duration = totals.map(|t| t.duration_s).unwrap_or(expected);
+        let mut env = script_env(&self.target, self.label.as_deref());
+        env.push(("GU_PLAYTIME_S".into(), duration.to_string()));
+        let post = gu_events::run(
+            &cfg.scripts_dir,
+            Event::GameEnd,
+            Some(&game_args(&self.target)),
+            &env,
+            cfg.script_timeout,
+        );
+        Ended {
+            id: self.target.id,
+            name: self.target.name.clone(),
+            emulator: self.label.clone(),
+            duration_s: duration,
+            playtime_s: totals.map(|t| t.playtime_s).unwrap_or(0),
+            exit_code: None,
+            quick_exit: quick,
+            log_tail: Vec::new(),
+            log_path: None,
+            messages: post.toasts(),
+            alternatives: Vec::new(),
+        }
+    }
 }
 
 #[cfg(test)]
 mod prepare_tests {
     use super::*;
+
+    #[test]
+    fn an_intent_that_needs_a_path_explains_it() {
+        let error = anyhow::anyhow!(gu_launcher::IntentError::NeedsFilePath)
+            .context("snes/A.zip with \"ePSXe\"");
+        let failure = LaunchFailure::from_error(1, "A", &error);
+        assert_eq!(failure.kind, FailureKind::Failed);
+        assert!(
+            failure.message.contains("only accepts a file path"),
+            "{}",
+            failure.message
+        );
+    }
 
     #[test]
     fn prepare_messages_are_toasted_and_never_block() {

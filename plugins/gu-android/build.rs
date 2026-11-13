@@ -7,6 +7,13 @@ const COMMANDS: &[&str] = &[
     "secretSet",
     "secretGet",
     "secretDelete",
+    "launchIntent",
+    "usageTime",
+    "packages",
+    "pickFolder",
+    "listTree",
+    "readHead",
+    "filePath",
 ];
 
 fn main() {

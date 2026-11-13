@@ -80,7 +80,15 @@ pub fn find_emulator(
                         Some(PathBuf::from(&p)).filter(|p| env.exists(p))
                     }
                 }
-                RuleKind::CorePath | RuleKind::AndroidPackage => None,
+                RuleKind::AndroidPackage => {
+                    let package = entry.split('/').next().unwrap_or(entry);
+                    tried.push(format!("installed package {package}"));
+                    env.installed_packages()
+                        .iter()
+                        .any(|installed| installed == package)
+                        .then(|| PathBuf::from(entry))
+                }
+                RuleKind::CorePath => None,
             };
             if let Some(path) = hit {
                 return Ok(Found {
@@ -150,6 +158,7 @@ pub(crate) mod tests {
         pub values: HashMap<String, String>,
         pub path_dirs: Vec<PathBuf>,
         pub home: Option<PathBuf>,
+        pub installed: HashSet<String>,
     }
 
     impl FakeEnv {
@@ -197,6 +206,9 @@ pub(crate) mod tests {
                 .collect();
             v.sort();
             v
+        }
+        fn installed_packages(&self) -> Vec<String> {
+            self.installed.iter().cloned().collect()
         }
     }
 
@@ -359,6 +371,48 @@ pub(crate) mod tests {
             f.args.as_deref(),
             Some("flatpak run --command=mednafen com.github.AmatCoder.mednaffe")
         );
+    }
+
+    #[test]
+    fn android_package_rules_match_installed_packages() {
+        let rules = parse_find_rules(
+            r#"<ruleList><emulator name="RETROARCH">
+                <rule type="androidpackage">
+                    <entry>com.retroarch.aarch64/com.retroarch.browser.retroactivity.RetroActivityFuture</entry>
+                    <entry>com.retroarch/com.retroarch.browser.retroactivity.RetroActivityFuture</entry>
+                </rule>
+            </emulator></ruleList>"#,
+        )
+        .unwrap();
+        let mut env = FakeEnv::default();
+        env.installed.insert("com.retroarch".into());
+        let found = find_emulator(&rules, "RETROARCH", None, &env).unwrap();
+        assert_eq!(
+            found.path,
+            Path::new("com.retroarch/com.retroarch.browser.retroactivity.RetroActivityFuture")
+        );
+        assert_eq!(
+            found.rule,
+            "androidpackage: com.retroarch/com.retroarch.browser.retroactivity.RetroActivityFuture"
+        );
+
+        let mut env = FakeEnv::default();
+        env.installed.insert("org.ppsspp.ppsspp".into());
+        let rules = parse_find_rules(
+            r#"<ruleList><emulator name="PPSSPP"><rule type="androidpackage">
+                <entry>org.ppsspp.ppsspp</entry>
+            </rule></emulator></ruleList>"#,
+        )
+        .unwrap();
+        let found = find_emulator(&rules, "PPSSPP", None, &env).unwrap();
+        assert_eq!(found.path, Path::new("org.ppsspp.ppsspp"));
+        assert_eq!(found.rule, "androidpackage: org.ppsspp.ppsspp");
+
+        env.installed.clear();
+        assert!(matches!(
+            find_emulator(&rules, "PPSSPP", None, &env),
+            Err(LaunchError::EmulatorNotFound { .. })
+        ));
     }
 
     #[test]

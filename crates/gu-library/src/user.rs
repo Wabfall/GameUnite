@@ -233,6 +233,18 @@ impl Library {
         exit_code: Option<i32>,
         count_playtime: bool,
     ) -> Result<SessionEnd> {
+        self.session_end_with_duration(session, now, exit_code, None, count_playtime)
+    }
+
+    /// `session_end` with an explicit played duration (Android's usage stats).
+    pub fn session_end_with_duration(
+        &mut self,
+        session: i64,
+        now: i64,
+        exit_code: Option<i32>,
+        played_s: Option<i64>,
+        count_playtime: bool,
+    ) -> Result<SessionEnd> {
         let tx = self
             .conn
             .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
@@ -255,7 +267,7 @@ impl Library {
                 playtime_s: playtime,
             });
         }
-        let duration = (now - started).max(0);
+        let duration = played_s.unwrap_or(now - started).max(0);
         tx.execute(
             "UPDATE play_sessions SET ended_at = ?2, exit_code = ?3 WHERE id = ?1",
             params![session, now, exit_code],
@@ -631,6 +643,21 @@ mod close_tests {
             (again.duration_s, again.playtime_s),
             (90, 90),
             "the second close must not add play time"
+        );
+    }
+
+    #[test]
+    fn a_session_can_count_an_explicit_duration() {
+        let (mut lib, id) = one_library();
+        let s = lib.session_start(id, None, 1_000).unwrap();
+        let end = lib
+            .session_end_with_duration(s, 1_500, None, Some(90), true)
+            .unwrap();
+        assert_eq!((end.duration_s, end.playtime_s), (90, 90));
+        assert_eq!(
+            lib.game(id).unwrap().unwrap().summary.last_played,
+            Some(1_500),
+            "the real end time is kept"
         );
     }
 }

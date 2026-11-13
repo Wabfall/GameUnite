@@ -4,7 +4,8 @@ use std::marker::PhantomData;
 
 use tauri::Runtime;
 
-use crate::PadInfo;
+use crate::{PadInfo, SafEntry, SafFolder};
+use gu_launcher::IntentSpec;
 
 /// No-op handle: there is no Android input device on desktop.
 /// `PhantomData<fn() -> R>` keeps the type `Send + Sync` whatever `R` is.
@@ -20,5 +21,37 @@ impl<R: Runtime> GuAndroid<R> {
     /// Always empty on desktop; `gu-input` provides the pads there.
     pub fn pad_info(&self) -> Result<Vec<PadInfo>, String> {
         Ok(Vec::new())
+    }
+
+    /// Android only: desktop games start through a process.
+    pub fn launch_intent(&self, _spec: &IntentSpec) -> Result<(), String> {
+        Err("Android intents are not available on this platform".into())
+    }
+
+    /// Android only: no usage stats on desktop.
+    pub fn usage_time(&self, _package: &str, _from: i64, _to: i64) -> Result<Option<f64>, String> {
+        Ok(None)
+    }
+
+    /// Android only: no package manager on desktop.
+    pub fn packages(&self) -> Result<Vec<String>, String> {
+        Ok(Vec::new())
+    }
+
+    /// Android only: no Storage Access Framework on desktop.
+    pub fn pick_folder(&self) -> Result<SafFolder, String> {
+        Err("the folder picker is Android only".into())
+    }
+
+    pub fn list_tree(&self, _tree: &str, _document: &str) -> Result<Vec<SafEntry>, String> {
+        Ok(Vec::new())
+    }
+
+    pub fn read_head(&self, _document: &str, _n: usize) -> Result<Option<Vec<u8>>, String> {
+        Ok(None)
+    }
+
+    pub fn file_path(&self, _document: &str) -> Result<Option<String>, String> {
+        Ok(None)
     }
 }

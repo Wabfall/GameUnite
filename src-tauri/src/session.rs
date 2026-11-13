@@ -3,10 +3,13 @@
 use crate::foreground;
 use crate::state::AppState;
 use gu_app::cli::{parse_flags, CliCommand};
+#[cfg(not(target_os = "android"))]
 use gu_app::moonlight::{self, RealMoonlightEnv, Screen};
 use gu_app::play::{Ended, FailureKind, LaunchFailure, Started};
 use gu_app::remote_client;
-use gu_app::remote_play::{self, Clock, MoonlightStream, RemoteLink, Step, Streamer, Waker};
+#[cfg(not(target_os = "android"))]
+use gu_app::remote_play::MoonlightStream;
+use gu_app::remote_play::{self, Clock, RemoteLink, Step, Streamer, Waker};
 use gu_app::resolve::Plan;
 use gu_app::save_state::LaunchMode;
 use gu_link::client::LinkClient;
@@ -66,7 +69,19 @@ pub fn launch(
                         ended.duration_s,
                         ended.exit_code
                     );
-                    let _ = handle.emit("game_ended", &ended);
+                    #[cfg(target_os = "android")]
+                    let closed_right_away = ended.quick_exit;
+                    #[cfg(not(target_os = "android"))]
+                    let closed_right_away = false;
+                    if closed_right_away {
+                        // The emulator refused the intent and came back at once (§7.2).
+                        let _ = handle.emit(
+                            "launch_failed",
+                            gu_app::android::closed_right_away(ended.id, &ended.name),
+                        );
+                    } else {
+                        let _ = handle.emit("game_ended", &ended);
+                    }
                 }
                 Err(_) => {
                     // A panic must not leave the game slot occupied until a restart.
@@ -162,11 +177,13 @@ impl Waker for WakeAdapter {
     }
 }
 
+#[cfg(not(target_os = "android"))]
 struct MoonlightAdapter {
     program: std::path::PathBuf,
     args: Vec<String>,
 }
 
+#[cfg(not(target_os = "android"))]
 impl Streamer for MoonlightAdapter {
     fn start(&self) -> Result<Box<dyn MoonlightStream>, String> {
         let child = std::process::Command::new(&self.program)
@@ -177,10 +194,12 @@ impl Streamer for MoonlightAdapter {
     }
 }
 
+#[cfg(not(target_os = "android"))]
 struct MoonlightProcess {
     child: std::process::Child,
 }
 
+#[cfg(not(target_os = "android"))]
 impl MoonlightStream for MoonlightProcess {
     fn exited(&mut self) -> bool {
         matches!(self.child.try_wait(), Ok(Some(_)) | Err(_))
@@ -190,6 +209,27 @@ impl MoonlightStream for MoonlightProcess {
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
+}
+
+/// Sunshine/Apollo's default GameStream HTTP port, where `/serverinfo` gives the host UUID.
+#[cfg(target_os = "android")]
+pub const GAMESTREAM_HTTP_PORT: u16 = 47989;
+
+/// The Moonlight host behind a paired GameUnite host: its UUID and name, from `/serverinfo`.
+#[cfg(target_os = "android")]
+fn moonlight_host(addr: std::net::SocketAddr) -> Result<gu_app::android::MoonlightHost, String> {
+    let url = format!("http://{}:{GAMESTREAM_HTTP_PORT}/serverinfo", addr.ip());
+    let client = reqwest::blocking::Client::builder()
+        .timeout(Duration::from_secs(3))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let body = client
+        .get(&url)
+        .send()
+        .and_then(|r| r.error_for_status())
+        .and_then(|r| r.text())
+        .map_err(|e| format!("{url}: {e}"))?;
+    gu_app::android::parse_serverinfo(&body).ok_or_else(|| format!("{url} has no uniqueid"))
 }
 
 struct RealClock(Instant);
@@ -268,19 +308,56 @@ pub fn launch_remote(app: &AppHandle, id: i64) -> Result<(), LaunchFailure> {
                     return;
                 }
             };
-            let settings = state.settings();
-            let screen = handle
-                .get_webview_window("main")
-                .and_then(|w| w.inner_size().ok())
-                .filter(|s| s.width > 0 && s.height > 0)
-                .map(|s| Screen {
-                    width: s.width,
-                    height: s.height,
-                    fps: 60,
-                });
-            let moon = match moonlight::find(&RealMoonlightEnv) {
-                Ok(m) => m,
-                Err(e) => {
+            #[cfg(not(target_os = "android"))]
+            let streamer = {
+                let settings = state.settings();
+                let screen = handle
+                    .get_webview_window("main")
+                    .and_then(|w| w.inner_size().ok())
+                    .filter(|s| s.width > 0 && s.height > 0)
+                    .map(|s| Screen {
+                        width: s.width,
+                        height: s.height,
+                        fps: 60,
+                    });
+                let moon = match moonlight::find(&RealMoonlightEnv) {
+                    Ok(m) => m,
+                    Err(e) => {
+                        state.finish_remote();
+                        let _ = handle.emit(
+                            "remote_launch_step",
+                            RemoteLaunchEvent {
+                                id,
+                                name: name.clone(),
+                                host: host_name.clone(),
+                                state: Step::Failed {
+                                    reason: "Moonlight is not installed".into(),
+                                    fix: e.hint.to_string(),
+                                },
+                            },
+                        );
+                        let _ = handle.emit(
+                            "launch_failed",
+                            LaunchFailure::new(id, &name, FailureKind::Failed, e.to_string()),
+                        );
+                        return;
+                    }
+                };
+                let host_addr = paired
+                    .socket_addr()
+                    .map(|a| a.ip().to_string())
+                    .unwrap_or_else(|_| paired.addr.clone());
+                let (program, args) = moon.command(
+                    &host_addr,
+                    gu_app::remote_host::MOONLIGHT_APP,
+                    screen,
+                    settings.remote.pass_resolution,
+                );
+                MoonlightAdapter { program, args }
+            };
+            #[cfg(target_os = "android")]
+            let streamer = {
+                let fail = |reason: &str, fix: String| {
                     state.finish_remote();
                     let _ = handle.emit(
                         "remote_launch_step",
@@ -289,29 +366,49 @@ pub fn launch_remote(app: &AppHandle, id: i64) -> Result<(), LaunchFailure> {
                             name: name.clone(),
                             host: host_name.clone(),
                             state: Step::Failed {
-                                reason: "Moonlight is not installed".into(),
-                                fix: e.hint.to_string(),
+                                reason: reason.into(),
+                                fix: fix.clone(),
                             },
                         },
                     );
                     let _ = handle.emit(
                         "launch_failed",
-                        LaunchFailure::new(id, &name, FailureKind::Failed, e.to_string()),
+                        LaunchFailure::new(id, &name, FailureKind::Failed, fix),
+                    );
+                };
+                let Some(signal) = state.remote_signal() else {
+                    fail(
+                        "The stream cannot start",
+                        "no remote session is active".into(),
                     );
                     return;
-                }
+                };
+                let addr = match paired.socket_addr() {
+                    Ok(addr) => addr,
+                    Err(e) => {
+                        fail("The host address is invalid", format!("{e:#}"));
+                        return;
+                    }
+                };
+                let moonlight = match moonlight_host(addr) {
+                    Ok(host) => host,
+                    Err(e) => {
+                        fail(
+                            "The streaming server did not answer",
+                            format!(
+                                "Sunshine or Apollo must answer on port {GAMESTREAM_HTTP_PORT}: {e}"
+                            ),
+                        );
+                        return;
+                    }
+                };
+                gu_app::android::MoonlightStreamer::new(
+                    crate::commands_android::intent_host(handle.clone()),
+                    &moonlight,
+                    gu_app::remote_host::MOONLIGHT_APP,
+                    signal,
+                )
             };
-            let host_addr = paired
-                .socket_addr()
-                .map(|a| a.ip().to_string())
-                .unwrap_or_else(|_| paired.addr.clone());
-            let (program, args) = moon.command(
-                &host_addr,
-                "GameUnite",
-                screen,
-                settings.remote.pass_resolution,
-            );
-            let streamer = MoonlightAdapter { program, args };
             let ip = paired
                 .socket_addr()
                 .map(|a| a.ip())

@@ -228,6 +228,9 @@ impl gu_emu::DirEnv for NeverEnv {
     fn known(&self, _name: &str) -> Option<PathBuf> {
         None
     }
+    fn home(&self) -> Option<PathBuf> {
+        None
+    }
 }
 
 #[cfg(all(not(windows), not(target_os = "linux"), not(target_os = "macos")))]

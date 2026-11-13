@@ -1,9 +1,10 @@
 //! Android implementation: the Kotlin plugin does the work, this is the Rust handle to it.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{plugin::PluginHandle, Runtime};
 
-use crate::PadInfo;
+use crate::{PadInfo, SafEntry, SafFolder};
+use gu_launcher::IntentSpec;
 
 #[derive(Serialize)]
 struct SetHomeAppArgs {
@@ -24,6 +25,45 @@ struct SecretSetArgs<'a> {
 #[derive(serde::Deserialize)]
 struct SecretValue {
     value: Option<String>,
+}
+
+#[derive(Serialize)]
+struct UsageArgs<'a> {
+    package: &'a str,
+    from: i64,
+    to: i64,
+}
+
+#[derive(Deserialize)]
+struct UsageMs {
+    ms: Option<i64>,
+}
+
+#[derive(Serialize)]
+struct TreeArgs<'a> {
+    tree: &'a str,
+    document: &'a str,
+}
+
+#[derive(Serialize)]
+struct HeadArgs<'a> {
+    document: &'a str,
+    n: usize,
+}
+
+#[derive(Serialize)]
+struct DocumentArgs<'a> {
+    document: &'a str,
+}
+
+#[derive(Deserialize)]
+struct HeadBytes {
+    data: Option<Vec<u8>>,
+}
+
+#[derive(Deserialize)]
+struct LocalPath {
+    path: Option<String>,
 }
 
 /// Handle to the Kotlin `GuAndroidPlugin`.
@@ -68,5 +108,61 @@ impl<R: Runtime> GuAndroid<R> {
         self.0
             .run_mobile_plugin("secretDelete", SecretArgs { entry })
             .map_err(|e| e.to_string())
+    }
+
+    /// Starts an emulator with a component, action, data URI, extras and flags.
+    pub fn launch_intent(&self, spec: &IntentSpec) -> Result<(), String> {
+        self.0
+            .run_mobile_plugin("launchIntent", spec)
+            .map_err(|e| e.to_string())
+    }
+
+    /// Foreground seconds of `package` between two epoch seconds; `None` without usage access
+    /// or when the system has no event for it.
+    pub fn usage_time(&self, package: &str, from: i64, to: i64) -> Result<Option<f64>, String> {
+        let usage: UsageMs = self
+            .0
+            .run_mobile_plugin("usageTime", UsageArgs { package, from, to })
+            .map_err(|e| e.to_string())?;
+        Ok(usage.ms.map(|ms| ms as f64 / 1000.0))
+    }
+
+    /// Package names installed on the device (limited to the manifest's `<queries>`).
+    pub fn packages(&self) -> Result<Vec<String>, String> {
+        self.0
+            .run_mobile_plugin("packages", ())
+            .map_err(|e| e.to_string())
+    }
+
+    /// Opens Android's folder picker; the tree URI is kept by the user's permission.
+    pub fn pick_folder(&self) -> Result<SafFolder, String> {
+        self.0
+            .run_mobile_plugin("pickFolder", ())
+            .map_err(|e| e.to_string())
+    }
+
+    /// Direct children of `document` in a picked tree.
+    pub fn list_tree(&self, tree: &str, document: &str) -> Result<Vec<SafEntry>, String> {
+        self.0
+            .run_mobile_plugin("listTree", TreeArgs { tree, document })
+            .map_err(|e| e.to_string())
+    }
+
+    /// The first `n` bytes of a document, for content recognition.
+    pub fn read_head(&self, document: &str, n: usize) -> Result<Option<Vec<u8>>, String> {
+        let head: HeadBytes = self
+            .0
+            .run_mobile_plugin("readHead", HeadArgs { document, n })
+            .map_err(|e| e.to_string())?;
+        Ok(head.data)
+    }
+
+    /// The local path behind a document, or `None` for a non-local provider.
+    pub fn file_path(&self, document: &str) -> Result<Option<String>, String> {
+        let found: LocalPath = self
+            .0
+            .run_mobile_plugin("filePath", DocumentArgs { document })
+            .map_err(|e| e.to_string())?;
+        Ok(found.path)
     }
 }

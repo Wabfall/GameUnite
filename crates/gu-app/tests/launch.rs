@@ -24,12 +24,14 @@ fn a_game_from_a_second_root_launches_from_that_root() {
         LibraryRoot {
             id: "main".into(),
             path: f.tmp.path().join("roms"),
+            tree: None,
             system: None,
             watch: true,
         },
         LibraryRoot {
             id: "r1".into(),
             path: r1.clone(),
+            tree: None,
             system: Some("test".into()),
             watch: true,
         },
@@ -111,6 +113,7 @@ fn multi_disc_games_and_disc_choice() {
     let args =
         |lib: &gu_library::Library| match prepare(&f.src, lib, id, None, &RealEnv).unwrap().plan {
             Plan::Command(r) => r.args,
+            Plan::Intent(_) => panic!("not an Android intent"),
             Plan::Store { .. } => panic!("not a store game"),
             Plan::Remote { .. } => panic!("not a remote game"),
         };

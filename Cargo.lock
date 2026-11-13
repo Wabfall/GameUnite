@@ -2239,7 +2239,9 @@ dependencies = [
 name = "gu-android"
 version = "0.1.0"
 dependencies = [
+ "gu-launcher",
  "serde",
+ "serde_json",
  "tauri",
  "tauri-plugin",
 ]

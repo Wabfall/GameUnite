@@ -1,23 +1,31 @@
 package app.gameunite.android
 
 import android.app.Activity
+import android.app.AppOpsManager
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.hardware.input.InputManager
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
 import android.provider.Settings
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.webkit.WebView
+import androidx.activity.result.ActivityResult
 import androidx.appcompat.app.AppCompatActivity
+import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.Plugin
+import org.json.JSONObject
 
 /**
  * Pad and remote input for GameUnite on Android.
@@ -53,6 +61,9 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     companion object {
+        /** `UsageEvents.Event.ACTIVITY_STOPPED`, absent from older compile SDK constants. */
+        private const val EVENT_ACTIVITY_STOPPED = 23
+
         /** Set in [load]; [MainActivity] is created before Tauri loads the plugin. */
         @Volatile
         var instance: GuAndroidPlugin? = null
@@ -153,12 +164,207 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
         invoke.resolveObject(devices)
     }
 
+    /** Starts an emulator with the Rust `IntentSpec`: component, action, data, extras, flags. */
+    @Command
+    fun launchIntent(invoke: Invoke) {
+        try {
+            val args = invoke.getArgs()
+            val packageName = args.getString("package")
+            val intent = Intent()
+            val activityName = optString(args, "activity")
+            if (activityName != null) {
+                intent.component = ComponentName(packageName, activityName)
+            } else {
+                intent.setPackage(packageName)
+            }
+            optString(args, "action")?.let { intent.action = it }
+            optString(args, "category")?.let { intent.addCategory(it) }
+            val mime = optString(args, "mime")
+            val data = optString(args, "data")
+            when {
+                data != null && mime != null -> intent.setDataAndType(Uri.parse(data), mime)
+                data != null -> intent.data = Uri.parse(data)
+                mime != null -> intent.type = mime
+            }
+            args.optJSONObject("extras")?.let { extras ->
+                for (key in extras.keys()) putExtra(intent, key, extras.getJSONObject(key))
+            }
+            args.optJSONArray("flags")?.let { flags ->
+                for (i in 0 until flags.length()) {
+                    when (flags.getString(i)) {
+                        "clearTask" -> intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                        "clearTop" -> intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                        "noHistory" -> intent.addFlags(Intent.FLAG_ACTIVITY_NO_HISTORY)
+                    }
+                }
+            }
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (args.optBoolean("grantRead", false)) {
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            activity.startActivity(intent)
+            invoke.resolve()
+        } catch (e: android.content.ActivityNotFoundException) {
+            invoke.reject(e.message ?: "no emulator activity handles this intent")
+        } catch (e: SecurityException) {
+            invoke.reject(e.message ?: "the emulator refused this intent")
+        }
+    }
+
+    /** Foreground time of `package` between two epoch seconds, in milliseconds. */
+    @Command
+    fun usageTime(invoke: Invoke) {
+        val args = invoke.getArgs()
+        val packageName = args.getString("package")
+        val from = args.getLong("from") * 1000L
+        val to = args.getLong("to") * 1000L
+        val ops = activity.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager
+        @Suppress("DEPRECATION")
+        val mode = ops?.checkOpNoThrow(
+            AppOpsManager.OPSTR_GET_USAGE_STATS,
+            Process.myUid(),
+            activity.packageName
+        )
+        if (mode != AppOpsManager.MODE_ALLOWED) {
+            invoke.reject("usage access is not granted to GameUnite")
+            return
+        }
+        val manager = activity.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
+        if (manager == null) {
+            invoke.reject("usage access is not available on this device")
+            return
+        }
+        val events = manager.queryEvents(from, to)
+        val event = UsageEvents.Event()
+        var resumedAt: Long? = null
+        var total = 0L
+        var seen = false
+        while (events.hasNextEvent()) {
+            events.getNextEvent(event)
+            if (event.packageName != packageName) continue
+            when (event.eventType) {
+                UsageEvents.Event.MOVE_TO_FOREGROUND -> {
+                    seen = true
+                    if (resumedAt == null) resumedAt = event.timeStamp
+                }
+                UsageEvents.Event.MOVE_TO_BACKGROUND, EVENT_ACTIVITY_STOPPED -> {
+                    val start = resumedAt ?: continue
+                    total += maxOf(0L, event.timeStamp - start)
+                    resumedAt = null
+                }
+            }
+        }
+        resumedAt?.let { total += maxOf(0L, to - it) }
+        invoke.resolveObject(mapOf("ms" to if (seen) total else null))
+    }
+
+    /** Installed package names, limited to the manifest's `<queries>` on Android 11+. */
+    @Command
+    fun packages(invoke: Invoke) {
+        val names = activity.packageManager.getInstalledPackages(0)
+            .map { it.packageName }
+            .distinct()
+        invoke.resolveObject(names)
+    }
+
+    /**
+     * Opens the system folder picker. `ACTION_OPEN_DOCUMENT_TREE` answers through
+     * `onActivityResult`, hence [pickFolderResult] rather than a synchronous resolve.
+     */
+    @Command
+    fun pickFolder(invoke: Invoke) {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+            addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
+            )
+        }
+        startActivityForResult(invoke, intent, "pickFolderResult")
+    }
+
+    @ActivityCallback
+    @Suppress("unused")
+    fun pickFolderResult(invoke: Invoke, result: ActivityResult) {
+        val uri = result.data?.data
+        if (result.resultCode != Activity.RESULT_OK || uri == null) {
+            invoke.reject("no folder chosen")
+            return
+        }
+        try {
+            activity.contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        } catch (e: SecurityException) {
+            invoke.reject(e.message ?: "the folder permission was refused")
+            return
+        }
+        invoke.resolveObject(
+            mapOf("tree" to uri.toString(), "path" to Saf.displayPath(uri))
+        )
+    }
+
+    /** Direct children of a document in a picked tree (name, document URI, size, date). */
+    @Command
+    fun listTree(invoke: Invoke) {
+        val args = invoke.getArgs()
+        try {
+            val tree = Uri.parse(args.getString("tree"))
+            val document = Uri.parse(args.getString("document"))
+            invoke.resolveObject(Saf.listTree(activity.contentResolver, tree, document))
+        } catch (e: Exception) {
+            invoke.reject(e.message ?: "cannot list this folder")
+        }
+    }
+
+    /** The first `n` bytes of a document, for content recognition. */
+    @Command
+    fun readHead(invoke: Invoke) {
+        val args = invoke.getArgs()
+        val n = args.optInt("n", 65536).coerceIn(0, 4 * 1024 * 1024)
+        try {
+            val bytes = Saf.readHead(
+                activity.contentResolver,
+                Uri.parse(args.getString("document")),
+                n
+            )
+            invoke.resolveObject(
+                mapOf("data" to bytes?.map { it.toInt() and 0xFF })
+            )
+        } catch (e: Exception) {
+            invoke.reject(e.message ?: "cannot read this document")
+        }
+    }
+
+    /** The local path behind a document, when the provider is internal or SD storage. */
+    @Command
+    fun filePath(invoke: Invoke) {
+        val uri = Uri.parse(invoke.getArgs().getString("document"))
+        invoke.resolveObject(mapOf("path" to Saf.localPath(uri)))
+    }
+
     override fun onPause(activity: AppCompatActivity) {
         emitJson("app-paused", "null")
     }
 
     override fun onResume(activity: AppCompatActivity) {
         emitJson("app-resumed", "null")
+    }
+
+    private fun optString(args: JSONObject, key: String): String? =
+        if (!args.has(key) || args.isNull(key)) null else args.getString(key)
+
+    private fun putExtra(intent: Intent, key: String, extra: JSONObject) {
+        when (extra.optString("type")) {
+            "str" -> intent.putExtra(key, extra.getString("value"))
+            "bool" -> intent.putExtra(key, extra.getBoolean("value"))
+            "int" -> intent.putExtra(key, extra.getInt("value"))
+            "strArray" -> {
+                val values = extra.getJSONArray("value")
+                intent.putExtra(key, Array(values.length()) { values.getString(it) })
+            }
+        }
     }
 
     private fun onKey(event: KeyEvent) {

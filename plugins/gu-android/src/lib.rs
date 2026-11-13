@@ -27,6 +27,28 @@ pub struct PadInfo {
     pub product_id: i32,
 }
 
+/// A folder chosen with `ACTION_OPEN_DOCUMENT_TREE`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SafFolder {
+    /// The `content://…/tree/…` URI kept in the library root.
+    pub tree: String,
+    /// A readable path for the settings screen.
+    pub path: String,
+}
+
+/// One child document returned by the plugin's `listTree`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SafEntry {
+    pub name: String,
+    /// The `content://…/document/…` URI of this child.
+    pub document: String,
+    pub is_dir: bool,
+    pub size: u64,
+    pub modified: Option<i64>,
+}
+
 /// Access to the Android plugin from Rust code.
 pub trait GuAndroidExt<R: Runtime> {
     fn gu_android(&self) -> &GuAndroid<R>;
@@ -57,4 +79,54 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             Ok(())
         })
         .build()
+}
+
+#[cfg(test)]
+mod tests {
+    use gu_launcher::{Extra, Flag, IntentSpec};
+    use std::collections::BTreeMap;
+
+    /// The Kotlin `launchIntent` reads these exact camelCase keys.
+    #[test]
+    fn the_intent_spec_serialises_for_kotlin() {
+        let spec = IntentSpec {
+            package: "com.retroarch.aarch64".into(),
+            activity: Some("com.retroarch.browser.retroactivity.RetroActivityFuture".into()),
+            action: Some("android.intent.action.VIEW".into()),
+            category: None,
+            mime: Some("application/zip".into()),
+            data: Some("content://roms/game.zip".into()),
+            extras: BTreeMap::from([
+                ("ROM".to_string(), Extra::Str("/roms/game".into())),
+                ("resumeState".to_string(), Extra::Bool(false)),
+                ("app_id".to_string(), Extra::Int(42)),
+                (
+                    "params".to_string(),
+                    Extra::StrArray(vec!["-r".into(), "two".into()]),
+                ),
+            ]),
+            flags: vec![Flag::ClearTask, Flag::ClearTop],
+            grant_read: true,
+        };
+        let json = serde_json::to_value(&spec).unwrap();
+        assert_eq!(json["package"], "com.retroarch.aarch64");
+        assert_eq!(json["grantRead"], true);
+        assert_eq!(json["flags"], serde_json::json!(["clearTask", "clearTop"]));
+        assert_eq!(
+            json["extras"]["ROM"],
+            serde_json::json!({"type": "str", "value": "/roms/game"})
+        );
+        assert_eq!(
+            json["extras"]["resumeState"],
+            serde_json::json!({"type": "bool", "value": false})
+        );
+        assert_eq!(
+            json["extras"]["app_id"],
+            serde_json::json!({"type": "int", "value": 42})
+        );
+        assert_eq!(
+            json["extras"]["params"],
+            serde_json::json!({"type": "strArray", "value": ["-r", "two"]})
+        );
+    }
 }

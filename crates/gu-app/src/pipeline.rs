@@ -2,7 +2,7 @@
 
 use crate::roots::{self, SystemDir};
 use crate::settings::Settings;
-use gu_core::{AppPaths, GameMeta, MediaKind, SystemInfo};
+use gu_core::{AppPaths, FsStorage, GameMeta, Loc, MediaKind, Storage, SystemInfo};
 use gu_esde::collections::read_collections;
 use gu_esde::detect::{default_candidates, detect, EsdeLocation};
 use gu_esde::find_rules::{parse_find_rules, FindRules};
@@ -21,6 +21,7 @@ use gu_pcgames::PcGame;
 use gu_systems::overrides::SystemOverride;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 /// System id of the store games (Steam, Epic, Ubisoft); not `pc`, which is ES-DE's DOS system.
 pub const PC_SYSTEM: &str = "pcgames";
@@ -30,6 +31,8 @@ pub struct Sources {
     pub location: Option<EsdeLocation>,
     pub esde_settings: EsdeSettings,
     pub rom_root: PathBuf,
+    /// Where ROM folders are read: local files, or a SAF tree on Android.
+    pub storage: Arc<dyn Storage>,
     /// The system folders resolved from `library.roots` (`rom_root` is their main root).
     pub dirs: Vec<SystemDir>,
     /// `(root_id, path, is_dir, guess)` of what the scan could not recognise.
@@ -142,6 +145,16 @@ fn layer_rules(base: &mut FindRules, more: FindRules, front: bool) {
 }
 
 pub fn load_sources(settings: &Settings, home: &Path, systems_dir: &Path) -> Sources {
+    load_sources_with(settings, home, systems_dir, Arc::new(FsStorage))
+}
+
+/// Same, reading ROM folders through `storage` (the SAF bridge on Android).
+pub fn load_sources_with(
+    settings: &Settings,
+    home: &Path,
+    systems_dir: &Path,
+    storage: Arc<dyn Storage>,
+) -> Sources {
     let (mut data_c, mut inst_c) = default_candidates(home);
     if let Some(d) = &settings.esde_data_dir {
         data_c.insert(0, d.clone());
@@ -219,7 +232,12 @@ pub fn load_sources(settings: &Settings, home: &Path, systems_dir: &Path) -> Sou
         catalog_version: gu_systems::catalog().catalog_version,
         systems: catalog.clone(),
     };
-    let resolved = roots::resolve(&roots, &merged, &settings.library.folder_systems);
+    let resolved = roots::resolve(
+        storage.as_ref(),
+        &roots,
+        &merged,
+        &settings.library.folder_systems,
+    );
     let mut unrecognised = Vec::new();
     for path in &resolved.unknown_folders {
         if let Some(root) = roots.iter().rev().find(|r| path.starts_with(&r.path)) {
@@ -265,6 +283,7 @@ pub fn load_sources(settings: &Settings, home: &Path, systems_dir: &Path) -> Sou
         location,
         esde_settings,
         rom_root,
+        storage,
         dirs,
         unrecognised,
         media_root,
@@ -441,6 +460,29 @@ pub fn is_store_duplicate(file: &Path, name: &str, pc: &[PcGame]) -> bool {
     !key.is_empty() && pc.iter().any(|g| name_key(&g.name) == key)
 }
 
+fn read_prefix(storage: &dyn Storage, loc: &Loc, max: usize) -> Option<Vec<u8>> {
+    match loc.as_path() {
+        Some(path) => {
+            use std::io::Read;
+            let mut buf = Vec::new();
+            std::fs::File::open(path)
+                .ok()?
+                .take(max as u64)
+                .read_to_end(&mut buf)
+                .ok()?;
+            Some(buf)
+        }
+        None => storage.read_head(loc, max),
+    }
+}
+
+/// A local path when there is one (desktop), else the readable SAF path.
+fn loc_path(storage: &dyn Storage, loc: &Loc) -> PathBuf {
+    storage
+        .file_path(loc)
+        .unwrap_or_else(|| PathBuf::from(storage.display_path(loc)))
+}
+
 pub fn build_batch(
     src: &Sources,
     pc_games: &[PcGame],
@@ -500,7 +542,13 @@ pub fn build_batch(
             hide_store_duplicates && def.name == ESDE_WINDOWS_SYSTEM && !pc_games.is_empty();
         let mut games: Vec<ImportGame> = Vec::new();
         for d in &dirs {
-            let mut roms = scan_system(&d.dir, &def.extensions, &skip, &folder_games);
+            let mut roms = scan_system(
+                src.storage.as_ref(),
+                &d.dir,
+                &def.extensions,
+                &skip,
+                &folder_games,
+            );
             if let Some(only) = &d.only {
                 let only: HashSet<&str> = only.iter().map(String::as_str).collect();
                 roms.retain(|r| only.contains(r.rel_path.as_str()));
@@ -509,7 +557,10 @@ pub fn build_batch(
             let discs: HashSet<String> = roms
                 .iter()
                 .filter(|r| !r.is_dir && is_m3u(&r.rel_path))
-                .filter_map(|r| std::fs::read(d.dir.join(&r.rel_path)).ok().map(|b| (r, b)))
+                .filter_map(|r| {
+                    read_prefix(src.storage.as_ref(), &d.dir.join(&r.rel_path), 1024 * 1024)
+                        .map(|b| (r, b))
+                })
                 .flat_map(|(r, b)| m3u_discs(&String::from_utf8_lossy(&b), &r.rel_path))
                 .map(|p| p.to_lowercase())
                 .collect();
@@ -523,7 +574,13 @@ pub fn build_batch(
                     &[&gu_media, &media],
                     &def.extensions,
                 );
-                if dedupe && is_store_duplicate(&d.dir.join(&g.path), &g.meta.name, pc_games) {
+                if dedupe
+                    && is_store_duplicate(
+                        &loc_path(src.storage.as_ref(), &d.dir.join(&g.path)),
+                        &g.meta.name,
+                        pc_games,
+                    )
+                {
                     continue;
                 }
                 g.root_id = d.root_id.clone();
@@ -534,7 +591,12 @@ pub fn build_batch(
             continue;
         }
         systems.push(ImportSystem {
-            info: catalog_system_info(src, def, dirs[0].dir.clone(), order as i64),
+            info: catalog_system_info(
+                src,
+                def,
+                PathBuf::from(src.storage.display_path(&dirs[0].dir)),
+                order as i64,
+            ),
             alt_emulator: gamelist.alternative_emulator.clone(),
             games,
         });
@@ -663,11 +725,12 @@ mod tests {
             }),
             esde_settings: EsdeSettings::default(),
             rom_root: tmp.path().join("roms"),
+            storage: std::sync::Arc::new(gu_core::FsStorage),
             dirs: vec![SystemDir {
                 root_id: "main".into(),
-                root: tmp.path().join("roms"),
+                root: gu_core::Loc::Path(tmp.path().join("roms")),
                 system: "snes".into(),
-                dir: tmp.path().join("roms/snes"),
+                dir: gu_core::Loc::Path(tmp.path().join("roms/snes")),
                 only: None,
             }],
             unrecognised: Vec::new(),
@@ -716,11 +779,12 @@ mod tests {
             }),
             esde_settings: EsdeSettings::default(),
             rom_root: tmp.path().join("roms"),
+            storage: std::sync::Arc::new(gu_core::FsStorage),
             dirs: vec![SystemDir {
                 root_id: "main".into(),
-                root: tmp.path().join("roms"),
+                root: gu_core::Loc::Path(tmp.path().join("roms")),
                 system: "snes".into(),
-                dir: tmp.path().join("roms/snes"),
+                dir: gu_core::Loc::Path(tmp.path().join("roms/snes")),
                 only: None,
             }],
             unrecognised: Vec::new(),
@@ -768,11 +832,12 @@ mod tests {
             }),
             esde_settings: EsdeSettings::default(),
             rom_root: tmp.path().join("roms"),
+            storage: std::sync::Arc::new(gu_core::FsStorage),
             dirs: vec![SystemDir {
                 root_id: "main".into(),
-                root: tmp.path().join("roms"),
+                root: gu_core::Loc::Path(tmp.path().join("roms")),
                 system: "psx".into(),
-                dir: tmp.path().join("roms/psx"),
+                dir: gu_core::Loc::Path(tmp.path().join("roms/psx")),
                 only: None,
             }],
             unrecognised: Vec::new(),
@@ -869,6 +934,7 @@ start \"\" \"steam://rungameid/812140\"
             location: None,
             esde_settings: EsdeSettings::default(),
             rom_root: tmp.path().join("roms"),
+            storage: std::sync::Arc::new(gu_core::FsStorage),
             dirs: Vec::new(),
             unrecognised: Vec::new(),
             media_root: tmp.path().join("media"),

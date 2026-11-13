@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-pub trait HostEnv {
+pub trait HostEnv: Send + Sync {
     /// `HKCU`/`HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\<exe>` default value.
     fn registry_app_path(&self, exe: &str) -> Option<PathBuf>;
     /// `<key>\<value name>` in `HKCU` then `HKLM`.
@@ -14,6 +14,10 @@ pub trait HostEnv {
     fn exists(&self, path: &Path) -> bool;
     /// Matches of a pattern with `*`, sorted.
     fn glob(&self, pattern: &str) -> Vec<PathBuf>;
+    /// Packages installed on Android, for `androidpackage` find rules; empty elsewhere.
+    fn installed_packages(&self) -> Vec<String> {
+        Vec::new()
+    }
 }
 
 pub struct RealEnv;

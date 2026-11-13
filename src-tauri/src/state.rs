@@ -5,13 +5,14 @@ use crate::events::{
     Screensaver, ScriptReport, SettingsChanged, UiSettings,
 };
 use anyhow::{anyhow, bail, Context};
+use gu_app::android::{IntentHost, IntentSignal};
 use gu_app::cli::{launch_target, CliCommand};
 use gu_app::credentials::{self as creds, Secrets};
 use gu_app::esde_sync::{self, FlushReport, ESDE_PROCESS};
 use gu_app::home::{load_home, reset_home, save_home};
 use gu_app::media_files::{copy_as_cover, media_root};
 use gu_app::modes::{self, valid_code, CodeCheck, CodeGate};
-use gu_app::pipeline::{load_sources, Sources};
+use gu_app::pipeline::{load_sources, load_sources_with, Sources};
 use gu_app::play::{self, Ended, FailureKind, LaunchFailure, PlayConfig, Running, Started};
 use gu_app::resolve::{self, EmulatorChoice};
 use gu_app::scrape_run::{build_engine, run_next, JobResult, ScrapeCtx};
@@ -20,10 +21,10 @@ use gu_app::settings::{
 };
 use gu_app::settings_edit::{apply_setting, reset, Effect};
 use gu_app::themes::{self, ThemeEntry, ThemeView};
-use gu_core::{AppPaths, GameId, MediaKind};
+use gu_core::{AppPaths, FsStorage, GameId, MediaKind, Storage};
 use gu_events::{Event, Outcome};
 use gu_input::{Btn, InputHandle, Nav, PadKind, REMAP_ACTIONS, REMAP_BUTTONS};
-use gu_launcher::RealEnv;
+use gu_launcher::{HostEnv, RealEnv};
 use gu_library::{
     CollectionRow, EditField, EditValue, GameDetail, GameFields, GameFilter, GameQuality,
     GameQuery, GameSummary, GenreCount, HomeRow, HomeSpec, ImportReport, Library, ScrapeScope,
@@ -83,6 +84,9 @@ struct Active {
     session: i64,
     count_playtime: bool,
     started: i64,
+    /// Android: set by `on_app_resumed` to end the intent session.
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    intent: Option<Arc<IntentSignal>>,
 }
 
 /// A blocking client is built on its own thread: reqwest refuses to start one inside the
@@ -123,7 +127,7 @@ impl Secrets for SecretsSlot {
 }
 
 impl SecretsSlot {
-    #[cfg_attr(not(any(test, target_os = "android")), allow(dead_code))]
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
     fn replace(&self, secrets: Arc<dyn Secrets>) {
         *locked(&self.0) = secrets;
     }
@@ -172,6 +176,12 @@ pub struct AppState {
     pub(crate) local_session: Mutex<Option<gu_link::local::LocalHandle>>,
     /// Local game folders are watched; network roots are rescanned on a timer.
     rom_watch: Mutex<Option<gu_app::watch::Watcher>>,
+    /// Android: the package-manager environment behind `androidpackage` find rules.
+    host_env: Mutex<Option<Arc<dyn HostEnv>>>,
+    /// Android: starts intents and reads usage stats.
+    intent_host: Mutex<Option<Arc<dyn IntentHost>>>,
+    /// Where ROM folders are read: local files, or the Android SAF bridge.
+    storage: Mutex<Arc<dyn Storage>>,
 }
 
 fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -249,6 +259,9 @@ impl AppState {
             remote: Mutex::new(None),
             local_session: Mutex::new(None),
             rom_watch: Mutex::new(None),
+            host_env: Mutex::new(None),
+            intent_host: Mutex::new(None),
+            storage: Mutex::new(Arc::new(FsStorage)),
         };
         state.resume_downloads();
         Ok(state)
@@ -318,6 +331,46 @@ impl AppState {
     /// The platform credential store (or the test store).
     pub fn secrets(&self) -> &dyn Secrets {
         self.secrets.as_ref()
+    }
+
+    /// Android: package visibility for `androidpackage` find rules.
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    pub fn set_host_env(&self, env: Arc<dyn HostEnv>) {
+        *locked(&self.host_env) = Some(env);
+    }
+
+    /// Android: the plugin that starts intents and reads usage stats.
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    pub fn set_intent_host(&self, host: Arc<dyn IntentHost>) {
+        *locked(&self.intent_host) = Some(host);
+    }
+
+    /// Android: reads ROM folders through the Storage Access Framework.
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    pub fn set_storage(&self, storage: Arc<dyn Storage>) {
+        *locked(&self.storage) = storage;
+        *locked(&self.sources) = None;
+    }
+
+    pub fn storage(&self) -> Arc<dyn Storage> {
+        locked(&self.storage).clone()
+    }
+
+    fn host_env(&self) -> Arc<dyn HostEnv> {
+        locked(&self.host_env)
+            .clone()
+            .unwrap_or_else(|| Arc::new(RealEnv))
+    }
+
+    /// The app came back to the front: an emulator started by an intent has ended.
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    pub fn on_app_resumed(&self) {
+        let intent = locked(&self.active)
+            .as_ref()
+            .and_then(|active| active.intent.clone());
+        if let Some(intent) = intent {
+            intent.resume();
+        }
     }
 
     pub fn settings(&self) -> Settings {
@@ -988,9 +1041,10 @@ impl AppState {
             return Ok(None);
         }
         let src = self.sources();
+        let env = self.host_env();
         let target = {
             let lib = locked(&self.lib);
-            match resolve::prepare(&src, &lib, id, None, &RealEnv) {
+            match resolve::prepare(&src, &lib, id, None, env.as_ref()) {
                 Ok(t) => t,
                 Err(_) => {
                     return Ok(None);
@@ -1120,7 +1174,12 @@ impl AppState {
         let mut cached = locked(&self.sources);
         cached
             .get_or_insert_with(|| {
-                let mut src = load_sources(&self.settings(), &self.home, &self.paths.systems_dir());
+                let mut src = load_sources_with(
+                    &self.settings(),
+                    &self.home,
+                    &self.paths.systems_dir(),
+                    self.storage(),
+                );
                 gu_app::emulators::add_installed(
                     &mut src.rules,
                     &gu_app::emulators::installed(&self.paths),
@@ -1136,7 +1195,10 @@ impl AppState {
     }
 
     pub fn play_config(&self) -> PlayConfig {
-        PlayConfig::from_settings(&self.settings(), &self.paths, self.secrets.clone())
+        let mut cfg =
+            PlayConfig::from_settings(&self.settings(), &self.paths, self.secrets.clone());
+        cfg.intent_host = locked(&self.intent_host).clone();
+        cfg
     }
 
     /// The roots and system folders the folder watcher uses.
@@ -1260,11 +1322,12 @@ impl AppState {
             ));
         }
         let src = self.sources();
+        let env = self.host_env();
         let target = {
             let lib = locked(&self.lib);
-            resolve::prepare(&src, &lib, id, emulator, &RealEnv).map_err(|e| {
+            resolve::prepare(&src, &lib, id, emulator, env.as_ref()).map_err(|e| {
                 let mut f = LaunchFailure::from_error(id, &name, &e);
-                f.alternatives = resolve::alternatives(&src, &lib, id, None, &RealEnv);
+                f.alternatives = resolve::alternatives(&src, &lib, id, None, env.as_ref());
                 f
             })?
         };
@@ -1277,6 +1340,7 @@ impl AppState {
             session: running.session(),
             count_playtime: cfg.track_playtime,
             started: chrono::Utc::now().timestamp(),
+            intent: running.intent_signal(),
         });
         Ok((running, started))
     }
@@ -1313,6 +1377,7 @@ impl AppState {
             ));
         }
         let src = self.sources();
+        let env = self.host_env();
         let target = {
             let lib = locked(&self.lib);
             resolve::prepare_at(
@@ -1321,19 +1386,33 @@ impl AppState {
                 id,
                 None,
                 gu_app::resolve::PlayLocation::Remote,
-                &RealEnv,
+                env.as_ref(),
             )
             .map_err(|e| LaunchFailure::from_error(id, &name, &e))?
         };
         let stop = Arc::new(AtomicBool::new(false));
+        // Android: Moonlight is an intent, so `on_app_resumed` must find the session's signal.
+        #[cfg(target_os = "android")]
+        let intent = Some(Arc::new(IntentSignal::default()));
+        #[cfg(not(target_os = "android"))]
+        let intent: Option<Arc<IntentSignal>> = None;
         *active = Some(Active {
             name: target.name.clone(),
             stop: stop.clone(),
             session: -1,
             count_playtime: false,
             started: chrono::Utc::now().timestamp(),
+            intent,
         });
         Ok((target, stop))
+    }
+
+    /// The signal that ends the current remote stream when Android resumes this app.
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    pub fn remote_signal(&self) -> Option<Arc<IntentSignal>> {
+        locked(&self.active)
+            .as_ref()
+            .and_then(|active| active.intent.clone())
     }
 
     /// The remote session ended (or was cancelled): free the game slot.
@@ -1344,11 +1423,12 @@ impl AppState {
     /// Waits for the game started by `begin`, then frees the slot and wakes the ES-DE writer.
     pub fn finish(&self, running: Running) -> Ended {
         let src = self.sources();
+        let env = self.host_env();
         let cfg = self.play_config();
         let id = running.id();
         let ended = running.wait(&self.lib, &cfg, |used| {
             let lib = locked(&self.lib);
-            resolve::alternatives(&src, &lib, id, used, &RealEnv)
+            resolve::alternatives(&src, &lib, id, used, env.as_ref())
         });
         *locked(&self.last_log) = ended.log_path.as_ref().map(PathBuf::from);
         *locked(&self.last_session) = Some((ended.name.clone(), ended.duration_s.max(0) as u64));
@@ -1405,9 +1485,10 @@ impl AppState {
     pub fn shared_items(&self) -> Vec<gu_link::LibraryItem> {
         let settings = self.settings();
         let src = self.sources();
+        let env = self.host_env();
         let lib = locked(&self.lib);
         gu_app::remote_host::shared_items(&lib, &settings.remote, |system| {
-            gu_app::resolve::system_emulator_choice(&src, &lib, system, &RealEnv)
+            gu_app::resolve::system_emulator_choice(&src, &lib, system, env.as_ref())
                 .ok()
                 .flatten()
                 .is_some_and(|c| c.options.iter().any(|o| o.available))
@@ -1478,15 +1559,17 @@ impl AppState {
         id: GameId,
     ) -> anyhow::Result<Option<gu_app::save_state::ResumeInfo>> {
         let src = self.sources();
+        let env = self.host_env();
         let lib = locked(&self.lib);
-        let target = resolve::prepare(&src, &lib, id, None, &RealEnv)?;
+        let target = resolve::prepare(&src, &lib, id, None, env.as_ref())?;
         Ok(gu_app::save_state::inspect(&target, &gu_emu::RealDirs))
     }
 
     pub fn emulator_choice(&self, id: GameId) -> anyhow::Result<Option<EmulatorChoice>> {
         let src = self.sources();
+        let env = self.host_env();
         let lib = locked(&self.lib);
-        resolve::emulator_choice(&src, &lib, id, &RealEnv)
+        resolve::emulator_choice(&src, &lib, id, env.as_ref())
     }
 
     pub fn set_game_emulator(&self, id: GameId, label: Option<&str>) -> anyhow::Result<()> {
@@ -1512,8 +1595,9 @@ impl AppState {
         id: GameId,
     ) -> anyhow::Result<gu_app::quality::GameQualityOptions> {
         let src = self.sources();
+        let env = self.host_env();
         let lib = locked(&self.lib);
-        let t = resolve::prepare(&src, &lib, id, None, &RealEnv)?;
+        let t = resolve::prepare(&src, &lib, id, None, env.as_ref())?;
         let resolve::Plan::Command(r) = t.plan else {
             return Ok(gu_app::quality::GameQualityOptions {
                 widescreen: false,
@@ -1532,8 +1616,9 @@ impl AppState {
 
     pub fn system_emulator_choice(&self, system: &str) -> anyhow::Result<Option<EmulatorChoice>> {
         let src = self.sources();
+        let env = self.host_env();
         let lib = locked(&self.lib);
-        resolve::system_emulator_choice(&src, &lib, system, &RealEnv)
+        resolve::system_emulator_choice(&src, &lib, system, env.as_ref())
     }
 
     pub fn set_system_emulator(&self, system: &str, label: Option<&str>) -> anyhow::Result<()> {
@@ -1555,7 +1640,7 @@ impl AppState {
     }
 
     /// Replaces the credential store (Android's Keystore bridge, known once the plugin is up).
-    #[cfg_attr(not(any(test, target_os = "android")), allow(dead_code))]
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
     pub fn set_secrets(&self, s: Arc<dyn Secrets>) {
         self.secrets.replace(s);
     }

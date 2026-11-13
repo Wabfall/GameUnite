@@ -3,6 +3,7 @@
 pub mod command;
 pub mod env;
 pub mod find;
+pub mod intent;
 pub mod logs;
 mod platform;
 pub mod process;
@@ -13,6 +14,7 @@ pub mod window;
 pub use command::{choose_command, resolve, LaunchContext, Resolved};
 pub use env::{HostEnv, RealEnv};
 pub use find::{find_core, find_emulator, Found};
+pub use intent::{parse_intent, Extra, Flag, IntentCtx, IntentError, IntentSpec};
 #[cfg(all(unix, not(target_os = "macos")))]
 pub use platform::in_gamescope;
 pub use process::{close_windows, is_running, pids_under, processes, terminate, Tracked};

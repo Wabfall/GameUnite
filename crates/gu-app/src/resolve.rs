@@ -3,10 +3,12 @@
 
 use crate::pipeline::{system_dir, Sources, PC_SYSTEM};
 use anyhow::{anyhow, bail, Context};
-use gu_core::GameId;
+use gu_core::{GameId, Loc};
 use gu_esde::m3u::{is_m3u, m3u_discs};
 use gu_esde::systems::SystemDef;
-use gu_launcher::{choose_command, resolve, HostEnv, LaunchContext, Resolved};
+use gu_launcher::{
+    choose_command, resolve, HostEnv, IntentCtx, IntentError, IntentSpec, LaunchContext, Resolved,
+};
 use gu_library::{LaunchPrefs, Library};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -39,6 +41,8 @@ pub struct EmulatorChoice {
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Plan {
     Command(Resolved),
+    /// Android: the emulator is started with this intent, not a command line.
+    Intent(IntentSpec),
     Store {
         uri: String,
         install_dir: Option<PathBuf>,
@@ -89,7 +93,7 @@ fn prefs_of(lib: &Library, id: GameId) -> anyhow::Result<LaunchPrefs> {
 }
 
 /// The system folder and the root of a game, from the library roots.
-fn launch_dirs(src: &Sources, p: &LaunchPrefs, def: &SystemDef) -> (PathBuf, PathBuf) {
+fn launch_dirs(src: &Sources, p: &LaunchPrefs, def: &SystemDef) -> (Loc, Loc) {
     if let Some(d) = src
         .dirs
         .iter()
@@ -100,20 +104,43 @@ fn launch_dirs(src: &Sources, p: &LaunchPrefs, def: &SystemDef) -> (PathBuf, Pat
     if let Some(d) = src.dirs.iter().find(|d| d.system == p.system_id) {
         return (d.dir.clone(), d.root.clone());
     }
-    (system_dir(def, &src.rom_root), src.rom_root.clone())
+    (
+        Loc::Path(system_dir(def, &src.rom_root)),
+        Loc::Path(src.rom_root.clone()),
+    )
 }
 
 /// Path given to the command, and folder of the gamelist entry when it is a folder.
-fn launch_path(p: &LaunchPrefs, dir: &Path) -> (String, Option<PathBuf>) {
+fn launch_path(p: &LaunchPrefs, dir: &Loc) -> (String, Option<Loc>) {
     if let Some(link) = &p.folderlink {
         return (format!("{}/{link}", p.path), Some(dir.join(&p.path)));
     }
     if let Some(disc) = p.disc_choice.as_deref().filter(|_| is_m3u(&p.path)) {
-        if dir.join(disc).is_file() {
+        let disc_loc = dir.join(disc);
+        // A SAF tree cannot tell a file from a folder here: the playlist decides.
+        if disc_loc.as_path().is_none_or(Path::is_file) {
             return (disc.to_string(), None);
         }
     }
     (p.path.clone(), p.is_dir.then(|| dir.join(&p.path)))
+}
+
+/// The pure part of an Android launch: a catalog command and an `androidpackage` component
+/// become an intent (spec §7.2).
+pub fn plan_intent(
+    template: &str,
+    component: &str,
+    rom_path: Option<&str>,
+    rom_saf: &str,
+) -> Result<IntentSpec, IntentError> {
+    gu_launcher::parse_intent(
+        template,
+        &IntentCtx {
+            component,
+            rom_path,
+            rom_saf,
+        },
+    )
 }
 
 /// What starts game `id` on this machine. `emulator`: a label for this launch only.
@@ -186,39 +213,73 @@ pub fn prepare_at(
         prefs.push(Some(label));
     }
     let cmd = choose_command(def, &prefs)?;
-    let (dir, rom_root) = launch_dirs(src, &p, def);
+    let (dir, _rom_root) = launch_dirs(src, &p, def);
     let (game_path, entry_dir) = launch_path(&p, &dir);
+    let game_loc = dir.join(&game_path);
     let started = if entry_dir.is_none() {
-        dir.join(&game_path).to_string_lossy().into_owned()
+        src.storage.display_path(&game_loc)
     } else {
         String::new()
     };
-    let ctx = LaunchContext {
-        rom_root: &rom_root,
-        system_dir: &dir,
-        game_path: &game_path,
-        entry_dir: entry_dir.as_deref(),
-        espath: src.espath(),
-        rules: &src.rules,
-    };
-    let mut r = resolve(&cmd.template, &ctx, env).with_context(|| {
+    let script_path = src.storage.display_path(&dir.join(&p.path));
+    let context = || {
         format!(
             "{}/{} with \"{}\"",
             p.system_id,
             p.path,
             cmd.label.as_deref().unwrap_or("default")
         )
-    })?;
-    r.label = cmd.label.clone();
-    Ok(Target {
-        id,
-        name: p.name.clone(),
-        system_id: p.system_id.clone(),
-        system_full: def.full_name.clone(),
-        script_path: dir.join(&p.path).to_string_lossy().into_owned(),
-        game_path: started,
-        plan: Plan::Command(r),
-    })
+    };
+    #[cfg(target_os = "android")]
+    {
+        let emulator = emulator_names(&cmd.template)
+            .into_iter()
+            .next()
+            .with_context(|| format!("{}: the command names no emulator", context()))?;
+        let found = gu_launcher::find::find_emulator(&src.rules, emulator, src.espath(), env)?;
+        let component = found.path.to_string_lossy();
+        // A1.3: the document URI for SAF-accepting emulators, the path when it is known.
+        let rom_path = src
+            .storage
+            .file_path(&game_loc)
+            .map(|p| p.to_string_lossy().into_owned());
+        let rom_saf = game_loc.document().unwrap_or("");
+        let spec = plan_intent(&cmd.template, &component, rom_path.as_deref(), rom_saf)
+            .with_context(context)?;
+        return Ok(Target {
+            id,
+            name: p.name.clone(),
+            system_id: p.system_id.clone(),
+            system_full: def.full_name.clone(),
+            script_path,
+            game_path: started,
+            plan: Plan::Intent(spec),
+        });
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let dir_path = dir.as_path().unwrap_or(Path::new(""));
+        let rom_root_path = _rom_root.as_path().unwrap_or(Path::new(""));
+        let ctx = LaunchContext {
+            rom_root: rom_root_path,
+            system_dir: dir_path,
+            game_path: &game_path,
+            entry_dir: entry_dir.as_ref().and_then(|l| l.as_path()),
+            espath: src.espath(),
+            rules: &src.rules,
+        };
+        let mut r = resolve(&cmd.template, &ctx, env).with_context(context)?;
+        r.label = cmd.label.clone();
+        Ok(Target {
+            id,
+            name: p.name.clone(),
+            system_id: p.system_id.clone(),
+            system_full: def.full_name.clone(),
+            script_path,
+            game_path: started,
+            plan: Plan::Command(r),
+        })
+    }
 }
 
 /// `<system>/<path>` to its command (ROM games only; `gameunite-cli check-systems`).
@@ -234,6 +295,7 @@ pub fn resolve_game(
         .ok_or_else(|| anyhow!("{system}/{path} is not in the library"))?;
     match prepare(src, lib, id, None, env)?.plan {
         Plan::Command(r) => Ok(r),
+        Plan::Intent(_) => bail!("{system}/{path} starts through an Android intent"),
         Plan::Store { .. } => bail!("{system}/{path} is a store game"),
         Plan::Remote { .. } => bail!("{system}/{path} is a remote game"),
     }
@@ -378,9 +440,16 @@ pub fn discs(src: &Sources, lib: &Library, id: GameId) -> anyhow::Result<Vec<Str
         return Ok(Vec::new());
     }
     let dir = launch_dirs(src, &p, system_def(src, &p.system_id)?).0;
-    let text = std::fs::read(dir.join(&p.path))
-        .map(|b| String::from_utf8_lossy(&b).into_owned())
-        .unwrap_or_default();
+    let loc = dir.join(&p.path);
+    let text = match loc.as_path() {
+        Some(path) => std::fs::read(path),
+        None => src
+            .storage
+            .read_head(&loc, 1024 * 1024)
+            .ok_or_else(|| std::io::Error::other("cannot read the playlist")),
+    }
+    .map(|b| String::from_utf8_lossy(&b).into_owned())
+    .unwrap_or_default();
     Ok(m3u_discs(&text, &p.path))
 }
 
@@ -446,11 +515,12 @@ mod tests {
             location: None,
             esde_settings: gu_esde::settings::EsdeSettings::default(),
             rom_root: root.join("roms"),
+            storage: std::sync::Arc::new(gu_core::FsStorage),
             dirs: vec![crate::roots::SystemDir {
                 root_id: "main".into(),
-                root: root.join("roms"),
+                root: Loc::Path(root.join("roms")),
                 system: "snes".into(),
-                dir: root.join("roms/snes"),
+                dir: Loc::Path(root.join("roms/snes")),
                 only: None,
             }],
             unrecognised: Vec::new(),
@@ -631,5 +701,97 @@ mod tests {
             vec!["RETROARCH"]
         );
         assert!(emulator_names("%ROM%").is_empty());
+    }
+
+    fn android_template(system: &str, label: Option<&str>) -> String {
+        let catalog = gu_systems::catalog();
+        let def = catalog
+            .systems
+            .iter()
+            .find(|s| s.id == system)
+            .unwrap_or_else(|| panic!("{system} is not in the catalog"));
+        def.commands_for(gu_core::Platform::Android)
+            .iter()
+            .find(|c| label.is_none_or(|label| c.label.as_deref() == Some(label)))
+            .unwrap_or_else(|| panic!("{system} has no Android command {label:?}"))
+            .template
+            .clone()
+    }
+
+    #[test]
+    fn the_catalog_retroarch_command_becomes_an_intent() {
+        let spec = plan_intent(
+            &android_template("snes", None),
+            "com.retroarch.aarch64/com.retroarch.browser.retroactivity.RetroActivityFuture",
+            Some("/storage/emulated/0/ROMs/snes/Mario.sfc"),
+            "",
+        )
+        .unwrap();
+        assert_eq!(spec.package, "com.retroarch.aarch64");
+        assert_eq!(
+            spec.activity.as_deref(),
+            Some("com.retroarch.browser.retroactivity.RetroActivityFuture")
+        );
+        assert_eq!(
+            spec.extras["CONFIGFILE"],
+            gu_launcher::Extra::Str(
+                "/storage/emulated/0/Android/data/com.retroarch.aarch64/files/retroarch.cfg".into()
+            )
+        );
+        assert_eq!(
+            spec.extras["ROM"],
+            gu_launcher::Extra::Str("/storage/emulated/0/ROMs/snes/Mario.sfc".into())
+        );
+    }
+
+    #[test]
+    fn the_catalog_dolphin_command_receives_the_saf_uri() {
+        let spec = plan_intent(
+            &android_template("gc", Some("Dolphin (Standalone)")),
+            "org.dolphinemu.dolphinemu/.ui.main.TvMainActivity",
+            None,
+            "content://dolphin/doc",
+        )
+        .unwrap();
+        assert_eq!(spec.action.as_deref(), Some("android.intent.action.MAIN"));
+        assert_eq!(
+            spec.category.as_deref(),
+            Some("android.intent.category.LEANBACK_LAUNCHER")
+        );
+        assert_eq!(
+            spec.extras["AutoStartFile"],
+            gu_launcher::Extra::Str("content://dolphin/doc".into())
+        );
+        assert!(spec.grant_read);
+    }
+
+    #[test]
+    fn the_catalog_ppsspp_command_opens_the_document() {
+        let spec = plan_intent(
+            &android_template("psp", Some("PPSSPP (Standalone)")),
+            "org.ppsspp.ppsspp/org.ppsspp.ppsspp.PpssppActivity",
+            None,
+            "content://ppsspp/doc",
+        )
+        .unwrap();
+        assert_eq!(spec.action.as_deref(), Some("android.intent.action.VIEW"));
+        assert_eq!(
+            spec.category.as_deref(),
+            Some("android.intent.category.DEFAULT")
+        );
+        assert_eq!(spec.data.as_deref(), Some("content://ppsspp/doc"));
+        assert!(spec.grant_read);
+    }
+
+    #[test]
+    fn a_path_only_catalog_command_without_a_path_says_so() {
+        let err = plan_intent(
+            &android_template("psx", Some("ePSXe (Standalone)")),
+            "com.epsxe.ePSXe/.ePSXe",
+            None,
+            "content://psx/doc",
+        )
+        .unwrap_err();
+        assert_eq!(err, IntentError::NeedsFilePath);
     }
 }

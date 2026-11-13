@@ -47,14 +47,21 @@ pub fn affected(dirs: &[SystemDir], paths: &[PathBuf]) -> Affected {
     for path in paths {
         let mut inside = false;
         for d in dirs {
-            if path.starts_with(&d.dir) && path != &d.dir {
+            let Some(dir) = d.dir.as_path() else {
+                continue;
+            };
+            if path.starts_with(dir) && path != dir {
                 inside = true;
                 if !out.systems.contains(&d.system) {
                     out.systems.push(d.system.clone());
                 }
             }
         }
-        if !inside && dirs.iter().any(|d| path.parent() == Some(d.root.as_path())) {
+        if !inside
+            && dirs
+                .iter()
+                .any(|d| d.root.as_path().is_some_and(|r| path.parent() == Some(r)))
+        {
             out.roots_changed = true;
         }
     }
@@ -177,16 +184,16 @@ mod tests {
         let dirs = vec![
             SystemDir {
                 root_id: "main".into(),
-                root: "C:/r".into(),
+                root: gu_core::Loc::Path("C:/r".into()),
                 system: "snes".into(),
-                dir: "C:/r/snes".into(),
+                dir: gu_core::Loc::Path("C:/r/snes".into()),
                 only: None,
             },
             SystemDir {
                 root_id: "main".into(),
-                root: "C:/r".into(),
+                root: gu_core::Loc::Path("C:/r".into()),
                 system: "gba".into(),
-                dir: "C:/r/gba".into(),
+                dir: gu_core::Loc::Path("C:/r/gba".into()),
                 only: None,
             },
         ];

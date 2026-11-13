@@ -19,3 +19,7 @@ tauri-plugin = { version = "2", features = ["build"] }
 [dependencies]
 serde.workspace = true
 tauri.workspace = true
+gu-launcher.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

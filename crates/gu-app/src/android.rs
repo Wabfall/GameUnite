@@ -1,0 +1,514 @@
+//! Android launching: intents and play time (spec §7.2).
+//!
+//! Android lets an app start another one, never watch or close it. A game therefore ends when
+//! GameUnite comes back to the front (`app-resumed`); the play time is that interval, or the
+//! emulator's foreground time from `UsageStatsManager` when the user granted usage access.
+
+use crate::play::{FailureKind, LaunchFailure};
+use crate::remote_play::{MoonlightStream, Streamer};
+use gu_core::GameId;
+use gu_launcher::{Extra, IntentSpec};
+use std::collections::BTreeMap;
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::{Duration, Instant};
+
+/// The emulator came back before this: it refused the intent.
+pub const QUICK_EXIT: Duration = Duration::from_secs(5);
+pub const CLOSED_RIGHT_AWAY: &str = "The emulator closed right away";
+
+/// What only Android can do for a launch: start an intent and read usage stats.
+///
+/// The Tauri plugin implements it; tests use a fake.
+pub trait IntentHost: Send + Sync {
+    fn launch(&self, spec: &IntentSpec) -> Result<(), String>;
+
+    /// Foreground seconds of `package` between the two epoch seconds, when usage access is
+    /// granted and the system knows the package.
+    fn usage_time(&self, package: &str, from: i64, to: i64) -> Option<f64> {
+        let _ = (package, from, to);
+        None
+    }
+}
+
+/// The `app-resumed` signal shared by the app state and the game thread.
+#[derive(Debug, Default)]
+pub struct IntentSignal {
+    resumed: Mutex<bool>,
+    waiters: Condvar,
+}
+
+impl IntentSignal {
+    /// The app came back to the front: the intent session can end.
+    pub fn resume(&self) {
+        let mut resumed = self.resumed.lock().unwrap_or_else(|e| e.into_inner());
+        *resumed = true;
+        self.waiters.notify_all();
+    }
+
+    pub fn is_resumed(&self) -> bool {
+        *self.resumed.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Blocks until the app resumes; true when it did, false on timeout.
+    pub fn wait_timeout(&self, timeout: Duration) -> bool {
+        let resumed = self.resumed.lock().unwrap_or_else(|e| e.into_inner());
+        let (resumed, result) = self
+            .waiters
+            .wait_timeout_while(resumed, timeout, |resumed| !*resumed)
+            .unwrap_or_else(|e| e.into_inner());
+        !result.timed_out() && *resumed
+    }
+
+    pub fn wait(&self) {
+        let mut resumed = self.resumed.lock().unwrap_or_else(|e| e.into_inner());
+        while !*resumed {
+            resumed = self
+                .waiters
+                .wait(resumed)
+                .unwrap_or_else(|e| e.into_inner());
+        }
+    }
+}
+
+/// Moonlight Android's package and shortcut activity (see the A1.4 spike, spec §7.4).
+pub const MOONLIGHT_PACKAGE: &str = "com.limelight";
+pub const MOONLIGHT_SHORTCUT: &str = "com.limelight.ShortcutTrampoline";
+
+/// A streaming host as Sunshine/Apollo's plain-HTTP `/serverinfo` describes it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MoonlightHost {
+    /// `root.uniqueid`: the UUID Moonlight stores for this PC.
+    pub uuid: String,
+    /// `root.hostname`: the name Moonlight shows for this PC.
+    pub name: String,
+}
+
+/// Reads `uniqueid` and `hostname` from `/serverinfo`, decoding the usual XML entities.
+///
+/// `/serverinfo` is served over plain HTTP (default port 47989), before any pairing: the
+/// host's UUID is not private data Moonlight owns, it belongs to Sunshine/Apollo.
+pub fn parse_serverinfo(xml: &str) -> Option<MoonlightHost> {
+    let uuid = xml_element(xml, "uniqueid")?;
+    let name = xml_element(xml, "hostname")?;
+    if uuid.is_empty() || name.is_empty() {
+        return None;
+    }
+    Some(MoonlightHost { uuid, name })
+}
+
+fn xml_element(xml: &str, tag: &str) -> Option<String> {
+    let open = format!("<{tag}>");
+    let close = format!("</{tag}>");
+    let start = xml.find(&open)? + open.len();
+    let end = xml[start..].find(&close)? + start;
+    Some(xml_unescape(&xml[start..end]))
+}
+
+fn xml_unescape(text: &str) -> String {
+    text.replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&apos;", "'")
+        .replace("&amp;", "&")
+}
+
+/// The intent Moonlight Android's own app shortcuts send: component, host UUID/name and app
+/// name. `ShortcutTrampoline` starts the app directly, or opens its app list without one.
+pub fn moonlight_intent(host: &MoonlightHost, app: &str) -> IntentSpec {
+    IntentSpec {
+        package: MOONLIGHT_PACKAGE.into(),
+        activity: Some(MOONLIGHT_SHORTCUT.into()),
+        action: Some("android.intent.action.VIEW".into()),
+        category: None,
+        mime: None,
+        data: None,
+        extras: BTreeMap::from([
+            ("UUID".to_string(), Extra::Str(host.uuid.clone())),
+            ("Name".to_string(), Extra::Str(host.name.clone())),
+            ("AppName".to_string(), Extra::Str(app.to_string())),
+        ]),
+        flags: Vec::new(),
+        grant_read: false,
+    }
+}
+
+/// Starts Moonlight through the plugin; the stream ends at the next `app-resumed`.
+pub struct MoonlightStreamer {
+    plugin: Arc<dyn IntentHost>,
+    spec: IntentSpec,
+    signal: Arc<IntentSignal>,
+}
+
+impl MoonlightStreamer {
+    pub fn new(
+        plugin: Arc<dyn IntentHost>,
+        host: &MoonlightHost,
+        app: &str,
+        signal: Arc<IntentSignal>,
+    ) -> Self {
+        Self {
+            plugin,
+            spec: moonlight_intent(host, app),
+            signal,
+        }
+    }
+}
+
+impl Streamer for MoonlightStreamer {
+    fn start(&self) -> Result<Box<dyn MoonlightStream>, String> {
+        self.plugin.launch(&self.spec).map_err(|e| {
+            format!("{e} — install Moonlight from the Play Store or from github.com/moonlight-stream/moonlight-android")
+        })?;
+        Ok(Box::new(ResumeStream {
+            signal: self.signal.clone(),
+        }))
+    }
+}
+
+/// The stream is over when GameUnite comes back to the front (Android cannot watch the app).
+struct ResumeStream {
+    signal: Arc<IntentSignal>,
+}
+
+impl MoonlightStream for ResumeStream {
+    fn exited(&mut self) -> bool {
+        self.signal.is_resumed()
+    }
+
+    fn stop(&mut self) {
+        // Android does not let one app close another: returning to GameUnite is the only stop.
+    }
+}
+
+/// One game started through an intent, from the launch to the next `app-resumed`.
+pub struct IntentSession {
+    pub package: String,
+    signal: Arc<IntentSignal>,
+    started: Instant,
+    started_epoch: i64,
+}
+
+/// How an intent session ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IntentEnd {
+    /// Back within [QUICK_EXIT]: the emulator refused the intent.
+    ClosedRightAway,
+    Played {
+        duration_s: i64,
+    },
+}
+
+impl IntentEnd {
+    pub fn failure(&self, id: GameId, name: &str) -> Option<LaunchFailure> {
+        match self {
+            IntentEnd::ClosedRightAway => Some(closed_right_away(id, name)),
+            IntentEnd::Played { .. } => None,
+        }
+    }
+}
+
+pub fn closed_right_away(id: GameId, name: &str) -> LaunchFailure {
+    LaunchFailure::new(id, name, FailureKind::Failed, CLOSED_RIGHT_AWAY)
+}
+
+impl IntentSession {
+    /// Starts the intent now; the signal is ready before the emulator can come back.
+    pub fn start(host: &dyn IntentHost, spec: &IntentSpec) -> Result<Self, String> {
+        let started = Instant::now();
+        let started_epoch = chrono::Utc::now().timestamp();
+        host.launch(spec)?;
+        Ok(Self {
+            package: spec.package.clone(),
+            signal: Arc::new(IntentSignal::default()),
+            started,
+            started_epoch,
+        })
+    }
+
+    /// Clone it into the app state, whose `on_app_resumed` sets it.
+    pub fn signal(&self) -> Arc<IntentSignal> {
+        self.signal.clone()
+    }
+
+    pub fn wait(&self) {
+        self.signal.wait();
+    }
+
+    pub fn wait_timeout(&self, timeout: Duration) -> bool {
+        self.signal.wait_timeout(timeout)
+    }
+
+    pub fn elapsed(&self) -> Duration {
+        self.started.elapsed()
+    }
+
+    /// The outcome for an interval; usage stats replace it when available.
+    pub fn outcome(
+        &self,
+        host: Option<&dyn IntentHost>,
+        elapsed: Duration,
+        now_epoch: i64,
+    ) -> IntentEnd {
+        if elapsed < QUICK_EXIT {
+            return IntentEnd::ClosedRightAway;
+        }
+        let interval = elapsed.as_secs() as f64;
+        let played = host
+            .and_then(|h| h.usage_time(&self.package, self.started_epoch, now_epoch))
+            .unwrap_or(interval);
+        IntentEnd::Played {
+            duration_s: played.max(0.0).round() as i64,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gu_launcher::{Extra, Flag};
+    use std::collections::BTreeMap;
+    use std::sync::Mutex;
+
+    #[derive(Default)]
+    struct FakeHost {
+        launched: Mutex<Vec<IntentSpec>>,
+        usage: Option<f64>,
+    }
+
+    impl IntentHost for FakeHost {
+        fn launch(&self, spec: &IntentSpec) -> Result<(), String> {
+            self.launched
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .push(spec.clone());
+            Ok(())
+        }
+
+        fn usage_time(&self, _package: &str, _from: i64, _to: i64) -> Option<f64> {
+            self.usage
+        }
+    }
+
+    fn spec() -> IntentSpec {
+        IntentSpec {
+            package: "com.retroarch.aarch64".into(),
+            activity: Some("com.retroarch.browser.retroactivity.RetroActivityFuture".into()),
+            action: Some("android.intent.action.VIEW".into()),
+            category: None,
+            mime: None,
+            data: Some("content://roms/snes/Mario.sfc".into()),
+            extras: BTreeMap::from([(
+                "ROM".to_string(),
+                Extra::Str("/storage/emulated/0/ROMs/snes/Mario.sfc".into()),
+            )]),
+            flags: vec![Flag::ClearTask],
+            grant_read: true,
+        }
+    }
+
+    #[test]
+    fn the_launch_calls_the_host_with_the_spec() {
+        let host = FakeHost::default();
+        let session = IntentSession::start(&host, &spec()).unwrap();
+        assert_eq!(session.package, "com.retroarch.aarch64");
+        assert_eq!(*host.launched.lock().unwrap(), vec![spec()]);
+    }
+
+    #[test]
+    fn the_session_ends_at_the_next_app_resumed() {
+        let host = FakeHost::default();
+        let session = IntentSession::start(&host, &spec()).unwrap();
+        assert!(
+            !session.wait_timeout(Duration::from_millis(20)),
+            "nothing resumed yet"
+        );
+        let signal = session.signal();
+        let waiter = std::thread::spawn(move || signal.resume());
+        assert!(
+            session.wait_timeout(Duration::from_secs(2)),
+            "resume must end the wait"
+        );
+        waiter.join().unwrap();
+    }
+
+    #[test]
+    fn a_resume_within_five_seconds_is_a_failure_without_play_time() {
+        let session = IntentSession::start(&FakeHost::default(), &spec()).unwrap();
+        let end = session.outcome(None, Duration::from_secs(2), 1_000);
+        assert_eq!(end, IntentEnd::ClosedRightAway);
+        let failure = end.failure(7, "Mario").unwrap();
+        assert_eq!(failure.kind, FailureKind::Failed);
+        assert_eq!(failure.message, CLOSED_RIGHT_AWAY);
+    }
+
+    #[test]
+    fn a_later_resume_uses_the_elapsed_interval() {
+        let session = IntentSession::start(&FakeHost::default(), &spec()).unwrap();
+        assert_eq!(
+            session.outcome(None, Duration::from_secs(125), 1_000),
+            IntentEnd::Played { duration_s: 125 }
+        );
+    }
+
+    #[test]
+    fn usage_stats_replace_the_interval() {
+        let host = FakeHost {
+            usage: Some(90.0),
+            ..FakeHost::default()
+        };
+        let session = IntentSession::start(&host, &spec()).unwrap();
+        assert_eq!(
+            session.outcome(Some(&host), Duration::from_secs(125), 1_000),
+            IntentEnd::Played { duration_s: 90 }
+        );
+    }
+
+    #[test]
+    fn the_manifest_queries_every_catalog_android_package() {
+        let rules = gu_esde::find_rules::parse_find_rules(CATALOG_FIND_RULES).unwrap();
+        let mut wanted: std::collections::BTreeSet<String> = rules
+            .emulators
+            .values()
+            .flatten()
+            .filter(|rule| rule.kind == gu_esde::find_rules::RuleKind::AndroidPackage)
+            .flat_map(|rule| rule.entries.iter())
+            .filter_map(|entry| entry.split('/').next())
+            .filter(|package| !package.is_empty())
+            .map(str::to_string)
+            .collect();
+        wanted.extend(json_packages(CATALOG_SYSTEMS));
+        wanted.extend(json_packages(CATALOG_EMULATORS));
+        let queried = manifest_packages(APP_MANIFEST);
+        let missing: Vec<&String> = wanted.difference(&queried).collect();
+        assert!(
+            missing.is_empty(),
+            "add these packages to the manifest's <queries>: {missing:?}"
+        );
+        assert!(
+            !APP_MANIFEST.contains("android.permission.QUERY_ALL_PACKAGES"),
+            "use <queries>, never the all-packages permission"
+        );
+    }
+
+    const CATALOG_FIND_RULES: &str = include_str!("../../../catalog/find_rules/android.xml");
+    const CATALOG_SYSTEMS: &str = include_str!("../../../catalog/systems.json");
+    const CATALOG_EMULATORS: &str = include_str!("../../../catalog/emulators.json");
+    const APP_MANIFEST: &str =
+        include_str!("../../../src-tauri/gen/android/app/src/main/AndroidManifest.xml");
+
+    fn manifest_packages(xml: &str) -> std::collections::BTreeSet<String> {
+        xml.split("<package")
+            .skip(1)
+            .filter_map(|part| part.split("android:name=\"").nth(1))
+            .filter_map(|part| part.split('"').next())
+            .map(str::to_string)
+            .collect()
+    }
+
+    /// Literal package names of a catalogue file (`"package": "com.x"`, `%ANDROIDAPP%=com.x/`).
+    fn json_packages(json: &str) -> Vec<String> {
+        let mut out = Vec::new();
+        for line in json.lines() {
+            let line = line.trim();
+            if let Some(rest) = line.strip_prefix("\"package\"") {
+                if let Some(value) = rest.split('"').nth(1) {
+                    out.push(value.to_string());
+                }
+            }
+            if let Some((_, rest)) = line.split_once("%ANDROIDAPP%=") {
+                if let Some(package) = rest.split(['/', '"']).next() {
+                    if package.contains('.') && !package.contains('%') {
+                        out.push(package.to_string());
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    const SERVERINFO: &str = r#"<?xml version="1.0" encoding="utf-8"?>
+<root status_code="200">
+  <hostname>Wabfall &amp; PC</hostname>
+  <appversion>2025.1</appversion>
+  <uniqueid>5D829413-FE2B-470A-DF0A-38C93E35FCA0</uniqueid>
+  <HttpsPort>47984</HttpsPort>
+</root>"#;
+
+    #[test]
+    fn serverinfo_gives_the_moonlight_host_uuid_and_name() {
+        assert_eq!(
+            parse_serverinfo(SERVERINFO),
+            Some(MoonlightHost {
+                uuid: "5D829413-FE2B-470A-DF0A-38C93E35FCA0".into(),
+                name: "Wabfall & PC".into(),
+            })
+        );
+        assert_eq!(
+            parse_serverinfo("<root><hostname>PC</hostname></root>"),
+            None
+        );
+        assert_eq!(
+            parse_serverinfo("<root><uniqueid>u</uniqueid></root>"),
+            None
+        );
+    }
+
+    #[test]
+    fn the_moonlight_intent_matches_moonlight_androids_app_shortcut() {
+        let spec = moonlight_intent(
+            &MoonlightHost {
+                uuid: "5D829413-FE2B-470A-DF0A-38C93E35FCA0".into(),
+                name: "Wabfall-PC".into(),
+            },
+            "GameUnite",
+        );
+        assert_eq!(spec.package, "com.limelight");
+        assert_eq!(
+            spec.activity.as_deref(),
+            Some("com.limelight.ShortcutTrampoline")
+        );
+        assert_eq!(spec.action.as_deref(), Some("android.intent.action.VIEW"));
+        assert_eq!(
+            spec.extras.get("UUID"),
+            Some(&Extra::Str("5D829413-FE2B-470A-DF0A-38C93E35FCA0".into()))
+        );
+        assert_eq!(
+            spec.extras.get("Name"),
+            Some(&Extra::Str("Wabfall-PC".into()))
+        );
+        assert_eq!(
+            spec.extras.get("AppName"),
+            Some(&Extra::Str("GameUnite".into()))
+        );
+        assert!(!spec.grant_read);
+    }
+
+    #[test]
+    fn the_android_streamer_starts_moonlight_and_ends_at_the_next_resume() {
+        let plugin = Arc::new(FakeHost::default());
+        let signal = Arc::new(IntentSignal::default());
+        let streamer = MoonlightStreamer::new(
+            plugin.clone(),
+            &MoonlightHost {
+                uuid: "uuid-1".into(),
+                name: "PC".into(),
+            },
+            "GameUnite",
+            signal.clone(),
+        );
+        let mut stream = streamer.start().unwrap();
+        assert_eq!(
+            plugin.launched.lock().unwrap().as_slice(),
+            [moonlight_intent(
+                &MoonlightHost {
+                    uuid: "uuid-1".into(),
+                    name: "PC".into(),
+                },
+                "GameUnite"
+            )]
+        );
+        assert!(!stream.exited(), "Moonlight was just started");
+        signal.resume();
+        assert!(stream.exited(), "coming back ends the stream");
+    }
+}
