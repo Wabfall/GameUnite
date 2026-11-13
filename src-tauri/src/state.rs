@@ -2955,6 +2955,22 @@ mod tests {
             get("gu://localhost/theme/titre.woff2").status(),
             StatusCode::OK
         );
+        let ok = get("gu://localhost/theme/titre.woff2");
+        assert_eq!(
+            ok.headers()[tauri::http::header::CACHE_CONTROL],
+            "no-cache",
+            "two themes can share a file name"
+        );
+        let part = respond(
+            &s,
+            &Request::builder()
+                .uri("gu://localhost/theme/titre.woff2")
+                .header("Range", "bytes=0-1")
+                .body(Vec::new())
+                .unwrap(),
+        );
+        assert_eq!(part.status(), StatusCode::PARTIAL_CONTENT);
+        assert_eq!(part.body().as_slice(), b"fo");
         assert_eq!(
             get("gu://localhost/theme/..%2Fsettings.json").status(),
             StatusCode::NOT_FOUND
