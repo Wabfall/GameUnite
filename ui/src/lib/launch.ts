@@ -35,7 +35,7 @@ export function looksLikeGatekeeper(exitCode: number | null, log: string[]): boo
   );
 }
 
-export type ChoiceOption = { id: string; label: string; detail?: string; disabled?: boolean; on?: boolean };
+export type ChoiceOption = { id: string; label: string; detail?: string; image?: string; disabled?: boolean; on?: boolean };
 
 export function isFailure(e: unknown): e is LaunchFailure {
   return typeof e === "object" && e !== null && "kind" in e && "message" in e && "id" in e;
