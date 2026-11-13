@@ -80,7 +80,11 @@ fn starts() -> Vec<PathBuf> {
         .or_else(dirs::home_dir)
         .unwrap_or_else(|| PathBuf::from("."));
     let platform = gu_core::platform::current();
-    let mut starts = probe::default_starts(platform, &home, &probe::volumes(platform));
+    let mut starts: Vec<PathBuf> =
+        probe::default_starts_for(platform, &home, &probe::volumes(platform))
+            .into_iter()
+            .map(|(p, _)| p)
+            .collect();
     for variable in ["ProgramFiles", "ProgramFiles(x86)"] {
         if let Some(path) = std::env::var_os(variable) {
             starts.push(PathBuf::from(path));

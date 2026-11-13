@@ -403,12 +403,21 @@ pub static KNOWN: &[EmulatorDef] = &[
 /// The emulator of an executable, from the longest matching start of its name.
 pub fn identify(exe: &Path) -> Option<&'static EmulatorDef> {
     let stem = exe.file_stem()?.to_string_lossy().to_lowercase();
-    KNOWN
-        .iter()
-        .flat_map(|e| e.exe_starts.iter().map(move |s| (e, *s)))
-        .filter(|(_, s)| stem.starts_with(s))
-        .max_by_key(|(_, s)| s.len())
-        .map(|(e, _)| e)
+    let by_start = |text: &str| {
+        KNOWN
+            .iter()
+            .flat_map(|e| e.exe_starts.iter().map(move |s| (e, *s)))
+            .filter(|(_, s)| text.starts_with(s))
+            .max_by_key(|(_, s)| s.len())
+            .map(|(e, _)| e)
+    };
+    if let Some(def) = by_start(&stem) {
+        return Some(def);
+    }
+    // Flatpak exports are named by their app id: `org.DolphinEmu.dolphin-emu`.
+    let file = exe.file_name()?.to_string_lossy();
+    let last = file.rsplit('.').next()?.to_lowercase();
+    (last != stem).then(|| by_start(&last)).flatten()
 }
 
 pub fn by_id(id: &str) -> Option<&'static EmulatorDef> {
@@ -453,6 +462,22 @@ mod tests {
             "xenia"
         );
         assert!(identify(Path::new(r"C:\x\notepad.exe")).is_none());
+        assert_eq!(
+            identify(Path::new(
+                "/home/u/.local/share/flatpak/exports/bin/net.pcsx2.PCSX2"
+            ))
+            .unwrap()
+            .id,
+            "pcsx2"
+        );
+        assert_eq!(
+            identify(Path::new(
+                "/var/lib/flatpak/exports/bin/org.DolphinEmu.dolphin-emu"
+            ))
+            .unwrap()
+            .id,
+            "dolphin"
+        );
     }
 
     #[test]

@@ -1,5 +1,7 @@
 //! Emulators already on the machine (standalone spec section 6).
 
+#[cfg(target_os = "linux")]
+pub mod linux;
 pub mod pick;
 #[cfg(any(windows, target_os = "macos"))]
 pub mod real;
@@ -215,6 +217,33 @@ pub(crate) mod tests {
         assert_eq!(pcsx2.version.as_deref(), Some("2.2.0"));
         let dolphin = found.iter().find(|c| c.id == "dolphin").unwrap();
         assert_eq!(dolphin.source, Source::Scoop);
+    }
+
+    #[test]
+    fn linux_flatpaks_appimages_and_path_binaries_are_found() {
+        let mut env = FakeEnv {
+            common: vec![
+                PathBuf::from("/home/u/.local/share/flatpak/exports/bin"),
+                PathBuf::from("/home/u/Applications"),
+            ],
+            path: vec![PathBuf::from("/usr/bin")],
+            ..FakeEnv::default()
+        };
+        env.files.insert(
+            PathBuf::from("/home/u/.local/share/flatpak/exports/bin/net.pcsx2.PCSX2"),
+            "".into(),
+        );
+        env.files.insert(
+            PathBuf::from("/home/u/Applications/RetroArch.AppImage"),
+            "".into(),
+        );
+        env.files
+            .insert(PathBuf::from("/usr/bin/dolphin-emu"), "".into());
+        let found = discover_on(&env, &[], HostOs::Other);
+        let ids: Vec<&str> = found.iter().map(|c| c.id.as_str()).collect();
+        assert!(ids.contains(&"pcsx2"), "{ids:?}");
+        assert!(ids.contains(&"retroarch"), "{ids:?}");
+        assert!(ids.contains(&"dolphin"), "{ids:?}");
     }
 
     #[test]

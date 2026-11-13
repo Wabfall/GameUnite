@@ -223,7 +223,7 @@ fn count_games(dir: &Path, system: &str, catalog: &gu_systems::Catalog) -> usize
 /// The drives and mounted volumes to probe, for a platform.
 ///
 /// Windows: every drive letter that exists. macOS: every entry of `/Volumes` except the
-/// system volume (one that resolves to `/`), mounted network shares included.
+/// system volume. Linux: the SD cards and USB disks under `/run/media`.
 pub fn volumes(platform: Platform) -> Vec<PathBuf> {
     match platform {
         Platform::Windows => ('A'..='Z')
@@ -231,8 +231,8 @@ pub fn volumes(platform: Platform) -> Vec<PathBuf> {
             .filter(|root| root.is_dir())
             .collect(),
         Platform::MacOs => volumes_under(Path::new("/Volumes"), Path::new("/")),
-        // Same start as before M3: the root, so Linux/Android probing keeps working.
-        Platform::Linux | Platform::Android => vec![PathBuf::from("/")],
+        Platform::Linux => linux_mounts(),
+        Platform::Android => Vec::new(),
     }
 }
 
@@ -255,23 +255,81 @@ fn volumes_under(root: &Path, system_root: &Path) -> Vec<PathBuf> {
     out
 }
 
-/// The usual places for a platform, frontends first on Windows.
+/// `/run/media/<label>` or `/run/media/<user>/<label>`.
+pub fn linux_mounts() -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    let Ok(users) = std::fs::read_dir("/run/media") else {
+        return out;
+    };
+    for entry in users.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            if let Ok(inner) = std::fs::read_dir(&path) {
+                let labels: Vec<PathBuf> = inner
+                    .flatten()
+                    .map(|e| e.path())
+                    .filter(|p| p.is_dir())
+                    .collect();
+                if labels.is_empty() {
+                    out.push(path);
+                } else {
+                    out.extend(labels);
+                }
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+/// The usual places, with where each comes from (EmuDeck's layout first on Linux).
+pub fn default_starts_from() -> Vec<(PathBuf, CandidateSource)> {
+    let home = std::env::var_os("GAMEUNITE_HOME")
+        .filter(|d| !d.is_empty())
+        .map(PathBuf::from)
+        .or_else(dirs::home_dir)
+        .unwrap_or_else(|| PathBuf::from("."));
+    let test_home = std::env::var_os("GAMEUNITE_HOME").is_some();
+    let platform = gu_core::platform::current();
+    let volumes = if test_home {
+        Vec::new()
+    } else {
+        volumes(platform)
+    };
+    default_starts_for(platform, &home, &volumes)
+}
+
+/// The same paths without their source.
+pub fn default_starts(platform: Platform, home: &Path, volumes: &[PathBuf]) -> Vec<PathBuf> {
+    default_starts_for(platform, home, volumes)
+        .into_iter()
+        .map(|(p, _)| p)
+        .collect()
+}
+
+/// The usual places for a platform, frontends first on Windows and Linux.
 ///
 /// Windows: a detected ES-DE, EmuDeck or RetroBat collection, the home folders, then every
 /// existing drive root. macOS: `~/ROMs`, `~/Documents`, `~/Games`, then each mounted volume.
-pub fn default_starts(platform: Platform, home: &Path, volumes: &[PathBuf]) -> Vec<PathBuf> {
-    let mut out = Vec::new();
-    let mut push = |p: PathBuf| {
-        if p.is_dir() && !out.contains(&p) {
-            out.push(p);
+/// Linux: EmuDeck's `<mount>/Emulation/roms` first, then `~/ROMs`, `~/Emulation/roms`, the
+/// user's folders and the SD cards.
+pub fn default_starts_for(
+    platform: Platform,
+    home: &Path,
+    volumes: &[PathBuf],
+) -> Vec<(PathBuf, CandidateSource)> {
+    let mut out: Vec<(PathBuf, CandidateSource)> = Vec::new();
+    let mut push = |p: PathBuf, source: CandidateSource| {
+        if p.is_dir() && !out.iter().any(|(q, _)| *q == p) {
+            out.push((p, source));
         }
     };
 
     match platform {
         Platform::MacOs => {
-            push(home.join("ROMs"));
-            push(home.join("Documents"));
-            push(home.join("Games"));
+            push(home.join("ROMs"), CandidateSource::Scan);
+            push(home.join("Documents"), CandidateSource::Scan);
+            push(home.join("Games"), CandidateSource::Scan);
         }
         _ => {
             // A collection a frontend already manages.
@@ -279,29 +337,41 @@ pub fn default_starts(platform: Platform, home: &Path, volumes: &[PathBuf]) -> V
             let src =
                 crate::pipeline::load_sources(&settings, home, &home.join(".gameunite-systems"));
             if src.location.is_some() {
-                push(src.rom_root.clone());
+                push(src.rom_root.clone(), CandidateSource::Esde);
+            }
+            if platform == Platform::Linux {
+                for volume in volumes {
+                    push(
+                        volume.join("Emulation").join("roms"),
+                        CandidateSource::EmuDeck,
+                    );
+                }
+                push(home.join("ROMs"), CandidateSource::Scan);
             }
             for p in [
                 home.join("Emulation").join("roms"),
                 home.join("EmuDeck").join("roms"),
                 home.join("RetroBat").join("roms"),
             ] {
-                push(p);
+                push(p, CandidateSource::Scan);
             }
             if let Some(appdata) = std::env::var_os("APPDATA") {
-                push(PathBuf::from(appdata).join("retrobat").join("roms"));
+                push(
+                    PathBuf::from(appdata).join("retrobat").join("roms"),
+                    CandidateSource::RetroBat,
+                );
             }
 
-            push(home.to_path_buf());
-            push(home.join("Documents"));
-            push(home.join("Games"));
+            push(home.to_path_buf(), CandidateSource::Scan);
+            push(home.join("Documents"), CandidateSource::Scan);
+            push(home.join("Games"), CandidateSource::Scan);
         }
     }
 
     // A test home (end-to-end tests) stays inside that folder: never scan the real drives.
     if std::env::var_os("GAMEUNITE_HOME").is_none() {
         for volume in volumes {
-            push(volume.clone());
+            push(volume.clone(), CandidateSource::Scan);
         }
     }
 
@@ -338,6 +408,29 @@ mod tests {
         assert_eq!(roms.counts.get("snes"), Some(&2));
         assert_eq!(roms.counts.get("gba"), Some(&1));
         assert!(found.iter().all(|c| !c.path.ends_with("Downloads")));
+    }
+
+    #[test]
+    fn linux_starts_put_the_sd_card_and_emulation_first() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path().join("home");
+        let mount = tmp.path().join("run-media/deck/SDCARD");
+        std::fs::create_dir_all(home.join("ROMs")).unwrap();
+        std::fs::create_dir_all(home.join("Emulation/roms")).unwrap();
+        std::fs::create_dir_all(mount.join("Emulation/roms")).unwrap();
+        let starts = default_starts_for(
+            gu_core::platform::Platform::Linux,
+            &home,
+            std::slice::from_ref(&mount),
+        );
+        let paths: Vec<_> = starts.iter().map(|(p, s)| (p.clone(), *s)).collect();
+        assert_eq!(
+            paths[0],
+            (mount.join("Emulation/roms"), CandidateSource::EmuDeck),
+            "EmuDeck comes first"
+        );
+        assert!(paths.contains(&(home.join("ROMs"), CandidateSource::Scan)));
+        assert!(paths.contains(&(home.join("Emulation/roms"), CandidateSource::Scan)));
     }
 
     #[test]

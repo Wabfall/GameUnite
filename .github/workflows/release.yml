@@ -1,7 +1,7 @@
 name: Release
 
-# macOS universal DMG and updater artifacts (M3.1). Windows keeps its installer
-# in ci.yml; this workflow only publishes macOS builds.
+# macOS universal DMG (M3.1) and Linux AppImage (L3.4), with updater artifacts.
+# Windows keeps its installer in ci.yml.
 #
 # Secrets (never committed; same updater key as Windows):
 #   TAURI_SIGNING_PRIVATE_KEY          content of the updater private key file
@@ -102,3 +102,62 @@ jobs:
               --title "GameUnite $VERSION" \
               --notes "macOS universal DMG (ad-hoc signed, not notarized). First launch: System Settings > Privacy & Security > Open Anyway."
           gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+
+  linux-appimage:
+    # The oldest Ubuntu with WebKitGTK 4.1 packages: the AppImage runs on SteamOS and
+    # older distributions (checked against SteamOS in L3.4 Step 1).
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            ui/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Linux packages for Tauri and AppImage
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
+            librsvg2-dev libudev-dev libdbus-1-dev libfuse2
+      - run: npm ci
+      - run: npm ci --prefix ui
+      - run: npm --prefix ui run build
+      - name: Build the AppImage
+        run: npm run tauri build -- --bundles appimage
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      - name: latest.json for the updater
+        run: |
+          python - <<'PY'
+          import glob, json, os, subprocess
+          version = subprocess.check_output(
+              ["node", "-p", "require('./src-tauri/tauri.conf.json').version"], text=True
+          ).strip()
+          appimage = glob.glob("target/release/bundle/appimage/*.AppImage")[0]
+          signature = open(appimage + ".sig", encoding="utf-8").read().strip()
+          tag = os.environ["GITHUB_REF_NAME"]
+          repo = os.environ["GITHUB_REPOSITORY"]
+          url = f"https://github.com/{repo}/releases/download/{tag}/{os.path.basename(appimage)}"
+          data = {
+              "version": version,
+              "notes": f"GameUnite {version}",
+              "pub_date": subprocess.check_output(["date", "-u", "+%Y-%m-%dT%H:%M:%SZ"], text=True).strip(),
+              "platforms": {"linux-x86_64": {"signature": signature, "url": url}},
+          }
+          open("latest.json", "w", encoding="utf-8").write(json.dumps(data, indent=2) + "\n")
+          PY
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --generate-notes
+          gh release upload "$tag" target/release/bundle/appimage/*.AppImage \
+            target/release/bundle/appimage/*.AppImage.sig latest.json --clobber

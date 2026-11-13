@@ -6,10 +6,20 @@ use crate::known::identify;
 use std::path::{Path, PathBuf};
 
 fn is_exe(p: &Path, host: HostOs) -> bool {
+    let unix = host != HostOs::Windows;
     match p.extension() {
-        Some(e) => e.eq_ignore_ascii_case("exe"),
+        Some(e) if e.eq_ignore_ascii_case("exe") => true,
+        // Linux AppImages and the extensionless binaries of `PATH` and EmuDeck.
+        Some(e) if e.eq_ignore_ascii_case("AppImage") => unix,
         // macOS executables inside a bundle, and the CLI tools on `PATH`, have no extension.
-        None => host == HostOs::MacOs,
+        None => unix,
+        // Flatpak exports are named by their reverse-DNS id: `net.pcsx2.PCSX2`.
+        _ => {
+            unix && p
+                .file_name()
+                .map(|n| n.to_string_lossy().matches('.').count() >= 2)
+                .unwrap_or(false)
+        }
     }
 }
 
