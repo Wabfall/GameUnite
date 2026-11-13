@@ -168,7 +168,7 @@ Pegasus has no fixed install folder (its metadata files sit next to the games): 
 **Files:**
 - Create: `crates/gu-app/src/frontends.rs`
 
-- [ ] **Step 1: Write the failing tests** (build a library with the module helpers of `crates/gu-app/tests/pipeline.rs`: one root `C:/r` with `snes/a.sfc` imported, `a.sfc` has a name and no description, play time 100 s):
+- [x] **Step 1: Write the failing tests** (build a library with the module helpers of `crates/gu-app/tests/pipeline.rs`: one root `C:/r` with `snes/a.sfc` imported, `a.sfc` has a name and no description, play time 100 s):
 
 ```rust
 #[test]
@@ -208,16 +208,16 @@ fn a_dry_run_changes_nothing() {
 
 Write each test fully with the helpers you find; the comments state the setup and the assertions.
 
-- [ ] **Step 2: Run them to verify they fail.** Run: `cargo test -p gu-app frontends`. Expected: FAIL.
-- [ ] **Step 3: Implement** `merge(lib, dirs: &[SystemDir], snap, media_dir, dry_run) -> Report { matched, updated_fields, favorites, media_copied, collections, not_found, suggested_roots, warnings }`:
+- [x] **Step 2: Run them to verify they fail.** Run: `cargo test -p gu-app frontends`. Expected: FAIL.
+- [x] **Step 3: Implement** `merge(lib, dirs: &[SystemDir], snap, media_dir, dry_run) -> Report { matched, updated_fields, favorites, media_copied, collections, not_found, suggested_roots, warnings }`:
   - match: the `SystemDir` whose `dir` is a prefix of `file` (case-insensitive on Windows), relative path with `/`, then the library game `(system, path)`; for a folder game or an `.m3u`, the same rule applies to the folder or playlist path;
   - metadata: for each field, write only when the library value is empty and the field is not locked, through the library's existing edit API (`edit_game`), so locks and the ES-DE write-back rules stay in one place; if `edit_game` locks the field it writes (an "edited by the user" lock), add a variant that does not lock, since an import is not a user edit;
   - play data: `play_count = max`, `playtime_s = max`, `last_played = max`, favorite = existing OR imported; hidden is not imported (the user hid it in another frontend, maybe for reasons that do not apply here; list it in the report instead);
   - media: copy (never move) into `media_dir/<system>/<kind folder>/<game stem>.<ext>` with the same naming as ES-DE compatible media (`media_files.rs`), only when the game has no media of that kind;
   - collections: `create_collection` when the name does not exist, then add the matched games not already in it;
   - everything in one transaction; `dry_run` rolls it back and skips the file copies.
-- [ ] **Step 4: Run the tests.** Expected: PASS.
-- [ ] **Step 5: Commit** `feat(app): merge another frontend's snapshot into the library`.
+- [x] **Step 4: Run the tests.** Expected: PASS.
+- [x] **Step 5: Commit** `feat(app): merge another frontend's snapshot into the library`.
 
 ---
 
@@ -228,7 +228,7 @@ RetroBat is EmulationStation-based: `roms\<system>\gamelist.xml` next to the gam
 **Files:**
 - Create: `crates/gu-frontends/src/retrobat.rs`
 
-- [ ] **Step 1: Write the failing test** on the Task 0 fixture (or an inline gamelist if not captured):
+- [x] **Step 1: Write the failing test** on the Task 0 fixture (or an inline gamelist if not captured):
 
 ```rust
 #[test]
@@ -243,10 +243,10 @@ fn reads_gamelists_media_and_collections() {
 }
 ```
 
-- [ ] **Step 2: Run it to verify it fails.** Expected: FAIL.
-- [ ] **Step 3: Implement** `read(dir) -> Snapshot` with `gu_esde::gamelist::parse_gamelist` for each `roms\*\gamelist.xml` and `gu_esde::collections::read_collections` for the collections (their paths use `%ROMPATH%`: replace by the RetroBat ROM folder). Map RetroBat's media tags to `MediaKind` (`image` → cover or screenshot depending on RetroBat's scraper setting: take `thumbnail` as cover when both exist, `image` as screenshot; check the fixture). Playtime: EmulationStation stores `<gametime>` in seconds and `<lastplayed>` as `YYYYMMDDTHHMMSS`; reuse what `gu-esde` already parses.
-- [ ] **Step 4: Run the test.** Expected: PASS.
-- [ ] **Step 5: Commit** `feat(frontends): RetroBat reader`.
+- [x] **Step 2: Run it to verify it fails.** Expected: FAIL.
+- [x] **Step 3: Implement** `read(dir) -> Snapshot` with `gu_esde::gamelist::parse_gamelist` for each `roms\*\gamelist.xml` and `gu_esde::collections::read_collections` for the collections (their paths use `%ROMPATH%`: replace by the RetroBat ROM folder). Map RetroBat's media tags to `MediaKind` (`image` → cover or screenshot depending on RetroBat's scraper setting: take `thumbnail` as cover when both exist, `image` as screenshot; check the fixture). Playtime: EmulationStation stores `<gametime>` in seconds and `<lastplayed>` as `YYYYMMDDTHHMMSS`; reuse what `gu-esde` already parses.
+- [x] **Step 4: Run the test.** Expected: PASS.
+- [x] **Step 5: Commit** `feat(frontends): RetroBat reader`.
 
 ---
 
@@ -259,11 +259,11 @@ fn reads_gamelists_media_and_collections() {
 **Files:**
 - Create: `crates/gu-frontends/src/launchbox.rs`, `crates/gu-frontends/src/pegasus.rs`
 
-- [ ] **Step 1: Write the failing tests** (fixtures of Task 0, or inline files): LaunchBox: a game with a relative `ApplicationPath` gets an absolute `file`, `PlayTime` and `PlayCount` read, the `Box - Front` image found with the `_` replacement, a playlist becomes a collection; Pegasus: two games with a multi-line description, a relative `file:`, a `media\<title>\boxFront.png` cover, the `rating: 80%` read as 0.8, a `collection:` header becomes a collection holding its games.
-- [ ] **Step 2: Run them to verify they fail.** Expected: FAIL.
-- [ ] **Step 3: Implement** both readers with `quick-xml` (LaunchBox) and a line parser (Pegasus: `key: value`, continuation lines start with whitespace, `#` comments). Pegasus detection: `detect_in_roots(roots) -> Vec<PathBuf>` returns every `metadata.pegasus.txt` / `.metadata.txt` at a root or in a system folder.
-- [ ] **Step 4: Run the tests.** Expected: PASS.
-- [ ] **Step 5: Commit** `feat(frontends): LaunchBox and Pegasus readers`.
+- [x] **Step 1: Write the failing tests** (fixtures of Task 0, or inline files): LaunchBox: a game with a relative `ApplicationPath` gets an absolute `file`, `PlayTime` and `PlayCount` read, the `Box - Front` image found with the `_` replacement, a playlist becomes a collection; Pegasus: two games with a multi-line description, a relative `file:`, a `media\<title>\boxFront.png` cover, the `rating: 80%` read as 0.8, a `collection:` header becomes a collection holding its games.
+- [x] **Step 2: Run them to verify they fail.** Expected: FAIL.
+- [x] **Step 3: Implement** both readers with `quick-xml` (LaunchBox) and a line parser (Pegasus: `key: value`, continuation lines start with whitespace, `#` comments). Pegasus detection: `detect_in_roots(roots) -> Vec<PathBuf>` returns every `metadata.pegasus.txt` / `.metadata.txt` at a root or in a system folder.
+- [x] **Step 4: Run the tests.** Expected: PASS.
+- [x] **Step 5: Commit** `feat(frontends): LaunchBox and Pegasus readers`.
 
 ---
 
@@ -285,12 +285,12 @@ fn reads_gamelists_media_and_collections() {
 
 Playnite keeps its library in LiteDB files (`%APPDATA%\Playnite\library\games.db`, or the `library` folder of a portable install). There is no maintained LiteDB reader in Rust.
 
-- [ ] **Step 1: Spike (time-boxed, half a day)**, write the result in `docs/superpowers/specs/2026-11-12-standalone-design.md` section 9 (or a short note under `docs/`):
+- [x] **Step 1: Spike (time-boxed, half a day)**, write the result in `docs/superpowers/specs/2026-11-12-standalone-design.md` section 9 (or a short note under `docs/`):
   1. LiteDB file format (v4 for Playnite 9 / 10: check the version): can the `games` collection be read with a small Rust reader (pages, BSON documents)? Estimate the size.
   2. Alternative: a tiny Playnite extension (C#, MIT) that exports the library as JSON (`Name`, `Roms[].Path`, `Platforms`, `Favorite`, `Playtime`, `PlayCount`, `LastActivity`, `CoverImage`, `BackgroundImage`, `Description`, `Developers`, `Genres`, categories and tags as collections), installed by the user and run once.
   3. Alternative: ask the user to export with an existing community extension (search Playnite's add-on database for a library exporter and check its licence and output).
-- [ ] **Step 2:** Implement the chosen option as `playnite.rs` returning a `Snapshot` (PC store games are skipped: GameUnite already has them through S4; only emulated games with `Roms` are imported), with tests on a fixture made from a real Playnite library, then add Playnite to `detect` and to the import screen.
-- [ ] **Step 3: Commit** `feat(frontends): Playnite reader`.
+- [x] **Step 2:** Implement the chosen option as `playnite.rs` returning a `Snapshot` (PC store games are skipped: GameUnite already has them through S4; only emulated games with `Roms` are imported), with tests on a fixture made from a real Playnite library, then add Playnite to `detect` and to the import screen.
+- [x] **Step 3: Commit** `feat(frontends): Playnite reader`.
 
 ---
 

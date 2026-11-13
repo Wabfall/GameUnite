@@ -1,7 +1,9 @@
 //! Other frontends' libraries, read into one shape (standalone spec section 9).
 
 pub mod launchbox;
+pub mod litedb_v4;
 pub mod pegasus;
+pub mod playnite;
 pub mod retrobat;
 
 use gu_core::MediaKind;
