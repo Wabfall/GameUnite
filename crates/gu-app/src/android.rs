@@ -5,8 +5,10 @@
 //! emulator's foreground time from `UsageStatsManager` when the user granted usage access.
 
 use crate::play::{FailureKind, LaunchFailure};
+use crate::remote_play::{MoonlightStream, Streamer};
 use gu_core::GameId;
-use gu_launcher::IntentSpec;
+use gu_launcher::{Extra, IntentSpec};
+use std::collections::BTreeMap;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
@@ -65,6 +67,116 @@ impl IntentSignal {
                 .wait(resumed)
                 .unwrap_or_else(|e| e.into_inner());
         }
+    }
+}
+
+/// Moonlight Android's package and shortcut activity (see the A1.4 spike, spec §7.4).
+pub const MOONLIGHT_PACKAGE: &str = "com.limelight";
+pub const MOONLIGHT_SHORTCUT: &str = "com.limelight.ShortcutTrampoline";
+
+/// A streaming host as Sunshine/Apollo's plain-HTTP `/serverinfo` describes it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MoonlightHost {
+    /// `root.uniqueid`: the UUID Moonlight stores for this PC.
+    pub uuid: String,
+    /// `root.hostname`: the name Moonlight shows for this PC.
+    pub name: String,
+}
+
+/// Reads `uniqueid` and `hostname` from `/serverinfo`, decoding the usual XML entities.
+///
+/// `/serverinfo` is served over plain HTTP (default port 47989), before any pairing: the
+/// host's UUID is not private data Moonlight owns, it belongs to Sunshine/Apollo.
+pub fn parse_serverinfo(xml: &str) -> Option<MoonlightHost> {
+    let uuid = xml_element(xml, "uniqueid")?;
+    let name = xml_element(xml, "hostname")?;
+    if uuid.is_empty() || name.is_empty() {
+        return None;
+    }
+    Some(MoonlightHost { uuid, name })
+}
+
+fn xml_element(xml: &str, tag: &str) -> Option<String> {
+    let open = format!("<{tag}>");
+    let close = format!("</{tag}>");
+    let start = xml.find(&open)? + open.len();
+    let end = xml[start..].find(&close)? + start;
+    Some(xml_unescape(&xml[start..end]))
+}
+
+fn xml_unescape(text: &str) -> String {
+    text.replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&apos;", "'")
+        .replace("&amp;", "&")
+}
+
+/// The intent Moonlight Android's own app shortcuts send: component, host UUID/name and app
+/// name. `ShortcutTrampoline` starts the app directly, or opens its app list without one.
+pub fn moonlight_intent(host: &MoonlightHost, app: &str) -> IntentSpec {
+    IntentSpec {
+        package: MOONLIGHT_PACKAGE.into(),
+        activity: Some(MOONLIGHT_SHORTCUT.into()),
+        action: Some("android.intent.action.VIEW".into()),
+        category: None,
+        mime: None,
+        data: None,
+        extras: BTreeMap::from([
+            ("UUID".to_string(), Extra::Str(host.uuid.clone())),
+            ("Name".to_string(), Extra::Str(host.name.clone())),
+            ("AppName".to_string(), Extra::Str(app.to_string())),
+        ]),
+        flags: Vec::new(),
+        grant_read: false,
+    }
+}
+
+/// Starts Moonlight through the plugin; the stream ends at the next `app-resumed`.
+pub struct MoonlightStreamer {
+    plugin: Arc<dyn IntentHost>,
+    spec: IntentSpec,
+    signal: Arc<IntentSignal>,
+}
+
+impl MoonlightStreamer {
+    pub fn new(
+        plugin: Arc<dyn IntentHost>,
+        host: &MoonlightHost,
+        app: &str,
+        signal: Arc<IntentSignal>,
+    ) -> Self {
+        Self {
+            plugin,
+            spec: moonlight_intent(host, app),
+            signal,
+        }
+    }
+}
+
+impl Streamer for MoonlightStreamer {
+    fn start(&self) -> Result<Box<dyn MoonlightStream>, String> {
+        self.plugin.launch(&self.spec).map_err(|e| {
+            format!("{e} — install Moonlight from the Play Store or from github.com/moonlight-stream/moonlight-android")
+        })?;
+        Ok(Box::new(ResumeStream {
+            signal: self.signal.clone(),
+        }))
+    }
+}
+
+/// The stream is over when GameUnite comes back to the front (Android cannot watch the app).
+struct ResumeStream {
+    signal: Arc<IntentSignal>,
+}
+
+impl MoonlightStream for ResumeStream {
+    fn exited(&mut self) -> bool {
+        self.signal.is_resumed()
+    }
+
+    fn stop(&mut self) {
+        // Android does not let one app close another: returning to GameUnite is the only stop.
     }
 }
 
@@ -312,5 +424,91 @@ mod tests {
             }
         }
         out
+    }
+
+    const SERVERINFO: &str = r#"<?xml version="1.0" encoding="utf-8"?>
+<root status_code="200">
+  <hostname>Wabfall &amp; PC</hostname>
+  <appversion>2025.1</appversion>
+  <uniqueid>5D829413-FE2B-470A-DF0A-38C93E35FCA0</uniqueid>
+  <HttpsPort>47984</HttpsPort>
+</root>"#;
+
+    #[test]
+    fn serverinfo_gives_the_moonlight_host_uuid_and_name() {
+        assert_eq!(
+            parse_serverinfo(SERVERINFO),
+            Some(MoonlightHost {
+                uuid: "5D829413-FE2B-470A-DF0A-38C93E35FCA0".into(),
+                name: "Wabfall & PC".into(),
+            })
+        );
+        assert_eq!(
+            parse_serverinfo("<root><hostname>PC</hostname></root>"),
+            None
+        );
+        assert_eq!(
+            parse_serverinfo("<root><uniqueid>u</uniqueid></root>"),
+            None
+        );
+    }
+
+    #[test]
+    fn the_moonlight_intent_matches_moonlight_androids_app_shortcut() {
+        let spec = moonlight_intent(
+            &MoonlightHost {
+                uuid: "5D829413-FE2B-470A-DF0A-38C93E35FCA0".into(),
+                name: "Wabfall-PC".into(),
+            },
+            "GameUnite",
+        );
+        assert_eq!(spec.package, "com.limelight");
+        assert_eq!(
+            spec.activity.as_deref(),
+            Some("com.limelight.ShortcutTrampoline")
+        );
+        assert_eq!(spec.action.as_deref(), Some("android.intent.action.VIEW"));
+        assert_eq!(
+            spec.extras.get("UUID"),
+            Some(&Extra::Str("5D829413-FE2B-470A-DF0A-38C93E35FCA0".into()))
+        );
+        assert_eq!(
+            spec.extras.get("Name"),
+            Some(&Extra::Str("Wabfall-PC".into()))
+        );
+        assert_eq!(
+            spec.extras.get("AppName"),
+            Some(&Extra::Str("GameUnite".into()))
+        );
+        assert!(!spec.grant_read);
+    }
+
+    #[test]
+    fn the_android_streamer_starts_moonlight_and_ends_at_the_next_resume() {
+        let plugin = Arc::new(FakeHost::default());
+        let signal = Arc::new(IntentSignal::default());
+        let streamer = MoonlightStreamer::new(
+            plugin.clone(),
+            &MoonlightHost {
+                uuid: "uuid-1".into(),
+                name: "PC".into(),
+            },
+            "GameUnite",
+            signal.clone(),
+        );
+        let mut stream = streamer.start().unwrap();
+        assert_eq!(
+            plugin.launched.lock().unwrap().as_slice(),
+            [moonlight_intent(
+                &MoonlightHost {
+                    uuid: "uuid-1".into(),
+                    name: "PC".into(),
+                },
+                "GameUnite"
+            )]
+        );
+        assert!(!stream.exited(), "Moonlight was just started");
+        signal.resume();
+        assert!(stream.exited(), "coming back ends the stream");
     }
 }

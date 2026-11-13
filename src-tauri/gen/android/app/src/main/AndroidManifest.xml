@@ -65,6 +65,7 @@
         <package android:name="com.izzy2lost.super3"/>
         <package android:name="com.izzy2lost.x1box"/>
         <package android:name="com.karin.idTech4Amm"/>
+        <package android:name="com.limelight"/>
         <package android:name="com.ludashi.aibench"/>
         <package android:name="com.ludashi.benchmark"/>
         <package android:name="com.miHoYo.Yuanshen"/>

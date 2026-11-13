@@ -1391,15 +1391,28 @@ impl AppState {
             .map_err(|e| LaunchFailure::from_error(id, &name, &e))?
         };
         let stop = Arc::new(AtomicBool::new(false));
+        // Android: Moonlight is an intent, so `on_app_resumed` must find the session's signal.
+        #[cfg(target_os = "android")]
+        let intent = Some(Arc::new(IntentSignal::default()));
+        #[cfg(not(target_os = "android"))]
+        let intent: Option<Arc<IntentSignal>> = None;
         *active = Some(Active {
             name: target.name.clone(),
             stop: stop.clone(),
             session: -1,
             count_playtime: false,
             started: chrono::Utc::now().timestamp(),
-            intent: None,
+            intent,
         });
         Ok((target, stop))
+    }
+
+    /// The signal that ends the current remote stream when Android resumes this app.
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    pub fn remote_signal(&self) -> Option<Arc<IntentSignal>> {
+        locked(&self.active)
+            .as_ref()
+            .and_then(|active| active.intent.clone())
     }
 
     /// The remote session ended (or was cancelled): free the game slot.
