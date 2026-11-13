@@ -2307,6 +2307,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "gu-frontends"
+version = "0.1.0"
+dependencies = [
+ "gu-core",
+ "serde",
+ "tempfile",
+]
+
+[[package]]
 name = "gu-http"
 version = "0.1.0"
 dependencies = [

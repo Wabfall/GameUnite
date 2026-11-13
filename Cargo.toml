@@ -25,6 +25,7 @@ gu-cheevos = { path = "crates/gu-cheevos" }
 gu-events = { path = "crates/gu-events" }
 gu-http = { path = "crates/gu-http" }
 gu-emu = { path = "crates/gu-emu" }
+gu-frontends = { path = "crates/gu-frontends" }
 gu-install = { path = "crates/gu-install" }
 gu-link = { path = "crates/gu-link" }
 gu-pads = { path = "crates/gu-pads" }

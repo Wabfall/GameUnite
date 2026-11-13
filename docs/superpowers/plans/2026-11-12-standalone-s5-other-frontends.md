@@ -54,7 +54,7 @@ docs/manual-tests/standalone-s5.md      NEW
 - Create: `crates/gu-frontends/Cargo.toml`, `crates/gu-frontends/src/lib.rs`
 - Modify: root `Cargo.toml` (member, workspace dependency)
 
-- [ ] **Step 1: Write the failing test** in `lib.rs`:
+- [x] **Step 1: Write the failing test** in `lib.rs`:
 
 ```rust
 #[cfg(test)]
@@ -73,8 +73,8 @@ mod tests {
 }
 ```
 
-- [ ] **Step 2: Run it to verify it fails.** Run: `cargo test -p gu-frontends`. Expected: FAIL.
-- [ ] **Step 3: Implement**:
+- [x] **Step 2: Run it to verify it fails.** Run: `cargo test -p gu-frontends`. Expected: FAIL.
+- [x] **Step 3: Implement**:
 
 ```rust
 //! Other frontends' libraries, read into one shape (standalone spec section 9).
@@ -158,8 +158,8 @@ pub fn detect(starts: &[PathBuf]) -> Vec<Installed> {
 
 Pegasus has no fixed install folder (its metadata files sit next to the games): it is detected through S1's roots (a `metadata.pegasus.txt` at a root or system folder) in Task 4. Playnite is detected by `%APPDATA%\Playnite\library` in Task 6.
 
-- [ ] **Step 4: Run the test.** Expected: PASS.
-- [ ] **Step 5: Commit** `feat(frontends): common snapshot of another frontend's library`.
+- [x] **Step 4: Run the test.** Expected: PASS.
+- [x] **Step 5: Commit** `feat(frontends): common snapshot of another frontend's library`.
 
 ---
 
