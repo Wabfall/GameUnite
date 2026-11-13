@@ -211,8 +211,8 @@ ALTER TABLE games ADD COLUMN remote_alt_game TEXT;
 
 ### Task 10: Manual test from the Mac and PR
 
-- [ ] `docs/manual-tests/remote-r2.md`: pair the Mac with the PC; PC game and PS3 game from the Mac: time from A to the game on screen (target: under 3 s when the PC is awake); PC asleep: woken and played; quit in game → back on the Mac with the session card and play time; Moonlight not paired → clear card; the same from a second Windows PC and from Linux (Steam Deck Desktop Mode) when available.
-- [ ] Full check; PR "feat: remote play from desktop clients (R2)".
+- [x] `docs/manual-tests/remote-r2.md`: pair the Mac with the PC; PC game and PS3 game from the Mac: time from A to the game on screen (target: under 3 s when the PC is awake); PC asleep: woken and played; quit in game → back on the Mac with the session card and play time; Moonlight not paired → clear card; the same from a second Windows PC and from Linux (Steam Deck Desktop Mode) when available.
+- [x] Full check; PR "feat: remote play from desktop clients (R2)".
 
 ---
 
