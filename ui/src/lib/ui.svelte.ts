@@ -113,6 +113,8 @@ class Ui {
   pad = $state<{ kind: PadKind; name: string } | null>(null);
   confirmEast = $state(true);
   inGame = $state(false);
+  /** Android put the app in the background: previews stop and the interface sleeps. */
+  paused = $state(false);
   query = $state("");
   focus = $state<{ game?: number; key?: boolean; hasVideo?: boolean }>({});
   modal = $state<Modal | null>(null);

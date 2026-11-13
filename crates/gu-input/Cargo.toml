@@ -13,7 +13,7 @@ ts-rs.workspace = true
 gilrs = { workspace = true, features = ["xinput"] }
 
 [target.'cfg(not(windows))'.dependencies]
-gilrs.workspace = true
+gilrs = { workspace = true, features = ["wgi"] }
 
 [dev-dependencies]
 serde_json.workspace = true

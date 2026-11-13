@@ -31,6 +31,38 @@ pub trait Secrets: Send + Sync {
     fn set_file_fallback(&self, _allow: bool) {}
 }
 
+/// What the Android plugin provides: the Keystore work happens on the Kotlin side, this is the
+/// bridge the app implements over the plugin handle.
+pub trait SecretBridge: Send + Sync {
+    fn get(&self, entry: &str) -> Option<String>;
+    fn set(&self, entry: &str, value: &str) -> anyhow::Result<()>;
+    fn delete(&self, entry: &str) -> anyhow::Result<()>;
+}
+
+/// Android's credential store: an AES-GCM key in `AndroidKeyStore` behind the plugin. Built the
+/// same way on every target so that a fake bridge can test it.
+pub struct KeystoreSecrets(Arc<dyn SecretBridge>);
+
+impl KeystoreSecrets {
+    pub fn new(bridge: Arc<dyn SecretBridge>) -> Self {
+        Self(bridge)
+    }
+}
+
+impl Secrets for KeystoreSecrets {
+    fn get(&self, entry: &str) -> Option<String> {
+        self.0.get(entry)
+    }
+
+    fn set(&self, entry: &str, value: &str) -> anyhow::Result<()> {
+        self.0.set(entry, value)
+    }
+
+    fn delete(&self, entry: &str) -> anyhow::Result<()> {
+        self.0.delete(entry)
+    }
+}
+
 /// The platform credential manager (Windows Credential Manager, macOS Keychain, Secret Service
 /// on Linux). Android uses its own Keystore implementation (A0).
 #[cfg(not(target_os = "android"))]
@@ -397,6 +429,56 @@ pub fn set_steam_key(s: &dyn Secrets, key: &str) -> anyhow::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[derive(Default)]
+    struct FakeBridge {
+        calls: Mutex<Vec<String>>,
+        values: Mutex<HashMap<String, String>>,
+    }
+
+    impl SecretBridge for FakeBridge {
+        fn get(&self, entry: &str) -> Option<String> {
+            self.calls.lock().unwrap().push(format!("get:{entry}"));
+            self.values.lock().unwrap().get(entry).cloned()
+        }
+
+        fn set(&self, entry: &str, value: &str) -> anyhow::Result<()> {
+            self.calls
+                .lock()
+                .unwrap()
+                .push(format!("set:{entry}={value}"));
+            self.values
+                .lock()
+                .unwrap()
+                .insert(entry.into(), value.into());
+            Ok(())
+        }
+
+        fn delete(&self, entry: &str) -> anyhow::Result<()> {
+            self.calls.lock().unwrap().push(format!("delete:{entry}"));
+            self.values.lock().unwrap().remove(entry);
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn keystore_secrets_use_the_bridge_and_round_trip() {
+        let bridge = Arc::new(FakeBridge::default());
+        let s = KeystoreSecrets::new(bridge.clone());
+        s.set(USER_ENTRY, "me\nsecret").unwrap();
+        assert_eq!(s.get(USER_ENTRY).as_deref(), Some("me\nsecret"));
+        s.delete(USER_ENTRY).unwrap();
+        assert!(s.get(USER_ENTRY).is_none());
+        assert_eq!(
+            *bridge.calls.lock().unwrap(),
+            vec![
+                format!("set:{USER_ENTRY}=me\nsecret"),
+                format!("get:{USER_ENTRY}"),
+                format!("delete:{USER_ENTRY}"),
+                format!("get:{USER_ENTRY}"),
+            ]
+        );
+    }
 
     #[test]
     fn user_and_developer_accounts() {

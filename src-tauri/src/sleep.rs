@@ -49,15 +49,20 @@ pub fn on_focus(app: &AppHandle, focused: bool) {
 }
 
 fn suspend_later(app: &AppHandle) {
-    let app = app.clone();
-    std::thread::spawn(move || {
-        std::thread::sleep(SETTLE);
-        // The game is still on and GameUnite is not the window in front (the game may take
-        // a few seconds to show: the focus loss comes then).
-        if WANTED.load(Ordering::SeqCst) && !crate::input::focused(&app) {
-            view(&app, false);
-        }
-    });
+    #[cfg(desktop)]
+    {
+        let app = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(SETTLE);
+            // The game is still on and GameUnite is not the window in front (the game may take
+            // a few seconds to show: the focus loss comes then).
+            if WANTED.load(Ordering::SeqCst) && !crate::input::focused(&app) {
+                view(&app, false);
+            }
+        });
+    }
+    #[cfg(not(desktop))]
+    let _ = app;
 }
 
 #[cfg(windows)]
