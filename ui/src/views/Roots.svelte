@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick } from "svelte";
+  import { tick } from "svelte";
   import { api } from "../lib/api";
   import type { RootRow } from "../lib/bindings/RootRow";
   import type { SystemEntry } from "../lib/bindings/SystemEntry";
@@ -28,7 +28,11 @@
     ui.focusFirstIfNone();
   }
 
-  onMount(() => void load());
+  // Again when an import ends: a fix or a new folder only shows once the library is re-read.
+  $effect(() => {
+    void ui.libraryVersion;
+    void load();
+  });
 
   async function pickSystem(path: string, done: (system: string | null) => void | Promise<void>) {
     await ui.openModal({
