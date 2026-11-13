@@ -85,6 +85,11 @@ export function onImage(lum: number): string {
   return lum > 0.55 ? "#0b0c10" : "#ffffff";
 }
 
+/** Same choice as `onImage`, as an "r, g, b" triplet. */
+export function onImageRgb(lum: number): string {
+  return lum > 0.55 ? "11, 12, 16" : "255, 255, 255";
+}
+
 /** Luminance of a loaded image, from a 16×16 copy; null if the canvas is not readable. */
 export function imageLuminance(img: HTMLImageElement): number | null {
   try {

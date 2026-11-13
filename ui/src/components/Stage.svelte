@@ -2,7 +2,7 @@
   import { untrack } from "svelte";
   import { PreviewPlayer } from "../lib/preview";
   import { ui } from "../lib/ui.svelte";
-  import { themeFile, imageLuminance, onImage } from "../lib/theme";
+  import { themeFile, imageLuminance, onImage, onImageRgb } from "../lib/theme";
 
   type Layer = { key: number; url: string; soft: boolean; on: boolean };
   let layers = $state<Layer[]>([]);
@@ -15,17 +15,23 @@
 
   const layer = $derived(ui.theme?.theme.backdrop.layer ?? null);
   const layerVideo = $derived(!!layer && /\.(webm|mp4)$/i.test(layer.file));
+  const osReducedMotion = () =>
+    typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const autoText = $derived(ui.theme?.theme.textOnImage === "auto");
 
   $effect(() => {
-    if (!autoText) document.documentElement.style.removeProperty("--on-image");
+    if (!autoText) {
+      document.documentElement.style.removeProperty("--on-image");
+      document.documentElement.style.removeProperty("--on-image-rgb");
+    }
   });
 
   // New background: preload, add on top, fade in, drop the old layers (prototype setBg).
   $effect(() => {
     const b = ui.backdrop;
     if (!b) return;
-    const k = `${b.url}|${b.soft}`;
+    const auto = autoText; // tracked: switching to an auto theme recomputes for the current image
+    const k = `${b.url}|${b.soft}|${auto}`;
     if (k === wanted) return;
     wanted = k;
     clearTimeout(timer);
@@ -46,7 +52,7 @@
           }),
         );
       };
-      if (untrack(() => autoText)) img.crossOrigin = "anonymous";
+      if (auto) img.crossOrigin = "anonymous";
       img.src = b.url;
     }, 140);
   });
@@ -85,7 +91,7 @@
   <video bind:this={video} class:on={videoOn} muted playsinline preload="auto"></video>
   {#if layer && !layerVideo}
     <img class="layer" src={themeFile(layer.file)} alt="" style:opacity={layer.opacity} />
-  {:else if layer && !ui.theme?.reducedMotion}
+  {:else if layer && !ui.theme?.reducedMotion && !ui.inGame && !osReducedMotion()}
     <video class="layer" src={themeFile(layer.file)} style:opacity={layer.opacity} autoplay loop muted playsinline></video>
   {/if}
   <div class="lift"></div>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ThemeView } from "./bindings/ThemeView";
-import { applyTheme, averageLuminance, fontFaces, onImage, systemAccent, textOn, themeFile } from "./theme";
+import { applyTheme, averageLuminance, fontFaces, onImage, onImageRgb, systemAccent, textOn, themeFile } from "./theme";
 
 const view = (over: Partial<ThemeView> = {}): ThemeView =>
   ({
@@ -72,5 +72,7 @@ describe("theme", () => {
     expect(averageLuminance(black)).toBe(0);
     expect(onImage(0.8)).toBe("#0b0c10");
     expect(onImage(0.2)).toBe("#ffffff");
+    expect(onImageRgb(0.8)).toBe("11, 12, 16");
+    expect(onImageRgb(0.2)).toBe("255, 255, 255");
   });
 });
