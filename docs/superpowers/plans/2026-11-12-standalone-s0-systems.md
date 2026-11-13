@@ -181,12 +181,12 @@ pub struct Catalog {
 pub fn fold(s: &str) -> String {
     s.chars()
         .map(|c| match c {
-            'Ã ' | 'Ã¢' | 'Ã¤' | 'Ã¡' | 'Ã€' | 'Ã‚' | 'Ã„' | 'Ã' => 'a',
-            'Ã©' | 'Ã¨' | 'Ãª' | 'Ã«' | 'Ã‰' | 'Ãˆ' | 'ÃŠ' | 'Ã‹' => 'e',
-            'Ã®' | 'Ã¯' | 'Ã­' | 'ÃŽ' | 'Ã' | 'Ã' => 'i',
-            'Ã´' | 'Ã¶' | 'Ã³' | 'Ã”' | 'Ã–' | 'Ã“' => 'o',
-            'Ã¹' | 'Ã»' | 'Ã¼' | 'Ãº' | 'Ã™' | 'Ã›' | 'Ãœ' | 'Ãš' => 'u',
-            'Ã§' | 'Ã‡' => 'c',
+            'à' | 'â' | 'ä' | 'á' | 'À' | 'Â' | 'Ä' | 'Á' => 'a',
+            'é' | 'è' | 'ê' | 'ë' | 'É' | 'È' | 'Ê' | 'Ë' => 'e',
+            'î' | 'ï' | 'í' | 'Î' | 'Ï' | 'Í' => 'i',
+            'ô' | 'ö' | 'ó' | 'Ô' | 'Ö' | 'Ó' => 'o',
+            'ù' | 'û' | 'ü' | 'ú' | 'Ù' | 'Û' | 'Ü' | 'Ú' => 'u',
+            'ç' | 'Ç' => 'c',
             c => c,
         })
         .filter(|c| c.is_alphanumeric())
@@ -220,7 +220,7 @@ impl Catalog {
 }
 ```
 
-Create `catalog/systems.json` with the `ONE` content for now (Task 2 replaces it) and an empty `catalog/es_find_rules.xml` containing `<ruleList></ruleList>`. Create empty `convert.rs` and `overrides.rs` (`//! â€¦` header only).
+Create `catalog/systems.json` with the `ONE` content for now (Task 2 replaces it) and an empty `catalog/es_find_rules.xml` containing `<ruleList></ruleList>`. Create empty `convert.rs` and `overrides.rs` (`//! …` header only).
 
 `Cargo.toml` of the crate: `serde`, `serde_json` from the workspace; `gu-esde` (for `SystemDef`, `CommandDef`, `parse_find_rules`); `gu-emu` (Task 3); dev: `tempfile`.
 
@@ -454,7 +454,7 @@ fn fill() {
 
 Read `platforms.rs` and `consoles.rs` first: use their real field names in the `println!` (the struct `Platform` and the `TABLE` tuple). Add `gu-cheevos` and `gu-scraper` as dev-dependencies of `gu-systems` for this step only.
 
-- [x] **Step 2: Fill `catalog/systems.json`** with the printed values (`ids.*`, and `kind` per system: `handheld` for gb, gbc, gba, nds, n3ds, psp, psvita, gamegear, ngp, ngpc, wonderswanâ€¦; `arcade` for arcade, mame, fbneo, neogeo, naomi, atomiswaveâ€¦; `computer` for the computer systems), and add folder aliases for the systems GameUnite supports today (at least: the No-Intro / Redump names of section 5.2 of the spec, the English and French names, and the EmuDeck / RetroBat folder names when they differ from the ES-DE id, e.g. `genesis`, `megadrive`, `psx`/`ps1`, `gc`/`gamecube`, `n3ds`/`3ds`).
+- [x] **Step 2: Fill `catalog/systems.json`** with the printed values (`ids.*`, and `kind` per system: `handheld` for gb, gbc, gba, nds, n3ds, psp, psvita, gamegear, ngp, ngpc, wonderswan…; `arcade` for arcade, mame, fbneo, neogeo, naomi, atomiswave…; `computer` for the computer systems), and add folder aliases for the systems GameUnite supports today (at least: the No-Intro / Redump names of section 5.2 of the spec, the English and French names, and the EmuDeck / RetroBat folder names when they differ from the ES-DE id, e.g. `genesis`, `megadrive`, `psx`/`ps1`, `gc`/`gamecube`, `n3ds`/`3ds`).
 
 - [x] **Step 3: Replace the ignored test by the validation tests:**
 
@@ -864,7 +864,7 @@ git commit -m "feat(app): one-time migration of an ES-DE setup's system differen
 - Modify: `ui/src/views/SystemsEditor.svelte`, `ui/src/lib/i18n/en.json`, `fr.json`
 
 - [x] **Step 1: Write the failing test** for the backend row builder: each row gets `source: "builtIn" | "override" | "esde"` (an enum with `#[derive(TS)]`), computed from which layer last touched the system (`merge` returns the ids touched by each layer: change its return type to `(Vec<System>, HashMap<String, Source>)`, and update Task 4's tests).
-- [x] **Step 2: Run it to verify it fails**, then **implement**, then show a small badge in `SystemsEditor.svelte` next to the system name: nothing for built-in, "Custom" / "PersonnalisÃ©" for an override, "ES-DE" for an ES-DE custom system. i18n keys `systems.source.override`, `systems.source.esde`.
+- [x] **Step 2: Run it to verify it fails**, then **implement**, then show a small badge in `SystemsEditor.svelte` next to the system name: nothing for built-in, "Custom" / "Personnalisé" for an override, "ES-DE" for an ES-DE custom system. i18n keys `systems.source.override`, `systems.source.esde`.
 - [x] **Step 3: Run** `cargo test --workspace && npm --prefix ui run test && npm --prefix ui run check`. Expected: PASS.
 - [x] **Step 4: Commit**
 
@@ -883,7 +883,7 @@ git commit -m "feat(ui): systems settings show built-in, custom and ES-DE defini
 
 - [x] **Step 1:** `catalog/SYSTEMS.md`: where the files come from (ES-DE version, date, licence), how to refresh (`systems-import`, review the printed summary, keep hand-edited fields), the rule that labels are never renamed (emulator choices are stored by label), and how to add an alias or an id.
 - [x] **Step 2: Manual test** (`docs/manual-tests/standalone-s0.md`, format of the other files):
-  1. Windows user without ES-DE (new local account or VM): GameUnite, a ROM folder with SNES, PS1, PS2 games, emulators installed from Settings â€º Emulators (E1): every game launches.
+  1. Windows user without ES-DE (new local account or VM): GameUnite, a ROM folder with SNES, PS1, PS2 games, emulators installed from Settings › Emulators (E1): every game launches.
   2. ES-DE user: before/after screenshots of the systems list, a game with a per-game emulator choice still launches with that emulator, play time and favorites intact, the migration notification lists the differences (or nothing).
   3. A user override file adding an extension: the new files appear after a re-import.
   4. A broken override file: a warning in the log, the other systems still load.
@@ -915,5 +915,5 @@ git push -u origin standalone-s0
 | 4.2 "custom emulator paths" for unknown find rules | ES-DE's rules stay layered over the built-in ones (Task 5) |
 | 4.3 migration with report and backup | Task 6 |
 | 4.3 emulator choices mapped | not needed: labels are kept identical (key decision) |
-| Settings â€º Systems | Task 7 (the existing editor already does hidden and order; default emulator stays in the system page) |
+| Settings › Systems | Task 7 (the existing editor already does hidden and order; default emulator stays in the system page) |
 | Milestone test: no ES-DE ever installed | Task 5 test, Task 8 manual test |
