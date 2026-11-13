@@ -232,9 +232,9 @@ ALTER TABLE games ADD COLUMN remote_alt_game TEXT;
 
 ### Task 12: Remote downloads
 
-- [ ] **Step 1: Failing tests**: host routes `GET /v1/downloads` (the D1 `Queue` without file paths) and `POST /v1/install {"game"}` (owned, not installed games of the host: the host's PC library gets owned games in `LibraryItem` with `installed: false`); the client shows host downloads in its Downloads screen under a "On <host>" heading, polling every 2 s while the screen is open, and the remote tile shows the ring; `Install on <host>` on an owned game of the host.
-- [ ] **Step 2: Implement.** Steam's install dialog appears on the host's screen: the client says "Confirm on <host> (Steam's window)"; with the host's GameUnite in front and Steam in Big Picture, the user can confirm it from the stream (start a "GameUnite" session from the client) — document it rather than try to bypass it. Epic and GOG (D2) need no confirmation.
-- [ ] **Step 3: Manual test** `remote-r4.md` (start an Epic install on the PC from the Mac, follow it, play it remotely when done); PR "feat: install games on the host from a client (R4)".
+- [x] **Step 1: Failing tests**: host routes `GET /v1/downloads` (the D1 `Queue` without file paths) and `POST /v1/install {"game"}` (owned, not installed games of the host: the host's PC library gets owned games in `LibraryItem` with `installed: false`); the client shows host downloads in its Downloads screen under a "On <host>" heading, polling every 2 s while the screen is open, and the remote tile shows the ring; `Install on <host>` on an owned game of the host.
+- [x] **Step 2: Implement.** Steam's install dialog appears on the host's screen: the client says "Confirm on <host> (Steam's window)"; with the host's GameUnite in front and Steam in Big Picture, the user can confirm it from the stream (start a "GameUnite" session from the client) — document it rather than try to bypass it. Epic and GOG (D2) need no confirmation.
+- [x] **Step 3: Manual test** `remote-r4.md` (start an Epic install on the PC from the Mac, follow it, play it remotely when done); PR "feat: install games on the host from a client (R4)".
 
 ---
 
