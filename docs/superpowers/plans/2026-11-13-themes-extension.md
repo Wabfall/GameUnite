@@ -1181,7 +1181,7 @@ git commit -m "feat(themes): theme sound files with synthesised fallback"
 - Create: `ui/src/layouts/types.ts`, `ui/src/layouts/index.ts`, `ui/src/layouts/index.test.ts`, `ui/src/layouts/Rows.svelte`
 - Modify: `ui/src/views/Home.svelte`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `ui/src/layouts/index.test.ts`:
 
@@ -1199,12 +1199,12 @@ describe("layouts", () => {
 });
 ```
 
-- [ ] **Step 2: Run it to see it fail**
+- [x] **Step 2: Run it to see it fail**
 
 Run: `npm --prefix ui test -- layouts`
 Expected: FAIL (module not found).
 
-- [ ] **Step 3: Move the drawing to `Rows.svelte`**
+- [x] **Step 3: Move the drawing to `Rows.svelte`**
 
 `ui/src/layouts/types.ts`:
 
@@ -1284,12 +1284,12 @@ and, where the two blocks were:
 
 Keep in `Home.svelte`: the state, `load`, `onFocus`, `onAlign` (it reads `track`), the assistant panel and the empty state.
 
-- [ ] **Step 4: Run checks and Salon screenshots**
+- [x] **Step 4: Run checks and Salon screenshots**
 
 Run: `npm --prefix ui test && npm --prefix ui run check && npm run e2e:build && npm run e2e -- theme-look navigation`
 Expected: all pass, no snapshot update.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add ui/src/layouts ui/src/views/Home.svelte
