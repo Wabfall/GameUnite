@@ -988,5 +988,12 @@
   "set.addToSteam.done": "GameUnite ajouté à Steam ({n} compte(s)) : relancez Steam pour le voir",
   "setup.summary.steam": "Steam est installé : GameUnite peut apparaître dans sa bibliothèque comme jeu non Steam (fermez Steam, ou passez en mode Bureau).",
   "secrets.fallback.ask": "Aucun trousseau de mots de passe n'est déverrouillé. Stocker les clés de compte de GameUnite dans un fichier chiffré de son dossier de configuration ?",
-  "secrets.fallback.yes": "Utiliser un fichier chiffré"
+  "secrets.fallback.yes": "Utiliser un fichier chiffré",
+  "android.update.found": "GameUnite {v} est disponible. La télécharger et laisser Android l'installer ?",
+  "android.update.installing": "Téléchargement de la mise à jour…",
+  "error.update_unavailable": "Aucune version accessible : GameUnite lit ses mises à jour dans la release GitHub publique",
+  "error.needs_permission": "Autorisez GameUnite à installer des applications, puis réessayez",
+  "error.missing_apk": "Le fichier APK téléchargé est absent",
+  "error.install_failed": "Android a refusé l'APK",
+  "error.update_none_apk": "La dernière version n'a pas d'APK arm64"
 }

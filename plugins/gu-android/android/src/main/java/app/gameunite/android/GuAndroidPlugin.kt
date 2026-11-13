@@ -44,6 +44,7 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
     private val heldByStick = mutableSetOf<String>()
     private var lastPadId = -1
     private val secrets by lazy { KeystoreSecrets(activity.applicationContext) }
+    private val installer by lazy { Installer(activity.applicationContext) }
 
     private val deviceListener = object : InputManager.InputDeviceListener {
         override fun onInputDeviceAdded(deviceId: Int) {
@@ -146,6 +147,22 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
             invoke.resolve()
         } else {
             invoke.reject("the Keystore refused the deletion")
+        }
+    }
+
+    /** Hands an APK (GameUnite's update, an emulator) to the system installer. */
+    @Command
+    fun installApk(invoke: Invoke) {
+        val path = invoke.getArgs().getString("path")
+        if (path.isNullOrEmpty()) {
+            invoke.reject(Installer.MISSING_APK)
+            return
+        }
+        val error = installer.install(path)
+        if (error == null) {
+            invoke.resolve()
+        } else {
+            invoke.reject(error)
         }
     }
 

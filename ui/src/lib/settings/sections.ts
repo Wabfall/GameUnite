@@ -701,20 +701,26 @@ function eventsItems(_s: Settings, c: SectionCtx, a: Actions): Item[] {
 
 function aboutItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
   const ab = c.about;
+  // Android updates come from the GitHub release (A3.3): no endpoint to configure, always on.
+  const android = ui.capabilities?.platform === "android";
   return [
     { kind: "info", id: "version", label: "GameUnite", value: ab ? `${ab.version}${ab.portable ? ` · ${t("set.portable")}` : ""}` : "" },
     { kind: "action", id: "config", label: t("set.openConfig"), value: ab?.configDir ?? "", run: () => a.openFolder("config") },
     { kind: "action", id: "logs", label: t("set.openLogs"), run: () => a.openFolder("logs") },
     { kind: "sep", id: "sep1" },
-    toggle("updates", t("set.updates"), "updates.enabled"),
-    {
-      kind: "action",
-      id: "endpoint",
-      label: t("set.updates.endpoint"),
-      value: s.updates.endpoint || t("set.none"),
-      run: () => a.editPath("updates.endpoint", t("set.updates.endpoint"), s.updates.endpoint || null),
-    },
-    { kind: "action", id: "check", label: t("set.update.check"), value: ab?.updatesReady ? "" : t("error.updates_off"), run: a.checkUpdate },
+    ...(android
+      ? []
+      : [
+          toggle("updates", t("set.updates"), "updates.enabled"),
+          {
+            kind: "action" as const,
+            id: "endpoint",
+            label: t("set.updates.endpoint"),
+            value: s.updates.endpoint || t("set.none"),
+            run: () => a.editPath("updates.endpoint", t("set.updates.endpoint"), s.updates.endpoint || null),
+          },
+        ]),
+    { kind: "action", id: "check", label: t("set.update.check"), value: android || ab?.updatesReady ? "" : t("error.updates_off"), run: a.checkUpdate },
     { kind: "sep", id: "sep2" },
     { kind: "action", id: "reset", label: t("set.reset"), danger: true, run: a.resetSettings },
   ];

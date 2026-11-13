@@ -34,6 +34,16 @@ It has its own library database, scraper, collections, themes and launcher. Alre
 
 Download the `gameunite-setup` installer from the latest [CI run](https://github.com/Wabfall/GameUnite/actions/workflows/ci.yml) (or from Releases once they exist). It is a per-user NSIS installer and needs no administrator rights.
 
+### Android
+
+Every tagged release carries `GameUnite-<version>-arm64.apk` for handhelds (Retroid, AYN, Anbernic), phones and Android TV boxes; its SHA-256 is in the release notes.
+
+- **Obtainium** (recommended: it offers each new release): add `https://github.com/Wabfall/GameUnite` as an app source, keep the default APK filter and pick the file whose name ends in `-arm64.apk` if Obtainium asks. Obtainium needs a GitHub token while the repository is private.
+- **By hand**: download the APK from the release, open it, and allow GameUnite to install unknown apps when Android asks.
+- **From GameUnite**: Settings > About > "Check for an update" reads the latest GitHub release, downloads the APK and opens Android's own installer (on Android, updates cannot use the desktop updater).
+
+The APK is signed with the project's release key: losing that key means installed copies can no longer update (two copies live in the password manager). Build it locally with `npm run tauri android build -- --apk --target aarch64`; the release job in `.github/workflows/release.yml` writes `keystore.properties` from the `ANDROID_KEYSTORE_*` and `ANDROID_KEY_*` secrets.
+
 ### Build from source
 
 Requirements: Windows 10/11, [Rust stable](https://rustup.rs/) (MSVC toolchain), [Node.js 24](https://nodejs.org/) and the WebView2 runtime (preinstalled on Windows 11).

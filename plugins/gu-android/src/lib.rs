@@ -1,7 +1,9 @@
-//! Android plugin: gamepad and remote input, and the list of connected pads.
+//! Android plugin: gamepad and remote input, the list of connected pads, the Keystore entries
+//! and the system installer.
 //!
 //! The Kotlin side (`app.gameunite.android.GuAndroidPlugin`) forwards pad and remote events as
-//! the same `nav` events the desktop `gu-input` thread emits, and answers `padInfo`.
+//! the same `nav` events the desktop `gu-input` thread emits, answers `padInfo`, and installs an
+//! APK GameUnite downloaded (its own update).
 
 use serde::Deserialize;
 use tauri::{

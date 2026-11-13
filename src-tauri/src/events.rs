@@ -185,7 +185,7 @@ pub struct About {
     pub config_dir: String,
     pub log_dir: String,
     pub portable: bool,
-    /// Updates switched on with an endpoint.
+    /// Updates switched on with an endpoint (always true on Android: the GitHub release).
     pub updates_ready: bool,
 }
 

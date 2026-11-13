@@ -2508,7 +2508,8 @@ impl AppState {
             config_dir: self.paths.config_dir.display().to_string(),
             log_dir: self.paths.log_dir.display().to_string(),
             portable: self.paths.portable,
-            updates_ready: u.enabled && !u.endpoint.is_empty(),
+            // Android reads the GitHub release directly (A3.3), without an updater endpoint.
+            updates_ready: cfg!(target_os = "android") || (u.enabled && !u.endpoint.is_empty()),
         }
     }
 

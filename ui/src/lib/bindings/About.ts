@@ -2,6 +2,6 @@
 
 export type About = { version: string, configDir: string, logDir: string, portable: boolean, 
 /**
- * Updates switched on with an endpoint.
+ * Updates switched on with an endpoint (always true on Android: the GitHub release).
  */
 updatesReady: boolean, };
