@@ -191,7 +191,11 @@ mod tests {
     }
 
     fn good_entry() -> Entry {
-        entry(format!("{:x}", Sha256::digest(BODY)), true, Some("com.flycast"))
+        entry(
+            format!("{:x}", Sha256::digest(BODY)),
+            true,
+            Some("com.flycast"),
+        )
     }
 
     #[derive(Default)]
@@ -245,8 +249,7 @@ mod tests {
         let http = FakeHttp::new();
         http.on("flycast-2.7.apk", 200, BODY.to_vec());
         let host = with_permission();
-        let start =
-            install_apk(&http, &host, &good_entry(), d.path()).expect("the APK installs");
+        let start = install_apk(&http, &host, &good_entry(), d.path()).expect("the APK installs");
         assert_eq!(start, AndroidInstallStart::Started);
         let installed = host.installed.lock().unwrap();
         assert_eq!(installed.len(), 1);
@@ -281,7 +284,11 @@ mod tests {
         let host = FakeHost::default();
         let start = install_apk(&http, &host, &good_entry(), d.path()).unwrap();
         assert_eq!(start, AndroidInstallStart::NeedsPermission);
-        assert_eq!(host.installed.lock().unwrap().len(), 1, "the host was asked");
+        assert_eq!(
+            host.installed.lock().unwrap().len(),
+            1,
+            "the host was asked"
+        );
     }
 
     #[test]

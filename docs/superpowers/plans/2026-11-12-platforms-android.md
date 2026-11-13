@@ -183,9 +183,9 @@ Superseded by R3 ([`2026-11-12-remote-play-r1-r4.md`](2026-11-12-remote-play-r1-
 
 ### Task A2.3: What can be configured
 
-- [ ] **Step 1:** For each emulator of the Android catalogue, on the handheld: where its settings live, whether GameUnite can write them (shared storage path readable through SAF with a folder grant, or nothing); record it in `EmulatorDef` (`android_config: Option<&str>` + a `ConfigureOnly`/`Manual` status).
-- [ ] **Step 2:** Apply E2/E3/E4 intents only to the writable ones (RetroArch at least, through a `retroarch.cfg` in shared storage passed with `%EXTRA_CONFIGFILE%`); for the others, the Emulators screen shows a short checklist of what to set by hand (controller, resolution, achievements login) instead of the automatic badge. BIOS: checked and imported into the folders that are in shared storage, never downloaded.
-- [ ] **Step 3: Commit** `feat(android): configure emulators where Android allows it, checklists elsewhere`.
+- [x] **Step 1:** For each emulator of the Android catalogue, on the handheld: where its settings live, whether GameUnite can write them (shared storage path readable through SAF with a folder grant, or nothing); record it in `EmulatorDef` (`android_config: Option<&str>` + a `ConfigureOnly`/`Manual` status).
+- [x] **Step 2:** Apply E2/E3/E4 intents only to the writable ones (RetroArch at least, through a `retroarch.cfg` in shared storage passed with `%EXTRA_CONFIGFILE%`); for the others, the Emulators screen shows a short checklist of what to set by hand (controller, resolution, achievements login) instead of the automatic badge. BIOS: checked and imported into the folders that are in shared storage, never downloaded.
+- [x] **Step 3: Commit** `feat(android): configure emulators where Android allows it, checklists elsewhere`.
 
 ### Task A2.4: Setup on Android
 

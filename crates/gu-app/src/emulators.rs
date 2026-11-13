@@ -36,6 +36,9 @@ pub struct EmulatorRow {
     pub systems: Vec<String>,
     /// Android's official install channels; `None` when the catalogue has no Android build.
     pub android: Option<AndroidRow>,
+    /// Whether Android lets GameUnite write this emulator's settings; `None` when the
+    /// catalogue has no Android build.
+    pub android_config: Option<AndroidConfigRow>,
     pub pads: bool,
     pub quality: bool,
     pub cheevos: bool,
@@ -53,6 +56,31 @@ pub struct AndroidRow {
     pub fdroid: Option<String>,
     /// Version of the official APK, when the catalogue has one.
     pub apk: Option<String>,
+}
+
+/// Android configuration of an emulator (spec §7.5): GameUnite writes it in shared storage,
+/// or the user sets controller, resolution and achievements up by hand.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AndroidConfigRow {
+    /// `automatic` when GameUnite writes the settings, `manual` otherwise.
+    pub status: String,
+    /// The file in the shared folder that GameUnite writes (`automatic` only).
+    pub path: Option<String>,
+}
+
+fn android_config_row(def: &gu_emu::EmulatorDef) -> AndroidConfigRow {
+    match def.android_config {
+        gu_emu::AndroidConfig::Writable { path } => AndroidConfigRow {
+            status: "automatic".into(),
+            path: Some(path.into()),
+        },
+        gu_emu::AndroidConfig::Manual => AndroidConfigRow {
+            status: "manual".into(),
+            path: None,
+        },
+    }
 }
 
 /// One install of an emulator found on the machine.
@@ -307,6 +335,11 @@ pub fn rows(
                     fdroid: a.fdroid.clone(),
                     apk: a.apk.as_ref().map(|apk| apk.version.clone()),
                 }),
+                android_config: e
+                    .android_arm64
+                    .as_ref()
+                    .and_then(|_| gu_emu::by_id(&e.id))
+                    .map(android_config_row),
                 pads: m.pads,
                 quality: m.quality,
                 cheevos: m.cheevos,
@@ -611,6 +644,16 @@ mod offer_tests {
 mod tests {
     use super::*;
     use gu_install::installs::Installed;
+
+    #[test]
+    fn android_configuration_is_automatic_only_when_gu_emu_says_so() {
+        let retro = android_config_row(gu_emu::by_id("retroarch").unwrap());
+        assert_eq!(retro.status, "automatic");
+        assert_eq!(retro.path.as_deref(), Some("retroarch.cfg"));
+        let dolphin = android_config_row(gu_emu::by_id("dolphin").unwrap());
+        assert_eq!(dolphin.status, "manual");
+        assert_eq!(dolphin.path, None);
+    }
 
     #[test]
     fn installed_emulators_come_first() {

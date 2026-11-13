@@ -631,6 +631,32 @@ mod tests {
     }
 
     #[test]
+    fn android_catalogue_entries_have_a_decided_configuration_status() {
+        let c = Catalog::embedded();
+        for e in c.emulators().filter(|e| e.android_arm64.is_some()) {
+            let def =
+                gu_emu::by_id(&e.id).unwrap_or_else(|| panic!("{} is unknown to gu-emu", e.id));
+            let expected = match e.id.as_str() {
+                "retroarch" => gu_emu::AndroidConfig::Writable {
+                    path: "retroarch.cfg",
+                },
+                "dolphin" | "ppsspp" | "azahar" | "flycast" | "duckstation" | "vita3k" => {
+                    gu_emu::AndroidConfig::Manual
+                }
+                other => panic!("decide the Android configuration status of {other}"),
+            };
+            assert_eq!(def.android_config, expected, "{}", e.id);
+            if expected == gu_emu::AndroidConfig::Manual {
+                assert!(
+                    !def.android_config.is_writable(),
+                    "{}: a manual emulator must never be reported writable",
+                    e.id
+                );
+            }
+        }
+    }
+
+    #[test]
     fn android_validation_requires_a_channel_https_and_a_hash() {
         let mut e = entry();
         e.android_arm64 = Some(AndroidEntry {

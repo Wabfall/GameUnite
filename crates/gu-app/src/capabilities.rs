@@ -77,7 +77,9 @@ impl Capabilities {
                 has_exit_combo: false,
                 can_watch_process: false,
                 can_install_emulators: true,
-                can_configure_emulators: false,
+                // The screen is reachable: writable emulators show their automatic setup,
+                // the others show the manual checklist (spec §7.5).
+                can_configure_emulators: true,
                 launches_by_intent: true,
                 can_autostart: true,
                 can_add_to_steam: false,
@@ -109,6 +111,10 @@ mod tests {
         assert!(
             a.can_install_emulators,
             "the store, F-Droid and the system installer"
+        );
+        assert!(
+            a.can_configure_emulators,
+            "writable emulators are configured, the others show a checklist"
         );
         assert!(a.stores.is_empty());
         assert!(a.launches_by_intent);

@@ -53,13 +53,26 @@ pub enum Want {
 #[serde(tag = "kind", rename_all = "snake_case")]
 #[ts(export)]
 pub enum InstallJob {
-    Install { id: String },
-    Uninstall { id: String, keep_data: bool },
-    Guided { id: String, since: i64 },
-    Core { core: String },
+    Install {
+        id: String,
+    },
+    Uninstall {
+        id: String,
+        keep_data: bool,
+    },
+    Guided {
+        id: String,
+        since: i64,
+    },
+    Core {
+        core: String,
+    },
     /// Android: `playStore`, `fdroid` or `apk` (the APK is downloaded and checked first).
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
-    Android { id: String, channel: String },
+    Android {
+        id: String,
+        channel: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, ts_rs::TS)]
@@ -1794,12 +1807,7 @@ impl AppState {
     }
 
     /// Android: downloads and checks the official APK, or opens the Play Store or F-Droid page.
-    fn run_android_install(
-        &self,
-        http: &dyn Http,
-        id: &str,
-        channel: &str,
-    ) -> anyhow::Result<()> {
+    fn run_android_install(&self, http: &dyn Http, id: &str, channel: &str) -> anyhow::Result<()> {
         let entry = gu_app::emulators::catalog()
             .entry(id)
             .cloned()

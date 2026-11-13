@@ -10,7 +10,7 @@ const cand = (p: Partial<CandidateRow>): CandidateRow => ({
 const row = (p: Partial<EmulatorRow>): EmulatorRow => ({
   id: "x", name: "X", policy: "direct", policyNote: "", license: "GPL-2.0-only", licenseUrl: "https://l",
   homepage: "https://h", donateUrl: null, installed: null, update: null, found: null, candidates: [],
-  userChoice: null, systems: [], android: null, pads: false, quality: false, cheevos: false, ...p,
+  userChoice: null, systems: [], android: null, androidConfig: null, pads: false, quality: false, cheevos: false, ...p,
 });
 
 describe("emulators view model", () => {

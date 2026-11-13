@@ -260,6 +260,22 @@
               {#if androidChannels(row).length === 0}
                 <p class="note">{t("emu.android.none")}</p>
               {/if}
+              <div class="set-sep"></div>
+              {#if row.androidConfig?.status === "automatic"}
+                <div class="set-item info" data-emu-config="automatic">
+                  <span>{t("emu.android.config.automatic")}</span>
+                  <small>{t("emu.android.config.path", { path: row.androidConfig.path ?? "" })}</small>
+                </div>
+              {:else if row.androidConfig}
+                <div class="set-item info" data-emu-config="manual">
+                  <span>{t("emu.android.config.manual")}</span>
+                  <small>
+                    {t("emu.android.config.controller")} · {t("emu.android.config.resolution")} · {t("emu.android.config.cheevos")}
+                  </small>
+                </div>
+              {:else}
+                <p class="note">{t("emu.android.config.none")}</p>
+              {/if}
             {:else}
               {#each sheetActions(row) as a (a)}
                 <button class="fx set-item" data-emu-action={a} tabindex="-1" onclick={() => run(row, a)}>
@@ -272,17 +288,19 @@
                 <span>{t("emu.found.chooseAction")}</span>
               </button>
             {/if}
-            <div class="set-sep"></div>
-            {#each DOMAINS as d (d)}
-              <button class="fx set-item" data-domain={d} tabindex="-1" onclick={() => toggleDomain(row, d)}>
-                <span>{t(`emu.domain.${d}`)}</span>
-                <i class="toggle" class:on={row[d]}></i>
+            {#if !android}
+              <div class="set-sep"></div>
+              {#each DOMAINS as d (d)}
+                <button class="fx set-item" data-domain={d} tabindex="-1" onclick={() => toggleDomain(row, d)}>
+                  <span>{t(`emu.domain.${d}`)}</span>
+                  <i class="toggle" class:on={row[d]}></i>
+                </button>
+              {/each}
+              <div class="set-sep"></div>
+              <button class="fx set-item" data-emu-action="release" tabindex="-1" onclick={() => release(row)}>
+                <span>{t("emu.release")}</span>
               </button>
-            {/each}
-            <div class="set-sep"></div>
-            <button class="fx set-item" data-emu-action="release" tabindex="-1" onclick={() => release(row)}>
-              <span>{t("emu.release")}</span>
-            </button>
+            {/if}
             <button class="fx set-item" data-emu-action="license" tabindex="-1" onclick={() => license(row)}>
               <span>{t("emu.license")}</span>
             </button>
