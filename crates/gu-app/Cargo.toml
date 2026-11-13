@@ -21,6 +21,7 @@ gu-emu.workspace = true
 gu-cheevos.workspace = true
 gu-events.workspace = true
 gu-http.workspace = true
+gu-frontends.workspace = true
 gu-install.workspace = true
 gu-input.workspace = true
 gu-link.workspace = true

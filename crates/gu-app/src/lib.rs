@@ -10,6 +10,7 @@ pub mod discover;
 pub mod disks;
 pub mod emulators;
 pub mod esde_sync;
+pub mod frontends;
 pub mod home;
 pub mod media_files;
 pub mod migrate_systems;
