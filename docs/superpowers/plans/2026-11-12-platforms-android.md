@@ -159,7 +159,7 @@ Add one test per real command family of the Android catalog (pick five systems w
 
 ### Task A1.5: Manual test and PR
 
-- [ ] `android-a1.md`: one game per installed emulator, play time, SD card folder, a NAS share through a SAF provider app if available, PC game through Moonlight. PR "feat: games launch on Android (A1)".
+- [x] `android-a1.md`: one game per installed emulator, play time, SD card folder, a NAS share through a SAF provider app if available, PC game through Moonlight. PR "feat: games launch on Android (A1)".
 
 ---
 
