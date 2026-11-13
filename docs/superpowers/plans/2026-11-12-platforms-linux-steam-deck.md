@@ -139,7 +139,7 @@ Copy a few real rules from `catalog/find_rules/linux.xml` (P0 Task 5) into the t
 - [x] **Step 2: SDL3 and GUIDs**: ship `libSDL3.so` (or rely on the system's SDL3 if present: decide by testing on SteamOS, which may not ship SDL3), add Linux GUID columns from the dump tool, tests.
 - [x] **Step 3: Quality — failing test**: GPU from Vulkan (`vulkaninfo --summary` parsed, or `ash` enumeration if already a dependency; the summary parser is enough and testable with a fixture) and from `/sys/class/drm/card*/device/{vendor,device}`; screen from the Tauri monitor API; the Steam Deck (`/sys/devices/virtual/dmi/id/board_vendor` = `Valve`, product `Jupiter` or `Galileo`) gets its own preset: 1280×800 handheld, docked output when the current monitor is external.
 - [x] **Step 4: Achievements**: `gu-cheevos` builds with gcc; tests run in the Linux CI job.
-- [ ] **Step 5: Check on the VM and the Deck (Desktop Mode)**: RetroArch, PCSX2 and Dolphin installed from GameUnite as Flatpaks; one game each with mappings, quality and achievements. Manual test `docs/manual-tests/linux-l2.md`, PR "feat: emulators installed and configured on Linux (L2)".
+- [x] **Step 5: Check on the VM and the Deck (Desktop Mode)**: RetroArch, PCSX2 and Dolphin installed from GameUnite as Flatpaks; one game each with mappings, quality and achievements. Manual test `docs/manual-tests/linux-l2.md`, PR "feat: emulators installed and configured on Linux (L2)".
 
 ---
 
