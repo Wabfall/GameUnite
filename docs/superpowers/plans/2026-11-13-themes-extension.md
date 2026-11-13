@@ -717,7 +717,7 @@ git commit -m "feat(themes): serve theme sounds and previews"
 **Files:**
 - Modify: `ui/src/styles/salon.css` (the `.tile` rule near line 108 and `.tile.f` near line 134)
 
-- [ ] **Step 1: Replace the tile transforms and the focused tile's shadow**
+- [x] **Step 1: Replace the tile transforms and the focused tile's shadow**
 
 `.tile` rule: replace
 
@@ -740,12 +740,12 @@ with
 
 The fallbacks equal Salon's values, so the page looks the same even before `css_vars` is applied.
 
-- [ ] **Step 2: Check Salon did not move**
+- [x] **Step 2: Check Salon did not move**
 
 Run: `npm --prefix ui run check && npm run e2e:build && npm run e2e -- theme-look`
 Expected: 0 errors; 4 passed (no snapshot update).
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add ui/src/styles/salon.css
@@ -760,7 +760,7 @@ git commit -m "feat(themes): focused tile driven by theme variables"
 - Modify: `ui/src/lib/theme.ts`, `ui/src/lib/theme.test.ts`
 - Modify: `ui/src/App.svelte` (one `$effect`)
 
-- [ ] **Step 1: Write the failing tests** (in `theme.test.ts`; the `view()` helper's `theme` becomes `{ layout: "rows" } as ThemeView["theme"]`)
+- [x] **Step 1: Write the failing tests** (in `theme.test.ts`; the `view()` helper's `theme` becomes `{ layout: "rows" } as ThemeView["theme"]`)
 
 ```ts
   it("marks the body with the theme and its layout", () => {
@@ -776,12 +776,12 @@ git commit -m "feat(themes): focused tile driven by theme variables"
 
 Add `themeFile` to the import line.
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `npm --prefix ui test -- theme`
 Expected: FAIL (`themeFile` not exported, `dataset.theme` undefined).
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 In `theme.ts`:
 
@@ -808,12 +808,12 @@ In `App.svelte`, next to the other `$effect`s of the script:
   });
 ```
 
-- [ ] **Step 4: Run the tests**
+- [x] **Step 4: Run the tests**
 
 Run: `npm --prefix ui test && npm --prefix ui run check`
 Expected: PASS, 0 errors.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add ui/src/lib/theme.ts ui/src/lib/theme.test.ts ui/src/App.svelte
@@ -829,7 +829,7 @@ git commit -m "feat(themes): data-theme, data-layout and data-view attributes"
 - Modify: `ui/src/App.svelte` (the page `<section>` in `{#each ui.pages as p, i (p.key)}`, near line 645)
 - Modify: `ui/src/views/Game.svelte` (the `<div class="scroller">`, near line 174)
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```ts
   it("systemAccent marks the system and sets its accent", () => {
@@ -846,12 +846,12 @@ git commit -m "feat(themes): data-theme, data-layout and data-view attributes"
   });
 ```
 
-- [ ] **Step 2: Run it to see it fail**
+- [x] **Step 2: Run it to see it fail**
 
 Run: `npm --prefix ui test -- theme`
 Expected: FAIL (`systemAccent` not exported).
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 In `theme.ts`:
 
@@ -889,12 +889,12 @@ export function systemAccent(node: HTMLElement, p: AccentParam): { update: (p: A
 <div class="scroller" use:systemAccent={{ system: g?.systemId, accents: ui.theme?.theme.accents }}>
 ```
 
-- [ ] **Step 4: Run the tests**
+- [x] **Step 4: Run the tests**
 
 Run: `npm --prefix ui test && npm --prefix ui run check`
 Expected: PASS, 0 errors.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add ui/src/lib/theme.ts ui/src/lib/theme.test.ts ui/src/App.svelte ui/src/views/Game.svelte
