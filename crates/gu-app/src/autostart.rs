@@ -120,6 +120,72 @@ impl LoginItem for AppLoginItem {
     }
 }
 
+/// Linux XDG autostart: `~/.config/autostart/gameunite.desktop`. The executable is `$APPIMAGE`
+/// when GameUnite runs from an AppImage (the mounted path changes on every start).
+pub struct XdgAutostart {
+    dir: std::path::PathBuf,
+    exe: std::path::PathBuf,
+}
+
+impl XdgAutostart {
+    pub fn new(dir: impl Into<std::path::PathBuf>, exe: impl Into<std::path::PathBuf>) -> Self {
+        Self {
+            dir: dir.into(),
+            exe: exe.into(),
+        }
+    }
+
+    pub fn file(&self) -> std::path::PathBuf {
+        self.dir.join("gameunite.desktop")
+    }
+
+    /// The `$APPIMAGE` path when there is one, else the current executable.
+    pub fn exe_from(
+        appimage: Option<std::ffi::OsString>,
+        current: Option<std::path::PathBuf>,
+    ) -> Option<std::path::PathBuf> {
+        appimage
+            .filter(|p| !p.is_empty())
+            .map(std::path::PathBuf::from)
+            .or(current)
+    }
+
+    pub fn for_current_exe() -> Option<Self> {
+        let exe = Self::exe_from(std::env::var_os("APPIMAGE"), std::env::current_exe().ok())?;
+        Some(Self::new(dirs::config_dir()?.join("autostart"), exe))
+    }
+
+    fn entry(&self) -> String {
+        let exe = self.exe.display();
+        let exe = if exe.to_string().contains(' ') {
+            format!("\"{exe}\"")
+        } else {
+            exe.to_string()
+        };
+        format!(
+            "[Desktop Entry]\nType=Application\nName=GameUnite\nExec={exe} --hidden\nX-GNOME-Autostart-enabled=true\n"
+        )
+    }
+}
+
+impl LoginItem for XdgAutostart {
+    fn is_enabled(&self) -> bool {
+        self.file().is_file()
+    }
+
+    fn register(&self) -> std::io::Result<()> {
+        std::fs::create_dir_all(&self.dir)?;
+        std::fs::write(self.file(), self.entry())
+    }
+
+    fn unregister(&self) -> std::io::Result<()> {
+        match std::fs::remove_file(self.file()) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            r => r,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -169,6 +235,46 @@ mod tests {
         assert!(sync_login(&item, false).unwrap());
         assert!(!item.is_enabled());
         assert!(!sync_login(&item, false).unwrap());
+    }
+
+    #[test]
+    fn xdg_autostart_follows_the_setting() {
+        let tmp = tempfile::tempdir().unwrap();
+        let item = XdgAutostart::new(tmp.path(), "/opt/GameUnite.AppImage");
+        assert!(!item.is_enabled());
+        assert!(sync_login(&item, true).unwrap());
+        let text = std::fs::read_to_string(item.file()).unwrap();
+        assert!(text.contains("[Desktop Entry]"));
+        assert!(text.contains("Type=Application"));
+        assert!(text.contains("Name=GameUnite"));
+        assert!(text.contains("Exec=/opt/GameUnite.AppImage --hidden"));
+        assert!(text.contains("X-GNOME-Autostart-enabled=true"));
+        assert!(item.is_enabled());
+        assert!(!sync_login(&item, true).unwrap(), "already there");
+        assert!(sync_login(&item, false).unwrap());
+        assert!(!item.is_enabled());
+        assert!(!sync_login(&item, false).unwrap());
+    }
+
+    #[test]
+    fn the_appimage_path_wins_over_the_mounted_executable() {
+        let appimage = Some(std::ffi::OsString::from(
+            "/home/u/Applications/GameUnite.AppImage",
+        ));
+        let mounted = Some(std::path::PathBuf::from(
+            "/tmp/.mount_GameUn/usr/bin/gameunite",
+        ));
+        assert_eq!(
+            XdgAutostart::exe_from(appimage, mounted),
+            Some(std::path::PathBuf::from(
+                "/home/u/Applications/GameUnite.AppImage"
+            ))
+        );
+        assert_eq!(
+            XdgAutostart::exe_from(None, Some(std::path::PathBuf::from("/usr/bin/gameunite"))),
+            Some(std::path::PathBuf::from("/usr/bin/gameunite"))
+        );
+        assert_eq!(XdgAutostart::exe_from(None, None), None);
     }
 
     #[test]

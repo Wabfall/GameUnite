@@ -31,6 +31,7 @@ pub fn launch(
         started.name,
         started.emulator.as_deref().unwrap_or("store")
     );
+    #[cfg(desktop)]
     if !started.background && state.settings().launch.minimize_on_launch {
         if let Some(w) = app.get_webview_window("main") {
             let _ = w.minimize();

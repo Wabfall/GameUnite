@@ -88,8 +88,15 @@ pub fn choose_command<'s>(
     Ok(first)
 }
 
-fn win(p: &Path) -> String {
-    p.to_string_lossy().replace('/', "\\")
+fn path_str(p: &Path) -> String {
+    #[cfg(windows)]
+    {
+        p.to_string_lossy().replace('/', "\\")
+    }
+    #[cfg(not(windows))]
+    {
+        p.to_string_lossy().into_owned()
+    }
 }
 
 fn quote(s: &str) -> String {
@@ -164,7 +171,13 @@ pub fn resolve(
     if let Some(c) = RE_EMU.captures(&t) {
         let whole = c[0].to_string();
         let found = find_emulator(ctx.rules, &c[1], ctx.espath, env)?;
-        t = t.replacen(&whole, &quote(&win(&found.path)), 1);
+        let program = match found.args.as_deref() {
+            Some(args) if !args.trim().is_empty() => {
+                format!("{} {}", quote(&path_str(&found.path)), args)
+            }
+            _ => quote(&path_str(&found.path)),
+        };
+        t = t.replacen(&whole, &program, 1);
         emulator = Some(found);
     }
 
@@ -175,7 +188,7 @@ pub fn resolve(
             .as_ref()
             .ok_or(LaunchError::NeedsEmulator("%CORE_…%"))?;
         let path = find_core(ctx.rules, &c[1], &emu.path, &c[2], ctx.espath, env)?;
-        t = t.replacen(&whole, &quote(&win(&path)), 1);
+        t = t.replacen(&whole, &quote(&path_str(&path)), 1);
         core = Some(path);
     }
 
@@ -192,7 +205,7 @@ pub fn resolve(
     }
 
     let rom = ctx.system_dir.join(ctx.game_path);
-    let rom_s = win(&rom);
+    let rom_s = path_str(&rom);
     // With `%ESCAPESPECIALS%` the command goes through `cmd /C`, which strips the outer
     // pair of quotes: the path is quoted twice and left unescaped.
     let rom_cmd = if escape {
@@ -200,8 +213,11 @@ pub fn resolve(
     } else {
         quote(&rom_s)
     };
-    let game_dir = rom.parent().map(win).unwrap_or_default();
-    let entry_dir = ctx.entry_dir.map(win).unwrap_or_else(|| game_dir.clone());
+    let game_dir = rom.parent().map(path_str).unwrap_or_default();
+    let entry_dir = ctx
+        .entry_dir
+        .map(path_str)
+        .unwrap_or_else(|| game_dir.clone());
     let base = rom
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())
@@ -210,7 +226,10 @@ pub fn resolve(
         .file_name()
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let emu_dir = emulator.as_ref().and_then(|f| f.path.parent()).map(win);
+    let emu_dir = emulator
+        .as_ref()
+        .and_then(|f| f.path.parent())
+        .map(path_str);
 
     let subst = |s: &str| -> Result<String, LaunchError> {
         let mut out = s.to_string();
@@ -222,10 +241,10 @@ pub fn resolve(
         }
         if out.contains("%ESPATH%") {
             let p = ctx.espath.ok_or(LaunchError::MissingEsPath)?;
-            out = out.replace("%ESPATH%", &win(p));
+            out = out.replace("%ESPATH%", &path_str(p));
         }
         Ok(out
-            .replace("%ROMPATH%", &win(ctx.rom_root))
+            .replace("%ROMPATH%", &path_str(ctx.rom_root))
             .replace("%GAMEDIRRAW%", &game_dir)
             .replace("%GAMEENTRYDIR%", &quote(&entry_dir))
             .replace("%GAMEDIR%", &quote(&game_dir))
@@ -476,6 +495,57 @@ mod tests {
         };
         let r = resolve(t, &c2, &env()).unwrap();
         assert!(r.args.starts_with('"'), "token dropped: {}", r.args);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn posix_paths_keep_their_separator() {
+        let rules = parse_find_rules(
+            r#"<ruleList><emulator name="RETROARCH"><rule type="staticpath"><entry>/opt/ra/retroarch</entry></rule></emulator></ruleList>"#,
+        )
+        .unwrap();
+        let env = FakeEnv::with_files(&["/opt/ra/retroarch"]);
+        let c = LaunchContext {
+            rom_root: Path::new("/home/u/ROMs"),
+            system_dir: Path::new("/home/u/ROMs/snes"),
+            game_path: "Super Metroid.sfc",
+            entry_dir: None,
+            espath: None,
+            rules: &rules,
+        };
+        let r = resolve("%EMULATOR_RETROARCH% %ROM%", &c, &env).unwrap();
+        assert_eq!(r.program, Path::new("/opt/ra/retroarch"));
+        assert_eq!(r.args, "\"/home/u/ROMs/snes/Super Metroid.sfc\"");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn flatpak_entry_arguments_follow_the_program() {
+        let rules = parse_find_rules(
+            r#"<ruleList><emulator name="MEDNAFEN"><rule type="staticpath">
+              <entry>/var/lib/flatpak/exports/bin/com.github.AmatCoder.mednaffe|flatpak run --command=mednafen com.github.AmatCoder.mednaffe</entry>
+            </rule></emulator></ruleList>"#,
+        )
+        .unwrap();
+        let env =
+            FakeEnv::with_files(&["/var/lib/flatpak/exports/bin/com.github.AmatCoder.mednaffe"]);
+        let c = LaunchContext {
+            rom_root: Path::new("/home/u/ROMs"),
+            system_dir: Path::new("/home/u/ROMs/snes"),
+            game_path: "a.sfc",
+            entry_dir: None,
+            espath: None,
+            rules: &rules,
+        };
+        let r = resolve("%EMULATOR_MEDNAFEN% %ROM%", &c, &env).unwrap();
+        assert_eq!(
+            r.program,
+            Path::new("/var/lib/flatpak/exports/bin/com.github.AmatCoder.mednaffe")
+        );
+        assert_eq!(
+            r.args,
+            "flatpak run --command=mednafen com.github.AmatCoder.mednaffe \"/home/u/ROMs/snes/a.sfc\""
+        );
     }
 
     #[test]
