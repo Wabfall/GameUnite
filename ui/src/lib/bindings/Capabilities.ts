@@ -27,6 +27,14 @@ canAutostart: boolean,
  */
 canAddToSteam: boolean, 
 /**
+ * Android: GameUnite can be chosen as the home app (A0.3).
+ */
+hasHomeApp: boolean, 
+/**
+ * Android: the user can grant usage access for exact play time (A1.2).
+ */
+hasUsageAccess: boolean, 
+/**
  * The stores whose games can be found and launched on this platform.
  */
 stores: Array<string>, };

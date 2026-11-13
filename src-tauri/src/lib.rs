@@ -103,6 +103,7 @@ fn android_boot(app: &tauri::App) -> anyhow::Result<()> {
     state.set_secrets(credentials_android::secrets(app.handle()));
     state.set_host_env(commands_android::host_env(app.handle().clone()));
     state.set_intent_host(commands_android::intent_host(app.handle().clone()));
+    state.set_android_install_host(commands_android::android_install_host(app.handle().clone()));
     state.set_storage(commands_android::storage(app.handle().clone()));
     app.manage(state);
     Ok(())
@@ -366,6 +367,9 @@ pub fn run() {
             commands_update_android::check_update,
             #[cfg(target_os = "android")]
             commands_update_android::install_update,
+            commands_android::android_install,
+            commands_android::android_open_unknown_sources,
+            commands_android::android_open_usage_access,
         ])
         .setup(move |app| {
             #[cfg(target_os = "android")]

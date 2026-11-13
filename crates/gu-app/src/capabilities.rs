@@ -24,6 +24,10 @@ pub struct Capabilities {
     pub can_autostart: bool,
     /// Linux: add GameUnite to Steam as a non-Steam game (L3).
     pub can_add_to_steam: bool,
+    /// Android: GameUnite can be chosen as the home app (A0.3).
+    pub has_home_app: bool,
+    /// Android: the user can grant usage access for exact play time (A1.2).
+    pub has_usage_access: bool,
     /// The stores whose games can be found and launched on this platform.
     pub stores: Vec<&'static str>,
 }
@@ -45,6 +49,8 @@ impl Capabilities {
                 launches_by_intent: false,
                 can_autostart: true,
                 can_add_to_steam: false,
+                has_home_app: false,
+                has_usage_access: false,
                 stores: WINDOWS_STORES.to_vec(),
             },
             Platform::MacOs => Self {
@@ -57,6 +63,8 @@ impl Capabilities {
                 launches_by_intent: false,
                 can_autostart: true,
                 can_add_to_steam: false,
+                has_home_app: false,
+                has_usage_access: false,
                 stores: MACOS_STORES.to_vec(),
             },
             Platform::Linux => Self {
@@ -69,6 +77,8 @@ impl Capabilities {
                 launches_by_intent: false,
                 can_autostart: true,
                 can_add_to_steam: true,
+                has_home_app: false,
+                has_usage_access: false,
                 stores: LINUX_STORES.to_vec(),
             },
             Platform::Android => Self {
@@ -76,11 +86,15 @@ impl Capabilities {
                 can_kill_game: false,
                 has_exit_combo: false,
                 can_watch_process: false,
-                can_install_emulators: false,
-                can_configure_emulators: false,
+                can_install_emulators: true,
+                // The screen is reachable: writable emulators show their automatic setup,
+                // the others show the manual checklist (spec §7.5).
+                can_configure_emulators: true,
                 launches_by_intent: true,
                 can_autostart: true,
                 can_add_to_steam: false,
+                has_home_app: true,
+                has_usage_access: true,
                 stores: Vec::new(),
             },
         }
@@ -106,7 +120,17 @@ mod tests {
         );
         let a = Capabilities::of(Platform::Android);
         assert!(!a.can_kill_game && !a.has_exit_combo && !a.can_watch_process);
+        assert!(
+            a.can_install_emulators,
+            "the store, F-Droid and the system installer"
+        );
+        assert!(
+            a.can_configure_emulators,
+            "writable emulators are configured, the others show a checklist"
+        );
         assert!(a.stores.is_empty());
         assert!(a.launches_by_intent);
+        assert!(a.has_home_app && a.has_usage_access);
+        assert!(!w.has_home_app && !w.has_usage_access);
     }
 }

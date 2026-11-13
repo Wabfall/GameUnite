@@ -34,9 +34,53 @@ pub struct EmulatorRow {
     pub user_choice: Option<String>,
     /// ES-DE systems with games that use it.
     pub systems: Vec<String>,
+    /// Android's official install channels; `None` when the catalogue has no Android build.
+    pub android: Option<AndroidRow>,
+    /// Whether Android lets GameUnite write this emulator's settings; `None` when the
+    /// catalogue has no Android build.
+    pub android_config: Option<AndroidConfigRow>,
     pub pads: bool,
     pub quality: bool,
     pub cheevos: bool,
+}
+
+/// The Android channels of an emulator (spec §7.5): the Play Store, F-Droid or an official
+/// APK whose SHA-256 is in the catalogue.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AndroidRow {
+    pub package: String,
+    pub play_store: bool,
+    /// The package id F-Droid publishes, when it differs from the Android package.
+    pub fdroid: Option<String>,
+    /// Version of the official APK, when the catalogue has one.
+    pub apk: Option<String>,
+}
+
+/// Android configuration of an emulator (spec §7.5): GameUnite writes it in shared storage,
+/// or the user sets controller, resolution and achievements up by hand.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AndroidConfigRow {
+    /// `automatic` when GameUnite writes the settings, `manual` otherwise.
+    pub status: String,
+    /// The file in the shared folder that GameUnite writes (`automatic` only).
+    pub path: Option<String>,
+}
+
+fn android_config_row(def: &gu_emu::EmulatorDef) -> AndroidConfigRow {
+    match def.android_config {
+        gu_emu::AndroidConfig::Writable { path } => AndroidConfigRow {
+            status: "automatic".into(),
+            path: Some(path.into()),
+        },
+        gu_emu::AndroidConfig::Manual => AndroidConfigRow {
+            status: "manual".into(),
+            path: None,
+        },
+    }
 }
 
 /// One install of an emulator found on the machine.
@@ -285,6 +329,17 @@ pub fn rows(
                     .filter(|s| systems_with_games.contains(s))
                     .cloned()
                     .collect(),
+                android: e.android_arm64.as_ref().map(|a| AndroidRow {
+                    package: a.package.clone(),
+                    play_store: a.play_store,
+                    fdroid: a.fdroid.clone(),
+                    apk: a.apk.as_ref().map(|apk| apk.version.clone()),
+                }),
+                android_config: e
+                    .android_arm64
+                    .as_ref()
+                    .and_then(|_| gu_emu::by_id(&e.id))
+                    .map(android_config_row),
                 pads: m.pads,
                 quality: m.quality,
                 cheevos: m.cheevos,
@@ -589,6 +644,16 @@ mod offer_tests {
 mod tests {
     use super::*;
     use gu_install::installs::Installed;
+
+    #[test]
+    fn android_configuration_is_automatic_only_when_gu_emu_says_so() {
+        let retro = android_config_row(gu_emu::by_id("retroarch").unwrap());
+        assert_eq!(retro.status, "automatic");
+        assert_eq!(retro.path.as_deref(), Some("retroarch.cfg"));
+        let dolphin = android_config_row(gu_emu::by_id("dolphin").unwrap());
+        assert_eq!(dolphin.status, "manual");
+        assert_eq!(dolphin.path, None);
+    }
 
     #[test]
     fn installed_emulators_come_first() {

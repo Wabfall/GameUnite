@@ -172,6 +172,19 @@ impl Preparer {
         dry_run: bool,
     ) -> Option<Report> {
         let det = detect(exe, &gu_emu::RealDirs)?;
+        Some(self.run_detected(&det, system, game_path, game_id, dry_run))
+    }
+
+    /// Runs the sources and apply for an emulator whose data root is already known: Android's
+    /// shared configuration folder, or a test.
+    pub fn run_detected(
+        &self,
+        det: &Detected,
+        system: &str,
+        game_path: &Path,
+        game_id: gu_core::GameId,
+        dry_run: bool,
+    ) -> Report {
         let managed = self
             .state()
             .emulators
@@ -179,7 +192,7 @@ impl Preparer {
             .cloned()
             .unwrap_or_default();
         let ctx = PrepareCtx {
-            emulator: &det,
+            emulator: det,
             system,
             game_path,
             game_id,
@@ -197,7 +210,7 @@ impl Preparer {
         let running = self.is_running.clone();
         let is_running = move |p: &Path| running(p);
         let mut report = apply(
-            &det,
+            det,
             &intents,
             &mut reg,
             &ApplyOpts {
@@ -216,7 +229,32 @@ impl Preparer {
                 report.errors.push(format!("{}: {e}", reg_path.display()));
             }
         }
-        Some(report)
+        report
+    }
+
+    /// Android: applies the enabled domains to an emulator whose configuration GameUnite may
+    /// write in the shared folder `config_root` (chosen with the Storage Access Framework;
+    /// A2.4 provides it). `None` for an unknown emulator or one whose settings are private:
+    /// the Emulators screen shows the manual checklist instead.
+    pub fn run_android(
+        &self,
+        def_id: &str,
+        config_root: &Path,
+        system: &str,
+        game_path: &Path,
+        game_id: gu_core::GameId,
+    ) -> Option<Report> {
+        let def = gu_emu::by_id(def_id)?;
+        if !def.android_config.is_writable() {
+            return None;
+        }
+        let det = Detected {
+            def,
+            exe: PathBuf::from(def_id),
+            layout: gu_emu::Layout::Installed,
+            root: config_root.to_path_buf(),
+        };
+        Some(self.run_detected(&det, system, game_path, game_id, false))
     }
 
     /// `--release`: finds the emulator's executable among the default programs of the systems.
@@ -395,6 +433,83 @@ mod tests {
         let m = &p.state().emulators["pcsx2"];
         assert!(m.asked);
         assert!(m.quality, "other flags are kept");
+    }
+
+    struct RetroArchKey;
+    impl IntentSource for RetroArchKey {
+        fn domain(&self) -> Domain {
+            Domain::Quality
+        }
+        fn intents(&self, _: &PrepareCtx) -> anyhow::Result<Vec<Intent>> {
+            Ok(vec![Intent::new(
+                "main",
+                KeyPath::new(&["video_vsync"]),
+                Value::Bool(true),
+                Domain::Quality,
+                "test",
+            )])
+        }
+    }
+
+    fn android_preparer(dir: &Path, id: &str) -> Preparer {
+        let mut s = EmuState::default();
+        s.emulators.insert(
+            id.into(),
+            Managed {
+                quality: true,
+                ..Managed::default()
+            },
+        );
+        let p = Preparer::new(
+            dir.join("cfg"),
+            vec![Arc::new(RetroArchKey)],
+            Arc::new(|_: &Path| false),
+        );
+        p.save_state(&s).unwrap();
+        p
+    }
+
+    #[test]
+    fn android_writes_the_shared_configuration_of_a_writable_emulator() {
+        let t = tempfile::tempdir().unwrap();
+        let root = t.path().join("shared");
+        std::fs::create_dir_all(&root).unwrap();
+        let p = android_preparer(t.path(), "retroarch");
+        let r = p
+            .run_android("retroarch", &root, "snes", Path::new("g.sfc"), 1)
+            .expect("RetroArch keeps its configuration in shared storage");
+        assert_eq!(r.written.len(), 1, "{r:?}");
+        let cfg = std::fs::read_to_string(root.join("retroarch.cfg")).unwrap();
+        assert!(cfg.contains("video_vsync = \"true\""), "{cfg}");
+    }
+
+    #[test]
+    fn android_leaves_a_manual_emulator_folder_untouched() {
+        let t = tempfile::tempdir().unwrap();
+        let root = t.path().join("shared");
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("sentinel"), b"keep").unwrap();
+        let p = android_preparer(t.path(), "dolphin");
+        assert!(p
+            .run_android("dolphin", &root, "gc", Path::new("g.iso"), 1)
+            .is_none());
+        let names: Vec<_> = std::fs::read_dir(&root)
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        assert_eq!(names, vec![std::ffi::OsString::from("sentinel")]);
+    }
+
+    #[test]
+    fn android_skips_unknown_emulators() {
+        let t = tempfile::tempdir().unwrap();
+        let root = t.path().join("shared");
+        std::fs::create_dir_all(&root).unwrap();
+        let p = android_preparer(t.path(), "nope");
+        assert!(p
+            .run_android("nope", &root, "snes", Path::new("g.sfc"), 1)
+            .is_none());
+        assert!(std::fs::read_dir(&root).unwrap().next().is_none());
     }
 
     #[test]

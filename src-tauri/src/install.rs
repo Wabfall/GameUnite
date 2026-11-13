@@ -48,27 +48,37 @@ pub fn start(app: AppHandle) {
 
 /// The `.part` file of a direct download and the size it will have.
 fn part_file(app: &AppHandle, job: &InstallJob) -> Option<(PathBuf, u64)> {
-    let InstallJob::Install { id } = job else {
-        return None;
-    };
     let catalog = gu_app::emulators::catalog();
-    let asset = catalog.entry(id)?.download_for(Target::current())?;
-    let ext = match asset.archive {
-        Archive::Zip => "zip",
-        Archive::SevenZ => "7z",
-        Archive::Sfx => "exe",
-        Archive::Exe => "exe",
-        Archive::Dmg => "dmg",
-        Archive::TarXz => "tar.xz",
-        Archive::AppImage => "AppImage",
+    let (name, size) = match job {
+        InstallJob::Install { id } => {
+            let asset = catalog.entry(id)?.download_for(Target::current())?;
+            let ext = match asset.archive {
+                Archive::Zip => "zip",
+                Archive::SevenZ => "7z",
+                Archive::Sfx => "exe",
+                Archive::Exe => "exe",
+                Archive::Dmg => "dmg",
+                Archive::TarXz => "tar.xz",
+                Archive::AppImage => "AppImage",
+            };
+            (format!("{id}-{}.{ext}", asset.version), asset.size)
+        }
+        InstallJob::Android { id, channel } if channel == "apk" => {
+            let apk = catalog.entry(id)?.android_arm64.as_ref()?.apk.as_ref()?;
+            (
+                gu_install::android::apk_file_name(id, &apk.version),
+                apk.size,
+            )
+        }
+        _ => return None,
     };
     let part = app
         .state::<AppState>()
         .paths
         .emulators_dir()
         .join("_telechargements")
-        .join(format!("{id}-{}.{ext}.part", asset.version));
-    Some((part, asset.size))
+        .join(format!("{name}.part"));
+    Some((part, size))
 }
 
 /// Gatekeeper's verdict on an emulator GameUnite installed, for Réglages › Émulateurs.

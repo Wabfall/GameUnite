@@ -2,7 +2,8 @@
 //! it, and writes its SHA-256 and size. Used by the `catalog-refresh` maintenance binary.
 
 use crate::catalog::{
-    Archive, Asset, Catalog, Entry, Kind, LinuxAppImage, LinuxAsset, Policy, PortableStep,
+    AndroidApk, AndroidEntry, Archive, Asset, Catalog, Entry, Kind, LinuxAppImage, LinuxAsset,
+    Policy, PortableStep,
 };
 use gu_http::Http;
 use serde::Deserialize;
@@ -46,6 +47,17 @@ pub struct Source {
     #[serde(default)]
     pub portable: Vec<PortableStep>,
     pub macos: Option<MacosSource>,
+    pub android: Option<AndroidSource>,
+}
+
+/// The `[<emulator>.android]` table: the Android package and its official install channels.
+#[derive(Debug, Clone, Deserialize)]
+pub struct AndroidSource {
+    pub package: String,
+    #[serde(default)]
+    pub play_store: bool,
+    pub fdroid: Option<String>,
+    pub apk: Option<AndroidApk>,
 }
 
 /// The `[<emulator>.macos]` table: the official macOS asset and the `.app` it contains.
@@ -289,6 +301,12 @@ pub fn refresh(sources: &Sources, http: &dyn Http, version: u32) -> (Catalog, Ve
                 None
             }
         };
+        let android_arm64 = s.android.as_ref().map(|a| AndroidEntry {
+            package: a.package.clone(),
+            play_store: a.play_store,
+            fdroid: a.fdroid.clone(),
+            apk: a.apk.clone(),
+        });
         emulators.push(Entry {
             id: id.clone(),
             name: s.name.clone(),
@@ -306,6 +324,7 @@ pub fn refresh(sources: &Sources, http: &dyn Http, version: u32) -> (Catalog, Ve
             macos_arm64,
             macos_x64,
             linux_x64,
+            android_arm64,
         });
     }
     (
@@ -334,6 +353,9 @@ pub fn merge_previous(mut new: Catalog, old: &Catalog) -> Catalog {
                 }
                 if e.linux_x64.is_none() {
                     e.linux_x64 = o.linux_x64.clone();
+                }
+                if e.android_arm64.is_none() {
+                    e.android_arm64 = o.android_arm64.clone();
                 }
             }
             None => new.emulators.push(o.clone()),
@@ -475,6 +497,73 @@ exe = "legendary.exe"
         let (cat, errors) = refresh(&sources, &h, 1);
         assert_eq!(errors.len(), 3, "{errors:?}");
         assert!(cat.entry("pcsx2").is_none());
+    }
+
+    #[test]
+    fn android_tables_become_android_arm64_entries_without_downloads() {
+        let src = r#"
+[retroarch]
+name = "RetroArch"
+license = "GPL-3.0-only"
+license_url = "https://l"
+homepage = "https://h"
+policy = "configure-only"
+policy_note = "n"
+
+[retroarch.android]
+package = "com.retroarch"
+fdroid = "com.retroarch"
+
+[duckstation]
+name = "DuckStation"
+license = "CC-BY-NC-ND-4.0"
+license_url = "https://l"
+homepage = "https://h"
+policy = "configure-only"
+policy_note = "n"
+
+[duckstation.android]
+package = "com.github.stenzek.duckstation"
+play_store = true
+
+[flycast]
+name = "Flycast"
+license = "GPL-2.0-only"
+license_url = "https://l"
+homepage = "https://h"
+policy = "configure-only"
+policy_note = "n"
+
+[flycast.android]
+package = "com.flycast.emulator"
+play_store = true
+apk = { version = "2.7", url = "https://g/flycast-2.7.apk", sha256 = "1ac54d77b8283f6d58d077396d0916ec12c15b7e4ada9d957836a64590756c00", size = 36280670 }
+"#;
+        let h = FakeHttp::new();
+        let sources: Sources = toml::from_str(src).unwrap();
+        let (cat, errors) = refresh(&sources, &h, 1);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(
+            cat.entry("retroarch").unwrap().android_arm64,
+            Some(AndroidEntry {
+                package: "com.retroarch".into(),
+                play_store: false,
+                fdroid: Some("com.retroarch".into()),
+                apk: None,
+            })
+        );
+        let duck = cat
+            .entry("duckstation")
+            .unwrap()
+            .android_arm64
+            .clone()
+            .unwrap();
+        assert!(duck.play_store);
+        assert!(duck.fdroid.is_none() && duck.apk.is_none());
+        let fly = cat.entry("flycast").unwrap().android_arm64.clone().unwrap();
+        assert_eq!(fly.apk.as_ref().unwrap().version, "2.7");
+        assert_eq!(fly.apk.as_ref().unwrap().size, 36280670);
+        assert_eq!(cat.validate(), Vec::<String>::new());
     }
 
     #[test]

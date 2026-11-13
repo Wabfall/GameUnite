@@ -27,8 +27,15 @@
   let current = $state<Step | null>(null);
   let busy = $state(false);
 
-  const shown = $derived(stepsToShow(infos));
+  const shown = $derived(stepsToShow(infos, ui.capabilities));
   const pos = $derived(current ? progress(shown, current) : { index: 1, total: shown.length });
+  const summary = $derived(
+    (() => {
+      const info = (infos.summary ?? {}) as { items?: { step: Step }[] };
+      if (!info.items) return infos.summary;
+      return { ...info, items: info.items.filter((i) => shown.includes(i.step)) };
+    })(),
+  );
 
   async function load() {
     setup = await api.setupState().catch(() => ({ steps: {}, answers: {} }));
@@ -42,9 +49,24 @@
     );
     infos = Object.fromEntries(entries);
     const next: Record<string, any> = {};
-    for (const step of STEP_ORDER) next[step] = defaultAnswers(step, infos[step]);
+    for (const step of STEP_ORDER) next[step] = defaultAnswers(step, infos[step], ui.capabilities);
     answers = next;
-    current = only ?? firstShownStep(setup, shown);
+    const shownNow = stepsToShow(infos, ui.capabilities);
+    // A step this platform or this library does not need is marked skipped, so the setup
+    // does not open again for it and the summary omits it.
+    const hidden = STEP_ORDER.filter((step) => !shownNow.includes(step) && !setup.steps[step]);
+    await Promise.all(
+      hidden.map(async (step) => {
+        try {
+          await api.setupStepSkip(step);
+          setup.steps[step] = { status: "skipped", at: Date.now() / 1000 };
+        } catch {
+          // The next visit asks again.
+        }
+      }),
+    );
+    if (hidden.length) infos.summary = await api.setupStepInfo("summary").catch(() => infos.summary);
+    current = only ?? firstShownStep(setup, shownNow);
   }
 
   function advance() {
@@ -104,6 +126,32 @@
     else if (only) await finish();
   }
 
+  /** Android: pick a folder through SAF, then its system, and keep `{ path, tree, system }`. */
+  async function pickAndroidFolder(a: any) {
+    try {
+      const folder = await api.pickRomFolder();
+      const systems = await api.systemList().catch(() => []);
+      await ui.openModal({
+        kind: "choice",
+        title: t("roots.add.system", { path: folder.path }),
+        options: [
+          { id: "multi", label: t("roots.add.multi") },
+          ...systems.map((s) => ({ id: s.id, label: s.fullName, detail: t("roots.add.single") })),
+        ],
+        pick: async (id) => {
+          await ui.closeModal();
+          const system = id === "multi" ? null : id;
+          a.rootsSaf = [
+            ...((a.rootsSaf ?? []) as { path: string }[]).filter((r) => r.path !== folder.path),
+            { path: folder.path, tree: folder.tree, system },
+          ];
+        },
+      });
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
+  }
+
   function toggleChoice(title: string, options: { id: string; label: string; on: boolean }[], set: (id: string) => void) {
     void ui.openModal({
       kind: "choice",
@@ -154,6 +202,10 @@
         );
         return;
       case "roms": {
+        if (ui.capabilities?.platform === "android") {
+          await pickAndroidFolder(a);
+          return;
+        }
         const candidates = ((infos.roms as any)?.candidates ?? []) as { path: string; system: string | null }[];
         toggleChoice(
           t("setup.roms.found", { n: candidates.length }),
@@ -203,6 +255,10 @@
         ], (id) => (a.widescreen = id === "on"));
         return;
       case "startup":
+        if (ui.capabilities?.platform === "android") {
+          a.homeApp = !a.homeApp;
+          return;
+        }
         toggleChoice(t("setup.startup.found"), [
           { id: "startWithWindows", label: t("set.startWithWindows"), on: a.startWithWindows === true },
           { id: "fullscreen", label: t("set.startFullscreen"), on: a.fullscreen === true },
@@ -265,7 +321,7 @@
     {:else if current === "stores"}
       <Stores info={infos.stores} bind:answers={answers.stores} />
     {:else if current === "roms"}
-      <Roms info={infos.roms} bind:answers={answers.roms} />
+      <Roms info={infos.roms} bind:answers={answers.roms} pickFolder={() => void pickAndroidFolder(answers.roms)} />
     {:else if current === "emulators"}
       <Emulators info={infos.emulators} bind:answers={answers.emulators} />
     {:else if current === "bios"}
@@ -279,7 +335,7 @@
     {:else if current === "startup"}
       <Startup info={infos.startup} bind:answers={answers.startup} />
     {:else if current === "summary"}
-      <Summary info={infos.summary} />
+      <Summary info={summary} />
     {/if}
   </div>
 </div>

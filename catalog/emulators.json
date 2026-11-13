@@ -1,5 +1,5 @@
 {
-  "catalogVersion": 5,
+  "catalogVersion": 6,
   "emulators": [
     {
       "id": "azahar",
@@ -55,6 +55,17 @@
       },
       "linux-x64": {
         "flatpak": "org.azahar_emu.Azahar"
+      },
+      "android-arm64": {
+        "package": "org.azahar_emu.azahar",
+        "playStore": false,
+        "fdroid": null,
+        "apk": {
+          "version": "2126.2",
+          "url": "https://github.com/azahar-emu/azahar/releases/download/2126.2/azahar-android-vanilla-2126.2.apk",
+          "sha256": "b511d1d38012c5ab0dfdb4479335059bb89ef17acfbf0ba45e79107ed4185ba3",
+          "size": 50187175
+        }
       }
     },
     {
@@ -111,7 +122,8 @@
       },
       "linux-x64": {
         "flatpak": "info.cemu.Cemu"
-      }
+      },
+      "android-arm64": null
     },
     {
       "id": "dolphin",
@@ -168,6 +180,12 @@
       },
       "linux-x64": {
         "flatpak": "org.DolphinEmu.dolphin-emu"
+      },
+      "android-arm64": {
+        "package": "org.dolphinemu.dolphinemu",
+        "playStore": true,
+        "fdroid": "org.dolphinemu.dolphinemu",
+        "apk": null
       }
     },
     {
@@ -190,6 +208,12 @@
       "macos-x64": null,
       "linux-x64": {
         "flatpak": "org.duckstation.DuckStation"
+      },
+      "android-arm64": {
+        "package": "com.github.stenzek.duckstation",
+        "playStore": true,
+        "fdroid": null,
+        "apk": null
       }
     },
     {
@@ -209,7 +233,8 @@
       "assetPattern": null,
       "windows-x64": null,
       "macos-arm64": null,
-      "macos-x64": null
+      "macos-x64": null,
+      "android-arm64": null
     },
     {
       "id": "flycast",
@@ -263,6 +288,17 @@
       },
       "linux-x64": {
         "flatpak": "org.flycast.Flycast"
+      },
+      "android-arm64": {
+        "package": "com.flycast.emulator",
+        "playStore": true,
+        "fdroid": null,
+        "apk": {
+          "version": "2.7",
+          "url": "https://github.com/flyinghead/flycast/releases/download/v2.7/flycast-2.7.apk",
+          "sha256": "1ac54d77b8283f6d58d077396d0916ec12c15b7e4ada9d957836a64590756c00",
+          "size": 36280670
+        }
       }
     },
     {
@@ -290,7 +326,8 @@
         "portable": []
       },
       "macos-arm64": null,
-      "macos-x64": null
+      "macos-x64": null,
+      "android-arm64": null
     },
     {
       "id": "legendary",
@@ -317,7 +354,8 @@
         "portable": []
       },
       "macos-arm64": null,
-      "macos-x64": null
+      "macos-x64": null,
+      "android-arm64": null
     },
     {
       "id": "mame",
@@ -346,7 +384,8 @@
         "portable": []
       },
       "macos-arm64": null,
-      "macos-x64": null
+      "macos-x64": null,
+      "android-arm64": null
     },
     {
       "id": "melonds",
@@ -398,7 +437,8 @@
       },
       "linux-x64": {
         "flatpak": "net.kuribo64.melonDS"
-      }
+      },
+      "android-arm64": null
     },
     {
       "id": "pcsx2",
@@ -454,7 +494,8 @@
       },
       "linux-x64": {
         "flatpak": "net.pcsx2.PCSX2"
-      }
+      },
+      "android-arm64": null
     },
     {
       "id": "ppsspp",
@@ -506,6 +547,12 @@
       },
       "linux-x64": {
         "flatpak": "org.ppsspp.PPSSPP"
+      },
+      "android-arm64": {
+        "package": "org.ppsspp.ppsspp",
+        "playStore": true,
+        "fdroid": "org.ppsspp.ppsspp",
+        "apk": null
       }
     },
     {
@@ -572,6 +619,12 @@
       },
       "linux-x64": {
         "flatpak": "org.libretro.RetroArch"
+      },
+      "android-arm64": {
+        "package": "com.retroarch",
+        "playStore": false,
+        "fdroid": "com.retroarch",
+        "apk": null
       }
     },
     {
@@ -624,7 +677,8 @@
       },
       "linux-x64": {
         "flatpak": "net.rpcs3.RPCS3"
-      }
+      },
+      "android-arm64": null
     },
     {
       "id": "ryujinx",
@@ -643,7 +697,8 @@
       "assetPattern": null,
       "windows-x64": null,
       "macos-arm64": null,
-      "macos-x64": null
+      "macos-x64": null,
+      "android-arm64": null
     },
     {
       "id": "shadps4",
@@ -672,7 +727,8 @@
         "portable": []
       },
       "macos-arm64": null,
-      "macos-x64": null
+      "macos-x64": null,
+      "android-arm64": null
     },
     {
       "id": "vita3k",
@@ -691,7 +747,18 @@
       "assetPattern": "^windows-latest( \\(\\d+\\))?\\.zip$",
       "windows-x64": null,
       "macos-arm64": null,
-      "macos-x64": null
+      "macos-x64": null,
+      "android-arm64": {
+        "package": "org.vita3k.emulator",
+        "playStore": false,
+        "fdroid": null,
+        "apk": {
+          "version": "4067",
+          "url": "https://github.com/Vita3K/Vita3K-builds/releases/download/4067/vita3k-4067-be692710-android.apk",
+          "sha256": "dabc68b8738cb223a4945a7d4b347eef0474dc294395a81a4adc0379897e39fa",
+          "size": 28234596
+        }
+      }
     },
     {
       "id": "xemu",
@@ -747,7 +814,8 @@
       },
       "linux-x64": {
         "flatpak": "app.xemu.xemu"
-      }
+      },
+      "android-arm64": null
     },
     {
       "id": "xenia",
@@ -780,7 +848,8 @@
         ]
       },
       "macos-arm64": null,
-      "macos-x64": null
+      "macos-x64": null,
+      "android-arm64": null
     }
   ]
 }

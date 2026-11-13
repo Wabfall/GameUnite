@@ -13,6 +13,8 @@ const android = {
   launchesByIntent: true,
   canAutostart: true,
   canAddToSteam: false,
+  hasHomeApp: true,
+  hasUsageAccess: true,
   stores: [],
 } as Capabilities;
 
@@ -26,6 +28,8 @@ const windows = {
   launchesByIntent: false,
   canAutostart: true,
   canAddToSteam: false,
+  hasHomeApp: false,
+  hasUsageAccess: false,
   stores: ["steam", "epic", "gog", "ubisoft", "ea", "battlenet", "xbox"],
 } as Capabilities;
 

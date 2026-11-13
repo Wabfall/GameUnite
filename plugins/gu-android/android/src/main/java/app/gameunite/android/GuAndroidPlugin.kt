@@ -361,6 +361,56 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
         invoke.resolveObject(mapOf("path" to Saf.localPath(uri)))
     }
 
+    /** Opens the Play Store page, then its https page when no store app handles it. */
+    @Command
+    fun openStore(invoke: Invoke) {
+        try {
+            installer.openStore(invoke.getArgs().getString("package"))
+            invoke.resolve()
+        } catch (e: Exception) {
+            invoke.reject(e.message ?: "no store handles this package")
+        }
+    }
+
+    /** Opens the F-Droid page, then its web page when the app is not installed. */
+    @Command
+    fun openFdroid(invoke: Invoke) {
+        try {
+            installer.openFdroid(invoke.getArgs().getString("package"))
+            invoke.resolve()
+        } catch (e: Exception) {
+            invoke.reject(e.message ?: "no F-Droid app or browser handles this package")
+        }
+    }
+
+    /** Opens Android's "install unknown apps" screen for GameUnite. */
+    @Command
+    fun openUnknownSources(invoke: Invoke) {
+        try {
+            installer.openUnknownSources()
+            invoke.resolve()
+        } catch (e: Exception) {
+            invoke.reject(e.message ?: "Android refused to open its settings")
+        }
+    }
+
+    /** Opens Android's usage-access screen, optional and used for exact play time (A1.2). */
+    @Command
+    fun openUsageAccess(invoke: Invoke) {
+        try {
+            activity.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            invoke.resolve()
+        } catch (e: Exception) {
+            invoke.reject(e.message ?: "Android refused to open its usage access settings")
+        }
+    }
+
+    /** The system installer's result: the interface reloads the emulator list. */
+    fun emitInstallResult(packageName: String, status: String) {
+        val payload = mapOf("package" to packageName, "status" to status)
+        emitJson("android-install-result", jsonMapper().writeValueAsString(payload))
+    }
+
     override fun onPause(activity: AppCompatActivity) {
         emitJson("app-paused", "null")
     }

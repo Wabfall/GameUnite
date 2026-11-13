@@ -5,6 +5,7 @@
   let { info, answers = $bindable({}) }: { info: any; answers: any } = $props();
   const systems = $derived(((info ?? {}).systems ?? []) as any[]);
   const needing = $derived(systems.filter((s) => s.state === "missing"));
+  const android = $derived(ui.capabilities?.platform === "android");
 
   function pickFolder() {
     void ui.askText(t("setup.bios.pick"), "", (path) => {
@@ -17,20 +18,26 @@
 <div class="setup-step">
   <div class="setup-found">
     <p>{t("setup.bios.found", { n: needing.length })}</p>
-    {#if answers.folder}<p class="note">{answers.folder}</p>{/if}
+    {#if android}
+      <p class="note">{t("setup.bios.manual")}</p>
+    {:else if answers.folder}
+      <p class="note">{answers.folder}</p>
+    {/if}
   </div>
   <div class="set-panel wide">
     <div class="set-items">
       {#each needing as s (s.system)}
         <div class="set-item info" data-bios-system={s.system}>
           <span>{s.system.toUpperCase()}</span>
-          <small>{s.missing.join(", ")}</small>
+          <small>{s.missing.join(", ")}{android ? ` · ${t("setup.bios.checklist")}` : ""}</small>
         </div>
       {/each}
-      <div class="set-sep"></div>
-      <button class="fx set-item" data-bios-action="import" tabindex="-1" onclick={pickFolder}>
-        <span>{t("setup.bios.import")}</span>
-      </button>
+      {#if !android}
+        <div class="set-sep"></div>
+        <button class="fx set-item" data-bios-action="import" tabindex="-1" onclick={pickFolder}>
+          <span>{t("setup.bios.import")}</span>
+        </button>
+      {/if}
     </div>
   </div>
 </div>

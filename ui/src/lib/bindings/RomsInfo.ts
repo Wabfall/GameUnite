@@ -5,4 +5,9 @@ export type RomsInfo = { candidates: Array<Candidate>,
 /**
  * Consoles a new collection can start with.
  */
-scratchSystems: Array<string>, };
+scratchSystems: Array<string>, 
+/**
+ * Android: storage cannot be scanned without a grant, so the step asks for a folder
+ * through the Storage Access Framework instead of probing (spec §7.3).
+ */
+pickSaf: boolean, };

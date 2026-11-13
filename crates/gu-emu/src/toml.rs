@@ -8,17 +8,16 @@ pub struct Toml(DocumentMut);
 
 fn to_value(item: &Item) -> Option<Value> {
     let v = item.as_value()?;
-    Some(if let Some(s) = v.as_str() {
-        Value::str(s)
-    } else if let Some(i) = v.as_integer() {
-        Value::Int(i)
-    } else if let Some(f) = v.as_float() {
-        Value::Float(f)
-    } else if let Some(b) = v.as_bool() {
-        Value::Bool(b)
-    } else {
-        return None;
-    })
+    if let Some(s) = v.as_str() {
+        return Some(Value::str(s));
+    }
+    if let Some(i) = v.as_integer() {
+        return Some(Value::Int(i));
+    }
+    if let Some(f) = v.as_float() {
+        return Some(Value::Float(f));
+    }
+    Some(Value::Bool(v.as_bool()?))
 }
 
 impl Toml {
