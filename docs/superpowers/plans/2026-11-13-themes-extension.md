@@ -1304,7 +1304,7 @@ git commit -m "refactor(home): row drawing in a layout chosen by the theme"
 - Modify: `ui/src/lib/launch.ts:23` (`ChoiceOption`), `ui/src/lib/settings/items.ts:8,57`, `ui/src/components/ChoiceModal.svelte`, `ui/src/lib/settings/sections.ts:821`, `ui/src/styles/salon.css`
 - Test: `ui/src/lib/settings/sections.test.ts`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Read `sections.test.ts` to see how it builds a `SectionCtx`, then add (adapting the helper names to the file's):
 
@@ -1318,12 +1318,12 @@ Read `sections.test.ts` to see how it builds a `SectionCtx`, then add (adapting 
   });
 ```
 
-- [ ] **Step 2: Run it to see it fail**
+- [x] **Step 2: Run it to see it fail**
 
 Run: `npm --prefix ui test -- sections`
 Expected: FAIL (`image` undefined).
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 - `launch.ts`: `ChoiceOption` gets `image?: string`.
 - `items.ts`: `Opt` gets `image?: string`; line 57 maps `image: o.image`.
@@ -1334,12 +1334,12 @@ Expected: FAIL (`image` undefined).
 - `ChoiceModal.svelte`, in the `<button>`, before `<span>`: `{#if o.image}<img class="opt-img" src={o.image} alt="" />{/if}`.
 - `salon.css`, after the existing `.opt` rules: `.opt-img { width: 112px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: calc(6px * var(--rk)); flex: none; }`.
 
-- [ ] **Step 4: Run checks**
+- [x] **Step 4: Run checks**
 
 Run: `npm --prefix ui test && npm --prefix ui run check`
 Expected: PASS, 0 errors.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add ui/src/lib/launch.ts ui/src/lib/settings/items.ts ui/src/lib/settings/sections.ts ui/src/lib/settings/sections.test.ts ui/src/components/ChoiceModal.svelte ui/src/styles/salon.css
@@ -1353,7 +1353,7 @@ git commit -m "feat(themes): theme previews in the theme choice"
 **Files:**
 - Modify: `e2e/tests/theme-look.spec.ts`
 
-- [ ] **Step 1: Write the tests**
+- [x] **Step 1: Write the tests**
 
 Append:
 
@@ -1401,12 +1401,12 @@ test.describe("theme extension points", () => {
 
 `toHaveCSS` with a custom property reads `getComputedStyle().getPropertyValue`; if the WebView returns it with a leading space, compare with `expect.poll(() => gu.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--focus-scale").trim())).toBe("1.2")` instead. Check how `focusGame` matches system tiles (it may use the game name only); if it does not reach the SNES tile, navigate with `nav("right")` until `expectFocusName(/SNES|Super Nintendo/)` passes.
 
-- [ ] **Step 2: Run them**
+- [x] **Step 2: Run them**
 
 Run: `npm run e2e:build && npm run e2e -- theme-look`
 Expected: 6 passed (4 Salon screenshots unchanged + 2 new).
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add e2e/tests/theme-look.spec.ts
