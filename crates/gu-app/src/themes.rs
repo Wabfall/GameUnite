@@ -14,6 +14,16 @@ pub const SALON: &str = "salon";
 pub const SALON_JSON: &str = include_str!("../../../themes/salon/theme.json");
 const FONT_EXTENSIONS: [&str; 4] = ["woff2", "woff", "ttf", "otf"];
 const MAX_CSS: u64 = 256 * 1024;
+const AUDIO_EXTENSIONS: [&str; 3] = ["ogg", "wav", "mp3"];
+const IMAGE_EXTENSIONS: [&str; 4] = ["png", "jpg", "jpeg", "webp"];
+const VIDEO_EXTENSIONS: [&str; 2] = ["webm", "mp4"];
+const MAX_SOUND: u64 = 1024 * 1024;
+const MAX_IMAGE: u64 = 8 * 1024 * 1024;
+const MAX_VIDEO: u64 = 64 * 1024 * 1024;
+/// The interface sounds of `ui/src/lib/sfx.ts`.
+pub const SOUND_KEYS: [&str; 9] = [
+    "move", "accept", "back", "tab", "bump", "open", "toggle", "launch", "error",
+];
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default, rename_all = "camelCase")]
@@ -137,6 +147,8 @@ pub struct ThemeBackdrop {
     pub dim: f64,
     /// White veil over the background, 0 to 1 (light themes).
     pub lift: f64,
+    /// An image or video of the theme's folder.
+    pub layer: Option<ThemeLayer>,
 }
 
 impl Default for ThemeBackdrop {
@@ -145,6 +157,38 @@ impl Default for ThemeBackdrop {
             blur: 18,
             dim: 0.75,
             lift: 0.0,
+            layer: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum LayerPlace {
+    /// On top of the game's image and video, under the gradients.
+    #[default]
+    Over,
+    /// Instead of the game's image and video.
+    Replace,
+}
+
+/// An image or looping video of the theme's folder, part of the background.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(default, rename_all = "camelCase")]
+#[ts(export)]
+pub struct ThemeLayer {
+    pub file: String,
+    pub place: LayerPlace,
+    pub opacity: f64,
+}
+
+impl Default for ThemeLayer {
+    fn default() -> Self {
+        Self {
+            file: String::new(),
+            place: LayerPlace::Over,
+            opacity: 1.0,
         }
     }
 }
@@ -183,6 +227,10 @@ pub struct Theme {
     pub text_on_image: TextOnImage,
     /// System id → accent color on that system's pages.
     pub accents: BTreeMap<String, String>,
+    /// Sound key (`SOUND_KEYS`) -> file of the theme.
+    pub sounds: BTreeMap<String, String>,
+    /// Preview image, a file of the theme.
+    pub preview: Option<String>,
 }
 
 impl Default for Theme {
@@ -204,6 +252,8 @@ impl Default for Theme {
             focus: ThemeFocus::default(),
             text_on_image: TextOnImage::Theme,
             accents: BTreeMap::new(),
+            sounds: BTreeMap::new(),
+            preview: None,
         }
     }
 }
@@ -215,6 +265,7 @@ pub struct ThemeEntry {
     pub id: String,
     pub name: String,
     pub builtin: bool,
+    pub preview: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -296,6 +347,27 @@ fn safe_file(name: &str) -> bool {
         && !name.starts_with('.')
 }
 
+fn ext_of(name: &str) -> String {
+    Path::new(name)
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase()
+}
+
+/// A plain file name of the theme's folder, with an allowed extension, at most `max` bytes.
+fn file_ok(dir: Option<&Path>, name: &str, exts: &[&str], max: u64) -> bool {
+    if !safe_file(name)
+        || name.contains([' ', '%', '#', '?'])
+        || !exts.contains(&ext_of(name).as_str())
+    {
+        return false;
+    }
+    dir.is_none_or(|d| {
+        std::fs::metadata(d.join(name)).is_ok_and(|m| m.is_file() && m.len() <= max)
+    })
+}
+
 /// Refusals: `theme_invalid:<path>`.
 pub fn check(t: &Theme, dir: Option<&Path>) -> Result<(), String> {
     let bad = |what: &str| Err(format!("theme_invalid:{what}"));
@@ -358,6 +430,27 @@ pub fn check(t: &Theme, dir: Option<&Path>) -> Result<(), String> {
     }
     if let Some((k, _)) = t.accents.iter().find(|(_, c)| rgb(c).is_none()) {
         return bad(&format!("accents.{k}"));
+    }
+    if let Some(l) = &t.backdrop.layer {
+        let video = VIDEO_EXTENSIONS.contains(&ext_of(&l.file).as_str());
+        let file = if video {
+            file_ok(dir, &l.file, &VIDEO_EXTENSIONS, MAX_VIDEO)
+        } else {
+            file_ok(dir, &l.file, &IMAGE_EXTENSIONS, MAX_IMAGE)
+        };
+        if !file || !(0.0..=1.0).contains(&l.opacity) {
+            return bad("backdrop.layer");
+        }
+    }
+    for (k, f) in &t.sounds {
+        if !SOUND_KEYS.contains(&k.as_str()) || !file_ok(dir, f, &AUDIO_EXTENSIONS, MAX_SOUND) {
+            return bad(&format!("sounds.{k}"));
+        }
+    }
+    if let Some(p) = &t.preview {
+        if !file_ok(dir, p, &IMAGE_EXTENSIONS, MAX_IMAGE) {
+            return bad("preview");
+        }
     }
     if !(35..=75).contains(&t.anchor) {
         return bad("anchor");
@@ -543,6 +636,7 @@ pub fn list(themes_dir: &Path) -> Vec<ThemeEntry> {
                     id,
                     name: t.name,
                     builtin: false,
+                    preview: t.preview.is_some(),
                 });
             }
         }
@@ -551,6 +645,7 @@ pub fn list(themes_dir: &Path) -> Vec<ThemeEntry> {
         id: SALON.into(),
         name: salon().name,
         builtin: true,
+        preview: false,
     });
     out.sort_by(|a, b| a.id.cmp(&b.id));
     out
@@ -600,7 +695,15 @@ pub fn duplicate(themes_dir: &Path, from: &str, name: &str) -> Result<String, St
                 .and_then(|x| x.to_str())
                 .unwrap_or("")
                 .to_ascii_lowercase();
-            if f == "theme.css" || FONT_EXTENSIONS.contains(&ext.as_str()) {
+            let media = [
+                &FONT_EXTENSIONS[..],
+                &AUDIO_EXTENSIONS[..],
+                &IMAGE_EXTENSIONS[..],
+                &VIDEO_EXTENSIONS[..],
+            ]
+            .iter()
+            .any(|l| l.contains(&ext.as_str()));
+            if f == "theme.css" || media {
                 std::fs::copy(e.path(), dir.join(&f)).map_err(|e| e.to_string())?;
             }
         }
@@ -652,10 +755,83 @@ pub fn file(themes_dir: &Path, id: &str, name: &str) -> Option<PathBuf> {
     p.is_file().then_some(p)
 }
 
+/// The preview image of a user theme (not only the active one), for the theme choice.
+pub fn preview_file(themes_dir: &Path, id: &str) -> Option<PathBuf> {
+    let (t, _) = read_user(themes_dir, id).ok()?;
+    file(themes_dir, id, t.preview.as_deref()?)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+    use std::path::PathBuf;
+
+    fn theme_dir_with(files: &[(&str, usize)]) -> (tempfile::TempDir, PathBuf) {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("essai");
+        std::fs::create_dir_all(&dir).unwrap();
+        for (name, len) in files {
+            std::fs::write(dir.join(name), vec![0u8; *len]).unwrap();
+        }
+        (tmp, dir)
+    }
+
+    #[test]
+    fn file_fields_are_checked() {
+        let (_tmp, dir) = theme_dir_with(&[
+            ("fond.webm", 10),
+            ("clic.ogg", 10),
+            ("gros.wav", 1_048_577),
+            ("apercu.png", 10),
+        ]);
+        let ok = |j: serde_json::Value| {
+            check(&serde_json::from_value::<Theme>(j).unwrap(), Some(&dir))
+        };
+        assert_eq!(
+            ok(json!({
+                "backdrop": { "layer": { "file": "fond.webm", "place": "replace", "opacity": 0.8 } },
+                "sounds": { "move": "clic.ogg" },
+                "preview": "apercu.png"
+            })),
+            Ok(())
+        );
+        assert_eq!(ok(json!({ "backdrop": { "layer": { "file": "absent.png" } } })), Err("theme_invalid:backdrop.layer".into()));
+        assert_eq!(ok(json!({ "backdrop": { "layer": { "file": "clic.ogg" } } })), Err("theme_invalid:backdrop.layer".into()));
+        assert_eq!(ok(json!({ "backdrop": { "layer": { "file": "fond.webm", "opacity": 2 } } })), Err("theme_invalid:backdrop.layer".into()));
+        assert_eq!(ok(json!({ "sounds": { "boom": "clic.ogg" } })), Err("theme_invalid:sounds.boom".into()));
+        assert_eq!(ok(json!({ "sounds": { "move": "gros.wav" } })), Err("theme_invalid:sounds.move".into()));
+        assert_eq!(ok(json!({ "sounds": { "move": "../clic.ogg" } })), Err("theme_invalid:sounds.move".into()));
+        assert_eq!(ok(json!({ "preview": "clic.ogg" })), Err("theme_invalid:preview".into()));
+    }
+
+    #[test]
+    fn duplicate_copies_sounds_layers_and_preview() {
+        let (tmp, dir) = theme_dir_with(&[("clic.ogg", 10), ("fond.mp4", 10), ("apercu.webp", 10), ("notes.txt", 10)]);
+        std::fs::write(
+            dir.join("theme.json"),
+            r#"{"sounds":{"move":"clic.ogg"},"backdrop":{"layer":{"file":"fond.mp4"}},"preview":"apercu.webp"}"#,
+        )
+        .unwrap();
+        let id = duplicate(tmp.path(), "essai", "Copie").unwrap();
+        let copy = tmp.path().join(&id);
+        for f in ["clic.ogg", "fond.mp4", "apercu.webp"] {
+            assert!(copy.join(f).is_file(), "{f}");
+        }
+        assert!(!copy.join("notes.txt").exists());
+        assert_eq!(load(tmp.path(), &id).warning, None);
+    }
+
+    #[test]
+    fn preview_file_and_list() {
+        let (tmp, dir) = theme_dir_with(&[("apercu.png", 10)]);
+        std::fs::write(dir.join("theme.json"), r#"{"name":"Essai","preview":"apercu.png"}"#).unwrap();
+        assert_eq!(preview_file(tmp.path(), "essai"), Some(dir.join("apercu.png")));
+        assert_eq!(preview_file(tmp.path(), "salon"), None);
+        let l = list(tmp.path());
+        assert!(l.iter().any(|e| e.id == "essai" && e.preview));
+        assert!(l.iter().any(|e| e.id == "salon" && !e.preview));
+    }
 
     #[test]
     fn salon_is_built_in_and_matches_the_defaults() {
@@ -680,7 +856,8 @@ mod tests {
             vec![ThemeEntry {
                 id: "salon".into(),
                 name: "Salon".into(),
-                builtin: true
+                builtin: true,
+                preview: false
             }]
         );
     }
