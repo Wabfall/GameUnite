@@ -72,6 +72,11 @@ import type { UiSettings } from "./bindings/UiSettings";
 import type { UnrecognisedRow } from "./bindings/UnrecognisedRow";
 import type { UpdateInfo } from "./bindings/UpdateInfo";
 
+export type AndroidInstallChannel = "playStore" | "fdroid" | "apk";
+
+/** What `android-install-result` carries when Android's installer is done. */
+export type AndroidInstallResult = { package: string; status: "pendingUserAction" | "installed" | "failed" };
+
 export const api = {
   uiSettings: () => invoke<UiSettings>("ui_settings"),
   padState: () => invoke<PadChanged | null>("pad_state"),
@@ -230,6 +235,11 @@ export const api = {
   chooseEmulatorPath: (id: string, path: string | null) => invoke<void>("choose_emulator_path", { id, path }),
   addEmulatorDir: (path: string) => invoke<number>("add_emulator_dir", { path }),
   installEmulator: (id: string) => invoke<void>("install_emulator", { id }),
+  /** Android: Play Store, F-Droid or the official APK, through the install thread. */
+  androidInstall: (id: string, channel: AndroidInstallChannel) =>
+    invoke<void>("android_install", { id, channel }),
+  /** Android: opens the "install unknown apps" screen for GameUnite. */
+  androidOpenUnknownSources: () => invoke<void>("android_open_unknown_sources"),
   uninstallEmulator: (id: string, keepData: boolean) => invoke<void>("uninstall_emulator", { id, keepData }),
   guidedInstall: (id: string) => invoke<void>("guided_install", { id }),
   installCore: (core: string) => invoke<void>("install_core", { core }),
@@ -290,4 +300,5 @@ export const events = {
   downloadFinished: on<DownloadFinished>("download-finished"),
   appPaused: on<null>("app-paused"),
   appResumed: on<null>("app-resumed"),
+  androidInstallResult: on<AndroidInstallResult>("android-install-result"),
 };

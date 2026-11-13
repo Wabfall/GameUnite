@@ -995,5 +995,11 @@
   "error.needs_permission": "Allow GameUnite to install apps, then check again",
   "error.missing_apk": "The downloaded APK is missing",
   "error.install_failed": "Android refused the APK",
-  "error.update_none_apk": "The latest release has no arm64 APK"
+  "error.update_none_apk": "The latest release has no arm64 APK",
+  "emu.android.playStore": "Play Store",
+  "emu.android.fdroid": "F-Droid",
+  "emu.android.apk": "Official APK ({version})",
+  "emu.android.none": "The catalogue lists no official Android install channel for this emulator.",
+  "emu.android.permissionTitle": "Allow GameUnite to install {name}",
+  "emu.android.needsPermission": "Android needs your permission before installing an APK. On the next screen, turn on \"Allow from this source\" for GameUnite, then choose the official APK again."
 }

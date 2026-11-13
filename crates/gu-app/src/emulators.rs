@@ -34,9 +34,25 @@ pub struct EmulatorRow {
     pub user_choice: Option<String>,
     /// ES-DE systems with games that use it.
     pub systems: Vec<String>,
+    /// Android's official install channels; `None` when the catalogue has no Android build.
+    pub android: Option<AndroidRow>,
     pub pads: bool,
     pub quality: bool,
     pub cheevos: bool,
+}
+
+/// The Android channels of an emulator (spec §7.5): the Play Store, F-Droid or an official
+/// APK whose SHA-256 is in the catalogue.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AndroidRow {
+    pub package: String,
+    pub play_store: bool,
+    /// The package id F-Droid publishes, when it differs from the Android package.
+    pub fdroid: Option<String>,
+    /// Version of the official APK, when the catalogue has one.
+    pub apk: Option<String>,
 }
 
 /// One install of an emulator found on the machine.
@@ -285,6 +301,12 @@ pub fn rows(
                     .filter(|s| systems_with_games.contains(s))
                     .cloned()
                     .collect(),
+                android: e.android_arm64.as_ref().map(|a| AndroidRow {
+                    package: a.package.clone(),
+                    play_store: a.play_store,
+                    fdroid: a.fdroid.clone(),
+                    apk: a.apk.as_ref().map(|apk| apk.version.clone()),
+                }),
                 pads: m.pads,
                 quality: m.quality,
                 cheevos: m.cheevos,

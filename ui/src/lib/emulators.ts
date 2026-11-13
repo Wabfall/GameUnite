@@ -23,6 +23,19 @@ export function sheetActions(r: EmulatorRow): SheetAction[] {
   return [];
 }
 
+export type AndroidInstallChannel = "playStore" | "fdroid" | "apk";
+
+/** The official Android channels a row can install through, in display order. */
+export function androidChannels(r: EmulatorRow): { channel: AndroidInstallChannel; version: string | null }[] {
+  const a = r.android;
+  if (!a) return [];
+  return [
+    ...(a.playStore ? [{ channel: "playStore" as const, version: null }] : []),
+    ...(a.fdroid ? [{ channel: "fdroid" as const, version: null }] : []),
+    ...(a.apk ? [{ channel: "apk" as const, version: a.apk }] : []),
+  ];
+}
+
 /** Recommended install first, then the newest, then by path. */
 export function candidateOrder(list: CandidateRow[]): CandidateRow[] {
   return [...list].sort(

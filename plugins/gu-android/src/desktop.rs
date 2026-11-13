@@ -59,4 +59,19 @@ impl<R: Runtime> GuAndroid<R> {
     pub fn install_apk(&self, _path: &str) -> Result<(), String> {
         Err("the system installer is Android only".into())
     }
+
+    /// Android only: no Play Store on desktop.
+    pub fn open_store(&self, _package: &str) -> Result<(), String> {
+        Err("the Play Store is Android only".into())
+    }
+
+    /// Android only: no F-Droid on desktop.
+    pub fn open_fdroid(&self, _package: &str) -> Result<(), String> {
+        Err("F-Droid is Android only".into())
+    }
+
+    /// Android only: no "install unknown apps" screen here.
+    pub fn open_unknown_sources(&self) -> Result<(), String> {
+        Err("unknown app sources are Android only".into())
+    }
 }

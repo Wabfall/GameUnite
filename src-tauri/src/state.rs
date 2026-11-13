@@ -24,6 +24,7 @@ use gu_app::themes::{self, ThemeEntry, ThemeView};
 use gu_core::{AppPaths, FsStorage, GameId, MediaKind, Storage};
 use gu_events::{Event, Outcome};
 use gu_input::{Btn, InputHandle, Nav, PadKind, REMAP_ACTIONS, REMAP_BUTTONS};
+use gu_install::android::AndroidInstallHost;
 use gu_launcher::{HostEnv, RealEnv};
 use gu_library::{
     CollectionRow, EditField, EditValue, GameDetail, GameFields, GameFilter, GameQuality,
@@ -56,6 +57,9 @@ pub enum InstallJob {
     Uninstall { id: String, keep_data: bool },
     Guided { id: String, since: i64 },
     Core { core: String },
+    /// Android: `playStore`, `fdroid` or `apk` (the APK is downloaded and checked first).
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    Android { id: String, channel: String },
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, ts_rs::TS)]
@@ -180,6 +184,8 @@ pub struct AppState {
     host_env: Mutex<Option<Arc<dyn HostEnv>>>,
     /// Android: starts intents and reads usage stats.
     intent_host: Mutex<Option<Arc<dyn IntentHost>>>,
+    /// Android: the system installer and the official store pages.
+    android_install_host: Mutex<Option<Arc<dyn AndroidInstallHost>>>,
     /// Where ROM folders are read: local files, or the Android SAF bridge.
     storage: Mutex<Arc<dyn Storage>>,
 }
@@ -261,6 +267,7 @@ impl AppState {
             rom_watch: Mutex::new(None),
             host_env: Mutex::new(None),
             intent_host: Mutex::new(None),
+            android_install_host: Mutex::new(None),
             storage: Mutex::new(Arc::new(FsStorage)),
         };
         state.resume_downloads();
@@ -343,6 +350,16 @@ impl AppState {
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
     pub fn set_intent_host(&self, host: Arc<dyn IntentHost>) {
         *locked(&self.intent_host) = Some(host);
+    }
+
+    /// Android: the system installer and the store pages.
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    pub fn set_android_install_host(&self, host: Arc<dyn AndroidInstallHost>) {
+        *locked(&self.android_install_host) = Some(host);
+    }
+
+    fn android_install_host(&self) -> Option<Arc<dyn AndroidInstallHost>> {
+        locked(&self.android_install_host).clone()
     }
 
     /// Android: reads ROM folders through the Storage Access Framework.
@@ -1772,7 +1789,38 @@ impl AppState {
                     .map(|_| ())
                     .map_err(|e| anyhow::anyhow!(e))
             }
+            InstallJob::Android { id, channel } => self.run_android_install(&http, id, channel),
         }
+    }
+
+    /// Android: downloads and checks the official APK, or opens the Play Store or F-Droid page.
+    fn run_android_install(
+        &self,
+        http: &dyn Http,
+        id: &str,
+        channel: &str,
+    ) -> anyhow::Result<()> {
+        let entry = gu_app::emulators::catalog()
+            .entry(id)
+            .cloned()
+            .ok_or_else(|| anyhow!("{id} is not in the catalogue"))?;
+        let host = self
+            .android_install_host()
+            .ok_or_else(|| anyhow!("Android installs are not available on this platform"))?;
+        match channel {
+            "apk" => {
+                let downloads = self.paths.emulators_dir().join("_telechargements");
+                let start =
+                    gu_install::android::install_apk(http, host.as_ref(), &entry, &downloads)?;
+                if start == gu_install::android::AndroidInstallStart::NeedsPermission {
+                    bail!(gu_install::android::NEEDS_PERMISSION);
+                }
+            }
+            "playStore" => gu_install::android::open_play_store(host.as_ref(), &entry)?,
+            "fdroid" => gu_install::android::open_fdroid(host.as_ref(), &entry)?,
+            _ => bail!("unknown Android install channel {channel}"),
+        }
+        Ok(())
     }
 
     /// Queues games; `overwrite` defaults to the setting. Refused outside Full mode.

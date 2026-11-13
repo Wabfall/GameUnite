@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CandidateRow } from "./bindings/CandidateRow";
 import type { EmulatorRow } from "./bindings/EmulatorRow";
-import { candidateOrder, rowState, sheetActions, sortRows, statusLine } from "./emulators";
+import { androidChannels, candidateOrder, rowState, sheetActions, sortRows, statusLine } from "./emulators";
 
 const cand = (p: Partial<CandidateRow>): CandidateRow => ({
   exe: "C:\\x.exe", version: null, source: "folder", portable: false, chosen: false, recommended: false, ...p,
@@ -10,7 +10,7 @@ const cand = (p: Partial<CandidateRow>): CandidateRow => ({
 const row = (p: Partial<EmulatorRow>): EmulatorRow => ({
   id: "x", name: "X", policy: "direct", policyNote: "", license: "GPL-2.0-only", licenseUrl: "https://l",
   homepage: "https://h", donateUrl: null, installed: null, update: null, found: null, candidates: [],
-  userChoice: null, systems: [], pads: false, quality: false, cheevos: false, ...p,
+  userChoice: null, systems: [], android: null, pads: false, quality: false, cheevos: false, ...p,
 });
 
 describe("emulators view model", () => {
@@ -44,6 +44,24 @@ describe("emulators view model", () => {
     expect(statusLine(row({ found: "A\\pcsx2.exe", candidates: [cand({ exe: "A\\pcsx2.exe" }), cand({ exe: "B\\pcsx2.exe" })] }))).toBe(
       "Found twice: choose",
     );
+  });
+
+  it("android channels follow the catalogue", () => {
+    expect(androidChannels(row({}))).toEqual([]);
+    expect(
+      androidChannels(
+        row({
+          android: { package: "com.flycast.emulator", playStore: true, fdroid: "com.flycast", apk: "2.7" },
+        }),
+      ),
+    ).toEqual([
+      { channel: "playStore", version: null },
+      { channel: "fdroid", version: null },
+      { channel: "apk", version: "2.7" },
+    ]);
+    expect(
+      androidChannels(row({ android: { package: "org.example", playStore: false, fdroid: null, apk: null } })),
+    ).toEqual([]);
   });
 
   it("recommended install first, then the newest", () => {

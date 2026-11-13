@@ -71,6 +71,11 @@ struct LocalPath {
     path: Option<String>,
 }
 
+#[derive(Serialize)]
+struct PackageArgs<'a> {
+    package: &'a str,
+}
+
 /// Handle to the Kotlin `GuAndroidPlugin`.
 pub struct GuAndroid<R: Runtime>(pub(crate) PluginHandle<R>);
 
@@ -175,6 +180,27 @@ impl<R: Runtime> GuAndroid<R> {
     pub fn install_apk(&self, path: &str) -> Result<(), String> {
         self.0
             .run_mobile_plugin("installApk", InstallArgs { path })
+            .map_err(|e| e.to_string())
+    }
+
+    /// Opens the Play Store page of `package`, falling back to its https page.
+    pub fn open_store(&self, package: &str) -> Result<(), String> {
+        self.0
+            .run_mobile_plugin("openStore", PackageArgs { package })
+            .map_err(|e| e.to_string())
+    }
+
+    /// Opens the F-Droid page of `package`, falling back to its web page.
+    pub fn open_fdroid(&self, package: &str) -> Result<(), String> {
+        self.0
+            .run_mobile_plugin("openFdroid", PackageArgs { package })
+            .map_err(|e| e.to_string())
+    }
+
+    /// Android's "install unknown apps" screen for GameUnite.
+    pub fn open_unknown_sources(&self) -> Result<(), String> {
+        self.0
+            .run_mobile_plugin("openUnknownSources", ())
             .map_err(|e| e.to_string())
     }
 }

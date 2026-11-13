@@ -177,9 +177,9 @@ Superseded by R3 ([`2026-11-12-remote-play-r1-r4.md`](2026-11-12-remote-play-r1-
 
 **Files:** `Installer.kt`, `crates/gu-install/src/android.rs`, `src-tauri/src/install.rs`
 
-- [ ] **Step 1: Failing tests** (Rust, fake plugin): choosing "APK" downloads with the existing downloader, checks SHA-256, then calls `installApk(path)`; without the "install unknown apps" permission, the plugin returns `NeedsPermission` and the UI opens `Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES` for GameUnite with an explanation; "Play Store" opens `market://details?id=<package>` (fallback `https://play.google.com/store/apps/details?id=`); "F-Droid" opens `fdroid.app://details?id=` or the F-Droid web page.
+- [x] **Step 1: Failing tests** (Rust, fake plugin): choosing "APK" downloads with the existing downloader, checks SHA-256, then calls `installApk(path)`; without the "install unknown apps" permission, the plugin returns `NeedsPermission` and the UI opens `Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES` for GameUnite with an explanation; "Play Store" opens `market://details?id=<package>` (fallback `https://play.google.com/store/apps/details?id=`); "F-Droid" opens `fdroid.app://details?id=` or the F-Droid web page.
 - [x] **Step 2: Implement** Kotlin `installApk` with a `PackageInstaller` session (the system shows its confirmation; the result comes back through a `PendingIntent` broadcast) and `packages` refreshed after install.
-- [ ] **Step 3: Commit** `feat(android): install emulators through the store, F-Droid or the system installer`.
+- [x] **Step 3: Commit** `feat(android): install emulators through the store, F-Droid or the system installer`.
 
 ### Task A2.3: What can be configured
 

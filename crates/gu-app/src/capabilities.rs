@@ -76,7 +76,7 @@ impl Capabilities {
                 can_kill_game: false,
                 has_exit_combo: false,
                 can_watch_process: false,
-                can_install_emulators: false,
+                can_install_emulators: true,
                 can_configure_emulators: false,
                 launches_by_intent: true,
                 can_autostart: true,
@@ -106,6 +106,10 @@ mod tests {
         );
         let a = Capabilities::of(Platform::Android);
         assert!(!a.can_kill_game && !a.has_exit_combo && !a.can_watch_process);
+        assert!(
+            a.can_install_emulators,
+            "the store, F-Droid and the system installer"
+        );
         assert!(a.stores.is_empty());
         assert!(a.launches_by_intent);
     }
