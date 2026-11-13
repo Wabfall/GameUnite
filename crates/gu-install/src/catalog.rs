@@ -29,6 +29,9 @@ pub enum Archive {
     /// A `.tar.xz`, extracted before its `.app` is copied (PCSX2's macOS asset).
     #[serde(rename = "tar.xz")]
     TarXz,
+    /// A Linux AppImage, downloaded to `~/Applications` and made executable.
+    #[serde(rename = "appimage")]
+    AppImage,
 }
 
 /// The build target a catalogue download is for.
@@ -58,6 +61,30 @@ impl Target {
             Target::WindowsX64
         }
     }
+}
+
+/// How GameUnite installs an emulator on Linux: a Flatpak `--user`, or an AppImage.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum LinuxAsset {
+    /// `{ "flatpak": "org.libretro.RetroArch" }`
+    Flatpak { flatpak: String },
+    /// `{ "url": …, "sha256": …, "archive": "appimage", "file": … }`
+    AppImage(LinuxAppImage),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LinuxAppImage {
+    #[serde(default)]
+    pub version: String,
+    pub url: String,
+    pub sha256: String,
+    #[serde(default)]
+    pub size: u64,
+    pub archive: Archive,
+    /// File name put in `~/Applications` (`RetroArch-Linux-x86_64.AppImage`).
+    pub file: String,
 }
 
 /// A catalogue entry is an emulator, or a tool GameUnite runs for the stores (D2).
@@ -131,6 +158,8 @@ pub struct Entry {
     pub macos_arm64: Option<Asset>,
     #[serde(default, rename = "macos-x64")]
     pub macos_x64: Option<Asset>,
+    #[serde(default, rename = "linux-x64")]
+    pub linux_x64: Option<LinuxAsset>,
 }
 
 impl Entry {
@@ -161,6 +190,23 @@ fn url_ok(url: &str) -> bool {
         || (cfg!(debug_assertions)
             && std::env::var_os("GU_TEST_CATALOG").is_some()
             && url.starts_with("http://127.0.0.1:"))
+}
+
+/// `org.libretro.RetroArch`, `net.kuribo64.melonDS`: at least one dot, no space, no slash.
+pub fn valid_flatpak_id(id: &str) -> bool {
+    let mut parts = id.split('.');
+    let Some(first) = parts.next() else {
+        return false;
+    };
+    !first.is_empty()
+        && first.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+        && first.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+        && parts.clone().count() >= 1
+        && parts.all(|p| {
+            !p.is_empty()
+                && p.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+        })
 }
 
 impl Catalog {
@@ -200,6 +246,34 @@ impl Catalog {
             for (name, url) in [("licenseUrl", &e.license_url), ("homepage", &e.homepage)] {
                 if !url_ok(url) {
                     out.push(at(&format!("{name} must be https")));
+                }
+            }
+            if let Some(linux) = &e.linux_x64 {
+                match linux {
+                    LinuxAsset::Flatpak { flatpak } => {
+                        if !valid_flatpak_id(flatpak) {
+                            out.push(at("linux-x64 flatpak id must be a reverse-DNS id"));
+                        }
+                    }
+                    LinuxAsset::AppImage(a) => {
+                        if !url_ok(&a.url) {
+                            out.push(at("linux-x64 asset url must be https"));
+                        }
+                        if a.sha256.len() != 64 || !a.sha256.chars().all(|c| c.is_ascii_hexdigit())
+                        {
+                            out.push(at("linux-x64 sha256 must be 64 hex characters"));
+                        }
+                        if a.archive != Archive::AppImage {
+                            out.push(at("linux-x64 archive must be appimage"));
+                        }
+                        if !a.file.ends_with(".AppImage")
+                            || a.file.contains("..")
+                            || a.file.contains('/')
+                            || a.file.contains('\\')
+                        {
+                            out.push(at("linux-x64 file must be an AppImage file name"));
+                        }
+                    }
                 }
             }
             match e.policy {
@@ -288,6 +362,7 @@ mod tests {
             }),
             macos_arm64: None,
             macos_x64: None,
+            linux_x64: None,
         }
     }
 
@@ -326,6 +401,54 @@ mod tests {
             "{errors:?}"
         );
         assert!(errors.iter().any(|x| x.contains("twice")), "{errors:?}");
+    }
+
+    #[test]
+    fn flatpak_ids_are_reverse_dns() {
+        assert!(valid_flatpak_id("org.libretro.RetroArch"));
+        assert!(valid_flatpak_id("net.kuribo64.melonDS"));
+        assert!(!valid_flatpak_id("retroarch"));
+        assert!(!valid_flatpak_id("org..RetroArch"));
+        assert!(!valid_flatpak_id("org/retroarch"));
+        assert!(!valid_flatpak_id("1org.RetroArch"));
+    }
+
+    #[test]
+    fn linux_assets_are_flatpak_or_appimage() {
+        let mut e = entry();
+        e.linux_x64 = Some(LinuxAsset::Flatpak {
+            flatpak: "net.pcsx2.PCSX2".into(),
+        });
+        let c = Catalog {
+            catalog_version: 1,
+            emulators: vec![e.clone()],
+        };
+        assert_eq!(c.validate(), Vec::<String>::new());
+
+        e.linux_x64 = Some(LinuxAsset::AppImage(LinuxAppImage {
+            version: "1".into(),
+            url: "https://x/PCSX2.AppImage".into(),
+            sha256: "a".repeat(64),
+            size: 1,
+            archive: Archive::AppImage,
+            file: "PCSX2.AppImage".into(),
+        }));
+        let c = Catalog {
+            catalog_version: 1,
+            emulators: vec![e.clone()],
+        };
+        assert_eq!(c.validate(), Vec::<String>::new());
+
+        let json = r#"{ "url": "https://x/a.AppImage", "sha256": "AA", "archive": "appimage", "file": "../a" }"#;
+        let bad: LinuxAppImage = serde_json::from_str(json).unwrap();
+        e.linux_x64 = Some(LinuxAsset::AppImage(bad));
+        let errors = Catalog {
+            catalog_version: 1,
+            emulators: vec![e],
+        }
+        .validate();
+        assert!(errors.iter().any(|x| x.contains("sha256")), "{errors:?}");
+        assert!(errors.iter().any(|x| x.contains("file")), "{errors:?}");
     }
 
     #[test]

@@ -116,9 +116,9 @@ Copy a few real rules from `catalog/find_rules/linux.xml` (P0 Task 5) into the t
 **Files:**
 - Modify: `crates/gu-install/src/catalog.rs`, `catalog/sources.toml`, `crates/gu-install/src/bin/catalog-refresh.rs`, `catalog/emulators.json`
 
-- [ ] **Step 1: Write the failing test**: a `linux-x64` entry is either `{ "flatpak": "org.libretro.RetroArch" }` or `{ "url": …, "sha256": …, "archive": "appimage", "file": "RetroArch-Linux-x86_64.AppImage" }`; `validate` requires one of the two, and a Flatpak id must look like a reverse-DNS id.
-- [ ] **Step 2: Implement**, then fill `sources.toml` per emulator: Flatpak from Flathub when the emulator's authors publish or endorse it there (RetroArch, Dolphin, PCSX2, PPSSPP, melonDS, Azahar, Cemu, RPCS3, xemu, Flycast, DuckStation: check each Flathub page's "verified" badge and the project's own recommendation); AppImage when the authors recommend it (e.g. RPCS3 and Cemu publish AppImages; prefer what their download page puts first). `catalog-refresh` reads the latest AppImage like other GitHub assets; Flatpak entries need no version (Flatpak updates them).
-- [ ] **Step 3: Commit** `feat(catalog): Linux emulators from Flathub or as AppImages`.
+- [x] **Step 1: Write the failing test**: a `linux-x64` entry is either `{ "flatpak": "org.libretro.RetroArch" }` or `{ "url": …, "sha256": …, "archive": "appimage", "file": "RetroArch-Linux-x86_64.AppImage" }`; `validate` requires one of the two, and a Flatpak id must look like a reverse-DNS id.
+- [x] **Step 2: Implement**, then fill `sources.toml` per emulator: Flatpak from Flathub when the emulator's authors publish or endorse it there (RetroArch, Dolphin, PCSX2, PPSSPP, melonDS, Azahar, Cemu, RPCS3, xemu, Flycast, DuckStation: check each Flathub page's "verified" badge and the project's own recommendation); AppImage when the authors recommend it (e.g. RPCS3 and Cemu publish AppImages; prefer what their download page puts first). `catalog-refresh` reads the latest AppImage like other GitHub assets; Flatpak entries need no version (Flatpak updates them).
+- [x] **Step 3: Commit** `feat(catalog): Linux emulators from Flathub or as AppImages`.
 
 ### Task L2.2: Installing
 

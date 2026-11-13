@@ -9,6 +9,14 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+/// How GameUnite installed an emulator on Linux.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum LinuxInstall {
+    Flatpak { id: String },
+    AppImage { path: PathBuf },
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Installed {
@@ -17,6 +25,9 @@ pub struct Installed {
     pub files: Vec<String>,
     pub exe: String,
     pub at: i64,
+    /// Flatpak id or AppImage path on Linux.
+    #[serde(default)]
+    pub linux: Option<LinuxInstall>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -49,6 +60,12 @@ impl Installs {
 
     pub fn exe_path(&self, root: &Path, id: &str) -> Option<PathBuf> {
         let i = self.emulators.get(id)?;
+        if let Some(LinuxInstall::AppImage { path }) = &i.linux {
+            return Some(path.clone());
+        }
+        if let Some(LinuxInstall::Flatpak { .. }) = &i.linux {
+            return None;
+        }
         let exe = Path::new(&i.exe);
         // macOS records the full path: `/Applications/Foo.app/Contents/MacOS/Foo`.
         if exe.is_absolute() {
@@ -70,6 +87,44 @@ pub fn install(
     installs: &mut Installs,
     now: i64,
 ) -> Result<(), InstallError> {
+    #[cfg(target_os = "linux")]
+    if let Some(linux) = &entry.linux_x64 {
+        use crate::catalog::LinuxAsset;
+        match linux {
+            LinuxAsset::Flatpak { flatpak } => {
+                crate::linux::flatpak_install(&crate::linux::CommandRunner, flatpak, |_| {})
+                    .map_err(other)?;
+                installs.emulators.insert(
+                    entry.id.clone(),
+                    Installed {
+                        version: "flatpak".into(),
+                        files: Vec::new(),
+                        exe: flatpak.clone(),
+                        at: now,
+                        linux: Some(LinuxInstall::Flatpak {
+                            id: flatpak.clone(),
+                        }),
+                    },
+                );
+                return Ok(());
+            }
+            LinuxAsset::AppImage(asset) => {
+                let dir = crate::linux::applications_dir().map_err(other)?;
+                let path = crate::linux::appimage_install(http, asset, &dir).map_err(other)?;
+                installs.emulators.insert(
+                    entry.id.clone(),
+                    Installed {
+                        version: asset.version.clone(),
+                        files: Vec::new(),
+                        exe: asset.file.clone(),
+                        at: now,
+                        linux: Some(LinuxInstall::AppImage { path }),
+                    },
+                );
+                return Ok(());
+            }
+        }
+    }
     let asset: &Asset = match (
         &entry.policy,
         entry.download_for(crate::catalog::Target::current()),
@@ -85,6 +140,7 @@ pub fn install(
         crate::catalog::Archive::Exe => "exe",
         crate::catalog::Archive::Dmg => "dmg",
         crate::catalog::Archive::TarXz => "tar.xz",
+        crate::catalog::Archive::AppImage => "AppImage",
     };
     let file = fetch(
         http,
@@ -185,6 +241,7 @@ pub fn install_archive(
             files: new_files,
             exe: asset.exe.clone(),
             at: now,
+            linux: None,
         },
     );
     Ok(())
@@ -229,6 +286,7 @@ pub fn install_macos(
             files: Vec::new(),
             exe: installed.exe.to_string_lossy().into_owned(),
             at: now,
+            linux: None,
         },
     );
     Ok(())
@@ -326,6 +384,17 @@ pub fn uninstall(
 ) -> Result<(), InstallError> {
     let dest = root.join(id);
     if let Some(i) = installs.emulators.remove(id) {
+        #[cfg(target_os = "linux")]
+        if let Some(linux) = &i.linux {
+            return match linux {
+                LinuxInstall::Flatpak { id } => {
+                    crate::linux::flatpak_uninstall(&crate::linux::CommandRunner, id).map_err(other)
+                }
+                LinuxInstall::AppImage { path } => {
+                    crate::linux::appimage_uninstall(path).map_err(other)
+                }
+            };
+        }
         // macOS: the record points at the bundle itself, outside `root`.
         #[cfg(target_os = "macos")]
         if let Some(bundle) = bundle_of_exe(Path::new(&i.exe)) {
@@ -396,6 +465,7 @@ mod tests {
             }),
             macos_arm64: None,
             macos_x64: None,
+            linux_x64: None,
         }
     }
 
@@ -604,6 +674,7 @@ mod tests {
                 files: vec![],
                 exe: "x.exe".into(),
                 at: 0,
+                linux: None,
             },
         );
         ins.save(&d.path().join("installs.json")).unwrap();

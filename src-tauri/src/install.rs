@@ -60,6 +60,7 @@ fn part_file(app: &AppHandle, job: &InstallJob) -> Option<(PathBuf, u64)> {
         Archive::Exe => "exe",
         Archive::Dmg => "dmg",
         Archive::TarXz => "tar.xz",
+        Archive::AppImage => "AppImage",
     };
     let part = app
         .state::<AppState>()

@@ -26,7 +26,7 @@ pub fn extract(kind: Archive, archive: &Path, dest: &Path) -> Result<Vec<String>
         Archive::Sfx => extract_sfx(archive, dest),
         Archive::Dmg => Err("dmg archives are installed by the macOS installer".into()),
         Archive::TarXz => Err("tar.xz archives are installed by the macOS installer".into()),
-        Archive::Exe => {
+        Archive::Exe | Archive::AppImage => {
             let name = archive
                 .file_name()
                 .and_then(|n| n.to_str())
