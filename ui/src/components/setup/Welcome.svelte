@@ -1,6 +1,5 @@
 <script lang="ts">
   import { lang, t } from "../../lib/i18n";
-  import { ui } from "../../lib/ui.svelte";
 
   let { info, answers = $bindable({}) }: { info: any; answers: any } = $props();
   const infoAny = $derived(info ?? {});

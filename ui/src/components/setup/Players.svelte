@@ -6,10 +6,8 @@
   import PlayersList from "../PlayersList.svelte";
 
   let { info }: { info: any; answers?: any } = $props();
-  let players = $state<Player[]>([]);
-  $effect(() => {
-    players = (((info ?? {}).players ?? []) as Player[]);
-  });
+  // Writable derived: follows `info`, overwritten when player one changes.
+  let players = $derived(((info ?? {}).players ?? []) as Player[]);
 
   async function makeFirst(p: Player) {
     try {

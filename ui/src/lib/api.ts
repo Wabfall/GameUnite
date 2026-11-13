@@ -1,7 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { About } from "./bindings/About";
-import type { Achievement } from "./bindings/Achievement";
 import type { ApolloStatus } from "./bindings/ApolloStatus";
 import type { BiosLine } from "./bindings/BiosLine";
 import type { Capabilities } from "./bindings/Capabilities";

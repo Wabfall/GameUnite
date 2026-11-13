@@ -2,7 +2,6 @@
   import { tick } from "svelte";
   import { api } from "../lib/api";
   import type { CollectionRow } from "../lib/bindings/CollectionRow";
-  import { collectionName } from "../lib/collections";
   import { plural, t } from "../lib/i18n";
   import { mediaUrl } from "../lib/media";
   import { ui } from "../lib/ui.svelte";

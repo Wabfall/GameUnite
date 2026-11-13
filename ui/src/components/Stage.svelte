@@ -2,7 +2,7 @@
   import { untrack } from "svelte";
   import { PreviewPlayer } from "../lib/preview";
   import { ui } from "../lib/ui.svelte";
-  import { themeFile, imageLuminance, onImage, onImageRgb } from "../lib/theme";
+  import { themeFile, imageLuminance, onImage } from "../lib/theme";
 
   type Layer = { key: number; url: string; soft: boolean; on: boolean };
   let layers = $state<Layer[]>([]);
