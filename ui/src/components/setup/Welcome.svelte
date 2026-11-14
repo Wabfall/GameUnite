@@ -22,6 +22,8 @@
     <p>
       {#if infoAny.pad}
         {t("setup.welcome.pad", { name: infoAny.pad })}
+      {:else if ui.touchOnly}
+        {t("setup.welcome.touch")}
       {:else}
         {t("setup.welcome.press")}
       {/if}
@@ -37,14 +39,17 @@
           {#if (answers.language ?? lang()) === l.id}<i class="toggle on"></i>{/if}
         </button>
       {/each}
-      <div class="set-sep"></div>
-      <div class="setup-label">{t("setup.welcome.screen")}</div>
-      {#each densities as d (d.id)}
-        <button class="fx set-item" data-density={d.id} tabindex="-1" onclick={() => (answers.density = d.id)}>
-          <span>{d.label}</span>
-          {#if answers.density === d.id}<i class="toggle on"></i>{/if}
-        </button>
-      {/each}
+      <!-- TV or desk monitor: meaningless on a phone or a handheld. -->
+      {#if ui.capabilities?.platform !== "android"}
+        <div class="set-sep"></div>
+        <div class="setup-label">{t("setup.welcome.screen")}</div>
+        {#each densities as d (d.id)}
+          <button class="fx set-item" data-density={d.id} tabindex="-1" onclick={() => (answers.density = d.id)}>
+            <span>{d.label}</span>
+            {#if answers.density === d.id}<i class="toggle on"></i>{/if}
+          </button>
+        {/each}
+      {/if}
     </div>
   </div>
 </div>

@@ -46,6 +46,19 @@ test.describe("première installation", () => {
     }
   });
 
+  test("un clic sur « Le faire » en bas de l'écran avance d'une étape (téléphone sans manette)", async ({ gu }) => {
+    const title = gu.view.locator(".p-head h1");
+    await expect(title).toHaveText(/\S/, { timeout: 20_000 });
+    const first = await title.textContent();
+    const doIt = gu.page.locator('.hints [data-hint="accept"]');
+    await expect(doIt).toContainText("Le faire");
+    await doIt.click();
+    await expect(title).not.toHaveText(first ?? "");
+    // And « Retour » goes back to it.
+    await gu.page.locator('.hints [data-hint="back"]').click();
+    await expect(title).toHaveText(first ?? "");
+  });
+
   test("Y passe toutes les étapes et les Réglages les listent", async ({ gu }) => {
     await expect(gu.view.locator(".setup")).toBeVisible();
     await pressUntilSummary(gu, "favorite");

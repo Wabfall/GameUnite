@@ -10,6 +10,7 @@ import type { InputMap } from "./bindings/InputMap";
 import type { MediaKind } from "./bindings/MediaKind";
 import type { ModeChange } from "./bindings/ModeChange";
 import type { Nav } from "./bindings/Nav";
+import { isTouchOnly } from "./touch";
 import type { PadKind } from "./bindings/PadKind";
 import type { PreviewSound } from "./bindings/PreviewSound";
 import type { Queue } from "./bindings/Queue";
@@ -111,6 +112,13 @@ class Ui {
   /** The GameUnite window is the one in front: sounds only then. */
   focused = $state(true);
   pad = $state<{ kind: PadKind; name: string } | null>(null);
+  /** The screen is touched with fingers only (no mouse); see `touchOnly`. */
+  coarsePointer = $state(false);
+  finePointer = $state(true);
+  /** A physical key was pressed: a keyboard is there after all. */
+  keyUsed = $state(false);
+  /** Sends a command as the gamepad would (set by App: tapped hints use it). */
+  sendNav: ((n: Nav) => void) | null = null;
   confirmEast = $state(true);
   inGame = $state(false);
   /** Android put the app in the background: previews stop and the interface sleeps. */
@@ -528,6 +536,11 @@ class Ui {
 
   get previewDelay(): number {
     return this.settings?.interface.previewDelayMs ?? 1300;
+  }
+
+  /** A phone or tablet used with the fingers: hints are buttons without key names. */
+  get touchOnly(): boolean {
+    return isTouchOnly({ coarse: this.coarsePointer, fine: this.finePointer, pad: this.pad !== null, keyUsed: this.keyUsed });
   }
 
   /** What the hints print: the pad plugged in (or the keyboard), its remapped buttons, the

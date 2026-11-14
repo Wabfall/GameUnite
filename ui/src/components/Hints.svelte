@@ -1,13 +1,14 @@
 <script lang="ts">
-  import { glyph } from "../lib/glyphs";
+  import { glyph, type Action } from "../lib/glyphs";
   import { t } from "../lib/i18n";
+  import { navForAction } from "../lib/touch";
   import { ui } from "../lib/ui.svelte";
 
   const items = $derived.by(() => {
-    const g = (a: Parameters<typeof glyph>[1]) => glyph(ui.glyphs, a);
+    const g = (a: Action): Action => a;
     const top = ui.top;
     if (!ui.modal && top?.kind === "edit") {
-      const out: [string, string][] = [
+      const out: [Action, string][] = [
         [g("accept"), t("hint.edit")],
         [g("sound"), t("hint.reset")],
         [g("back"), t("hint.close")],
@@ -15,7 +16,7 @@
       return out;
     }
     if (!ui.modal && top?.kind === "manual") {
-      const out: [string, string][] = [
+      const out: [Action, string][] = [
         [g("tabs"), t("hint.page")],
         [g("letters"), t("hint.zoom")],
         [g("accept"), t("hint.fit")],
@@ -24,13 +25,13 @@
       return out;
     }
     if (!ui.modal && top?.kind === "scraper") {
-      const out: [string, string][] = [
+      const out: [Action, string][] = [
         [g("accept"), t("hint.choose")],
         [g("back"), t("hint.scraper_back")],
       ];
       return out;
     }
-    const out: [string, string][] = [
+    const out: [Action, string][] = [
       [g("accept"), t(ui.focus.key ? "hint.type" : "hint.open")],
       [g("back"), t("hint.back")],
     ];
@@ -44,15 +45,21 @@
     }
     if (!ui.pages.length) out.push([g("tabs"), t("hint.tabs")]);
     if (ui.top?.kind === "settings") out.push([g("tabs"), t("hint.sections")]);
-    for (const [a, label] of ui.extraHints) out.push([g(a), label]);
-    return out;
+    // A screen's own hints replace the generic ones on the same button (Do it, not Open).
+    const own = new Set(ui.extraHints.map(([a]) => a));
+    return [...out.filter(([a]) => !own.has(a)), ...ui.extraHints.map(([a, label]): [Action, string] => [g(a), label])];
   });
 </script>
 
 <div class="bottom-shade"></div>
-<div class="pad">{ui.pad ? t("pad.connected", { name: ui.pad.name }) : t("pad.keyboard")}</div>
-<div class="hints">
-  {#each items as [key, label] (label)}
-    <span><b>{key}</b>{label}</span>
+<div class="pad">
+  {ui.pad ? t("pad.connected", { name: ui.pad.name }) : ui.touchOnly ? t("pad.touch") : t("pad.keyboard")}
+</div>
+<!-- Each hint is also a button: a tap sends the same command as the gamepad (phones, tablets). -->
+<div class="hints" class:touch={ui.touchOnly}>
+  {#each items as [action, label] (label)}
+    <button type="button" class="hint" data-hint={action} tabindex="-1" onclick={() => ui.sendNav?.(navForAction(action))}>
+      {#if !ui.touchOnly}<b>{glyph(ui.glyphs, action)}</b>{/if}{label}
+    </button>
   {/each}
 </div>

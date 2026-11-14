@@ -324,6 +324,7 @@
   };
 
   function onKey(e: KeyboardEvent) {
+    ui.keyUsed = true;
     // AltGr (Ctrl + Alt under Windows) types @ # { [ | on a French keyboard: a character, not a shortcut.
     const altGr = e.ctrlKey && e.altKey && !e.metaKey && e.key.length === 1;
     if (!altGr && (e.ctrlKey || e.metaKey || e.altKey)) return;
@@ -471,6 +472,17 @@
   }
 
   onMount(() => {
+    ui.sendNav = handleNav;
+    // Fingers only (phone, tablet): the hints become buttons. A mouse or a key press ends it.
+    const coarse = matchMedia("(pointer: coarse)");
+    const fine = matchMedia("(any-pointer: fine)");
+    const pointers = () => {
+      ui.coarsePointer = coarse.matches;
+      ui.finePointer = fine.matches;
+    };
+    pointers();
+    coarse.addEventListener("change", pointers);
+    fine.addEventListener("change", pointers);
     const unlisten = [
       events.nav(handleNav),
       events.padChanged((p) => (ui.pad = p.connected ? { kind: p.kind, name: p.name } : null)),
