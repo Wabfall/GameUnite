@@ -531,7 +531,7 @@ plus `orientation: Orientation::default(),` in its `Default` impl if it lists fi
 
 **Files:** Modify `plugins/gu-android/build.rs`, `plugins/gu-android/src/mobile.rs`, `plugins/gu-android/src/desktop.rs`, `plugins/gu-android/android/src/main/java/app/gameunite/android/GuAndroidPlugin.kt`, `src-tauri/src/commands_android.rs`, `src-tauri/src/lib.rs`, `src-tauri/gen/android/app/src/main/AndroidManifest.xml`, `ui/src/lib/api.ts`, `ui/src/App.svelte`
 
-- [ ] **Step 1: Kotlin command** (in `GuAndroidPlugin.kt`, beside `setHomeApp`):
+- [x] **Step 1: Kotlin command** (in `GuAndroidPlugin.kt`, beside `setHomeApp`):
 
 ```kotlin
     /** `auto` follows the sensor and the system lock; games keep their own orientation. */
@@ -549,7 +549,7 @@ plus `orientation: Orientation::default(),` in its `Default` impl if it lists fi
 
 (`import android.content.pm.ActivityInfo`). Add `"setOrientation",` to `COMMANDS` in `plugins/gu-android/build.rs`.
 
-- [ ] **Step 2: Rust plugin side.** `mobile.rs`, beside `set_home_app`:
+- [x] **Step 2: Rust plugin side.** `mobile.rs`, beside `set_home_app`:
 
 ```rust
     /// `auto`, `landscape` or `portrait` (the activity's requested orientation).
@@ -562,7 +562,7 @@ plus `orientation: Orientation::default(),` in its `Default` impl if it lists fi
 
 `desktop.rs`, beside its `set_home_app` stub, the same signature returning `Ok(())`.
 
-- [ ] **Step 3: Tauri command** (`src-tauri/src/commands_android.rs`):
+- [x] **Step 3: Tauri command** (`src-tauri/src/commands_android.rs`):
 
 ```rust
 /// Applies `interface.orientation`; nothing to do on desktop.
@@ -583,9 +583,9 @@ pub fn set_orientation(app: AppHandle, mode: String) -> Result<(), String> {
 
 Register it in `src-tauri/src/lib.rs` next to `commands_android::set_home_app`.
 
-- [ ] **Step 4: Manifest:** in `AndroidManifest.xml` replace `android:screenOrientation="sensorLandscape"` with `android:screenOrientation="fullUser"`.
+- [x] **Step 4: Manifest:** in `AndroidManifest.xml` replace `android:screenOrientation="sensorLandscape"` with `android:screenOrientation="fullUser"`.
 
-- [ ] **Step 5: Interface.** `ui/src/lib/api.ts`, beside `setHomeApp`: `setOrientation: (mode: string) => invoke<void>("set_orientation", { mode }),`. In `ui/src/App.svelte`:
+- [x] **Step 5: Interface.** `ui/src/lib/api.ts`, beside `setHomeApp`: `setOrientation: (mode: string) => invoke<void>("set_orientation", { mode }),`. In `ui/src/App.svelte`:
 
 ```ts
   // Android: the orientation setting, at start and whenever it changes.
@@ -595,14 +595,14 @@ Register it in `src-tauri/src/lib.rs` next to `commands_android::set_home_app`.
   });
 ```
 
-- [ ] **Step 6: Check:** `cargo clippy --workspace --all-targets -- -D warnings`, `npm --prefix ui run check`, then in `../GameUnite-release` (detached on this branch) the Android build (`npm run tauri android build -- --apk --target aarch64`, Rust part; then the Gradle workaround of `docs/manual-tests/screen-formats.md` §Build) compiles.
-- [ ] **Step 7: Commit:** `git commit -am "feat(android): follow the device rotation, orientation setting applied by the plugin"`
+- [x] **Step 6: Check:** `cargo clippy --workspace --all-targets -- -D warnings`, `npm --prefix ui run check`, then in `../GameUnite-release` (detached on this branch) the Android build (`npm run tauri android build -- --apk --target aarch64`, Rust part; then the Gradle workaround of `docs/manual-tests/screen-formats.md` §Build) compiles.
+- [x] **Step 7: Commit:** `git commit -am "feat(android): follow the device rotation, orientation setting applied by the plugin"`
 
 ### Task 9: Orientation in the settings screen
 
 **Files:** Modify `ui/src/lib/settings/sections.ts`, `ui/src/lib/i18n/fr.json`, `ui/src/lib/i18n/en.json`
 
-- [ ] **Step 1:** In `interfaceItems`, inside the Android-only spread that holds `homeApp`, add a choice before it:
+- [x] **Step 1:** In `interfaceItems`, inside the Android-only spread that holds `homeApp`, add a choice before it:
 
 ```ts
       {
@@ -616,7 +616,7 @@ Register it in `src-tauri/src/lib.rs` next to `commands_android::set_home_app`.
 
 (turn the spread's single-item array into a two-item array).
 
-- [ ] **Step 2: i18n** — add at the end of both files (French, English):
+- [x] **Step 2: i18n** — add at the end of both files (French, English):
 
 ```json
   "set.orientation": "Orientation",
@@ -632,8 +632,8 @@ Register it in `src-tauri/src/lib.rs` next to `commands_android::set_home_app`.
   "set.orientation.portrait": "Portrait",
 ```
 
-- [ ] **Step 3: Check** `npm --prefix ui run check`, `npm --prefix ui test` (an i18n test compares the two files' keys, if present).
-- [ ] **Step 4: Commit:** `git commit -am "feat(ui): orientation setting on Android"`
+- [x] **Step 3: Check** `npm --prefix ui run check`, `npm --prefix ui test` (an i18n test compares the two files' keys, if present).
+- [x] **Step 4: Commit:** `git commit -am "feat(ui): orientation setting on Android"`
 
 ### Task 10: Rotation keeps the place
 

@@ -1042,5 +1042,9 @@
   "emu.android.config.controller": "Controller",
   "emu.android.config.resolution": "Resolution",
   "emu.android.config.cheevos": "RetroAchievements login",
-  "emu.android.config.none": "The catalogue lists no Android build for this emulator."
+  "emu.android.config.none": "The catalogue lists no Android build for this emulator.",
+  "set.orientation": "Orientation",
+  "set.orientation.auto": "Automatic",
+  "set.orientation.landscape": "Landscape",
+  "set.orientation.portrait": "Portrait"
 }

@@ -1042,5 +1042,9 @@
   "emu.android.config.controller": "Manette",
   "emu.android.config.resolution": "Résolution",
   "emu.android.config.cheevos": "Connexion RetroAchievements",
-  "emu.android.config.none": "Le catalogue ne liste aucune version Android de cet émulateur."
+  "emu.android.config.none": "Le catalogue ne liste aucune version Android de cet émulateur.",
+  "set.orientation": "Orientation",
+  "set.orientation.auto": "Automatique",
+  "set.orientation.landscape": "Paysage",
+  "set.orientation.portrait": "Portrait"
 }
