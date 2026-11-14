@@ -27,6 +27,13 @@ test.describe("settings", () => {
     await expect(gu.view.locator(".settings")).toHaveCount(0);
   });
 
+  test("the top bar opens Settings, in Full mode only", async ({ gu }) => {
+    await gu.page.locator('.top [data-act="settings"]').click();
+    await expect(gu.view.locator(".settings")).toBeVisible();
+    await expect(gu.view.locator(".set-sec.on")).toHaveAttribute("data-sec", "emulators");
+    await expect(gu.view.locator(".set-group").first()).toHaveText("Jeux et émulation");
+  });
+
   test("a choice is saved to settings.json: forced-kill delay", async ({ gu }) => {
     await openSettings(gu, "launch");
     await item(gu, "killAfterS").click();

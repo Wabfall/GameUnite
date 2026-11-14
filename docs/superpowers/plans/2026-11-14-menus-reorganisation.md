@@ -997,7 +997,7 @@ git commit -m "feat(ui): remote play split into Play on another PC and Share thi
 - Modify: `ui/src/lib/icons.ts`, `ui/src/components/TopBar.svelte`, `ui/src/styles/salon.css`
 - Test: `e2e/tests/settings.spec.ts`
 
-- [ ] **Step 1: Write the failing e2e test**
+- [x] **Step 1: Write the failing e2e test**
 
 In `e2e/tests/settings.spec.ts`, inside `describe("settings")`, add:
 
@@ -1015,7 +1015,7 @@ In `e2e/tests/settings.spec.ts`, inside `describe("settings")`, add:
 Run: `npm run e2e:build && npm run e2e -- --grep "top bar opens Settings"`
 Expected: FAIL, the element does not exist.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 `ui/src/lib/icons.ts`, append the following. It is an original drawing, so no licence is needed.
 
@@ -1058,7 +1058,7 @@ Also extend the rule at line 70 to `.top.gone .tab, .top.gone .top-dl, .top.gone
 Run: `npm --prefix ui run check && npm run e2e:build && npm run e2e -- --grep "top bar opens Settings"`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add ui/src/lib/icons.ts ui/src/components/TopBar.svelte ui/src/styles/salon.css e2e/tests/settings.spec.ts
