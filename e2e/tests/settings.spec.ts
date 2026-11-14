@@ -18,9 +18,9 @@ test.describe("settings", () => {
   test("LB / RB switch sections, B goes back", async ({ gu }) => {
     await openSettings(gu);
     const on = gu.view.locator(".set-sec.on");
-    await expect(on).toHaveAttribute("data-sec", "interface");
+    await expect(on).toHaveAttribute("data-sec", "emulators");
     await gu.nav("tab_next");
-    await expect(on).toHaveAttribute("data-sec", "home");
+    await expect(on).toHaveAttribute("data-sec", "quality");
     await gu.nav("tab_prev", "tab_prev");
     await expect(on).toHaveAttribute("data-sec", "about");
     await gu.nav("back");

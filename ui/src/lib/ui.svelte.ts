@@ -595,6 +595,8 @@ class Ui {
       const r = await api.setSetting(path, value);
       this.applySettings(r.settings);
       if (r.reimport) this.importing = true;
+      // Hidden games in or out: the lists already shown reload.
+      if (path === "library.showHiddenGames") this.libraryVersion++;
       if (path.startsWith("input.")) this.inputMap = await api.inputMap();
       if (path === "display.theme") await this.reloadTheme();
       if (path === "language") location.reload();

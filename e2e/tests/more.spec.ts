@@ -91,7 +91,9 @@ test.describe("systems shown", () => {
 
 test.describe("scraper", () => {
   test("the Scraper screen opens: nothing running, no account", async ({ gu }) => {
-    await menu(gu, "Scraper…");
+    await menu(gu, "Réglages…");
+    await gu.view.locator('.set-sec[data-sec="scraper"]').click();
+    await gu.view.locator('.set-panel .set-item[data-item="screen"]').click();
     await expect(gu.view).toContainText("Rien en cours");
   });
 });
