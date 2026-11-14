@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { isKeyboardKey, isTouchOnly, navForAction } from "./touch";
+import type { Action } from "./glyphs";
+import { isKeyboardKey, isTouchOnly, navForAction, touchHints } from "./touch";
 
 it("a tapped hint sends the command its button would", () => {
   expect(navForAction("accept")).toBe("accept");
@@ -32,4 +33,26 @@ it("the phone's own keys (back gesture, volume) do not mean a keyboard", () => {
     expect(isKeyboardKey(k), k).toBe(false);
   }
   for (const k of ["ArrowDown", "Enter", "a", "Tab", "F2"]) expect(isKeyboardKey(k), k).toBe(true);
+});
+
+it("by touch, only a screen's own hints stay as buttons", () => {
+  const all: [Action, string][] = [
+    ["accept", "Open"],
+    ["back", "Back"],
+    ["favorite", "Favourite"],
+    ["menu", "Options"],
+    ["select", "Surprise me"],
+    ["tabs", "Tabs"],
+    ["sound", "Reset"],
+  ];
+  // A list or the home screen: a tap, Back, the bottom tabs and ⋮ do it all.
+  expect(touchHints(all, { setup: false, special: false, own: [] })).toEqual([]);
+  // A screen's own command on a button stays (not Do it on A: a tap does it).
+  expect(touchHints(all, { setup: false, special: false, own: ["accept", "sound"] })).toEqual([["sound", "Reset"]]);
+  // Editor, manual, scraper: their commands stay, without Open and Back.
+  expect(touchHints(all, { setup: false, special: true, own: [] }).map(([a]) => a)).toEqual([
+    "favorite", "menu", "select", "tabs", "sound",
+  ]);
+  // The setup keeps what it asked for (Back and Next).
+  expect(touchHints(all, { setup: true, special: false, own: [] })).toBe(all);
 });

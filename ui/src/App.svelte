@@ -61,6 +61,8 @@
 
   let topEl = $state<HTMLElement>();
   let bottomEl = $state<HTMLElement>();
+  /** A long press by touch, as Android's own (≈ ViewConfiguration.getLongPressTimeout). */
+  const LONG_PRESS_MS = 450;
   const tabsEl = () => (ui.format === "narrow" ? bottomEl : topEl);
   const activeView = () => document.querySelector<HTMLElement>("#views > .view:not([hidden])");
 
@@ -206,7 +208,8 @@
       return;
     }
     if (await ui.back()) return;
-    if (!engine.cur?.closest(".top, .bnav")) {
+    // By touch there is no focus to bring back to the tabs: Back goes straight to Home.
+    if (!ui.touchOnly && !engine.cur?.closest(".top, .bnav")) {
       engine.set(tabsEl()?.querySelector<HTMLElement>(`[data-tab="${ui.tab}"]`) ?? null);
       return;
     }
@@ -465,8 +468,48 @@
     }
   }
 
+  // A long press on a game or a collection, by touch: its options (Android's usual gesture).
+  let pressTimer: ReturnType<typeof setTimeout> | null = null;
+  let pressAt: { x: number; y: number } | null = null;
+  let pressFired = false;
+  function cancelPress() {
+    if (pressTimer) clearTimeout(pressTimer);
+    pressTimer = null;
+    pressAt = null;
+  }
+  function onPressStart(e: PointerEvent) {
+    cancelPress();
+    pressFired = false;
+    if (e.pointerType !== "touch" && e.pointerType !== "pen") return;
+    if (ui.modal) return;
+    const el = (e.target as Element | null)?.closest<HTMLElement>(".fx[data-g], .fx[data-col]");
+    if (!el || !engine.inRoots(el)) return;
+    pressAt = { x: e.clientX, y: e.clientY };
+    pressTimer = setTimeout(() => {
+      pressTimer = null;
+      pressFired = true;
+      navigator.vibrate?.(12);
+      engine.set(el, true);
+      openMenu();
+    }, LONG_PRESS_MS);
+  }
+  function onPressMove(e: PointerEvent) {
+    if (pressAt && Math.hypot(e.clientX - pressAt.x, e.clientY - pressAt.y) > 10) cancelPress();
+  }
+
+  function onContextMenu(e: Event) {
+    if (ui.touchOnly && !(e.target as Element | null)?.closest("input, textarea")) e.preventDefault();
+  }
+
   // Capture phase: the focus moves before the button's own action runs.
   function onClickCapture(e: MouseEvent) {
+    if (pressFired) {
+      // The click that ends a long press does not open the game too.
+      pressFired = false;
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     wake();
     ui.firstGesture();
     const el = (e.target as Element | null)?.closest<HTMLElement>(".fx");
@@ -602,6 +645,12 @@
     document.addEventListener("wheel", onWheel, { passive: false });
     document.addEventListener("touchstart", onTouchStart, { passive: true });
     document.addEventListener("touchend", onTouchEnd, { passive: true });
+    document.addEventListener("pointerdown", onPressStart, true);
+    document.addEventListener("pointermove", onPressMove, true);
+    document.addEventListener("pointerup", cancelPress, true);
+    document.addEventListener("pointercancel", cancelPress, true);
+    // The WebView's own long-press menu (copy, share…) never shows over GameUnite.
+    document.addEventListener("contextmenu", onContextMenu);
     const saverTimer = setInterval(() => {
       if (
         shouldStart({
@@ -641,6 +690,12 @@
       document.removeEventListener("wheel", onWheel);
       document.removeEventListener("touchstart", onTouchStart);
       document.removeEventListener("touchend", onTouchEnd);
+      document.removeEventListener("pointerdown", onPressStart, true);
+      document.removeEventListener("pointermove", onPressMove, true);
+      document.removeEventListener("pointerup", cancelPress, true);
+      document.removeEventListener("pointercancel", cancelPress, true);
+      document.removeEventListener("contextmenu", onContextMenu);
+      cancelPress();
     };
   });
 
@@ -677,6 +732,11 @@
 
   $effect(() => {
     document.body.classList.toggle("handoff", ui.handoff !== null && ui.previewPlaying && ui.top?.key === ui.handoff);
+  });
+
+  // Fingers: Android-style options (bottom sheets, ⋮), see styles/touch.css.
+  $effect(() => {
+    document.documentElement.toggleAttribute("data-touch", ui.touchOnly);
   });
 
   const bnavOn = $derived(ui.format === "narrow" && !ui.pages.length);
@@ -770,7 +830,9 @@
 
 {#if ui.modal}
   {@const m = ui.modal}
-  <div id="modal" class="modal-wrap">
+  <!-- A tap beside the panel closes it (a menu, a choice), like Android's sheets and dialogs. -->
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div id="modal" class="modal-wrap" onclick={(e) => { if (e.target === e.currentTarget && m.kind !== "capture") void ui.closeModal(); }}>
     {#if m.kind === "choice"}<ChoiceModal {m} />{:else if m.kind === "text"}<TextModal {m} />{:else if m.kind === "code"}<CodeModal {m} />{:else if m.kind === "filter"}<FilterModal {m} />{:else if m.kind === "capture"}<CaptureModal {m} />{:else if m.kind === "report"}<ReportModal {m} />{:else if m.kind === "launch_error"}<LaunchError view={m.view} />{/if}
   </div>
 {/if}
