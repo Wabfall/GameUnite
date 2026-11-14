@@ -191,7 +191,23 @@ pub fn resolve(
                         dir: entry.loc,
                         only: None,
                     }),
-                    None => out.unknown_folders.push(shown_path(storage, &entry.loc)),
+                    // Mixed content (downloads in bulk): each game goes to its own system;
+                    // a folder where nothing is recognised is reported as unknown.
+                    None => {
+                        let mixed = mixed_folder(&recogniser, storage, &entry.loc);
+                        if mixed.is_empty() {
+                            out.unknown_folders.push(shown_path(storage, &entry.loc));
+                        }
+                        for (system, files) in mixed {
+                            out.dirs.push(SystemDir {
+                                root_id: root.id.clone(),
+                                root: root_loc.clone(),
+                                system,
+                                dir: entry.loc.clone(),
+                                only: Some(files),
+                            });
+                        }
+                    }
                 }
             } else if gu_systems::debris::is_debris(&name) {
                 continue;
@@ -226,6 +242,64 @@ pub fn resolve_fs(
     fixes: &std::collections::BTreeMap<String, String>,
 ) -> Resolved {
     resolve(&FsStorage, roots, catalog, fixes)
+}
+
+/// Games of a folder whose files belong to several systems, per system (relative paths with
+/// `/`, as the ROM scan writes them). Files nobody recognises are left out: they are not games
+/// (or not ones GameUnite can place), and fixing a single file would set the whole root.
+fn mixed_folder(
+    recogniser: &gu_systems::recognise::Recogniser<'_>,
+    storage: &dyn Storage,
+    folder: &Loc,
+) -> std::collections::BTreeMap<String, Vec<String>> {
+    let mut files = Vec::new();
+    walk_files(storage, folder, "", 0, &mut files);
+    let mut by_system: std::collections::BTreeMap<String, Vec<String>> = Default::default();
+    for (rel, loc) in files {
+        let name = rel.rsplit('/').next().unwrap_or(&rel);
+        if gu_systems::debris::is_debris(name) {
+            continue;
+        }
+        if let Some((system, _)) = recogniser.file_in(storage, &loc) {
+            by_system.entry(system.to_string()).or_default().push(rel);
+        }
+    }
+    by_system
+}
+
+/// Every file under `dir` (hidden ones skipped), at most `MIXED_MAX_FILES` and
+/// `MIXED_MAX_DEPTH` folders deep: a folder in bulk, not a whole disk.
+fn walk_files(
+    storage: &dyn Storage,
+    dir: &Loc,
+    prefix: &str,
+    depth: usize,
+    out: &mut Vec<(String, Loc)>,
+) {
+    const MIXED_MAX_FILES: usize = 5000;
+    const MIXED_MAX_DEPTH: usize = 4;
+    let mut entries = storage.list(dir);
+    entries.sort_by(|a, b| a.name.cmp(&b.name));
+    for entry in entries {
+        if out.len() >= MIXED_MAX_FILES {
+            return;
+        }
+        if entry.name.starts_with('.') {
+            continue;
+        }
+        let rel = if prefix.is_empty() {
+            entry.name.clone()
+        } else {
+            format!("{prefix}/{}", entry.name)
+        };
+        if entry.is_dir {
+            if depth < MIXED_MAX_DEPTH {
+                walk_files(storage, &entry.loc, &rel, depth + 1, out);
+            }
+        } else {
+            out.push((rel, entry.loc));
+        }
+    }
 }
 
 /// A folder whose sampled files all belong to one system.
@@ -339,6 +413,49 @@ mod tests {
         assert_eq!(r.dirs.len(), 1);
         assert_eq!(r.dirs[0].system, "nds");
         assert_eq!(r.dirs[0].dir, tmp.path().join("Mes jeux"));
+    }
+
+    #[test]
+    fn a_mixed_folder_has_each_of_its_files_recognised() {
+        let tmp = tempfile::tempdir().unwrap();
+        touch(&tmp.path().join("Divers/a.gba"));
+        touch(&tmp.path().join("Divers/DS/b.nds"));
+        touch(&tmp.path().join("Divers/c.xyz"));
+        let root = LibraryRoot {
+            id: MAIN.into(),
+            path: tmp.path().into(),
+            tree: None,
+            system: None,
+            watch: true,
+        };
+        let r = resolve(&[root], gu_systems::catalog(), &Default::default());
+        let mut dirs: Vec<_> = r
+            .dirs
+            .iter()
+            .map(|d| (d.system.clone(), d.dir.clone(), d.only.clone()))
+            .collect();
+        dirs.sort_by(|a, b| a.0.cmp(&b.0));
+        let divers = Loc::path(tmp.path().join("Divers"));
+        assert_eq!(
+            dirs,
+            vec![
+                (
+                    "gba".to_string(),
+                    divers.clone(),
+                    Some(vec!["a.gba".to_string()])
+                ),
+                (
+                    "nds".to_string(),
+                    divers,
+                    Some(vec!["DS/b.nds".to_string()])
+                ),
+            ]
+        );
+        assert!(
+            r.unknown_folders.is_empty(),
+            "the folder is not unrecognised: {:?}",
+            r.unknown_folders
+        );
     }
 
     #[test]

@@ -130,23 +130,12 @@
   async function pickAndroidFolder(a: any) {
     try {
       const folder = await api.pickRomFolder();
-      const systems = await api.systemList().catch(() => []);
-      await ui.openModal({
-        kind: "choice",
-        title: t("roots.add.system", { path: folder.path }),
-        options: [
-          { id: "multi", label: t("roots.add.multi") },
-          ...systems.map((s) => ({ id: s.id, label: s.fullName, detail: t("roots.add.single") })),
-        ],
-        pick: async (id) => {
-          await ui.closeModal();
-          const system = id === "multi" ? null : id;
-          a.rootsSaf = [
-            ...((a.rootsSaf ?? []) as { path: string }[]).filter((r) => r.path !== folder.path),
-            { path: folder.path, tree: folder.tree, system },
-          ];
-        },
-      });
+      // No question: GameUnite places each game itself (folders named after a console, and each
+      // file of a folder in bulk). Settings › Game folders can still force one console.
+      a.rootsSaf = [
+        ...((a.rootsSaf ?? []) as { path: string }[]).filter((r) => r.path !== folder.path),
+        { path: folder.path, tree: folder.tree, system: null },
+      ];
     } catch (e) {
       ui.notify(ui.errorText(e));
     }

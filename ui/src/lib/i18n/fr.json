@@ -794,7 +794,7 @@
   "roots.type": "Saisir un chemin…",
   "roots.type.hint": "Chemin complet du dossier",
   "roots.add.system": "Quelles consoles contient {path} ?",
-  "roots.add.multi": "Plusieurs consoles (un dossier par console)",
+  "roots.add.multi": "Détection automatique (recommandé)",
   "roots.add.single": "Une seule console",
   "roots.summary.empty": "Aucun jeu trouvé",
   "roots.unrecognised.title": "Non reconnus",

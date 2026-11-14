@@ -794,7 +794,7 @@
   "roots.type": "Type a path…",
   "roots.type.hint": "Absolute path of the folder",
   "roots.add.system": "Which consoles are in {path}?",
-  "roots.add.multi": "Several consoles (one folder per console)",
+  "roots.add.multi": "Detect automatically (recommended)",
   "roots.add.single": "One console",
   "roots.summary.empty": "No games found",
   "roots.unrecognised.title": "Not recognised",
