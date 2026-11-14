@@ -38,7 +38,11 @@ export async function openGameQuality(id: number, name: string, after?: () => vo
   let q: GameQuality;
   let has: GameQualityOptions;
   try {
-    [q, has] = await Promise.all([api.gameQuality(id), api.gameQualityOptions(id)]);
+    [q, has] = await Promise.all([
+      api.gameQuality(id),
+      // An emulator GameUnite does not know offers no patches: Quality alone.
+      api.gameQualityOptions(id).catch(() => ({ widescreen: false, fps60: false })),
+    ]);
   } catch (e) {
     ui.notify(ui.errorText(e));
     return;
