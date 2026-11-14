@@ -586,7 +586,7 @@ git commit -m "feat(ui): Quality chip on the game page"
 - Modify: `ui/src/lib/i18n/fr.json`, `en.json`
 - Test: `ui/src/lib/settings/sections.test.ts`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Add to `ui/src/lib/settings/sections.test.ts`, inside `describe("settings sections")`, and import `SECTIONS, SECTION_GROUPS` from `./items`:
 
@@ -604,12 +604,12 @@ Add to `ui/src/lib/settings/sections.test.ts`, inside `describe("settings sectio
   });
 ```
 
-- [ ] **Step 2: Run it and see it fail**
+- [x] **Step 2: Run it and see it fail**
 
 Run: `npm --prefix ui test -- sections.test`
 Expected: FAIL, `SECTION_GROUPS` is not exported.
 
-- [ ] **Step 3: Declare the groups**
+- [x] **Step 3: Declare the groups**
 
 In `ui/src/lib/settings/items.ts`, replace lines 4-6 with:
 
@@ -631,7 +631,7 @@ In `ui/src/lib/settings/sections.ts`, at the end of `BUILDERS`, add `gamepads: (
 
 In `ui/src/lib/ui.svelte.ts`, line 159 becomes `settingsSection = $state<SectionId>(SECTIONS[0]);`.
 
-- [ ] **Step 4: Draw the headings**
+- [x] **Step 4: Draw the headings**
 
 In `ui/src/views/Settings.svelte`, change the import to `import { SECTION_GROUPS, type SectionId } from "../lib/settings/items";` and replace the `<nav class="set-nav">…</nav>` content with:
 
@@ -662,7 +662,7 @@ In `ui/src/styles/salon.css`, after the `.set-sec.on` rule (line 351), add:
 
 In the `@media (max-width: 760px)` rule (line 365), append `.set-group { width: 100%; }` inside the braces.
 
-- [ ] **Step 5: Labels**
+- [x] **Step 5: Labels**
 
 `fr.json`: add these keys and change these values.
 
@@ -683,12 +683,12 @@ Changed values: `settings.sec.quality` "Qualité par défaut", `settings.sec.lib
 
 Changed values: `settings.sec.quality` "Default quality", `settings.sec.library` "Folders and systems", `settings.sec.stores` "PC games", `settings.sec.interface` "Language and sounds", `settings.sec.controls` "Navigation", `settings.sec.remote` "Play on another PC", `settings.sec.setup` "Setup assistant".
 
-- [ ] **Step 6: Run the tests**
+- [x] **Step 6: Run the tests**
 
 Run: `npm --prefix ui run check && npm --prefix ui test`
 Expected: 0 errors; all tests pass (the i18n test checks that French and English have the same keys).
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add ui/src/lib/settings ui/src/views/Settings.svelte ui/src/lib/ui.svelte.ts ui/src/styles/salon.css ui/src/lib/i18n
@@ -704,7 +704,7 @@ git commit -m "feat(ui): settings sections in five titled groups"
 - Modify: `ui/src/views/Players.svelte` (breadcrumb)
 - Test: `ui/src/lib/settings/sections.test.ts`
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 In `ui/src/lib/settings/sections.test.ts`:
 
@@ -771,12 +771,12 @@ const everyCtx: SectionCtx = { ...emptyContext(), about: { version: "0.1.0", con
 
 Import `SECTIONS` from `./items`. If a builder throws on this fixture, add the missing field to `every`, after reading the builder; do not change the builder.
 
-- [ ] **Step 2: Run them and see them fail**
+- [x] **Step 2: Run them and see them fail**
 
 Run: `npm --prefix ui test -- sections.test`
 Expected: FAIL: Interface still has `mode`; "no two homes" reports `action:Mode` in interface and parental.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 In `ui/src/lib/settings/sections.ts`:
 
@@ -845,12 +845,12 @@ function gamepadsItems(s: Settings, _c: SectionCtx, a: Actions): Item[] {
 
 In `ui/src/views/Players.svelte`, replace `t("settings.sec.controls")` with `t("settings.sec.gamepads")`.
 
-- [ ] **Step 4: Run them and see them pass**
+- [x] **Step 4: Run them and see them pass**
 
 Run: `npm --prefix ui run check && npm --prefix ui test`
 Expected: 0 errors; all pass. If "no two homes" still fails, the error names the duplicate. Remove it from the section the spec does not list as its home (spec §3.3).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add ui/src/lib/settings ui/src/views/Players.svelte
