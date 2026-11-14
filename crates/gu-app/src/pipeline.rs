@@ -238,6 +238,31 @@ pub fn load_sources_with(
         &merged,
         &settings.library.folder_systems,
     );
+    // What the roots gave, for the log (Android release builds can only be read through it).
+    tracing::info!(
+        "roots: {} ({}), {} system folders ({}), {} unknown folders, {} unrecognised files",
+        roots.len(),
+        roots
+            .iter()
+            .map(|r| format!(
+                "{}{}",
+                r.path.display(),
+                if r.tree.is_some() { " [SAF]" } else { "" }
+            ))
+            .collect::<Vec<_>>()
+            .join(", "),
+        resolved.dirs.len(),
+        resolved
+            .dirs
+            .iter()
+            .map(|d| d.system.as_str())
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>()
+            .join(" "),
+        resolved.unknown_folders.len(),
+        resolved.unrecognised.len(),
+    );
     let mut unrecognised = Vec::new();
     for path in &resolved.unknown_folders {
         if let Some(root) = roots.iter().rev().find(|r| path.starts_with(&r.path)) {
