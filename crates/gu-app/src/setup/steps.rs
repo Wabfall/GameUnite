@@ -177,19 +177,37 @@ fn android_channels(entry: &gu_install::Entry) -> Vec<AndroidChannelInfo> {
             version: None,
         });
     }
-    if android.fdroid.is_some() {
-        channels.push(AndroidChannelInfo {
-            channel: "fdroid".into(),
-            version: None,
-        });
-    }
     if let Some(apk) = android.apk.as_ref() {
         channels.push(AndroidChannelInfo {
             channel: "apk".into(),
             version: Some(apk.version.clone()),
         });
     }
+    // Last: F-Droid opens a web page when the F-Droid app is missing.
+    if android.fdroid.is_some() {
+        channels.push(AndroidChannelInfo {
+            channel: "fdroid".into(),
+            version: None,
+        });
+    }
     channels
+}
+
+/// Catalogue emulator ids whose Android package is among `installed`: the package itself or
+/// a variant of it (`com.retroarch.aarch64` and `com.retroarch.ra32` are RetroArch).
+pub fn android_present(catalog: &gu_install::Catalog, installed: &[String]) -> BTreeSet<String> {
+    catalog
+        .emulators
+        .iter()
+        .filter(|e| {
+            e.android_arm64.as_ref().is_some_and(|a| {
+                installed
+                    .iter()
+                    .any(|p| p == &a.package || p.starts_with(&format!("{}.", a.package)))
+            })
+        })
+        .map(|e| e.id.clone())
+        .collect()
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -421,6 +439,40 @@ mod tests {
         assert!(android.candidates.is_empty());
         let desktop = roms_info(false, Vec::new(), vec![]);
         assert!(!desktop.pick_saf);
+    }
+
+    #[test]
+    fn installed_android_packages_map_to_emulators() {
+        let cat = gu_install::Catalog::embedded();
+        let pkgs = |l: &[&str]| l.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let found = android_present(
+            &cat,
+            &pkgs(&[
+                "com.retroarch",
+                "org.azahar_emu.azahar",
+                "com.android.chrome",
+            ]),
+        );
+        assert!(
+            found.contains("retroarch") && found.contains("azahar"),
+            "{found:?}"
+        );
+        assert_eq!(found.len(), 2, "{found:?}");
+        assert!(android_present(&cat, &pkgs(&["com.retroarch.aarch64"])).contains("retroarch"));
+        assert!(android_present(&cat, &pkgs(&["com.retroarchfake"])).is_empty());
+        assert!(android_present(&cat, &[]).is_empty());
+    }
+
+    #[test]
+    fn android_channels_put_stores_with_a_page_last() {
+        let cat = gu_install::Catalog::embedded();
+        let info = emulators_info(&["gba".to_string()], &BTreeSet::new(), &cat);
+        let order: Vec<&str> = info.systems[0]
+            .channels
+            .iter()
+            .map(|c| c.channel.as_str())
+            .collect();
+        assert_eq!(order, ["apk", "fdroid"]);
     }
 
     #[test]

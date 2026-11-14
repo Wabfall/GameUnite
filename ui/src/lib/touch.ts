@@ -13,6 +13,18 @@ export function navForAction(action: Action): Nav {
   }
 }
 
+/** The hints left as buttons by touch: a tap opens, the Back gesture goes back, the bottom tabs
+ * switch and ⋮ (or a long press) gives the options, so only a screen's own commands stay.
+ * `setup`: the setup's own list (Back and Next) as it is; `special`: a screen whose hints are all
+ * its own (editor, manual, scraper); `own`: the actions the screen gave labels for. */
+export function touchHints(
+  all: [Action, string][],
+  ctx: { setup: boolean; special: boolean; own: Action[] },
+): [Action, string][] {
+  if (ctx.setup) return all;
+  return all.filter(([a]) => a !== "accept" && a !== "back" && (ctx.special || ctx.own.includes(a)));
+}
+
 /** The kind of the last input: a finger or a stylus, a mouse, a key. */
 export type LastInput = "touch" | "mouse" | "key" | null;
 

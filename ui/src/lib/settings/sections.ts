@@ -920,6 +920,7 @@ function scraperItems(s: Settings, _c: SectionCtx, a: Actions): Item[] {
         { value: true, label: t("set.scraper.fill.all") },
       ],
     },
+    toggle("auto", t("set.scraper.auto"), "scraper.auto"),
     toggle("duringGame", t("set.scraper.duringGame"), "scraper.duringGame"),
     {
       kind: "choice",

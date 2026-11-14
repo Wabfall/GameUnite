@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.AppOpsManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
+import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -88,6 +89,11 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
         /** Called by `MainActivity.dispatchKeyEvent`. */
         fun handleKey(event: KeyEvent) {
             instance?.onKey(event)
+        }
+
+        /** Called by `MainActivity`'s back callback. */
+        fun handleSystemBack() {
+            instance?.handleSystemBack()
         }
 
         /** Called by `MainActivity.dispatchGenericMotionEvent`. */
@@ -422,11 +428,33 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun openUsageAccess(invoke: Invoke) {
         try {
-            activity.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            try {
+                // GameUnite's own page when the system has one.
+                activity.startActivity(
+                    Intent(
+                        Settings.ACTION_USAGE_ACCESS_SETTINGS,
+                        Uri.parse("package:" + activity.packageName)
+                    )
+                )
+            } catch (e: ActivityNotFoundException) {
+                activity.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            }
             invoke.resolve()
         } catch (e: Exception) {
             invoke.reject(e.message ?: "Android refused to open its usage access settings")
         }
+    }
+
+    /** Sends the app to the background (Back at the root on Android: no quit confirmation). */
+    @Command
+    fun moveToBack(invoke: Invoke) {
+        activity.moveTaskToBack(true)
+        invoke.resolve()
+    }
+
+    /** The system Back gesture or key: handled like a pad B. */
+    fun handleSystemBack() {
+        emitNav("back")
     }
 
     /** The system installer's result: the interface reloads the emulator list. */

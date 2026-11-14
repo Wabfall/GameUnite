@@ -57,18 +57,26 @@
     // A step this platform or this library does not need is marked skipped, so the setup
     // does not open again for it and the summary omits it.
     const hidden = STEP_ORDER.filter((step) => !shownNow.includes(step) && !setup.steps[step]);
-    await Promise.all(
-      hidden.map(async (step) => {
-        try {
-          await api.setupStepSkip(step);
-          setup.steps[step] = { status: "skipped", at: Date.now() / 1000 };
-        } catch {
-          // The next visit asks again.
-        }
-      }),
-    );
+    await skipSteps(hidden);
     if (hidden.length) infos.summary = await api.setupStepInfo("summary").catch(() => infos.summary);
     current = only ?? firstShownStep(setup, shownNow);
+  }
+
+  /** Marks steps skipped one after the other: the backend rewrites one file per call. */
+  async function skipSteps(list: Step[]) {
+    for (const step of list) {
+      try {
+        await api.setupStepSkip(step);
+        setup.steps[step] = { status: "skipped", at: Date.now() / 1000 };
+      } catch {
+        // The next visit asks again.
+      }
+    }
+  }
+
+  /** Steps that became hidden after an import are never shown: record them as skipped. */
+  async function skipUnanswered() {
+    await skipSteps(STEP_ORDER.filter((step) => step !== "summary" && !setup.steps[step]));
   }
 
   function advance() {
@@ -79,6 +87,7 @@
   }
 
   async function finish() {
+    await skipUnanswered();
     await ui.back();
     ui.settingsVersion++;
   }

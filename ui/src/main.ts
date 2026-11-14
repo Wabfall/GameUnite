@@ -7,6 +7,7 @@ import "@fontsource/inter-tight/700.css";
 import "@fontsource/inter-tight/800.css";
 import "./styles/salon.css";
 import "./styles/formats.css";
+import "./styles/touch.css";
 import { mount } from "svelte";
 import App from "./App.svelte";
 import { api } from "./lib/api";

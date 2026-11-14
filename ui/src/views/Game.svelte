@@ -227,6 +227,12 @@
                 {t("game.manual")}
               </button>
             {/if}
+            {#if ui.touchOnly}
+              <!-- By touch: the options the Menu button gives on a pad. -->
+              <button class="fx btn opts-btn" data-act="options" tabindex="-1" aria-label={t("hint.menu")} onclick={() => ui.sendNav?.("menu")}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5v.01M12 12v.01M12 18.5v.01" /></svg><span>{t("hint.menu")}</span>
+              </button>
+            {/if}
             {#if choice}
               <button class="fx chipb" data-act="emu" tabindex="-1" onclick={pickEmulator}>
                 {t("game.emulator", { name: choice.current ?? "?" })}

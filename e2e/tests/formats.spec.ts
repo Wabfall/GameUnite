@@ -104,3 +104,64 @@ test("turning the phone keeps the focused game", async ({ gu }) => {
   await resize(gu, 832, 384, "pocket");
   await expect(gu.focused).toHaveAttribute("data-name", name ?? "");
 });
+
+/** A finger on `el` (pointer events of type touch, as Android's WebView sends them). */
+async function finger(gu: Gu, sel: string, holdMs = 0): Promise<void> {
+  const el = gu.page.locator(sel).first();
+  const box = (await el.boundingBox())!;
+  const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await el.evaluate((node, p) => {
+    const o = { bubbles: true, cancelable: true, composed: true, pointerType: "touch", isPrimary: true, clientX: p.x, clientY: p.y };
+    node.dispatchEvent(new PointerEvent("pointerdown", o));
+  }, at);
+  if (holdMs) await gu.page.waitForTimeout(holdMs);
+  await el.evaluate((node, p) => {
+    const o = { bubbles: true, cancelable: true, composed: true, pointerType: "touch", isPrimary: true, clientX: p.x, clientY: p.y };
+    node.dispatchEvent(new PointerEvent("pointerup", o));
+    // The click that may follow the finger lifting (after a long press too).
+    node.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, composed: true, detail: 1, clientX: p.x, clientY: p.y }));
+  }, at);
+}
+
+test.describe("by touch (Android)", () => {
+  test("no Open / Back / Options / Tabs buttons at the bottom", async ({ gu }) => {
+    await resize(gu, 384, 832, "narrow");
+    await finger(gu, '.bnav [data-tab="systems"]');
+    await expect(gu.page.locator("html")).toHaveAttribute("data-touch", "");
+    await expect(gu.page.locator(".hints .hint")).toHaveCount(0);
+    await expect(gu.page.locator(".bottom-shade")).toHaveCount(0);
+  });
+
+  test("⋮ opens the options as a bottom sheet; a tap beside it closes it", async ({ gu }) => {
+    await resize(gu, 832, 384, "pocket");
+    await finger(gu, '.top [data-tab="systems"]');
+    const dots = gu.page.locator('.top [data-act="menu"]');
+    await expect(dots).toBeVisible();
+    await finger(gu, '.top [data-act="menu"]');
+    await expect(gu.modal).toContainText("Réglages…");
+    // Anchored to the bottom edge, once its slide-in is over.
+    const vh = gu.page.viewportSize()!.height;
+    await expect.poll(async () => { const b = (await gu.modal.boundingBox())!; return Math.round(b.y + b.height); }).toBe(vh);
+    await gu.page.mouse.click(10, 10);
+    await expect(gu.modal).toHaveCount(0);
+  });
+
+  test("a long press on a game gives its options, without opening it", async ({ gu }) => {
+    await resize(gu, 384, 832, "narrow");
+    await finger(gu, '.bnav [data-tab="home"]');
+    const tile = ".nrow .fx[data-g]";
+    const name = await gu.page.locator(tile).first().getAttribute("data-name");
+    await finger(gu, tile, 650);
+    await expect(gu.modal.locator("h2")).toHaveText(name ?? "");
+    await gu.page.waitForTimeout(300);
+    await expect(gu.page.locator("[data-gpage]")).toHaveCount(0);
+  });
+
+  test("the game page has an Options button by touch", async ({ gu }) => {
+    await resize(gu, 384, 832, "narrow");
+    await finger(gu, ".nfeature .ncover");
+    await expect(gu.page.locator("[data-gpage]")).toBeVisible();
+    await finger(gu, '[data-gpage] [data-act="options"]');
+    await expect(gu.modal).toBeVisible();
+  });
+});

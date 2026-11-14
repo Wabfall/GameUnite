@@ -251,6 +251,21 @@ pub fn android_open_unknown_sources(app: AppHandle) -> Result<(), String> {
     }
 }
 
+/// Back at the root of the interface: the app goes to the background instead of closing.
+#[tauri::command]
+pub fn android_move_to_back(app: AppHandle) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    {
+        use gu_android::GuAndroidExt;
+        app.gu_android().move_to_back()
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        Err("moving to the background is Android only".into())
+    }
+}
+
 /// Android's usage-access screen, optional and used for exact play time (A1.2).
 #[tauri::command]
 pub fn android_open_usage_access(app: AppHandle) -> Result<(), String> {

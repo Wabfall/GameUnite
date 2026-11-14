@@ -695,6 +695,7 @@
   "set.scraper.fill": "Fill in",
   "set.scraper.fill.empty": "Only empty fields",
   "set.scraper.fill.all": "Everything (but locked fields)",
+  "set.scraper.auto": "Fetch new games' details automatically",
   "set.scraper.duringGame": "Keep going during a game",
   "set.scraper.retryDays": "Try a game not found again after",
   "set.scraper.sources": "Sources, in order",

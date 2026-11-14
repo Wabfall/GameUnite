@@ -385,6 +385,7 @@ pub fn run() {
             commands_android::android_install,
             commands_android::android_open_unknown_sources,
             commands_android::android_open_usage_access,
+            commands_android::android_move_to_back,
         ])
         .setup(move |app| {
             #[cfg(target_os = "android")]

@@ -1,10 +1,20 @@
 <script lang="ts">
   import { glyph, type Action } from "../lib/glyphs";
   import { t } from "../lib/i18n";
-  import { navForAction } from "../lib/touch";
+  import { navForAction, touchHints } from "../lib/touch";
   import { ui } from "../lib/ui.svelte";
 
   const items = $derived.by(() => {
+    const all = allItems();
+    if (!ui.touchOnly) return all;
+    return touchHints(all, {
+      setup: !ui.modal && ui.top?.kind === "setup",
+      special: !ui.modal && ["edit", "manual", "scraper"].includes(ui.top?.kind ?? ""),
+      own: ui.extraHints.map(([a]) => a),
+    });
+  });
+
+  function allItems(): [Action, string][] {
     const g = (a: Action): Action => a;
     const top = ui.top;
     // The setup has its own commands only: Options or Surprise me make no sense there.
@@ -54,10 +64,10 @@
     // A screen's own hints replace the generic ones on the same button (Do it, not Open).
     const own = new Set(ui.extraHints.map(([a]) => a));
     return [...out.filter(([a]) => !own.has(a)), ...ui.extraHints.map(([a, label]): [Action, string] => [g(a), label])];
-  });
+  }
 </script>
 
-<div class="bottom-shade"></div>
+{#if !ui.touchOnly || items.length}<div class="bottom-shade"></div>{/if}
 {#if !ui.touchOnly}
   <div class="pad">{ui.pad ? t("pad.connected", { name: ui.pad.name }) : t("pad.keyboard")}</div>
 {/if}

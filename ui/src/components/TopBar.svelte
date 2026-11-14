@@ -52,9 +52,10 @@
       <svg viewBox="0 0 24 24"><path d={SLIDERS} /></svg>
     </button>
   {/if}
-  {#if ui.format === "narrow"}
-    <button class="fx top-menu" data-act="menu" tabindex="-1" aria-label={t("hint.menu")} onclick={() => ui.sendNav?.("menu")}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" /></svg>
+  {#if ui.format === "narrow" || ui.touchOnly}
+    <!-- Android's overflow button (⋮): the options of the screen; a long press on a game gives its own. -->
+    <button class="fx top-menu dots" class:touch={ui.touchOnly} data-act="menu" tabindex="-1" aria-label={t("hint.menu")} onclick={() => ui.sendNav?.("menu")}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5v.01M12 12v.01M12 18.5v.01" /></svg>
     </button>
   {/if}
   <div class="clock">{now.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })}</div>

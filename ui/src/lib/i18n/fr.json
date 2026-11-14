@@ -695,6 +695,7 @@
   "set.scraper.fill": "Remplir",
   "set.scraper.fill.empty": "Seulement les champs vides",
   "set.scraper.fill.all": "Tout (sauf les champs verrouillés)",
+  "set.scraper.auto": "Récupérer les infos des nouveaux jeux automatiquement",
   "set.scraper.duringGame": "Continuer pendant une partie",
   "set.scraper.retryDays": "Réessayer un jeu introuvable après",
   "set.scraper.sources": "Sources, dans l'ordre",
