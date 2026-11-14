@@ -189,3 +189,16 @@ Every value is within `check()`: the colors are 6-digit hex, `glassOpacity`, `di
 - `BarlowCondensed-ExtraBoldItalic.ttf` with its license (`OFL.txt`). A theme font ships in one cut: `body { font-synthesis: none; }` in `theme.css` keeps the browser from thickening or slanting it again where the interface asks for another weight.
 
 To use it, copy the folder to `<configuration>\themes\neon\` and choose "Néon" in Settings › Theme. `e2e/tests/theme-neon.spec.ts` loads it as shipped; with `GU_THEME_SHOTS=<folder>` the same test writes screenshots of the theme (how `preview.jpg` was made).
+
+## 10. Screen formats
+
+GameUnite sets `data-format` on `<html>` from the viewport size (CSS px, first match wins):
+
+| Format | Rule | Examples |
+|---|---|---|
+| `narrow` | width < 600 | phone upright |
+| `pocket` | height < 480 | phone sideways |
+| `medium` | height < 760 | handheld 960 × 540, foldable unfolded sideways |
+| `salon` | otherwise | PC, TV, tablet, foldable unfolded upright |
+
+A theme adjusts one format with a rule such as `:root[data-format="pocket"] .row { … }`. `salon` is the default look and has no rule of its own: write your theme for it, and add rules only for the smaller formats.

@@ -659,8 +659,8 @@ test("turning the phone keeps the focused game", async ({ gu }) => {
 
 **Files:** Modify `docs/themes.md`; create `docs/manual-tests/screen-formats.md`
 
-- [ ] **Step 1: `docs/themes.md`** — a section "Screen formats": the four formats and their rule, `:root[data-format="…"]` to adjust a theme for one of them, `salon` is the default look.
-- [ ] **Step 2: `docs/manual-tests/screen-formats.md`:**
+- [x] **Step 1: `docs/themes.md`** — a section "Screen formats": the four formats and their rule, `:root[data-format="…"]` to adjust a theme for one of them, `salon` is the default look.
+- [x] **Step 2: `docs/manual-tests/screen-formats.md`:**
 
 ```markdown
 # Manual checks: screen formats
@@ -681,7 +681,7 @@ On the S24 (adb over the VPN, see the ref-configs notes): install the APK, then
 `gradlew assembleUniversalRelease -PtargetList=aarch64 -ParchList=arm64 -PabiList=arm64-v8a -x rustBuildUniversalRelease -x rustBuildArm64Release`.
 ```
 
-- [ ] **Step 3: Commit:** `git add docs && git commit -m "docs: screen formats for themes, manual checks"`
+- [x] **Step 3: Commit:** `git add docs && git commit -m "docs: screen formats for themes, manual checks"`
 
 ### Task 12: Full check and PR
 
