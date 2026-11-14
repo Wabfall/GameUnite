@@ -1,5 +1,6 @@
 package app.gameunite.android
 
+import android.view.InputDevice
 import android.view.KeyEvent
 
 /**
@@ -9,6 +10,17 @@ import android.view.KeyEvent
  * `crates/gu-input/src/thread.rs`.
  */
 object PadEvents {
+    /**
+     * A real gamepad or joystick (its buttons pick the glyphs). Each source is matched whole:
+     * the sources share the button class bit (0x1), so `sources and (GAMEPAD or DPAD or …)`
+     * took every keyboard, touchpad and power key for a pad. Virtual devices never are.
+     */
+    fun isPadSource(sources: Int, virtual: Boolean): Boolean {
+        if (virtual) return false
+        fun has(source: Int) = sources and source == source
+        return has(InputDevice.SOURCE_GAMEPAD) || has(InputDevice.SOURCE_JOYSTICK)
+    }
+
     const val DEAD_ZONE = 0.6f
     const val FIRST_REPEAT_MS = 360L
     const val NEXT_REPEAT_MS = 105L

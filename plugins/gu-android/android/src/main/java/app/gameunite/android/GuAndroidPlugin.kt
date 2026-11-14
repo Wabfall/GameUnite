@@ -48,16 +48,18 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
 
     private val deviceListener = object : InputManager.InputDeviceListener {
         override fun onInputDeviceAdded(deviceId: Int) {
-            InputDevice.getDevice(deviceId)?.let { if (isPadSource(it.sources)) padChanged(it, true) }
+            InputDevice.getDevice(deviceId)?.let { if (isPad(it)) padChanged(it, true) }
         }
 
         override fun onInputDeviceRemoved(deviceId: Int) {
-            if (deviceId == lastPadId) lastPadId = -1
+            // Only the pad going away changes the glyphs (not a keyboard or a stylus).
+            if (deviceId != lastPadId) return
+            lastPadId = -1
             padChanged(null, false)
         }
 
         override fun onInputDeviceChanged(deviceId: Int) {
-            InputDevice.getDevice(deviceId)?.let { if (isPadSource(it.sources)) padChanged(it, true) }
+            InputDevice.getDevice(deviceId)?.let { if (isPad(it)) padChanged(it, true) }
         }
     }
 
@@ -70,7 +72,11 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
         var instance: GuAndroidPlugin? = null
             private set
 
-        /** Gamepads, D-pads (TV remotes) and joysticks; keyboard text fields stay untouched. */
+        /** A real pad, for the glyphs and the pad list (not a touchpad, keyboard or stylus). */
+        fun isPad(device: InputDevice): Boolean = PadEvents.isPadSource(device.sources, device.isVirtual)
+
+        /** Events to read as navigation: gamepads, D-pads (TV remotes) and joysticks; keyboard
+         * text fields stay untouched. */
         fun isPadSource(source: Int): Boolean =
             source and (
                 InputDevice.SOURCE_GAMEPAD or
@@ -97,7 +103,7 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
         manager?.registerInputDeviceListener(deviceListener, null)
         val first = InputDevice.getDeviceIds().toList()
             .mapNotNull { InputDevice.getDevice(it) }
-            .firstOrNull { isPadSource(it.sources) }
+            .firstOrNull { isPad(it) }
         if (first != null) padChanged(first, true)
     }
 
@@ -171,7 +177,7 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
     fun padInfo(invoke: Invoke) {
         val devices = InputDevice.getDeviceIds().toList().mapNotNull { id: Int ->
             val device = InputDevice.getDevice(id) ?: return@mapNotNull null
-            if (!isPadSource(device.sources)) return@mapNotNull null
+            if (!isPad(device)) return@mapNotNull null
             mapOf(
                 "name" to device.name,
                 "vendorId" to device.vendorId,
@@ -501,7 +507,7 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
 
     /** A pad just became the active one: the interface updates its glyphs. */
     private fun ensurePadChanged(device: InputDevice?) {
-        if (device == null || device.id == lastPadId || !isPadSource(device.sources)) return
+        if (device == null || device.id == lastPadId || !isPad(device)) return
         padChanged(device, true)
     }
 
