@@ -639,7 +639,7 @@ Register it in `src-tauri/src/lib.rs` next to `commands_android::set_home_app`.
 
 **Files:** Modify `e2e/tests/formats.spec.ts`
 
-- [ ] **Step 1: e2e:**
+- [x] **Step 1: e2e:**
 
 ```ts
 test("turning the phone keeps the focused game", async ({ gu }) => {
@@ -652,8 +652,8 @@ test("turning the phone keeps the focused game", async ({ gu }) => {
 });
 ```
 
-- [ ] **Step 2: Run.** If the focus is lost when the home layout swaps (Rows ↔ Narrow), keep the focused game id before the swap and restore it after (`ui.focusGame(id)` exists in `ui.svelte.ts`): in `Home.svelte`, an `$effect` on `ui.format` that calls `ui.focusGame(lastFocusedId)` after `tick()`.
-- [ ] **Step 3: Commit:** `git commit -am "test(e2e): rotation keeps the focused game"`
+- [x] **Step 2: Run.** If the focus is lost when the home layout swaps (Rows ↔ Narrow), keep the focused game id before the swap and restore it after (`ui.focusGame(id)` exists in `ui.svelte.ts`): in `Home.svelte`, an `$effect` on `ui.format` that calls `ui.focusGame(lastFocusedId)` after `tick()`.
+- [x] **Step 3: Commit:** `git commit -am "test(e2e): rotation keeps the focused game"`
 
 ### Task 11: Docs and manual checks
 

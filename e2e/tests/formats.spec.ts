@@ -77,3 +77,12 @@ test.describe("narrow (phone upright)", () => {
     expect(nav).toBe("row");
   });
 });
+
+test("turning the phone keeps the focused game", async ({ gu }) => {
+  await resize(gu, 832, 384, "pocket");
+  await gu.nav("down", "right");
+  const name = await gu.focused.getAttribute("data-name");
+  await resize(gu, 384, 832, "narrow");
+  await resize(gu, 832, 384, "pocket");
+  await expect(gu.focused).toHaveAttribute("data-name", name ?? "");
+});
