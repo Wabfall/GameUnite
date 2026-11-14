@@ -369,6 +369,13 @@ function libraryItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
       path: "library.purgeMissingAfterDays",
       options: [7, 30, 90, 365].map((n) => ({ value: n, label: t("set.days", { n }) })),
     },
+    ...(ui.capabilities?.platform === "android"
+      ? [
+          { kind: "sep" as const, id: "sepAndroid" },
+          toggle("androidGames", t("androidApps.games"), "androidApps.games"),
+          toggle("androidAllApps", t("androidApps.allApps"), "androidApps.allApps"),
+        ]
+      : []),
     { kind: "action", id: "reimport", label: t("set.reimport"), run: a.reimport },
     {
       kind: "action",

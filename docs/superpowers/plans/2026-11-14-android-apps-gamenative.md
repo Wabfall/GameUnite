@@ -83,10 +83,10 @@ Files: `src-tauri/src/state.rs` (`import_now`, game detail), new `src-tauri/src/
 
 ### Task 8: interface — sonnet
 Files: `ui/src/views/Game.svelte`, `ui/src/lib/settings/sections.ts` (+ its test), `ui/src/lib/i18n/{en,fr}.json` (block `androidApps.*` at the end), bindings.
-- [ ] Game page: when `d.localRunner` is set, the primary button is "Play with GameNative" (`ui.launch(g.id, g.name, null, "play", "local")`), shown also for a remote-only row and for a not-installed PC row (instead of `InstallPanel` / `RemoteInstallPanel`), followed by "Play on <host>" when `remote` exists. Under it a small note: "The game must be installed in GameNative."
-- [ ] Settings, Library group, only when the capabilities say Android (follow how other Android-only items are gated): toggles `androidApps.games` ("Installed Android games") and `androidApps.allApps` ("Every app, not only games"); changing them re-imports like the other library toggles.
-- [ ] FR: « Jouer avec GameNative », « Le jeu doit être installé dans GameNative. », « Jeux Android installés », « Toutes les applis, pas seulement les jeux ».
-- [ ] `npm --prefix ui run check`, `npm --prefix ui test`.
+- [x] Game page: when `d.localRunner` is set, the primary button is "Play with GameNative" (`ui.launch(g.id, g.name, null, "play", "local")`), shown also for a remote-only row and for a not-installed PC row (instead of `InstallPanel` / `RemoteInstallPanel`), followed by "Play on <host>" when `remote` exists. Under it a small note: "The game must be installed in GameNative."
+- [x] Settings, Library group, only when the capabilities say Android (follow how other Android-only items are gated): toggles `androidApps.games` ("Installed Android games") and `androidApps.allApps` ("Every app, not only games"); changing them re-imports like the other library toggles.
+- [x] FR: « Jouer avec GameNative », « Le jeu doit être installé dans GameNative. », « Jeux Android installés », « Toutes les applis, pas seulement les jeux ».
+- [x] `npm --prefix ui run check`, `npm --prefix ui test`.
 
 ### Task 9: docs and manual checks — haiku
 - [ ] `docs/` user doc for Android (find the existing Android page): native games, `.app`, GameNative (actions, ES-DE shortcut files with the id inside, Winlator `.desktop`), the unverified point above.

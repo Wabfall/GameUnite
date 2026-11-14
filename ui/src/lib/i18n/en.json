@@ -1049,5 +1049,9 @@
   "set.orientation.landscape": "Landscape",
   "set.orientation.portrait": "Portrait",
   "home.resume": "Continue",
-  "nav.sections": "Sections"
+  "nav.sections": "Sections",
+  "androidApps.play": "Play with GameNative",
+  "androidApps.note": "The game must be installed in GameNative.",
+  "androidApps.games": "Installed Android games",
+  "androidApps.allApps": "Every app, not only games"
 }
