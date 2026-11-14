@@ -1,33 +1,13 @@
 import { api } from "./api";
 import type { CollectionRow } from "./bindings/CollectionRow";
-import type { GameQuality } from "./bindings/GameQuality";
-import type { GameQualityOptions } from "./bindings/GameQualityOptions";
 import { collectionName } from "./collections";
 import { sortLabel } from "./filters";
 import { plural, t } from "./i18n";
 import type { ChoiceOption } from "./launch";
 import { listOf, type ListCtl } from "./listctl";
-import { menuEntries, type MenuAction, type MenuCtx } from "./menu";
+import { openGameQuality } from "./gamequality";
+import { menuGroups, type MenuAction, type MenuCtx } from "./menu";
 import { ui } from "./ui.svelte";
-
-export type QualityEntry = { id: "quality" | "widescreen" | "fps60"; label: string; value: string };
-
-export function qualityEntries(q: GameQuality, has: { widescreen: boolean; fps60: boolean }): QualityEntry[] {
-  const out: QualityEntry[] = [
-    {
-      id: "quality",
-      label: t("quality.game"),
-      value: t(q.bias > 0 ? "quality.prettier" : q.bias < 0 ? "quality.smoother" : "quality.auto"),
-    },
-  ];
-  if (has.widescreen) {
-    out.push({ id: "widescreen", label: t("quality.widescreen"), value: t(q.widescreen === false ? "common.off" : "common.on") });
-  }
-  if (has.fps60) {
-    out.push({ id: "fps60", label: t("quality.fps60"), value: t(q.fps60 ? "common.on" : "common.off") });
-  }
-  return out;
-}
 
 /** What has the focus when Menu is pressed. */
 export type MenuTarget = {
@@ -40,21 +20,12 @@ export type MenuTarget = {
 export async function openQuickMenu(target: MenuTarget): Promise<void> {
   const ctl = listOf(target.view);
   const top = ui.top;
-  const [cols, mode, gameDetail, systems] = await Promise.all([
+  const [cols, gameDetail, systems] = await Promise.all([
     api.collections(true).catch(() => [] as CollectionRow[]),
-    api.modeState().catch(() => null),
     target.game ? api.game(target.game.id).catch(() => null) : Promise.resolve(null),
     top?.kind === "system" ? api.systems().catch(() => []) : Promise.resolve([]),
   ]);
   const isPc = gameDetail?.summary.systemId === "pcgames";
-  let gq: GameQuality | null = null;
-  let gqo: GameQualityOptions | null = null;
-  if (target.game && !isPc) {
-    [gq, gqo] = await Promise.all([
-      api.gameQuality(target.game.id).catch(() => null),
-      api.gameQualityOptions(target.game.id).catch(() => null),
-    ]);
-  }
   const pageCol = top?.kind === "collection" ? cols.find((c) => c.id === top.id) : undefined;
   const focusedCol = target.colId !== undefined ? cols.find((c) => c.id === target.colId) : undefined;
   const gameCols = gameDetail?.collections.map((c) => c.id) ?? [];
@@ -67,10 +38,10 @@ export async function openQuickMenu(target: MenuTarget): Promise<void> {
           collections: gameCols.length,
           hidden: gameDetail?.summary.hidden ?? false,
           pc: gameDetail?.summary.systemId === "pcgames" ? gameDetail.path : undefined,
+          quality: !isPc,
         }
       : undefined,
     system: top?.kind === "system" ? { id: top.id, name: systems.find((s) => s.id === top.id)?.name ?? top.id } : undefined,
-    showHiddenGames: ui.showHiddenGames,
     inCollection:
       target.game && pageCol?.kind === "custom" && gameCols.includes(pageCol.id)
         ? { id: pageCol.id, name: pageCol.name }
@@ -79,68 +50,24 @@ export async function openQuickMenu(target: MenuTarget): Promise<void> {
     list: ctl ? { sort: ctl.sort } : undefined,
     collectionsTab: ui.pages.length === 0 && ui.tab === "collections",
     showHidden: ui.showHiddenCollections,
-    hasCode: mode?.hasCode ?? false,
     playing: ui.session?.name,
   };
   const title = target.game?.name ?? (collection ? collectionName(collection) : t("menu.title"));
-  const options: ChoiceOption[] = menuEntries(ctx).map((id) => ({ id, label: label(id, ctx), detail: hint(id, ctx) }));
-  if (gq && gqo) {
-    options.push(...qualityEntries(gq, gqo).map((e) => ({ id: e.id, label: e.label, detail: e.value })));
-  }
-  const gameId = target.game?.id;
+  const options: ChoiceOption[] = menuGroups(ctx).flatMap((g) => [
+    ...(g.id === "top" ? [] : [{ id: `h:${g.id}`, label: t(`menu.group.${g.id}`), heading: true }]),
+    ...g.entries.map((id) => ({ id, label: label(id, ctx), detail: hint(id, ctx) })),
+  ]);
   await ui.openModal({
     kind: "choice",
     title,
     options,
-    pick: (id) => {
-      if (gameId !== undefined && gq && (id === "quality" || id === "widescreen" || id === "fps60")) {
-        return runQuality(id, gameId, gq);
-      }
-      return run(id as MenuAction, ctx, ctl, collection);
-    },
+    pick: (id) => run(id as MenuAction, ctx, ctl, collection),
   });
-}
-
-async function runQuality(kind: "quality" | "widescreen" | "fps60", id: number, q: GameQuality): Promise<void> {
-  try {
-    if (kind === "quality") {
-      await ui.openModal({
-        kind: "choice",
-        title: t("quality.game"),
-        options: [
-          { id: "-1", label: t("quality.smoother"), on: q.bias < 0 },
-          { id: "0", label: t("quality.auto"), on: q.bias === 0 },
-          { id: "1", label: t("quality.prettier"), on: q.bias > 0 },
-        ],
-        pick: async (v) => {
-          try {
-            await api.setGameQuality(id, { ...q, bias: Number(v) });
-            await ui.closeModal();
-            ui.edited(id);
-          } catch (e) {
-            ui.notify(ui.errorText(e));
-          }
-        },
-      });
-      return;
-    }
-    if (kind === "widescreen") {
-      await api.setGameQuality(id, { ...q, widescreen: q.widescreen === false ? null : false });
-      ui.edited(id);
-      return;
-    }
-    if (!q.fps60 && !(await ui.confirm(t("quality.fps60.warning"), t("quality.fps60")))) return;
-    await api.setGameQuality(id, { ...q, fps60: !q.fps60 });
-    ui.edited(id);
-  } catch (e) {
-    ui.notify(ui.errorText(e));
-  }
 }
 
 function label(id: MenuAction, c: MenuCtx): string {
   if (id === "remove_from_collection") return t("menu.remove_from_collection", { name: c.inCollection?.name ?? "" });
   if (id === "scrape_system") return t("menu.scrape_system", { name: c.system?.name ?? "" });
-  if (id === "code") return t(c.hasCode ? "menu.code.change" : "menu.code.set");
   if (id === "stop_game") return t("menu.stop_game", { name: c.playing ?? "" });
   return t(`menu.${id}`);
 }
@@ -193,6 +120,9 @@ async function run(a: MenuAction, c: MenuCtx, ctl: ListCtl | null, col: Collecti
     case "emulator":
       if (c.game) await ui.pickEmulator(c.game.id, c.game.name);
       return;
+    case "game_quality":
+      if (c.game) await openGameQuality(c.game.id, c.game.name);
+      return;
     case "edit":
       await ui.closeModal();
       if (c.game) await ui.open({ kind: "edit", id: c.game.id });
@@ -213,15 +143,6 @@ async function run(a: MenuAction, c: MenuCtx, ctl: ListCtl | null, col: Collecti
     case "scrape_system":
       await ui.closeModal();
       if (c.system) await ui.scrape({ kind: "system", id: c.system.id }, c.system.name);
-      return;
-    case "scraper":
-      await ui.closeModal();
-      await ui.open({ kind: "scraper" });
-      return;
-    case "show_hidden_games":
-    case "hide_hidden_games":
-      await ui.closeModal();
-      await ui.setShowHiddenGames(a === "show_hidden_games");
       return;
     case "rename":
       if (col) await rename(col);
@@ -272,9 +193,6 @@ async function run(a: MenuAction, c: MenuCtx, ctl: ListCtl | null, col: Collecti
       return;
     case "mode":
       await ui.changeMode();
-      return;
-    case "code":
-      await ui.newCode();
       return;
     case "stop_game":
       await ui.closeModal();

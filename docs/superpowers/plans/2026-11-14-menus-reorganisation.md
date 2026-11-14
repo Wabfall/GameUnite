@@ -100,7 +100,7 @@ git commit -m "feat(ui): heading lines in choice dialogs"
 - Modify: `ui/src/lib/menu.ts`
 - Test: `ui/src/lib/menu.test.ts` (rewritten)
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Replace `ui/src/lib/menu.test.ts` with:
 
@@ -187,12 +187,12 @@ describe("quick menu", () => {
 });
 ```
 
-- [ ] **Step 2: Run them and see them fail**
+- [x] **Step 2: Run them and see them fail**
 
 Run: `npm --prefix ui test -- menu.test`
 Expected: FAIL, `menuGroups` is not exported.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 In `ui/src/lib/menu.ts`:
 - In `MenuAction`, remove `"scraper"`, `"show_hidden_games"`, `"hide_hidden_games"` and `"code"`, and add `"game_quality"` after `"emulator"`.
@@ -241,7 +241,7 @@ export function menuEntries(c: MenuCtx): MenuAction[] {
 }
 ```
 
-- [ ] **Step 4: Run them and see them pass**
+- [x] **Step 4: Run them and see them pass**
 
 Run: `npm --prefix ui test -- menu.test`
 Expected: PASS (8 tests). `npm --prefix ui run check` now fails in `quickmenu.ts`; Task 3 fixes it. Do not commit an unbuildable state: go on to Task 3 and commit both together.
@@ -257,7 +257,7 @@ Expected: PASS (8 tests). `npm --prefix ui run check` now fails in `quickmenu.ts
 - Modify: `ui/src/lib/i18n/fr.json`, `ui/src/lib/i18n/en.json`
 - Test: `e2e/tests/more.spec.ts` (new test in `describe("lists")`)
 
-- [ ] **Step 1: Add the labels**
+- [x] **Step 1: Add the labels**
 
 Add to `ui/src/lib/i18n/fr.json`, next to the other `menu.` keys:
 
@@ -291,7 +291,7 @@ Add the same keys to `ui/src/lib/i18n/en.json`:
 
 Then remove the keys that lose their last user. First check each with `grep -rn "<key>" ui/src --include=*.ts --include=*.svelte`, and remove it from both files only when the grep finds no use outside `i18n/`: `menu.scraper`, `menu.show_hidden_games`, `menu.hide_hidden_games`.
 
-- [ ] **Step 2: Write the failing unit tests**
+- [x] **Step 2: Write the failing unit tests**
 
 Create `ui/src/lib/gamequality.test.ts`:
 
@@ -325,12 +325,12 @@ describe("a game's quality lines", () => {
 });
 ```
 
-- [ ] **Step 3: Run it and see it fail**
+- [x] **Step 3: Run it and see it fail**
 
 Run: `npm --prefix ui test -- gamequality`
 Expected: FAIL, cannot resolve `./gamequality`.
 
-- [ ] **Step 4: Write the module**
+- [x] **Step 4: Write the module**
 
 Create `ui/src/lib/gamequality.ts`:
 
@@ -430,12 +430,12 @@ export async function openGameQuality(id: number, name: string, after?: () => vo
 
 Check before going on: `ui.settings?.quality.widescreen` must type-check against `ui/src/lib/bindings/QualitySettings.ts`. It does if `QualitySettings` has `widescreen: boolean`, the path that Settings › Quality already writes (`quality.widescreen`). If the field has another name, use that name and say so in the PR.
 
-- [ ] **Step 5: Run the unit tests**
+- [x] **Step 5: Run the unit tests**
 
 Run: `npm --prefix ui test -- gamequality`
 Expected: PASS (3 tests).
 
-- [ ] **Step 6: Wire the quick menu**
+- [x] **Step 6: Wire the quick menu**
 
 In `ui/src/lib/quickmenu.ts`:
 1. Delete `QualityEntry`, `qualityEntries` and `runQuality`, and delete the `GameQuality` and `GameQualityOptions` imports.
@@ -473,12 +473,12 @@ In `ui/src/lib/quickmenu.ts`:
 
 Then delete the old test file: `git rm ui/src/lib/quickmenu.test.ts`.
 
-- [ ] **Step 7: Type check and unit tests**
+- [x] **Step 7: Type check and unit tests**
 
 Run: `npm --prefix ui run check && npm --prefix ui test`
 Expected: 0 errors. Every test passes.
 
-- [ ] **Step 8: e2e test of the grouped menu and the dialog**
+- [x] **Step 8: e2e test of the grouped menu and the dialog**
 
 In `e2e/tests/more.spec.ts`, inside `test.describe("lists", …)`, add:
 
@@ -505,7 +505,7 @@ Before running, confirm that grid tiles carry `data-g`: `grep -n "data-g=" ui/sr
 Run: `npm run e2e:build && npm run e2e -- --grep "quick menu on a game"`
 Expected: PASS.
 
-- [ ] **Step 9: Commit**
+- [x] **Step 9: Commit**
 
 ```bash
 git add ui/src/lib/menu.ts ui/src/lib/menu.test.ts ui/src/lib/gamequality.ts ui/src/lib/gamequality.test.ts ui/src/lib/quickmenu.ts ui/src/lib/i18n e2e/tests/more.spec.ts
