@@ -80,6 +80,11 @@ impl<R: Runtime> GuAndroid<R> {
         Err("unknown app sources are Android only".into())
     }
 
+    /// Android only: the window is closed on desktop.
+    pub fn move_to_back(&self) -> Result<(), String> {
+        Err("moving to the background is Android only".into())
+    }
+
     /// Android only: no usage access on desktop.
     pub fn open_usage_access(&self) -> Result<(), String> {
         Err("usage access is Android only".into())

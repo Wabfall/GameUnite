@@ -360,6 +360,10 @@ class Ui {
   /** Yes or no; B closes the dialog and nothing happens. */
   /** B on the home tabs, or Menu › Quit: asks first, Cancel has the focus. */
   async quitApp(): Promise<void> {
+    if (this.capabilities?.platform === "android") {
+      await api.moveToBack();
+      return;
+    }
     if (!(await this.confirm(t("quit.confirm"), t("quit.yes")))) return;
     await getCurrentWindow().close();
   }

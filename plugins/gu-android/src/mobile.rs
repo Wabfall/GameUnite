@@ -215,6 +215,13 @@ impl<R: Runtime> GuAndroid<R> {
             .map_err(|e| e.to_string())
     }
 
+    /// Sends the app to the background.
+    pub fn move_to_back(&self) -> Result<(), String> {
+        self.0
+            .run_mobile_plugin("moveToBack", ())
+            .map_err(|e| e.to_string())
+    }
+
     /// Android's usage-access screen, for exact play time (A1.2).
     pub fn open_usage_access(&self) -> Result<(), String> {
         self.0
