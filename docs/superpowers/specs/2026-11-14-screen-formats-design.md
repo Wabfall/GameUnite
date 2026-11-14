@@ -19,13 +19,13 @@ A pure function picks the format from the viewport size (CSS px, `innerWidth` ×
 | `medium` | height < 760 | handheld 960 × 540, Fold unfolded sideways (≈ 824 × 708) |
 | `salon` | otherwise | PC, TV, tablet both ways (1280 × 800, 800 × 1280), Fold unfolded upright (≈ 708 × 824) |
 
-`ui/src/lib/format.ts` exports `screenFormat(width, height): Format`. App sets `document.documentElement.dataset.format` at start and on every `resize` (rotation, fold, window resize), and exposes it as `ui.format` for the few components that change their markup.
+`ui/src/lib/screen.ts` exports `screenFormat(width, height): Format`. App sets `document.documentElement.dataset.format` at start and on every `resize` (rotation, fold, window resize), and exposes it as `ui.format` for the few components that change their markup.
 
 The existing Density setting (compact / normal / large → `--k`) and text scale (`--fs`) still apply on top of the format.
 
 ## 3. Sizes per format (landscape formats)
 
-The landscape formats keep every screen's markup; CSS under `:root[data-format="…"]` sets the variables the theme already uses (`--tile-w`, `--poster-w`, `--sys-w`, `--anchor-base`, `--gl`/`--gr`) and the sizes now written as literals in `salon.css` (tab bar, clock, hero name, meta, blurb, row titles, hints, settings items) become variables with their current value as default.
+The landscape formats keep every screen's markup. A new stylesheet, `ui/src/styles/formats.css`, imported after `salon.css`, holds every format rule under `:root[data-format="…"]`: it sets the variables the theme already uses (`--tile-w`, `--poster-w`, `--sys-w`, `--anchor-base`, `--gl`/`--gr`) and overrides the few literal sizes of `salon.css` (tab bar, clock, hero name, meta, blurb, row titles, hints, settings items). `salon.css` itself is not edited, so the `salon` format cannot drift.
 
 | | salon (today) | medium | pocket |
 |---|---|---|---|
@@ -38,7 +38,7 @@ The landscape formats keep every screen's markup; CSS under `:root[data-format="
 | Side gutter | max(16, 4.5vw) | 30 | 22 |
 | Hero height (anchor) | 55vh | 55vh | 46vh |
 
-`salon` values are the current ones: the Salon look stays identical to the pixel (the `theme-look` snapshots must not change). Themes can override any format with the same variables (`docs/themes.md` gets a short section).
+`salon` values are the current ones: the Salon look stays identical to the pixel (the `theme-look` snapshots must not change). Themes can adjust a format with their own `:root[data-format="…"]` rules (`docs/themes.md` gets a short section).
 
 ## 4. The narrow format (portrait)
 
@@ -60,7 +60,7 @@ Four views get their own markup when `ui.format === "narrow"`; everything else r
 
 ## 6. Testing
 
-- **Unit** (`format.test.ts`): every device of the mockups, both orientations, and the boundaries (599/600, 479/480, 759/760).
+- **Unit** (`screen.test.ts`): every device of the mockups, both orientations, and the boundaries (599/600, 479/480, 759/760).
 - **e2e** (Playwright sets the viewport per test): `narrow` at 384 × 832 shows the bottom bar and no top tabs, a 3-column grid on a system page, the game page's Play button; `pocket` at 832 × 384 and `medium` at 960 × 540 show the hero name at the format size and at least two rows; rotating (resizing) from 832 × 384 to 384 × 832 switches the format without losing the focused game. The `theme-look` snapshots at 1600 × 900 stay unchanged.
 - **On the S24** (adb over the VPN): screenshots in both orientations; `adb shell wm size 1812x2176` + `wm density` to simulate a Fold unfolded and `wm size 1600x2560` for a tablet, then `wm size reset`.
 
