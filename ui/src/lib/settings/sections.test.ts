@@ -201,4 +201,20 @@ describe("settings sections", () => {
       "sep3", "pauseDownloads",
     ]);
   });
+
+  it("remote play: client and host are two sections; removing lines say so", () => {
+    const ctx: SectionCtx = {
+      ...emptyContext(),
+      remoteClientHosts: [{ id: "h1", name: "Salon", addr: "192.168.1.5", online: true, macs: [] }],
+      remoteDevices: [{ id: "d1", name: "iPhone", pairedAt: 0, lastSeen: null }],
+    };
+    const client = sectionItems("remote", every, ctx, noActions);
+    expect(client.map((i) => i.id)).toEqual(["remoteFoundNone", "remoteAddress", "remoteHost:h1", "remotePrefer", "remotePassResolution"]);
+    expect(client.find((i) => i.id === "remoteHost:h1")).toMatchObject({ value: expect.stringMatching(/· Oublier$/) });
+    const host = sectionItems("host", every, ctx, noActions);
+    expect(host.map((i) => i.id)).toEqual([
+      "remoteHost", "remoteName", "remoteSystems", "remotePort", "remoteFingerprint", "remoteApollo", "remoteApolloAdd", "remoteWol", "remoteSep", "remoteDev:d1",
+    ]);
+    expect(host.find((i) => i.id === "remoteDev:d1")).toMatchObject({ value: expect.stringMatching(/· Retirer$/) });
+  });
 });

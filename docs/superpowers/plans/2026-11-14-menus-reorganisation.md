@@ -923,7 +923,7 @@ git commit -m "feat(ui): PC games section in order; texts point to the right sec
 - Modify: `ui/src/lib/settings/sections.ts` (`remoteItems` split, new `hostItems`, `BUILDERS`)
 - Test: `ui/src/lib/settings/sections.test.ts`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```ts
   it("remote play: client and host are two sections; removing lines say so", () => {
@@ -945,12 +945,12 @@ git commit -m "feat(ui): PC games section in order; texts point to the right sec
 
 `hostLabel` and `hostState` (`ui/src/lib/remote.ts`) may need more fields than `{ id, name }`. Read them first and add the fields they read to the fake host.
 
-- [ ] **Step 2: Run it and see it fail**
+- [x] **Step 2: Run it and see it fail**
 
 Run: `npm --prefix ui test -- sections.test`
 Expected: FAIL: `remote` still lists the host lines.
 
-- [ ] **Step 3: Split**
+- [x] **Step 3: Split**
 
 In `sections.ts`:
 1. In `remoteItems`:
@@ -979,7 +979,7 @@ function hostItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
 3. In `BUILDERS`, set `host: hostItems`.
 4. Remove `set.remote.client.title` and `set.remote.host.title` from both i18n files if `grep -rn "set.remote.client.title\|set.remote.host.title" ui/src --include=*.ts --include=*.svelte` finds nothing.
 
-- [ ] **Step 4: Run the tests and commit**
+- [x] **Step 4: Run the tests and commit**
 
 Run: `npm --prefix ui run check && npm --prefix ui test`
 Expected: 0 errors; all pass.

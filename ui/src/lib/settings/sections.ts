@@ -505,17 +505,7 @@ function storesItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
 }
 
 function remoteItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
-  const systems = [
-    { value: "pcgames", label: t("set.remote.pc") },
-    ...c.systems.filter((x) => !x.hidden).map((x) => ({ value: x.id, label: x.fullName })),
-  ];
   const items: Item[] = [];
-  items.push({
-    kind: "info",
-    id: "remoteClientTitle",
-    label: t("set.remote.client.title"),
-    value: t("set.remote.client.hint"),
-  });
   if (c.remoteFound.length) {
     for (const h of c.remoteFound) {
       items.push({
@@ -541,7 +531,7 @@ function remoteItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
         kind: "action",
         id: `remoteHost:${h.id}`,
         label: hostLabel(h),
-        value: t(`set.remote.client.${hostState(h)}`),
+        value: `${t(`set.remote.client.${hostState(h)}`)} · ${t("set.remote.client.forget")}`,
         run: () => a.forgetRemoteHost(h),
       });
     }
@@ -559,13 +549,15 @@ function remoteItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
     ],
   });
   items.push(toggle("remotePassResolution", t("set.remote.client.passResolution"), "remote.passResolution"));
-  items.push({ kind: "sep", id: "remoteClientSep" });
-  items.push({
-    kind: "info",
-    id: "remoteHostTitle",
-    label: t("set.remote.host.title"),
-    value: "",
-  });
+  return items;
+}
+
+function hostItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
+  const systems = [
+    { value: "pcgames", label: t("set.remote.pc") },
+    ...c.systems.filter((x) => !x.hidden).map((x) => ({ value: x.id, label: x.fullName })),
+  ];
+  const items: Item[] = [];
   items.push(
     toggle("remoteHost", t("set.remote.host"), "remote.hostEnabled"),
     {
@@ -623,7 +615,7 @@ function remoteItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
         kind: "action",
         id: `remoteDev:${d.id}`,
         label: d.name,
-        value: new Date(d.pairedAt * 1000).toLocaleDateString(locale()),
+        value: `${new Date(d.pairedAt * 1000).toLocaleDateString(locale())} · ${t("set.remote.remove")}`,
         run: () => a.removeRemoteDevice(d),
       });
     }
@@ -1002,10 +994,9 @@ const BUILDERS: Partial<Record<SectionId, Builder>> = {
   events: eventsItems,
   setup: setupItems,
   about: aboutItems,
-  // host is filled by task 8
   gamepads: gamepadsItems,
   startup: startupItems,
-  host: () => [],
+  host: hostItems,
 };
 
 export function sectionItems(
