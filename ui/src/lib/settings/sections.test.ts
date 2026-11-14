@@ -32,7 +32,7 @@ const every = {
   display: { theme: "salon", density: "auto", textScale: 100, overscan: 0 },
   quality: { forcedTier: null, widescreen: true },
   cheevos: { hardcore: false },
-  scraper: { sources: [], regions: [], languages: [], media: [], fields: [], overwrite: false, duringGame: false, retryDays: 30 },
+  scraper: { sources: [], regions: [], languages: [], media: [], fields: [], overwrite: false, auto: true, duringGame: false, retryDays: 30 },
   remote: { prefer: "local", passResolution: true, hostEnabled: true, hostName: null, sharedSystems: [], port: 47990 },
 } as unknown as Settings;
 const everyCtx: SectionCtx = { ...emptyContext(), about: { version: "0.1.0", configDir: "C:\\cfg", logDir: "C:\\logs", portable: false, updatesReady: false } };
@@ -184,9 +184,9 @@ describe("settings sections", () => {
   });
 
   it("Scraper: the screen first, then what to fill", () => {
-    const s = { ...settings, scraper: { sources: ["screenscraper", "launchbox", "libretro"], regions: ["fr"], languages: ["fr"], media: ["cover"], fields: [], overwrite: false, duringGame: false, retryDays: 30 } } as unknown as Settings;
+    const s = { ...settings, scraper: { sources: ["screenscraper", "launchbox", "libretro"], regions: ["fr"], languages: ["fr"], media: ["cover"], fields: [], overwrite: false, auto: true, duringGame: false, retryDays: 30 } } as unknown as Settings;
     expect(sectionItems("scraper", s, emptyContext(), noActions).map((i) => i.id)).toEqual([
-      "screen", "overwrite", "duringGame", "retryDays", "sep1", "sources", "regions", "languages", "media",
+      "screen", "overwrite", "auto", "duringGame", "retryDays", "sep1", "sources", "regions", "languages", "media",
     ]);
   });
 

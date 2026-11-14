@@ -552,6 +552,9 @@ pub struct ScraperSettings {
     pub fields: Vec<gu_library::ScrapeField>,
     /// Replace values already there (never locked ones).
     pub overwrite: bool,
+    /// Fetch details for new games on its own after an import (without ScreenScraper when
+    /// there is no developer account: the other sources need none).
+    pub auto: bool,
     /// Also work while a game runs.
     pub during_game: bool,
     /// A source that did not find a game is asked again after this many days.
@@ -579,6 +582,7 @@ impl Default for ScraperSettings {
             ],
             fields: gu_library::ScrapeField::ALL.to_vec(),
             overwrite: false,
+            auto: true,
             during_game: false,
             retry_days: 30,
         }
@@ -795,7 +799,7 @@ mod tests {
         assert!(s.scraper.media.contains(&MediaKind::Video));
         assert!(!s.scraper.media.contains(&MediaKind::Miximage));
         assert_eq!(s.scraper.fields, vec![gu_library::ScrapeField::Genre]);
-        assert!(s.scraper.overwrite && !s.scraper.during_game);
+        assert!(s.scraper.overwrite && !s.scraper.during_game && s.scraper.auto);
         assert_eq!(s.scraper.retry_days, 30);
     }
 

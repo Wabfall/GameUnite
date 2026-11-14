@@ -802,6 +802,16 @@ pub fn start_import(app: AppHandle) {
                 }
             }
         };
+        if payload.ok && payload.added > 0 {
+            let state = app.state::<AppState>();
+            if state.settings().scraper.auto {
+                // Complete games need no request and sources that missed a game wait
+                // `retry_days`, so asking for everything is cheap.
+                if let Err(e) = state.scrape(gu_library::ScrapeScope::All, Some(false), None) {
+                    tracing::warn!("automatic scrape: {e:#}");
+                }
+            }
+        }
         if payload.ok {
             let scripts = app.state::<AppState>().run_event(Event::LibraryUpdated);
             for t in scripts.toasts() {

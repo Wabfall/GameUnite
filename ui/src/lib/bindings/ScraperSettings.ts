@@ -20,6 +20,11 @@ languages: Array<string>, media: Array<MediaKind>, fields: Array<ScrapeField>,
  */
 overwrite: boolean, 
 /**
+ * Fetch details for new games on its own after an import (without ScreenScraper when
+ * there is no developer account: the other sources need none).
+ */
+auto: boolean, 
+/**
  * Also work while a game runs.
  */
 duringGame: boolean, 
