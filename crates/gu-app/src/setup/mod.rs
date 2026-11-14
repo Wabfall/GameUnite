@@ -158,9 +158,43 @@ pub fn save(path: &Path, s: &SetupState) -> std::io::Result<()> {
     std::fs::write(path, serde_json::to_string_pretty(s)?)
 }
 
+static RECORD_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// Load, mark and save the setup file as one step, serialised process-wide: concurrent
+/// callers (the interface skips several steps at once) must not lose each other's writes.
+pub fn record(path: &Path, step: Step, status: StepStatus, at: i64) -> std::io::Result<()> {
+    let _guard = RECORD_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut setup = load(path);
+    setup.mark(step, status, at);
+    save(path, &setup)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn concurrent_records_all_persist() {
+        let dir = std::env::temp_dir().join(format!("gu-setup-rec-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("setup.json");
+        let handles: Vec<_> = Step::ALL
+            .iter()
+            .copied()
+            .map(|step| {
+                let p = path.clone();
+                std::thread::spawn(move || record(&p, step, StepStatus::Skipped, 1).unwrap())
+            })
+            .collect();
+        for h in handles {
+            h.join().unwrap();
+        }
+        let s = load(&path);
+        for step in Step::ALL {
+            assert_eq!(s.status(*step), Some(StepStatus::Skipped), "{step:?}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn a_new_install_starts_at_welcome() {
