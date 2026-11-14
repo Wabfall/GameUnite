@@ -317,9 +317,14 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
             invoke.reject(e.message ?: "the folder permission was refused")
             return
         }
-        invoke.resolveObject(
-            mapOf("tree" to uri.toString(), "path" to Saf.displayPath(uri))
-        )
+        // Never let a provider's odd URI crash the app (it closed after the folder was picked).
+        try {
+            invoke.resolveObject(
+                mapOf("tree" to uri.toString(), "path" to Saf.displayPath(uri))
+            )
+        } catch (e: Exception) {
+            invoke.reject(e.message ?: "cannot read the chosen folder")
+        }
     }
 
     /** Direct children of a document in a picked tree (name, document URI, size, date). */
