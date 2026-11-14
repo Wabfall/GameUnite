@@ -866,7 +866,7 @@ git commit -m "feat(ui): each setting in one section (startup, in-game controlle
 - Modify: `ui/src/lib/i18n/fr.json`, `en.json`
 - Test: `ui/src/lib/settings/sections.test.ts`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Replace the "lists every store in the Stores section" test with:
 
@@ -884,18 +884,18 @@ Replace the "lists every store in the Stores section" test with:
   });
 ```
 
-- [ ] **Step 2: Run it and see it fail**
+- [x] **Step 2: Run it and see it fail**
 
 Run: `npm --prefix ui test -- sections.test`
 Expected: FAIL: `pauseDownloads` is in the wrong place, `showOwned` is before `sep1`, and there is no `sep3`.
 
-- [ ] **Step 3: Reorder**
+- [x] **Step 3: Reorder**
 
 In `storesItems`, reorder the returned array to the order above, without changing any line's content:
 - Move `toggle("pauseDownloads", …)` to the end, after a new `{ kind: "sep", id: "sep3" }`.
 - Move `toggle("showOwned", …)` right after `{ kind: "sep", id: "sep2" }`.
 
-- [ ] **Step 4: Fix the texts that point to settings**
+- [x] **Step 4: Fix the texts that point to settings**
 
 In `fr.json`:
 - `menu.exclude_pc.confirm`: "Ne plus afficher {name} ? Il revient par Réglages › Jeux PC › Jeux PC exclus."
@@ -905,7 +905,7 @@ In `en.json`:
 - `menu.exclude_pc.confirm`: "Stop showing {name}? It comes back through Settings › PC games › Excluded PC games."
 - `empty.library`: replace "(Settings › Library)" with "(Settings › Folders and systems)". Read the current English value first and change only the path.
 
-- [ ] **Step 5: Run the tests and commit**
+- [x] **Step 5: Run the tests and commit**
 
 Run: `npm --prefix ui test`
 Expected: all pass.

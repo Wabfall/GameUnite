@@ -472,12 +472,10 @@ function storesItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
     },
     { kind: "action", id: "gogPhone", label: t("store.phone"), value: "", run: () => connectByCode("gog") },
     { kind: "info", id: "toolsNote", label: "", value: t("store.tools.note") },
-    toggle("pauseDownloads", t("download.pause_while_playing"), "pcGames.pauseWhilePlaying"),
     toggle("ubisoft", "Ubisoft Connect", "pcGames.ubisoft"),
     toggle("ea", "EA app", "pcGames.ea"),
     toggle("battlenet", "Battle.net", "pcGames.battlenet"),
     toggle("xbox", "Xbox", "pcGames.xbox"),
-    toggle("showOwned", t("store.showOwned"), "pcGames.showOwned"),
     { kind: "sep", id: "sep1" },
     {
       kind: "info",
@@ -492,6 +490,7 @@ function storesItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
       value: t(st?.legendary ? "store.local.found" : "store.local.missing"),
     },
     { kind: "sep", id: "sep2" },
+    toggle("showOwned", t("store.showOwned"), "pcGames.showOwned"),
     toggle("dupes", t("set.hideEsdeDuplicates"), "pcGames.hideEsdeDuplicates"),
     {
       kind: "action",
@@ -500,6 +499,8 @@ function storesItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
       value: plural("meta.games", s.pcGames.exclude.length),
       run: () => a.editList("pcGames.exclude", t("set.pcExclude"), s.pcGames.exclude, false),
     },
+    { kind: "sep", id: "sep3" },
+    toggle("pauseDownloads", t("download.pause_while_playing"), "pcGames.pauseWhilePlaying"),
   ];
 }
 
