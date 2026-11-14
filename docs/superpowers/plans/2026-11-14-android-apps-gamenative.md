@@ -43,9 +43,9 @@ Files: `crates/gu-launcher/src/intent.rs`, every `IntentCtx { .. }` literal in t
 
 ### Task 2: per-platform extensions in the catalog — sonnet
 Files: `crates/gu-systems/src/lib.rs`, `convert.rs` (and wherever a `System` becomes a `SystemDef` for the running platform; read `gu-core::Platform`), `catalog/systems.json`, `catalog/SYSTEMS.md` if it documents fields.
-- [ ] `#[serde(default, skip_serializing_if = "BTreeMap::is_empty")] extensions_by_platform: BTreeMap<String, Vec<String>>`; a helper `System::extensions_for(platform) -> &[String]`; the `SystemDef` built for a platform uses it. `from_esde` keeps `previous`'s map.
-- [ ] Data: android lists above for `steam`, `windows`, `epic`, `androidapps`, `androidgames`.
-- [ ] Tests: `steam` on Android accepts `.steam`, on Windows `.bat`; catalog loads; the existing catalog round-trip test still passes.
+- [x] `#[serde(default, skip_serializing_if = "BTreeMap::is_empty")] extensions_by_platform: BTreeMap<String, Vec<String>>`; a helper `System::extensions_for(platform) -> &[String]`; the `SystemDef` built for a platform uses it. `from_esde` keeps `previous`'s map.
+- [x] Data: android lists above for `steam`, `windows`, `epic`, `androidapps`, `androidgames`.
+- [x] Tests: `steam` on Android accepts `.steam`, on Windows `.bat`; catalog loads; the existing catalog round-trip test still passes.
 
 ### Task 3: launch activity of a bare package (Kotlin) — haiku
 File: `plugins/gu-android/android/src/main/java/app/gameunite/android/GuAndroidPlugin.kt` (`launchIntent`).

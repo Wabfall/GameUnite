@@ -1163,6 +1163,11 @@
         ".7z",
         ".zip"
       ],
+      "extensionsByPlatform": {
+        "android": [
+          ".app"
+        ]
+      },
       "aliases": [],
       "platforms": [
         "android"
@@ -1219,6 +1224,11 @@
         ".7z",
         ".zip"
       ],
+      "extensionsByPlatform": {
+        "android": [
+          ".app"
+        ]
+      },
       "aliases": [],
       "platforms": [
         "android"
@@ -7710,6 +7720,16 @@
         ".lnk",
         ".url"
       ],
+      "extensionsByPlatform": {
+        "android": [
+          ".amazon",
+          ".desktop",
+          ".epic",
+          ".gog",
+          ".pcgame",
+          ".steam"
+        ]
+      },
       "aliases": [],
       "platforms": [
         "pcwindows"
@@ -24729,6 +24749,13 @@
         ".lnk",
         ".url"
       ],
+      "extensionsByPlatform": {
+        "android": [
+          ".desktop",
+          ".pcgame",
+          ".steam"
+        ]
+      },
       "aliases": [],
       "platforms": [
         "steam"
@@ -27797,6 +27824,16 @@
         ".bat",
         ".lnk"
       ],
+      "extensionsByPlatform": {
+        "android": [
+          ".amazon",
+          ".desktop",
+          ".epic",
+          ".gog",
+          ".pcgame",
+          ".steam"
+        ]
+      },
       "aliases": [
         "PC Windows"
       ],

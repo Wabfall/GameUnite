@@ -18,6 +18,12 @@ definitions for Windows, macOS, Linux and Android, embedded in the executable at
 is hidden from the library there, not removed from the catalog. Old files with a plain
 command list still read as Windows.
 
+`extensionsByPlatform` (optional, `{"android": [".steam", ...]}`, lower case with the dot)
+replaces `extensions` on that platform, like ES-DE's per-platform files do (Android's
+`steam` system reads `.desktop .pcgame .steam` shortcut files). `System::extensions_for`
+picks the list; a user override that sets `extensions` replaces every platform's list, and
+`addExtensions` is added to all of them. `systems-import` keeps the map.
+
 ## Refreshing
 
 Run from the repository root, once per platform:
