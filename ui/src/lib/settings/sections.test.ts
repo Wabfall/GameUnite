@@ -52,7 +52,7 @@ describe("settings sections", () => {
     expect(new Set(SECTIONS).size).toBe(SECTIONS.length);
   });
 
-  it("Interface: language, mode, start, previews", () => {
+  it("Interface: language, previews, sounds", () => {
     const items = sectionItems("interface", settings, emptyContext(), noActions);
     expect(items.map((i) => i.id)).toEqual([
       "language", "sep2", "previews", "previewDelay", "previewSound", "sep3", "uiSounds", "uiSoundVolume",

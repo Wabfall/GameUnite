@@ -834,7 +834,6 @@
   "download.empty": "No downloads.",
   "download.queue": "In the queue",
   "download.completed": "Completed",
-  "set.remote.client.hint": "Pair with a PC that shares its games, then play them from here.",
   "set.remote.found": "PCs on this network",
   "set.remote.found.none": "No other PC found yet",
   "set.remote.client.pair": "Pair",

@@ -834,7 +834,6 @@
   "download.empty": "Aucun téléchargement en cours.",
   "download.queue": "Dans la file",
   "download.completed": "Terminés",
-  "set.remote.client.hint": "Associe un PC qui partage ses jeux, puis joue-y depuis ici.",
   "set.remote.found": "PC sur ce réseau",
   "set.remote.found.none": "Aucun autre PC trouvé pour l'instant",
   "set.remote.client.pair": "Associer",
