@@ -73,6 +73,17 @@ test.describe("launching", () => {
     await gu.pick(/Par défaut/);
     await expect(emu).toContainText("Émulateur : Joue 5 s");
   });
+
+  test("the Quality chip opens the game's quality dialog and follows it", async ({ gu }) => {
+    await gu.nav("accept");
+    const chip = gu.view.locator('[data-act="quality"]');
+    await expect(chip).toContainText("Qualité : Automatique");
+    await chip.click();
+    await gu.pick(/^Qualité/);
+    await gu.pick("Plus fluide");
+    await gu.closeModals();
+    await expect(chip).toContainText("Qualité : Plus fluide");
+  });
 });
 
 test.describe("event scripts", () => {

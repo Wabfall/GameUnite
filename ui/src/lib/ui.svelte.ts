@@ -329,16 +329,6 @@ class Ui {
     }
   }
 
-  async setShowHiddenGames(on: boolean): Promise<void> {
-    try {
-      await api.setShowHiddenGames(on);
-      this.showHiddenGames = on;
-      this.libraryVersion++;
-    } catch (e) {
-      this.notify(this.errorText(e));
-    }
-  }
-
   /** Queues games for the scraper; a message says how many. */
   async scrape(scope: ScrapeScope, name: string, opts: { overwrite?: boolean; kinds?: MediaKind[] } = {}): Promise<void> {
     try {

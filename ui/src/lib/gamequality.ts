@@ -48,9 +48,13 @@ export async function openGameQuality(id: number, name: string, after?: () => vo
     try {
       await api.setGameQuality(id, next);
       ui.edited(id);
-      await after?.();
     } catch (e) {
       ui.notify(ui.errorText(e));
+    }
+    try {
+      await after?.();
+    } catch {
+      /* refresh only: a failed refresh does not make the save fail */
     }
     await openGameQuality(id, name, after, line);
   };

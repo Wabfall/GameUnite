@@ -10,6 +10,8 @@
   import { duration, formatDate, players } from "../lib/format";
   import { t } from "../lib/i18n";
   import { HEART, PLAY } from "../lib/icons";
+  import type { GameQuality } from "../lib/bindings/GameQuality";
+  import { biasLabel, openGameQuality } from "../lib/gamequality";
   import { discName, storeLabel } from "../lib/launch";
   import { art, has, mediaUrl } from "../lib/media";
   import { PreviewPlayer } from "../lib/preview";
@@ -34,6 +36,7 @@
   let choice = $state<EmulatorChoice | null>(null);
   let resume = $state<ResumeInfo | null>(null);
   let discs = $state<string[]>([]);
+  let gq = $state<GameQuality | null>(null);
   let cheevos = $state<GameProgress | null>(null);
   let cheevosId = -1;
   let cheevosSeenVersion = -1;
@@ -64,6 +67,7 @@
         api.discs(id).catch(() => []),
         api.resumeState(id).catch(() => null),
       ]);
+      gq = d && d.summary.systemId !== "pcgames" ? await api.gameQuality(id).catch(() => null) : null;
       if (!d) failed = true;
     } catch {
       failed = true;
@@ -231,6 +235,11 @@
             {#if discs.length}
               <button class="fx chipb" data-act="disc" tabindex="-1" onclick={pickDisc}>
                 {t("game.disc", { name: discName(d.discChoice) })}
+              </button>
+            {/if}
+            {#if gq && ui.mode === "full"}
+              <button class="fx chipb" data-act="quality" tabindex="-1" onclick={() => openGameQuality(g.id, g.name, async () => { gq = await api.gameQuality(g.id).catch(() => gq); })}>
+                {t("game.quality", { value: biasLabel(gq.bias) })}
               </button>
             {/if}
           </div>

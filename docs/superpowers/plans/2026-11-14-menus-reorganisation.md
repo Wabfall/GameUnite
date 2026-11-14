@@ -520,7 +520,7 @@ git commit -m "feat(ui): grouped quick menu and a per-game quality dialog"
 - Modify: `ui/src/views/Game.svelte`
 - Test: `e2e/tests/launch.spec.ts` (new test in the describe that holds "choosing a game's emulator")
 
-- [ ] **Step 1: Write the failing e2e test**
+- [x] **Step 1: Write the failing e2e test**
 
 Add next to "choosing a game's emulator…" in `e2e/tests/launch.spec.ts`:
 
@@ -542,7 +542,7 @@ Add next to "choosing a game's emulator…" in `e2e/tests/launch.spec.ts`:
 Run: `npm run e2e:build && npm run e2e -- --grep "Quality chip"`
 Expected: FAIL, no `[data-act="quality"]`.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 In `ui/src/views/Game.svelte`:
 - Add the imports `import type { GameQuality } from "../lib/bindings/GameQuality";` and `import { biasLabel, openGameQuality } from "../lib/gamequality";`.
@@ -568,7 +568,7 @@ Then, after the `{#if discs.length}…{/if}` block in the actions, add:
 Run: `npm --prefix ui run check && npm run e2e:build && npm run e2e -- --grep "Quality chip"`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add ui/src/views/Game.svelte e2e/tests/launch.spec.ts
