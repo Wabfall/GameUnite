@@ -164,7 +164,7 @@ class Ui {
   homeVersion = $state(0);
   /** Lists of the settings screen to read again (themes, collections…). */
   settingsVersion = $state(0);
-  settingsSection = $state<SectionId>("interface");
+  settingsSection = $state<SectionId>(SECTIONS[0]);
   /** Extra hints a view adds while it is open. */
   extraHints = $state<[Action, string][]>([]);
   /** Latest scraper progress, for the discreet indicator. */
@@ -324,16 +324,6 @@ class Ui {
       await api.setGameHidden(id, hidden);
       this.edited(id);
       this.notify(t(hidden ? "toast.hidden" : "toast.unhidden", { name }));
-    } catch (e) {
-      this.notify(this.errorText(e));
-    }
-  }
-
-  async setShowHiddenGames(on: boolean): Promise<void> {
-    try {
-      await api.setShowHiddenGames(on);
-      this.showHiddenGames = on;
-      this.libraryVersion++;
     } catch (e) {
       this.notify(this.errorText(e));
     }
@@ -605,6 +595,8 @@ class Ui {
       const r = await api.setSetting(path, value);
       this.applySettings(r.settings);
       if (r.reimport) this.importing = true;
+      // Hidden games in or out: the lists already shown reload.
+      if (path === "library.showHiddenGames") this.libraryVersion++;
       if (path.startsWith("input.")) this.inputMap = await api.inputMap();
       if (path === "display.theme") await this.reloadTheme();
       if (path === "language") location.reload();

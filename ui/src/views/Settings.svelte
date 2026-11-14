@@ -2,7 +2,7 @@
   import { tick } from "svelte";
   import { t } from "../lib/i18n";
   import { actions } from "../lib/settings/actions";
-  import { SECTIONS, type SectionId } from "../lib/settings/items";
+  import { SECTION_GROUPS, type SectionId } from "../lib/settings/items";
   import { emptyContext, loadContext, sectionItems, type SectionCtx } from "../lib/settings/sections";
   import { ui } from "../lib/ui.svelte";
   import SettingItems from "../components/SettingItems.svelte";
@@ -47,14 +47,17 @@
     <div class="p-head"><h1>{t("settings.title")}</h1></div>
     <div class="set-cols">
       <nav class="set-nav">
-        {#each SECTIONS as s (s)}
-          <button
-            class="fx set-sec"
-            class:on={ui.settingsSection === s}
-            data-sec={s}
-            tabindex="-1"
-            onclick={() => (ui.settingsSection = s)}>{t(`settings.sec.${s}`)}</button
-          >
+        {#each SECTION_GROUPS as g (g.id)}
+          <div class="set-group">{t(`settings.group.${g.id}`)}</div>
+          {#each g.sections as s (s)}
+            <button
+              class="fx set-sec"
+              class:on={ui.settingsSection === s}
+              data-sec={s}
+              tabindex="-1"
+              onclick={() => (ui.settingsSection = s)}>{t(`settings.sec.${s}`)}</button
+            >
+          {/each}
         {/each}
       </nav>
       <div class="set-panel">

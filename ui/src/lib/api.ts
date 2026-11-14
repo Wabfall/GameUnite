@@ -221,7 +221,6 @@ export const api = {
   editGame: (id: number, field: EditField, value: EditValue) => invoke<void>("edit_game", { id, field, value }),
   resetField: (id: number, field: EditField) => invoke<void>("reset_field", { id, field }),
   setGameHidden: (id: number, hidden: boolean) => invoke<void>("set_game_hidden", { id, hidden }),
-  setShowHiddenGames: (on: boolean) => invoke<void>("set_show_hidden_games", { on }),
   coverFrom: (id: number, kind: MediaKind) => invoke<void>("cover_from", { id, kind }),
   scrape: (scope: ScrapeScope, overwrite: boolean | null = null, kinds: MediaKind[] | null = null) =>
     invoke<number>("scrape", { scope, overwrite, kinds }),

@@ -9,14 +9,12 @@ export type MenuAction =
   | "add_to_collection"
   | "remove_from_collection"
   | "emulator"
+  | "game_quality"
   | "edit"
   | "scrape_game"
   | "hide_game"
   | "unhide_game"
   | "scrape_system"
-  | "scraper"
-  | "show_hidden_games"
-  | "hide_hidden_games"
   | "rename"
   | "delete"
   | "move_up"
@@ -30,14 +28,15 @@ export type MenuAction =
   | "exclude_pc"
   | "screensaver"
   | "mode"
-  | "code"
   | "stop_game"
   | "quit";
 
 /** What the quick menu is about. */
 export type MenuCtx = {
   mode: Mode;
-  game?: { id: number; name: string; collections: number; hidden?: boolean; pc?: string };
+  game?: { id: number; name: string; collections: number; hidden?: boolean; pc?: string;
+    /** The game has quality settings (not a PC game). */
+    quality?: boolean };
   /** System page shown. */
   system?: { id: string; name: string };
   /** Custom collection whose page is shown and holds `game`. */
@@ -47,34 +46,46 @@ export type MenuCtx = {
   list?: { sort: SortBy };
   collectionsTab: boolean;
   showHidden: boolean;
-  showHiddenGames?: boolean;
-  hasCode: boolean;
   /** Name of the game running (GameUnite brought in front during a game). */
   playing?: string;
 };
 
-/** Entries in order; Kiosk and Kid modes keep only those that change nothing (spec §8). */
-export function menuEntries(c: MenuCtx): MenuAction[] {
+export type MenuGroupId = "top" | "list" | "game" | "system" | "collection" | "app";
+/** Entries under one heading of the quick menu (`top` has none). */
+export type MenuGroup = { id: MenuGroupId; entries: MenuAction[] };
+
+/** The quick menu: what has the focus first, GameUnite's own entries last; Kiosk and Kid
+ * modes keep only those that change nothing (spec §8). Empty groups are dropped. */
+export function menuGroups(c: MenuCtx): MenuGroup[] {
   const full = c.mode === "full";
-  const out: MenuAction[] = c.playing ? ["stop_game", "surprise"] : ["surprise"];
-  if (c.list) out.push("filter", "letter");
+  const groups: MenuGroup[] = [
+    { id: "top", entries: c.playing ? ["stop_game", "surprise"] : ["surprise"] },
+    { id: "list", entries: c.list ? ["filter", "letter"] : [] },
+  ];
   if (full && c.game) {
-    out.push("add_to_collection");
-    if (c.inCollection) out.push("remove_from_collection");
-    out.push("emulator");
-    if (c.game.pc) out.push("exclude_pc");
-    out.push("edit", "scrape_game", c.game.hidden ? "unhide_game" : "hide_game");
+    const g: MenuAction[] = ["add_to_collection"];
+    if (c.inCollection) g.push("remove_from_collection");
+    g.push("emulator");
+    if (c.game.quality) g.push("game_quality");
+    g.push("edit", "scrape_game", c.game.hidden ? "unhide_game" : "hide_game");
+    if (c.game.pc) g.push("exclude_pc");
+    groups.push({ id: "game", entries: g });
   }
-  if (full && c.system) out.push("scrape_system");
-  if (full && c.collection) {
-    if (c.collection.kind !== "auto") out.push("rename", "delete", "move_up", "move_down");
-    out.push("group", c.collection.hidden ? "unhide" : "hide");
+  if (full && c.system) groups.push({ id: "system", entries: ["scrape_system"] });
+  if (full && (c.collection || c.collectionsTab)) {
+    const col: MenuAction[] = [];
+    if (c.collection) {
+      if (c.collection.kind !== "auto") col.push("rename", "delete", "move_up", "move_down");
+      col.push("group", c.collection.hidden ? "unhide" : "hide");
+    }
+    if (c.collectionsTab) col.push(c.showHidden ? "hide_hidden" : "show_hidden");
+    groups.push({ id: "collection", entries: col });
   }
-  if (full && c.collectionsTab) out.push(c.showHidden ? "hide_hidden" : "show_hidden");
-  if (full) out.push(c.showHiddenGames ? "hide_hidden_games" : "show_hidden_games", "scraper");
-  if (full) out.push("settings");
-  out.push("screensaver", "mode");
-  if (full) out.push("code");
-  out.push("quit");
-  return out;
+  groups.push({ id: "app", entries: full ? ["settings", "screensaver", "mode", "quit"] : ["screensaver", "mode", "quit"] });
+  return groups.filter((g) => g.entries.length);
+}
+
+/** The entries in order, without the groups. */
+export function menuEntries(c: MenuCtx): MenuAction[] {
+  return menuGroups(c).flatMap((g) => g.entries);
 }

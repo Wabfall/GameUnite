@@ -18,13 +18,20 @@ test.describe("settings", () => {
   test("LB / RB switch sections, B goes back", async ({ gu }) => {
     await openSettings(gu);
     const on = gu.view.locator(".set-sec.on");
-    await expect(on).toHaveAttribute("data-sec", "interface");
+    await expect(on).toHaveAttribute("data-sec", "emulators");
     await gu.nav("tab_next");
-    await expect(on).toHaveAttribute("data-sec", "home");
+    await expect(on).toHaveAttribute("data-sec", "quality");
     await gu.nav("tab_prev", "tab_prev");
     await expect(on).toHaveAttribute("data-sec", "about");
     await gu.nav("back");
     await expect(gu.view.locator(".settings")).toHaveCount(0);
+  });
+
+  test("the top bar opens Settings, in Full mode only", async ({ gu }) => {
+    await gu.page.locator('.top [data-act="settings"]').click();
+    await expect(gu.view.locator(".settings")).toBeVisible();
+    await expect(gu.view.locator(".set-sec.on")).toHaveAttribute("data-sec", "emulators");
+    await expect(gu.view.locator(".set-group").first()).toHaveText("Jeux et émulation");
   });
 
   test("a choice is saved to settings.json: forced-kill delay", async ({ gu }) => {

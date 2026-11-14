@@ -35,7 +35,8 @@ export function looksLikeGatekeeper(exitCode: number | null, log: string[]): boo
   );
 }
 
-export type ChoiceOption = { id: string; label: string; detail?: string; image?: string; disabled?: boolean; on?: boolean };
+/** One line of a choice dialog. `heading`: a title line between groups, never focused nor picked. */
+export type ChoiceOption = { id: string; label: string; detail?: string; image?: string; disabled?: boolean; on?: boolean; heading?: boolean };
 
 export function isFailure(e: unknown): e is LaunchFailure {
   return typeof e === "object" && e !== null && "kind" in e && "message" in e && "id" in e;

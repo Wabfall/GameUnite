@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { setLanguage } from "../i18n";
 import type { Actions } from "./actions";
+import { SECTIONS, SECTION_GROUPS } from "./items";
 import { emptyContext, sectionItems, subItems } from "./sections";
 import type { SectionCtx } from "./sections";
 import type { Settings } from "../bindings/Settings";
@@ -14,13 +15,47 @@ export const settings = {
   screensaver: { delayMin: 10, kind: "video", source: "all" },
 } as unknown as Settings;
 
+/** Every settings group a builder reads. */
+const every = {
+  ...settings,
+  input: { nintendoConfirmEast: true, glyphs: "auto", profiles: {}, keyboard: {}, exitButtons: ["select", "start"] },
+  launch: { emulatorWindow: "fullscreen", exitCombo: true, killAfterS: 6, pcKillAfterS: 12, selfExitEmulators: [], pauseInterface: true, minimizeOnLaunch: false, returnToFront: true, trackPlaytime: true, emulatorLogs: {} },
+  esde: { writeBack: true },
+  esdeDataDir: null,
+  esdeInstallDir: null,
+  romDir: null,
+  pcGames: { steam: true, epic: true, ubisoft: true, gog: true, ea: true, battlenet: true, xbox: true, showOwned: true, steamId: null, exclude: [], hideEsdeDuplicates: true, pauseWhilePlaying: true },
+  library: { purgeMissingAfterDays: 30, hiddenSystems: [], systemOrder: [], showHiddenGames: false },
+  kid: { maxAge: null, collections: [] },
+  events: { timeoutS: 10 },
+  updates: { enabled: false, endpoint: "" },
+  display: { theme: "salon", density: "auto", textScale: 100, overscan: 0 },
+  quality: { forcedTier: null, widescreen: true },
+  cheevos: { hardcore: false },
+  scraper: { sources: [], regions: [], languages: [], media: [], fields: [], overwrite: false, duringGame: false, retryDays: 30 },
+  remote: { prefer: "local", passResolution: true, hostEnabled: true, hostName: null, sharedSystems: [], port: 47990 },
+} as unknown as Settings;
+const everyCtx: SectionCtx = { ...emptyContext(), about: { version: "0.1.0", configDir: "C:\\cfg", logDir: "C:\\logs", portable: false, updatesReady: false } };
+
 describe("settings sections", () => {
   beforeEach(() => setLanguage("fr"));
 
-  it("Interface: language, mode, start, previews", () => {
+  it("five groups, games first, every section listed once", () => {
+    expect(SECTION_GROUPS.map((g) => g.id)).toEqual(["games", "library", "interface", "family", "system"]);
+    expect(SECTIONS).toEqual([
+      "emulators", "quality", "gamepads", "launch", "cheevos",
+      "library", "stores", "scraper",
+      "interface", "theme", "home", "controls", "saver",
+      "parental",
+      "startup", "remote", "host", "events", "setup", "about",
+    ]);
+    expect(new Set(SECTIONS).size).toBe(SECTIONS.length);
+  });
+
+  it("Interface: language, previews, sounds", () => {
     const items = sectionItems("interface", settings, emptyContext(), noActions);
     expect(items.map((i) => i.id)).toEqual([
-      "language", "mode", "code", "sep1", "startFullscreen", "startWithWindows", "addToSteam", "sep2", "previews", "previewDelay", "previewSound", "sep3", "uiSounds", "uiSoundVolume",
+      "language", "sep2", "previews", "previewDelay", "previewSound", "sep3", "uiSounds", "uiSoundVolume",
     ]);
     const lang = items[0];
     if (lang.kind !== "choice") throw new Error();
@@ -61,7 +96,10 @@ describe("settings sections", () => {
     const ids = (id: Parameters<typeof sectionItems>[0]) => sectionItems(id, full, ctx, noActions).map((i) => i.id);
     expect(ids("launch")).toContain("killAfterS");
     expect(ids("launch")[0]).toBe("emulatorWindow");
-    expect(ids("launch")).toContain("writeBack");
+    expect(ids("launch")).not.toContain("writeBack");
+    expect(ids("launch")).not.toContain("exitCombo");
+    expect(ids("launch")).not.toContain("emulators");
+    expect(ids("library")).toContain("writeBack");
     const lib = sectionItems("library", full, ctx, noActions);
     expect(lib.find((i) => i.id === "systems")).toMatchObject({ value: "1 / 2" });
     expect(ids("events")).toEqual(["ev:game-start", "timeout", "folder"]);
@@ -77,11 +115,31 @@ describe("settings sections", () => {
     } as unknown as Settings;
     const map = { profiles: { xbox: { accept: "south", favorite: "north" } }, customized: [] };
     const ids = sectionItems("controls", s, { ...emptyContext(), inputMap: map }, noActions).map((i) => i.id);
-    expect(ids).toEqual(["glyphs", "confirmEast", "sep1", "pad:xbox", "pad:playstation", "pad:nintendo", "pad:generic", "keyboard", "sep2", "exitCombo", "exitButtons", "sep3", "players"]);
+    expect(ids).toEqual(["glyphs", "confirmEast", "sep1", "pad:xbox", "pad:playstation", "pad:nintendo", "pad:generic", "keyboard"]);
     const pad = subItems("pad:xbox", s, map, noActions);
     expect(pad.filter((i) => i.kind === "action" && i.id.startsWith("act:")).length).toBe(10);
     expect(pad.find((i) => i.id === "act:accept")).toMatchObject({ value: "A" });
     expect(subItems("keyboard", s, map, noActions).find((i) => i.id === "key:favorite")).toMatchObject({ value: "F" });
+  });
+
+  it("Startup, In-game controllers and Emulators hold what moved there", () => {
+    const s = { ...settings, input: { glyphs: "auto", exitButtons: ["select", "start"] }, launch: { exitCombo: true } } as unknown as Settings;
+    expect(sectionItems("startup", s, emptyContext(), noActions).map((i) => i.id)).toEqual(["startFullscreen", "startWithWindows", "addToSteam"]);
+    expect(sectionItems("gamepads", s, emptyContext(), noActions).map((i) => i.id)).toEqual(["players", "sep1", "exitCombo", "exitButtons"]);
+    expect(sectionItems("emulators", s, emptyContext(), noActions).map((i) => i.id)).toEqual(["list", "perSystem", "bios"]);
+  });
+
+  it("no setting and no action has two homes", () => {
+    const seen = new Map<string, string>();
+    for (const sec of SECTIONS) {
+      for (const it of sectionItems(sec, every, everyCtx, noActions)) {
+        if (it.kind === "sep" || it.kind === "info") continue;
+        const key = it.kind === "action" ? `action:${it.label}` : `path:${it.path}`;
+        const other = seen.get(key);
+        if (other && other !== sec) throw new Error(`${key} is in ${other} and ${sec}`);
+        seen.set(key, sec);
+      }
+    }
   });
 
   it("Theme: Salon can only be duplicated; a user theme has its own lines", () => {
@@ -132,17 +190,31 @@ describe("settings sections", () => {
     ]);
   });
 
-  it("lists every store in the Stores section", () => {
-    const s = {
-      ...settings,
-      pcGames: {
-        steam: true, epic: true, ubisoft: true, gog: true, ea: true, battlenet: true, xbox: true,
-        showOwned: true, steamId: null, exclude: [], hideEsdeDuplicates: true,
-      },
-    } as unknown as Settings;
-    const ids = sectionItems("stores", s, emptyContext(), noActions).map((i) => i.id);
-    expect(ids).toEqual(
-      expect.arrayContaining(["steam", "steamAccount", "epic", "gog", "ubisoft", "ea", "battlenet", "xbox", "showOwned"]),
-    );
+  it("PC games: each store with its account, then tools, display, downloads", () => {
+    expect(sectionItems("stores", every, emptyContext(), noActions).map((i) => i.id)).toEqual([
+      "steam", "steamAccount",
+      "epic", "epicAccount", "epicPhone",
+      "gog", "gogAccount", "gogPhone", "toolsNote",
+      "ubisoft", "ea", "battlenet", "xbox",
+      "sep1", "gogLocal", "legendaryLocal",
+      "sep2", "showOwned", "dupes", "exclude",
+      "sep3", "pauseDownloads",
+    ]);
+  });
+
+  it("remote play: client and host are two sections; removing lines say so", () => {
+    const ctx: SectionCtx = {
+      ...emptyContext(),
+      remoteClientHosts: [{ id: "h1", name: "Salon", addr: "192.168.1.5", online: true, macs: [] }],
+      remoteDevices: [{ id: "d1", name: "iPhone", pairedAt: 0, lastSeen: null }],
+    };
+    const client = sectionItems("remote", every, ctx, noActions);
+    expect(client.map((i) => i.id)).toEqual(["remoteFoundNone", "remoteAddress", "remoteHost:h1", "remotePrefer", "remotePassResolution"]);
+    expect(client.find((i) => i.id === "remoteHost:h1")).toMatchObject({ value: expect.stringMatching(/· Oublier$/) });
+    const host = sectionItems("host", every, ctx, noActions);
+    expect(host.map((i) => i.id)).toEqual([
+      "remoteHost", "remoteName", "remoteSystems", "remotePort", "remoteFingerprint", "remoteApollo", "remoteApolloAdd", "remoteWol", "remoteSep", "remoteDev:d1",
+    ]);
+    expect(host.find((i) => i.id === "remoteDev:d1")).toMatchObject({ value: expect.stringMatching(/· Retirer$/) });
   });
 });

@@ -112,7 +112,7 @@ export async function loadContext(): Promise<SectionCtx> {
 
 const toggle = (id: string, label: string, path: string, needs?: Need): Item => ({ kind: "toggle", id, label, path, needs });
 
-function interfaceItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
+function interfaceItems(_s: Settings, _c: SectionCtx, _a: Actions): Item[] {
   const loc = locale();
   return [
     {
@@ -126,15 +126,6 @@ function interfaceItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
         { value: "en", label: "English" },
       ],
     },
-    { kind: "action", id: "mode", label: t("set.mode"), value: t(`mode.${s.interface.mode}`), run: a.changeMode },
-    { kind: "action", id: "code", label: t(c.hasCode ? "menu.code.change" : "menu.code.set"), run: a.newCode },
-    { kind: "sep", id: "sep1" },
-    toggle("startFullscreen", t("set.startFullscreen"), "interface.startFullscreen"),
-    toggle("startWithWindows", t("set.startWithWindows"), "interface.startWithWindows", "canAutostart"),
-    { kind: "action", id: "addToSteam", label: t("set.addToSteam"), needs: "canAddToSteam", run: a.addToSteam },
-    ...(ui.capabilities?.platform === "android"
-      ? [{ kind: "action" as const, id: "homeApp", label: t("set.homeApp"), run: a.setHomeApp }]
-      : []),
     { kind: "sep", id: "sep2" },
     toggle("previews", t("set.previews"), "interface.previews"),
     {
@@ -195,7 +186,18 @@ function saverItems(_s: Settings, c: SectionCtx, a: Actions): Item[] {
   ];
 }
 
-function launchItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
+function startupItems(_s: Settings, _c: SectionCtx, a: Actions): Item[] {
+  return [
+    toggle("startFullscreen", t("set.startFullscreen"), "interface.startFullscreen"),
+    toggle("startWithWindows", t("set.startWithWindows"), "interface.startWithWindows", "canAutostart"),
+    { kind: "action", id: "addToSteam", label: t("set.addToSteam"), needs: "canAddToSteam", run: a.addToSteam },
+    ...(ui.capabilities?.platform === "android"
+      ? [{ kind: "action" as const, id: "homeApp", label: t("set.homeApp"), run: a.setHomeApp }]
+      : []),
+  ];
+}
+
+function launchItems(s: Settings, _c: SectionCtx, a: Actions): Item[] {
   const secs = (list: number[]) => list.map((n) => ({ value: n, label: `${n} s` }));
   return [
     {
@@ -209,7 +211,6 @@ function launchItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
         detail: v === "windowed" ? t("set.emulatorWindow.windowedDetail") : undefined,
       })),
     },
-    toggle("exitCombo", t("set.exitCombo"), "launch.exitCombo", "hasExitCombo"),
     { kind: "choice", id: "killAfterS", label: t("set.killAfter"), path: "launch.killAfterS", options: secs([3, 6, 10, 15, 30]), needs: "canWatchProcess" },
     { kind: "choice", id: "pcKillAfterS", label: t("set.pcKillAfter"), path: "launch.pcKillAfterS", options: secs([6, 12, 20, 30, 60]), needs: "canKillGame" },
     {
@@ -224,21 +225,19 @@ function launchItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
     toggle("minimizeOnLaunch", t("set.minimizeOnLaunch"), "launch.minimizeOnLaunch"),
     toggle("returnToFront", t("set.returnToFront"), "launch.returnToFront"),
     toggle("trackPlaytime", t("set.trackPlaytime"), "launch.trackPlaytime"),
-    toggle("writeBack", t("set.writeBack"), "esde.writeBack"),
-    { kind: "sep", id: "sep2" },
+  ];
+}
+
+function emulatorsItems(_s: Settings, c: SectionCtx, a: Actions): Item[] {
+  return [
+    { kind: "action", id: "list", label: t("set.emulators.open"), needs: "canConfigureEmulators", run: a.openEmulators },
     {
       kind: "action",
-      id: "emulators",
+      id: "perSystem",
       label: t("set.emulators"),
       value: plural("meta.systems", c.systems.filter((x) => !x.hidden).length),
       run: () => a.systemEmulators(c.systems),
     },
-  ];
-}
-
-function emulatorsItems(_s: Settings, _c: SectionCtx, a: Actions): Item[] {
-  return [
-    { kind: "action", id: "list", label: t("set.emulators.open"), needs: "canConfigureEmulators", run: a.openEmulators },
     { kind: "action", id: "bios", label: t("set.emulators.bios"), needs: "canConfigureEmulators", run: a.openSystemFiles },
   ];
 }
@@ -347,6 +346,7 @@ function libraryItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
     { kind: "sep", id: "sep1" },
     toggle("showHidden", t("set.showHiddenGames"), "library.showHiddenGames"),
     { kind: "action", id: "importFrontend", label: t("frontends.settings"), run: a.openImportFrontend },
+    toggle("writeBack", t("set.writeBack"), "esde.writeBack"),
     { kind: "sep", id: "sep2" },
     {
       kind: "choice",
@@ -472,12 +472,10 @@ function storesItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
     },
     { kind: "action", id: "gogPhone", label: t("store.phone"), value: "", run: () => connectByCode("gog") },
     { kind: "info", id: "toolsNote", label: "", value: t("store.tools.note") },
-    toggle("pauseDownloads", t("download.pause_while_playing"), "pcGames.pauseWhilePlaying"),
     toggle("ubisoft", "Ubisoft Connect", "pcGames.ubisoft"),
     toggle("ea", "EA app", "pcGames.ea"),
     toggle("battlenet", "Battle.net", "pcGames.battlenet"),
     toggle("xbox", "Xbox", "pcGames.xbox"),
-    toggle("showOwned", t("store.showOwned"), "pcGames.showOwned"),
     { kind: "sep", id: "sep1" },
     {
       kind: "info",
@@ -492,6 +490,7 @@ function storesItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
       value: t(st?.legendary ? "store.local.found" : "store.local.missing"),
     },
     { kind: "sep", id: "sep2" },
+    toggle("showOwned", t("store.showOwned"), "pcGames.showOwned"),
     toggle("dupes", t("set.hideEsdeDuplicates"), "pcGames.hideEsdeDuplicates"),
     {
       kind: "action",
@@ -500,21 +499,13 @@ function storesItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
       value: plural("meta.games", s.pcGames.exclude.length),
       run: () => a.editList("pcGames.exclude", t("set.pcExclude"), s.pcGames.exclude, false),
     },
+    { kind: "sep", id: "sep3" },
+    toggle("pauseDownloads", t("download.pause_while_playing"), "pcGames.pauseWhilePlaying"),
   ];
 }
 
 function remoteItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
-  const systems = [
-    { value: "pcgames", label: t("set.remote.pc") },
-    ...c.systems.filter((x) => !x.hidden).map((x) => ({ value: x.id, label: x.fullName })),
-  ];
   const items: Item[] = [];
-  items.push({
-    kind: "info",
-    id: "remoteClientTitle",
-    label: t("set.remote.client.title"),
-    value: t("set.remote.client.hint"),
-  });
   if (c.remoteFound.length) {
     for (const h of c.remoteFound) {
       items.push({
@@ -540,7 +531,7 @@ function remoteItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
         kind: "action",
         id: `remoteHost:${h.id}`,
         label: hostLabel(h),
-        value: t(`set.remote.client.${hostState(h)}`),
+        value: `${t(`set.remote.client.${hostState(h)}`)} · ${t("set.remote.client.forget")}`,
         run: () => a.forgetRemoteHost(h),
       });
     }
@@ -558,13 +549,15 @@ function remoteItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
     ],
   });
   items.push(toggle("remotePassResolution", t("set.remote.client.passResolution"), "remote.passResolution"));
-  items.push({ kind: "sep", id: "remoteClientSep" });
-  items.push({
-    kind: "info",
-    id: "remoteHostTitle",
-    label: t("set.remote.host.title"),
-    value: "",
-  });
+  return items;
+}
+
+function hostItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
+  const systems = [
+    { value: "pcgames", label: t("set.remote.pc") },
+    ...c.systems.filter((x) => !x.hidden).map((x) => ({ value: x.id, label: x.fullName })),
+  ];
+  const items: Item[] = [];
   items.push(
     toggle("remoteHost", t("set.remote.host"), "remote.hostEnabled"),
     {
@@ -622,7 +615,7 @@ function remoteItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
         kind: "action",
         id: `remoteDev:${d.id}`,
         label: d.name,
-        value: new Date(d.pairedAt * 1000).toLocaleDateString(locale()),
+        value: `${new Date(d.pairedAt * 1000).toLocaleDateString(locale())} · ${t("set.remote.remove")}`,
         run: () => a.removeRemoteDevice(d),
       });
     }
@@ -736,7 +729,6 @@ function labelsFor(s: Settings, kind: PadKind): PadKind {
 }
 
 function controlsItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
-  const labels = labelsFor(s, "xbox");
   return [
     {
       kind: "choice",
@@ -757,7 +749,14 @@ function controlsItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
       }),
     ),
     { kind: "action", id: "keyboard", label: t("set.keyboard"), run: () => a.openSub("keyboard", t("set.keyboard")) },
-    { kind: "sep", id: "sep2" },
+  ];
+}
+
+function gamepadsItems(s: Settings, _c: SectionCtx, a: Actions): Item[] {
+  const labels = labelsFor(s, "xbox");
+  return [
+    { kind: "action", id: "players", label: t("set.controls.players"), run: a.openPlayers },
+    { kind: "sep", id: "sep1" },
     toggle("exitCombo", t("set.exitCombo"), "launch.exitCombo", "hasExitCombo"),
     {
       kind: "action",
@@ -770,8 +769,6 @@ function controlsItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
       }),
       run: () => a.pickExitButtons(labels, REMAP_BUTTONS),
     },
-    { kind: "sep", id: "sep3" },
-    { kind: "action", id: "players", label: t("set.controls.players"), run: a.openPlayers },
   ];
 }
 
@@ -997,6 +994,9 @@ const BUILDERS: Partial<Record<SectionId, Builder>> = {
   events: eventsItems,
   setup: setupItems,
   about: aboutItems,
+  gamepads: gamepadsItems,
+  startup: startupItems,
+  host: hostItems,
 };
 
 export function sectionItems(

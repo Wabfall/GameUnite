@@ -245,7 +245,10 @@ pub struct Running {
     started: Instant,
     emulator: Option<PathBuf>,
     label: Option<String>,
+    /// "Close the game" (quick menu, remote client): always closes.
     stop: Arc<AtomicBool>,
+    /// The exit combo: left to an emulator that exits by itself on it.
+    combo: Arc<AtomicBool>,
 }
 
 /// Runs the game-start scripts, starts the game and opens its session.
@@ -423,6 +426,7 @@ pub fn start(
             emulator,
             label,
             stop: Arc::new(AtomicBool::new(false)),
+            combo: Arc::new(AtomicBool::new(false)),
         },
         started,
     ))
@@ -438,9 +442,15 @@ impl Running {
         self.session
     }
 
-    /// Set it (exit combo) to close the game: its windows first, then its processes.
+    /// Set it ("Close the game") to close the game: its windows first, then its processes.
     pub fn stop_flag(&self) -> Arc<AtomicBool> {
         self.stop.clone()
+    }
+
+    /// Set it (exit combo) to close the game, unless its emulator exits by itself on the combo
+    /// (`launch.selfExitEmulators`, RetroArch by default): closing it too would skip its save.
+    pub fn combo_flag(&self) -> Arc<AtomicBool> {
+        self.combo.clone()
     }
 
     /// Android: the signal the app state sets when the app comes back to the front.
@@ -482,9 +492,13 @@ impl Running {
             let Some(watch) = self.watch.as_mut() else {
                 break Status::NeverStarted;
             };
-            if stopping.is_none() && self.stop.swap(false, Ordering::SeqCst) && !self_exit {
-                watch.close();
-                stopping = Some(Instant::now());
+            if stopping.is_none() {
+                let asked = self.stop.swap(false, Ordering::SeqCst);
+                let combo = self.combo.swap(false, Ordering::SeqCst) && !self_exit;
+                if asked || combo {
+                    watch.close();
+                    stopping = Some(Instant::now());
+                }
             }
             if let Some(t) = stopping {
                 if !killed && t.elapsed() >= grace {

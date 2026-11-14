@@ -61,7 +61,7 @@ pub fn start(app: AppHandle) {
             if !state.settings().launch.exit_combo {
                 return;
             }
-            if state.request_stop() {
+            if state.request_combo_stop() {
                 tracing::info!("exit combo: closing the game");
             } else if state.in_game() {
                 tracing::warn!("exit combo: the game is still starting, not closed");

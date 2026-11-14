@@ -1,6 +1,6 @@
 <script lang="ts">
   import { locale, t } from "../lib/i18n";
-  import { HEART, SEARCH } from "../lib/icons";
+  import { HEART, SEARCH, SLIDERS } from "../lib/icons";
   import { TABS, ui, type Tab } from "../lib/ui.svelte";
   import { overall } from "../lib/downloads";
   import DownloadRing from "./DownloadRing.svelte";
@@ -37,5 +37,17 @@
     </button>
   {/if}
   <InstallProgress />
+  {#if ui.mode === "full"}
+    <button
+      class="fx top-set"
+      data-act="settings"
+      tabindex="-1"
+      title={t("settings.title")}
+      aria-label={t("settings.title")}
+      onclick={() => (ui.top?.kind === "settings" ? undefined : ui.open({ kind: "settings" }))}
+    >
+      <svg viewBox="0 0 24 24"><path d={SLIDERS} /></svg>
+    </button>
+  {/if}
   <div class="clock">{now.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })}</div>
 </header>
