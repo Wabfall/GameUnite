@@ -27,3 +27,20 @@ test.describe("landscape formats", () => {
     expect(await px(gu, ".top .tab", "font-size")).toBe(15);
   });
 });
+
+test.describe("narrow (phone upright)", () => {
+  test("bottom tab bar instead of the top tabs; a tap switches tab", async ({ gu }) => {
+    await resize(gu, 384, 832, "narrow");
+    await expect(gu.page.locator(".bnav")).toBeVisible();
+    await expect(gu.page.locator(".top .tabs")).toBeHidden();
+    await gu.page.locator('.bnav [data-tab="systems"]').click();
+    await expect(gu.page.locator('.bnav [data-tab="systems"]')).toHaveClass(/\bon\b/);
+    await expect(gu.view.locator('.fx[data-sys="snes"]')).toBeVisible();
+  });
+
+  test("back from a tab reaches the bottom bar with the pad", async ({ gu }) => {
+    await resize(gu, 384, 832, "narrow");
+    await gu.nav("back");
+    await expect(gu.page.locator(".bnav .fx.f")).toHaveCount(1);
+  });
+});

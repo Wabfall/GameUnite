@@ -236,7 +236,7 @@ Check each selector exists in `salon.css` (`grep -n "^\.hero-name\|^\.blurb\|^\.
 
 **Files:** Create `ui/src/components/BottomNav.svelte`; modify `ui/src/App.svelte`, `ui/src/styles/formats.css`, `e2e/tests/formats.spec.ts`
 
-- [ ] **Step 1: Failing e2e** — append to `formats.spec.ts`:
+- [x] **Step 1: Failing e2e** — append to `formats.spec.ts`:
 
 ```ts
 test.describe("narrow (phone upright)", () => {
@@ -257,9 +257,9 @@ test.describe("narrow (phone upright)", () => {
 });
 ```
 
-- [ ] **Step 2: Run, see it fail** (no `.bnav`).
+- [x] **Step 2: Run, see it fail** (no `.bnav`).
 
-- [ ] **Step 3: Component** (`ui/src/components/BottomNav.svelte`)
+- [x] **Step 3: Component** (`ui/src/components/BottomNav.svelte`)
 
 ```svelte
 <script lang="ts">
@@ -289,7 +289,7 @@ test.describe("narrow (phone upright)", () => {
 
 Check `TABS` is exactly `home, systems, collections, favorites, search` (`grep -n "export const TABS" ui/src/lib/ui.svelte.ts`); give every tab an icon.
 
-- [ ] **Step 4: Mount and focus.** In `ui/src/App.svelte`: import `BottomNav`, add `let bottomEl = $state<HTMLElement>();`, render after `<TopBar …/>`:
+- [x] **Step 4: Mount and focus.** In `ui/src/App.svelte`: import `BottomNav`, add `let bottomEl = $state<HTMLElement>();`, render after `<TopBar …/>`:
 
 ```svelte
 {#if ui.format === "narrow" && !ui.pages.length}
@@ -306,7 +306,7 @@ engine.set(tabsEl?.querySelector<HTMLElement>(`[data-tab="${ui.tab}"]`) ?? null)
 
 (same change for the `[data-tab="home"]` call).
 
-- [ ] **Step 5: CSS** — append to `formats.css`:
+- [x] **Step 5: CSS** — append to `formats.css`:
 
 ```css
 /* ---- narrow: phone or Fold cover held upright (width < 600) ---- */
@@ -320,8 +320,8 @@ engine.set(tabsEl?.querySelector<HTMLElement>(`[data-tab="${ui.tab}"]`) ?? null)
 :root[data-format="narrow"] .scroller { padding-bottom: calc(var(--bnav-h) + 24px); }
 ```
 
-- [ ] **Step 6: Run** `formats\.spec` (5 passed) and `navigation\.spec` (unchanged at 1600 × 900).
-- [ ] **Step 7: Commit:** `git add -A ui/src e2e/tests && git commit -m "feat(ui): bottom tab bar in the narrow format"`
+- [x] **Step 6: Run** `formats\.spec` (5 passed) and `navigation\.spec` (unchanged at 1600 × 900).
+- [x] **Step 7: Commit:** `git add -A ui/src e2e/tests && git commit -m "feat(ui): bottom tab bar in the narrow format"`
 
 ### Task 5: Narrow home
 

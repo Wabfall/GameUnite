@@ -43,3 +43,13 @@
 :root[data-format="medium"] .lane { gap: 12px; padding: 12px var(--gr) 30px var(--gl); }
 :root[data-format="medium"] .hints { font-size: calc(13px * var(--fs)); }
 :root[data-format="medium"] .p-head h1 { font-size: calc(34px * var(--fs)); }
+
+/* ---- narrow: phone or Fold cover held upright (width < 600) ---- */
+:root[data-format="narrow"] { --gl: max(16px, env(safe-area-inset-left, 0px)); --gr: max(16px, env(safe-area-inset-right, 0px)); --bnav-h: 66px; }
+:root[data-format="narrow"] .top .tabs, :root[data-format="narrow"] .top .clock { display: none; }
+.bnav { position: fixed; z-index: 7; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, 1fr); height: calc(var(--bnav-h, 66px) + env(safe-area-inset-bottom, 0px)); padding-bottom: env(safe-area-inset-bottom, 0px); box-sizing: border-box; background: rgba(var(--ink-rgb), .94); border-top: 1px solid var(--glass-hi); }
+.bnav button { display: grid; justify-items: center; align-content: center; gap: 4px; border: 0; background: none; color: var(--fg-faint); font: 600 calc(10.5px * var(--fs)) / 1 var(--text); cursor: pointer; outline: none; }
+.bnav button.on, .bnav button.f { color: var(--fg); }
+.bnav svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+:root[data-format="narrow"] .hints { left: var(--gl); right: var(--gr); justify-content: center; bottom: calc(var(--bnav-h) + 10px + env(safe-area-inset-bottom, 0px)); }
+:root[data-format="narrow"] .scroller { padding-bottom: calc(var(--bnav-h) + 24px); }

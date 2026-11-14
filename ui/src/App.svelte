@@ -32,6 +32,7 @@
   import Stage from "./components/Stage.svelte";
   import TextModal from "./components/TextModal.svelte";
   import Toast from "./components/Toast.svelte";
+  import BottomNav from "./components/BottomNav.svelte";
   import TopBar from "./components/TopBar.svelte";
   import CollectionPage from "./views/CollectionPage.svelte";
   import Collections from "./views/Collections.svelte";
@@ -59,6 +60,8 @@
   import Unrecognised from "./views/Unrecognised.svelte";
 
   let topEl = $state<HTMLElement>();
+  let bottomEl = $state<HTMLElement>();
+  const tabsEl = () => (ui.format === "narrow" ? bottomEl : topEl);
   const activeView = () => document.querySelector<HTMLElement>("#views > .view:not([hidden])");
 
   const engine = new FocusEngine({
@@ -66,7 +69,7 @@
       const modal = document.querySelector<HTMLElement>("#modal .panel");
       if (modal) return [modal];
       const out: HTMLElement[] = [];
-      if (ui.pages.length === 0 && topEl) out.push(topEl);
+      if (ui.pages.length === 0 && tabsEl()) out.push(tabsEl()!);
       const v = activeView();
       if (v) out.push(v);
       return out;
@@ -178,13 +181,13 @@
       return;
     }
     if (await ui.back()) return;
-    if (!engine.cur?.closest(".top")) {
-      engine.set(topEl?.querySelector<HTMLElement>(`[data-tab="${ui.tab}"]`) ?? null);
+    if (!engine.cur?.closest(".top, .bnav")) {
+      engine.set(tabsEl()?.querySelector<HTMLElement>(`[data-tab="${ui.tab}"]`) ?? null);
       return;
     }
     if (ui.tab !== "home") {
       await ui.switchTab("home");
-      engine.set(topEl?.querySelector<HTMLElement>('[data-tab="home"]') ?? null);
+      engine.set(tabsEl()?.querySelector<HTMLElement>('[data-tab="home"]') ?? null);
       return;
     }
     // Nothing left to go back to: B (circle) offers to quit, like a console's home.
@@ -653,6 +656,9 @@
 <Stage />
 <div class="veil" class:on={veilOn}></div>
 <TopBar bind:el={topEl} gone={ui.pages.length > 0} />
+{#if ui.format === "narrow" && !ui.pages.length}
+  <BottomNav bind:el={bottomEl} />
+{/if}
 
 <div id="views">
   {#each ui.visited as name (name)}
