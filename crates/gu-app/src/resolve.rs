@@ -139,6 +139,7 @@ pub fn plan_intent(
             component,
             rom_path,
             rom_saf,
+            rom_content: None,
         },
     )
 }

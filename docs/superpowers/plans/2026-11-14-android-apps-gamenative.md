@@ -37,9 +37,9 @@ Run `cargo` with `-j 2` (the PC is short on commit memory). Test first, one comm
 
 ### Task 1: `%INJECT%` and `%FILEINJECT%` in `gu-launcher` — haiku
 Files: `crates/gu-launcher/src/intent.rs`, every `IntentCtx { .. }` literal in the workspace (`rg "IntentCtx \{"`).
-- [ ] `IntentCtx.rom_content: Option<&'a str>`; `IntentError::NeedsFileContent` ("this command reads the game file, which could not be read").
-- [ ] In `expand_value`: a value `%INJECT%=<anything>` and the bare value `%FILEINJECT%` give `first_line(content)`; `first_line` strips a UTF-8 BOM, skips blank lines, trims.
-- [ ] Tests: GameNative command with content `" 620\n"` → `Extra::Int(620)`, `game_source` `STEAM`, package `app.gamenative`, activity `app.gamenative.MainActivity`; `%ANDROIDAPP%=%FILEINJECT%` with content `com.foo.game` → package `com.foo.game`, no activity; `%ANDROIDAPP%=%FILEINJECT%` with `com.foo/.Main` → activity `com.foo.Main`; no content → `NeedsFileContent`; remove the two from `unsupported_catalog_variables_are_errors`.
+- [x] `IntentCtx.rom_content: Option<&'a str>`; `IntentError::NeedsFileContent` ("this command reads the game file, which could not be read").
+- [x] In `expand_value`: a value `%INJECT%=<anything>` and the bare value `%FILEINJECT%` give `first_line(content)`; `first_line` strips a UTF-8 BOM, skips blank lines, trims.
+- [x] Tests: GameNative command with content `" 620\n"` → `Extra::Int(620)`, `game_source` `STEAM`, package `app.gamenative`, activity `app.gamenative.MainActivity`; `%ANDROIDAPP%=%FILEINJECT%` with content `com.foo.game` → package `com.foo.game`, no activity; `%ANDROIDAPP%=%FILEINJECT%` with `com.foo/.Main` → activity `com.foo.Main`; no content → `NeedsFileContent`; remove the two from `unsupported_catalog_variables_are_errors`.
 
 ### Task 2: per-platform extensions in the catalog — sonnet
 Files: `crates/gu-systems/src/lib.rs`, `convert.rs` (and wherever a `System` becomes a `SystemDef` for the running platform; read `gu-core::Platform`), `catalog/systems.json`, `catalog/SYSTEMS.md` if it documents fields.
