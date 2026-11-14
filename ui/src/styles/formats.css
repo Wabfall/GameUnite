@@ -53,3 +53,16 @@
 .bnav svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 :root[data-format="narrow"] .hints { left: var(--gl); right: var(--gr); justify-content: center; bottom: calc(var(--bnav-h) + 10px + env(safe-area-inset-bottom, 0px)); }
 :root[data-format="narrow"] .scroller { padding-bottom: calc(var(--bnav-h) + 24px); }
+
+/* narrow home: a Continue card, then horizontal lanes */
+:root[data-format="narrow"] .narrow-home { padding-top: calc(env(safe-area-inset-top, 0px) + 12px); }
+.nfeature { margin: 0 var(--gr) 18px var(--gl); display: flex; align-items: flex-end; gap: 12px; min-height: 190px; padding: 14px; border-radius: calc(16px * var(--rk)); background: var(--glass); }
+.ncover-btn { border: 0; padding: 0; background: none; flex: none; cursor: pointer; outline: none; }
+.ncover { display: block; width: 78px; aspect-ratio: 3 / 4; object-fit: cover; border-radius: calc(8px * var(--rk)); }
+.ntext { display: grid; gap: 4px; min-width: 0; }
+.nsys { font: 600 calc(10px * var(--fs)) / 1 var(--text); letter-spacing: .08em; text-transform: uppercase; color: var(--fg-dim); }
+.nname { font: 800 calc(22px * var(--fs)) / 1.05 var(--display); text-wrap: balance; }
+.ntext .btn { justify-self: start; margin-top: 6px; }
+:root[data-format="narrow"] { --poster-w: calc(92px * var(--k) * var(--k-poster)); --tile-w: calc(200px * var(--k) * var(--k-tile)); --sys-w: calc(110px * var(--k) * var(--k-sys)); }
+:root[data-format="narrow"] .nrow h2 { font-size: calc(15px * var(--fs)); }
+:root[data-format="narrow"] .nrow .lane { gap: 10px; padding: 8px var(--gr) 18px var(--gl); }

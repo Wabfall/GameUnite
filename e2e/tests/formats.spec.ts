@@ -43,4 +43,12 @@ test.describe("narrow (phone upright)", () => {
     await gu.nav("back");
     await expect(gu.page.locator(".bnav .fx.f")).toHaveCount(1);
   });
+
+  test("home: a Continue card with Play, then rows of covers", async ({ gu }) => {
+    await resize(gu, 384, 832, "narrow");
+    const card = gu.view.locator(".nfeature");
+    await expect(card).toBeVisible();
+    await expect(card.locator('[data-act="play"]')).toBeVisible();
+    expect(await gu.view.locator(".nrow").count()).toBeGreaterThan(1);
+  });
 });

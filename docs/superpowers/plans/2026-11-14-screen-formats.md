@@ -327,7 +327,7 @@ engine.set(tabsEl?.querySelector<HTMLElement>(`[data-tab="${ui.tab}"]`) ?? null)
 
 **Files:** Create `ui/src/layouts/Narrow.svelte`; modify `ui/src/views/Home.svelte`, `ui/src/styles/formats.css`, `e2e/tests/formats.spec.ts`
 
-- [ ] **Step 1: Failing e2e:**
+- [x] **Step 1: Failing e2e:**
 
 ```ts
   test("home: a Continue card with Play, then rows of covers", async ({ gu }) => {
@@ -339,9 +339,9 @@ engine.set(tabsEl?.querySelector<HTMLElement>(`[data-tab="${ui.tab}"]`) ?? null)
   });
 ```
 
-- [ ] **Step 2: Run, see it fail.**
+- [x] **Step 2: Run, see it fail.**
 
-- [ ] **Step 3: Layout** (`ui/src/layouts/Narrow.svelte`) — same props as `Rows` (`LayoutProps`); the page scrolls vertically, each lane horizontally:
+- [x] **Step 3: Layout** (`ui/src/layouts/Narrow.svelte`) — same props as `Rows` (`LayoutProps`); the page scrolls vertically, each lane horizontally:
 
 ```svelte
 <script lang="ts">
@@ -389,14 +389,14 @@ engine.set(tabsEl?.querySelector<HTMLElement>(`[data-tab="${ui.tab}"]`) ?? null)
 
 Check before writing: the play label key (`grep -n '"game.play"' ui/src/lib/i18n/fr.json`, else use the key `Game.svelte` uses for its play button), `mediaUrl`'s import path (`grep -rn "export function mediaUrl" ui/src/lib`), `GameSummary.systemName` (bindings), and the `HomeRow` variants (`ui/src/lib/bindings/HomeRow.ts`) so the `"games" in first` test matches the real field.
 
-- [ ] **Step 4: Use it.** In `ui/src/views/Home.svelte`:
+- [x] **Step 4: Use it.** In `ui/src/views/Home.svelte`:
 
 ```ts
   import Narrow from "../layouts/Narrow.svelte";
   const Layout = $derived(ui.format === "narrow" ? Narrow : layoutFor(ui.theme?.theme.layout));
 ```
 
-- [ ] **Step 5: CSS** — append to `formats.css`:
+- [x] **Step 5: CSS** — append to `formats.css`:
 
 ```css
 :root[data-format="narrow"] .narrow-home { position: absolute; inset: 0; overflow-y: auto; padding-top: calc(env(safe-area-inset-top, 0px) + 12px); }
@@ -411,8 +411,8 @@ Check before writing: the play label key (`grep -n '"game.play"' ui/src/lib/i18n
 :root[data-format="narrow"] .nrow .lane { gap: 10px; padding: 8px var(--gr) 18px var(--gl); }
 ```
 
-- [ ] **Step 6: Run** `formats\.spec` and `navigation\.spec`; on the narrow home the pad still moves (rows are `.fx` posters).
-- [ ] **Step 7: Commit:** `git commit -am "feat(ui): narrow home with a Continue card"` (after `git add ui/src/layouts/Narrow.svelte`).
+- [x] **Step 6: Run** `formats\.spec` and `navigation\.spec`; on the narrow home the pad still moves (rows are `.fx` posters).
+- [x] **Step 7: Commit:** `git commit -am "feat(ui): narrow home with a Continue card"` (after `git add ui/src/layouts/Narrow.svelte`).
 
 ### Task 6: Narrow lists, game page and other screens
 
