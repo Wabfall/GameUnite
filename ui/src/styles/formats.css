@@ -1,2 +1,45 @@
 /* Screen formats (spec 2026-11-14): sizes for phones, foldables, tablets and handhelds.
    `salon` has no rule here: it is salon.css as it is. */
+
+/* ---- pocket: phone held sideways (height < 480) ---- */
+:root[data-format="pocket"] {
+  --gl: max(22px, env(safe-area-inset-left, 0px));
+  --gr: max(22px, env(safe-area-inset-right, 0px));
+  --anchor-base: 46vh;
+  --poster-w: calc(72px * var(--k) * var(--k-poster));
+  --tile-w: calc(150px * var(--k) * var(--k-tile));
+  --sys-w: calc(92px * var(--k) * var(--k-sys));
+}
+:root[data-format="pocket"] .top { padding-top: calc(env(safe-area-inset-top, 0px) + 10px); }
+:root[data-format="pocket"] .tabs { padding: 3px; }
+:root[data-format="pocket"] .tab { padding: 6px 12px; font-size: calc(12px * var(--fs)); }
+:root[data-format="pocket"] .clock { font-size: calc(12px * var(--fs)); }
+:root[data-format="pocket"] .hero { gap: 5px; max-width: 420px; }
+:root[data-format="pocket"] .hero-name { font-size: calc(24px * var(--fs)); }
+:root[data-format="pocket"] .hero .hero-logo { max-height: 15vh; }
+:root[data-format="pocket"] .meta { font-size: calc(10.5px * var(--fs)); }
+:root[data-format="pocket"] .blurb { font-size: calc(12px * var(--fs)); }
+:root[data-format="pocket"] .row h2, :root[data-format="pocket"] .sect h2 { font-size: calc(13px * var(--fs)); }
+:root[data-format="pocket"] .lane { gap: 9px; padding: 8px var(--gr) 22px var(--gl); }
+:root[data-format="pocket"] .hints { gap: 8px; font-size: calc(11px * var(--fs)); }
+:root[data-format="pocket"] .p-head h1 { font-size: calc(26px * var(--fs)); }
+:root[data-format="pocket"] .set-sec, :root[data-format="pocket"] .set-item { padding: 9px 12px; font-size: calc(13px * var(--fs)); }
+
+/* ---- medium: handhelds, Fold unfolded sideways (height 480-759) ---- */
+:root[data-format="medium"] {
+  --gl: max(30px, env(safe-area-inset-left, 0px));
+  --gr: max(30px, env(safe-area-inset-right, 0px));
+  --poster-w: calc(94px * var(--k) * var(--k-poster));
+  --tile-w: calc(190px * var(--k) * var(--k-tile));
+  --sys-w: calc(112px * var(--k) * var(--k-sys));
+}
+:root[data-format="medium"] .tab { padding: 7px 14px; font-size: calc(13.5px * var(--fs)); }
+:root[data-format="medium"] .clock { font-size: calc(14px * var(--fs)); }
+:root[data-format="medium"] .hero { max-width: 520px; }
+:root[data-format="medium"] .hero-name { font-size: calc(30px * var(--fs)); }
+:root[data-format="medium"] .meta { font-size: calc(12px * var(--fs)); }
+:root[data-format="medium"] .blurb { font-size: calc(13.5px * var(--fs)); }
+:root[data-format="medium"] .row h2, :root[data-format="medium"] .sect h2 { font-size: calc(15px * var(--fs)); }
+:root[data-format="medium"] .lane { gap: 12px; padding: 12px var(--gr) 30px var(--gl); }
+:root[data-format="medium"] .hints { font-size: calc(13px * var(--fs)); }
+:root[data-format="medium"] .p-head h1 { font-size: calc(34px * var(--fs)); }

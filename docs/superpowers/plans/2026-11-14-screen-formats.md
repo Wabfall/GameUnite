@@ -142,7 +142,7 @@ and replace the existing resize listener with:
 
 **Files:** Modify `ui/src/styles/formats.css`; create `e2e/tests/formats.spec.ts`
 
-- [ ] **Step 1: Failing e2e** (`e2e/tests/formats.spec.ts`)
+- [x] **Step 1: Failing e2e** (`e2e/tests/formats.spec.ts`)
 
 ```ts
 import { expect, test, type Gu } from "../app";
@@ -178,9 +178,9 @@ test.describe("landscape formats", () => {
 
 Check the poster selector first: `grep -n 'class="fx poster\|class="poster' ui/src/components/Poster.svelte` and use the class it has.
 
-- [ ] **Step 2: Run, see the first two fail:** `npm run e2e:build` then `npx playwright test -c e2e/playwright.config.ts "formats\.spec"`.
+- [x] **Step 2: Run, see the first two fail:** `npm run e2e:build` then `npx playwright test -c e2e/playwright.config.ts "formats\.spec"`.
 
-- [ ] **Step 3: Implement** — append to `ui/src/styles/formats.css`:
+- [x] **Step 3: Implement** — append to `ui/src/styles/formats.css`:
 
 ```css
 /* ---- pocket: phone held sideways (height < 480) ---- */
@@ -229,8 +229,8 @@ Check the poster selector first: `grep -n 'class="fx poster\|class="poster' ui/s
 
 Check each selector exists in `salon.css` (`grep -n "^\.hero-name\|^\.blurb\|^\.meta {\|^\.lane\|^\.p-head h1" ui/src/styles/salon.css`); a theme that redefines one (Néon) keeps working, its own rules come after.
 
-- [ ] **Step 4: Run e2e:** `formats\.spec` 3 passed; `theme-look\.spec` passes unchanged (Salon at 1600 × 900).
-- [ ] **Step 5: Commit:** `git add -A ui/src/styles e2e/tests/formats.spec.ts && git commit -m "feat(ui): pocket and medium sizes"`
+- [x] **Step 4: Run e2e:** `formats\.spec` 3 passed; `theme-look\.spec` passes unchanged (Salon at 1600 × 900).
+- [x] **Step 5: Commit:** `git add -A ui/src/styles e2e/tests/formats.spec.ts && git commit -m "feat(ui): pocket and medium sizes"`
 
 ### Task 4: Bottom tab bar (narrow)
 
