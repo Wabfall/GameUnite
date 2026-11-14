@@ -314,6 +314,14 @@ impl AppState {
     /// S1: once, turns the old single ROM folder into the main library root.
     fn run_rom_dir_migration(&self) {
         if !self.settings().library.roots.is_empty() {
+            // Older setups added the same picked folder at each run: one copy is kept.
+            if gu_app::roots::dedupe(&mut self.settings().library.clone()) {
+                if let Err(e) = self.update_settings(|s| {
+                    gu_app::roots::dedupe(&mut s.library);
+                }) {
+                    tracing::warn!("library roots dedupe: {e:#}");
+                }
+            }
             return;
         }
         let src = load_sources(&self.settings(), &self.home, &self.paths.systems_dir());
@@ -446,6 +454,7 @@ impl AppState {
             &settings,
             &self.home,
             http.as_deref(),
+            self.storage(),
         );
         self.importing.store(false, Ordering::SeqCst);
         let (report, warnings) = result?;

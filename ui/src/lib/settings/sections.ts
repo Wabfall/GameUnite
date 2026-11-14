@@ -126,6 +126,20 @@ function interfaceItems(_s: Settings, _c: SectionCtx, _a: Actions): Item[] {
         { value: "en", label: "English" },
       ],
     },
+    ...(ui.capabilities?.platform === "android"
+      ? [
+          {
+            kind: "choice" as const,
+            id: "orientation",
+            label: t("set.orientation"),
+            path: "interface.orientation",
+            options: (["auto", "landscape", "portrait"] as const).map((v) => ({
+              value: v,
+              label: t(`set.orientation.${v}`),
+            })),
+          },
+        ]
+      : []),
     { kind: "sep", id: "sep2" },
     toggle("previews", t("set.previews"), "interface.previews"),
     {

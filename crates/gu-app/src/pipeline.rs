@@ -238,6 +238,31 @@ pub fn load_sources_with(
         &merged,
         &settings.library.folder_systems,
     );
+    // What the roots gave, for the log (Android release builds can only be read through it).
+    tracing::info!(
+        "roots: {} ({}), {} system folders ({}), {} unknown folders, {} unrecognised files",
+        roots.len(),
+        roots
+            .iter()
+            .map(|r| format!(
+                "{}{}",
+                r.path.display(),
+                if r.tree.is_some() { " [SAF]" } else { "" }
+            ))
+            .collect::<Vec<_>>()
+            .join(", "),
+        resolved.dirs.len(),
+        resolved
+            .dirs
+            .iter()
+            .map(|d| d.system.as_str())
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>()
+            .join(" "),
+        resolved.unknown_folders.len(),
+        resolved.unrecognised.len(),
+    );
     let mut unrecognised = Vec::new();
     for path in &resolved.unknown_folders {
         if let Some(root) = roots.iter().rev().find(|r| path.starts_with(&r.path)) {
@@ -646,18 +671,20 @@ pub fn run_import(
     settings: &Settings,
     home: &Path,
 ) -> anyhow::Result<(ImportReport, Vec<String>)> {
-    run_import_with_steam(paths, settings, home, None)
+    run_import_with_steam(paths, settings, home, None, Arc::new(FsStorage))
 }
 
-/// Same, with Steam images and `appdetails` fetched through `http` when given; without it only
-/// already-cached files are used.
+/// Same, with Steam images and `appdetails` fetched through `http` when given (without it only
+/// already-cached files are used), reading the library roots through `storage`: the SAF
+/// bridge on Android, where a local-file storage sees nothing in a picked `content://` tree.
 pub fn run_import_with_steam(
     paths: &AppPaths,
     settings: &Settings,
     home: &Path,
     http: Option<&dyn gu_http::Http>,
+    storage: Arc<dyn Storage>,
 ) -> anyhow::Result<(ImportReport, Vec<String>)> {
-    let src = load_sources(settings, home, &paths.systems_dir());
+    let src = load_sources_with(settings, home, &paths.systems_dir(), storage);
     let pc_settings = &settings.pc_games;
     let owned = if pc_settings.show_owned && pc_settings.steam {
         let steam_dir = gu_pcgames::platform::steam_dir().unwrap_or_default();

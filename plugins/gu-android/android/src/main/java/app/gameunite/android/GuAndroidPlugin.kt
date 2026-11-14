@@ -7,6 +7,7 @@ import android.app.usage.UsageStatsManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.hardware.input.InputManager
 import android.net.Uri
@@ -48,16 +49,18 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
 
     private val deviceListener = object : InputManager.InputDeviceListener {
         override fun onInputDeviceAdded(deviceId: Int) {
-            InputDevice.getDevice(deviceId)?.let { if (isPadSource(it.sources)) padChanged(it, true) }
+            InputDevice.getDevice(deviceId)?.let { if (isPad(it)) padChanged(it, true) }
         }
 
         override fun onInputDeviceRemoved(deviceId: Int) {
-            if (deviceId == lastPadId) lastPadId = -1
+            // Only the pad going away changes the glyphs (not a keyboard or a stylus).
+            if (deviceId != lastPadId) return
+            lastPadId = -1
             padChanged(null, false)
         }
 
         override fun onInputDeviceChanged(deviceId: Int) {
-            InputDevice.getDevice(deviceId)?.let { if (isPadSource(it.sources)) padChanged(it, true) }
+            InputDevice.getDevice(deviceId)?.let { if (isPad(it)) padChanged(it, true) }
         }
     }
 
@@ -70,7 +73,11 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
         var instance: GuAndroidPlugin? = null
             private set
 
-        /** Gamepads, D-pads (TV remotes) and joysticks; keyboard text fields stay untouched. */
+        /** A real pad, for the glyphs and the pad list (not a touchpad, keyboard or stylus). */
+        fun isPad(device: InputDevice): Boolean = PadEvents.isPadSource(device.sources, device.isVirtual)
+
+        /** Events to read as navigation: gamepads, D-pads (TV remotes) and joysticks; keyboard
+         * text fields stay untouched. */
         fun isPadSource(source: Int): Boolean =
             source and (
                 InputDevice.SOURCE_GAMEPAD or
@@ -97,7 +104,7 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
         manager?.registerInputDeviceListener(deviceListener, null)
         val first = InputDevice.getDeviceIds().toList()
             .mapNotNull { InputDevice.getDevice(it) }
-            .firstOrNull { isPadSource(it.sources) }
+            .firstOrNull { isPad(it) }
         if (first != null) padChanged(first, true)
     }
 
@@ -105,6 +112,18 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun filesDir(invoke: Invoke) {
         invoke.resolveObject(activity.filesDir.absolutePath)
+    }
+
+    /** `auto` follows the sensor and the system lock; games keep their own orientation. */
+    @Command
+    fun setOrientation(invoke: Invoke) {
+        val mode = invoke.getArgs().getString("mode") ?: "auto"
+        activity.requestedOrientation = when (mode) {
+            "landscape" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            "portrait" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            else -> ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+        }
+        invoke.resolve()
     }
 
     /** Enables or disables the home-screen alias, then lets Android ask which home app to use. */
@@ -171,7 +190,7 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
     fun padInfo(invoke: Invoke) {
         val devices = InputDevice.getDeviceIds().toList().mapNotNull { id: Int ->
             val device = InputDevice.getDevice(id) ?: return@mapNotNull null
-            if (!isPadSource(device.sources)) return@mapNotNull null
+            if (!isPad(device)) return@mapNotNull null
             mapOf(
                 "name" to device.name,
                 "vendorId" to device.vendorId,
@@ -317,9 +336,14 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
             invoke.reject(e.message ?: "the folder permission was refused")
             return
         }
-        invoke.resolveObject(
-            mapOf("tree" to uri.toString(), "path" to Saf.displayPath(uri))
-        )
+        // Never let a provider's odd URI crash the app (it closed after the folder was picked).
+        try {
+            invoke.resolveObject(
+                mapOf("tree" to uri.toString(), "path" to Saf.displayPath(uri))
+            )
+        } catch (e: Exception) {
+            invoke.reject(e.message ?: "cannot read the chosen folder")
+        }
     }
 
     /** Direct children of a document in a picked tree (name, document URI, size, date). */
@@ -496,7 +520,7 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
 
     /** A pad just became the active one: the interface updates its glyphs. */
     private fun ensurePadChanged(device: InputDevice?) {
-        if (device == null || device.id == lastPadId || !isPadSource(device.sources)) return
+        if (device == null || device.id == lastPadId || !isPad(device)) return
         padChanged(device, true)
     }
 

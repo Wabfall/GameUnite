@@ -7,6 +7,12 @@
   const items = $derived.by(() => {
     const g = (a: Action): Action => a;
     const top = ui.top;
+    // The setup has its own commands only: Options or Surprise me make no sense there.
+    if (!ui.modal && top?.kind === "setup" && ui.extraHints.length) {
+      // By touch, Back and Next are enough: options are tapped directly, Next already moves on.
+      const own = ui.touchOnly ? ui.extraHints.filter(([a]) => a === "back" || a === "accept") : ui.extraHints;
+      return own.map(([a, label]): [Action, string] => [g(a), label]);
+    }
     if (!ui.modal && top?.kind === "edit") {
       const out: [Action, string][] = [
         [g("accept"), t("hint.edit")],
@@ -52,9 +58,9 @@
 </script>
 
 <div class="bottom-shade"></div>
-<div class="pad">
-  {ui.pad ? t("pad.connected", { name: ui.pad.name }) : ui.touchOnly ? t("pad.touch") : t("pad.keyboard")}
-</div>
+{#if !ui.touchOnly}
+  <div class="pad">{ui.pad ? t("pad.connected", { name: ui.pad.name }) : t("pad.keyboard")}</div>
+{/if}
 <!-- Each hint is also a button: a tap sends the same command as the gamepad (phones, tablets). -->
 <div class="hints" class:touch={ui.touchOnly}>
   {#each items as [action, label] (label)}

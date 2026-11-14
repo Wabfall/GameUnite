@@ -29,6 +29,8 @@ mod foreground;
 #[cfg(desktop)]
 mod input;
 mod install;
+#[cfg(target_os = "android")]
+mod logcat;
 #[cfg(desktop)]
 mod protocol;
 mod remote;
@@ -67,12 +69,24 @@ fn init_logging(dir: &std::path::Path) -> Option<tracing_appender::non_blocking:
     let filter = tracing_subscriber::filter::Targets::new()
         .with_default(tracing::Level::INFO)
         .with_target("gilrs", tracing::Level::ERROR);
+    let file = tracing_subscriber::fmt::layer()
+        .with_writer(writer)
+        .with_ansi(false);
+    // Android: logcat too (a release build's files folder cannot be read from outside).
+    #[cfg(target_os = "android")]
     tracing_subscriber::registry()
+        .with(file)
         .with(
             tracing_subscriber::fmt::layer()
-                .with_writer(writer)
-                .with_ansi(false),
+                .with_writer(logcat::Line::default)
+                .with_ansi(false)
+                .without_time(),
         )
+        .with(filter)
+        .init();
+    #[cfg(not(target_os = "android"))]
+    tracing_subscriber::registry()
+        .with(file)
         .with(filter)
         .init();
     Some(guard)
@@ -362,6 +376,7 @@ pub fn run() {
             commands_remote_client::remote_install,
             commands_remote_client::remote_resync,
             commands_android::set_home_app,
+            commands_android::set_orientation,
             commands_android::android_resumed,
             #[cfg(target_os = "android")]
             commands_update_android::check_update,

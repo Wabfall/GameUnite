@@ -302,6 +302,18 @@ impl Default for EventSettings {
     }
 }
 
+/// How GameUnite turns on Android (games keep their emulator's choice).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum Orientation {
+    /// Follows the device and the system rotation lock.
+    #[default]
+    Auto,
+    Landscape,
+    Portrait,
+}
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
 #[ts(export)]
@@ -356,6 +368,8 @@ pub struct InterfaceSettings {
     pub ui_sounds: bool,
     /// Their volume, 0 to 100.
     pub ui_sound_volume: u32,
+    /// Android: auto (default), landscape or portrait.
+    pub orientation: Orientation,
 }
 
 impl Default for InterfaceSettings {
@@ -370,6 +384,7 @@ impl Default for InterfaceSettings {
             preview_sound: PreviewSound::Auto,
             ui_sounds: true,
             ui_sound_volume: 60,
+            orientation: Orientation::default(),
         }
     }
 }
@@ -708,6 +723,21 @@ pub fn save_settings(path: &Path, settings: &Settings) -> anyhow::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn orientation_defaults_to_auto_and_reads_its_three_values() {
+        assert_eq!(Settings::default().interface.orientation, Orientation::Auto);
+        for (json, want) in [
+            ("\"auto\"", Orientation::Auto),
+            ("\"landscape\"", Orientation::Landscape),
+            ("\"portrait\"", Orientation::Portrait),
+        ] {
+            let s: Settings =
+                serde_json::from_str(&format!("{{\"interface\":{{\"orientation\":{json}}}}}"))
+                    .unwrap();
+            assert_eq!(s.interface.orientation, want);
+        }
+    }
 
     #[test]
     fn interface_settings_defaults() {

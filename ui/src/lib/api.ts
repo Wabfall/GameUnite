@@ -173,6 +173,7 @@ export const api = {
   inputMap: () => invoke<InputMap>("input_map"),
   inputCapture: (on: boolean) => invoke<void>("input_capture", { on }),
   /** Android: enables or disables the home-screen alias, then opens the system home setting. */
+  setOrientation: (mode: string) => invoke<void>("set_orientation", { mode }),
   setHomeApp: (on: boolean) => invoke<void>("set_home_app", { on }),
   /** Android: the app came back to the front; an intent game has ended. */
   androidResumed: () => invoke<void>("android_resumed"),

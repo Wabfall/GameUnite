@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
+  import Narrow from "../layouts/Narrow.svelte";
   import { api } from "../lib/api";
   import type { EmulatorRow } from "../lib/bindings/EmulatorRow";
   import type { GameSummary } from "../lib/bindings/GameSummary";
@@ -13,7 +14,7 @@
   import { art, has, mediaUrl } from "../lib/media";
   import { ui } from "../lib/ui.svelte";
 
-  const Layout = $derived(layoutFor(ui.theme?.theme.layout));
+  const Layout = $derived(ui.format === "narrow" ? Narrow : layoutFor(ui.theme?.theme.layout));
 
   let rows = $state<HomeRow[]>([]);
   let failed = $state(false);

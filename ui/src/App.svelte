@@ -1,5 +1,6 @@
 ﻿<script lang="ts">
-  import { onMount } from "svelte";
+  import { isKeyboardKey } from "./lib/touch";
+  import { onMount, tick } from "svelte";
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { api, events } from "./lib/api";
   import type { Nav } from "./lib/bindings/Nav";
@@ -31,6 +32,7 @@
   import Stage from "./components/Stage.svelte";
   import TextModal from "./components/TextModal.svelte";
   import Toast from "./components/Toast.svelte";
+  import BottomNav from "./components/BottomNav.svelte";
   import TopBar from "./components/TopBar.svelte";
   import CollectionPage from "./views/CollectionPage.svelte";
   import Collections from "./views/Collections.svelte";
@@ -58,6 +60,8 @@
   import Unrecognised from "./views/Unrecognised.svelte";
 
   let topEl = $state<HTMLElement>();
+  let bottomEl = $state<HTMLElement>();
+  const tabsEl = () => (ui.format === "narrow" ? bottomEl : topEl);
   const activeView = () => document.querySelector<HTMLElement>("#views > .view:not([hidden])");
 
   const engine = new FocusEngine({
@@ -65,7 +69,7 @@
       const modal = document.querySelector<HTMLElement>("#modal .panel");
       if (modal) return [modal];
       const out: HTMLElement[] = [];
-      if (ui.pages.length === 0 && topEl) out.push(topEl);
+      if (ui.pages.length === 0 && tabsEl()) out.push(tabsEl()!);
       const v = activeView();
       if (v) out.push(v);
       return out;
@@ -139,6 +143,31 @@
     requestAnimationFrame(attempt);
   };
 
+  // The layout swaps with the screen format (turning the phone): give the focus back to the game
+  // it was on (home only), else to the current tab's button, else to the first thing.
+  let seenFormat = ui.format;
+  $effect(() => {
+    const f = ui.format;
+    if (f === seenFormat) return;
+    seenFormat = f;
+    const cur = engine.cur;
+    const id = ui.tab === "home" && !ui.pages.length && cur?.dataset.g ? Number(cur.dataset.g) : null;
+    if (id !== null) {
+      void tick().then(() => ui.focusGame(id));
+      return;
+    }
+    void tick().then(() => {
+      const c = engine.cur;
+      if (c && c.isConnected && !c.closest("[hidden]")) return;
+      const bar = f === "narrow" ? ".bnav" : ".top";
+      const btn = ui.pages.length ? null : document.querySelector<HTMLElement>(`${bar} [data-tab="${ui.tab}"]`);
+      if (btn) {
+        engine.drop();
+        engine.set(btn);
+      } else ui.focusFirstIfNone();
+    });
+  });
+
   const idle = new Idle();
 
   /** A focus move with its tick, or a thud when nothing is that way. */
@@ -177,13 +206,13 @@
       return;
     }
     if (await ui.back()) return;
-    if (!engine.cur?.closest(".top")) {
-      engine.set(topEl?.querySelector<HTMLElement>(`[data-tab="${ui.tab}"]`) ?? null);
+    if (!engine.cur?.closest(".top, .bnav")) {
+      engine.set(tabsEl()?.querySelector<HTMLElement>(`[data-tab="${ui.tab}"]`) ?? null);
       return;
     }
     if (ui.tab !== "home") {
       await ui.switchTab("home");
-      engine.set(topEl?.querySelector<HTMLElement>('[data-tab="home"]') ?? null);
+      engine.set(tabsEl()?.querySelector<HTMLElement>('[data-tab="home"]') ?? null);
       return;
     }
     // Nothing left to go back to: B (circle) offers to quit, like a console's home.
@@ -324,7 +353,7 @@
   };
 
   function onKey(e: KeyboardEvent) {
-    ui.keyUsed = true;
+    if (isKeyboardKey(e.key)) ui.lastInput = "key";
     // AltGr (Ctrl + Alt under Windows) types @ # { [ | on a French keyboard: a character, not a shortcut.
     const altGr = e.ctrlKey && e.altKey && !e.metaKey && e.key.length === 1;
     if (!altGr && (e.ctrlKey || e.metaKey || e.altKey)) return;
@@ -473,16 +502,17 @@
 
   onMount(() => {
     ui.sendNav = handleNav;
-    // Fingers only (phone, tablet): the hints become buttons. A mouse or a key press ends it.
+    // Fingers (phone, tablet): the hints become buttons. The last input decides; before any,
+    // the primary pointer does.
     const coarse = matchMedia("(pointer: coarse)");
-    const fine = matchMedia("(any-pointer: fine)");
-    const pointers = () => {
-      ui.coarsePointer = coarse.matches;
-      ui.finePointer = fine.matches;
+    const pointer = () => (ui.coarsePointer = coarse.matches);
+    pointer();
+    coarse.addEventListener("change", pointer);
+    const lastPointer = (e: PointerEvent) => {
+      if (e.pointerType === "touch" || e.pointerType === "pen") ui.lastInput = "touch";
+      else if (e.pointerType === "mouse" && e.type === "pointerdown") ui.lastInput = "mouse";
     };
-    pointers();
-    coarse.addEventListener("change", pointers);
-    fine.addEventListener("change", pointers);
+    document.addEventListener("pointerdown", lastPointer, true);
     const unlisten = [
       events.nav(handleNav),
       events.padChanged((p) => (ui.pad = p.connected ? { kind: p.kind, name: p.name } : null)),
@@ -614,6 +644,12 @@
     };
   });
 
+  // Android: the orientation setting, at start and whenever it changes.
+  $effect(() => {
+    const mode = ui.settings?.interface.orientation;
+    if (mode && ui.capabilities?.platform === "android") void api.setOrientation(mode).catch(() => {});
+  });
+
   // The home preview stops as soon as the home is not shown, unless the game page shown took
   // it over (OK while its video played).
   $effect(() => {
@@ -643,6 +679,13 @@
     document.body.classList.toggle("handoff", ui.handoff !== null && ui.previewPlaying && ui.top?.key === ui.handoff);
   });
 
+  const bnavOn = $derived(ui.format === "narrow" && !ui.pages.length);
+  $effect(() => {
+    if (bnavOn) document.documentElement.setAttribute("data-bnav", "");
+    else document.documentElement.removeAttribute("data-bnav");
+    return () => document.documentElement.removeAttribute("data-bnav");
+  });
+
   const veilOn = $derived(ui.pages.length ? ui.top?.kind !== "game" : ui.tab !== "home");
 </script>
 
@@ -651,6 +694,9 @@
 <Stage />
 <div class="veil" class:on={veilOn}></div>
 <TopBar bind:el={topEl} gone={ui.pages.length > 0} />
+{#if bnavOn}
+  <BottomNav bind:el={bottomEl} />
+{/if}
 
 <div id="views">
   {#each ui.visited as name (name)}

@@ -4,6 +4,7 @@ const COMMANDS: &[&str] = &[
     "padInfo",
     "filesDir",
     "setHomeApp",
+    "setOrientation",
     "secretSet",
     "secretGet",
     "secretDelete",

@@ -1,7 +1,9 @@
 package app.gameunite.android
 
+import android.view.InputDevice
 import android.view.KeyEvent
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -133,5 +135,26 @@ class PadEventsTest {
         assertEquals(listOf("down"), PadEvents.stickNav(0f, 0.8f))
         // One axis inside the dead zone does not cancel the other.
         assertEquals(listOf("up"), PadEvents.stickNav(0.2f, -0.9f))
+    }
+
+    @Test
+    fun onlyGamepadsAndJoysticksArePads() {
+        assertTrue(PadEvents.isPadSource(InputDevice.SOURCE_GAMEPAD or InputDevice.SOURCE_JOYSTICK or InputDevice.SOURCE_KEYBOARD, false))
+        assertTrue(PadEvents.isPadSource(InputDevice.SOURCE_JOYSTICK, false))
+    }
+
+    @Test
+    fun aPhoneIsNoPad() {
+        // Samsung's sec_touchpad and sec_touchscreen, the power key: keyboards share the
+        // button class bit (0x1) with gamepads, which made every one of them a "pad".
+        assertFalse(PadEvents.isPadSource(InputDevice.SOURCE_KEYBOARD or InputDevice.SOURCE_MOUSE or InputDevice.SOURCE_TOUCHPAD, false))
+        assertFalse(PadEvents.isPadSource(InputDevice.SOURCE_KEYBOARD or InputDevice.SOURCE_TOUCHSCREEN or InputDevice.SOURCE_STYLUS, false))
+        assertFalse(PadEvents.isPadSource(InputDevice.SOURCE_KEYBOARD, false))
+        assertFalse(PadEvents.isPadSource(InputDevice.SOURCE_KEYBOARD or InputDevice.SOURCE_DPAD, false))
+    }
+
+    @Test
+    fun aVirtualDeviceIsNoPad() {
+        assertFalse(PadEvents.isPadSource(InputDevice.SOURCE_GAMEPAD, true))
     }
 }

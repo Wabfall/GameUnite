@@ -31,4 +31,25 @@ class SafTest {
         assertNull(Saf.localPath(Saf.EXTERNAL_AUTHORITY, "raw:/storage/emulated/0/ROMs"))
         assertNull(Saf.localPath(Saf.EXTERNAL_AUTHORITY, "no-volume"))
     }
+
+    @Test
+    fun aPickedTreeUsesItsTreeId() {
+        // What the folder picker returns: content://…/tree/primary%3ARoms (decoded segments).
+        assertEquals("primary:Roms", Saf.documentId(listOf("tree", "primary:Roms")))
+    }
+
+    @Test
+    fun aDocumentInsideATreeUsesItsDocumentId() {
+        assertEquals(
+            "primary:Roms/snes",
+            Saf.documentId(listOf("tree", "primary:Roms", "document", "primary:Roms/snes"))
+        )
+        assertEquals("primary:Roms/snes", Saf.documentId(listOf("document", "primary:Roms/snes")))
+    }
+
+    @Test
+    fun anUnknownShapeHasNoId() {
+        assertNull(Saf.documentId(listOf("other", "x")))
+        assertNull(Saf.documentId(emptyList()))
+    }
 }
