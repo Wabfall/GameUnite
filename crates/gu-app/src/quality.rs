@@ -251,11 +251,11 @@ pub fn game_options_for(
 }
 
 /// The screen of the moment (the PC's, or Apollo's virtual one sized for the Moonlight
-/// client) is wide enough for widescreen patches: 3:2 or wider. On a 4:3 or portrait screen
-/// they would only add black bars, so the global setting means "when the screen is wide";
-/// a game's own choice still wins.
+/// client) is 16:9 or wider: widescreen patches turn a 4:3 game into 16:9, which a 16:10
+/// screen (a Mac's) shows letterboxed. The global setting means "when the screen is that
+/// wide"; a game's own choice still wins.
 fn is_wide(width: u32, height: u32) -> bool {
-    height > 0 && width * 2 >= height * 3
+    height > 0 && u64::from(width) * 100 >= u64::from(height) * 170
 }
 
 #[cfg(test)]
@@ -265,7 +265,8 @@ mod tests {
     fn widescreen_follows_the_screen_shape() {
         assert!(is_wide(3440, 1440));
         assert!(is_wide(1920, 1080));
-        assert!(is_wide(2560, 1600), "16:10");
+        assert!(!is_wide(2560, 1600), "16:10: a Mac");
+        assert!(!is_wide(1680, 1050), "16:10");
         assert!(!is_wide(1024, 768), "4:3");
         assert!(!is_wide(1080, 2340), "portrait");
     }

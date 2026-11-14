@@ -366,6 +366,28 @@ fn options(src: &Sources, def: &SystemDef, env: &dyn HostEnv) -> Vec<EmulatorOpt
         .collect()
 }
 
+/// What a player chooses from: one entry per installed emulator. ES-DE's variants of one
+/// emulator ("RPCS3 Shortcut", "RPCS3 Directory"…) start the same program and are told
+/// apart by the game's format, which GameUnite already does; the current one is kept.
+/// Emulators that are not installed are left out when one is.
+fn player_options(all: Vec<EmulatorOption>, current: Option<String>) -> Vec<EmulatorOption> {
+    if !all.iter().any(|o| o.available) {
+        return all;
+    }
+    let mut out: Vec<EmulatorOption> = Vec::new();
+    // The current label first, so that it is the one kept for its program.
+    let (cur, rest): (Vec<_>, Vec<_>) = all
+        .into_iter()
+        .filter(|o| o.available)
+        .partition(|o| current.as_deref() == Some(o.label.as_str()));
+    for o in cur.into_iter().chain(rest) {
+        if !out.iter().any(|k| k.detail.eq_ignore_ascii_case(&o.detail)) {
+            out.push(o);
+        }
+    }
+    out
+}
+
 fn label_of(def: &SystemDef, prefs: &[Option<&str>]) -> Option<String> {
     choose_command(def, prefs)
         .ok()
@@ -391,7 +413,7 @@ pub fn emulator_choice(
     }
     let def = system_def(src, &p.system_id)?;
     Ok(Some(EmulatorChoice {
-        options: options(src, def, env),
+        options: player_options(options(src, def, env), label_of(def, &p.emulator_prefs())),
         current: label_of(def, &p.emulator_prefs()),
         chosen: p.game_override.clone(),
         fallback: label_of(
@@ -414,7 +436,10 @@ pub fn system_emulator_choice(
     let def = system_def(src, system)?;
     let (chosen, alt) = lib.system_emulator(system)?;
     Ok(Some(EmulatorChoice {
-        options: options(src, def, env),
+        options: player_options(
+            options(src, def, env),
+            label_of(def, &[chosen.as_deref(), alt.as_deref()]),
+        ),
         current: label_of(def, &[chosen.as_deref(), alt.as_deref()]),
         chosen,
         fallback: label_of(def, &[]),
@@ -483,6 +508,23 @@ pub fn default_programs(src: &Sources, env: &dyn HostEnv) -> Vec<(String, PathBu
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn variants_of_one_emulator_show_once() {
+        let o = |l: &str, ok: bool, d: &str| EmulatorOption {
+            label: l.into(),
+            available: ok,
+            detail: d.into(),
+        };
+        let all = vec![
+            o("RPCS3 Shortcut (Standalone)", true, "C:/e/rpcs3.exe"),
+            o("RPCS3 Directory (Standalone)", true, "C:/e/rpcs3.exe"),
+            o("Other", false, "not found"),
+        ];
+        let got = player_options(all, Some("RPCS3 Directory (Standalone)".into()));
+        let labels: Vec<_> = got.iter().map(|x| x.label.as_str()).collect();
+        assert_eq!(labels, vec!["RPCS3 Directory (Standalone)"]);
+    }
     use super::*;
     use gu_core::SystemInfo;
     use gu_esde::find_rules::{FindRules, Rule, RuleKind};
