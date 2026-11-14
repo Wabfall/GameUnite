@@ -310,18 +310,12 @@ Every action can be remapped (controller and keyboard); profiles are saved per c
 
 ## 11. Settings
 
-Sections (mockup 5), all also stored in `settings.json`:
-- **Interface**: language, mode (Full, Kiosk, Kid), code, start in full screen, start with Windows, UI sounds, video previews (delay, sound).
-- **Home**: row editor.
-- **Theme**: choice, duplication, personal theme settings, density, overscan.
-- **Controls**: controller and keyboard mapping, glyphs, Nintendo A/B swap, exit combo.
-- **Launching**: emulators per system, extra emulator folders, forced-kill delay, emulators that handle exiting, UI pause, return to the front, play time, ES-DE sync.
-- **Library**: ROM folder, ES-DE folder to import, systems shown and their order, PC games (sources, exclusions), show hidden games, re-import.
-- **Scraper**: sources and order, ScreenScraper account, language and region, media types, fields to fill.
-- **Screensaver**: delay, type, source.
-- **Modes and parental controls**: rows and collections visible in Kid mode, age rule.
-- **Events**: scripts found per event, test a script, timeout.
-- **About**: version, log, configuration folder, reset.
+Sections in five titled groups (spec `2026-11-14-menus-reorganisation-design.md`), all also stored in `settings.json`. Rule: each setting has one home; elsewhere only a shortcut that opens the same dialog.
+- **Games and emulation**: **Emulators** (manage, emulator per system, system files), **Default quality** (level, widescreen when a patch exists), **In-game controllers** (players, exit combo and its buttons), **Launching** (window, forced-kill delays, emulators that handle exiting, UI pause, minimise, return to the front, play time), **Achievements**.
+- **Library**: **Folders and systems** (game folders, unrecognised, ROM and ES-DE folders, systems shown and their order, hidden games, import from another frontend, ES-DE write-back, purge, re-import, warnings), **PC games** (each store and its account, local tools, owned games, duplicates, exclusions, downloads while playing), **Scraper**.
+- **Interface**: **Language and sounds** (language, video previews, UI sounds), **Theme and display**, **Home** (row editor), **Navigation** (glyphs, Nintendo A/B swap, GameUnite's controller and keyboard mapping), **Screensaver**.
+- **Family**: **Modes and parental controls** (mode, code, age rule, collections and rows visible in Kid mode).
+- **System**: **Startup** (full screen, start with Windows, add to Steam, Android home app), **Play on another PC**, **Share this PC**, **Events**, **Setup assistant**, **About**.
 
 ## 12. Errors, logging, security
 
@@ -446,7 +440,7 @@ If you come from ES-DE, the optional write-back keeps your ES-DE library up to d
 - Jump to letter: LT / RT in a list sorted by name (otherwise a message says so), letter without accent, `#` for everything else, letter shown large for 0.8 s, scrubber on the right; "Go to letter…" switches to sorting by name if needed.
 - Select and Menu: emitted by `gu-input` on release, only if no other button or direction was pressed during the press; Moonlight's and the exit combos do not trigger them. Keyboard: R, F10, Page Up / Page Down.
 - Surprise me: a random game from the displayed list (filters included) in a list, from the whole visible catalog elsewhere; opens its page.
-- Quick menu: choice dialog titled with what has the focus; entries depend on context and mode; in Kiosk and Kid, only Surprise me, filters, letter, screensaver, Mode… and Quit remain.
+- Quick menu: choice dialog titled with what has the focus; entries grouped under headings (This list, This game, This system, Collections) with GameUnite's own entries last (Settings, Screensaver, Mode…, Quit); in Kiosk and Kid, only Surprise me, filters, letter, screensaver, Mode… and Quit remain.
 - Modes: `interface.mode` (`full`, `kiosk`, `kid`) and `interface.code` (4 buttons out of 9) in `settings.json`. Kid applies a restriction to every query, hides rows that are not `visibleInKidMode`, and limits `game(id)` and `kid.collections`; every edit is refused in Kiosk and Kid. Leaving Kiosk or Kid asks for the code; 3 errors lock for 30 s, enforced in the core.
 - Screensaver: `screensaver.delayMin` (10; 0 = never), `kind` (`video` or `slideshow`) and `source` (`all`, `favorites`, `collection:<name>`) in `settings.json` until the milestone 5 Settings screen. Starts after the idle delay, never during a game or with the window hidden; muted videos or slideshow, A launches the game shown, any other button goes back; `screensaver-start` / `screensaver-end` scripts run without waiting.
 - Collections screen: groups in the order of their first collection, automatic collections first in the default group, hidden collections greyed out when "Show hidden collections" is on.
@@ -456,7 +450,7 @@ If you come from ES-DE, the optional write-back keeps your ES-DE library up to d
 
 - Editor: name, description, genre, players, rating (half stars), date (`DD MM YYYY` or a year, stored as `YYYY-MM-DD`), developer, publisher, kid-friendly, hidden. An edited field is locked per column (`game_locks`); the value before the first edit is kept (`game_locks.original`) and "Restore" (X) brings it back. Saved immediately, B closes.
 - ES-DE write-back: `esde_dirty` queue per element (`meta:<element>`), for the editor and the scraper alike; the age rating is never written (ES-DE does not have it).
-- Hidden games: `library.showHiddenGames` (in the quick menu until the milestone 5 Settings), Full mode only; greyed out in lists, "Hidden" on the game page.
+- Hidden games: `library.showHiddenGames` (Settings › Folders and systems), Full mode only; greyed out in lists, "Hidden" on the game page.
 - Box art: copy of another image of the game, or a forced scraper job (box art only, overwriting); previous images of the same game and kind kept as `.bak-gameunite`.
 - Media: ES-DE's `downloaded_media` if compatibility is on and ES-DE was found, otherwise `<configuration>\media\` (always for store games); on import, GameUnite's media come first.
 - Scraper: `gu-scraper` crate without writes (`Http` trait, `FakeHttp` for tests); sources in `scraper.sources` order, each one only asked for what is still missing; ScreenScraper by checksums (64 MiB at most, inner file of a single-file zip), LaunchBox through a local SQLite index of `Metadata.zip` (Files.xml, Mame.xml, alternate names; English descriptions, translated genres), libretro by exact name then title and region.
