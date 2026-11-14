@@ -39,13 +39,16 @@ impl IntentSource for QualitySource {
             .settings
             .forced_tier
             .unwrap_or_else(|| Tier::of(gpu.as_ref()));
+        let display = gu_quality::target::current(self.probe.as_ref(), &self.override_file);
         let qctx = QualityCtx {
             det: ctx.emulator,
             system: ctx.system,
-            display: gu_quality::target::current(self.probe.as_ref(), &self.override_file),
+            display,
             tier: base.biased(q.bias),
             vendor: gpu.map_or(gu_quality::GpuVendor::Other, |g| g.vendor),
-            widescreen: q.widescreen.unwrap_or(self.settings.widescreen),
+            widescreen: q
+                .widescreen
+                .unwrap_or(self.settings.widescreen && is_wide(display.width, display.height)),
         };
         let mut out = intents(&qctx);
         out.extend(per_game(
@@ -247,8 +250,26 @@ pub fn game_options_for(
     o
 }
 
+/// The screen of the moment (the PC's, or Apollo's virtual one sized for the Moonlight
+/// client) is 16:9 or wider: widescreen patches turn a 4:3 game into 16:9, which a 16:10
+/// screen (a Mac's) shows letterboxed. The global setting means "when the screen is that
+/// wide"; a game's own choice still wins.
+fn is_wide(width: u32, height: u32) -> bool {
+    height > 0 && u64::from(width) * 100 >= u64::from(height) * 170
+}
+
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn widescreen_follows_the_screen_shape() {
+        assert!(is_wide(3440, 1440));
+        assert!(is_wide(1920, 1080));
+        assert!(!is_wide(2560, 1600), "16:10: a Mac");
+        assert!(!is_wide(1680, 1050), "16:10");
+        assert!(!is_wide(1024, 768), "4:3");
+        assert!(!is_wide(1080, 2340), "portrait");
+    }
     use super::*;
     use gu_core::SystemInfo;
     use gu_library::{ImportBatch, ImportGame, ImportSystem};

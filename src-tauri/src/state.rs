@@ -2902,9 +2902,9 @@ mod tests {
                 .unwrap()
                 .unwrap()
                 .options
-                .len()
-                >= 2,
-            "the catalog lists every ES-DE command"
+                .iter()
+                .all(|o| o.available),
+            "only installed emulators are offered when one is"
         );
         s.set_system_emulator("snes", Some("Snes9x (Standalone)"))
             .unwrap();

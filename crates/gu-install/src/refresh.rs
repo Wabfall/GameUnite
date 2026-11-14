@@ -97,6 +97,10 @@ fn version_key(v: &str) -> Vec<u64> {
 struct GhRelease {
     tag_name: String,
     prerelease: bool,
+    /// ISO 8601: compares as text. GitHub does not list every repository by date
+    /// (rpcs3-binaries-win put a 2021 build first).
+    #[serde(default)]
+    published_at: Option<String>,
     assets: Vec<GhAsset>,
 }
 
@@ -155,11 +159,22 @@ fn latest(spec: &Spec, http: &dyn Http) -> Result<(String, String), String> {
             if releases.is_empty() {
                 break;
             }
-            for rel in releases.iter().filter(|r| spec.prerelease || !r.prerelease) {
-                if let Some(a) = rel.assets.iter().find(|a| re.is_match(&a.name)) {
-                    let v = rel.tag_name.trim_start_matches(['v', '.']).to_string();
-                    return Ok((v, a.browser_download_url.clone()));
-                }
+            // The most recently published release of the page that has a matching asset.
+            let best = releases
+                .iter()
+                .filter(|r| spec.prerelease || !r.prerelease)
+                .filter_map(|r| {
+                    r.assets
+                        .iter()
+                        .find(|a| re.is_match(&a.name))
+                        .map(|a| (r, a))
+                })
+                // Reversed: on a tie (no dates), the first listed wins, as before.
+                .rev()
+                .max_by(|(x, _), (y, _)| x.published_at.cmp(&y.published_at));
+            if let Some((rel, a)) = best {
+                let v = rel.tag_name.trim_start_matches(['v', '.']).to_string();
+                return Ok((v, a.browser_download_url.clone()));
             }
         }
         return Err(format!("GitHub {repo}: no release with a matching asset"));
@@ -447,6 +462,31 @@ exe = "legendary.exe"
         );
         h.on("g/legendary.exe", 200, b"exe".to_vec());
         h
+    }
+
+    #[test]
+    fn latest_takes_the_most_recently_published_release() {
+        let h = FakeHttp::new();
+        h.on(
+            "api.github.com/repos/RPCS3/rpcs3-binaries-win/releases",
+            200,
+            r#"[{"tag_name":"build-fff","prerelease":false,"published_at":"2021-09-01T00:00:00Z",
+                 "assets":[{"name":"rpcs3-v0.0.18-12817-fff0c96b_win64.7z","browser_download_url":"old"}]},
+                {"tag_name":"build-abc","prerelease":false,"published_at":"2026-11-01T00:00:00Z",
+                 "assets":[{"name":"rpcs3-v0.0.43-20372-abc_win64_msvc.7z","browser_download_url":"new"}]}]"#,
+        );
+        let spec = Spec {
+            github: Some("RPCS3/rpcs3-binaries-win"),
+            asset: Some(r"^rpcs3-v[\d.]+-\d+-[0-9a-f]+_win64(_msvc)?\.7z$"),
+            prerelease: false,
+            page: None,
+            version: None,
+            url: None,
+        };
+        assert_eq!(
+            latest(&spec, &h).unwrap(),
+            ("build-abc".into(), "new".into())
+        );
     }
 
     #[test]

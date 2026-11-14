@@ -1,12 +1,30 @@
 //! Bringing GameUnite back in front after a game (spec §6.2).
 
+use std::sync::atomic::{AtomicU8, Ordering};
 use tauri::{AppHandle, Manager};
+
+/// The window's full screen state when the game started: 0 unknown, 1 window, 2 full screen.
+/// An emulator in exclusive full screen (or a resolution change) can drop GameUnite's own
+/// full screen: it is put back as it was when coming back.
+static FULLSCREEN: AtomicU8 = AtomicU8::new(0);
+
+pub fn remember(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        if let Ok(f) = w.is_fullscreen() {
+            FULLSCREEN.store(if f { 2 } else { 1 }, Ordering::SeqCst);
+        }
+    }
+}
 
 pub fn bring_to_front(app: &AppHandle) {
     let Some(w) = app.get_webview_window("main") else {
         return;
     };
     let _ = w.show();
+    let was = FULLSCREEN.swap(0, Ordering::SeqCst);
+    if was != 0 && w.is_fullscreen().ok() != Some(was == 2) {
+        let _ = w.set_fullscreen(was == 2);
+    }
     #[cfg(desktop)]
     let _ = w.unminimize();
     #[cfg(windows)]

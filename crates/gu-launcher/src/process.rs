@@ -14,6 +14,41 @@ pub fn is_running(exe: &str) -> bool {
         .any(|(_, n)| n.eq_ignore_ascii_case(exe))
 }
 
+/// Bootstrap executables that only hand over to a publisher's launcher and wait for it:
+/// `PlayGTAV.exe` stays open behind the Rockstar launcher's error box while the game never
+/// starts. Seeing only one of these does not mean the game is running.
+const STUBS: &[&str] = &[
+    "playgtav.exe",
+    "playrdr2.exe",
+    "playgtaiv.exe",
+    "launcher.exe",
+];
+
+/// Whether this executable is a bootstrap stub (see `STUBS`).
+pub fn is_stub(exe: &Path) -> bool {
+    exe.file_name()
+        .map(|n| n.to_string_lossy().to_lowercase())
+        .is_some_and(|n| STUBS.contains(&n.as_str()))
+}
+
+/// Processes inside `dir` that are the game itself, not a bootstrap stub.
+pub fn game_pids_under(dir: &Path) -> Vec<u32> {
+    let prefix = folder_prefix(dir);
+    processes()
+        .into_iter()
+        .filter(|(_, p)| p.to_string_lossy().to_lowercase().starts_with(&prefix) && !is_stub(p))
+        .map(|(pid, _)| pid)
+        .collect()
+}
+
+fn folder_prefix(dir: &Path) -> String {
+    let mut prefix = dir.to_string_lossy().replace('/', "\\").to_lowercase();
+    if !prefix.ends_with('\\') {
+        prefix.push('\\');
+    }
+    prefix
+}
+
 /// Processes whose executable is inside `dir` (store games, spec §6.2).
 pub fn pids_under(dir: &Path) -> Vec<u32> {
     let mut prefix = dir.to_string_lossy().replace('/', "\\").to_lowercase();

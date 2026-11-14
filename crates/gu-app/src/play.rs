@@ -160,7 +160,8 @@ impl PlayConfig {
             pc_close_grace: Duration::from_secs(s.launch.pc_kill_after_s),
             logs,
             quick_exit: Duration::from_secs(3),
-            appear_timeout: Duration::from_secs(180),
+            // A launcher's update or sign-in can take a while; 2 minutes, not 3.
+            appear_timeout: Duration::from_secs(120),
             poll: Duration::from_secs(2),
             window: s.launch.emulator_window.mode(),
             retroarch_window_cfg: paths.cache_dir.join("retroarch-fenetre.cfg"),

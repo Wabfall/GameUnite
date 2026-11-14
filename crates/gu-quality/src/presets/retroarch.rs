@@ -22,6 +22,28 @@ fn nearest(list: &[u32], want: u32) -> u32 {
     best
 }
 
+/// melonDS DS layouts, with each one's bounding box and the area of its screens (DS: two
+/// 256x192 screens; "hybrid-top" at ratio 2: the top screen doubled, both small at its side).
+const DS_LAYOUTS: &[(&str, (f64, f64), f64)] = &[
+    ("top-bottom", (256.0, 384.0), 2.0 * 256.0 * 192.0),
+    ("left-right", (512.0, 192.0), 2.0 * 256.0 * 192.0),
+    ("hybrid-top", (768.0, 384.0), 6.0 * 256.0 * 192.0),
+];
+
+/// DS layouts, the one that covers the most of a `width` x `height` screen first (stacked in
+/// portrait or on a dual-screen device, hybrid in 16:9, side by side in 21:9); the others
+/// follow, for the core's layout toggle.
+pub fn ds_layouts(width: u32, height: u32) -> Vec<&'static str> {
+    let (w, h) = (f64::from(width.max(1)), f64::from(height.max(1)));
+    let fill = |&(_, (bw, bh), area): &(&str, (f64, f64), f64)| {
+        let s = (w / bw).min(h / bh);
+        s * s * area / (w * h)
+    };
+    let mut l: Vec<_> = DS_LAYOUTS.to_vec();
+    l.sort_by(|a, b| fill(b).total_cmp(&fill(a)));
+    l.into_iter().map(|(n, ..)| n).collect()
+}
+
 pub fn intents(ctx: &QualityCtx) -> Vec<Intent> {
     let f = ctx.factor();
     let mut out = vec![
@@ -78,6 +100,39 @@ pub fn intents(ctx: &QualityCtx) -> Vec<Intent> {
                 format!("{}x{}", 480 * n, 272 * n),
             ));
         }
+        "nds" => {
+            let layouts = ds_layouts(ctx.display.width, ctx.display.height);
+            out.push(set(
+                "core-options",
+                &["melonds_number_of_screen_layouts"],
+                Value::Str(layouts.len().to_string()),
+                "dispositions des deux écrans",
+            ));
+            for (i, l) in layouts.iter().enumerate() {
+                out.push(set(
+                    "core-options",
+                    &[format!("melonds_screen_layout{}", i + 1).as_str()],
+                    Value::str(*l),
+                    if i == 0 {
+                        "la disposition qui remplit le mieux cet écran".to_string()
+                    } else {
+                        "autre disposition (bascule en jeu)".to_string()
+                    },
+                ));
+            }
+            out.push(set(
+                "core-options",
+                &["melonds_hybrid_ratio"],
+                Value::str("2"),
+                "hybride : écran du haut doublé",
+            ));
+            out.push(set(
+                "core-options",
+                &["melonds_hybrid_small_screen"],
+                Value::str("both"),
+                "hybride : les deux petits écrans",
+            ));
+        }
         _ => {}
     }
     out
@@ -85,6 +140,14 @@ pub fn intents(ctx: &QualityCtx) -> Vec<Intent> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn ds_layout_fills_the_screen_best() {
+        assert_eq!(ds_layouts(3440, 1440)[0], "left-right", "21:9");
+        assert_eq!(ds_layouts(1920, 1080)[0], "hybrid-top", "16:9");
+        assert_eq!(ds_layouts(1080, 2340)[0], "top-bottom", "portrait");
+        assert_eq!(ds_layouts(1920, 1080).len(), 3);
+    }
     use super::super::test_util::*;
     use super::*;
     use crate::tier::Tier;
