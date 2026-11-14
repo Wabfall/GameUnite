@@ -1046,5 +1046,7 @@
   "set.orientation": "Orientation",
   "set.orientation.auto": "Automatic",
   "set.orientation.landscape": "Landscape",
-  "set.orientation.portrait": "Portrait"
+  "set.orientation.portrait": "Portrait",
+  "home.resume": "Continue",
+  "nav.sections": "Sections"
 }

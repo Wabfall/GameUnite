@@ -9,10 +9,11 @@
   import Wide from "../components/Wide.svelte";
   import type { LayoutProps } from "./types";
 
-  let { rows, hero, track = $bindable(), rowTitle, continueSub }: LayoutProps = $props();
-  // The card shows the focused game, else the first game of the first game row.
-  const first = $derived(rows.find((r) => r.games.length > 0));
-  const g = $derived(hero?.kind === "game" ? hero.g : first?.games[0]);
+  let { rows, track = $bindable(), rowTitle, continueSub }: LayoutProps = $props();
+  // The card is pinned to the first game of the Continue row, else of the first game row: it does
+  // not change while a lane scrolls.
+  const first = $derived(rows.find((r) => r.kind === "continue" && r.games.length > 0) ?? rows.find((r) => r.games.length > 0));
+  const g = $derived(first?.games[0]);
 </script>
 
 <div class="scroller narrow-home" bind:this={track}>
@@ -22,9 +23,10 @@
         <img class="ncover" src={mediaUrl(g.id, "cover", "poster")} alt="" />
       </button>
       <div class="ntext">
+        <span class="nresume">{t("home.resume")}</span>
         <span class="nsys">{g.systemName}</span>
         <span class="nname">{g.name}</span>
-        <button class="fx btn" data-act="play" data-g={g.id} tabindex="-1" onclick={() => ui.launch(g.id, g.name, null, "play", "local")}>▶ {t("game.play", { store: "" })}</button>
+        <button class="fx btn" data-act="play" tabindex="-1" onclick={() => ui.launch(g.id, g.name, null, "play", "local")}>▶ {t("game.play")}</button>
       </div>
     </section>
   {/if}

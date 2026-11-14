@@ -46,16 +46,23 @@
 
 /* ---- narrow: phone or Fold cover held upright (width < 600) ---- */
 :root[data-format="narrow"] { --gl: max(16px, env(safe-area-inset-left, 0px)); --gr: max(16px, env(safe-area-inset-right, 0px)); --bnav-h: 66px; }
+.top .ttl { display: none; }
 :root[data-format="narrow"] .top .tabs, :root[data-format="narrow"] .top .clock { display: none; }
+:root[data-format="narrow"] .top { justify-content: space-between; }
+:root[data-format="narrow"] .top .ttl { display: block; margin: 0 auto 0 0; font: 800 calc(20px * var(--fs)) / 1 var(--display); }
+.top-menu { pointer-events: auto; display: none; border: 0; background: none; color: var(--fg); padding: 8px; cursor: pointer; outline: none; }
+:root[data-format="narrow"] .top-menu { display: grid; margin-left: auto; }
+.top-menu svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.nresume { font: 700 calc(11px * var(--fs)) / 1 var(--text); color: var(--fg); }
 .bnav { position: fixed; z-index: 7; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, 1fr); height: calc(var(--bnav-h, 66px) + env(safe-area-inset-bottom, 0px)); padding-bottom: env(safe-area-inset-bottom, 0px); box-sizing: border-box; background: rgba(var(--ink-rgb), .94); border-top: 1px solid var(--glass-hi); }
 .bnav button { display: grid; justify-items: center; align-content: center; gap: 4px; border: 0; background: none; color: var(--fg-faint); font: 600 calc(10.5px * var(--fs)) / 1 var(--text); cursor: pointer; outline: none; }
 .bnav button.on, .bnav button.f { color: var(--fg); }
 .bnav svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-:root[data-format="narrow"] .hints { left: var(--gl); right: var(--gr); justify-content: center; bottom: calc(var(--bnav-h) + 10px + env(safe-area-inset-bottom, 0px)); }
-:root[data-format="narrow"] .scroller { padding-bottom: calc(var(--bnav-h) + 24px); }
+:root[data-format="narrow"][data-bnav] .hints { left: var(--gl); right: var(--gr); justify-content: center; bottom: calc(var(--bnav-h) + 10px + env(safe-area-inset-bottom, 0px)); }
+:root[data-format="narrow"][data-bnav] .scroller { padding-bottom: calc(var(--bnav-h) + 24px + env(safe-area-inset-bottom, 0px)); }
 
 /* narrow home: a Continue card, then horizontal lanes */
-:root[data-format="narrow"] .narrow-home { padding-top: calc(env(safe-area-inset-top, 0px) + 12px); }
+:root[data-format="narrow"] .narrow-home { padding-top: calc(env(safe-area-inset-top, 0px) + 62px); }
 .nfeature { margin: 0 var(--gr) 18px var(--gl); display: flex; align-items: flex-end; gap: 12px; min-height: 190px; padding: 14px; border-radius: calc(16px * var(--rk)); background: var(--glass); }
 .ncover-btn { border: 0; padding: 0; background: none; flex: none; cursor: pointer; outline: none; }
 .ncover { display: block; width: 78px; aspect-ratio: 3 / 4; object-fit: cover; border-radius: calc(8px * var(--rk)); }

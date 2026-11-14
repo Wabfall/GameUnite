@@ -78,6 +78,24 @@ test.describe("narrow (phone upright)", () => {
   });
 });
 
+test("narrow top bar: title and a menu button that opens the quick menu", async ({ gu }) => {
+  await resize(gu, 384, 832, "narrow");
+  await expect(gu.page.locator(".top .ttl")).toBeVisible();
+  await gu.page.locator('.top [data-act="menu"]').click();
+  await expect(gu.modal).toContainText("Réglages…");
+});
+
+test("a format change on another tab keeps the tab and does not jump to a home game", async ({ gu }) => {
+  await resize(gu, 832, 384, "pocket");
+  await gu.page.locator('.top [data-tab="systems"]').click();
+  await gu.nav("down");
+  await expect(gu.view.locator(".fx.f[data-sys]")).toHaveCount(1);
+  await resize(gu, 384, 832, "narrow");
+  await resize(gu, 832, 384, "pocket");
+  await expect(gu.page.locator('.top [data-tab="systems"]')).toHaveClass("fx tab on");
+  await expect(gu.page.locator('.home .fx.f[data-g]')).toHaveCount(0);
+});
+
 test("turning the phone keeps the focused game", async ({ gu }) => {
   await resize(gu, 832, 384, "pocket");
   await gu.nav("down", "right");

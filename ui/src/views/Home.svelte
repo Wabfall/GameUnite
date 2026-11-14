@@ -118,21 +118,8 @@
     return r.title ?? t(`home.row.${r.kind}`, { name: r.subject ?? "" });
   }
 
-  // The layout swaps with the screen format (turning the phone): remember the game to give it the focus back.
-  let lastGame: number | null = null;
-  let seenFormat = ui.format;
-  $effect(() => {
-    const f = ui.format;
-    if (f === seenFormat) return;
-    seenFormat = f;
-    const id = lastGame;
-    if (id === null) return;
-    void tick().then(() => ui.focusGame(id));
-  });
-
   function onFocus(e: Event) {
     const d = (e.target as HTMLElement).dataset;
-    if (d.g) lastGame = Number(d.g);
     if (d.g) {
       const g = games.get(Number(d.g));
       if (!g) return;

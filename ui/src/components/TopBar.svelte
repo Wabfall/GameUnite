@@ -16,7 +16,10 @@
 </script>
 
 <header class="top" class:gone bind:this={el}>
-  <nav class="tabs" aria-label="Sections">
+  {#if ui.format === "narrow"}
+    <h1 class="ttl">{t(`tabs.${ui.tab}`)}</h1>
+  {/if}
+  <nav class="tabs" aria-label={t("nav.sections")}>
     {#each TABS as tab (tab)}
       <button class="fx tab" class:on={ui.tab === tab} data-tab={tab} tabindex="-1" onclick={() => ui.switchTab(tab, true)}>
         {#if icons[tab]}
@@ -47,6 +50,11 @@
       onclick={() => (ui.top?.kind === "settings" ? undefined : ui.open({ kind: "settings" }))}
     >
       <svg viewBox="0 0 24 24"><path d={SLIDERS} /></svg>
+    </button>
+  {/if}
+  {#if ui.format === "narrow"}
+    <button class="fx top-menu" data-act="menu" tabindex="-1" aria-label={t("hint.menu")} onclick={() => ui.sendNav?.("menu")}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" /></svg>
     </button>
   {/if}
   <div class="clock">{now.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })}</div>

@@ -1,6 +1,6 @@
 ﻿<script lang="ts">
   import { isKeyboardKey } from "./lib/touch";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { api, events } from "./lib/api";
   import type { Nav } from "./lib/bindings/Nav";
@@ -142,6 +142,31 @@
     };
     requestAnimationFrame(attempt);
   };
+
+  // The layout swaps with the screen format (turning the phone): give the focus back to the game
+  // it was on (home only), else to the current tab's button, else to the first thing.
+  let seenFormat = ui.format;
+  $effect(() => {
+    const f = ui.format;
+    if (f === seenFormat) return;
+    seenFormat = f;
+    const cur = engine.cur;
+    const id = ui.tab === "home" && !ui.pages.length && cur?.dataset.g ? Number(cur.dataset.g) : null;
+    if (id !== null) {
+      void tick().then(() => ui.focusGame(id));
+      return;
+    }
+    void tick().then(() => {
+      const c = engine.cur;
+      if (c && c.isConnected && !c.closest("[hidden]")) return;
+      const bar = f === "narrow" ? ".bnav" : ".top";
+      const btn = ui.pages.length ? null : document.querySelector<HTMLElement>(`${bar} [data-tab="${ui.tab}"]`);
+      if (btn) {
+        engine.drop();
+        engine.set(btn);
+      } else ui.focusFirstIfNone();
+    });
+  });
 
   const idle = new Idle();
 
@@ -654,6 +679,13 @@
     document.body.classList.toggle("handoff", ui.handoff !== null && ui.previewPlaying && ui.top?.key === ui.handoff);
   });
 
+  const bnavOn = $derived(ui.format === "narrow" && !ui.pages.length);
+  $effect(() => {
+    if (bnavOn) document.documentElement.setAttribute("data-bnav", "");
+    else document.documentElement.removeAttribute("data-bnav");
+    return () => document.documentElement.removeAttribute("data-bnav");
+  });
+
   const veilOn = $derived(ui.pages.length ? ui.top?.kind !== "game" : ui.tab !== "home");
 </script>
 
@@ -662,7 +694,7 @@
 <Stage />
 <div class="veil" class:on={veilOn}></div>
 <TopBar bind:el={topEl} gone={ui.pages.length > 0} />
-{#if ui.format === "narrow" && !ui.pages.length}
+{#if bnavOn}
   <BottomNav bind:el={bottomEl} />
 {/if}
 
