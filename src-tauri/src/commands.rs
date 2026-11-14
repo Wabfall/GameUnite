@@ -679,6 +679,42 @@ pub fn install_emulator(app: AppHandle, id: String) {
         .queue_install(InstallJob::Install { id });
 }
 
+/// Asks the emulators' authors for newer releases now.
+#[tauri::command(async)]
+pub fn check_emulator_updates(app: AppHandle) -> CmdResult<Vec<gu_app::emulators::EmulatorUpdate>> {
+    app.state::<AppState>()
+        .check_emulator_updates(true)
+        .map_err(err)
+}
+
+/// Queues every available emulator update; returns how many.
+#[tauri::command(async)]
+pub fn update_all_emulators(app: AppHandle) -> usize {
+    app.state::<AppState>().update_all_emulators()
+}
+
+/// At start-up (desktop): `emulator_updates` when installed emulators have newer releases.
+pub fn check_emulator_updates_at_startup(app: AppHandle) {
+    std::thread::spawn(move || {
+        // After the import and the discovery, which use the network too.
+        std::thread::sleep(std::time::Duration::from_secs(20));
+        match app.state::<AppState>().check_emulator_updates(false) {
+            Ok(list) if !list.is_empty() => {
+                tracing::info!(
+                    "emulator updates: {}",
+                    list.iter()
+                        .map(|u| u.name.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                );
+                let _ = app.emit("emulator_updates", list);
+            }
+            Ok(_) => {}
+            Err(e) => tracing::warn!("emulator update check: {e:#}"),
+        }
+    });
+}
+
 #[tauri::command(async)]
 pub fn uninstall_emulator(app: AppHandle, id: String, keep_data: bool) {
     app.state::<AppState>()

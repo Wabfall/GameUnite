@@ -17,6 +17,7 @@ import type { EditField } from "./bindings/EditField";
 import type { EditValue } from "./bindings/EditValue";
 import type { EmulatorChoice } from "./bindings/EmulatorChoice";
 import type { EmulatorRow } from "./bindings/EmulatorRow";
+import type { EmulatorUpdate } from "./bindings/EmulatorUpdate";
 import type { Ended } from "./bindings/Ended";
 import type { EventScripts } from "./bindings/EventScripts";
 import type { GameDetail } from "./bindings/GameDetail";
@@ -235,6 +236,8 @@ export const api = {
   chooseEmulatorPath: (id: string, path: string | null) => invoke<void>("choose_emulator_path", { id, path }),
   addEmulatorDir: (path: string) => invoke<number>("add_emulator_dir", { path }),
   installEmulator: (id: string) => invoke<void>("install_emulator", { id }),
+  checkEmulatorUpdates: () => invoke<EmulatorUpdate[]>("check_emulator_updates"),
+  updateAllEmulators: () => invoke<number>("update_all_emulators"),
   /** Android: Play Store, F-Droid or the official APK, through the install thread. */
   androidInstall: (id: string, channel: AndroidInstallChannel) =>
     invoke<void>("android_install", { id, channel }),
@@ -294,6 +297,7 @@ export const events = {
   padButton: on<PadButton>("pad_button"),
   homeChanged: on<null>("home_changed"),
   updateAvailable: on<UpdateInfo>("update_available"),
+  emulatorUpdates: on<EmulatorUpdate[]>("emulator_updates"),
   scrapeProgress: on<ScrapeStatus>("scrape_progress"),
   installProgress: on<InstallProgress>("install_progress"),
   remotePairingCode: on<PairingCode>("remote_pairing_code"),

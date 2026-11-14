@@ -10,6 +10,7 @@
     sheetActions,
     sortRows,
     statusLine,
+    withUpdates,
     type AndroidInstallChannel,
     type SheetAction,
   } from "../lib/emulators";
@@ -20,6 +21,7 @@
   let rows = $state<EmulatorRow[]>([]);
   let failed = $state(false);
   let searching = $state(false);
+  let checking = $state(false);
   let permissionPending = $state<string | null>(null);
   const android = $derived(ui.capabilities?.platform === "android");
   type Gatekeeper = { id: string; name: string; bundle: string; status: string };
@@ -27,6 +29,7 @@
 
   const DOMAINS = ["pads", "quality", "cheevos"] as const;
   const row = $derived(id ? (rows.find((r) => r.id === id) ?? null) : null);
+  const pending = $derived(withUpdates(rows));
   const systemCount = $derived(new Set(rows.flatMap((r) => r.systems)).size);
 
   async function load() {
@@ -72,6 +75,28 @@
       ui.notify(ui.errorText(e));
     } finally {
       searching = false;
+    }
+  }
+
+  async function checkUpdates() {
+    checking = true;
+    try {
+      const list = await api.checkEmulatorUpdates();
+      await load();
+      if (!list.length) ui.notify(t("emu.updates.none"));
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    } finally {
+      checking = false;
+    }
+  }
+
+  async function updateAll() {
+    try {
+      const n = await api.updateAllEmulators();
+      ui.notify(t("emu.updates.queued", { count: n }));
+    } catch (e) {
+      ui.notify(ui.errorText(e));
     }
   }
 
@@ -339,6 +364,16 @@
         <button class="fx chipb" data-emu-action="add-dir" tabindex="-1" onclick={addDir}>
           {t("emu.found.addDir")}
         </button>
+        {#if !android}
+          <button class="fx chipb" data-emu-action="check-updates" tabindex="-1" onclick={checkUpdates} disabled={checking}>
+            {checking ? t("emu.updates.checking") : t("emu.updates.check")}
+          </button>
+          {#if pending.length}
+            <button class="fx chipb" data-emu-action="update-all" tabindex="-1" onclick={updateAll}>
+              {t("emu.updates.all", { count: pending.length })}
+            </button>
+          {/if}
+        {/if}
       </div>
       {#if failed}
         <div class="empty">

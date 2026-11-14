@@ -339,6 +339,8 @@ pub fn run() {
             commands::choose_emulator_path,
             commands::add_emulator_dir,
             commands::install_emulator,
+            commands::check_emulator_updates,
+            commands::update_all_emulators,
             commands::uninstall_emulator,
             commands::guided_install,
             commands::install_core,
@@ -409,6 +411,7 @@ pub fn run() {
             #[cfg(desktop)]
             if !isolated {
                 updates::check_at_startup(handle.clone());
+                commands::check_emulator_updates_at_startup(handle.clone());
                 state.sync_autostart();
             }
             #[cfg(target_os = "android")]

@@ -9,6 +9,17 @@ use serde::Serialize;
 use std::path::{Path, PathBuf};
 use ts_rs::TS;
 
+/// An installed emulator with a newer download.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct EmulatorUpdate {
+    pub id: String,
+    pub name: String,
+    pub installed: String,
+    pub latest: String,
+}
+
 /// One line of Réglages › Émulateurs.
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -194,7 +205,65 @@ pub fn catalog() -> Catalog {
         }
         tracing::warn!("GU_TEST_CATALOG: could not read the catalogue");
     }
-    gu_install::remote::current_or_embedded()
+    let mut cat = gu_install::remote::current_or_embedded();
+    let paths = AppPaths::detect();
+    let live = gu_install::live::Live::load(&paths.cache_dir);
+    gu_install::live::overlay(
+        &mut cat,
+        &live,
+        gu_install::catalog::Target::current(),
+        env!("CARGO_PKG_VERSION"),
+    );
+    cat
+}
+
+/// Asks the emulators' authors for newer releases of the installed emulators, unless a
+/// check of this build is less than a day old (`force`: always). Returns the emulators
+/// that have an update.
+pub fn check_updates(
+    paths: &AppPaths,
+    http: &dyn gu_http::Http,
+    force: bool,
+) -> anyhow::Result<Vec<EmulatorUpdate>> {
+    use gu_install::live::{self, Live};
+    let now = chrono::Utc::now().timestamp();
+    let version = env!("CARGO_PKG_VERSION");
+    let mut current = Live::load(&paths.cache_dir);
+    if force || !current.is_fresh(now, version) {
+        current = live::check(
+            &live::sources(),
+            &installed(paths),
+            http,
+            gu_install::catalog::Target::current(),
+            now,
+            version,
+        );
+        for e in &current.errors {
+            tracing::warn!("emulator update check: {e}");
+        }
+        current.save(&paths.cache_dir)?;
+    }
+    Ok(updates(paths))
+}
+
+/// The installed emulators whose catalogue download is newer.
+pub fn updates(paths: &AppPaths) -> Vec<EmulatorUpdate> {
+    let cat = catalog();
+    let ins = installed(paths);
+    cat.emulators()
+        .filter_map(|e| {
+            let latest = e.download_for(gu_install::catalog::Target::current())?;
+            let i = ins.emulators.get(&e.id)?;
+            (i.version != latest.version && i.version != "guided" && i.linux.is_none()).then(|| {
+                EmulatorUpdate {
+                    id: e.id.clone(),
+                    name: e.name.clone(),
+                    installed: i.version.clone(),
+                    latest: latest.version.clone(),
+                }
+            })
+        })
+        .collect()
 }
 
 /// The install offer for a missing emulator (ES-DE rule name) or core.
@@ -252,7 +321,9 @@ pub fn rows(
         .map(|e| {
             let m = state.emulators.get(&e.id).cloned().unwrap_or_default();
             let installed = ins.emulators.get(&e.id).map(|i| i.version.clone());
-            let latest = e.windows_x64.as_ref().map(|a| a.version.clone());
+            let latest = e
+                .download_for(gu_install::catalog::Target::current())
+                .map(|a| a.version.clone());
             let list: Vec<gu_emu::discover::Candidate> = cached
                 .candidates
                 .iter()

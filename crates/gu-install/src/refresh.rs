@@ -108,10 +108,13 @@ struct GhRelease {
 struct GhAsset {
     name: String,
     browser_download_url: String,
+    /// `sha256:<hex>`, published by GitHub for assets uploaded since mid-2025.
+    #[serde(default)]
+    digest: Option<String>,
 }
 
 /// Where a release is found (GitHub, or a page and a URL template).
-struct Spec<'a> {
+pub(crate) struct Spec<'a> {
     github: Option<&'a str>,
     asset: Option<&'a str>,
     prerelease: bool,
@@ -120,7 +123,7 @@ struct Spec<'a> {
     url: Option<&'a str>,
 }
 
-fn spec_of(src: &Source) -> Spec<'_> {
+pub(crate) fn spec_of(src: &Source) -> Spec<'_> {
     Spec {
         github: src.github.as_deref(),
         asset: src.asset.as_deref(),
@@ -131,7 +134,7 @@ fn spec_of(src: &Source) -> Spec<'_> {
     }
 }
 
-fn spec_of_macos(src: &MacosSource) -> Spec<'_> {
+pub(crate) fn spec_of_macos(src: &MacosSource) -> Spec<'_> {
     Spec {
         github: src.github.as_deref(),
         asset: src.asset.as_deref(),
@@ -144,6 +147,14 @@ fn spec_of_macos(src: &MacosSource) -> Spec<'_> {
 
 /// `(version, url)` of the latest release.
 fn latest(spec: &Spec, http: &dyn Http) -> Result<(String, String), String> {
+    latest_with_digest(spec, http).map(|(v, u, _)| (v, u))
+}
+
+/// `(version, url, sha256)` of the latest release; the SHA-256 when GitHub publishes it.
+pub(crate) fn latest_with_digest(
+    spec: &Spec,
+    http: &dyn Http,
+) -> Result<(String, String, Option<String>), String> {
     if let Some(repo) = spec.github {
         let re = regex::Regex::new(spec.asset.ok_or("asset regex missing")?)
             .map_err(|e| e.to_string())?;
@@ -174,7 +185,13 @@ fn latest(spec: &Spec, http: &dyn Http) -> Result<(String, String), String> {
                 .max_by(|(x, _), (y, _)| x.published_at.cmp(&y.published_at));
             if let Some((rel, a)) = best {
                 let v = rel.tag_name.trim_start_matches(['v', '.']).to_string();
-                return Ok((v, a.browser_download_url.clone()));
+                let sha = a
+                    .digest
+                    .as_deref()
+                    .and_then(|d| d.strip_prefix("sha256:"))
+                    .filter(|h| h.len() == 64 && h.chars().all(|c| c.is_ascii_hexdigit()))
+                    .map(str::to_ascii_lowercase);
+                return Ok((v, a.browser_download_url.clone(), sha));
             }
         }
         return Err(format!("GitHub {repo}: no release with a matching asset"));
@@ -195,7 +212,7 @@ fn latest(spec: &Spec, http: &dyn Http) -> Result<(String, String), String> {
         .max_by_key(|v| version_key(v))
         .ok_or_else(|| format!("{page}: no version found"))?;
     let u = fill(url, &v);
-    Ok((v, u))
+    Ok((v, u, None))
 }
 
 fn asset_of(src: &Source, http: &dyn Http) -> Result<Asset, String> {

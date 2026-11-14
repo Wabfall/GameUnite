@@ -25,6 +25,7 @@ pub mod pc_library;
 pub mod pipeline;
 pub mod play;
 pub mod prepare;
+pub mod ps3_firmware;
 pub mod quality;
 pub mod remote_client;
 pub mod remote_host;

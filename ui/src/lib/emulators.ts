@@ -59,7 +59,10 @@ function compareVersions(a: string | null, b: string | null): number {
 
 /** What the row says under its name: install state, or where it was found. */
 export function statusLine(r: EmulatorRow): string {
-  if (r.installed) return t("emu.found.installed", { version: r.installed });
+  if (r.installed) {
+    const line = t("emu.found.installed", { version: r.installed });
+    return r.update ? `${line} · ${t("emu.updates.available", { version: r.update })}` : line;
+  }
   if (r.found) {
     if (r.candidates.length > 1 && !r.userChoice) return t("emu.found.choose");
     const ordered = candidateOrder(r.candidates);
@@ -78,4 +81,9 @@ export function candidateOption(c: CandidateRow): { label: string; detail: strin
     .filter(Boolean)
     .join(" · ");
   return { label: c.exe, detail };
+}
+
+/** Installed emulators with a newer download. */
+export function withUpdates(rows: EmulatorRow[]): EmulatorRow[] {
+  return rows.filter((r) => r.installed && r.update);
 }
