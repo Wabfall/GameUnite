@@ -26,6 +26,8 @@
   let answers = $state<Record<string, any>>({});
   let current = $state<Step | null>(null);
   let busy = $state(false);
+  /** The library is being read after the game folders were chosen. */
+  let scanning = $state(false);
 
   const shown = $derived(stepsToShow(infos, ui.capabilities));
   const pos = $derived(current ? progress(shown, current) : { index: 1, total: shown.length });
@@ -94,14 +96,48 @@
     }
     busy = true;
     try {
-      await api.setupStepApply(current, answers[current] ?? {});
-      setup.steps[current] = { status: "done", at: Date.now() / 1000 };
+      const step = current;
+      // The later steps (emulators, system files) depend on the games found: wait for the
+      // import these steps start (any end, even a failure, clears `importing`), then read them
+      // again.
+      const imports = step === "roms" || (step === "existing" && answers.existing?.import !== false);
+      if (imports) ui.importing = true;
+      await api.setupStepApply(step, answers[step] ?? {});
+      setup.steps[step] = { status: "done", at: Date.now() / 1000 };
+      if (imports) {
+        scanning = true;
+        await waitForImport();
+        await refreshAfter(step);
+        scanning = false;
+      }
       advance();
     } catch (e) {
       ui.notify(ui.errorText(e));
       setup.steps[current] = { status: "failed", at: Date.now() / 1000 };
     } finally {
       busy = false;
+    }
+  }
+
+  /** Until the import started by a step ends (`library_changed` clears `importing`), two minutes at most. */
+  async function waitForImport(): Promise<void> {
+    for (let i = 0; i < 400 && ui.importing; i++) await new Promise((r) => setTimeout(r, 300));
+  }
+
+  /** Reads the steps after `step` again, and their default answers when not answered yet. */
+  async function refreshAfter(step: Step): Promise<void> {
+    const later = STEP_ORDER.slice(STEP_ORDER.indexOf(step) + 1);
+    const fresh = await Promise.all(
+      later.map((s) =>
+        api
+          .setupStepInfo(s)
+          .then((info) => [s, info] as const)
+          .catch(() => [s, infos[s] ?? null] as const),
+      ),
+    );
+    infos = { ...infos, ...Object.fromEntries(fresh) };
+    for (const s of later) {
+      if (!setup.steps[s]) answers[s] = defaultAnswers(s, infos[s], ui.capabilities);
     }
   }
 
@@ -304,6 +340,8 @@
 
     {#if !current}
       <p class="note">{t("setup.loading")}</p>
+    {:else if scanning}
+      <p class="note">{t("setup.scanning")}</p>
     {:else if current === "welcome"}
       <Welcome info={infos.welcome} bind:answers={answers.welcome} />
     {:else if current === "existing"}

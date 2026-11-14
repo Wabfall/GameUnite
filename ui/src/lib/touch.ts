@@ -24,3 +24,12 @@ export function isTouchOnly(env: { coarse: boolean; pad: boolean; lastInput: Las
   if (env.lastInput) return env.lastInput === "touch";
   return env.coarse;
 }
+
+/** Keys a phone sends by itself (back gesture, volume, power…): they do not mean a keyboard. */
+const SYSTEM_KEYS = new Set(["Escape", "GoBack", "BrowserBack", "Unidentified", "Power", "Camera", "ContextMenu"]);
+
+/** A key that shows a real keyboard is there (arrows, letters, Enter…). */
+export function isKeyboardKey(key: string): boolean {
+  if (SYSTEM_KEYS.has(key)) return false;
+  return !/^(AudioVolume|Media|Brightness)/.test(key);
+}

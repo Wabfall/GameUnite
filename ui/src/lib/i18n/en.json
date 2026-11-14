@@ -885,6 +885,7 @@
   "setup.title": "First-run setup",
   "setup.progress": "Step {n} of {total}",
   "setup.loading": "Looking at your PC…",
+  "setup.scanning": "Looking for your games…",
   "setup.hint.do": "Next",
   "setup.hint.change": "Change",
   "setup.hint.skip": "Skip",

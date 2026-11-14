@@ -1,4 +1,5 @@
 ﻿<script lang="ts">
+  import { isKeyboardKey } from "./lib/touch";
   import { onMount } from "svelte";
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { api, events } from "./lib/api";
@@ -324,7 +325,7 @@
   };
 
   function onKey(e: KeyboardEvent) {
-    ui.lastInput = "key";
+    if (isKeyboardKey(e.key)) ui.lastInput = "key";
     // AltGr (Ctrl + Alt under Windows) types @ # { [ | on a French keyboard: a character, not a shortcut.
     const altGr = e.ctrlKey && e.altKey && !e.metaKey && e.key.length === 1;
     if (!altGr && (e.ctrlKey || e.metaKey || e.altKey)) return;

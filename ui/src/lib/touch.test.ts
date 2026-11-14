@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { isTouchOnly, navForAction } from "./touch";
+import { isKeyboardKey, isTouchOnly, navForAction } from "./touch";
 
 it("a tapped hint sends the command its button would", () => {
   expect(navForAction("accept")).toBe("accept");
@@ -25,4 +25,11 @@ it("touch: the last input decides, the primary pointer before any input", () => 
   expect(isTouchOnly({ coarse: true, pad: false, lastInput: "key" })).toBe(false);
   // A pad plugged in: its buttons are shown.
   expect(isTouchOnly({ coarse: true, pad: true, lastInput: "touch" })).toBe(false);
+});
+
+it("the phone's own keys (back gesture, volume) do not mean a keyboard", () => {
+  for (const k of ["Escape", "GoBack", "BrowserBack", "Unidentified", "AudioVolumeUp", "MediaPlayPause"]) {
+    expect(isKeyboardKey(k), k).toBe(false);
+  }
+  for (const k of ["ArrowDown", "Enter", "a", "Tab", "F2"]) expect(isKeyboardKey(k), k).toBe(true);
 });

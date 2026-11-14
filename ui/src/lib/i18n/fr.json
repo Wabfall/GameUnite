@@ -885,6 +885,7 @@
   "setup.title": "Première installation",
   "setup.progress": "Étape {n} sur {total}",
   "setup.loading": "Examen du PC…",
+  "setup.scanning": "Recherche de tes jeux…",
   "setup.hint.do": "Suivant",
   "setup.hint.change": "Changer",
   "setup.hint.skip": "Passer",
