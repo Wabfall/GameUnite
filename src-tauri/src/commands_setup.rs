@@ -63,7 +63,12 @@ fn present_emulators(state: &AppState) -> BTreeSet<String> {
         &mut src.rules,
         &gu_app::discover::chosen(&state.paths, &settings),
     );
-    for (_, exe) in gu_app::resolve::default_programs(&src, &gu_launcher::RealEnv) {
+    let env = state.host_env();
+    out.extend(steps::android_present(
+        &gu_app::emulators::catalog(),
+        &env.installed_packages(),
+    ));
+    for (_, exe) in gu_app::resolve::default_programs(&src, env.as_ref()) {
         if let Some(d) = gu_emu::identify(&exe) {
             out.insert(d.id.to_string());
         }
@@ -263,7 +268,7 @@ fn step_info(state: &AppState, step: Step) -> anyhow::Result<serde_json::Value> 
                 );
                 let folder = |system: &str| {
                     let def = table.get(system)?;
-                    let exe = gu_app::resolve::default_programs(&src, &gu_launcher::RealEnv)
+                    let exe = gu_app::resolve::default_programs(&src, state.host_env().as_ref())
                         .into_iter()
                         .map(|(_, exe)| exe)
                         .find(|exe| gu_emu::identify(exe).is_some_and(|d| d.id == def.emulator));
@@ -504,9 +509,7 @@ fn apply_step(app: &AppHandle, step: Step, answers: &serde_json::Value) -> anyho
 fn record(app: &AppHandle, step: Step, status: StepStatus) -> CmdResult<()> {
     let state = app.state::<AppState>();
     let path = state.paths.setup_path();
-    let mut setup = load(&path);
-    setup.mark(step, status, now());
-    save(&path, &setup).map_err(|e| e.to_string())
+    gu_app::setup::record(&path, step, status, now()).map_err(|e| e.to_string())
 }
 
 #[tauri::command(async)]

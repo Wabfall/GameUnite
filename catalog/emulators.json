@@ -624,7 +624,12 @@
         "package": "com.retroarch",
         "playStore": false,
         "fdroid": "com.retroarch",
-        "apk": null
+        "apk": {
+          "version": "1.22.2",
+          "url": "https://buildbot.libretro.com/stable/1.22.2/android/RetroArch.apk",
+          "sha256": "2eca60b3a540697cd7676edea2fbabdfaf54c3ae958584168231981099d2868a",
+          "size": 198332624
+        }
       }
     },
     {

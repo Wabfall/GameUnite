@@ -397,7 +397,7 @@ impl AppState {
         locked(&self.storage).clone()
     }
 
-    fn host_env(&self) -> Arc<dyn HostEnv> {
+    pub(crate) fn host_env(&self) -> Arc<dyn HostEnv> {
         locked(&self.host_env)
             .clone()
             .unwrap_or_else(|| Arc::new(RealEnv))
@@ -2437,7 +2437,7 @@ impl AppState {
     pub fn release_emulator(&self, id: &str) -> anyhow::Result<String> {
         self.require_full()?;
         let src = self.sources();
-        let exe = gu_app::resolve::default_programs(&src, &gu_launcher::RealEnv)
+        let exe = gu_app::resolve::default_programs(&src, self.host_env().as_ref())
             .into_iter()
             .map(|(_, exe)| exe)
             .find(|exe| gu_emu::identify(exe).is_some_and(|d| d.id == id))

@@ -28,13 +28,15 @@ url = "https://buildbot.libretro.com/stable/{version}/apple/osx/universal/RetroA
 archive = "dmg"
 app = "RetroArch.app"
 
-# F-Droid's universal build (com.retroarch) is the recommended store channel; the Google Play
-# build is years behind (docs.libretro.com/guides/install-android). The default retroarch.cfg is
+# F-Droid's universal build (com.retroarch) is the recommended store channel, and the buildbot
+# APK below is the same package from the author; the Google Play build is years behind
+# (docs.libretro.com/guides/install-android), so it stays off. The default retroarch.cfg is
 # in Android/data (private since Android 11), but RetroArch accepts an alternative config path,
 # so A2.3 can pass a retroarch.cfg from shared storage with %EXTRA_CONFIGFILE%.
 [retroarch.android]
 package = "com.retroarch"
 fdroid = "com.retroarch"
+apk = { version = "1.22.2", url = "https://buildbot.libretro.com/stable/1.22.2/android/RetroArch.apk", sha256 = "2eca60b3a540697cd7676edea2fbabdfaf54c3ae958584168231981099d2868a", size = 198332624 }
 
 [pcsx2]
 name = "PCSX2"
