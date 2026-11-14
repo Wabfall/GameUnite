@@ -41,7 +41,7 @@ Commands (from the worktree): `npm --prefix ui test`, `npm --prefix ui run check
 
 **Files:** Create `ui/src/lib/screen.ts`, `ui/src/lib/screen.test.ts`
 
-- [ ] **Step 1: Write the failing test** (`ui/src/lib/screen.test.ts`)
+- [x] **Step 1: Write the failing test** (`ui/src/lib/screen.test.ts`)
 
 ```ts
 import { describe, expect, it } from "vitest";
@@ -73,9 +73,9 @@ describe("screenFormat", () => {
 });
 ```
 
-- [ ] **Step 2: Run it, see it fail:** `npm --prefix ui test -- screen` → "Failed to resolve import ./screen".
+- [x] **Step 2: Run it, see it fail:** `npm --prefix ui test -- screen` → "Failed to resolve import ./screen".
 
-- [ ] **Step 3: Implement** (`ui/src/lib/screen.ts`)
+- [x] **Step 3: Implement** (`ui/src/lib/screen.ts`)
 
 ```ts
 /** The layout picked from the window's space (spec screen formats §2). */
@@ -97,14 +97,14 @@ export function applyFormat(win: Window = window): Format {
 }
 ```
 
-- [ ] **Step 4: Run it, see it pass:** `npm --prefix ui test -- screen` → 2 passed.
-- [ ] **Step 5: Commit:** `git add ui/src/lib/screen.ts ui/src/lib/screen.test.ts && git commit -m "feat(ui): screen formats picked from the window's space"`
+- [x] **Step 4: Run it, see it pass:** `npm --prefix ui test -- screen` → 2 passed.
+- [x] **Step 5: Commit:** `git add ui/src/lib/screen.ts ui/src/lib/screen.test.ts && git commit -m "feat(ui): screen formats picked from the window's space"`
 
 ### Task 2: Apply the format at start and on resize
 
 **Files:** Modify `ui/src/lib/ui.svelte.ts`, `ui/src/main.ts`; create `ui/src/styles/formats.css` (empty header for now)
 
-- [ ] **Step 1: State.** In `ui/src/lib/ui.svelte.ts`, next to `pad = $state…`, add:
+- [x] **Step 1: State.** In `ui/src/lib/ui.svelte.ts`, next to `pad = $state…`, add:
 
 ```ts
   /** Layout picked from the window's space (`lib/screen.ts`); markup changes only in `narrow`. */
@@ -113,7 +113,7 @@ export function applyFormat(win: Window = window): Format {
 
 and `import type { Format } from "./screen";` with the other imports.
 
-- [ ] **Step 2: Apply.** In `ui/src/main.ts`, add `import "./styles/formats.css";` right after `import "./styles/salon.css";`, `import { applyFormat } from "./lib/screen";` with the imports, then before `mount(App, …)`:
+- [x] **Step 2: Apply.** In `ui/src/main.ts`, add `import "./styles/formats.css";` right after `import "./styles/salon.css";`, `import { applyFormat } from "./lib/screen";` with the imports, then before `mount(App, …)`:
 
 ```ts
   ui.format = applyFormat();
@@ -128,15 +128,15 @@ and replace the existing resize listener with:
   });
 ```
 
-- [ ] **Step 3: Create `ui/src/styles/formats.css`:**
+- [x] **Step 3: Create `ui/src/styles/formats.css`:**
 
 ```css
 /* Screen formats (spec 2026-11-14): sizes for phones, foldables, tablets and handhelds.
    `salon` has no rule here: it is salon.css as it is. */
 ```
 
-- [ ] **Step 4: Check:** `npm --prefix ui run check` (0 errors), `npm --prefix ui test` (all pass).
-- [ ] **Step 5: Commit:** `git commit -am "feat(ui): the format follows every resize and rotation"` (add `formats.css` first).
+- [x] **Step 4: Check:** `npm --prefix ui run check` (0 errors), `npm --prefix ui test` (all pass).
+- [x] **Step 5: Commit:** `git commit -am "feat(ui): the format follows every resize and rotation"` (add `formats.css` first).
 
 ### Task 3: Pocket and medium sizes
 
