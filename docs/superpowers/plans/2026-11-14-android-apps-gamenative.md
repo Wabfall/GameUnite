@@ -70,10 +70,10 @@ Files: new `crates/gu-app/src/android_apps.rs`, `lib.rs` (one `pub mod` line), `
 
 ### Task 6: GameNative for store keys — sonnet
 Files: new `crates/gu-app/src/gamenative.rs`, `resolve.rs`, `crates/gu-library/migrations/0012_store_key.sql`, `crates/gu-library/src/{remote.rs,query.rs}`, the execution-order migration table.
-- [ ] `gamenative::source_of(key) -> Option<(&'static str, i64)>`: `steam:<digits>` → `("STEAM", n)`, `gog:<digits>` → `("GOG", n)`, else None (also n ≤ 0). `gamenative::intent(component, key) -> Option<IntentSpec>`: action `app.gamenative.LAUNCH_GAME`, extras `game_source`, `app_id` (Int).
-- [ ] Migration: `ALTER TABLE games ADD COLUMN store_key TEXT;` `sync_remote` writes `RemoteGame.key` on insert and update; `LaunchPrefs.store_key` (the row's own path for a local `pcgames` row, else the column); `GameDetail.store_key`.
-- [ ] `prepare_at`, Android only (`cfg(target_os = "android")`), location Local: a `pcgames` row (local or remote-only) with an eligible key and GameNative found (`find_emulator(&src.rules, "GAMENATIVE", ..)`) → `Plan::Intent`; the `installed` check does not apply then. Without GameNative: the current behaviour.
-- [ ] Tests: `source_of`, `intent`, migration + `sync_remote` stores the key, `LaunchPrefs.store_key` for both row kinds.
+- [x] `gamenative::source_of(key) -> Option<(&'static str, i64)>`: `steam:<digits>` → `("STEAM", n)`, `gog:<digits>` → `("GOG", n)`, else None (also n ≤ 0). `gamenative::intent(component, key) -> Option<IntentSpec>`: action `app.gamenative.LAUNCH_GAME`, extras `game_source`, `app_id` (Int).
+- [x] Migration: `ALTER TABLE games ADD COLUMN store_key TEXT;` `sync_remote` writes `RemoteGame.key` on insert and update; `LaunchPrefs.store_key` (the row's own path for a local `pcgames` row, else the column); `GameDetail.store_key`.
+- [x] `prepare_at`, Android only (`cfg(target_os = "android")`), location Local: a `pcgames` row (local or remote-only) with an eligible key and GameNative found (`find_emulator(&src.rules, "GAMENATIVE", ..)`) → `Plan::Intent`; the `installed` check does not apply then. Without GameNative: the current behaviour.
+- [x] Tests: `source_of`, `intent`, migration + `sync_remote` stores the key, `LaunchPrefs.store_key` for both row kinds.
 
 ### Task 7: wiring in `src-tauri` — sonnet
 Files: `src-tauri/src/state.rs` (`import_now`, game detail), new `src-tauri/src/android_apps.rs` (Android only), `commands*.rs` only if a command is needed.

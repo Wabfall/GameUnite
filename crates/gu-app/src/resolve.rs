@@ -144,6 +144,20 @@ pub fn plan_intent(
     )
 }
 
+/// GameNative's intent for a PC game with an eligible store key, when GameNative was found.
+/// Pure so every platform tests it; only Android wires it into `prepare_at`.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+fn gamenative_plan(
+    system_id: &str,
+    store_key: Option<&str>,
+    component: Option<&str>,
+) -> Option<IntentSpec> {
+    if system_id != PC_SYSTEM {
+        return None;
+    }
+    crate::gamenative::intent(component?, store_key?)
+}
+
 /// What starts game `id` on this machine. `emulator`: a label for this launch only.
 pub fn prepare(
     src: &Sources,
@@ -184,6 +198,31 @@ pub fn prepare_at(
                 game: remote.game,
             },
         });
+    }
+    // Android: a Steam or GOG game starts in GameNative, installed on this device or not.
+    #[cfg(target_os = "android")]
+    if p.system_id == PC_SYSTEM {
+        if let Some(key) = p.store_key.as_deref() {
+            if let Ok(found) = gu_launcher::find::find_emulator(
+                &src.rules,
+                crate::gamenative::RULE,
+                src.espath(),
+                env,
+            ) {
+                let component = found.path.to_string_lossy();
+                if let Some(spec) = gamenative_plan(&p.system_id, Some(key), Some(&component)) {
+                    return Ok(Target {
+                        id,
+                        name: p.name.clone(),
+                        system_id: p.system_id.clone(),
+                        system_full: "PC".into(),
+                        script_path: key.to_string(),
+                        game_path: String::new(),
+                        plan: Plan::Intent(spec),
+                    });
+                }
+            }
+        }
     }
     if p.system_id == PC_SYSTEM {
         if !p.installed {
@@ -532,6 +571,18 @@ mod tests {
     use gu_esde::systems::CommandDef;
     use gu_library::{ImportBatch, ImportGame, ImportSystem, Library, RemoteGame};
     use std::collections::HashSet;
+
+    #[test]
+    fn gamenative_starts_eligible_pc_games_only() {
+        let c = Some("app.gamenative/.MainActivity");
+        let spec = gamenative_plan(PC_SYSTEM, Some("steam:620"), c).unwrap();
+        assert_eq!(spec.package, "app.gamenative");
+        assert_eq!(spec.extras["app_id"], gu_launcher::Extra::Int(620));
+        assert!(gamenative_plan("ps3", Some("steam:620"), c).is_none());
+        assert!(gamenative_plan(PC_SYSTEM, Some("epic:Sugar"), c).is_none());
+        assert!(gamenative_plan(PC_SYSTEM, None, c).is_none());
+        assert!(gamenative_plan(PC_SYSTEM, Some("steam:620"), None).is_none());
+    }
 
     #[derive(Default)]
     struct FakeHost {

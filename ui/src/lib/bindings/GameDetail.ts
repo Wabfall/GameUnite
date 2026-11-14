@@ -19,4 +19,8 @@ discChoice: string | null, collections: Array<CollectionRef>,
 /**
  * The host this game lives on, or the one that has an alternative copy.
  */
-remote: RemoteRef | null, };
+remote: RemoteRef | null, 
+/**
+ * Store key of a PC game (`steam:620`): its own path locally, the host's key for a remote row.
+ */
+storeKey: string | null, };

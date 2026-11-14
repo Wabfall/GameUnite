@@ -128,6 +128,8 @@ pub struct GameDetail {
     pub collections: Vec<CollectionRef>,
     /// The host this game lives on, or the one that has an alternative copy.
     pub remote: Option<RemoteRef>,
+    /// Store key of a PC game (`steam:620`): its own path locally, the host's key for a remote row.
+    pub store_key: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -660,7 +662,8 @@ impl Library {
         let mut detail = self.conn.query_row(
             "SELECT g.path, g.is_dir, g.description, g.release_date, g.developer, g.publisher, g.players_min, \
              g.launch_uri, g.alt_emulator, g.folderlink, g.install_dir, u.emulator_override, u.disc_choice, g.install_uri, \
-             g.remote_host, g.remote_game, g.remote_alt_host, g.remote_alt_game \
+             g.remote_host, g.remote_game, g.remote_alt_host, g.remote_alt_game, \
+             CASE WHEN g.system_id = 'pcgames' AND g.remote_host IS NULL THEN g.path ELSE g.store_key END \
              FROM games g LEFT JOIN game_user u ON u.game_id = g.id WHERE g.id = ?1",
             [id],
             |r| {
@@ -687,6 +690,7 @@ impl Library {
                         r.get(16)?,
                         r.get(17)?,
                     ),
+                    store_key: r.get(18)?,
                 })
             },
         )?;
