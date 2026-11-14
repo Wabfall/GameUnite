@@ -28,6 +28,11 @@ impl<R: Runtime> GuAndroid<R> {
         Err("Android intents are not available on this platform".into())
     }
 
+    /// Android only: nothing to turn on desktop.
+    pub fn set_orientation(&self, _mode: &str) -> Result<(), String> {
+        Ok(())
+    }
+
     /// Android only: no usage stats on desktop.
     pub fn usage_time(&self, _package: &str, _from: i64, _to: i64) -> Result<Option<f64>, String> {
         Ok(None)

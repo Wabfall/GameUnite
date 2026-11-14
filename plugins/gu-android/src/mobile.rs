@@ -101,6 +101,17 @@ impl<R: Runtime> GuAndroid<R> {
             .map_err(|e| e.to_string())
     }
 
+    /// `auto`, `landscape` or `portrait` (the activity's requested orientation).
+    pub fn set_orientation(&self, mode: &str) -> Result<(), String> {
+        #[derive(Serialize)]
+        struct Args<'a> {
+            mode: &'a str,
+        }
+        self.0
+            .run_mobile_plugin("setOrientation", Args { mode })
+            .map_err(|e| e.to_string())
+    }
+
     pub fn secret_get(&self, entry: &str) -> Result<Option<String>, String> {
         self.0
             .run_mobile_plugin::<SecretValue>("secretGet", SecretArgs { entry })

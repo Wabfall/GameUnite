@@ -7,6 +7,7 @@ import android.app.usage.UsageStatsManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.hardware.input.InputManager
 import android.net.Uri
@@ -111,6 +112,18 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun filesDir(invoke: Invoke) {
         invoke.resolveObject(activity.filesDir.absolutePath)
+    }
+
+    /** `auto` follows the sensor and the system lock; games keep their own orientation. */
+    @Command
+    fun setOrientation(invoke: Invoke) {
+        val mode = invoke.getArgs().getString("mode") ?: "auto"
+        activity.requestedOrientation = when (mode) {
+            "landscape" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            "portrait" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            else -> ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+        }
+        invoke.resolve()
     }
 
     /** Enables or disables the home-screen alias, then lets Android ask which home app to use. */

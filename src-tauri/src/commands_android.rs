@@ -17,6 +17,21 @@ pub fn set_home_app(app: AppHandle, on: bool) -> Result<(), String> {
     }
 }
 
+/// Applies `interface.orientation`; nothing to do on desktop.
+#[tauri::command]
+pub fn set_orientation(app: AppHandle, mode: String) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    {
+        use gu_android::GuAndroidExt;
+        app.gu_android().set_orientation(&mode)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (app, mode);
+        Ok(())
+    }
+}
+
 /// Android came back to the front: an intent game started by GameUnite has ended (§7.2).
 #[tauri::command]
 pub fn android_resumed(app: AppHandle) -> Result<(), String> {

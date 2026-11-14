@@ -619,6 +619,12 @@
     };
   });
 
+  // Android: the orientation setting, at start and whenever it changes.
+  $effect(() => {
+    const mode = ui.settings?.interface.orientation;
+    if (mode && ui.capabilities?.platform === "android") void api.setOrientation(mode).catch(() => {});
+  });
+
   // The home preview stops as soon as the home is not shown, unless the game page shown took
   // it over (OK while its video played).
   $effect(() => {

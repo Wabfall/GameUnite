@@ -376,6 +376,7 @@ pub fn run() {
             commands_remote_client::remote_install,
             commands_remote_client::remote_resync,
             commands_android::set_home_app,
+            commands_android::set_orientation,
             commands_android::android_resumed,
             #[cfg(target_os = "android")]
             commands_update_android::check_update,
