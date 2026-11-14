@@ -7,6 +7,8 @@
   const items = $derived.by(() => {
     const g = (a: Action): Action => a;
     const top = ui.top;
+    // The setup has its own commands only: Options or Surprise me make no sense there.
+    if (!ui.modal && top?.kind === "setup" && ui.extraHints.length) return ui.extraHints.map(([a, label]): [Action, string] => [g(a), label]);
     if (!ui.modal && top?.kind === "edit") {
       const out: [Action, string][] = [
         [g("accept"), t("hint.edit")],

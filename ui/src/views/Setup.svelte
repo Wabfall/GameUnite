@@ -281,11 +281,12 @@
 
   onMount(() => {
     void load();
+    // Read left to right, Next last (at the right edge, under the thumb).
     ui.extraHints = [
-      ["accept", t("setup.hint.do")],
-      ["sound", t("setup.hint.change")],
-      ["favorite", t("setup.hint.skip")],
       ["back", t("setup.hint.back")],
+      ["favorite", t("setup.hint.skip")],
+      ["sound", t("setup.hint.change")],
+      ["accept", t("setup.hint.do")],
     ];
     const previous = ui.navHook;
     ui.navHook = (n) => handleNav(n);

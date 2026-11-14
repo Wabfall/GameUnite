@@ -46,12 +46,14 @@ test.describe("première installation", () => {
     }
   });
 
-  test("un clic sur « Le faire » en bas de l'écran avance d'une étape (téléphone sans manette)", async ({ gu }) => {
+  test("un clic sur « Suivant » en bas de l'écran avance d'une étape, sans Options ni Surprends-moi", async ({ gu }) => {
     const title = gu.view.locator(".p-head h1");
     await expect(title).toHaveText(/\S/, { timeout: 20_000 });
     const first = await title.textContent();
     const doIt = gu.page.locator('.hints [data-hint="accept"]');
-    await expect(doIt).toContainText("Le faire");
+    await expect(doIt).toContainText("Suivant");
+    // Only the setup's own commands.
+    await expect(gu.page.locator(".hints .hint")).toHaveText([/Retour/, /Passer/, /Changer/, /Suivant/]);
     await doIt.click();
     await expect(title).not.toHaveText(first ?? "");
     // And « Retour » goes back to it.
