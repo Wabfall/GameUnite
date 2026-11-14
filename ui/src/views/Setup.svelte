@@ -170,7 +170,7 @@
     switch (current) {
       case "welcome":
         toggleChoice(t("setup.welcome.language"), [
-          { id: "fr", label: "FranÃ§ais", on: a.language === "fr" },
+          { id: "fr", label: "Français", on: a.language === "fr" },
           { id: "en", label: "English", on: a.language === "en" },
         ], (id) => (a.language = id));
         return;
