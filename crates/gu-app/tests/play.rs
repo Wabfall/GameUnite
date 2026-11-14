@@ -66,6 +66,50 @@ fn stop_request_closes_then_kills() {
     assert!(!ended.quick_exit, "asked to stop");
 }
 
+/// "Close the game" (quick menu, remote) closes even an emulator that exits by itself on the
+/// exit combo: it would otherwise never close (RetroArch, the default self-exit emulator).
+#[test]
+fn stop_request_closes_a_self_exit_emulator() {
+    let f = fake_esde("%HIDEWINDOW% %EMULATOR_OS-SHELL% /C ping -n 30 127.0.0.1");
+    let id = f.id("Game.txt");
+    let target = prepare(&f.src, &f.lib.lock().unwrap(), id, None, &RealEnv).unwrap();
+    let mut cfg = config(&f);
+    cfg.self_exit = vec!["cmd".into()];
+    let (running, _) = start(&f.lib, &cfg, target).unwrap();
+    let stop = running.stop_flag();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(500));
+        stop.store(true, Ordering::SeqCst);
+    });
+    let t = Instant::now();
+    let ended = running.wait(&f.lib, &cfg, |_| Vec::new());
+    assert!(t.elapsed() < Duration::from_secs(6), "{:?}", t.elapsed());
+    assert!(!ended.quick_exit, "asked to stop");
+}
+
+/// The exit combo leaves a self-exit emulator alone: it quits by itself (and saves its state).
+#[test]
+fn exit_combo_leaves_a_self_exit_emulator_alone() {
+    let f = fake_esde("%HIDEWINDOW% %EMULATOR_OS-SHELL% /C ping -n 5 127.0.0.1");
+    let id = f.id("Game.txt");
+    let target = prepare(&f.src, &f.lib.lock().unwrap(), id, None, &RealEnv).unwrap();
+    let mut cfg = config(&f);
+    cfg.self_exit = vec!["cmd".into()];
+    let (running, _) = start(&f.lib, &cfg, target).unwrap();
+    let combo = running.combo_flag();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(500));
+        combo.store(true, Ordering::SeqCst);
+    });
+    let t = Instant::now();
+    running.wait(&f.lib, &cfg, |_| Vec::new());
+    assert!(
+        t.elapsed() >= Duration::from_secs(3),
+        "closed by GameUnite: {:?}",
+        t.elapsed()
+    );
+}
+
 #[test]
 fn game_start_script_can_cancel_the_launch() {
     let f = fake_esde("%HIDEWINDOW% %EMULATOR_OS-SHELL% /C exit 0");

@@ -97,7 +97,10 @@ impl InstallProgress {
 /// The game being played.
 struct Active {
     name: String,
+    /// "Close the game": always closes.
     stop: Arc<AtomicBool>,
+    /// The exit combo; `None` (remote stream): the combo closes like `stop`.
+    combo: Option<Arc<AtomicBool>>,
     session: i64,
     count_playtime: bool,
     started: i64,
@@ -1367,6 +1370,7 @@ impl AppState {
         *active = Some(Active {
             name: started.name.clone(),
             stop: running.stop_flag(),
+            combo: Some(running.combo_flag()),
             session: running.session(),
             count_playtime: cfg.track_playtime,
             started: chrono::Utc::now().timestamp(),
@@ -1429,6 +1433,7 @@ impl AppState {
         *active = Some(Active {
             name: target.name.clone(),
             stop: stop.clone(),
+            combo: None,
             session: -1,
             count_playtime: false,
             started: chrono::Utc::now().timestamp(),
@@ -1568,15 +1573,26 @@ impl AppState {
             .unwrap_or_else(crate::remote::computer_name)
     }
 
-    /// Exit combo: asks the running game to close. False when no game runs
-    /// (or one is still starting).
+    /// "Close the game" (quick menu, remote client): closes the running game, even under an
+    /// emulator that exits by itself on the exit combo. False when no game runs (or one is
+    /// still starting).
     pub fn request_stop(&self) -> bool {
+        self.raise(|a| &a.stop)
+    }
+
+    /// Exit combo: like `request_stop`, but an emulator that exits by itself on the combo
+    /// (RetroArch by default) is left to do it.
+    pub fn request_combo_stop(&self) -> bool {
+        self.raise(|a| a.combo.as_ref().unwrap_or(&a.stop))
+    }
+
+    fn raise(&self, flag: impl FnOnce(&Active) -> &Arc<AtomicBool>) -> bool {
         let Ok(active) = self.active.try_lock() else {
             return false;
         };
         match active.as_ref() {
             Some(a) => {
-                a.stop.store(true, Ordering::SeqCst);
+                flag(a).store(true, Ordering::SeqCst);
                 true
             }
             None => false,
