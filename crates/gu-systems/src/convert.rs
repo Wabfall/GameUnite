@@ -59,6 +59,9 @@ pub fn from_esde(def: &SystemDef, previous: Option<&System>, platform: Platform)
         year: previous.and_then(|p| p.year),
         kind: previous.map(|p| p.kind).unwrap_or(Kind::Console),
         extensions: def.extensions.clone(),
+        extensions_by_platform: previous
+            .map(|p| p.extensions_by_platform.clone())
+            .unwrap_or_default(),
         aliases,
         platforms,
         commands: by_platform,
@@ -78,7 +81,7 @@ pub fn to_def(s: &System, platform: Platform) -> SystemDef {
         name: s.id.clone(),
         full_name: s.full_name.clone(),
         path: format!("%ROMPATH%{sep}{}", s.id),
-        extensions: s.extensions.clone(),
+        extensions: s.extensions_for(platform).to_vec(),
         commands: s
             .commands_for(platform)
             .iter()
@@ -177,6 +180,25 @@ mod tests {
         assert_eq!(d.commands[0].template, "%EMULATOR_PCSX2% %ROM%");
         assert_eq!(d.extensions, s.extensions);
         assert_eq!(to_def(&s, Platform::Linux).path, "%ROMPATH%/ps2");
+    }
+
+    #[test]
+    fn the_definition_uses_the_extensions_of_the_platform() {
+        let steam = crate::catalog().get("steam").unwrap();
+        let android = to_def(steam, Platform::Android);
+        assert!(android.extensions.contains(&".steam".to_string()));
+        assert!(!android.extensions.contains(&".bat".to_string()));
+        let windows = to_def(steam, Platform::Windows);
+        assert!(windows.extensions.contains(&".bat".to_string()));
+        assert!(!windows.extensions.contains(&".steam".to_string()));
+    }
+
+    #[test]
+    fn a_refresh_keeps_the_per_platform_extensions() {
+        let old = crate::catalog().get("steam").unwrap();
+        let def = esde(&[("x", "%EMULATOR_PCSX2% %ROM%")]);
+        let new = from_esde(&def, Some(old), Platform::Windows);
+        assert_eq!(new.extensions_by_platform, old.extensions_by_platform);
     }
 
     #[test]

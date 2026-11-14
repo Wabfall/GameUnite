@@ -64,6 +64,7 @@ Why this split:
 | `0009_roots.sql` | S1 | `root_id`, `unrecognised` table |
 | `0010_updates.sql` | D2 | `update_available` (if D2 stores it in the library) |
 | `0011_remote.sql` | R2 | `remote_host`, `remote_game`, `remote_alt_*` |
+| `0012_store_key.sql` | android-apps | `store_key` |
 
 If a milestone needs a migration not listed here, take the next free number at rebase time and update this table in the same PR.
 

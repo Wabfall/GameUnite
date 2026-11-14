@@ -190,7 +190,16 @@
             </span>
           {/if}
           <div class="actions">
-            {#if remote && !remote.alt}
+            {#if d.localRunner}
+              <button class="fx btn" data-act="gamenative" tabindex="-1" onclick={() => ui.launch(g.id, g.name, null, "play", "local")}>
+                <svg viewBox="0 0 16 16"><path d={PLAY} /></svg>{t("androidApps.play")}
+              </button>
+              {#if remote}
+                <button class="fx btn" data-act="remote" tabindex="-1" onclick={() => ui.launchRemote(g.id, g.name)}>
+                  {t("game.play_on", { host: remoteHost })}
+                </button>
+              {/if}
+            {:else if remote && !remote.alt}
               {#if g.installed === false}
                 <RemoteInstallPanel {g} {remote} hostName={remoteHost} />
               {:else}
@@ -249,6 +258,7 @@
               </button>
             {/if}
           </div>
+          {#if d.localRunner}<p class="g-note">{t("androidApps.note")}</p>{/if}
           {#if d.description}<p class="desc">{d.description}</p>{/if}
         </div>
         <aside class="g-side">

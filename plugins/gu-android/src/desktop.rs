@@ -4,7 +4,7 @@ use std::marker::PhantomData;
 
 use tauri::Runtime;
 
-use crate::{PadInfo, SafEntry, SafFolder};
+use crate::{AndroidApp, AppIcons, PadInfo, SafEntry, SafFolder};
 use gu_launcher::IntentSpec;
 
 /// No-op handle: there is no Android input device on desktop.
@@ -41,6 +41,16 @@ impl<R: Runtime> GuAndroid<R> {
     /// Android only: no package manager on desktop.
     pub fn packages(&self) -> Result<Vec<String>, String> {
         Ok(Vec::new())
+    }
+
+    /// Android only: no launcher apps on desktop.
+    pub fn apps(&self) -> Result<Vec<AndroidApp>, String> {
+        Err("installed apps are Android only".into())
+    }
+
+    /// Android only: no app icons on desktop.
+    pub fn app_icon(&self, _package: &str, _icon: &str, _banner: &str) -> Result<AppIcons, String> {
+        Err("app icons are Android only".into())
     }
 
     /// Android only: no Storage Access Framework on desktop.

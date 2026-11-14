@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { setLanguage } from "../i18n";
+import { ui } from "../ui.svelte";
 import type { Actions } from "./actions";
 import { SECTIONS, SECTION_GROUPS } from "./items";
 import { emptyContext, sectionItems, subItems } from "./sections";
@@ -105,6 +106,21 @@ describe("settings sections", () => {
     expect(ids("events")).toEqual(["ev:game-start", "timeout", "folder"]);
     expect(ids("about")[0]).toBe("version");
     expect(ids("parental")).toEqual(["mode", "code", "maxAge", "kidCollections", "kidRows"]);
+  });
+
+  it("Library: Android apps toggles only on Android", () => {
+    const s = { ...every, androidApps: { games: true, allApps: false, exclude: [] } } as unknown as Settings;
+    const ids = (caps: Parameters<typeof sectionItems>[4]) => sectionItems("library", s, everyCtx, noActions, caps).map((i) => i.id);
+    const android = { platform: "android" } as unknown as NonNullable<Parameters<typeof sectionItems>[4]>;
+    expect(ui.capabilities).toBeNull();
+    ui.capabilities = android;
+    try {
+      expect(ids(android)).toEqual(expect.arrayContaining(["androidGames", "androidAllApps"]));
+    } finally {
+      ui.capabilities = null;
+    }
+    expect(ids(null)).not.toContain("androidGames");
+    expect(ids(null)).not.toContain("androidAllApps");
   });
 
   it("Controls: glyphs, pads, keyboard, exit combo; a pad lists its 10 actions", () => {

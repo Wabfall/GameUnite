@@ -3,8 +3,15 @@
 use serde::{Deserialize, Serialize};
 use tauri::{plugin::PluginHandle, Runtime};
 
-use crate::{PadInfo, SafEntry, SafFolder};
+use crate::{AndroidApp, AppIcons, PadInfo, SafEntry, SafFolder};
 use gu_launcher::IntentSpec;
+
+#[derive(Serialize)]
+struct AppIconArgs<'a> {
+    package: &'a str,
+    icon: &'a str,
+    banner: &'a str,
+}
 
 #[derive(Serialize)]
 struct SetHomeAppArgs {
@@ -152,6 +159,27 @@ impl<R: Runtime> GuAndroid<R> {
     pub fn packages(&self) -> Result<Vec<String>, String> {
         self.0
             .run_mobile_plugin("packages", ())
+            .map_err(|e| e.to_string())
+    }
+
+    /// Launchable apps (phone and TV launchers), one entry per package.
+    pub fn apps(&self) -> Result<Vec<AndroidApp>, String> {
+        self.0
+            .run_mobile_plugin("apps", ())
+            .map_err(|e| e.to_string())
+    }
+
+    /// Writes the app's icon and, when it has one, its banner as PNG files.
+    pub fn app_icon(&self, package: &str, icon: &str, banner: &str) -> Result<AppIcons, String> {
+        self.0
+            .run_mobile_plugin(
+                "appIcon",
+                AppIconArgs {
+                    package,
+                    icon,
+                    banner,
+                },
+            )
             .map_err(|e| e.to_string())
     }
 

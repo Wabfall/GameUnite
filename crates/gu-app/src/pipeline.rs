@@ -1,5 +1,6 @@
 //! From ES-DE and PC stores to an import batch.
 
+use crate::android_apps::{self, AppEntry};
 use crate::roots::{self, SystemDir};
 use crate::settings::Settings;
 use gu_core::{AppPaths, FsStorage, GameMeta, Loc, MediaKind, Storage, SystemInfo};
@@ -514,6 +515,18 @@ pub fn build_batch(
     hide_store_duplicates: bool,
     gu_media_root: &Path,
 ) -> (ImportBatch, Vec<String>) {
+    build_batch_with_android(src, pc_games, &[], hide_store_duplicates, gu_media_root)
+}
+
+/// [`build_batch`] plus the installed Android apps (already selected): appended to the
+/// `androidgames` system when the ROM scan built one (`.app` files), else a system of their own.
+pub fn build_batch_with_android(
+    src: &Sources,
+    pc_games: &[PcGame],
+    android: &[AppEntry],
+    hide_store_duplicates: bool,
+    gu_media_root: &Path,
+) -> (ImportBatch, Vec<String>) {
     let mut warnings = Vec::new();
     let mut systems = Vec::new();
     for (order, def) in src.systems.iter().enumerate() {
@@ -626,6 +639,20 @@ pub fn build_batch(
             games,
         });
     }
+    if !android.is_empty() {
+        match systems
+            .iter_mut()
+            .find(|s| s.info.id == android_apps::SYSTEM)
+        {
+            Some(sys) => {
+                let known: HashSet<String> = sys.games.iter().map(|g| g.path.clone()).collect();
+                let mut more = android_apps::games(android);
+                more.retain(|g| !known.contains(&g.path));
+                sys.games.extend(more);
+            }
+            None => systems.push(android_apps::import_system(android, systems.len())),
+        }
+    }
     if !pc_games.is_empty() {
         systems.push(pc_system(
             pc_games,
@@ -671,7 +698,7 @@ pub fn run_import(
     settings: &Settings,
     home: &Path,
 ) -> anyhow::Result<(ImportReport, Vec<String>)> {
-    run_import_with_steam(paths, settings, home, None, Arc::new(FsStorage))
+    run_import_with_steam(paths, settings, home, None, Arc::new(FsStorage), &[])
 }
 
 /// Same, with Steam images and `appdetails` fetched through `http` when given (without it only
@@ -683,6 +710,7 @@ pub fn run_import_with_steam(
     home: &Path,
     http: Option<&dyn gu_http::Http>,
     storage: Arc<dyn Storage>,
+    android: &[AppEntry],
 ) -> anyhow::Result<(ImportReport, Vec<String>)> {
     let src = load_sources_with(settings, home, &paths.systems_dir(), storage);
     let pc_settings = &settings.pc_games;
@@ -705,9 +733,10 @@ pub fn run_import_with_steam(
         &paths.steam_cache_dir(),
         settings.language.as_deref(),
     );
-    let (batch, more) = build_batch(
+    let (batch, more) = build_batch_with_android(
         &src,
         &pc,
+        android,
         pc_settings.hide_esde_duplicates,
         &paths.media_dir(),
     );
@@ -988,5 +1017,83 @@ start \"\" \"steam://rungameid/812140\"
         let seed = game.seed_user.as_ref().unwrap();
         assert_eq!(seed.playtime_s, 3600);
         assert_eq!(seed.last_played, Some(1_700_000_000));
+    }
+
+    fn android_app(package: &str, label: &str) -> AppEntry {
+        AppEntry {
+            package: package.into(),
+            activity: format!("{package}.Main"),
+            label: label.into(),
+            is_game: true,
+            icon: None,
+            banner: None,
+        }
+    }
+
+    fn no_sources(tmp: &Path) -> Sources {
+        Sources {
+            location: None,
+            esde_settings: EsdeSettings::default(),
+            rom_root: tmp.join("roms"),
+            storage: std::sync::Arc::new(gu_core::FsStorage),
+            dirs: Vec::new(),
+            unrecognised: Vec::new(),
+            media_root: tmp.join("media"),
+            systems: Vec::new(),
+            catalog: Vec::new(),
+            system_sources: HashMap::new(),
+            rules: FindRules::default(),
+            warnings: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn android_games_get_their_own_system_last() {
+        let tmp = tempfile::tempdir().unwrap();
+        let src = no_sources(tmp.path());
+        let apps = [android_app("a.pkg", "Apple")];
+        let (batch, _) = build_batch_with_android(
+            &src,
+            &[pc(gu_pcgames::Store::Steam, "1", "P")],
+            &apps,
+            true,
+            &tmp.path().join("gu"),
+        );
+        let ids: Vec<_> = batch.systems.iter().map(|s| s.info.id.as_str()).collect();
+        assert_eq!(ids, vec!["androidgames", PC_SYSTEM]);
+        assert_eq!(batch.systems[0].info.sort_order, 0);
+    }
+
+    #[test]
+    fn android_games_join_the_scanned_app_files() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("roms/androidgames");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("Old.app"), "com.old").unwrap();
+        let mut src = no_sources(tmp.path());
+        src.dirs = vec![SystemDir {
+            root_id: "main".into(),
+            root: gu_core::Loc::Path(tmp.path().join("roms")),
+            system: "androidgames".into(),
+            dir: gu_core::Loc::Path(dir),
+            only: None,
+        }];
+        src.systems = vec![SystemDef {
+            name: "androidgames".into(),
+            full_name: "Android Games".into(),
+            path: "%ROMPATH%/androidgames".into(),
+            extensions: vec![".app".into()],
+            commands: Vec::new(),
+            platforms: vec!["androidgames".into()],
+        }];
+        let apps = [android_app("a.pkg", "Apple")];
+        let (batch, _) = build_batch_with_android(&src, &[], &apps, true, &tmp.path().join("gu"));
+        assert_eq!(batch.systems.len(), 1);
+        let paths: Vec<_> = batch.systems[0]
+            .games
+            .iter()
+            .map(|g| g.path.as_str())
+            .collect();
+        assert_eq!(paths, vec!["Old.app", "android:a.pkg"]);
     }
 }

@@ -42,6 +42,8 @@ Every tagged release carries `GameUnite-<version>-arm64.apk` for handhelds (Retr
 - **By hand**: download the APK from the release, open it, and allow GameUnite to install unknown apps when Android asks.
 - **From GameUnite**: Settings > About > "Check for an update" reads the latest GitHub release, downloads the APK and opens Android's own installer (on Android, updates cannot use the desktop updater).
 
+Native Android games (listed automatically with their icons, optional "every app" mode) and PC games through GameNative (Steam and GOG keys, `.steam`/`.gog` shortcut files) are described in `docs/manual-tests/android-apps.md`.
+
 The APK is signed with the project's release key: losing that key means installed copies can no longer update (two copies live in the password manager). Build it locally with `npm run tauri android build -- --apk --target aarch64`; the release job in `.github/workflows/release.yml` writes `keystore.properties` from the `ANDROID_KEYSTORE_*` and `ANDROID_KEY_*` secrets.
 
 ### Build from source

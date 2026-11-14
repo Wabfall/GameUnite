@@ -124,6 +124,10 @@ pub struct System {
     pub kind: Kind,
     /// Lower case, with the dot.
     pub extensions: Vec<String>,
+    /// Lower case extensions that replace `extensions` on a platform (key as in
+    /// `commands`, e.g. "android"). ES-DE's per-platform files replace too.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub extensions_by_platform: BTreeMap<String, Vec<String>>,
     /// Folder names the scanner accepts for this system (S1). The id is always one.
     #[serde(default)]
     pub aliases: Vec<String>,
@@ -137,6 +141,13 @@ pub struct System {
 }
 
 impl System {
+    /// The extensions of `platform`: its own list when the catalog has one, else the common one.
+    pub fn extensions_for(&self, platform: Platform) -> &[String] {
+        self.extensions_by_platform
+            .get(platform.key())
+            .unwrap_or(&self.extensions)
+    }
+
     /// The launch commands of `platform`; empty when the system is not offered there.
     pub fn commands_for(&self, platform: Platform) -> &[Command] {
         self.commands

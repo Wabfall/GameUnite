@@ -262,6 +262,7 @@ fn the_import_reads_a_saf_root_through_the_given_storage() {
         home.path(),
         None,
         Arc::new(saf),
+        &[],
     )
     .unwrap();
 

@@ -132,6 +132,7 @@ pub fn plan_intent(
     component: &str,
     rom_path: Option<&str>,
     rom_saf: &str,
+    rom_content: Option<&str>,
 ) -> Result<IntentSpec, IntentError> {
     gu_launcher::parse_intent(
         template,
@@ -139,8 +140,23 @@ pub fn plan_intent(
             component,
             rom_path,
             rom_saf,
+            rom_content,
         },
     )
+}
+
+/// GameNative's intent for a PC game with an eligible store key, when GameNative was found.
+/// Pure so every platform tests it; only Android wires it into `prepare_at`.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+fn gamenative_plan(
+    system_id: &str,
+    store_key: Option<&str>,
+    component: Option<&str>,
+) -> Option<IntentSpec> {
+    if system_id != PC_SYSTEM {
+        return None;
+    }
+    crate::gamenative::intent(component?, store_key?)
 }
 
 /// What starts game `id` on this machine. `emulator`: a label for this launch only.
@@ -183,6 +199,50 @@ pub fn prepare_at(
                 game: remote.game,
             },
         });
+    }
+    // Android: a Steam or GOG game starts in GameNative, installed on this device or not.
+    #[cfg(target_os = "android")]
+    if p.system_id == PC_SYSTEM {
+        if let Some(key) = p.store_key.as_deref() {
+            if let Ok(found) = gu_launcher::find::find_emulator(
+                &src.rules,
+                crate::gamenative::RULE,
+                src.espath(),
+                env,
+            ) {
+                let component = found.path.to_string_lossy();
+                if let Some(spec) = gamenative_plan(&p.system_id, Some(key), Some(&component)) {
+                    return Ok(Target {
+                        id,
+                        name: p.name.clone(),
+                        system_id: p.system_id.clone(),
+                        system_full: "PC".into(),
+                        script_path: key.to_string(),
+                        game_path: String::new(),
+                        plan: Plan::Intent(spec),
+                    });
+                }
+            }
+        }
+    }
+    // An installed Android app listed by the import (`android:<package>/<activity>`). Checked on
+    // every platform: on desktop `intent_host` is absent, so playing it fails with a clear message.
+    if p.system_id == crate::android_apps::SYSTEM {
+        if let Some(spec) = p
+            .launch_uri
+            .as_deref()
+            .and_then(crate::android_apps::app_plan)
+        {
+            return Ok(Target {
+                id,
+                name: p.name.clone(),
+                system_id: p.system_id.clone(),
+                system_full: "Android Games".into(),
+                script_path: p.path.clone(),
+                game_path: String::new(),
+                plan: Plan::Intent(spec),
+            });
+        }
     }
     if p.system_id == PC_SYSTEM {
         if !p.installed {
@@ -244,8 +304,25 @@ pub fn prepare_at(
             .file_path(&game_loc)
             .map(|p| p.to_string_lossy().into_owned());
         let rom_saf = game_loc.document().unwrap_or("");
-        let spec = plan_intent(&cmd.template, &component, rom_path.as_deref(), rom_saf)
-            .with_context(context)?;
+        // `%INJECT%` / `%FILEINJECT%` (`.app`, `.steam`…): the game file is a few bytes of text.
+        let content = cmd.template.contains("INJECT%").then(|| {
+            let head = match game_loc.as_path().filter(|p| p.is_file()) {
+                Some(path) => std::fs::read(path).ok().map(|mut b| {
+                    b.truncate(4096);
+                    b
+                }),
+                None => src.storage.read_head(&game_loc, 4096),
+            };
+            String::from_utf8_lossy(&head.unwrap_or_default()).into_owned()
+        });
+        let spec = plan_intent(
+            &cmd.template,
+            &component,
+            rom_path.as_deref(),
+            rom_saf,
+            content.as_deref(),
+        )
+        .with_context(context)?;
         return Ok(Target {
             id,
             name: p.name.clone(),
@@ -532,6 +609,18 @@ mod tests {
     use gu_library::{ImportBatch, ImportGame, ImportSystem, Library, RemoteGame};
     use std::collections::HashSet;
 
+    #[test]
+    fn gamenative_starts_eligible_pc_games_only() {
+        let c = Some("app.gamenative/.MainActivity");
+        let spec = gamenative_plan(PC_SYSTEM, Some("steam:620"), c).unwrap();
+        assert_eq!(spec.package, "app.gamenative");
+        assert_eq!(spec.extras["app_id"], gu_launcher::Extra::Int(620));
+        assert!(gamenative_plan("ps3", Some("steam:620"), c).is_none());
+        assert!(gamenative_plan(PC_SYSTEM, Some("epic:Sugar"), c).is_none());
+        assert!(gamenative_plan(PC_SYSTEM, None, c).is_none());
+        assert!(gamenative_plan(PC_SYSTEM, Some("steam:620"), None).is_none());
+    }
+
     #[derive(Default)]
     struct FakeHost {
         files: HashSet<PathBuf>,
@@ -773,6 +862,7 @@ mod tests {
             "com.retroarch.aarch64/com.retroarch.browser.retroactivity.RetroActivityFuture",
             Some("/storage/emulated/0/ROMs/snes/Mario.sfc"),
             "",
+            None,
         )
         .unwrap();
         assert_eq!(spec.package, "com.retroarch.aarch64");
@@ -799,6 +889,7 @@ mod tests {
             "org.dolphinemu.dolphinemu/.ui.main.TvMainActivity",
             None,
             "content://dolphin/doc",
+            None,
         )
         .unwrap();
         assert_eq!(spec.action.as_deref(), Some("android.intent.action.MAIN"));
@@ -820,6 +911,7 @@ mod tests {
             "org.ppsspp.ppsspp/org.ppsspp.ppsspp.PpssppActivity",
             None,
             "content://ppsspp/doc",
+            None,
         )
         .unwrap();
         assert_eq!(spec.action.as_deref(), Some("android.intent.action.VIEW"));
@@ -838,8 +930,43 @@ mod tests {
             "com.epsxe.ePSXe/.ePSXe",
             None,
             "content://psx/doc",
+            None,
         )
         .unwrap_err();
         assert_eq!(err, IntentError::NeedsFilePath);
+    }
+
+    #[test]
+    fn a_steam_shortcut_file_starts_its_game_in_gamenative() {
+        let spec = plan_intent(
+            &android_template("steam", None),
+            "app.gamenative/app.gamenative.MainActivity",
+            None,
+            "",
+            Some(
+                " 620
+",
+            ),
+        )
+        .unwrap();
+        assert_eq!(spec.package, "app.gamenative");
+        assert_eq!(
+            spec.extras["game_source"],
+            gu_launcher::Extra::Str("STEAM".into())
+        );
+        assert_eq!(spec.extras["app_id"], gu_launcher::Extra::Int(620));
+    }
+
+    #[test]
+    fn a_shortcut_file_command_without_content_says_so() {
+        let err = plan_intent(
+            &android_template("steam", None),
+            "app.gamenative/app.gamenative.MainActivity",
+            None,
+            "",
+            None,
+        )
+        .unwrap_err();
+        assert_eq!(err, IntentError::NeedsFileContent);
     }
 }
