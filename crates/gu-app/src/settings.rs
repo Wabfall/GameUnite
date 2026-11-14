@@ -17,6 +17,7 @@ pub struct Settings {
     #[ts(type = "string | null")]
     pub rom_dir: Option<PathBuf>,
     pub pc_games: PcGamesSettings,
+    pub android_apps: crate::android_apps::AndroidAppsSettings,
     /// `fr` or `en`; `None` follows the system language.
     pub language: Option<String>,
     pub input: InputSettings,

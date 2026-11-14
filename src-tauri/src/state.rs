@@ -455,6 +455,7 @@ impl AppState {
             &self.home,
             http.as_deref(),
             self.storage(),
+            &[],
         );
         self.importing.store(false, Ordering::SeqCst);
         let (report, warnings) = result?;

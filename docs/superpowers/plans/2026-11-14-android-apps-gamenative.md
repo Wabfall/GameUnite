@@ -60,13 +60,13 @@ Files: `GuAndroidPlugin.kt` (new commands, or a new `Apps.kt` helper with a pure
 
 ### Task 5: `gu-app::android_apps` (pure) and the import — sonnet
 Files: new `crates/gu-app/src/android_apps.rs`, `lib.rs` (one `pub mod` line), `settings.rs` (one field line), `pipeline.rs`, `resolve.rs`, callers of `run_import_with_steam`.
-- [ ] `AndroidAppsSettings` (serde camelCase, defaults above). `pub struct AppEntry { package, activity, label, is_game, icon: Option<PathBuf>, banner: Option<PathBuf> }` (gu-app must not depend on the plugin).
-- [ ] `select(apps, settings, emulator_packages, own_package) -> Vec<AppEntry>`; `emulator_packages(rules: &FindRules) -> HashSet<String>` (the package part of every Android `androidpackage` entry).
-- [ ] `import_system(apps, order) -> ImportSystem` for `androidgames` (name "Android", full name "Android Games", manufacturer "Google"), games sorted by label, `source` `"android"`.
-- [ ] `run_import_with_steam` takes `android: &[AppEntry]` (empty on desktop); `build_batch` appends the games to an existing `androidgames` system or adds the system.
-- [ ] `resolve::prepare_at`: a row whose path starts with `android:` → `Plan::Intent` with package and activity from `launch_uri`, action `android.intent.action.MAIN`, category `android.intent.category.LAUNCHER`, no flags.
-- [ ] On Android, read `rom_content` for the intent (`src.storage.read_head(&game_loc, 4096)`, only when the template contains `INJECT%`).
-- [ ] Tests: selection (game kept, non-game dropped unless all apps, GameUnite and an emulator dropped, exclude), import system shape, merge with a scanned `androidgames`, the `android:` plan (prepare logic tested through a pure helper `android_app_plan(launch_uri)`).
+- [x] `AndroidAppsSettings` (serde camelCase, defaults above). `pub struct AppEntry { package, activity, label, is_game, icon: Option<PathBuf>, banner: Option<PathBuf> }` (gu-app must not depend on the plugin).
+- [x] `select(apps, settings, emulator_packages, own_package) -> Vec<AppEntry>`; `emulator_packages(rules: &FindRules) -> HashSet<String>` (the package part of every Android `androidpackage` entry).
+- [x] `import_system(apps, order) -> ImportSystem` for `androidgames` (name "Android", full name "Android Games", manufacturer "Google"), games sorted by label, `source` `"android"`.
+- [x] `run_import_with_steam` takes `android: &[AppEntry]` (empty on desktop); `build_batch` appends the games to an existing `androidgames` system or adds the system.
+- [x] `resolve::prepare_at`: a row whose path starts with `android:` → `Plan::Intent` with package and activity from `launch_uri`, action `android.intent.action.MAIN`, category `android.intent.category.LAUNCHER`, no flags.
+- [x] On Android, read `rom_content` for the intent (`src.storage.read_head(&game_loc, 4096)`, only when the template contains `INJECT%`).
+- [x] Tests: selection (game kept, non-game dropped unless all apps, GameUnite and an emulator dropped, exclude), import system shape, merge with a scanned `androidgames`, the `android:` plan (prepare logic tested through a pure helper `android_app_plan(launch_uri)`).
 
 ### Task 6: GameNative for store keys — sonnet
 Files: new `crates/gu-app/src/gamenative.rs`, `resolve.rs`, `crates/gu-library/migrations/0012_store_key.sql`, `crates/gu-library/src/{remote.rs,query.rs}`, the execution-order migration table.
