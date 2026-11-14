@@ -262,6 +262,8 @@ body { margin: 0; }
 .opt.off { opacity: .45; cursor: default; }
 .opt.f { background: var(--accent); color: var(--on-accent); }
 .opt.f small { color: rgba(var(--ink-rgb), .6); }
+.opt-head { padding: 10px 16px 0; color: var(--fg-faint); font-size: calc(12px * var(--fs)); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.opt-head:first-child { padding-top: 0; }
 .session-end { position: fixed; z-index: 25; top: 24px; left: 50%; transform: translate(-50%, -20px); opacity: 0; transition: opacity .3s, transform .3s; display: flex; align-items: center; gap: 14px; padding: 12px 22px; border-radius: calc(18px * var(--rk)); background: rgba(28,30,38,.94); box-shadow: 0 20px 40px rgba(0,0,0,.5); pointer-events: none; max-width: calc(100vw - 32px); }
 .session-end.on { opacity: 1; transform: translate(-50%, 0); }
 .session-end img { width: 40px; border-radius: calc(6px * var(--rk)); }

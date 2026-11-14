@@ -45,7 +45,7 @@ Commands are run from the worktree root `C:\Users\Wabfall\Documents\Git\GameUnit
 
 There is no component test harness in `ui/`; this is covered by the e2e test of Task 3.
 
-- [ ] **Step 1: Add the field**
+- [x] **Step 1: Add the field**
 
 In `ui/src/lib/launch.ts` replace line 38 with:
 
@@ -54,7 +54,7 @@ In `ui/src/lib/launch.ts` replace line 38 with:
 export type ChoiceOption = { id: string; label: string; detail?: string; image?: string; disabled?: boolean; on?: boolean; heading?: boolean };
 ```
 
-- [ ] **Step 2: Render it**
+- [x] **Step 2: Render it**
 
 In `ui/src/components/ChoiceModal.svelte` replace the `{#each}` block with:
 
@@ -71,7 +71,7 @@ In `ui/src/components/ChoiceModal.svelte` replace the `{#each}` block with:
     {/each}
 ```
 
-- [ ] **Step 3: Style it**
+- [x] **Step 3: Style it**
 
 In `ui/src/styles/salon.css`, after the `.opt.f small` rule, add:
 
@@ -80,12 +80,12 @@ In `ui/src/styles/salon.css`, after the `.opt.f small` rule, add:
 .opt-head:first-child { padding-top: 0; }
 ```
 
-- [ ] **Step 4: Check types**
+- [x] **Step 4: Check types**
 
 Run: `npm --prefix ui run check`
 Expected: `svelte-check found 0 errors`.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add ui/src/lib/launch.ts ui/src/components/ChoiceModal.svelte ui/src/styles/salon.css
