@@ -45,8 +45,9 @@
     }
     if (!ui.pages.length) out.push([g("tabs"), t("hint.tabs")]);
     if (ui.top?.kind === "settings") out.push([g("tabs"), t("hint.sections")]);
-    for (const [a, label] of ui.extraHints) out.push([g(a), label]);
-    return out;
+    // A screen's own hints replace the generic ones on the same button (Do it, not Open).
+    const own = new Set(ui.extraHints.map(([a]) => a));
+    return [...out.filter(([a]) => !own.has(a)), ...ui.extraHints.map(([a, label]): [Action, string] => [g(a), label])];
   });
 </script>
 
