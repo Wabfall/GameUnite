@@ -212,12 +212,24 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
         try {
             val args = invoke.getArgs()
             val packageName = args.getString("package")
-            val intent = Intent()
             val activityName = optString(args, "activity")
-            if (activityName != null) {
-                intent.component = ComponentName(packageName, activityName)
+            val intent: Intent
+            if (activityName == null && optString(args, "action") == null && optString(args, "data") == null) {
+                // A bare package: start its own launch activity (phone, then Android TV).
+                val pm = activity.packageManager
+                intent = pm.getLaunchIntentForPackage(packageName)
+                    ?: pm.getLeanbackLaunchIntentForPackage(packageName)
+                    ?: run {
+                        invoke.reject("no launch activity in $packageName")
+                        return
+                    }
             } else {
-                intent.setPackage(packageName)
+                intent = Intent()
+                if (activityName != null) {
+                    intent.component = ComponentName(packageName, activityName)
+                } else {
+                    intent.setPackage(packageName)
+                }
             }
             optString(args, "action")?.let { intent.action = it }
             optString(args, "category")?.let { intent.addCategory(it) }

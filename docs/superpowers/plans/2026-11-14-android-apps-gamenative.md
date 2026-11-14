@@ -49,7 +49,7 @@ Files: `crates/gu-systems/src/lib.rs`, `convert.rs` (and wherever a `System` bec
 
 ### Task 3: launch activity of a bare package (Kotlin) — haiku
 File: `plugins/gu-android/android/src/main/java/app/gameunite/android/GuAndroidPlugin.kt` (`launchIntent`).
-- [ ] When `activity`, `action` and `data` are all absent: `packageManager.getLaunchIntentForPackage(pkg) ?: getLeanbackLaunchIntentForPackage(pkg)`, reject "no launch activity in <pkg>" if null; then the same extras and flags.
+- [x] When `activity`, `action` and `data` are all absent: `packageManager.getLaunchIntentForPackage(pkg) ?: getLeanbackLaunchIntentForPackage(pkg)`, reject "no launch activity in <pkg>" if null; then the same extras and flags.
 
 ### Task 4: list launchable apps and export icons (plugin) — sonnet
 Files: `GuAndroidPlugin.kt` (new commands, or a new `Apps.kt` helper with a pure part unit-tested like `PadEvents`), `plugins/gu-android/src/{lib,mobile,desktop}.rs`, `plugins/gu-android/permissions/` (the plugin's command permissions: follow how `packages` is allowed), `src-tauri/gen/android/app/src/main/AndroidManifest.xml` and the `manifest_queries_every_catalog_android_package` test's expectations.
