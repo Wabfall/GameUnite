@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { setLanguage } from "../i18n";
 import type { Actions } from "./actions";
+import { SECTIONS, SECTION_GROUPS } from "./items";
 import { emptyContext, sectionItems, subItems } from "./sections";
 import type { SectionCtx } from "./sections";
 import type { Settings } from "../bindings/Settings";
@@ -16,6 +17,18 @@ export const settings = {
 
 describe("settings sections", () => {
   beforeEach(() => setLanguage("fr"));
+
+  it("five groups, games first, every section listed once", () => {
+    expect(SECTION_GROUPS.map((g) => g.id)).toEqual(["games", "library", "interface", "family", "system"]);
+    expect(SECTIONS).toEqual([
+      "emulators", "quality", "gamepads", "launch", "cheevos",
+      "library", "stores", "scraper",
+      "interface", "theme", "home", "controls", "saver",
+      "parental",
+      "startup", "remote", "host", "events", "setup", "about",
+    ]);
+    expect(new Set(SECTIONS).size).toBe(SECTIONS.length);
+  });
 
   it("Interface: language, mode, start, previews", () => {
     const items = sectionItems("interface", settings, emptyContext(), noActions);

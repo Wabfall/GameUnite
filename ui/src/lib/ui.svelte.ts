@@ -164,7 +164,7 @@ class Ui {
   homeVersion = $state(0);
   /** Lists of the settings screen to read again (themes, collections…). */
   settingsVersion = $state(0);
-  settingsSection = $state<SectionId>("interface");
+  settingsSection = $state<SectionId>(SECTIONS[0]);
   /** Extra hints a view adds while it is open. */
   extraHints = $state<[Action, string][]>([]);
   /** Latest scraper progress, for the discreet indicator. */

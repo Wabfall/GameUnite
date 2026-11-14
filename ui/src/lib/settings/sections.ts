@@ -997,6 +997,10 @@ const BUILDERS: Partial<Record<SectionId, Builder>> = {
   events: eventsItems,
   setup: setupItems,
   about: aboutItems,
+  // filled by tasks 6 and 8
+  gamepads: () => [],
+  startup: () => [],
+  host: () => [],
 };
 
 export function sectionItems(
