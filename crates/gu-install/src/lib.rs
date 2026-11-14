@@ -10,6 +10,7 @@ pub mod download;
 pub mod extract;
 pub mod installs;
 pub mod linux;
+pub mod live;
 pub mod macos;
 pub mod refresh;
 pub mod remote;

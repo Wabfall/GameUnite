@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CandidateRow } from "./bindings/CandidateRow";
 import type { EmulatorRow } from "./bindings/EmulatorRow";
-import { androidChannels, candidateOrder, rowState, sheetActions, sortRows, statusLine } from "./emulators";
+import { androidChannels, candidateOrder, rowState, sheetActions, sortRows, statusLine, withUpdates } from "./emulators";
 
 const cand = (p: Partial<CandidateRow>): CandidateRow => ({
   exe: "C:\\x.exe", version: null, source: "folder", portable: false, chosen: false, recommended: false, ...p,
@@ -37,6 +37,10 @@ describe("emulators view model", () => {
 
   it("status lines", () => {
     expect(statusLine(row({ installed: "2.2.0" }))).toBe("Installed by GameUnite · 2.2.0");
+    expect(statusLine(row({ installed: "2.2.0", update: "2.3.0" }))).toBe(
+      "Installed by GameUnite · 2.2.0 · Update available · 2.3.0",
+    );
+    expect(withUpdates([row({ id: "a", installed: "1", update: "2" }), row({ id: "b", installed: "1" }), row({ id: "c" })]).map((r) => r.id)).toEqual(["a"]);
     const pcsx2 = cand({ exe: "D:\\Emulation\\PCSX2\\pcsx2-qt.exe", version: "2.2.0", portable: true, chosen: true });
     expect(statusLine(row({ found: pcsx2.exe, candidates: [pcsx2] }))).toBe(
       "Found: D:\\Emulation\\PCSX2\\pcsx2-qt.exe · 2.2.0 · portable",

@@ -292,6 +292,13 @@ pub fn start(
     crate::save_state::apply(&mut target, cfg.mode, &cfg.cache_dir, &gu_emu::RealDirs);
     apply_window(cfg, &mut target);
     let mut prep_messages = Vec::new();
+    if let (Some(_), Plan::Command(r)) = (&cfg.prepare, &target.plan) {
+        let game = std::path::Path::new(&target.script_path);
+        if let Some(fw) = crate::ps3_firmware::ensure(&r.program, game) {
+            tracing::info!("PS3 firmware: {fw:?}");
+            prep_messages.extend(crate::ps3_firmware::message(&fw));
+        }
+    }
     if let (Some(p), Plan::Command(r)) = (&cfg.prepare, &target.plan) {
         if let Some(report) = p.run(
             &r.program,

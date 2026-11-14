@@ -2454,6 +2454,24 @@ impl AppState {
     }
 
     /// Réglages › Émulateurs: every catalogued emulator, with the systems that have games.
+    /// Newer releases of the installed emulators (once a day unless `force`).
+    pub fn check_emulator_updates(
+        &self,
+        force: bool,
+    ) -> anyhow::Result<Vec<gu_app::emulators::EmulatorUpdate>> {
+        let http = self.http()?;
+        gu_app::emulators::check_updates(&self.paths, http.as_ref(), force)
+    }
+
+    /// Queues the update of every installed emulator that has one; returns how many.
+    pub fn update_all_emulators(&self) -> usize {
+        let list = gu_app::emulators::updates(&self.paths);
+        for u in &list {
+            self.queue_install(InstallJob::Install { id: u.id.clone() });
+        }
+        list.len()
+    }
+
     pub fn emulator_rows(&self) -> anyhow::Result<Vec<gu_app::emulators::EmulatorRow>> {
         let systems: Vec<String> = self
             .systems()?

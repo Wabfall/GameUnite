@@ -603,6 +603,9 @@
       events.toast((m) => ui.notify(m)),
       events.homeChanged(() => ui.homeVersion++),
       events.updateAvailable((u) => ui.notify(t("update.available", { v: u.version }))),
+      events.emulatorUpdates((list) =>
+        ui.notify(t("emu.updates.toast", { names: list.map((u) => u.name).join(", ") })),
+      ),
       events.scrapeProgress((x) => (ui.scrapeStatus = x)),
       events.remotePairingCode((p) => {
         pairing = p;

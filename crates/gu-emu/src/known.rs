@@ -342,12 +342,12 @@ pub static KNOWN: &[EmulatorDef] = &[
         files: &[
             FileDef {
                 role: "main",
-                format: Format::Yaml,
+                format: Format::YamlCreate,
                 rel: &[r"config\config.yml", "config.yml"],
             },
             FileDef {
                 role: "input",
-                format: Format::Yaml,
+                format: Format::YamlCreate,
                 rel: &[
                     r"config\input_configs\global\Default.yml",
                     r"input_configs\global\Default.yml",
