@@ -28,6 +28,7 @@ import { emulatorOptions, failureView, isFailure, type ChoiceOption, type Launch
 import { listOf, type ListCtl } from "./listctl";
 import { bumpMedia } from "./media";
 import type { Mode } from "./menu";
+import type { Format } from "./screen";
 import { hasFinished } from "./remote";
 import { SECTIONS, type SectionId } from "./settings/items";
 import { applyTheme } from "./theme";
@@ -112,6 +113,8 @@ class Ui {
   /** The GameUnite window is the one in front: sounds only then. */
   focused = $state(true);
   pad = $state<{ kind: PadKind; name: string } | null>(null);
+  /** Layout picked from the window's space (`lib/screen.ts`); markup changes only in `narrow`. */
+  format = $state<Format>("salon");
   /** The primary pointer is a finger (phone, tablet); see `touchOnly`. */
   coarsePointer = $state(false);
   /** The kind of the last input (finger or stylus, mouse, key); see `touchOnly`. */
