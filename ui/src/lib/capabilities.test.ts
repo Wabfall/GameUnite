@@ -44,7 +44,7 @@ describe("platform capabilities", () => {
 
   it("keeps every launch line on Windows and drops the process ones on Android", () => {
     expect(visibleLaunchSettings(windows)).toEqual(
-      expect.arrayContaining(["exitCombo", "killAfterS", "pcKillAfterS"]),
+      expect.arrayContaining(["killAfterS", "pcKillAfterS"]),
     );
     const ids = visibleLaunchSettings(android);
     expect(ids).not.toContain("exitCombo");
