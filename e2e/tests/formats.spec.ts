@@ -137,11 +137,11 @@ test.describe("by touch (Android)", () => {
     await finger(gu, '.top [data-tab="systems"]');
     const dots = gu.page.locator('.top [data-act="menu"]');
     await expect(dots).toBeVisible();
-    await dots.click();
+    await finger(gu, '.top [data-act="menu"]');
     await expect(gu.modal).toContainText("Réglages…");
-    const sheet = (await gu.modal.boundingBox())!;
+    // Anchored to the bottom edge, once its slide-in is over.
     const vh = gu.page.viewportSize()!.height;
-    expect(Math.round(sheet.y + sheet.height)).toBe(vh);
+    await expect.poll(async () => { const b = (await gu.modal.boundingBox())!; return Math.round(b.y + b.height); }).toBe(vh);
     await gu.page.mouse.click(10, 10);
     await expect(gu.modal).toHaveCount(0);
   });
@@ -161,7 +161,7 @@ test.describe("by touch (Android)", () => {
     await resize(gu, 384, 832, "narrow");
     await finger(gu, ".nfeature .ncover");
     await expect(gu.page.locator("[data-gpage]")).toBeVisible();
-    await gu.page.locator('[data-gpage] [data-act="options"]').click();
+    await finger(gu, '[data-gpage] [data-act="options"]');
     await expect(gu.modal).toBeVisible();
   });
 });
