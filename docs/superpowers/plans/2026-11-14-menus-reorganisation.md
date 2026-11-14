@@ -537,7 +537,7 @@ Add next to "choosing a game's emulator…" in `e2e/tests/launch.spec.ts`:
   });
 ```
 
-- [ ] **Step 2: Run it and see it fail**
+- [x] **Step 2: Run it and see it fail**
 
 Run: `npm run e2e:build && npm run e2e -- --grep "Quality chip"`
 Expected: FAIL, no `[data-act="quality"]`.
@@ -563,7 +563,7 @@ Then, after the `{#if discs.length}…{/if}` block in the actions, add:
             {/if}
 ```
 
-- [ ] **Step 4: Run it and see it pass**
+- [x] **Step 4: Run it and see it pass**
 
 Run: `npm --prefix ui run check && npm run e2e:build && npm run e2e -- --grep "Quality chip"`
 Expected: PASS.
@@ -1010,7 +1010,7 @@ In `e2e/tests/settings.spec.ts`, inside `describe("settings")`, add:
   });
 ```
 
-- [ ] **Step 2: Run it and see it fail**
+- [x] **Step 2: Run it and see it fail**
 
 Run: `npm run e2e:build && npm run e2e -- --grep "top bar opens Settings"`
 Expected: FAIL, the element does not exist.
@@ -1053,7 +1053,7 @@ export const SLIDERS = "M3 5h10v2H3zM17 5h4v2h-4zM14 3h2v6h-2zM3 11h4v2H3zM11 11
 
 Also extend the rule at line 70 to `.top.gone .tab, .top.gone .top-dl, .top.gone .top-set { visibility: hidden; }`.
 
-- [ ] **Step 4: Run it and see it pass**
+- [x] **Step 4: Run it and see it pass**
 
 Run: `npm --prefix ui run check && npm run e2e:build && npm run e2e -- --grep "top bar opens Settings"`
 Expected: PASS.
@@ -1073,11 +1073,11 @@ git commit -m "feat(ui): settings icon in the top bar"
 - Modify: `e2e/tests/settings.spec.ts`, `e2e/tests/manage.spec.ts`, `e2e/tests/more.spec.ts`
 - Modify: `e2e/tests/theme-look.spec.ts-snapshots/salon-{home,game,system,settings}-win32.png`
 
-- [ ] **Step 1: LB / RB order**
+- [x] **Step 1: LB / RB order**
 
 In `settings.spec.ts`, test "LB / RB switch sections, B goes back": the expected `data-sec` values become `"emulators"`, then `"quality"` after `tab_next`, then `"about"` after `tab_prev, tab_prev`.
 
-- [ ] **Step 2: Hidden games through Settings**
+- [x] **Step 2: Hidden games through Settings**
 
 In `manage.spec.ts`, replace `await menu(gu, "Afficher les jeux masqués");` with:
 
@@ -1088,7 +1088,7 @@ In `manage.spec.ts`, replace `await menu(gu, "Afficher les jeux masqués");` wit
     await gu.nav("back");
 ```
 
-- [ ] **Step 3: Scraper through Settings**
+- [x] **Step 3: Scraper through Settings**
 
 In `more.spec.ts`, test "the Scraper screen opens…", replace `await menu(gu, "Scraper…");` with:
 
@@ -1098,7 +1098,7 @@ In `more.spec.ts`, test "the Scraper screen opens…", replace `await menu(gu, "
     await gu.view.locator('.set-panel .set-item[data-item="screen"]').click();
 ```
 
-- [ ] **Step 4: Find the remaining uses of moved entries**
+- [x] **Step 4: Find the remaining uses of moved entries**
 
 Run: `grep -rnE 'data-item="(players|exitCombo|exitButtons|writeBack|startFullscreen|startWithWindows|addToSteam|mode|code|remote[A-Za-z]*)"|data-sec="(controls|interface|launch|remote)"|Choisir le code|Changer le code' e2e/tests`
 
@@ -1107,12 +1107,12 @@ For each hit, change it as follows:
 - a code entry is reached through `data-sec="parental"`;
 - a host line is reached through `data-sec="host"`.
 
-- [ ] **Step 5: Run the whole e2e suite, except the screenshots**
+- [x] **Step 5: Run the whole e2e suite, except the screenshots**
 
 Run: `npm run e2e:build && npm run e2e -- --grep-invert "salon look"`. Use the name of the screenshot describe in `theme-look.spec.ts`: read it first, then adjust the grep.
 Expected: all pass.
 
-- [ ] **Step 6: Regenerate the four baselines, on purpose**
+- [x] **Step 6: Regenerate the four baselines, on purpose**
 
 Run: `npm run e2e -- theme-look --update-snapshots`
 
@@ -1123,7 +1123,7 @@ Then check that only these files changed: `git status --short e2e/tests/theme-lo
 
 These images go in the PR description.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add e2e/tests
@@ -1137,7 +1137,7 @@ git commit -m "test(e2e): follow the menus reorganisation; regenerate theme base
 **Files:**
 - Modify: `docs/design.md` (§11, lines 311-324; quick menu lines 449 and 459)
 
-- [ ] **Step 1: Rewrite §11**
+- [x] **Step 1: Rewrite §11**
 
 Replace the list under `## 11. Settings` with the five groups and their sections, copied from the table of spec 2026-11-14 §3.3: one bullet per group, sections in bold with their content. Keep the sentence "all also stored in `settings.json`". Add one line: "Rule: each setting has one home; elsewhere only a shortcut that opens the same dialog."
 
@@ -1145,7 +1145,7 @@ At line 449, replace the quick menu sentence with: "Quick menu: choice dialog ti
 
 At line 459, replace "(in the quick menu until the milestone 5 Settings)" with "(Settings › Folders and systems)".
 
-- [ ] **Step 2: Full checks**
+- [x] **Step 2: Full checks**
 
 Run, in order:
 
@@ -1159,7 +1159,7 @@ npm run e2e:build && npm run e2e
 
 Expected: every command passes. No Rust file changed, so `cargo clippy` and `cargo test` are not needed, but `git diff --stat origin/main -- crates src-tauri` must be empty.
 
-- [ ] **Step 3: Commit, rebase, push, PR**
+- [x] **Step 3: Commit, rebase, push, PR**
 
 ```bash
 git add docs/design.md docs/superpowers/plans/2026-11-14-menus-reorganisation.md
