@@ -51,4 +51,29 @@ test.describe("narrow (phone upright)", () => {
     await expect(card.locator('[data-act="play"]')).toBeVisible();
     expect(await gu.view.locator(".nrow").count()).toBeGreaterThan(1);
   });
+
+  test("a system page is a 3-column grid", async ({ gu }) => {
+    await resize(gu, 384, 832, "narrow");
+    await gu.page.locator('.bnav [data-tab="systems"]').click();
+    await gu.view.locator('.fx[data-sys="snes"]').click();
+    const cols = await gu.page.locator(".grid.posters").first().evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
+    expect(cols).toBe(3);
+  });
+
+  test("the game page stacks: cover, then a full-width Play", async ({ gu }) => {
+    await resize(gu, 384, 832, "narrow");
+    await gu.page.locator(".nfeature .ncover").click();
+    await expect(gu.page.locator("[data-gpage]")).toBeVisible();
+    const play = gu.page.locator('[data-gpage] [data-act="play"], [data-gpage] [data-act="continue"]').first();
+    const box = await play.boundingBox();
+    expect(box!.width).toBeGreaterThan(150);
+  });
+
+  test("settings: sections in a row above the items", async ({ gu }) => {
+    await resize(gu, 384, 832, "narrow");
+    await gu.nav("menu");
+    await gu.pick("Réglages…");
+    const nav = await gu.page.locator(".set-nav").evaluate((el) => getComputedStyle(el).flexDirection);
+    expect(nav).toBe("row");
+  });
 });

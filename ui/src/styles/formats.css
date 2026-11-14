@@ -66,3 +66,23 @@
 :root[data-format="narrow"] { --poster-w: calc(92px * var(--k) * var(--k-poster)); --tile-w: calc(200px * var(--k) * var(--k-tile)); --sys-w: calc(110px * var(--k) * var(--k-sys)); }
 :root[data-format="narrow"] .nrow h2 { font-size: calc(15px * var(--fs)); }
 :root[data-format="narrow"] .nrow .lane { gap: 10px; padding: 8px var(--gr) 18px var(--gl); }
+
+/* Lists: exactly three covers per line on a phone, more on a wider narrow window. */
+:root[data-format="narrow"] .grid { gap: 22px 10px; }
+:root[data-format="narrow"] .grid.posters { grid-template-columns: repeat(auto-fill, minmax(calc((100vw - var(--gl) - var(--gr) - 20px) / 3 - 1px), 1fr)); }
+:root[data-format="narrow"] .grid.posters > * { width: 100%; }
+:root[data-format="narrow"] .p-head { min-height: 0; padding-top: 12px; }
+:root[data-format="narrow"] .p-head h1 { font-size: calc(28px * var(--fs)); }
+
+/* Game page: one column, cover first, Play full width. */
+:root[data-format="narrow"] .g-top { grid-template-columns: minmax(0, 1fr); gap: 16px; min-height: 0; padding-top: calc(env(safe-area-inset-top, 0px) + 72px); }
+:root[data-format="narrow"] .g-side { display: flex; order: -1; width: 112px; }
+:root[data-format="narrow"] .g-main .actions { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; }
+:root[data-format="narrow"] .g-main .actions [data-act="play"], :root[data-format="narrow"] .g-main .actions [data-act="continue"] { grid-column: 1 / -1; justify-content: center; }
+
+/* Settings and every other page: one column, sections as a scrolling row. */
+:root[data-format="narrow"] .set-cols { grid-template-columns: minmax(0, 1fr); }
+:root[data-format="narrow"] .set-nav { flex-direction: row; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+:root[data-format="narrow"] .set-sec { flex: none; }
+:root[data-format="narrow"] .set-panel { padding: 10px; min-height: 0; }
+:root[data-format="narrow"] .set-sec, :root[data-format="narrow"] .set-item { padding: 11px 12px; font-size: calc(14px * var(--fs)); }

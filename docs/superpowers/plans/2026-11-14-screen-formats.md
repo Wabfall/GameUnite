@@ -418,7 +418,7 @@ Check before writing: the play label key (`grep -n '"game.play"' ui/src/lib/i18n
 
 **Files:** Modify `ui/src/styles/formats.css`, `e2e/tests/formats.spec.ts`
 
-- [ ] **Step 1: Failing e2e:**
+- [x] **Step 1: Failing e2e:**
 
 ```ts
   test("a system page is a 3-column grid", async ({ gu }) => {
@@ -449,9 +449,9 @@ Check before writing: the play label key (`grep -n '"game.play"' ui/src/lib/i18n
 
 The second test needs the cover to open the game page: if `.ncover` has no click handler, make the whole `.nfeature` open the game (`onclick={() => ui.open({ kind: "game", id: g.id })}` on the image, same as `Poster`; check `Poster.svelte` for the exact call).
 
-- [ ] **Step 2: Run, see them fail.**
+- [x] **Step 2: Run, see them fail.**
 
-- [ ] **Step 3: CSS** — append to `formats.css`:
+- [x] **Step 3: CSS** — append to `formats.css`:
 
 ```css
 /* Lists: exactly three covers per line on a phone, more on a wider narrow window. */
@@ -477,8 +477,8 @@ The second test needs the cover to open the game page: if `.ncover` has no click
 
 Check the class names on the game page before relying on them: `grep -n 'class="actions\|class="g-btns\|<div class="' ui/src/views/Game.svelte | head -20`; use the real wrapper of the play buttons instead of `.actions` if it differs. Check `.set-cols`/`.set-nav` in `salon.css` (they exist: the old ≤ 760 px rule uses them).
 
-- [ ] **Step 4: Run** `formats\.spec` (all), `settings\.spec`, `library\.spec`, `theme-look\.spec`.
-- [ ] **Step 5: Commit:** `git commit -am "feat(ui): narrow lists, game page and settings"`
+- [x] **Step 4: Run** `formats\.spec` (all), `settings\.spec`, `library\.spec`, `theme-look\.spec`.
+- [x] **Step 5: Commit:** `git commit -am "feat(ui): narrow lists, game page and settings"`
 
 ### Task 7: Orientation setting (Rust)
 
