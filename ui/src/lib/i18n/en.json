@@ -364,7 +364,6 @@
   "page.empty.filter": "No game matches the filter.",
   "pad.connected": "Gamepad: {name}",
   "pad.keyboard": "Arrows · Enter · Esc · F favorite · Tab tabs",
-  "pad.touch": "Touch screen",
   "theme.broken": "Unreadable theme: Salon is used instead",
   "update.available": "GameUnite {v} is available (Settings › About)",
   "error.setting_invalid": "Value refused",

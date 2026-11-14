@@ -13,7 +13,14 @@ export function navForAction(action: Action): Nav {
   }
 }
 
-/** A phone or tablet used with the fingers: hints become buttons, without key or button names. */
-export function isTouchOnly(env: { coarse: boolean; fine: boolean; pad: boolean; keyUsed: boolean }): boolean {
-  return env.coarse && !env.fine && !env.pad && !env.keyUsed;
+/** The kind of the last input: a finger or a stylus, a mouse, a key. */
+export type LastInput = "touch" | "mouse" | "key" | null;
+
+/** Used with the fingers: hints become buttons, without key or button names. The last input
+ * decides (a phone with a stylus reports a fine pointer too); before any input, the primary
+ * pointer does. A pad plugged in always shows its buttons. */
+export function isTouchOnly(env: { coarse: boolean; pad: boolean; lastInput: LastInput }): boolean {
+  if (env.pad) return false;
+  if (env.lastInput) return env.lastInput === "touch";
+  return env.coarse;
 }

@@ -364,7 +364,6 @@
   "page.empty.filter": "Aucun jeu ne correspond au filtre.",
   "pad.connected": "Manette : {name}",
   "pad.keyboard": "Flèches · Entrée · Échap · F favori · Tab onglets",
-  "pad.touch": "Écran tactile",
   "theme.broken": "Thème illisible : Salon est utilisé à la place",
   "update.available": "GameUnite {v} est disponible (Réglages › À propos)",
   "error.setting_invalid": "Valeur refusée",

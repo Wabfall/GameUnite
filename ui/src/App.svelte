@@ -324,7 +324,7 @@
   };
 
   function onKey(e: KeyboardEvent) {
-    ui.keyUsed = true;
+    ui.lastInput = "key";
     // AltGr (Ctrl + Alt under Windows) types @ # { [ | on a French keyboard: a character, not a shortcut.
     const altGr = e.ctrlKey && e.altKey && !e.metaKey && e.key.length === 1;
     if (!altGr && (e.ctrlKey || e.metaKey || e.altKey)) return;
@@ -473,16 +473,17 @@
 
   onMount(() => {
     ui.sendNav = handleNav;
-    // Fingers only (phone, tablet): the hints become buttons. A mouse or a key press ends it.
+    // Fingers (phone, tablet): the hints become buttons. The last input decides; before any,
+    // the primary pointer does.
     const coarse = matchMedia("(pointer: coarse)");
-    const fine = matchMedia("(any-pointer: fine)");
-    const pointers = () => {
-      ui.coarsePointer = coarse.matches;
-      ui.finePointer = fine.matches;
+    const pointer = () => (ui.coarsePointer = coarse.matches);
+    pointer();
+    coarse.addEventListener("change", pointer);
+    const lastPointer = (e: PointerEvent) => {
+      if (e.pointerType === "touch" || e.pointerType === "pen") ui.lastInput = "touch";
+      else if (e.pointerType === "mouse" && e.type === "pointerdown") ui.lastInput = "mouse";
     };
-    pointers();
-    coarse.addEventListener("change", pointers);
-    fine.addEventListener("change", pointers);
+    document.addEventListener("pointerdown", lastPointer, true);
     const unlisten = [
       events.nav(handleNav),
       events.padChanged((p) => (ui.pad = p.connected ? { kind: p.kind, name: p.name } : null)),

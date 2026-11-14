@@ -52,9 +52,9 @@
 </script>
 
 <div class="bottom-shade"></div>
-<div class="pad">
-  {ui.pad ? t("pad.connected", { name: ui.pad.name }) : ui.touchOnly ? t("pad.touch") : t("pad.keyboard")}
-</div>
+{#if !ui.touchOnly}
+  <div class="pad">{ui.pad ? t("pad.connected", { name: ui.pad.name }) : t("pad.keyboard")}</div>
+{/if}
 <!-- Each hint is also a button: a tap sends the same command as the gamepad (phones, tablets). -->
 <div class="hints" class:touch={ui.touchOnly}>
   {#each items as [action, label] (label)}
