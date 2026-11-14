@@ -9,9 +9,13 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.hardware.input.InputManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
@@ -319,6 +323,86 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
             .map { it.packageName }
             .distinct()
         invoke.resolveObject(names)
+    }
+
+    /** Launchable apps (phone and Android TV launchers), one entry per package. */
+    @Command
+    fun apps(invoke: Invoke) {
+        try {
+            val pm = activity.packageManager
+            val found = mutableListOf<Apps.Candidate>()
+            for ((category, launcher) in listOf(
+                Intent.CATEGORY_LAUNCHER to true,
+                Intent.CATEGORY_LEANBACK_LAUNCHER to false
+            )) {
+                val query = Intent(Intent.ACTION_MAIN).addCategory(category)
+                for (info in pm.queryIntentActivities(query, 0)) {
+                    val ai = info.activityInfo ?: continue
+                    val app = ai.applicationInfo ?: continue
+                    val updated = try {
+                        pm.getPackageInfo(ai.packageName, 0).lastUpdateTime / 1000
+                    } catch (e: PackageManager.NameNotFoundException) {
+                        0L
+                    }
+                    found.add(
+                        Apps.Candidate(
+                            packageName = ai.packageName,
+                            activity = ai.name,
+                            label = info.loadLabel(pm).toString(),
+                            isGame = Apps.isGame(Build.VERSION.SDK_INT, app.category, app.flags),
+                            updatedAt = updated,
+                            launcher = launcher
+                        )
+                    )
+                }
+            }
+            val list = org.json.JSONArray()
+            for (c in Apps.dedupe(found)) {
+                list.put(
+                    JSONObject()
+                        .put("package", c.packageName)
+                        .put("activity", c.activity)
+                        .put("label", c.label)
+                        .put("isGame", c.isGame)
+                        .put("updatedAt", c.updatedAt)
+                )
+            }
+            invoke.resolveObject(list)
+        } catch (e: Exception) {
+            invoke.reject(e.message ?: "cannot list the installed apps")
+        }
+    }
+
+    /** Writes the icon (256 px) and, when the app has one, its TV banner as PNG files. */
+    @Command
+    fun appIcon(invoke: Invoke) {
+        try {
+            val args = invoke.getArgs()
+            val packageName = args.getString("package")
+            val pm = activity.packageManager
+            val info = pm.getApplicationInfo(packageName, 0)
+            val icon = writePng(info.loadIcon(pm), 256, 256, java.io.File(args.getString("icon")))
+            val bannerDrawable = info.loadBanner(pm)
+            val banner = bannerDrawable != null && writePng(
+                bannerDrawable,
+                bannerDrawable.intrinsicWidth.takeIf { it > 0 } ?: 320,
+                bannerDrawable.intrinsicHeight.takeIf { it > 0 } ?: 180,
+                java.io.File(args.getString("banner"))
+            )
+            invoke.resolveObject(mapOf("icon" to icon, "banner" to banner))
+        } catch (e: Exception) {
+            invoke.reject(e.message ?: "cannot export the app icon")
+        }
+    }
+
+    private fun writePng(drawable: android.graphics.drawable.Drawable, w: Int, h: Int, file: java.io.File): Boolean {
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        drawable.setBounds(0, 0, w, h)
+        drawable.draw(Canvas(bitmap))
+        file.parentFile?.mkdirs()
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bitmap.recycle()
+        return true
     }
 
     /**

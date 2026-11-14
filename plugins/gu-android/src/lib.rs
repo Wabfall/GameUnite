@@ -51,6 +51,26 @@ pub struct SafEntry {
     pub modified: Option<i64>,
 }
 
+/// A launchable app, as the plugin's `apps` command reports it.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AndroidApp {
+    pub package: String,
+    pub activity: String,
+    pub label: String,
+    pub is_game: bool,
+    /// Last update time, epoch seconds.
+    pub updated_at: i64,
+}
+
+/// Which files `appIcon` wrote.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppIcons {
+    pub icon: bool,
+    pub banner: bool,
+}
+
 /// Access to the Android plugin from Rust code.
 pub trait GuAndroidExt<R: Runtime> {
     fn gu_android(&self) -> &GuAndroid<R>;
@@ -130,5 +150,24 @@ mod tests {
             json["extras"]["params"],
             serde_json::json!({"type": "strArray", "value": ["-r", "two"]})
         );
+    }
+
+    /// The Kotlin `apps` command answers camelCase keys.
+    #[test]
+    fn an_android_app_deserialises_from_kotlin_json() {
+        let json = serde_json::json!({
+            "package": "com.example.game",
+            "activity": "com.example.game.Main",
+            "label": "Example",
+            "isGame": true,
+            "updatedAt": 1_700_000_000_i64
+        });
+        let app: crate::AndroidApp = serde_json::from_value(json).unwrap();
+        assert_eq!(app.package, "com.example.game");
+        assert!(app.is_game);
+        assert_eq!(app.updated_at, 1_700_000_000);
+        let icons: crate::AppIcons =
+            serde_json::from_value(serde_json::json!({"icon": true, "banner": false})).unwrap();
+        assert!(icons.icon && !icons.banner);
     }
 }

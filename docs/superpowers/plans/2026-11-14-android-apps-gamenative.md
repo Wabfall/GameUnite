@@ -53,10 +53,10 @@ File: `plugins/gu-android/android/src/main/java/app/gameunite/android/GuAndroidP
 
 ### Task 4: list launchable apps and export icons (plugin) — sonnet
 Files: `GuAndroidPlugin.kt` (new commands, or a new `Apps.kt` helper with a pure part unit-tested like `PadEvents`), `plugins/gu-android/src/{lib,mobile,desktop}.rs`, `plugins/gu-android/permissions/` (the plugin's command permissions: follow how `packages` is allowed), `src-tauri/gen/android/app/src/main/AndroidManifest.xml` and the `manifest_queries_every_catalog_android_package` test's expectations.
-- [ ] `<queries>`: `<intent><action MAIN/><category LAUNCHER/></intent>` and the same with `LEANBACK_LAUNCHER`.
-- [ ] `apps` → `[{package, activity, label, isGame, updatedAt}]` (`queryIntentActivities` for both categories, one entry per package, LAUNCHER first; `isGame` = `category == CATEGORY_GAME` (API 26+) or `FLAG_IS_GAME`; `updatedAt` = `lastUpdateTime / 1000`).
-- [ ] `appIcon {package, icon, banner}` writes `loadIcon` at 256 px and, when `loadBanner` is not null, the banner at its own size, as PNG; returns `{icon: bool, banner: bool}`. Adaptive icons drawn on a transparent bitmap.
-- [ ] Rust: `AndroidApp { package, activity, label, is_game, updated_at }` (Deserialize, camelCase) in `lib.rs`; `apps()` / `app_icon()` in `mobile.rs`; desktop stubs return an error like the others.
+- [x] `<queries>`: `<intent><action MAIN/><category LAUNCHER/></intent>` and the same with `LEANBACK_LAUNCHER`.
+- [x] `apps` → `[{package, activity, label, isGame, updatedAt}]` (`queryIntentActivities` for both categories, one entry per package, LAUNCHER first; `isGame` = `category == CATEGORY_GAME` (API 26+) or `FLAG_IS_GAME`; `updatedAt` = `lastUpdateTime / 1000`).
+- [x] `appIcon {package, icon, banner}` writes `loadIcon` at 256 px and, when `loadBanner` is not null, the banner at its own size, as PNG; returns `{icon: bool, banner: bool}`. Adaptive icons drawn on a transparent bitmap.
+- [x] Rust: `AndroidApp { package, activity, label, is_game, updated_at }` (Deserialize, camelCase) in `lib.rs`; `apps()` / `app_icon()` in `mobile.rs`; desktop stubs return an error like the others.
 
 ### Task 5: `gu-app::android_apps` (pure) and the import — sonnet
 Files: new `crates/gu-app/src/android_apps.rs`, `lib.rs` (one `pub mod` line), `settings.rs` (one field line), `pipeline.rs`, `resolve.rs`, callers of `run_import_with_steam`.

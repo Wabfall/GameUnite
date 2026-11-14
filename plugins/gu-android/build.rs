@@ -15,6 +15,8 @@ const COMMANDS: &[&str] = &[
     "listTree",
     "readHead",
     "filePath",
+    "apps",
+    "appIcon",
 ];
 
 fn main() {
