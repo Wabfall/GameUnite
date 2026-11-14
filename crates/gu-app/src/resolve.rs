@@ -372,6 +372,12 @@ fn label_of(def: &SystemDef, prefs: &[Option<&str>]) -> Option<String> {
         .and_then(|c| c.label.clone())
 }
 
+/// PC games: store games, and ES-DE's shortcut systems (Windows, Steam, Epic), whose only
+/// "emulator" is "Shortcut or script": nothing to choose, nothing to show.
+fn no_emulator(system: &str) -> bool {
+    matches!(system, PC_SYSTEM | "windows" | "steam" | "epic")
+}
+
 /// Emulators for one game; `None` for a store game.
 pub fn emulator_choice(
     src: &Sources,
@@ -380,7 +386,7 @@ pub fn emulator_choice(
     env: &dyn HostEnv,
 ) -> anyhow::Result<Option<EmulatorChoice>> {
     let p = prefs_of(lib, id)?;
-    if p.system_id == PC_SYSTEM {
+    if no_emulator(&p.system_id) {
         return Ok(None);
     }
     let def = system_def(src, &p.system_id)?;
@@ -402,7 +408,7 @@ pub fn system_emulator_choice(
     system: &str,
     env: &dyn HostEnv,
 ) -> anyhow::Result<Option<EmulatorChoice>> {
-    if system == PC_SYSTEM {
+    if no_emulator(system) {
         return Ok(None);
     }
     let def = system_def(src, system)?;

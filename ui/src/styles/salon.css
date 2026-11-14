@@ -365,7 +365,11 @@ body.reduced *, body.reduced *::before, body.reduced *::after { transition-durat
 .set-panel.wide { max-width: 900px; }
 .set-item { background: rgba(var(--fg-rgb), .04); color: var(--fg); }
 .set-item small { color: var(--fg-dim); font-weight: 500; text-align: right; }
-.set-item.info { cursor: default; }
+.set-item.info { cursor: default; background: none; padding-top: 6px; padding-bottom: 6px; font-weight: 500; font-size: calc(13px * var(--fs)); color: var(--fg-dim); }
+/* Read-only facts: no tile, muted, a small "i" so they do not pass for settings. */
+.set-item.info > span::before { content: "i"; display: inline-grid; place-items: center; width: 1.25em; height: 1.25em; margin-right: .6em; border: 1px solid currentColor; border-radius: 50%; font-size: .8em; font-style: italic; opacity: .7; }
+.set-item.info > span:empty::before { display: none; }
+.set-item.info small { font-weight: 400; }
 .set-item.danger span { color: var(--heart); }
 .set-sec.f, .set-item.f { background: var(--accent); color: var(--on-accent); }
 .set-item.f small, .set-item.f.danger span { color: var(--on-accent); }

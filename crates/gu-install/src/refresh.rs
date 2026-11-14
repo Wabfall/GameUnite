@@ -163,7 +163,12 @@ fn latest(spec: &Spec, http: &dyn Http) -> Result<(String, String), String> {
             let best = releases
                 .iter()
                 .filter(|r| spec.prerelease || !r.prerelease)
-                .filter_map(|r| r.assets.iter().find(|a| re.is_match(&a.name)).map(|a| (r, a)))
+                .filter_map(|r| {
+                    r.assets
+                        .iter()
+                        .find(|a| re.is_match(&a.name))
+                        .map(|a| (r, a))
+                })
                 // Reversed: on a tie (no dates), the first listed wins, as before.
                 .rev()
                 .max_by(|(x, _), (y, _)| x.published_at.cmp(&y.published_at));
@@ -478,7 +483,10 @@ exe = "legendary.exe"
             version: None,
             url: None,
         };
-        assert_eq!(latest(&spec, &h).unwrap(), ("build-abc".into(), "new".into()));
+        assert_eq!(
+            latest(&spec, &h).unwrap(),
+            ("build-abc".into(), "new".into())
+        );
     }
 
     #[test]

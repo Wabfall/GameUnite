@@ -1,7 +1,7 @@
 //! Is the game still running? An emulator through its job, a store game through the
 //! processes of its install folder (spec §6.2).
 
-use crate::process::{close_windows, pids_under, terminate, Tracked};
+use crate::process::{close_windows, game_pids_under, pids_under, terminate, Tracked};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -53,12 +53,14 @@ impl Watch {
                 appear,
                 seen,
             } => {
-                if !pids_under(dir).is_empty() {
+                if !game_pids_under(dir).is_empty() {
                     *seen = true;
                     Status::Running
                 } else if *seen {
                     Status::Ended { exit_code: None }
                 } else if since.elapsed() >= *appear {
+                    // Only a stub left (the launcher refused to start the game): close it.
+                    terminate(&pids_under(dir));
                     Status::NeverStarted
                 } else {
                     Status::Running

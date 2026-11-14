@@ -442,6 +442,13 @@ pub fn run() {
         {
             sleep::on_focus(handle, focused);
         } else if let tauri::RunEvent::Exit = event {
+            // A clean-up step (remote server, ES-DE write, a pad or session thread) could hang
+            // and leave the process running with no window: it ends after 3 s whatever happens.
+            std::thread::spawn(|| {
+                std::thread::sleep(std::time::Duration::from_secs(3));
+                tracing::warn!("exit: clean-up took over 3 s, ending the process");
+                std::process::exit(0);
+            });
             let state = handle.state::<AppState>();
             remote::stop_local(handle);
             state.end_active_on_exit();
@@ -449,6 +456,7 @@ pub fn run() {
             if let Err(e) = state.flush_esde() {
                 tracing::warn!("ES-DE write at exit: {e:#}");
             }
+            std::process::exit(0);
         }
     });
 }

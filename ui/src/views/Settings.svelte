@@ -29,6 +29,14 @@
     void load();
   });
 
+  /** A on a section: its details get the focus (B brings it back here). */
+  async function openSection(s: SectionId) {
+    ui.settingsSection = s;
+    await tick();
+    const first = root?.querySelector<HTMLElement>(".set-panel .fx:not([disabled])");
+    if (first) ui.focusEl(first);
+  }
+
   // The section follows the focus in the left column (like the tabs).
   $effect(() => {
     const el = root;
@@ -55,7 +63,7 @@
               class:on={ui.settingsSection === s}
               data-sec={s}
               tabindex="-1"
-              onclick={() => (ui.settingsSection = s)}>{t(`settings.sec.${s}`)}</button
+              onclick={() => void openSection(s)}>{t(`settings.sec.${s}`)}</button
             >
           {/each}
         {/each}

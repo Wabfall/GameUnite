@@ -52,7 +52,7 @@
       <svg viewBox="0 0 24 24"><path d={SLIDERS} /></svg>
     </button>
   {/if}
-  {#if ui.format === "narrow" || ui.touchOnly}
+  {#if ui.touchOnly || ui.capabilities?.platform === "android" || (ui.format === "narrow" && !ui.pad)}
     <!-- Android's overflow button (⋮): the options of the screen; a long press on a game gives its own. -->
     <button class="fx top-menu dots" class:touch={ui.touchOnly} data-act="menu" tabindex="-1" aria-label={t("hint.menu")} onclick={() => ui.sendNav?.("menu")}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5v.01M12 12v.01M12 18.5v.01" /></svg>

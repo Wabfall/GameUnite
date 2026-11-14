@@ -39,13 +39,16 @@ impl IntentSource for QualitySource {
             .settings
             .forced_tier
             .unwrap_or_else(|| Tier::of(gpu.as_ref()));
+        let display = gu_quality::target::current(self.probe.as_ref(), &self.override_file);
         let qctx = QualityCtx {
             det: ctx.emulator,
             system: ctx.system,
-            display: gu_quality::target::current(self.probe.as_ref(), &self.override_file),
+            display,
             tier: base.biased(q.bias),
             vendor: gpu.map_or(gu_quality::GpuVendor::Other, |g| g.vendor),
-            widescreen: q.widescreen.unwrap_or(self.settings.widescreen),
+            widescreen: q
+                .widescreen
+                .unwrap_or(self.settings.widescreen && is_wide(display.width, display.height)),
         };
         let mut out = intents(&qctx);
         out.extend(per_game(
@@ -247,8 +250,25 @@ pub fn game_options_for(
     o
 }
 
+/// The screen of the moment (the PC's, or Apollo's virtual one sized for the Moonlight
+/// client) is wide enough for widescreen patches: 3:2 or wider. On a 4:3 or portrait screen
+/// they would only add black bars, so the global setting means "when the screen is wide";
+/// a game's own choice still wins.
+fn is_wide(width: u32, height: u32) -> bool {
+    height > 0 && width * 2 >= height * 3
+}
+
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn widescreen_follows_the_screen_shape() {
+        assert!(is_wide(3440, 1440));
+        assert!(is_wide(1920, 1080));
+        assert!(is_wide(2560, 1600), "16:10");
+        assert!(!is_wide(1024, 768), "4:3");
+        assert!(!is_wide(1080, 2340), "portrait");
+    }
     use super::*;
     use gu_core::SystemInfo;
     use gu_library::{ImportBatch, ImportGame, ImportSystem};

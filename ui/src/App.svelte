@@ -207,6 +207,14 @@
       await ui.closeModal();
       return;
     }
+    // Settings: B in a section's details goes back to the section list, then B leaves.
+    const sec = engine.cur?.closest(".set-panel")
+      ? document.querySelector<HTMLElement>(`#views .view:not([hidden]) [data-sec="${ui.settingsSection}"]`)
+      : null;
+    if (sec) {
+      engine.set(sec);
+      return;
+    }
     if (await ui.back()) return;
     // By touch there is no focus to bring back to the tabs: Back goes straight to Home.
     if (!ui.touchOnly && !engine.cur?.closest(".top, .bnav")) {
