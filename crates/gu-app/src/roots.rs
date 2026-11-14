@@ -75,6 +75,15 @@ fn next_id(lib: &LibrarySettings) -> String {
 
 /// Adds a root and returns its id (`r1`, `r2`…), the first free one.
 pub fn add_root(lib: &mut LibrarySettings, path: PathBuf, system: Option<String>) -> String {
+    // A folder already there is kept once; the new console choice wins.
+    if let Some(root) = lib
+        .roots
+        .iter_mut()
+        .find(|r| r.tree.is_none() && r.path == path)
+    {
+        root.system = system;
+        return root.id.clone();
+    }
     let id = next_id(lib);
     lib.roots.push(LibraryRoot {
         id: id.clone(),
@@ -86,6 +95,25 @@ pub fn add_root(lib: &mut LibrarySettings, path: PathBuf, system: Option<String>
     id
 }
 
+/// Keeps one root per folder (same tree, or same local path), the first one; true when some
+/// were removed. Older setups added the picked folder again at each run.
+pub fn dedupe(lib: &mut LibrarySettings) -> bool {
+    let before = lib.roots.len();
+    let mut seen: Vec<(Option<String>, PathBuf)> = Vec::new();
+    lib.roots.retain(|r| {
+        let key = match &r.tree {
+            Some(tree) => (Some(tree.clone()), PathBuf::new()),
+            None => (None, r.path.clone()),
+        };
+        if seen.contains(&key) {
+            return false;
+        }
+        seen.push(key);
+        true
+    });
+    lib.roots.len() != before
+}
+
 /// Adds a folder chosen with the Android Storage Access Framework: the tree URI is kept so the
 /// scanner can walk it after a restart (spec §7.3).
 pub fn add_saf_root(
@@ -94,6 +122,16 @@ pub fn add_saf_root(
     tree: String,
     system: Option<String>,
 ) -> String {
+    // The same tree picked again (each run of the setup) is kept once; the new choice wins.
+    if let Some(root) = lib
+        .roots
+        .iter_mut()
+        .find(|r| r.tree.as_deref() == Some(tree.as_str()))
+    {
+        root.system = system;
+        root.path = path;
+        return root.id.clone();
+    }
     let id = next_id(lib);
     lib.roots.push(LibraryRoot {
         id: id.clone(),
@@ -528,5 +566,45 @@ mod tests {
         );
         assert!(!root.watch);
         assert_eq!(root.loc().display(), "/storage/emulated/0/ROMs");
+    }
+
+    #[test]
+    fn adding_a_folder_twice_keeps_one_root() {
+        // Each run of the setup added the picked folder again: 7 copies on the S24.
+        let tree = "content://com.android.externalstorage.documents/tree/primary%3ARoms";
+        let mut lib = LibrarySettings::default();
+        let first = add_saf_root(
+            &mut lib,
+            PathBuf::from("/storage/emulated/0/Roms"),
+            tree.into(),
+            None,
+        );
+        let again = add_saf_root(
+            &mut lib,
+            PathBuf::from("/storage/emulated/0/Roms"),
+            tree.into(),
+            Some("nds".into()),
+        );
+        assert_eq!(first, again);
+        assert_eq!(lib.roots.len(), 1);
+        assert_eq!(
+            lib.roots[0].system.as_deref(),
+            Some("nds"),
+            "the new choice wins"
+        );
+
+        // Settings written by an older version: the copies are dropped at start.
+        lib.roots.push(lib.roots[0].clone());
+        lib.roots.push(lib.roots[0].clone());
+        assert!(dedupe(&mut lib));
+        assert_eq!(lib.roots.len(), 1);
+        assert!(!dedupe(&mut lib));
+
+        let local = add_root(&mut lib, PathBuf::from("D:/Games/roms"), None);
+        assert_eq!(
+            add_root(&mut lib, PathBuf::from("D:/Games/roms"), None),
+            local
+        );
+        assert_eq!(lib.roots.len(), 2);
     }
 }

@@ -671,18 +671,20 @@ pub fn run_import(
     settings: &Settings,
     home: &Path,
 ) -> anyhow::Result<(ImportReport, Vec<String>)> {
-    run_import_with_steam(paths, settings, home, None)
+    run_import_with_steam(paths, settings, home, None, Arc::new(FsStorage))
 }
 
-/// Same, with Steam images and `appdetails` fetched through `http` when given; without it only
-/// already-cached files are used.
+/// Same, with Steam images and `appdetails` fetched through `http` when given (without it only
+/// already-cached files are used), reading the library roots through `storage`: the SAF
+/// bridge on Android, where a local-file storage sees nothing in a picked `content://` tree.
 pub fn run_import_with_steam(
     paths: &AppPaths,
     settings: &Settings,
     home: &Path,
     http: Option<&dyn gu_http::Http>,
+    storage: Arc<dyn Storage>,
 ) -> anyhow::Result<(ImportReport, Vec<String>)> {
-    let src = load_sources(settings, home, &paths.systems_dir());
+    let src = load_sources_with(settings, home, &paths.systems_dir(), storage);
     let pc_settings = &settings.pc_games;
     let owned = if pc_settings.show_owned && pc_settings.steam {
         let steam_dir = gu_pcgames::platform::steam_dir().unwrap_or_default();
