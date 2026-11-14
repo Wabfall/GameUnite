@@ -89,8 +89,8 @@ Files: `ui/src/views/Game.svelte`, `ui/src/lib/settings/sections.ts` (+ its test
 - [x] `npm --prefix ui run check`, `npm --prefix ui test`.
 
 ### Task 9: docs and manual checks — haiku
-- [ ] `docs/` user doc for Android (find the existing Android page): native games, `.app`, GameNative (actions, ES-DE shortcut files with the id inside, Winlator `.desktop`), the unverified point above.
-- [ ] Manual checks list at the end of this plan.
+- [x] `docs/` user doc for Android (find the existing Android page): native games, `.app`, GameNative (actions, ES-DE shortcut files with the id inside, Winlator `.desktop`), the unverified point above.
+- [x] Manual checks list at the end of this plan.
 
 ## Manual checks (S24)
 
