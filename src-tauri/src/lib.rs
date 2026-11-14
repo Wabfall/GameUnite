@@ -1,6 +1,7 @@
 //! GameUnite's app crate: the desktop entry point (`main.rs`) and, on mobile, Tauri's
 //! `mobile_entry_point` both run [`run`].
 
+mod android_apps;
 // The Android release check; kept in the test build so its `FakeHttp` tests run on desktop.
 #[cfg(any(target_os = "android", test))]
 mod android_update;
@@ -119,6 +120,7 @@ fn android_boot(app: &tauri::App) -> anyhow::Result<()> {
     state.set_intent_host(commands_android::intent_host(app.handle().clone()));
     state.set_android_install_host(commands_android::android_install_host(app.handle().clone()));
     state.set_storage(commands_android::storage(app.handle().clone()));
+    state.set_android_apps_source(commands_android::apps_source(app.handle().clone()));
     app.manage(state);
     Ok(())
 }

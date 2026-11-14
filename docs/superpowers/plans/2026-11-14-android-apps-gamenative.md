@@ -77,9 +77,9 @@ Files: new `crates/gu-app/src/gamenative.rs`, `resolve.rs`, `crates/gu-library/m
 
 ### Task 7: wiring in `src-tauri` — sonnet
 Files: `src-tauri/src/state.rs` (`import_now`, game detail), new `src-tauri/src/android_apps.rs` (Android only), `commands*.rs` only if a command is needed.
-- [ ] Before the import on Android (and when `android_apps.games || all_apps`): `apps()`, icons exported to `paths.media_dir().join("android")` when missing or older than `updated_at`, then `AppEntry` list to `run_import_with_steam`. Errors are logged, the import goes on without the apps.
-- [ ] `GameDetail.local_runner`: Android + `gamenative::source_of(store_key).is_some()` + `app.gamenative` in `installed_packages()` → `Some("GameNative")`. Add the field to the `GameDetail` struct where it is defined (`gu-library` or `gu-app`), `#[ts(optional)]`-free plain `Option<String>`, bindings regenerated.
-- [ ] The Android own package (`app.gameunite…`, from the plugin's `filesDir` parent or the tauri identifier for Android: check `src-tauri/tauri.android.conf.json` / `gen/android/app/build.gradle.kts` `applicationId`) passed to `select`.
+- [x] Before the import on Android (and when `android_apps.games || all_apps`): `apps()`, icons exported to `paths.media_dir().join("android")` when missing or older than `updated_at`, then `AppEntry` list to `run_import_with_steam`. Errors are logged, the import goes on without the apps.
+- [x] `GameDetail.local_runner`: Android + `gamenative::source_of(store_key).is_some()` + `app.gamenative` in `installed_packages()` → `Some("GameNative")`. Add the field to the `GameDetail` struct where it is defined (`gu-library` or `gu-app`), `#[ts(optional)]`-free plain `Option<String>`, bindings regenerated.
+- [x] The Android own package (`app.gameunite…`, from the plugin's `filesDir` parent or the tauri identifier for Android: check `src-tauri/tauri.android.conf.json` / `gen/android/app/build.gradle.kts` `applicationId`) passed to `select`.
 
 ### Task 8: interface — sonnet
 Files: `ui/src/views/Game.svelte`, `ui/src/lib/settings/sections.ts` (+ its test), `ui/src/lib/i18n/{en,fr}.json` (block `androidApps.*` at the end), bindings.

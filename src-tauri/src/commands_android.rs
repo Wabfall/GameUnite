@@ -99,6 +99,12 @@ pub fn host_env(app: AppHandle) -> std::sync::Arc<dyn gu_launcher::HostEnv> {
     std::sync::Arc::new(AndroidHostEnv { app })
 }
 
+/// The installed launchable apps with their exported icons (`<media>/android`).
+#[cfg(target_os = "android")]
+pub fn apps_source(app: AppHandle) -> crate::state::AppsSource {
+    std::sync::Arc::new(move |media_dir| crate::android_apps::collect(&app, media_dir))
+}
+
 /// The plugin behind `IntentHost`: starts intents and reads usage stats.
 #[cfg(target_os = "android")]
 pub fn intent_host(app: AppHandle) -> std::sync::Arc<dyn gu_app::android::IntentHost> {

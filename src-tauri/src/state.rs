@@ -202,9 +202,19 @@ pub struct AppState {
     intent_host: Mutex<Option<Arc<dyn IntentHost>>>,
     /// Android: the system installer and the official store pages.
     android_install_host: Mutex<Option<Arc<dyn AndroidInstallHost>>>,
+    /// Android: lists the installed apps (icons exported under the given media folder).
+    android_apps: Mutex<Option<AppsSource>>,
     /// Where ROM folders are read: local files, or the Android SAF bridge.
     storage: Mutex<Arc<dyn Storage>>,
 }
+
+/// Lists the launchable apps and exports their icons under `<media dir>/android`.
+pub(crate) type AppsSource =
+    Arc<dyn Fn(&Path) -> Vec<gu_app::android_apps::AppEntry> + Send + Sync>;
+
+/// The Android applicationId (`build.gradle.kts`); `select` drops it from the app list.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+const OWN_PACKAGE: &str = "app.gameunite";
 
 fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
@@ -282,6 +292,7 @@ impl AppState {
             local_session: Mutex::new(None),
             rom_watch: Mutex::new(None),
             host_env: Mutex::new(None),
+            android_apps: Mutex::new(None),
             intent_host: Mutex::new(None),
             android_install_host: Mutex::new(None),
             storage: Mutex::new(Arc::new(FsStorage)),
@@ -370,6 +381,12 @@ impl AppState {
         *locked(&self.host_env) = Some(env);
     }
 
+    /// Android: the plugin that lists the installed apps.
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    pub fn set_android_apps_source(&self, source: AppsSource) {
+        *locked(&self.android_apps) = Some(source);
+    }
+
     /// Android: the plugin that starts intents and reads usage stats.
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
     pub fn set_intent_host(&self, host: Arc<dyn IntentHost>) {
@@ -449,13 +466,14 @@ impl AppState {
         }
         let settings = self.settings();
         let http = self.http().ok();
+        let apps = self.android_app_entries(&settings);
         let result = gu_app::pipeline::run_import_with_steam(
             &self.paths,
             &settings,
             &self.home,
             http.as_deref(),
             self.storage(),
-            &[],
+            &apps,
         );
         self.importing.store(false, Ordering::SeqCst);
         let (report, warnings) = result?;
@@ -466,6 +484,21 @@ impl AppState {
         *locked(&self.sources) = None;
         self.sync_remote_hosts();
         Ok(Some(report))
+    }
+
+    /// Android: the installed apps the import lists (empty elsewhere or when the setting is off).
+    fn android_app_entries(&self, settings: &Settings) -> Vec<gu_app::android_apps::AppEntry> {
+        if !cfg!(target_os = "android")
+            || !(settings.android_apps.games || settings.android_apps.all_apps)
+        {
+            return Vec::new();
+        }
+        let Some(source) = locked(&self.android_apps).clone() else {
+            return Vec::new();
+        };
+        let entries = source(&self.paths.media_dir());
+        let emulators = gu_app::android_apps::emulator_packages(&self.sources().rules);
+        gu_app::android_apps::select(&entries, &settings.android_apps, &emulators, OWN_PACKAGE)
     }
 
     /// Hosts paired from this client: their games enter the library; an unreachable host
@@ -1162,7 +1195,25 @@ impl AppState {
         if lib.restriction().kid_only && !lib.is_visible(id)? {
             return Ok(None);
         }
-        Ok(lib.game(id)?)
+        let mut detail = lib.game(id)?;
+        drop(lib);
+        if let Some(d) = detail.as_mut() {
+            d.local_runner = self.local_runner(d.store_key.as_deref());
+        }
+        Ok(detail)
+    }
+
+    /// Android: the app that can run this PC game here (GameNative), when installed.
+    fn local_runner(&self, store_key: Option<&str>) -> Option<String> {
+        if !cfg!(target_os = "android") {
+            return None;
+        }
+        gu_app::gamenative::source_of(store_key?)?;
+        self.host_env()
+            .installed_packages()
+            .iter()
+            .any(|p| p == gu_app::gamenative::PACKAGE)
+            .then(|| "GameNative".to_string())
     }
 
     pub fn similar(&self, id: GameId) -> anyhow::Result<Vec<GameSummary>> {

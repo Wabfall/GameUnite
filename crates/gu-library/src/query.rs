@@ -130,6 +130,8 @@ pub struct GameDetail {
     pub remote: Option<RemoteRef>,
     /// Store key of a PC game (`steam:620`): its own path locally, the host's key for a remote row.
     pub store_key: Option<String>,
+    /// App that can run this game on this device (`GameNative`); filled by the app, Android only.
+    pub local_runner: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -691,6 +693,7 @@ impl Library {
                         r.get(17)?,
                     ),
                     store_key: r.get(18)?,
+                    local_runner: None,
                 })
             },
         )?;
