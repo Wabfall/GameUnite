@@ -484,7 +484,7 @@ Check the class names on the game page before relying on them: `grep -n 'class="
 
 **Files:** Modify `crates/gu-app/src/settings.rs`; regenerate `ui/src/lib/bindings/`
 
-- [ ] **Step 1: Failing test** — in the `#[cfg(test)]` module of `settings.rs`:
+- [x] **Step 1: Failing test** — in the `#[cfg(test)]` module of `settings.rs`:
 
 ```rust
     #[test]
@@ -497,9 +497,9 @@ Check the class names on the game page before relying on them: `grep -n 'class="
     }
 ```
 
-- [ ] **Step 2: Run, see it fail:** `cargo test -p gu-app --lib orientation_defaults` → "cannot find type Orientation".
+- [x] **Step 2: Run, see it fail:** `cargo test -p gu-app --lib orientation_defaults` → "cannot find type Orientation".
 
-- [ ] **Step 3: Implement** — next to `UiMode`:
+- [x] **Step 3: Implement** — next to `UiMode`:
 
 ```rust
 /// How GameUnite turns on Android (games keep their emulator's choice).
@@ -524,8 +524,8 @@ and in `InterfaceSettings`, after `ui_sound_volume`:
 
 plus `orientation: Orientation::default(),` in its `Default` impl if it lists fields.
 
-- [ ] **Step 4: Run** `cargo test -p gu-app` (passes; bindings regenerated: `ui/src/lib/bindings/Orientation.ts` appears, `InterfaceSettings.ts` gains the field), `npm --prefix ui run check`.
-- [ ] **Step 5: Commit:** `git add crates/gu-app ui/src/lib/bindings && git commit -m "feat(settings): interface orientation, auto by default"`
+- [x] **Step 4: Run** `cargo test -p gu-app` (passes; bindings regenerated: `ui/src/lib/bindings/Orientation.ts` appears, `InterfaceSettings.ts` gains the field), `npm --prefix ui run check`.
+- [x] **Step 5: Commit:** `git add crates/gu-app ui/src/lib/bindings && git commit -m "feat(settings): interface orientation, auto by default"`
 
 ### Task 8: Orientation on Android
 
