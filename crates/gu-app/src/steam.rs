@@ -120,7 +120,7 @@ pub fn enrich(games: &mut [PcGame], http: Option<&dyn Http>, cache: &Path, code:
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use gu_http::FakeHttp;
 
@@ -139,6 +139,29 @@ mod tests {
         assert_eq!(language(Some("pt")), ("brazilian", "br"));
         assert_eq!(language(Some("xx")), ("english", "us"));
         assert_eq!(language(None), ("english", "us"));
+    }
+
+    /// The interface's languages (`ui/src/lib/i18n/languages.ts`), English first.
+    pub(crate) fn ui_languages() -> Vec<String> {
+        let ts = include_str!("../../../ui/src/lib/i18n/languages.ts");
+        let ids: Vec<String> = ts
+            .split("id: \"")
+            .skip(1)
+            .map(|s| s[..s.find('"').unwrap()].to_string())
+            .collect();
+        assert!(ids.len() >= 14 && ids[0] == "en", "{ids:?}");
+        ids
+    }
+
+    #[test]
+    fn every_interface_language_has_its_steam_language() {
+        for id in ui_languages().iter().filter(|id| *id != "en") {
+            assert_ne!(
+                language(Some(id)).0,
+                "english",
+                "{id}: map it in steam::language"
+            );
+        }
     }
 
     #[test]

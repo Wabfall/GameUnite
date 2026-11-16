@@ -928,9 +928,12 @@ mod tests {
         };
         bad(&|s| s.language = Some("../en".into()), "language");
         bad(&|s| s.language = Some("EN".into()), "language");
-        let mut german = ok.clone();
-        german.language = Some("de".into());
-        assert_eq!(validate(&german), Ok(()));
+        // Every language the interface offers can be saved.
+        for id in crate::steam::tests::ui_languages() {
+            let mut s = ok.clone();
+            s.language = Some(id.clone());
+            assert_eq!(validate(&s), Ok(()), "{id}");
+        }
         bad(&|s| s.launch.kill_after_s = 0, "launch.killAfterS");
         bad(&|s| s.display.overscan = 6, "display.overscan");
         bad(&|s| s.remote.port = 80, "remote.port");
