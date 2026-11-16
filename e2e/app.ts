@@ -191,7 +191,7 @@ interface Running {
   page: Page;
 }
 
-async function start(fx: Fixture, port: number, extraEnv: Record<string, string>): Promise<Running> {
+async function start(fx: Fixture, port: number, extraEnv: Record<string, string>, browserArgs: string[] = []): Promise<Running> {
   if (!existsSync(EXE)) throw new Error(`${EXE} is missing: run "npm run e2e:build" first`);
   const child = spawn(EXE, [], {
     env: {
@@ -200,7 +200,11 @@ async function start(fx: Fixture, port: number, extraEnv: Record<string, string>
       // The test library's Steam folder: never the real one in the registry.
       GAMEUNITE_STEAM_DIR: join(fx.data, "steam"),
       WEBVIEW2_USER_DATA_FOLDER: join(fx.root, "webview"),
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} --autoplay-policy=no-user-gesture-required`,
+      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: [
+        `--remote-debugging-port=${port}`,
+        "--autoplay-policy=no-user-gesture-required",
+        ...browserArgs,
+      ].join(" "),
       ...extraEnv,
     },
     stdio: ["ignore", "ignore", "pipe"],
@@ -255,6 +259,8 @@ export const test = base.extend<{
   /** Files written under the ROM folder before it starts (`snes/game.zip`). */
   roms: Record<string, string | Buffer>;
   env: Record<string, string>;
+  /** Extra WebView2 switches (`--lang=pl`: the language Windows would give). */
+  browserArgs: string[];
   /** A clean PC: no settings.json, no setup.json, an empty library and its own home folder. */
   fresh: boolean;
   gu: Gu;
@@ -266,9 +272,10 @@ export const test = base.extend<{
   files: [{}, { option: true }],
   /** Extra environment variables for gameunite.exe (`GU_TEST_CATALOG`). */
   env: [{}, { option: true }],
+  browserArgs: [[], { option: true }],
   roms: [{}, { option: true }],
   fresh: [false, { option: true }],
-  gu: async ({ settings, files, roms, videos, env, fresh }, use, info) => {
+  gu: async ({ settings, files, roms, videos, env, browserArgs, fresh }, use, info) => {
     const root = mkdtempSync(join(tmpdir(), "gu-e2e-"));
     const fx = makeFixture(root, settings, videos);
     let home = "";
@@ -301,7 +308,7 @@ export const test = base.extend<{
     }
     const port = nextPort++;
     const runEnv = fresh ? { ...env, GAMEUNITE_HOME: home } : env;
-    const running = await start(fx, port, runEnv);
+    const running = await start(fx, port, runEnv, browserArgs);
     const gu = new Gu(running.page, fx, running.child);
     if (fresh) {
       // A clean install opens on the setup, with the focus on its content.
