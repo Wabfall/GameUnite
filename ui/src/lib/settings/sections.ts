@@ -1,3 +1,4 @@
+import { STEP_ORDER } from "../setup";
 import { api } from "../api";
 import type { About } from "../bindings/About";
 import type { ApolloStatus } from "../bindings/ApolloStatus";
@@ -969,7 +970,8 @@ function scraperItems(s: Settings, _c: SectionCtx, a: Actions): Item[] {
 }
 
 function setupItems(_s: Settings, c: SectionCtx, a: Actions): Item[] {
-  const steps = c.setup?.steps ?? {};
+  // Only the current steps: a setup.json from the first version keeps keys no longer asked.
+  const steps = Object.fromEntries(Object.entries(c.setup?.steps ?? {}).filter(([k]) => STEP_ORDER.includes(k as Step)));
   const skipped = Object.values(steps).filter((r) => r?.status === "skipped").length;
   const failed = Object.entries(steps)
     .filter(([, r]) => r?.status === "failed")

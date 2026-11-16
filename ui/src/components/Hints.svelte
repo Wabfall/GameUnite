@@ -19,8 +19,8 @@
     const top = ui.top;
     // The setup has its own commands only: Options or Surprise me make no sense there.
     if (!ui.modal && top?.kind === "setup" && ui.extraHints.length) {
-      // By touch, Back and Next are enough: options are tapped directly, Next already moves on.
-      const own = ui.touchOnly ? ui.extraHints.filter(([a]) => a === "back" || a === "accept") : ui.extraHints;
+      // By touch, the setup's own Back, Skip and Continue buttons are on screen already.
+      const own = ui.touchOnly ? [] : ui.extraHints;
       return own.map(([a, label]): [Action, string] => [g(a), label]);
     }
     if (!ui.modal && top?.kind === "edit") {
