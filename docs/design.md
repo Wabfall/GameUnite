@@ -342,7 +342,7 @@ After v1: macOS and Linux/Steam Deck (v2), Android with intent-based launching (
 ## 14. Tests
 
 - **Rust**: unit tests per crate. Fixtures in `tests/fixtures/`: anonymized excerpts of real `gamelist.xml`, `es_systems.xml`, `es_find_rules.xml`, `custom-*.cfg`, `libraryfolders.vdf`, `appmanifest_*.acf`, Epic manifests, `.m3u`; edge cases (broken XML, corrupt image, unknown fields to preserve, folder game, unknown variables). ES-DE write-back is tested as a round trip (read → write → read: nothing lost, only managed fields change).
-- **UI**: Vitest for the focus engine (grids, offset rows, memory), home composition, filters and i18n (no key missing between French and English).
+- **UI**: Vitest for the focus engine (grids, offset rows, memory), home composition, filters and i18n (every locale file has every English key with the same placeholders).
 - **Integration**: `gameunite --resolve` and `--import` run on the fixtures in CI.
 - **End-to-end**: Playwright drives the built executable on a generated library (see the README).
 - **Manual**: a checklist per milestone (Xbox, PS4 and Pro Controller pads; game streaming from a laptop and a phone; returning after a game; 3440 × 1440 ultrawide screen and 1080p TV).
@@ -359,7 +359,7 @@ GameUnite/
   src-tauri/                 Tauri application (gameunite crate)
   ui/                        Svelte 5 + TypeScript UI (Vite)
     src/lib/focus/           focus engine
-    src/lib/i18n/            fr.json, en.json
+    src/lib/i18n/            languages.ts, one <id>.json per language (en, fr, de, es, it, pt, nl, pl, ru, uk, tr, ja, ko, zh)
     src/views/               Home, Systems, Collections, Favorites, Search, Game, Settings…
   themes/salon/              built-in theme
   tests/fixtures/            test data
