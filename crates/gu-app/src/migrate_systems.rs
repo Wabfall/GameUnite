@@ -141,12 +141,12 @@ mod tests {
                     &[("Snes9x", "%EMULATOR_RETROARCH% %ROM%")],
                 ),
                 None,
-                gu_core::Platform::Windows,
+                gu_core::platform::current(),
             ),
             gu_systems::convert::from_esde(
                 &def("nes", &[".nes"], &[("Mesen", "%EMULATOR_RETROARCH% %ROM%")]),
                 None,
-                gu_core::Platform::Windows,
+                gu_core::platform::current(),
             ),
         ];
         let esde = vec![

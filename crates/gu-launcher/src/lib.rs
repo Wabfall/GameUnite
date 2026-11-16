@@ -5,6 +5,7 @@ pub mod env;
 pub mod find;
 pub mod intent;
 pub mod logs;
+pub mod macho;
 mod platform;
 pub mod process;
 pub mod spawn;
@@ -46,4 +47,14 @@ pub enum LaunchError {
     MissingEsPath,
     #[error("empty launch command")]
     EmptyCommand,
+    #[error(
+        "core {file} is built for {core}, but {emulator} runs as {runs}: install the \
+         RetroArch build for this Mac (Apple Silicon or universal) or cores of its architecture"
+    )]
+    CoreArchitecture {
+        file: String,
+        core: String,
+        emulator: String,
+        runs: String,
+    },
 }

@@ -336,7 +336,7 @@ mod tests {
         std::fs::write(sys.join("GMSE01.ini"), SYS_INI).unwrap();
         let game = t.path().join("Sunshine.iso");
         std::fs::write(&game, b"").unwrap();
-        let det = gu_emu::detect(&exe, &gu_emu::RealDirs).unwrap();
+        let det = gu_emu::detect(&exe, &gu_emu::SandboxDirs::windows(t.path())).unwrap();
         let ctx = ctx_for(&det, "gc", &game);
         let qctx = qctx_for(&det, "gc", true);
         let ids = Mutex::new(HashMap::from([(game.clone(), Some("GMSE01".to_string()))]));
@@ -427,7 +427,7 @@ PPU-abc123:
             sfo(&[("TITLE_ID", "BLUS30443"), ("APP_VER", "01.00")]),
         )
         .unwrap();
-        let det = gu_emu::detect(&exe, &gu_emu::RealDirs).unwrap();
+        let det = gu_emu::detect(&exe, &gu_emu::SandboxDirs::windows(t.path())).unwrap();
         let ctx = ctx_for(&det, "ps3", &game);
         let qctx = qctx_for(&det, "ps3", true);
         let ids = Mutex::new(HashMap::new());
@@ -487,7 +487,7 @@ PPU-abc123:
         std::fs::write(&exe, b"").unwrap();
         std::fs::write(t.path().join("portable.ini"), b"").unwrap();
         std::fs::create_dir_all(t.path().join("inis")).unwrap();
-        let det = gu_emu::detect(&exe, &gu_emu::RealDirs).unwrap();
+        let det = gu_emu::detect(&exe, &gu_emu::SandboxDirs::windows(t.path())).unwrap();
         let (db, id) = library_with_a_game(t.path());
         let game = t.path().join("Okami.iso");
         let ctx = PrepareCtx {

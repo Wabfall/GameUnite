@@ -271,7 +271,7 @@ pub fn write_atomic(path: &Path, text: &str) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::detect::{detect, RealDirs};
+    use crate::detect::{detect, SandboxDirs};
     use crate::model::KeyPath;
 
     fn setup() -> (tempfile::TempDir, Detected, PathBuf) {
@@ -282,7 +282,7 @@ mod tests {
         std::fs::create_dir_all(dir.path().join("inis")).unwrap();
         let ini = dir.path().join("inis").join("PCSX2.ini");
         std::fs::write(&ini, "[EmuCore/GS]\r\nupscale_multiplier = 1\r\n").unwrap();
-        let d = detect(&exe, &RealDirs).unwrap();
+        let d = detect(&exe, &SandboxDirs::windows(exe.parent().unwrap())).unwrap();
         (dir, d, ini)
     }
 
@@ -300,12 +300,16 @@ mod tests {
         ApplyOpts {
             dry_run: dry,
             is_running: running,
-            env: &RealDirs,
+            env: &*NO_FOLDERS,
             now: 7,
         }
     }
 
     const NOT_RUNNING: &dyn Fn(&Path) -> bool = &|_| false;
+
+    /// Known folders that do not exist: the tests work in their own temporary folder.
+    static NO_FOLDERS: std::sync::LazyLock<SandboxDirs> =
+        std::sync::LazyLock::new(|| SandboxDirs::windows(Path::new("/nonexistent-sandbox")));
 
     #[test]
     fn writes_owns_and_backs_up_once() {
@@ -476,7 +480,7 @@ mod tests {
         let b = settings.join("GSAE01.ini");
         std::fs::write(&a, "[Core]\r\nEnableCheats = False\r\n").unwrap();
         std::fs::write(&b, "[Core]\r\nEnableCheats = False\r\n").unwrap();
-        let d = detect(&exe, &RealDirs).unwrap();
+        let d = detect(&exe, &SandboxDirs::windows(exe.parent().unwrap())).unwrap();
         (dir, d, a, b)
     }
 

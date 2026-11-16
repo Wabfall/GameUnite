@@ -1874,7 +1874,8 @@ impl AppState {
                 gu_app::emulators::guided_now(&self.paths, id, *since)
             }
             InstallJob::Core { core } => {
-                let cores = self.paths.emulators_dir().join("retroarch").join("cores");
+                let cores =
+                    gu_install::cores::cores_dir(&self.paths.emulators_dir().join("retroarch"));
                 gu_install::cores::install_core(&http, core, &cores)
                     .map(|_| ())
                     .map_err(|e| anyhow::anyhow!(e))
@@ -2961,6 +2962,8 @@ mod tests {
         assert!(!s.request_stop(), "nothing runs");
     }
 
+    // "Installed" means the fixture's Windows emulators (`retroarch.exe`).
+    #[cfg(windows)]
     #[test]
     fn emulator_choices_through_the_state() {
         let (_tmp, s) = state();

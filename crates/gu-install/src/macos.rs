@@ -76,9 +76,33 @@ pub fn parse_spctl(output: &str) -> GatekeeperStatus {
 
 /// `spctl --assess --type execute -vv <app>`; `Unknown` outside macOS and when the command
 /// cannot run. The decision is on stdout or stderr depending on the macOS version.
+/// Gatekeeper only assesses an app at launch when it carries `com.apple.quarantine` (set by a
+/// browser or another quarantine-aware download). Without it, `spctl` may say "rejected" for any
+/// unnotarized app (melonDS, Azahar, Cemu on a Mac) while macOS starts it without a word.
+pub fn decide(quarantined: bool, spctl_output: &str) -> GatekeeperStatus {
+    if !quarantined {
+        return GatekeeperStatus::Accepted;
+    }
+    parse_spctl(spctl_output)
+}
+
+/// Whether the bundle carries the quarantine attribute (read only: GameUnite never removes it).
+#[cfg(target_os = "macos")]
+fn quarantined(app: &Path) -> bool {
+    Command::new("xattr")
+        .args(["-p", "com.apple.quarantine"])
+        .arg(app)
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(true)
+}
+
 pub fn gatekeeper_status(app: &Path) -> GatekeeperStatus {
     #[cfg(target_os = "macos")]
     {
+        if !quarantined(app) {
+            return GatekeeperStatus::Accepted;
+        }
         let out = Command::new("spctl")
             .args(["--assess", "--type", "execute", "-vv"])
             .arg(app)
@@ -406,20 +430,64 @@ mod tests {
     #[cfg(target_os = "macos")]
     use std::io::Write;
 
-    // NOT CAPTURED: written from `spctl --assess --type execute -vv`'s documented output
-    // format, not from a real Mac (this suite runs on Windows). Replace with a captured
-    // output when one is available.
+    // Captured on a Mac (macOS 27, `spctl --assess --type execute -vv`, stdout and stderr).
     fn spctl_notarized() -> &'static str {
         "/Applications/RetroArch.app: accepted\n\
          source=Notarized Developer ID\n\
-         origin=Developer ID Application: Libretro (XXXXXXXXXX)\n"
+         origin=Developer ID Application: Daniel De Matteis (UK699V5ZS8)\n"
     }
 
-    // NOT CAPTURED: same as above, for an unnotarized Developer ID build.
+    // Captured: melonDS 1.1 (ad-hoc signed), the decision line alone.
     fn spctl_not_notarized() -> &'static str {
-        "/Applications/Test.app: rejected\n\
-         source=Unnotarized Developer ID\n\
-         origin=Developer ID Application: Someone (YYYYYYYYYY)\n"
+        "/Applications/melonDS.app: rejected\n"
+    }
+
+    // Captured: Cemu 2.6, no signature at all.
+    fn spctl_unsigned() -> &'static str {
+        "/Applications/Cemu.app: rejected\nsource=no usable signature\n"
+    }
+
+    // Captured: Eden, whose bundle was changed after signing.
+    fn spctl_broken_seal() -> &'static str {
+        "/Applications/Eden.app: a sealed resource is missing or invalid\n"
+    }
+
+    #[test]
+    fn captured_outputs() {
+        assert_eq!(
+            parse_spctl(spctl_unsigned()),
+            GatekeeperStatus::NeedsApproval
+        );
+        assert_eq!(parse_spctl(spctl_broken_seal()), GatekeeperStatus::Unknown);
+    }
+
+    #[test]
+    fn without_quarantine_macos_does_not_ask() {
+        assert_eq!(
+            decide(false, spctl_not_notarized()),
+            GatekeeperStatus::Accepted
+        );
+        assert_eq!(
+            decide(true, spctl_not_notarized()),
+            GatekeeperStatus::NeedsApproval
+        );
+        assert_eq!(decide(true, spctl_notarized()), GatekeeperStatus::Accepted);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn real_bundles_of_this_mac_start() {
+        // Every app installed here starts: none may be reported as blocked.
+        for app in ["RetroArch", "Dolphin", "melonDS", "Azahar", "Cemu", "Eden"] {
+            let path = Path::new("/Applications").join(format!("{app}.app"));
+            if path.is_dir() {
+                assert_ne!(
+                    gatekeeper_status(&path),
+                    GatekeeperStatus::NeedsApproval,
+                    "{app}"
+                );
+            }
+        }
     }
 
     #[test]
@@ -512,16 +580,24 @@ mod tests {
         std::fs::create_dir_all(&build).unwrap();
         let bundle = tiny_app(&build, "Test.app");
         let dmg = d.path().join("Test.dmg");
-        let status = Command::new("hdiutil")
-            .args(["create", "-srcfolder"])
-            .arg(&bundle)
-            .args(["-format", "UDZO"])
-            .arg(&dmg)
-            .status()
-            .unwrap();
-        assert!(status.success(), "hdiutil create failed");
+        // `hdiutil create` sometimes fails while other images are attached and detached by
+        // parallel tests: retry the test setup, the install itself is what is checked.
+        let created = (0..3).any(|attempt| {
+            if attempt > 0 {
+                std::thread::sleep(std::time::Duration::from_secs(2));
+            }
+            let _ = std::fs::remove_file(&dmg);
+            Command::new("hdiutil")
+                .args(["create", "-srcfolder"])
+                .arg(&bundle)
+                .args(["-format", "UDZO"])
+                .arg(&dmg)
+                .status()
+                .is_ok_and(|s| s.success())
+        });
+        assert!(created, "hdiutil create failed");
         let apps = d.path().join("Applications");
-        let installed = install_app(&dmg, "Test.app", &[apps.clone()]).unwrap();
+        let installed = install_app(&dmg, "Test.app", std::slice::from_ref(&apps)).unwrap();
         assert_eq!(installed.bundle, apps.join("Test.app"));
         let info = Command::new("hdiutil").arg("info").output().unwrap();
         let text = String::from_utf8_lossy(&info.stdout).to_string();
@@ -542,7 +618,7 @@ mod tests {
         zip_dir(&build, &zip);
         let apps = d.path().join("Applications");
         std::fs::create_dir_all(apps.join("Test.app")).unwrap();
-        let err = install_app(&zip, "Test.app", &[apps.clone()]).unwrap_err();
+        let err = install_app(&zip, "Test.app", std::slice::from_ref(&apps)).unwrap_err();
         assert_eq!(err, MacError::AlreadyInstalled(apps.join("Test.app")));
         assert!(err.to_string().contains("already installed by you at"));
     }
@@ -557,8 +633,8 @@ mod tests {
         let zip = d.path().join("Test.zip");
         zip_dir(&build, &zip);
         let apps = d.path().join("Applications");
-        let first = install_app(&zip, "Test.app", &[apps.clone()]).unwrap();
-        let second = install_app_replacing(&zip, "Test.app", &[apps.clone()]).unwrap();
+        let first = install_app(&zip, "Test.app", std::slice::from_ref(&apps)).unwrap();
+        let second = install_app_replacing(&zip, "Test.app", std::slice::from_ref(&apps)).unwrap();
         assert_eq!(first.bundle, second.bundle);
         assert!(second.exe.is_file());
     }

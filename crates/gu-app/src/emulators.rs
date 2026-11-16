@@ -761,7 +761,11 @@ mod tests {
         let first = &rules.emulators["PCSX2"][0];
         assert_eq!(
             first.entries,
-            vec![r"C:\GU\emulators\pcsx2\pcsx2-qt.exe".to_string()]
+            vec![Path::new(r"C:\GU\emulators")
+                .join("pcsx2")
+                .join("pcsx2-qt.exe")
+                .to_string_lossy()
+                .into_owned()]
         );
         assert_eq!(
             rules.emulators["PCSX2"].len(),
@@ -769,12 +773,16 @@ mod tests {
             "ES-DE's rules stay after"
         );
         assert_eq!(
-            rules.emulators["RETROARCH"][0].entries[0],
-            r"C:\GU\emulators\retroarch\retroarch.exe"
+            Path::new(&rules.emulators["RETROARCH"][0].entries[0]),
+            Path::new(r"C:\GU\emulators")
+                .join("retroarch")
+                .join("retroarch.exe")
         );
         assert_eq!(
-            rules.cores["RETROARCH"][0].entries[0],
-            r"C:\GU\emulators\retroarch\cores"
+            Path::new(&rules.cores["RETROARCH"][0].entries[0]),
+            Path::new(r"C:\GU\emulators")
+                .join("retroarch")
+                .join("cores")
         );
     }
 

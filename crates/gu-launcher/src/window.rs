@@ -112,28 +112,7 @@ pub fn knows(program: &Path) -> bool {
     rule_for(program).is_some()
 }
 
-/// Splits on spaces outside double quotes; quotes stay in the tokens.
-fn tokens(args: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut cur = String::new();
-    let mut in_quotes = false;
-    for c in args.chars() {
-        if c == '"' {
-            in_quotes = !in_quotes;
-        }
-        if c == ' ' && !in_quotes {
-            if !cur.is_empty() {
-                out.push(std::mem::take(&mut cur));
-            }
-        } else {
-            cur.push(c);
-        }
-    }
-    if !cur.is_empty() {
-        out.push(cur);
-    }
-    out
-}
+use crate::command::{command_line_of, escape_in_quotes, path_str, tokens};
 
 fn matches(token: &str, option: &str) -> bool {
     token == option
@@ -144,15 +123,16 @@ fn matches(token: &str, option: &str) -> bool {
 
 /// RetroArch takes one `--appendconfig` (files separated by `|`): ours joins an existing one.
 fn append_config(toks: &mut Vec<String>, cfg: &Path) {
-    let ours = cfg.to_string_lossy().replace('/', "\\");
+    let ours = escape_in_quotes(&path_str(cfg));
+    let inner = |v: &str| v.trim_matches('"').to_string();
     if let Some(i) = toks.iter().position(|t| t == "--appendconfig") {
         if let Some(v) = toks.get_mut(i + 1) {
-            *v = format!("\"{}|{ours}\"", v.trim_matches('"'));
+            *v = format!("\"{}|{ours}\"", inner(v));
             return;
         }
     }
     if let Some(t) = toks.iter_mut().find(|t| t.starts_with("--appendconfig=")) {
-        let v = t["--appendconfig=".len()..].trim_matches('"').to_string();
+        let v = inner(&t["--appendconfig=".len()..]);
         *t = format!("--appendconfig=\"{v}|{ours}\"");
         return;
     }
@@ -187,12 +167,7 @@ pub fn apply(r: &mut Resolved, mode: WindowMode, retroarch_cfg: Option<&Path>) -
         return false;
     }
     r.args = args;
-    let program = r.program.to_string_lossy().replace('/', "\\");
-    r.command_line = if r.args.is_empty() {
-        format!("\"{program}\"")
-    } else {
-        format!("\"{program}\" {}", r.args)
-    };
+    r.command_line = command_line_of(&r.program, &r.args);
     true
 }
 
@@ -201,10 +176,20 @@ mod tests {
     use super::*;
     use std::path::PathBuf;
 
+    /// A Windows path written in a test, with `/` outside Windows so that its file name is read
+    /// the same way on every platform.
+    fn native(path: &str) -> String {
+        if cfg!(windows) {
+            path.to_string()
+        } else {
+            path.replace('\\', "/")
+        }
+    }
+
     fn cmd(program: &str, args: &str) -> Resolved {
         Resolved {
             label: None,
-            program: PathBuf::from(program),
+            program: PathBuf::from(native(program)),
             args: args.into(),
             start_dir: None,
             hide_window: false,
@@ -215,13 +200,11 @@ mod tests {
         }
     }
 
+    const CFG: &str = r"C:\GU\cache\retroarch-fenetre.cfg";
+
     fn run(program: &str, args: &str, mode: WindowMode) -> String {
         let mut r = cmd(program, args);
-        apply(
-            &mut r,
-            mode,
-            Some(Path::new(r"C:\GU\cache\retroarch-fenetre.cfg")),
-        );
+        apply(&mut r, mode, Some(Path::new(&native(CFG))));
         r.args
     }
 
@@ -276,11 +259,14 @@ mod tests {
         );
         assert_eq!(
             run(ra, r#"-f -L "c.dll" "x.sfc""#, W),
-            r#"--appendconfig "C:\GU\cache\retroarch-fenetre.cfg" -L "c.dll" "x.sfc""#
+            format!(r#"--appendconfig "{}" -L "c.dll" "x.sfc""#, native(CFG))
         );
         assert_eq!(
             run(ra, r#"-L "c.dll" --appendconfig "D:\a.cfg" "x.sfc""#, W),
-            r#"-L "c.dll" --appendconfig "D:\a.cfg|C:\GU\cache\retroarch-fenetre.cfg" "x.sfc""#
+            format!(
+                r#"-L "c.dll" --appendconfig "D:\a.cfg|{}" "x.sfc""#,
+                native(CFG)
+            )
         );
     }
 
@@ -296,7 +282,10 @@ mod tests {
     fn command_line_follows() {
         let mut r = cmd(r"C:\Cemu\Cemu.exe", r#"-f -g "x.wux""#);
         assert!(apply(&mut r, W, None));
-        assert_eq!(r.command_line, r#""C:\Cemu\Cemu.exe" -g "x.wux""#);
+        assert_eq!(
+            r.command_line,
+            format!(r#""{}" -g "x.wux""#, native(r"C:\Cemu\Cemu.exe"))
+        );
         assert!(!apply(&mut r, W, None));
     }
 }

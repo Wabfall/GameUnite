@@ -6,6 +6,56 @@ use std::path::{Path, PathBuf};
 
 pub const BUILDBOT: &str = "https://buildbot.libretro.com/nightly/windows/x86_64/latest/";
 
+/// The buildbot folder of this platform's cores. macOS takes the architecture GameUnite runs
+/// as: the universal RetroArch it installs runs natively, so its cores must match.
+pub fn buildbot() -> String {
+    let arch = if std::env::consts::ARCH == "aarch64" {
+        "arm64"
+    } else {
+        "x86_64"
+    };
+    if cfg!(target_os = "macos") {
+        format!("https://buildbot.libretro.com/nightly/apple/osx/{arch}/latest/")
+    } else if cfg!(target_os = "linux") {
+        format!("https://buildbot.libretro.com/nightly/linux/{arch}/latest/")
+    } else {
+        BUILDBOT.to_string()
+    }
+}
+
+/// Extension of a core on this platform.
+pub const CORE_EXT: &str = if cfg!(windows) {
+    ".dll"
+} else if cfg!(target_os = "macos") {
+    ".dylib"
+} else {
+    ".so"
+};
+
+/// `snes9x`, `snes9x_libretro` or any platform's `snes9x_libretro.dll` → this platform's file.
+pub fn core_file(name: &str) -> String {
+    let mut base = name;
+    for ext in [".dll", ".dylib", ".so"] {
+        if let Some(b) = base.strip_suffix(ext) {
+            base = b;
+        }
+    }
+    let base = base.strip_suffix("_libretro").unwrap_or(base);
+    format!("{base}_libretro{CORE_EXT}")
+}
+
+/// Where RetroArch reads its cores. On macOS RetroArch lives in `/Applications` and reads
+/// `~/Library/Application Support/RetroArch/cores`; elsewhere GameUnite's own RetroArch keeps
+/// them next to it (`installed_root/cores`).
+pub fn cores_dir(installed_root: &Path) -> PathBuf {
+    if cfg!(target_os = "macos") {
+        if let Some(home) = dirs::home_dir() {
+            return home.join("Library/Application Support/RetroArch/cores");
+        }
+    }
+    installed_root.join("cores")
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CoreFile {
     pub file: String,
@@ -27,9 +77,20 @@ pub fn parse_index(text: &str) -> Vec<CoreFile> {
         .collect()
 }
 
-/// Downloads `<core>.zip` (`core` is the dll name, like `snes9x_libretro.dll`) into `cores`.
+/// Downloads `<core>.zip` from this platform's buildbot into `cores` (`core` in any platform's
+/// form: `snes9x_libretro.dll` becomes `snes9x_libretro.dylib` on macOS).
 pub fn install_core(http: &dyn Http, core: &str, cores: &Path) -> Result<PathBuf, String> {
-    let index = http.get(&format!("{BUILDBOT}.index-extended"))?;
+    install_core_from(http, &buildbot(), &core_file(core), cores)
+}
+
+/// `install_core` from a given buildbot folder, with the exact file name.
+pub fn install_core_from(
+    http: &dyn Http,
+    base: &str,
+    core: &str,
+    cores: &Path,
+) -> Result<PathBuf, String> {
+    let index = http.get(&format!("{base}.index-extended"))?;
     if index.status != 200 {
         return Err(format!("buildbot index: HTTP {}", index.status));
     }
@@ -38,7 +99,7 @@ pub fn install_core(http: &dyn Http, core: &str, cores: &Path) -> Result<PathBuf
         .into_iter()
         .find(|c| c.file == zip_name)
         .ok_or_else(|| format!("{core} is not on the buildbot"))?;
-    let r = http.get(&format!("{BUILDBOT}{zip_name}"))?;
+    let r = http.get(&format!("{base}{zip_name}"))?;
     if r.status != 200 {
         return Err(format!("{zip_name}: HTTP {}", r.status));
     }
@@ -110,7 +171,8 @@ mod tests {
             format!("2026-11-01 {crc:08x} snes9x_libretro.dll.zip\n"),
         );
         h.on("snes9x_libretro.dll.zip", 200, body);
-        let p = install_core(&h, "snes9x_libretro.dll", &d.path().join("cores")).unwrap();
+        let p = install_core_from(&h, BUILDBOT, "snes9x_libretro.dll", &d.path().join("cores"))
+            .unwrap();
         assert_eq!(std::fs::read(p).unwrap(), b"dll");
     }
 
@@ -124,7 +186,10 @@ mod tests {
             "2026-11-01 00000000 snes9x_libretro.dll.zip\n",
         );
         h.on("snes9x_libretro.dll.zip", 200, zipped_dll());
-        assert!(install_core(&h, "snes9x_libretro.dll", &d.path().join("cores")).is_err());
+        assert!(
+            install_core_from(&h, BUILDBOT, "snes9x_libretro.dll", &d.path().join("cores"))
+                .is_err()
+        );
         assert!(!d.path().join("cores").join("snes9x_libretro.dll").exists());
     }
 
@@ -132,5 +197,25 @@ mod tests {
     fn licence_from_the_info_file() {
         let info = "display_name = \"Nintendo - SNES (Snes9x)\"\nlicense = \"Non-commercial\"\n";
         assert_eq!(core_license(info).as_deref(), Some("Non-commercial"));
+    }
+
+    #[test]
+    fn core_files_follow_the_platform() {
+        let want = format!("snes9x_libretro{CORE_EXT}");
+        for name in [
+            "snes9x",
+            "snes9x_libretro",
+            "snes9x_libretro.dll",
+            "snes9x_libretro.dylib",
+        ] {
+            assert_eq!(core_file(name), want, "{name}");
+        }
+        assert!(buildbot().starts_with("https://buildbot.libretro.com/nightly/"));
+        if cfg!(target_os = "macos") {
+            assert!(buildbot().contains("/apple/osx/"));
+            assert!(
+                cores_dir(Path::new("/x")).ends_with("Library/Application Support/RetroArch/cores")
+            );
+        }
     }
 }

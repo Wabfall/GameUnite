@@ -45,10 +45,14 @@ fn the_built_executable_imports_lists_and_resolves() {
     }
     assert!(data.join("gameunite.db").is_file());
 
-    let (status, out) = run(&["--resolve", "snes/ActRaiser (France).zip"]);
-    assert!(status.success(), "resolve failed: {out}");
-    if !out.is_empty() {
-        assert!(out.to_lowercase().contains("retroarch"), "{out}");
+    // The fixture is a Windows ES-DE with its emulators: elsewhere the command needs a real
+    // RetroArch and its cores.
+    if cfg!(windows) {
+        let (status, out) = run(&["--resolve", "snes/ActRaiser (France).zip"]);
+        assert!(status.success(), "resolve failed: {out}");
+        if !out.is_empty() {
+            assert!(out.to_lowercase().contains("retroarch"), "{out}");
+        }
     }
 
     let (status, out) = run(&["--list", "favorites", "--json"]);

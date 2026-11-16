@@ -104,7 +104,8 @@ pub fn probe_from(
         if !seen.insert(dir.clone()) || (depth > 0 && skipped(&dir)) {
             continue;
         }
-        if let Some(candidate) = candidate_for(&dir, &recogniser, catalog, source) {
+        let deadline = started + budget;
+        if let Some(candidate) = candidate_for(&dir, &recogniser, catalog, source, deadline) {
             out.push(candidate);
             // A candidate's sub-folders are its systems: no need to walk them.
             continue;
@@ -117,6 +118,7 @@ pub fn probe_from(
         };
         let mut children: Vec<(PathBuf, CandidateSource, u8)> = read
             .flatten()
+            .take_while(|_| Instant::now() < started + budget)
             .filter(|e| e.path().is_dir())
             .map(|e| (e.path(), source, depth + 1))
             .collect();
@@ -127,16 +129,22 @@ pub fn probe_from(
     out
 }
 
+/// What `dir` looks like. A huge folder (a whole disk, a NAS share) is read entry by entry and
+/// given up at `deadline`, so the probe keeps to its time budget.
 fn candidate_for(
     dir: &Path,
     recogniser: &gu_systems::recognise::Recogniser<'_>,
     catalog: &gu_systems::Catalog,
     source: CandidateSource,
+    deadline: Instant,
 ) -> Option<Candidate> {
     let read = std::fs::read_dir(dir).ok()?;
     let mut dirs = Vec::new();
     let mut files = Vec::new();
     for entry in read.flatten() {
+        if Instant::now() > deadline {
+            return None;
+        }
         let name = entry.file_name().to_string_lossy().into_owned();
         if name.starts_with('.') {
             continue;
@@ -151,6 +159,9 @@ fn candidate_for(
     let mut counts: BTreeMap<String, usize> = BTreeMap::new();
     let mut multi_system = false;
     for (name, path) in dirs {
+        if Instant::now() > deadline {
+            return None;
+        }
         let Some(system) = recogniser.folder(&name) else {
             continue;
         };

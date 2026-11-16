@@ -268,7 +268,7 @@ pub fn prepare_at(
     let def = system_def(src, &p.system_id)?;
     let mut prefs = vec![emulator];
     prefs.extend(p.emulator_prefs());
-    let present = first_present(def, &src.rules, src.espath(), env);
+    let present = first_present(src, def, env);
     if let Some(label) = present.as_deref() {
         prefs.push(Some(label));
     }
@@ -395,21 +395,34 @@ fn emulator_names(template: &str) -> Vec<&str> {
 
 /// Label of the first command whose emulator is present; the missing core is installed on
 /// demand by E1, so only the executable is checked.
-fn first_present(
-    def: &SystemDef,
-    rules: &gu_esde::find_rules::FindRules,
-    espath: Option<&Path>,
-    env: &dyn HostEnv,
-) -> Option<String> {
-    for c in &def.commands {
-        let present = emulator_names(&c.template)
-            .into_iter()
-            .any(|name| gu_launcher::find::find_emulator(rules, name, espath, env).is_ok());
-        if present {
-            return c.label.clone();
-        }
-    }
-    None
+/// The first command of the system that can start here: its emulator and, for a RetroArch
+/// command, its core are found (on macOS cores are downloaded one by one, so RetroArch alone
+/// says little).
+fn first_present(src: &Sources, def: &SystemDef, env: &dyn HostEnv) -> Option<String> {
+    let dir = system_dir(def, &src.rom_root);
+    let ctx = LaunchContext {
+        rom_root: &src.rom_root,
+        system_dir: &dir,
+        game_path: "game",
+        entry_dir: None,
+        espath: src.espath(),
+        rules: &src.rules,
+    };
+    // A shell command ("Native port", "Shortcut or script") runs a script, not a ROM: it is
+    // never picked over the system's own default, only kept when it is that default.
+    let shell_only = |template: &str| {
+        let names = emulator_names(template);
+        !names.is_empty() && names.iter().all(|n| n.eq_ignore_ascii_case("OS-SHELL"))
+    };
+    def.commands
+        .iter()
+        .enumerate()
+        .find(|(i, c)| {
+            !emulator_names(&c.template).is_empty()
+                && (*i == 0 || !shell_only(&c.template))
+                && resolve(&c.template, &ctx, env).is_ok()
+        })
+        .and_then(|(_, c)| c.label.clone())
 }
 
 fn options(src: &Sources, def: &SystemDef, env: &dyn HostEnv) -> Vec<EmulatorOption> {
@@ -754,6 +767,77 @@ mod tests {
             }
             _ => panic!("expected a command"),
         }
+    }
+
+    #[test]
+    fn a_retroarch_command_without_its_core_is_not_the_default() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut src = source(tmp.path());
+        src.rules = rules_with_retroarch_only();
+        src.rules.cores.insert(
+            "RETROARCH".into(),
+            vec![Rule {
+                kind: RuleKind::CorePath,
+                entries: vec![r"C:\RA\cores".into()],
+            }],
+        );
+        src.systems[0].commands = vec![
+            CommandDef {
+                label: Some("DeSmuME".into()),
+                template: "%EMULATOR_RETROARCH% -L %CORE_RETROARCH%/desmume_libretro.dylib %ROM%"
+                    .into(),
+            },
+            CommandDef {
+                label: Some("melonDS DS".into()),
+                template: "%EMULATOR_RETROARCH% -L %CORE_RETROARCH%/melondsds_libretro.dylib %ROM%"
+                    .into(),
+            },
+        ];
+        let mut host = env();
+        host.files
+            .insert(PathBuf::from(r"C:\RA\cores").join("melondsds_libretro.dylib"));
+        let (lib, id) = library();
+        let t = prepare(&src, &lib, id, None, &host).unwrap();
+        let Plan::Command(r) = t.plan else {
+            panic!("expected a command")
+        };
+        assert_eq!(r.label.as_deref(), Some("melonDS DS"));
+    }
+
+    #[test]
+    fn a_shell_command_is_not_picked_for_a_rom() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut src = source(tmp.path());
+        src.rules = rules_with_retroarch_only();
+        src.rules.emulators.insert(
+            "OS-SHELL".into(),
+            vec![Rule {
+                kind: RuleKind::StaticPath,
+                entries: vec!["/bin/zsh".into()],
+            }],
+        );
+        src.systems[0].commands = vec![
+            CommandDef {
+                label: Some("Mupen64Plus-Next".into()),
+                template: "%EMULATOR_PCSX2% %ROM%".into(),
+            },
+            CommandDef {
+                label: Some("Native port".into()),
+                template: "%EMULATOR_OS-SHELL% %ROM%".into(),
+            },
+            CommandDef {
+                label: Some("RetroArch".into()),
+                template: "%EMULATOR_RETROARCH% %ROM%".into(),
+            },
+        ];
+        let mut host = env();
+        host.files.insert(PathBuf::from("/bin/zsh"));
+        let (lib, id) = library();
+        let t = prepare(&src, &lib, id, None, &host).unwrap();
+        let Plan::Command(r) = t.plan else {
+            panic!("expected a command")
+        };
+        assert_eq!(r.label.as_deref(), Some("RetroArch"));
     }
 
     #[test]

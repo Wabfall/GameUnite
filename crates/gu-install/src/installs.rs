@@ -481,6 +481,8 @@ mod tests {
         }
     }
 
+    // Windows zips (`windows-x64` downloads); macOS bundles: `crate::macos` tests.
+    #[cfg(windows)]
     #[test]
     fn install_update_uninstall() {
         let d = tempfile::tempdir().unwrap();
@@ -515,6 +517,8 @@ mod tests {
         assert!(!ins.emulators.contains_key("xemu"));
     }
 
+    // Windows zips (`windows-x64` downloads); macOS bundles: `crate::macos` tests.
+    #[cfg(windows)]
     #[test]
     fn uninstall_without_keeping_data_removes_the_folder() {
         let d = tempfile::tempdir().unwrap();
@@ -580,6 +584,8 @@ mod tests {
         ));
     }
 
+    // Windows zips (`windows-x64` downloads); macOS bundles: `crate::macos` tests.
+    #[cfg(windows)]
     #[test]
     fn a_single_executable_asset_is_installed_as_is() {
         let d = tempfile::tempdir().unwrap();
@@ -632,7 +638,7 @@ mod tests {
             Some("Test.app"),
             &archive,
             "1.0",
-            &[apps.clone()],
+            std::slice::from_ref(&apps),
             &mut ins,
             1,
         )
@@ -666,7 +672,7 @@ mod tests {
             Some("Test.app"),
             &archive,
             "1.0",
-            &[apps.clone()],
+            std::slice::from_ref(&apps),
             &mut ins,
             1,
         )

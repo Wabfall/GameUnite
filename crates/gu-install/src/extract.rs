@@ -161,6 +161,8 @@ mod tests {
         let base = Path::new(r"C:\out");
         assert!(safe_join(base, "a/b.txt").is_some());
         assert!(safe_join(base, "../x").is_none());
+        // A drive is a path prefix on Windows only; elsewhere entry names have `/` (see `extract`).
+        #[cfg(windows)]
         assert!(safe_join(base, r"C:\Windows\x").is_none());
         assert!(safe_join(base, "/abs").is_none());
     }

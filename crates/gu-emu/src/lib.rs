@@ -22,7 +22,7 @@ pub mod xml;
 pub mod yaml;
 
 pub use apply::{apply, release, ApplyOpts, Change, Report};
-pub use detect::{detect, detect_on, Detected, DirEnv, HostOs, Layout, RealDirs};
+pub use detect::{detect, detect_on, Detected, DirEnv, HostOs, Layout, RealDirs, SandboxDirs};
 pub use doc::{open, Doc, EditError};
 pub use known::{by_id, identify, AndroidConfig, EmulatorDef, FileDef, Marker, KNOWN};
 pub use model::{Domain, Format, Intent, KeyPath, Sep, Value};

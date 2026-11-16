@@ -253,6 +253,7 @@ impl Preparer {
             exe: PathBuf::from(def_id),
             layout: gu_emu::Layout::Installed,
             root: config_root.to_path_buf(),
+            xdg: false,
         };
         Some(self.run_detected(&det, system, game_path, game_id, false))
     }
@@ -531,7 +532,22 @@ mod tests {
             "mame",
             "melonDS",
         ] {
-            let p = PathBuf::from(format!(r"C:\x\{exe}.exe"));
+            let p = PathBuf::from(format!("{exe}.exe"));
+            assert!(gu_launcher::window::knows(&p), "window table: {exe}");
+            assert!(gu_emu::identify(&p).is_some(), "gu-emu: {exe}");
+        }
+        // The executables inside the macOS bundles.
+        for exe in [
+            "RetroArch.app/Contents/MacOS/RetroArch",
+            "Dolphin.app/Contents/MacOS/Dolphin",
+            "PCSX2.app/Contents/MacOS/PCSX2",
+            "PPSSPPSDL.app/Contents/MacOS/PPSSPPSDL",
+            "Eden.app/Contents/MacOS/eden",
+            "Azahar.app/Contents/MacOS/azahar",
+            "Cemu.app/Contents/MacOS/Cemu",
+            "melonDS.app/Contents/MacOS/melonDS",
+        ] {
+            let p = Path::new("/Applications").join(exe);
             assert!(gu_launcher::window::knows(&p), "window table: {exe}");
             assert!(gu_emu::identify(&p).is_some(), "gu-emu: {exe}");
         }

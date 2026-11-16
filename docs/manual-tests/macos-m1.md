@@ -1,9 +1,34 @@
 # Manual test: M1, GameUnite runs games on macOS
 
 What M1 adds: POSIX arguments and `.app` bundles, following and ending games, foreground
-and App Nap, Keychain, Login Item, Steam/Epic/GOG paths. Everything below is **for Wabfall**
-on the Mac; the agent could only run the Windows tests and a macOS `cargo check` of
-`gu-launcher`.
+and App Nap, Keychain, Login Item, Steam/Epic/GOG paths.
+
+## Checked on the Mac (2026-11-17, MacBook Pro M5 Pro, macOS 27.0.1)
+
+Done by the agent with a scratch library (`GAMEUNITE_DATA_DIR`), the real ROM folder
+(`~/Games/roms`, 206 games), ES-DE for macOS and the emulators in `/Applications`:
+
+- [x] `cargo test --workspace` (with `HOME` isolated, see README) and `npm --prefix ui test`
+      pass; `cargo clippy --workspace --all-targets -D warnings` is clean.
+- [x] Import: 13 systems and Steam's Crusader Kings III; `check-systems` resolves every system
+      whose emulator works here (see below for RetroArch).
+- [x] Commands: paths with spaces, parentheses, commas, `[`/`]` stay one argument; MAME's
+      `%GAMEDIR%\;%ROMPATH%/x`, `%STARTDIR%=~/.mame` and nested quotes are covered by tests.
+- [x] Launch and follow: Dolphin (GameCube) and Eden (Switch) start in their own process group,
+      are followed to the end, play time counted; Dolphin quits cleanly (exit code 0).
+- [x] Polite quit: `close_windows` reaches Eden through `NSRunningApplication`; Eden then shows
+      its own "stop emulation?" question (GameUnite turns it off when it manages the pads), so
+      the kill after `launch.killAfterS` is what ends it when unmanaged.
+- [x] Steam: `steam://rungameid/1158310`, and the game is now found by its install folder
+      (`pids_under` compared `\` against `/` before the fix).
+- [x] RetroArch found here is an **Intel (x86_64) OpenGL build** while its cores are arm64: it
+      crashes on any game (`dlopen` fails, then a segfault), outside GameUnite too. GameUnite
+      now reports the mismatch before launching and picks another emulator where one works
+      (NDS → melonDS). Fix on this Mac: install the universal RetroArch (`RetroArch_Metal.dmg`).
+- [ ] Controllers: none was connected. Background reading (section 4) and glyphs remain.
+- [ ] Keychain and Login Item (section 3): not run, they change the system.
+
+The checklist below is the full manual test.
 
 Use a scratch library so the real setup is not touched:
 

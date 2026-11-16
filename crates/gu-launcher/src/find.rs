@@ -250,6 +250,8 @@ pub(crate) mod tests {
         );
     }
 
+    // Registry, `cmd.exe` and `.dll` cores: Windows only (macOS cores: `command::unix_tests`).
+    #[cfg(windows)]
     #[test]
     fn glob_registry_value_and_path() {
         let rules = parse_find_rules(RULES).unwrap();
@@ -415,6 +417,8 @@ pub(crate) mod tests {
         ));
     }
 
+    // Registry, `cmd.exe` and `.dll` cores: Windows only (macOS cores: `command::unix_tests`).
+    #[cfg(windows)]
     #[test]
     fn finds_core_next_to_emulator() {
         let rules = parse_find_rules(RULES).unwrap();

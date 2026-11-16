@@ -257,7 +257,8 @@ pub static KNOWN: &[EmulatorDef] = &[
         xdg_root: Some("eden"),
         portable: &[(Marker::Dir("user"), "user")],
         installed: Some(r"%APPDATA%\eden"),
-        installed_macos: Some("~/Library/Application Support/eden"),
+        // A yuzu fork: XDG folders on macOS too (`~/.config/eden`, logs in `~/.local/share`).
+        installed_macos: Some("~/.config/eden"),
         macos_plist: false,
         android_config: AndroidConfig::Manual,
         files: &[FileDef {
@@ -526,27 +527,46 @@ mod tests {
 
     #[test]
     fn identifies_by_the_start_of_the_executable_name() {
+        assert_eq!(identify(Path::new(r"pcsx2-qt.exe")).unwrap().id, "pcsx2");
+        assert_eq!(identify(Path::new(r"Dolphin.exe")).unwrap().id, "dolphin");
         assert_eq!(
-            identify(Path::new(r"C:\x\pcsx2-qt.exe")).unwrap().id,
-            "pcsx2"
-        );
-        assert_eq!(
-            identify(Path::new(r"C:\x\Dolphin.exe")).unwrap().id,
-            "dolphin"
-        );
-        assert_eq!(
-            identify(Path::new(r"C:\x\retroarch.exe")).unwrap().id,
+            identify(Path::new(r"retroarch.exe")).unwrap().id,
             "retroarch"
         );
         assert_eq!(
-            identify(Path::new(r"C:\x\PPSSPPWindows64.exe")).unwrap().id,
+            identify(Path::new(r"PPSSPPWindows64.exe")).unwrap().id,
             "ppsspp"
         );
         assert_eq!(
-            identify(Path::new(r"C:\x\xenia_canary.exe")).unwrap().id,
+            identify(Path::new(r"xenia_canary.exe")).unwrap().id,
             "xenia"
         );
-        assert!(identify(Path::new(r"C:\x\notepad.exe")).is_none());
+        assert!(identify(Path::new(r"notepad.exe")).is_none());
+        // Executables of the macOS bundles (checked on a Mac).
+        for (exe, id) in [
+            (
+                "/Applications/RetroArch.app/Contents/MacOS/RetroArch",
+                "retroarch",
+            ),
+            ("/Applications/PCSX2.app/Contents/MacOS/PCSX2", "pcsx2"),
+            (
+                "/Applications/Dolphin.app/Contents/MacOS/Dolphin",
+                "dolphin",
+            ),
+            (
+                "/Applications/PPSSPPSDL.app/Contents/MacOS/PPSSPPSDL",
+                "ppsspp",
+            ),
+            (
+                "/Applications/melonDS.app/Contents/MacOS/melonDS",
+                "melonds",
+            ),
+            ("/Applications/Azahar.app/Contents/MacOS/azahar", "azahar"),
+            ("/Applications/Cemu.app/Contents/MacOS/Cemu", "cemu"),
+            ("/Applications/Eden.app/Contents/MacOS/eden", "eden"),
+        ] {
+            assert_eq!(identify(Path::new(exe)).map(|d| d.id), Some(id), "{exe}");
+        }
         assert_eq!(
             identify(Path::new(
                 "/home/u/.local/share/flatpak/exports/bin/net.pcsx2.PCSX2"
@@ -589,7 +609,7 @@ mod tests {
     fn longest_start_wins() {
         // "duckstation-qt" must not be taken for something shorter, and "rpcs3" not for "rpc".
         assert_eq!(
-            identify(Path::new(r"C:\x\duckstation-qt-x64-ReleaseLTCG.exe"))
+            identify(Path::new(r"duckstation-qt-x64-ReleaseLTCG.exe"))
                 .unwrap()
                 .id,
             "duckstation"
