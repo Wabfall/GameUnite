@@ -70,11 +70,11 @@ If a milestone needs a migration not listed here, take the next free number at r
 
 **`gu-library/src/import.rs` SQL parameters** (`INSERT_SQL`, `update_sql`): S4, S1, D2 and R2 each append columns. Append at the end only, and renumber the `?N` placeholders at rebase time; these four PRs must be merged one at a time, each rebased on the previous.
 
-**Hotspot files** (several lanes edit them): `Cargo.toml`, `Cargo.lock`, `crates/gu-app/src/settings.rs`, `src-tauri/src/commands.rs`, `src-tauri/src/state.rs`, `src-tauri/src/main.rs`, `ui/src/lib/api.ts`, `ui/src/lib/ui.svelte.ts`, `ui/src/App.svelte`, `ui/src/lib/settings/sections.ts`, `ui/src/lib/i18n/en.json`, `ui/src/lib/i18n/fr.json`, `ui/src/components/Poster.svelte`, `Wide.svelte`, `ui/src/views/Game.svelte`, `ui/src/lib/bindings/`.
+**Hotspot files** (several lanes edit them): `Cargo.toml`, `Cargo.lock`, `crates/gu-app/src/settings.rs`, `src-tauri/src/commands.rs`, `src-tauri/src/state.rs`, `src-tauri/src/main.rs`, `ui/src/lib/api.ts`, `ui/src/lib/ui.svelte.ts`, `ui/src/App.svelte`, `ui/src/lib/settings/sections.ts`, `ui/src/lib/i18n/*.json` (every locale file), `ui/src/components/Poster.svelte`, `Wide.svelte`, `ui/src/views/Game.svelte`, `ui/src/lib/bindings/`.
 - New code goes in **new files** whenever the plan allows (new module, new component), and hotspot files get only the few lines that wire it in.
 - New Tauri commands: in a new file `src-tauri/src/commands_<lane>.rs` (`commands_stores.rs`, `commands_remote.rs`…), registered with one line in the handler list.
 - New settings: a new struct in the lane's own module, added to `Settings` with one field line.
-- i18n: keys under the lane's own prefix (`store.*`, `download.*`, `remote.*`, `setup.*`, `roots.*`, `systems.*`, `emu.found.*`), added as a block at the end of both files, English and French in the same commit.
+- i18n: keys under the lane's own prefix (`store.*`, `download.*`, `remote.*`, `setup.*`, `roots.*`, `systems.*`, `emu.found.*`), added as a block at the end of every locale file (`ui/src/lib/i18n/*.json`, 14 languages), all translated in the same commit (skill `gameunite-i18n`).
 - `ui/src/lib/bindings/` is generated: never hand-edit; regenerate after rebase and commit the result.
 - `Cargo.lock`: on conflict, take `main`'s and run `cargo build` to update it.
 

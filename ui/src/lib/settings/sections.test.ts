@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { setLanguage } from "../i18n";
+import { LANGUAGES, setLanguage } from "../i18n";
 import { ui } from "../ui.svelte";
 import type { Actions } from "./actions";
 import { SECTIONS, SECTION_GROUPS } from "./items";
@@ -61,7 +61,8 @@ describe("settings sections", () => {
     const lang = items[0];
     if (lang.kind !== "choice") throw new Error();
     expect(lang.path).toBe("language");
-    expect(lang.options.map((o) => o.value)).toEqual([null, "fr", "en"]);
+    expect(lang.options.map((o) => o.value)).toEqual([null, ...LANGUAGES.map((l) => l.id)]);
+    expect(lang.options.find((o) => o.value === "ja")?.label).toBe("日本語");
   });
 
   it("Screensaver: the collections are sources", () => {

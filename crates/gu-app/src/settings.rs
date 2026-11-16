@@ -18,7 +18,8 @@ pub struct Settings {
     pub rom_dir: Option<PathBuf>,
     pub pc_games: PcGamesSettings,
     pub android_apps: crate::android_apps::AndroidAppsSettings,
-    /// `fr` or `en`; `None` follows the system language.
+    /// An interface language id (`fr`, `en`, `ja`…, `ui/src/lib/i18n/languages.ts`); `None` follows
+    /// the system language. An id the interface does not know shows English.
     pub language: Option<String>,
     pub input: InputSettings,
     pub library: LibrarySettings,
@@ -619,7 +620,7 @@ pub fn validate(s: &Settings) -> Result<(), String> {
     let bad = |what: &str| Err(format!("setting_invalid:{what}"));
     if s.language
         .as_deref()
-        .is_some_and(|l| l != "fr" && l != "en")
+        .is_some_and(|l| !(2..=3).contains(&l.len()) || !l.chars().all(|c| c.is_ascii_lowercase()))
     {
         return bad("language");
     }
@@ -925,7 +926,11 @@ mod tests {
             f(&mut s);
             assert_eq!(validate(&s), Err(format!("setting_invalid:{what}")));
         };
-        bad(&|s| s.language = Some("de".into()), "language");
+        bad(&|s| s.language = Some("../en".into()), "language");
+        bad(&|s| s.language = Some("EN".into()), "language");
+        let mut german = ok.clone();
+        german.language = Some("de".into());
+        assert_eq!(validate(&german), Ok(()));
         bad(&|s| s.launch.kill_after_s = 0, "launch.killAfterS");
         bad(&|s| s.display.overscan = 6, "display.overscan");
         bad(&|s| s.remote.port = 80, "remote.port");

@@ -35,6 +35,15 @@ From `origin/main` and GitHub: for each milestone of the execution order, its st
 - what can start now, as prompts to paste, one per opencode session ("fais S1"), respecting the lanes and at most five sessions at once;
 - what waits for him (section 6 of the execution order).
 
+## Interface text: every language, every time
+
+The interface ships in 14 languages (`ui/src/lib/i18n/languages.ts`: en, fr, de, es, it, pt, nl, pl, ru, uk, tr, ja, ko, zh), one JSON file each next to `en.json`. Follow the `gameunite-i18n` skill (`.claude/skills/gameunite-i18n/SKILL.md`) whenever a change adds, renames or rewords a user-visible string:
+
+- No user-visible text in code: every string goes through `t()` / `plural()` with a key in **every** locale file, translated (not English copied), with the same `{placeholders}`.
+- Plurals use the language's own CLDR forms (`<key>.one`/`.other`, plus `.few`/`.many` for pl, ru, uk).
+- Dates and numbers through `locale()` (`toLocaleString(locale())`), never `lang() === "fr"`.
+- `npm --prefix ui test` (`i18n.test.ts`) fails when a file misses a key or a placeholder: never weaken it.
+
 ## Project facts
 
 - Toolchain: Rust (see `rust-toolchain.toml`), Node 24, Windows with MSVC; `src-tauri` is the app (`gameunite`).

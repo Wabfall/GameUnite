@@ -2,7 +2,7 @@
   import { api } from "../lib/api";
   import type { Download } from "../lib/bindings/Download";
   import { percent, sizeText, statusLine } from "../lib/downloads";
-  import { lang, t } from "../lib/i18n";
+  import { t } from "../lib/i18n";
   import { ui } from "../lib/ui.svelte";
   import DownloadRing from "../components/DownloadRing.svelte";
 
@@ -96,12 +96,12 @@
       </span>
       <div class="dl-info">
         <h2>{current.name}</h2>
-        <p>{statusLine(current, lang())}</p>
+        <p>{statusLine(current)}</p>
         {#if current.progress.total !== null}
           <div class="bar"><i style="width: {percent(fraction)}%"></i></div>
           <p class="dl-figures">
-            {sizeText(current.progress.done, lang())} / {sizeText(current.progress.total, lang())}
-            {lang() === "fr" ? "Go" : "GB"}
+            {sizeText(current.progress.done)} / {sizeText(current.progress.total)}
+            {t("unit.gb")}
           </p>
         {/if}
         <div class="actions">
@@ -127,7 +127,7 @@
         <button class="fx dl-line" data-key={d.key} tabindex="-1" onclick={() => moveTop(d.key)}>
           <span class="dl-n">{i + 2}</span>
           <span class="dl-name">{d.name}</span>
-          <span class="dl-status">{statusLine(d, lang())}</span>
+          <span class="dl-status">{statusLine(d)}</span>
         </button>
       {/each}
     </section>
@@ -139,7 +139,7 @@
       {#each done as d (d.key)}
         <div class="dl-line done">
           <span class="dl-name">{d.name}</span>
-          <span class="dl-status">{statusLine(d, lang())}</span>
+          <span class="dl-status">{statusLine(d)}</span>
           <button class="fx btn small" data-key={d.key} tabindex="-1" onclick={() => play(d)}>
             {t("download.play")}
           </button>
@@ -162,13 +162,13 @@
               />
             {/if}
             <span class="dl-name">{d.name}</span>
-            <span class="dl-status">{statusLine(d, lang())}</span>
+            <span class="dl-status">{statusLine(d)}</span>
           </div>
         {/each}
         {#each h.downloads.completed as d (d.key)}
           <div class="dl-line done">
             <span class="dl-name">{d.name}</span>
-            <span class="dl-status">{statusLine(d, lang())}</span>
+            <span class="dl-status">{statusLine(d)}</span>
           </div>
         {/each}
       </section>
