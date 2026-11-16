@@ -1,7 +1,8 @@
 <script lang="ts">
   import { t } from "../../lib/i18n";
+  import { ui } from "../../lib/ui.svelte";
 
-  let { info, answers = $bindable({}) }: { info: any; answers: any } = $props();
+  let { info, answers = $bindable({}), ontouch }: { info: any; answers: any; ontouch: () => void } = $props();
   const found = $derived(info ?? {});
   const LABELS: Record<string, string> = {
     steam: "Steam",
@@ -12,30 +13,56 @@
     battlenet: "Battle.net",
     xbox: "Xbox",
   };
-  const keys = ["steam", "epic", "ubisoft", "gog", "ea", "battlenet", "xbox"];
+  const ALL = ["steam", "epic", "ubisoft", "gog", "ea", "battlenet", "xbox"];
+  const keys = $derived(ui.capabilities?.stores.length ? ui.capabilities.stores : ALL);
+  const detected = $derived(keys.filter((k) => found.detected?.[k] || answers.stores?.[k]));
+  const others = $derived(keys.filter((k) => !detected.includes(k)));
+  /** The stores not found here stay folded until asked for. */
+  let showOthers = $state(false);
+
   function toggle(key: string) {
-    answers.stores = { ...(answers.stores ?? {}), [key]: !answers.stores?.[key] };
+    ontouch();
+    answers = { ...answers, stores: { ...(answers.stores ?? {}), [key]: !answers.stores?.[key] } };
   }
 </script>
 
-<div class="setup-step">
-  <div class="setup-found">
-    <p>{t("setup.stores.found")}</p>
-    {#if found.steamConnected}
-      <p class="note">{t("setup.stores.steam_connected", { id: found.steamId ?? "", n: found.steamOwned ?? 0 })}</p>
+{#snippet store(key: string)}
+  <button class="fx set-item" data-store={key} tabindex="-1" onclick={() => toggle(key)}>
+    <span class="setup-row">
+      <span>{LABELS[key] ?? key}</span>
+      {#if key === "steam" && found.steamConnected}
+        <small>{t("setup.stores.steam_connected", { id: found.steamId ?? "", n: found.steamOwned ?? 0 })}</small>
+      {/if}
+    </span>
+    {#if found.detected?.[key]}<span class="pill ok">{t("setup.stores.detected")}</span>{/if}
+    <i class="toggle" class:on={answers.stores?.[key]}></i>
+  </button>
+{/snippet}
+
+<div class="setup-card">
+  {#if detected.length}
+    {#each detected as key (key)}{@render store(key)}{/each}
+  {:else}
+    <p class="note empty">{t("setup.stores.none")}</p>
+  {/if}
+  {#if others.length}
+    {#if showOthers}
+      <div class="setup-label">{t("setup.stores.others")}</div>
+      {#each others as key (key)}{@render store(key)}{/each}
     {:else}
-      <p class="note">{t("setup.stores.steam_optional")}</p>
+      <button class="fx set-item" data-stores-more tabindex="-1" onclick={() => (showOthers = true)}>
+        <span>{t("setup.stores.more", { n: others.length })}</span>
+      </button>
     {/if}
-  </div>
-  <div class="set-panel wide">
-    <div class="set-items">
-      {#each keys as key (key)}
-        <button class="fx set-item" data-store={key} tabindex="-1" onclick={() => toggle(key)}>
-          <span>{LABELS[key]}</span>
-          <small class="dot">{found.detected?.[key] ? t("setup.stores.detected") : ""}</small>
-          <i class="toggle" class:on={answers.stores?.[key]}></i>
-        </button>
-      {/each}
-    </div>
-  </div>
+  {/if}
 </div>
+<p class="note">{t("setup.stores.steam_optional")}</p>
+
+<style>
+  .empty {
+    margin: 8px 12px;
+  }
+  .note {
+    margin: 12px 4px 0;
+  }
+</style>

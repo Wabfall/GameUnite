@@ -4,9 +4,9 @@ use crate::state::AppState;
 use gu_app::setup::probe;
 use gu_app::setup::scratch;
 use gu_app::setup::steps::{
-    self, AccountsInfo, ExistingFrontend, PlayersInfo, StoresInfo, WelcomeInfo,
+    self, ExistingFrontend, HostInfo, ProfileInfo, StoresInfo, SummaryFacts, WelcomeInfo,
 };
-use gu_app::setup::{load, save, SetupState, Step, StepStatus};
+use gu_app::setup::{load, save, SetupState, Step, StepStatus, PROFILE_KEY};
 use gu_library::GameQuery;
 use gu_library::SystemRow;
 use std::collections::BTreeSet;
@@ -162,7 +162,46 @@ fn last_used(data_dir: &Path) -> Option<i64> {
         .map(|d| d.as_secs() as i64)
 }
 
-fn step_info(state: &AppState, step: Step) -> anyhow::Result<serde_json::Value> {
+/// What the library, the stores and remote play hold now, for the last screen.
+fn summary_facts(app: &AppHandle) -> SummaryFacts {
+    let state = app.state::<AppState>();
+    let settings = state.settings();
+    let systems = state.systems().unwrap_or_default();
+    let p = &settings.pc_games;
+    let stores = [
+        ("steam", p.steam),
+        ("epic", p.epic),
+        ("ubisoft", p.ubisoft),
+        ("gog", p.gog),
+        ("ea", p.ea),
+        ("battlenet", p.battlenet),
+        ("xbox", p.xbox),
+    ]
+    .into_iter()
+    .filter(|(_, on)| *on)
+    .map(|(k, _)| k.to_string())
+    .collect();
+    SummaryFacts {
+        games: state.count_games(&GameQuery::default()).unwrap_or(0) as u32,
+        systems: systems
+            .iter()
+            .filter(|s| s.game_count > 0 && s.id != "pcgames")
+            .count() as u32,
+        stores,
+        installing: state.install_progress().job.is_some(),
+        hosts: crate::commands_remote_client::remote_hosts(app.clone())
+            .into_iter()
+            .map(|h| h.name)
+            .collect(),
+        sharing: settings.remote.host_enabled,
+    }
+}
+
+/// The ways of playing the profile step accepts.
+const WAYS: [&str; 4] = ["pc", "emulation", "remote", "host"];
+
+fn step_info(app: &AppHandle, step: Step) -> anyhow::Result<serde_json::Value> {
+    let state = &*app.state::<AppState>();
     let settings = state.settings();
     let src = gu_app::pipeline::load_sources(
         &settings,
@@ -181,6 +220,9 @@ fn step_info(state: &AppState, step: Step) -> anyhow::Result<serde_json::Value> 
                 pad_kind: pad.as_ref().map(|p| p.kind.as_str().to_string()),
             })?
         }
+        Step::Profile => serde_json::to_value(ProfileInfo {
+            chosen: load(&state.paths.setup_path()).profile(),
+        })?,
         Step::Existing => {
             let location = src.location.as_ref().map(|l| l.data_dir.clone());
             let games = state.count_games(&GameQuery::default()).unwrap_or(0) as u32;
@@ -284,18 +326,14 @@ fn step_info(state: &AppState, step: Step) -> anyhow::Result<serde_json::Value> 
             };
             serde_json::to_value(info)?
         }
-        Step::Players => serde_json::to_value(PlayersInfo {
-            players: state.players(),
-        })?,
-        Step::Quality => serde_json::to_value(gu_app::quality::quality_info(
-            &gu_quality::hardware::Probe,
-            &state.paths.cache_dir.join("display-target.json"),
-            &settings.quality,
-            0,
-        ))?,
-        Step::Accounts => serde_json::to_value(AccountsInfo {
-            scraper: state.scrape_status().account,
-            cheevos: state.cheevos_account(),
+        // Hosts on the network (two seconds of mDNS) and the ones already paired.
+        Step::Remote => serde_json::json!({
+            "found": crate::commands_remote_client::remote_discovered(app.clone()),
+            "paired": crate::commands_remote_client::remote_hosts(app.clone()),
+        }),
+        Step::Host => serde_json::to_value(HostInfo {
+            enabled: settings.remote.host_enabled,
+            apollo: gu_app::apollo::status(),
         })?,
         Step::Startup => serde_json::to_value(steps::StartupInfo {
             start_with_windows: settings.interface.start_with_windows,
@@ -310,6 +348,7 @@ fn step_info(state: &AppState, step: Step) -> anyhow::Result<serde_json::Value> 
             serde_json::to_value(steps::summary(
                 &setup,
                 &running,
+                summary_facts(app),
                 gu_app::steam_shortcut::steam_dir().is_some(),
             ))?
         }
@@ -329,6 +368,17 @@ fn apply_step(app: &AppHandle, step: Step, answers: &serde_json::Value) -> anyho
             if let Some(fullscreen) = bool_at(answers, "fullscreen") {
                 state.settings_set("interface.startFullscreen", serde_json::json!(fullscreen))?;
             }
+        }
+        Step::Profile => {
+            let chosen: Vec<String> = strings_at(answers, "ways")
+                .into_iter()
+                .filter(|w| WAYS.contains(&w.as_str()))
+                .collect();
+            gu_app::setup::remember(
+                &state.paths.setup_path(),
+                PROFILE_KEY,
+                serde_json::json!(chosen),
+            )?;
         }
         Step::Existing => {
             if bool_at(answers, "import").unwrap_or(true) {
@@ -481,10 +531,12 @@ fn apply_step(app: &AppHandle, step: Step, answers: &serde_json::Value) -> anyho
                 }
             }
         }
-        Step::Players | Step::Accounts | Step::Summary => {}
-        Step::Quality => {
-            if let Some(widescreen) = bool_at(answers, "widescreen") {
-                state.settings_set("quality.widescreen", serde_json::json!(widescreen))?;
+        // Pairing happens on the step itself (the host shows a code): nothing left to do.
+        Step::Remote | Step::Summary => {}
+        Step::Host => {
+            if let Some(on) = bool_at(answers, "enabled") {
+                state.settings_set("remote.hostEnabled", serde_json::json!(on))?;
+                crate::remote::sync(app);
             }
         }
         Step::Startup => {
@@ -519,7 +571,7 @@ pub fn setup_state(app: AppHandle) -> SetupState {
 
 #[tauri::command(async)]
 pub fn setup_step_info(app: AppHandle, step: Step) -> CmdResult<serde_json::Value> {
-    step_info(&app.state::<AppState>(), step).map_err(err)
+    step_info(&app, step).map_err(err)
 }
 
 #[tauri::command(async)]
