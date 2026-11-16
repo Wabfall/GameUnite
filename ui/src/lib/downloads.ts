@@ -3,6 +3,7 @@ import type { GameSummary } from "./bindings/GameSummary";
 import type { HostDownloadsView } from "./bindings/HostDownloadsView";
 import type { Queue } from "./bindings/Queue";
 import type { RemoteDownload } from "./bindings/RemoteDownload";
+import { locale, t } from "./i18n";
 import { storeLabel } from "./launch";
 
 /** What a tile shows for a game: its install state, or its place in the queue. */
@@ -61,54 +62,50 @@ export function ringDash(fraction: number, r: number): [number, number] {
 const GB = 1e9;
 const MB = 1e6;
 
-export function sizeText(n: number, lang: "fr" | "en"): string {
-  return (n / GB).toLocaleString(lang === "fr" ? "fr-FR" : "en-GB", {
+export function sizeText(n: number): string {
+  return (n / GB).toLocaleString(locale(), {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
   });
 }
 
-function speed(bps: number, lang: "fr" | "en"): string {
-  return `${Math.round(bps / MB)} ${lang === "fr" ? "Mo/s" : "MB/s"}`;
+function speed(bps: number): string {
+  return t("download.speed", { n: Math.round(bps / MB) });
 }
 
 /** "1 min", "2 min 35", "< 1 min": minutes, seconds once they matter. */
-export function etaText(s: number, lang: "fr" | "en"): string {
-  if (s < 60) return lang === "fr" ? "< 1 min" : "< 1 min";
+export function etaText(s: number): string {
+  if (s < 60) return t("download.eta.under_minute");
   const m = Math.floor(s / 60);
   const rest = s % 60;
-  return rest >= 15 ? `${m} min ${rest}` : `${m} min`;
+  return rest >= 15 ? t("download.eta.minutes_seconds", { m, s: rest }) : t("download.eta.minutes", { m });
 }
 
 /** The line under the bar, in the interface's language. */
-export function statusLine(d: Download, lang: "fr" | "en"): string {
-  const fr = lang === "fr";
+export function statusLine(d: Download): string {
   switch (d.state.kind) {
     case "queued":
-      return fr ? "En attente" : "In queue";
-    case "waitingForClient": {
-      const store = storeLabel(d.key);
-      if (d.backend === "steam") return fr ? "Confirme dans Steam" : "Confirm in Steam";
-      return fr ? `Installation dans ${store}` : `Installing in ${store}`;
-    }
+      return t("download.status.queued");
+    case "waitingForClient":
+      if (d.backend === "steam") return t("download.status.confirm_steam");
+      return t("download.status.installing_in", { store: storeLabel(d.key) });
     case "paused":
-      return fr ? "En pause" : "Paused";
+      return t("download.status.paused");
     case "failed":
-      return fr ? `Échec : ${d.state.reason}` : `Failed: ${d.state.reason}`;
+      return t("download.status.failed", { reason: d.state.reason });
     case "done":
-      return fr ? "Prêt à jouer" : "Ready to play";
+      return t("download.status.done");
     default: {
       const parts: string[] = [];
+      const unit = t("unit.gb");
       if (d.progress.total !== null) {
-        parts.push(
-          `${sizeText(d.progress.done, lang)} / ${sizeText(d.progress.total, lang)} ${fr ? "Go" : "GB"}`,
-        );
+        parts.push(`${sizeText(d.progress.done)} / ${sizeText(d.progress.total)} ${unit}`);
       } else if (d.progress.done > 0) {
-        parts.push(`${sizeText(d.progress.done, lang)} ${fr ? "Go" : "GB"}`);
+        parts.push(`${sizeText(d.progress.done)} ${unit}`);
       }
-      if (d.progress.speedBps !== null) parts.push(speed(d.progress.speedBps, lang));
-      if (d.progress.etaS !== null) parts.push(etaText(d.progress.etaS, lang));
-      return parts.join(" · ") || (fr ? "En cours" : "Downloading");
+      if (d.progress.speedBps !== null) parts.push(speed(d.progress.speedBps));
+      if (d.progress.etaS !== null) parts.push(etaText(d.progress.etaS));
+      return parts.join(" · ") || t("download.status.running");
     }
   }
 }

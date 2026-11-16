@@ -1104,5 +1104,17 @@
   "androidApps.play": "Play with GameNative",
   "androidApps.note": "The game must be installed in GameNative.",
   "androidApps.games": "Installed Android games",
-  "androidApps.allApps": "Every app, not only games"
+  "androidApps.allApps": "Every app, not only games",
+  "unit.gb": "GB",
+  "download.speed": "{n} MB/s",
+  "download.eta.under_minute": "< 1 min",
+  "download.eta.minutes": "{m} min",
+  "download.eta.minutes_seconds": "{m} min {s}",
+  "download.status.queued": "In queue",
+  "download.status.confirm_steam": "Confirm in Steam",
+  "download.status.installing_in": "Installing in {store}",
+  "download.status.paused": "Paused",
+  "download.status.failed": "Failed: {reason}",
+  "download.status.done": "Ready to play",
+  "download.status.running": "Downloading"
 }

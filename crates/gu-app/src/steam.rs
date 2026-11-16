@@ -9,12 +9,23 @@ use std::path::{Path, PathBuf};
 
 const APP_DETAILS: &str = "https://store.steampowered.com/api/appdetails";
 
-/// Steam's language and country codes for GameUnite's `fr`/`en`.
+/// Steam's language and country codes for a GameUnite language id; English otherwise.
 pub fn language(code: Option<&str>) -> (&'static str, &'static str) {
-    if code == Some("fr") {
-        ("french", "fr")
-    } else {
-        ("english", "us")
+    match code.unwrap_or("en") {
+        "fr" => ("french", "fr"),
+        "de" => ("german", "de"),
+        "es" => ("spanish", "es"),
+        "it" => ("italian", "it"),
+        "pt" => ("brazilian", "br"),
+        "nl" => ("dutch", "nl"),
+        "pl" => ("polish", "pl"),
+        "ru" => ("russian", "ru"),
+        "uk" => ("ukrainian", "ua"),
+        "tr" => ("turkish", "tr"),
+        "ja" => ("japanese", "jp"),
+        "ko" => ("koreana", "kr"),
+        "zh" => ("schinese", "cn"),
+        _ => ("english", "us"),
     }
 }
 
@@ -120,6 +131,14 @@ mod tests {
                 "developers":["Supergiant Games"],"publishers":["Supergiant Games"],
                 "genres":[{{"description":"Action"}}],"release_date":{{"date":"17 Sep, 2020"}}}}}}}}"#
         )
+    }
+
+    #[test]
+    fn languages_map_to_steam_codes_with_english_for_the_rest() {
+        assert_eq!(language(Some("ja")), ("japanese", "jp"));
+        assert_eq!(language(Some("pt")), ("brazilian", "br"));
+        assert_eq!(language(Some("xx")), ("english", "us"));
+        assert_eq!(language(None), ("english", "us"));
     }
 
     #[test]

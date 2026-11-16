@@ -4,6 +4,7 @@ import type { GameSummary } from "./bindings/GameSummary";
 import type { HostDownloadsView } from "./bindings/HostDownloadsView";
 import type { RemoteDownload } from "./bindings/RemoteDownload";
 import { hostDownload, hostDownloadPlace, overall, ringDash, statusLine, tileState } from "./downloads";
+import { setLanguage } from "./i18n";
 
 const game = (over: Partial<GameSummary> = {}): GameSummary => ({
   id: 1,
@@ -75,17 +76,22 @@ describe("downloads display", () => {
   });
 
   it("writes the status line in French", () => {
-    expect(statusLine(running, "fr")).toBe("4,5 / 7,2 Go · 38 Mo/s · 1 min");
+    setLanguage("fr");
+    expect(statusLine(running)).toBe("4,5 / 7,2 Go · 38 Mo/s · 1 min");
     expect(
-      statusLine(
-        {
-          ...running,
-          progress: { done: 0, total: null, speedBps: null, etaS: null },
-          state: { kind: "waitingForClient" },
-        },
-        "fr",
-      ),
+      statusLine({
+        ...running,
+        progress: { done: 0, total: null, speedBps: null, etaS: null },
+        state: { kind: "waitingForClient" },
+      }),
     ).toBe("Confirme dans Steam");
+  });
+
+  it("writes the status line in English and German", () => {
+    setLanguage("en");
+    expect(statusLine(running)).toBe("4.5 / 7.2 GB · 38 MB/s · 1 min");
+    setLanguage("de");
+    expect(statusLine(running)).toBe("4,5 / 7,2 GB · 38 MB/s · 1 Min.");
   });
 
   it("computes the top bar ring over every running download", () => {

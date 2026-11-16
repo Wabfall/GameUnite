@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { lang, t } from "../../lib/i18n";
+  import { LANGUAGES, lang, t } from "../../lib/i18n";
   import { ui } from "../../lib/ui.svelte";
 
   let { info }: { info: any } = $props();
   const found = $derived(info ?? {});
   /** `null`: the system's language, as long as nothing was chosen. */
   const chosen = $derived((found.language ?? null) as string | null);
-  const NAMES: Record<string, string> = { fr: "Français", en: "English" };
+  const nameOf = (id: string) => LANGUAGES.find((l) => l.id === id)?.name ?? id;
 
   /** Changing the language reloads the interface, back on this screen. */
   function changeLanguage() {
@@ -14,9 +14,8 @@
       kind: "choice",
       title: t("setup.welcome.language"),
       options: [
-        { id: "system", label: t("setup.welcome.system", { name: NAMES[lang()] ?? lang() }), on: chosen === null },
-        { id: "fr", label: NAMES.fr, on: chosen === "fr" },
-        { id: "en", label: NAMES.en, on: chosen === "en" },
+        { id: "system", label: t("setup.welcome.system", { name: nameOf(lang()) }), on: chosen === null },
+        ...LANGUAGES.map((l) => ({ id: l.id, label: l.name, on: chosen === l.id })),
       ],
       pick: async (id) => {
         await ui.closeModal();
@@ -45,7 +44,7 @@
   <button class="fx set-item" data-setup-language tabindex="-1" onclick={changeLanguage}>
     <span class="setup-row">
       <span>{t("setup.welcome.language")}</span>
-      <small>{chosen ? NAMES[chosen] ?? chosen : t("setup.welcome.system", { name: NAMES[lang()] ?? lang() })}</small>
+      <small>{chosen ? nameOf(chosen) : t("setup.welcome.system", { name: nameOf(lang()) })}</small>
     </span>
     <span class="pill">{t("setup.welcome.change")}</span>
   </button>

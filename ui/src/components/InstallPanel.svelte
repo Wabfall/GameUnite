@@ -3,7 +3,7 @@
   import type { GameSummary } from "../lib/bindings/GameSummary";
   import type { InstallTarget } from "../lib/bindings/InstallTarget";
   import { percent, statusLine, sizeText } from "../lib/downloads";
-  import { lang, t } from "../lib/i18n";
+  import { t } from "../lib/i18n";
   import { ui } from "../lib/ui.svelte";
 
   let { g, store }: { g: GameSummary; store: string } = $props();
@@ -90,7 +90,7 @@
 {#if dl}
   <div class="install-panel downloading" data-download={dl.key}>
     <div class="ip-head">
-      <span>{statusLine(dl, lang())}</span>
+      <span>{statusLine(dl)}</span>
       {#if fraction !== null}<b>{percent(fraction)}%</b>{/if}
     </div>
     <div class="bar" class:warn={dl.state.kind === "failed"}>
@@ -131,8 +131,8 @@
     {#if target && target.size !== null}
       <span class="ip-target">
         {t("download.size", {
-          size: sizeText(target.size, lang()),
-          unit: lang() === "fr" ? "Go" : "GB",
+          size: sizeText(target.size),
+          unit: t("unit.gb"),
         })}
       </span>
     {/if}
@@ -140,8 +140,8 @@
       <span class="ip-target">
         {t("download.target", {
           folder: target.folder,
-          free: target.free !== null ? sizeText(target.free, lang()) : "?",
-          unit: lang() === "fr" ? "Go" : "GB",
+          free: target.free !== null ? sizeText(target.free) : "?",
+          unit: t("unit.gb"),
         })}
       </span>
       {#if tool}

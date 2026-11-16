@@ -26,7 +26,7 @@ import type { ThemeEntry } from "../bindings/ThemeEntry";
 import type { ThemeView } from "../bindings/ThemeView";
 import { collectionName } from "../collections";
 import { buttonLabel, defaultActions } from "../glyphs";
-import { plural, locale, t } from "../i18n";
+import { LANGUAGES as UI_LANGUAGES, plural, locale, t } from "../i18n";
 import { MEDIA_BASE } from "../media";
 import { KEY_ACTIONS, keyMap, prettyKey } from "../keymap";
 import { hostLabel, hostState } from "../remote";
@@ -123,8 +123,7 @@ function interfaceItems(_s: Settings, _c: SectionCtx, _a: Actions): Item[] {
       path: "language",
       options: [
         { value: null, label: t("set.language.system") },
-        { value: "fr", label: "Français" },
-        { value: "en", label: "English" },
+        ...UI_LANGUAGES.map((l) => ({ value: l.id, label: l.name })),
       ],
     },
     ...(ui.capabilities?.platform === "android"

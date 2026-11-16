@@ -1,27 +1,48 @@
-import en from "./en.json";
-import fr from "./fr.json";
+import { LANGUAGES, type Language } from "./languages";
 
-export type Lang = "fr" | "en";
-const dicts: Record<Lang, Record<string, string>> = { fr, en };
-let current: Lang = "en";
+export { LANGUAGES, type Language } from "./languages";
 
-/** `fr…` → French, anything else → English; without a setting, the system language. */
-export function setLanguage(setting?: string | null): void {
-  const code = (setting || (typeof navigator !== "undefined" ? navigator.language : "en")).toLowerCase();
-  current = code.startsWith("fr") ? "fr" : "en";
-  if (typeof document !== "undefined") document.documentElement.lang = current;
+/** A language id of `LANGUAGES` (`"fr"`, `"en"`, `"ja"`…). */
+export type Lang = string;
+
+type Dict = Record<string, string>;
+const files = import.meta.glob<Dict>("./*.json", { eager: true, import: "default" });
+const dicts: Record<string, Dict> = Object.fromEntries(
+  Object.entries(files).map(([path, dict]) => [path.slice(2, -".json".length), dict]),
+);
+
+const english = LANGUAGES[0];
+let current: Language = english;
+let rules = new Intl.PluralRules(english.locale);
+
+/** The language for a setting or a system code: `pt-BR` → `pt`; unknown → English. */
+export function resolveLanguage(code: string): Language {
+  const c = code.toLowerCase();
+  return LANGUAGES.find((l) => l.id === c) ?? LANGUAGES.find((l) => l.id === c.split(/[-_]/)[0]) ?? english;
 }
 
-export const lang = (): Lang => current;
-export const locale = (): string => (current === "fr" ? "fr-FR" : "en-GB");
+/** The setting's language; without a setting, the system's; anything unknown → English. */
+export function setLanguage(setting?: string | null): void {
+  current = resolveLanguage(setting || (typeof navigator !== "undefined" ? navigator.language : "en"));
+  rules = new Intl.PluralRules(current.locale);
+  if (typeof document !== "undefined") document.documentElement.lang = current.locale;
+}
+
+export const lang = (): Lang => current.id;
+export const locale = (): string => current.locale;
 
 export function t(key: string, params: Record<string, string | number> = {}): string {
-  const s = dicts[current][key] ?? dicts.en[key] ?? key;
+  const s = dicts[current.id]?.[key] ?? dicts.en[key] ?? key;
   return s.replace(/\{(\w+)\}/g, (whole, k: string) => (k in params ? String(params[k]) : whole));
 }
 
-/** `<key>.one` / `<key>.other`; `{n}` is the count unless `params.n` overrides it. */
+/**
+ * `<key>.<category>` for the language's plural category of `n` (`one`, `few`, `many`, `other`…,
+ * CLDR via `Intl.PluralRules`), else `<key>.other`. `{n}` is the count unless `params.n` overrides it.
+ */
 export function plural(key: string, n: number, params: Record<string, string | number> = {}): string {
-  const one = current === "fr" ? n <= 1 : n === 1;
-  return t(`${key}.${one ? "one" : "other"}`, { n, ...params });
+  const category = rules.select(n);
+  const dict = dicts[current.id] ?? dicts.en;
+  const k = `${key}.${category}` in dict ? `${key}.${category}` : `${key}.other`;
+  return t(k, { n, ...params });
 }

@@ -21,7 +21,8 @@ import type { UpdateSettings } from "./UpdateSettings";
 
 export type Settings = { esdeDataDir: string | null, esdeInstallDir: string | null, romDir: string | null, pcGames: PcGamesSettings, androidApps: AndroidAppsSettings, 
 /**
- * `fr` or `en`; `None` follows the system language.
+ * An interface language id (`fr`, `en`, `ja`…, `ui/src/lib/i18n/languages.ts`); `None` follows
+ * the system language. An id the interface does not know shows English.
  */
 language: string | null, input: InputSettings, library: LibrarySettings, systems: SystemsSettings, 
 /**
