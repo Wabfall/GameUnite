@@ -69,16 +69,20 @@ pub struct StoresInfo {
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub struct PlayersInfo {
-    pub players: Vec<gu_pads::Player>,
+pub struct ProfileInfo {
+    /// Ways of playing chosen at the last run (`pc`, `emulation`, `remote`, `host`); empty on
+    /// a first run, when the interface pre-ticks what the other steps detected.
+    pub chosen: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub struct AccountsInfo {
-    pub scraper: Option<String>,
-    pub cheevos: Option<String>,
+pub struct HostInfo {
+    /// The GameUnite server already runs (Settings › Share this PC).
+    pub enabled: bool,
+    /// Apollo or Sunshine, which streams the games once a device starts one.
+    pub apollo: crate::apollo::ApolloStatus,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -360,11 +364,31 @@ pub struct SummaryItem {
     pub section: Option<String>,
 }
 
+/// What the setup ended up with, said in the user's terms on the last screen.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SummaryFacts {
+    /// Games in the library, store games included.
+    pub games: u32,
+    /// Consoles with at least one game.
+    pub systems: u32,
+    /// Stores turned on (`steam`, `epic`…).
+    pub stores: Vec<String>,
+    /// An emulator install is queued or running.
+    pub installing: bool,
+    /// Hosts this device can play from.
+    pub hosts: Vec<String>,
+    /// This PC lets other devices play its games.
+    pub sharing: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct SummaryInfo {
     pub items: Vec<SummaryItem>,
+    pub facts: SummaryFacts,
     /// Linux: Steam is installed, so the shortcut can be offered.
     pub steam_installed: bool,
 }
@@ -373,18 +397,22 @@ pub struct SummaryInfo {
 pub fn section_for_step(step: Step) -> Option<&'static str> {
     match step {
         Step::Welcome => Some("interface"),
+        Step::Profile | Step::Summary => None,
         Step::Existing | Step::Roms => Some("library"),
         Step::Stores => Some("stores"),
         Step::Emulators | Step::Bios => Some("emulators"),
-        Step::Players => Some("controls"),
-        Step::Quality => Some("quality"),
-        Step::Accounts => Some("cheevos"),
-        Step::Startup => Some("interface"),
-        Step::Summary => None,
+        Step::Remote => Some("remote"),
+        Step::Host => Some("host"),
+        Step::Startup => Some("startup"),
     }
 }
 
-pub fn summary(state: &SetupState, running: &[Step], steam_installed: bool) -> SummaryInfo {
+pub fn summary(
+    state: &SetupState,
+    running: &[Step],
+    facts: SummaryFacts,
+    steam_installed: bool,
+) -> SummaryInfo {
     let items = Step::ALL
         .iter()
         .map(|step| {
@@ -404,6 +432,7 @@ pub fn summary(state: &SetupState, running: &[Step], steam_installed: bool) -> S
         .collect();
     SummaryInfo {
         items,
+        facts,
         steam_installed,
     }
 }
@@ -551,7 +580,7 @@ mod tests {
         state.mark(Step::Welcome, StepStatus::Done, 1);
         state.mark(Step::Existing, StepStatus::Skipped, 2);
         state.mark(Step::Bios, StepStatus::Failed, 3);
-        let s = summary(&state, &[Step::Emulators], false);
+        let s = summary(&state, &[Step::Emulators], SummaryFacts::default(), false);
         let get = |step: Step| s.items.iter().find(|i| i.step == step).unwrap();
         assert_eq!(get(Step::Welcome).status, "done");
         assert_eq!(get(Step::Existing).status, "skipped");
@@ -559,5 +588,7 @@ mod tests {
         assert_eq!(get(Step::Emulators).status, "running");
         assert_eq!(get(Step::Roms).status, "pending");
         assert_eq!(get(Step::Roms).section.as_deref(), Some("library"));
+        assert_eq!(get(Step::Host).section.as_deref(), Some("host"));
+        assert_eq!(get(Step::Profile).section, None);
     }
 }

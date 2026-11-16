@@ -122,28 +122,34 @@ E1 installs emulators into GameUnite's folder. S2 finds the ones that are alread
 ### 7.1 Principles
 
 - Full-screen, controller first, same look as the rest of GameUnite; works over Moonlight.
-- Each step: what GameUnite found, what it proposes, one main button ("Do it"), "Skip", "Change". Defaults are chosen so that pressing A all the way gives a good result.
-- Questions only when the answer cannot be guessed: where the ROMs are (if nothing is found), which accounts to connect, whether to install software.
-- Everything runs in the background where possible (scan, downloads, scraping), with the next steps going on in parallel.
-- Re-run: Settings › Setup, `gameunite --setup`, or automatically for a step whose state got worse (e.g. a root folder disappeared).
+- **Ask how the user plays first, then set up only that.** One question ("How do you play?") replaces a fixed list of steps: a pure PC gamer never sees ROMs or BIOS, a Mac used as a remote-play client goes straight to pairing.
+- Each screen: a title and one sentence on the left, the choices on the right (one column on a phone). The focus opens on **Continue**, so pressing A all the way gives a good result; up reaches the choices, A ticks them. Menu = Continue, B = Back, Y = Skip. No "Change" dialog duplicating the list.
+- Questions only when the answer cannot be guessed. The language follows the system (a "change" chip on the first screen, then Settings › Language and sounds); the display density stays `auto`.
+- Everything runs in the background (drive probe, network discovery, scan, downloads): the first screen shows at once and the next ones fill in as their information arrives. Continue only waits when pressing it now would lose something (the ways of playing before the detections answered, the consoles before the scan ended).
+- Folders are chosen with the controller-friendly folder browser (desktop) or the system picker (Android, SAF), never typed.
+- Re-run: Settings › Setup, `gameunite --setup`, or automatically for a step whose state got worse (e.g. a root folder disappeared). A re-run keeps the ways chosen last time.
 
-### 7.2 Steps
+### 7.2 Screens
 
-1. **Welcome**: language (system language preselected), "press A on your controller" (detects the controller type for glyphs), TV or desk (sets density and start-up options).
-2. **Existing setups**: detects ES-DE, and later other frontends (section 9). "Import your ES-DE library?" (metadata, media, collections, play time, emulator choices) and "Keep ES-DE in sync?" (off by default for new setups, on if the user still uses ES-DE).
-3. **Your games on PC**: stores detected locally (Steam, Epic, Ubisoft, GOG, EA app, Battle.net, Xbox app). Optional: connect accounts to also see owned games that are not installed (section 8).
-4. **Your ROMs**: candidate folders found by a quick scan (drives' top levels, user folders, ES-DE/EmuDeck/RetroBat layouts, known NAS shares from mapped drives) with a game count per system; the user ticks the ones to use or adds another folder (folder picker usable with a controller). Option "I'm starting from scratch": creates `<chosen drive>\Games\roms\<system>` folders and opens them.
-5. **Emulators**: per system with games, what was found (S2) and what is missing; "Install everything that's missing" (E1), guided installs queued with explanations.
-6. **System files**: BIOS and firmware check per system with games (E1 section 5.7), "Import from a folder", explanations for what can't be automated (PS3 firmware, Switch keys). Never downloaded.
-7. **Controllers and players** (E2): pads seen, player order, shortcuts reminder.
-8. **Quality** (E3): detected GPU and screen, level chosen, "prefer prettier / smoother".
-9. **Accounts for extras**: ScreenScraper (metadata, optional), RetroAchievements (E4, optional).
-10. **Start-up**: start with Windows, full screen, kiosk or kid mode.
-11. **Summary**: what was done, what is still running (scan, downloads, scraping), what was skipped and where to find it later. "Let's play".
+1. **Welcome**: "press A on your controller" (detects the controller type for glyphs), language chip (system language until changed). No question to answer.
+2. **How do you play?** (step `profile`, multiple choice): cards, pre-ticked from what the machine shows:
+   - **PC games** (Windows, macOS, Linux when the platform has stores): ticked when a store is detected;
+   - **Emulation**: ticked when ROM folders with games, an ES-DE library or another frontend are found, and always on Android;
+   - **Remote play** (Moonlight client): ticked when a GameUnite host is seen on the network or already paired; listed first on a Mac;
+   - **Share this PC** (Windows, Linux): ticked when Apollo/Sunshine is installed or sharing is on.
+   Under the cards, the **existing collections** (ES-DE, Playnite, LaunchBox, RetroBat, Pegasus, OpenEmu) to take over (step `existing`): "Import" and "Keep ES-DE in sync" (off when ES-DE was not used in the last 30 days), the most recent frontend ticked. Nothing ticked goes straight to the last screen.
+3. **Your PC games** (PC games): stores detected first and on; the others folded under "Other stores". Optional: connect accounts (section 8).
+4. **Where are your games?** (Emulation): candidate folders with a game count per console (console names, not ids); add a folder; "I'm starting from scratch" creates `<chosen folder>\Games\roms\<system>`. The scan starts and the setup moves on.
+5. **Your consoles** (Emulation; steps `emulators` and `bios`): one line per console with games: Ready / BIOS missing / Will be installed / Later. "Set up everything missing" (E1) installs from the official sources; "My BIOS files are in a folder" imports them (never downloaded). Android: one install channel per emulator (Play Store, else APK, else F-Droid), BIOS as a by-hand checklist. The list fills in as the scan advances.
+6. **Your gaming PC** (Remote play; step `remote`): hosts found on the network, pairing with the six-digit code the host shows, "Add a PC by address" for networks without multicast.
+7. **Share this PC** (step `host`): turn the GameUnite server on, Apollo/Sunshine status, "Add GameUnite to Apollo".
+8. **You're all set!** (steps `startup` and `summary`): what the setup ended up with in the user's terms (games and consoles, stores on, emulators installing, PCs paired, sharing on, failed steps to redo), then the start-up options named after the system (start with Windows / at login / with the session, full screen; Android: home app, usage access) and "Add to Steam" on Linux. "Play".
+
+Controller order, quality level and accounts (ScreenScraper, RetroAchievements) are no longer setup steps: the defaults are good (recommended quality, widescreen patches on), and each has its own Settings section; accounts are proposed where they are needed.
 
 ### 7.3 State
 
-`config_dir\setup.json`: per step, done / skipped / failed, date, and the answers given; used to resume an interrupted setup and to show "Setup incomplete" in Settings.
+`config_dir\setup.json`: per step, done / skipped / failed, date, and the answers given (the chosen ways of playing under `profile`); used to resume an interrupted setup and to show "Setup incomplete" in Settings. Steps of the ways not chosen are recorded as skipped when the setup ends. A setup finished with the first version (summary answered) counts the steps added since (`profile`, `remote`, `host`) as skipped and does not open again; its old `players`, `quality` and `accounts` entries are ignored.
 
 ## 8. Store accounts (S4)
 
