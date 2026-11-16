@@ -241,37 +241,27 @@ mod tests {
 
     #[test]
     fn portable_layout_is_next_to_exe() {
-        let p = AppPaths::portable(Path::new(r"C:\Apps\GameUnite"));
+        let exe = Path::new("Apps").join("GameUnite");
+        let data = exe.join("data");
+        let p = AppPaths::portable(&exe);
         assert!(p.portable);
-        assert_eq!(p.config_dir, Path::new(r"C:\Apps\GameUnite\data"));
-        assert_eq!(
-            p.db_path(),
-            Path::new(r"C:\Apps\GameUnite\data\gameunite.db")
-        );
-        assert_eq!(
-            p.home_path(),
-            Path::new(r"C:\Apps\GameUnite\data\home.json")
-        );
-        assert_eq!(
-            p.thumbs_dir(),
-            Path::new(r"C:\Apps\GameUnite\data\cache\thumbs")
-        );
-        assert_eq!(
-            p.scripts_dir(),
-            Path::new(r"C:\Apps\GameUnite\data\scripts")
-        );
-        assert_eq!(
-            p.systems_dir(),
-            Path::new(r"C:\Apps\GameUnite\data\systems")
-        );
-        assert_eq!(p.themes_dir(), Path::new(r"C:\Apps\GameUnite\data\themes"));
-        assert_eq!(p.media_dir(), Path::new(r"C:\Apps\GameUnite\data\media"));
+        assert_eq!(p.config_dir, data);
+        assert_eq!(p.db_path(), data.join("gameunite.db"));
+        assert_eq!(p.home_path(), data.join("home.json"));
+        assert_eq!(p.thumbs_dir(), data.join("cache").join("thumbs"));
+        assert_eq!(p.scripts_dir(), data.join("scripts"));
+        assert_eq!(p.systems_dir(), data.join("systems"));
+        assert_eq!(p.themes_dir(), data.join("themes"));
+        assert_eq!(p.media_dir(), data.join("media"));
     }
 
     #[test]
     fn emulators_live_next_to_the_cache() {
-        let p = AppPaths::portable(Path::new(r"C:\GU"));
-        assert_eq!(p.emulators_dir(), PathBuf::from(r"C:\GU\data\emulators"));
+        let p = AppPaths::portable(Path::new("GU"));
+        assert_eq!(
+            p.emulators_dir(),
+            Path::new("GU").join("data").join("emulators")
+        );
     }
 
     #[test]
@@ -287,7 +277,12 @@ mod tests {
         let p = AppPaths::detect();
         if !p.portable {
             assert!(p.config_dir.ends_with("GameUnite"));
-            assert!(p.cache_dir.ends_with(Path::new("GameUnite").join("cache")));
+            let cache = if cfg!(windows) {
+                Path::new("GameUnite").join("cache")
+            } else {
+                PathBuf::from("GameUnite")
+            };
+            assert!(p.cache_dir.ends_with(cache));
         }
     }
 }

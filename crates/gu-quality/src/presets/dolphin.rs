@@ -33,7 +33,7 @@ pub fn intents(ctx: &QualityCtx) -> Vec<Intent> {
         set(
             "main",
             &["Core", "GFXBackend"],
-            Value::str(if ctx.vulkan() { "Vulkan" } else { "D3D12" }),
+            Value::str(ctx.native_backend()),
             "pilote graphique",
         ),
     ]
@@ -65,7 +65,7 @@ mod tests {
         assert_eq!(value(&i, &["Hardware", "VSync"]).as_deref(), Some("True"));
         assert_eq!(
             value(&i, &["Core", "GFXBackend"]).as_deref(),
-            Some("Vulkan")
+            Some(backend("Vulkan"))
         );
     }
 
@@ -85,6 +85,10 @@ mod tests {
             widescreen: true,
         };
         let i = intents(&ctx);
-        assert_eq!(value(&i, &["Core", "GFXBackend"]).as_deref(), Some("D3D12"));
+        assert_eq!(
+            value(&i, &["Core", "GFXBackend"]).as_deref(),
+            Some(backend("D3D12")),
+            "Direct3D only exists on Windows: an Intel Mac gets Metal"
+        );
     }
 }

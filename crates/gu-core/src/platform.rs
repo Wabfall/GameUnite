@@ -44,7 +44,16 @@ mod tests {
 
     #[test]
     fn current_is_the_host() {
-        assert_eq!(current(), Platform::Windows);
-        assert_eq!(current().key(), "windows");
+        let (platform, key) = if cfg!(windows) {
+            (Platform::Windows, "windows")
+        } else if cfg!(target_os = "macos") {
+            (Platform::MacOs, "macos")
+        } else if cfg!(target_os = "android") {
+            (Platform::Android, "android")
+        } else {
+            (Platform::Linux, "linux")
+        };
+        assert_eq!(current(), platform);
+        assert_eq!(current().key(), key);
     }
 }

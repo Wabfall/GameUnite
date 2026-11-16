@@ -199,6 +199,8 @@ pub(crate) mod tests {
         }
     }
 
+    // Scoop and Windows folders: `discover` follows the host (macOS: the test below).
+    #[cfg(windows)]
     #[test]
     fn finds_a_portable_folder_and_a_scoop_install() {
         let mut env = FakeEnv {
@@ -251,6 +253,8 @@ pub(crate) mod tests {
         assert!(ids.contains(&"dolphin"), "{ids:?}");
     }
 
+    // Scoop and Windows folders: `discover` follows the host (macOS: the test below).
+    #[cfg(windows)]
     #[test]
     fn the_same_executable_is_listed_once() {
         let mut env = FakeEnv::default();

@@ -32,7 +32,7 @@ pub fn bring_to_front(app: &AppHandle) {
         force_foreground(h.0 as isize);
     }
     #[cfg(target_os = "macos")]
-    let _ = app.run_on_main_thread(|| macos::activate());
+    let _ = app.run_on_main_thread(macos::activate);
     #[cfg(target_os = "linux")]
     {
         // gamescope shows the newest window: there is nothing to force. On a desktop,

@@ -74,9 +74,14 @@ fn read_xml<T>(
     }
 }
 
-/// `%ESPATH%`, `%HOME%` and a leading `~`, as in ES-DE settings.
+/// `%ESPATH%`, `%HOME%` and a leading `~`, as in ES-DE settings. Outside Windows a `\` is
+/// read as a separator: such a value comes from a Windows setup (a shared ES-DE folder).
 pub fn expand_path(raw: &str, espath: Option<&Path>, home: &Path) -> PathBuf {
-    let mut s = raw.to_string();
+    let mut s = if cfg!(windows) {
+        raw.to_string()
+    } else {
+        raw.replace('\\', "/")
+    };
     if let Some(e) = espath {
         s = s.replace("%ESPATH%", &e.to_string_lossy());
     }

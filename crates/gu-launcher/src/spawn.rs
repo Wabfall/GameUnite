@@ -35,18 +35,42 @@ fn make_appimage_executable(path: &std::path::Path) -> io::Result<()> {
     Ok(())
 }
 
-/// The executable inside a macOS `.app` bundle, read from `CFBundleExecutable`.
+/// The executable inside a macOS `.app` bundle, read from `CFBundleExecutable`. Some bundles
+/// leave it empty (Eden): then, like Launch Services, the file named after the bundle (any case),
+/// else the only file of `Contents/MacOS`.
 pub fn bundle_executable(app: &std::path::Path) -> Option<std::path::PathBuf> {
     if app.extension().and_then(|e| e.to_str()) != Some("app") {
         return None;
     }
-    let info = plist::Value::from_file(app.join("Contents/Info.plist")).ok()?;
-    let exe = info
-        .as_dictionary()?
-        .get("CFBundleExecutable")?
-        .as_string()?;
-    let path = app.join("Contents/MacOS").join(exe);
-    path.is_file().then_some(path)
+    let macos = app.join("Contents/MacOS");
+    let declared = plist::Value::from_file(app.join("Contents/Info.plist"))
+        .ok()
+        .and_then(|info| {
+            info.as_dictionary()?
+                .get("CFBundleExecutable")?
+                .as_string()
+                .map(str::to_string)
+        })
+        .filter(|e| !e.trim().is_empty());
+    if let Some(exe) = declared {
+        let path = macos.join(exe);
+        return path.is_file().then_some(path);
+    }
+    let files: Vec<std::path::PathBuf> = std::fs::read_dir(&macos)
+        .ok()?
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.is_file())
+        .collect();
+    let stem = app.file_stem()?.to_string_lossy().to_lowercase();
+    files
+        .iter()
+        .find(|p| {
+            p.file_name()
+                .is_some_and(|n| n.to_string_lossy().to_lowercase() == stem)
+        })
+        .cloned()
+        .or_else(|| (files.len() == 1).then(|| files[0].clone()))
 }
 
 fn command(r: &Resolved) -> io::Result<Command> {
@@ -164,6 +188,44 @@ mod tests {
             Some(app.join("Contents/MacOS/Dolphin"))
         );
         assert_eq!(bundle_executable(&tmp.path().join("plain")), None);
+    }
+
+    #[test]
+    fn an_empty_bundle_executable_falls_back_to_the_bundle_name() {
+        let tmp = tempfile::tempdir().unwrap();
+        let app = tmp.path().join("Eden.app");
+        std::fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
+        std::fs::write(app.join("Contents/MacOS/eden"), b"").unwrap();
+        std::fs::write(app.join("Contents/MacOS/helper"), b"").unwrap();
+        std::fs::write(
+            app.join("Contents/Info.plist"),
+            INFO_PLIST_WITH_EXECUTABLE_DOLPHIN.replace(">Dolphin<", "><"),
+        )
+        .unwrap();
+        assert_eq!(
+            bundle_executable(&app),
+            Some(app.join("Contents/MacOS/eden"))
+        );
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn real_bundles_of_this_mac() {
+        // Only the bundles installed here; nothing is required.
+        for app in [
+            "RetroArch",
+            "Dolphin",
+            "PCSX2",
+            "Eden",
+            "PPSSPPSDL",
+            "Azahar",
+        ] {
+            let path = std::path::Path::new("/Applications").join(format!("{app}.app"));
+            if path.is_dir() {
+                let exe = bundle_executable(&path);
+                assert!(exe.is_some_and(|e| e.is_file()), "{app}");
+            }
+        }
     }
 
     #[cfg(unix)]

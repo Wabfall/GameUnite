@@ -80,21 +80,16 @@ impl MoonlightEnv for RealMoonlightEnv {
 
     fn which(&self, exe: &str) -> Option<PathBuf> {
         let paths = std::env::var_os("PATH")?;
-        std::env::split_paths(&paths)
+        let found = std::env::split_paths(&paths)
             .map(|dir| dir.join(exe))
-            .find(|p| p.is_file())
-            .or_else(|| {
-                #[cfg(windows)]
-                {
-                    std::env::split_paths(&paths)
-                        .map(|dir| dir.join(format!("{exe}.exe")))
-                        .find(|p| p.is_file())
-                }
-                #[cfg(not(windows))]
-                {
-                    None
-                }
-            })
+            .find(|p| p.is_file());
+        #[cfg(windows)]
+        let found = found.or_else(|| {
+            std::env::split_paths(&paths)
+                .map(|dir| dir.join(format!("{exe}.exe")))
+                .find(|p| p.is_file())
+        });
+        found
     }
 
     fn home(&self) -> PathBuf {

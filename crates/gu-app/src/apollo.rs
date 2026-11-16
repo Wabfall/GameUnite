@@ -4,6 +4,7 @@ use anyhow::{anyhow, bail, Context};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
+#[cfg(windows)]
 use std::process::Command;
 use ts_rs::TS;
 
@@ -172,6 +173,7 @@ pub fn add_gameunite(exe: &Path, icon: Option<&Path>) -> anyhow::Result<ApolloSt
     Ok(status())
 }
 
+#[cfg(windows)]
 fn ps_quote(text: &str) -> String {
     text.replace('\'', "''")
 }

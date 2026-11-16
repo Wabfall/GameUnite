@@ -185,6 +185,10 @@ fn imports_the_fixture_and_resolves_commands() {
         vec!["Canapé"]
     );
 
+    // Command resolution: the fixture's emulators are Windows ones (`retroarch.exe`).
+    if !cfg!(windows) {
+        return;
+    }
     let r = resolve_game(&src, &lib, "snes", "ActRaiser (France).zip", &RealEnv).unwrap();
     assert!(
         r.program.ends_with(r"Emulators\RetroArch\retroarch.exe"),
@@ -255,17 +259,18 @@ fn imports_folder_game_with_folderlink() {
 
 #[test]
 fn folder_game_launches_through_its_folderlink() {
+    let rpx = if cfg!(windows) {
+        r#"Super Mario Bros. U\code\game.rpx""#
+    } else {
+        r#"Super Mario Bros. U/code/game.rpx""#
+    };
     let home = tempfile::tempdir().unwrap();
     let src = load_sources(&settings(), home.path(), &home.path().join("systems"));
     let (batch, _) = build_batch(&src, &[], true, &home.path().join("gu-media"));
     let mut lib = Library::open_in_memory().unwrap();
     lib.apply_import(&batch, 1).unwrap();
     let r = resolve_game(&src, &lib, "wiiu", "Super Mario Bros. U", &RealEnv).unwrap();
-    assert!(
-        r.args.ends_with(r#"Super Mario Bros. U\code\game.rpx""#),
-        "{}",
-        r.args
-    );
+    assert!(r.args.ends_with(rpx), "{}", r.args);
 }
 
 #[test]

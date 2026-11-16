@@ -36,9 +36,27 @@ impl QualityCtx<'_> {
         )
     }
 
-    /// Vulkan, except Direct3D 12 on an Intel GPU for the emulators that have it.
+    /// Vulkan, except Direct3D 12 on an Intel GPU of a Windows PC for the emulators that have
+    /// it (Direct3D exists on Windows only).
     pub fn vulkan(&self) -> bool {
-        self.vendor != GpuVendor::Intel
+        !cfg!(windows) || self.vendor != GpuVendor::Intel
+    }
+
+    /// The emulator's own Metal renderer on macOS, where it has one (Dolphin, DuckStation):
+    /// Vulkan there goes through MoltenVK.
+    pub fn metal(&self) -> bool {
+        cfg!(target_os = "macos")
+    }
+
+    /// The renderer name of Dolphin and DuckStation: Metal on macOS, else Vulkan or Direct3D 12.
+    pub fn native_backend(&self) -> &'static str {
+        if self.metal() {
+            "Metal"
+        } else if self.vulkan() {
+            "Vulkan"
+        } else {
+            "D3D12"
+        }
     }
 
     pub fn light(&self) -> bool {
@@ -70,7 +88,7 @@ pub fn intents(ctx: &QualityCtx) -> Vec<Intent> {
 #[cfg(test)]
 pub(crate) mod test_util {
     use super::*;
-    use gu_emu::{detect, RealDirs};
+    use gu_emu::{detect, SandboxDirs};
 
     pub fn ctx_for<'a>(
         det: &'a Detected,
@@ -99,7 +117,7 @@ pub(crate) mod test_util {
         for m in markers {
             std::fs::write(d.path().join(m), b"").unwrap();
         }
-        let det = detect(&d.path().join(exe), &RealDirs).unwrap();
+        let det = detect(&d.path().join(exe), &SandboxDirs::windows(d.path())).unwrap();
         (d, det)
     }
 
@@ -111,8 +129,19 @@ pub(crate) mod test_util {
         for m in dirs {
             std::fs::create_dir_all(d.path().join(m)).unwrap();
         }
-        let det = detect(&d.path().join(exe), &RealDirs).unwrap();
+        let det = detect(&d.path().join(exe), &SandboxDirs::windows(d.path())).unwrap();
         (d, det)
+    }
+
+    /// What Dolphin and DuckStation get here for a GPU that gets `windows` on Windows.
+    pub fn backend(windows: &'static str) -> &'static str {
+        if cfg!(target_os = "macos") {
+            "Metal"
+        } else if cfg!(windows) {
+            windows
+        } else {
+            "Vulkan"
+        }
     }
 
     pub fn value(intents: &[Intent], path: &[&str]) -> Option<String> {

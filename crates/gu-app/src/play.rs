@@ -74,14 +74,14 @@ impl LaunchFailure {
             Some(LaunchError::CoreNotFound { file, tried, .. }) => {
                 f.kind = FailureKind::EmulatorNotFound;
                 f.tried = tried.clone();
-                let core = if file.to_ascii_lowercase().ends_with("_libretro.dll") {
-                    file.clone()
-                } else {
-                    format!("{file}_libretro.dll")
-                };
+                let core = gu_install::cores::core_file(file);
                 f.install = crate::emulators::offer("RETROARCH", Some(&core)).map(Box::new);
             }
-            Some(LaunchError::NoRuleForEmulator(_)) | Some(LaunchError::NoRuleForCore(_)) => {
+            // An Intel RetroArch with Apple Silicon cores (macOS): the message says which; the
+            // screen offers the other emulators of the system.
+            Some(LaunchError::NoRuleForEmulator(_))
+            | Some(LaunchError::NoRuleForCore(_))
+            | Some(LaunchError::CoreArchitecture { .. }) => {
                 f.kind = FailureKind::EmulatorNotFound;
             }
             _ => {}

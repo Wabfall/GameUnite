@@ -36,28 +36,37 @@ pub fn game_pids_under(dir: &Path) -> Vec<u32> {
     let prefix = folder_prefix(dir);
     processes()
         .into_iter()
-        .filter(|(_, p)| p.to_string_lossy().to_lowercase().starts_with(&prefix) && !is_stub(p))
+        .filter(|(_, p)| comparable(p).starts_with(&prefix) && !is_stub(p))
         .map(|(pid, _)| pid)
         .collect()
 }
 
+/// A path compared without case and, on Windows, with either separator (game folders, process
+/// paths). macOS volumes ignore case by default too.
+fn comparable(p: &Path) -> String {
+    let s = p.to_string_lossy().to_lowercase();
+    if cfg!(windows) {
+        s.replace('/', "\\")
+    } else {
+        s
+    }
+}
+
 fn folder_prefix(dir: &Path) -> String {
-    let mut prefix = dir.to_string_lossy().replace('/', "\\").to_lowercase();
-    if !prefix.ends_with('\\') {
-        prefix.push('\\');
+    let sep = std::path::MAIN_SEPARATOR;
+    let mut prefix = comparable(dir);
+    if !prefix.ends_with(sep) {
+        prefix.push(sep);
     }
     prefix
 }
 
 /// Processes whose executable is inside `dir` (store games, spec §6.2).
 pub fn pids_under(dir: &Path) -> Vec<u32> {
-    let mut prefix = dir.to_string_lossy().replace('/', "\\").to_lowercase();
-    if !prefix.ends_with('\\') {
-        prefix.push('\\');
-    }
+    let prefix = folder_prefix(dir);
     processes()
         .into_iter()
-        .filter(|(_, p)| p.to_string_lossy().to_lowercase().starts_with(&prefix))
+        .filter(|(_, p)| comparable(p).starts_with(&prefix))
         .map(|(pid, _)| pid)
         .collect()
 }
@@ -274,5 +283,28 @@ mod unix_tests {
     fn processes_include_this_test() {
         let pid = std::process::id();
         assert!(processes().iter().any(|(p, _)| *p == pid));
+    }
+
+    #[test]
+    fn store_games_are_found_by_their_install_folder() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("steamapps/common/My Game");
+        std::fs::create_dir_all(&dir).unwrap();
+        let exe = dir.join("MyGame");
+        std::fs::copy("/bin/sleep", &exe).unwrap();
+        let mut child = std::process::Command::new(&exe).arg("30").spawn().unwrap();
+        let folder = tmp.path().join("steamapps/common/My Game");
+        assert!(until(
+            || pids_under(&folder).contains(&child.id()),
+            Duration::from_secs(5)
+        ));
+        assert!(
+            pids_under(&tmp.path().join("steamapps/common/My")).is_empty(),
+            "a folder is a whole path component"
+        );
+        assert!(game_pids_under(&folder).contains(&child.id()));
+        terminate(&[child.id()]);
+        let _ = child.wait();
+        assert!(pids_under(&folder).is_empty());
     }
 }

@@ -15,7 +15,6 @@ gu-esde.workspace = true
 gu-systems.workspace = true
 gu-pcgames.workspace = true
 gu-library.workspace = true
-gu-media.workspace = true
 gu-launcher.workspace = true
 gu-emu.workspace = true
 gu-cheevos.workspace = true

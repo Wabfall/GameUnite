@@ -5,20 +5,29 @@ use std::path::{Path, PathBuf};
 #[derive(Debug, Clone, PartialEq)]
 pub struct EsdeLocation {
     pub data_dir: PathBuf,
-    /// Folder of `ES-DE.exe`, i.e. `%ESPATH%`.
+    /// `%ESPATH%`: the folder of `ES-DE.exe`, or `ES-DE.app/Contents/MacOS`.
     pub install_dir: Option<PathBuf>,
 }
 
 impl EsdeLocation {
-    /// Bundled `es_systems.xml` and `es_find_rules.xml`.
+    /// Bundled `es_systems.xml` and `es_find_rules.xml` of this platform.
     pub fn systems_dir(&self) -> Option<PathBuf> {
-        self.install_dir
-            .as_ref()
-            .map(|d| d.join("resources").join("systems").join("windows"))
+        let install = self.install_dir.as_ref()?;
+        let key = gu_core::platform::current().key();
+        let candidates = [
+            install.join("resources").join("systems").join(key),
+            // macOS bundle: `%ESPATH%` is `ES-DE.app/Contents/MacOS`.
+            install.join("../Resources/resources/systems").join(key),
+        ];
+        candidates
+            .iter()
+            .find(|d| d.is_dir())
+            .cloned()
+            .or_else(|| Some(candidates[0].clone()))
     }
 }
 
-/// Default places, in ES-DE's own order, then Scoop and the installers.
+/// Default places, in ES-DE's own order, then Scoop, the installers and the macOS bundles.
 pub fn default_candidates(home: &Path) -> (Vec<PathBuf>, Vec<PathBuf>) {
     let data = vec![home.join("ES-DE"), home.join("scoop/persist/es-de/ES-DE")];
     let mut install = vec![home.join("scoop/apps/es-de/current")];
@@ -28,7 +37,25 @@ pub fn default_candidates(home: &Path) -> (Vec<PathBuf>, Vec<PathBuf>) {
     if let Some(local) = std::env::var_os("LOCALAPPDATA") {
         install.push(PathBuf::from(local).join("Programs").join("ES-DE"));
     }
+    if cfg!(target_os = "macos") {
+        install.push(PathBuf::from("/Applications/ES-DE.app"));
+        install.push(home.join("Applications/ES-DE.app"));
+    }
     (data, install)
+}
+
+/// `%ESPATH%` of an install folder: the folder of `ES-DE.exe`, or for a macOS bundle
+/// (`ES-DE.app` or its `Contents/MacOS`) the folder of the `ES-DE` executable.
+fn espath_of(d: &Path) -> Option<PathBuf> {
+    if d.join("ES-DE.exe").is_file() {
+        return Some(d.to_path_buf());
+    }
+    let macos = if d.extension().is_some_and(|e| e == "app") {
+        d.join("Contents/MacOS")
+    } else {
+        d.to_path_buf()
+    };
+    macos.join("ES-DE").is_file().then_some(macos)
 }
 
 pub fn detect(data_candidates: &[PathBuf], install_candidates: &[PathBuf]) -> Option<EsdeLocation> {
@@ -38,12 +65,10 @@ pub fn detect(data_candidates: &[PathBuf], install_candidates: &[PathBuf]) -> Op
             d.join("settings").join("es_settings.xml").is_file() || d.join("gamelists").is_dir()
         })?
         .clone();
-    let has_exe = |d: &Path| d.join("ES-DE.exe").is_file();
     let install_dir = data_dir
         .parent()
-        .filter(|p| has_exe(p))
-        .map(Path::to_path_buf)
-        .or_else(|| install_candidates.iter().find(|d| has_exe(d)).cloned());
+        .and_then(espath_of)
+        .or_else(|| install_candidates.iter().find_map(|d| espath_of(d)));
     Some(EsdeLocation {
         data_dir,
         install_dir,
@@ -70,7 +95,10 @@ mod tests {
         assert_eq!(loc.install_dir, Some(app.clone()));
         assert_eq!(
             loc.systems_dir(),
-            Some(app.join("resources/systems/windows"))
+            Some(
+                app.join("resources/systems")
+                    .join(gu_core::platform::current().key())
+            )
         );
     }
 
@@ -88,5 +116,44 @@ mod tests {
     #[test]
     fn nothing_found() {
         assert_eq!(detect(&[PathBuf::from("Z:/none")], &[]), None);
+    }
+
+    #[test]
+    fn a_macos_bundle_is_found_with_its_resources() {
+        let tmp = tempfile::tempdir().unwrap();
+        let data = tmp.path().join("home/ES-DE");
+        fs::create_dir_all(data.join("gamelists")).unwrap();
+        let app = tmp.path().join("Applications/ES-DE.app");
+        fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
+        fs::write(app.join("Contents/MacOS/ES-DE"), "").unwrap();
+        let key = gu_core::platform::current().key();
+        let systems = app.join("Contents/Resources/resources/systems").join(key);
+        fs::create_dir_all(&systems).unwrap();
+        let loc = detect(&[data], &[tmp.path().join("nope"), app.clone()]).unwrap();
+        assert_eq!(loc.install_dir, Some(app.join("Contents/MacOS")));
+        let found = loc.systems_dir().unwrap();
+        assert_eq!(
+            found.canonicalize().unwrap(),
+            systems.canonicalize().unwrap()
+        );
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn the_es_de_of_this_mac() {
+        let app = Path::new("/Applications/ES-DE.app");
+        if !app.is_dir() {
+            return;
+        }
+        let espath = espath_of(app).unwrap();
+        let loc = EsdeLocation {
+            data_dir: PathBuf::new(),
+            install_dir: Some(espath),
+        };
+        assert!(loc
+            .systems_dir()
+            .unwrap()
+            .join("es_find_rules.xml")
+            .is_file());
     }
 }
