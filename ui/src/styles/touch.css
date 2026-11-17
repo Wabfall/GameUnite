@@ -3,6 +3,8 @@
 
 /* The ⋮ overflow button shows in every format by touch, not only in the narrow one. */
 :root[data-touch] .top-menu.touch { display: grid; margin-left: auto; }
+/* The ⋮ button takes the right end of the bar: the clock follows it instead of lying under it. */
+:root[data-touch] .top-menu.touch ~ .clock { position: static; margin-left: 4px; }
 .top-menu.dots svg { stroke-width: 3.2; }
 
 /* Menus and choices are a bottom sheet: full width, a grab handle, a tap above it closes it. */
