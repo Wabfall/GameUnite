@@ -52,6 +52,15 @@ export class Gu {
     }
   }
 
+  /** From the focused game on a list: A opens its page, A again on Play once Play has the
+   * focus (the page focuses it when its data has loaded; on a slower machine a second A sent
+   * at once would land before). */
+  async play(): Promise<void> {
+    if ((await this.page.locator("[data-gpage]").count()) === 0) await this.nav("accept");
+    await expect(this.focused).toHaveAttribute("data-act", "play");
+    await this.nav("accept");
+  }
+
   /** Any core event (`pad_changed`, `game_ended`…), delivered to the interface. */
   async emit(event: string, payload: unknown): Promise<void> {
     await this.page.evaluate(
