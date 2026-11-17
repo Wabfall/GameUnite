@@ -36,7 +36,6 @@ mod install;
 #[cfg(target_os = "android")]
 mod logcat;
 mod panic_log;
-#[cfg(desktop)]
 mod protocol;
 mod remote;
 mod remote_wake;
@@ -217,10 +216,9 @@ pub fn run() {
     if let Some(state) = desktop_state {
         builder = builder.manage(state);
     }
-    #[cfg(desktop)]
-    {
-        builder = builder.register_asynchronous_uri_scheme_protocol("gu", protocol::handler);
-    }
+    // Images, videos and theme files: `gu://localhost/…`, or `http://gu.localhost/…` on
+    // Windows and Android (WebView2 and the Android WebView route custom schemes that way).
+    builder = builder.register_asynchronous_uri_scheme_protocol("gu", protocol::handler);
     let app = builder
         .invoke_handler(tauri::generate_handler![
             commands::ui_settings,

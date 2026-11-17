@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { art, bumpMedia, has, mediaUrl } from "./media";
+import { art, bumpMedia, has, mediaBaseFor, mediaUrl } from "./media";
 
 describe("media", () => {
+  it("uses http://gu.localhost on Windows and Android, gu:// elsewhere", () => {
+    const android =
+      "Mozilla/5.0 (Linux; Android 17; SM-S928B Build/BP2A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/142.0 Mobile Safari/537.36";
+    expect(mediaBaseFor(android)).toBe("http://gu.localhost/");
+    expect(mediaBaseFor("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Edg/142.0")).toBe("http://gu.localhost/");
+    expect(mediaBaseFor("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15")).toBe("gu://localhost/");
+    expect(mediaBaseFor("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15")).toBe("gu://localhost/");
+  });
+
   it("builds protocol URLs", () => {
     expect(mediaUrl(12, "cover", "poster")).toBe("gu://localhost/12/cover?s=poster");
     expect(mediaUrl(12, "video")).toBe("gu://localhost/12/video");
