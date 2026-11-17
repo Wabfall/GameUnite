@@ -1135,5 +1135,6 @@
   "error.pairing_wait": "A code was just shown on the other PC: wait a few seconds",
   "error.pairing_paused": "Too many wrong codes: pairing is paused for an hour",
   "error.pairing_wrong_code": "Wrong code: check the six digits on the other PC",
-  "error.pairing_new_code": "This code no longer works: ask for a new one"
+  "error.pairing_new_code": "This code no longer works: ask for a new one",
+  "set.updates.official": "Official (GitHub)"
 }

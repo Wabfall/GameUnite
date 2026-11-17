@@ -1135,5 +1135,6 @@
   "error.pairing_wait": "Auf dem anderen PC wurde gerade ein Code angezeigt: Warte ein paar Sekunden",
   "error.pairing_paused": "Zu viele falsche Codes: Die Kopplung ist für eine Stunde pausiert",
   "error.pairing_wrong_code": "Falscher Code: Prüfe die sechs Ziffern auf dem anderen PC",
-  "error.pairing_new_code": "Dieser Code gilt nicht mehr: Fordere einen neuen an"
+  "error.pairing_new_code": "Dieser Code gilt nicht mehr: Fordere einen neuen an",
+  "set.updates.official": "Offiziell (GitHub)"
 }

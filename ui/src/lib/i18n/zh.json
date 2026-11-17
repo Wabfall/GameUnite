@@ -1135,5 +1135,6 @@
   "error.pairing_wait": "另一台电脑刚刚显示了代码，请稍等几秒",
   "error.pairing_paused": "错误代码过多：配对已暂停一小时",
   "error.pairing_wrong_code": "代码错误：请核对另一台电脑上的六位数字",
-  "error.pairing_new_code": "此代码已失效，请重新获取"
+  "error.pairing_new_code": "此代码已失效，请重新获取",
+  "set.updates.official": "官方 (GitHub)"
 }

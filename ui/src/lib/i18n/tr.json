@@ -1135,5 +1135,6 @@
   "error.pairing_wait": "Diğer bilgisayarda az önce bir kod gösterildi: birkaç saniye bekle",
   "error.pairing_paused": "Çok fazla yanlış kod: eşleştirme bir saatliğine duraklatıldı",
   "error.pairing_wrong_code": "Yanlış kod: diğer bilgisayardaki altı rakamı kontrol et",
-  "error.pairing_new_code": "Bu kod artık geçerli değil: yeni bir kod iste"
+  "error.pairing_new_code": "Bu kod artık geçerli değil: yeni bir kod iste",
+  "set.updates.official": "Resmi (GitHub)"
 }

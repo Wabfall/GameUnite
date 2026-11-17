@@ -2,10 +2,10 @@
 
 export type UpdateSettings = { 
 /**
- * Off while the repository is private (spec §13).
+ * Checks at startup and from Settings › About.
  */
 enabled: boolean, 
 /**
- * `https://…/latest.json` of the updater; empty: none.
+ * `https://…/latest.json` of the updater; empty: the official GitHub release.
  */
 endpoint: string, };

@@ -530,14 +530,40 @@ impl Default for QualitySettings {
     }
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+/// The `latest.json` the release workflow attaches to every GitHub release.
+pub const DEFAULT_UPDATE_ENDPOINT: &str = concat!(
+    env!("CARGO_PKG_REPOSITORY"),
+    "/releases/latest/download/latest.json"
+);
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default, rename_all = "camelCase")]
 #[ts(export)]
 pub struct UpdateSettings {
-    /// Off while the repository is private (spec §13).
+    /// Checks at startup and from Settings › About.
     pub enabled: bool,
-    /// `https://…/latest.json` of the updater; empty: none.
+    /// `https://…/latest.json` of the updater; empty: the official GitHub release.
     pub endpoint: String,
+}
+
+impl Default for UpdateSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            endpoint: String::new(),
+        }
+    }
+}
+
+impl UpdateSettings {
+    /// The address the updater reads: the one set by hand, else [`DEFAULT_UPDATE_ENDPOINT`].
+    pub fn effective_endpoint(&self) -> &str {
+        if self.endpoint.is_empty() {
+            DEFAULT_UPDATE_ENDPOINT
+        } else {
+            &self.endpoint
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -862,8 +888,19 @@ mod tests {
         assert_eq!(s.input.exit_buttons, vec!["select", "start"]);
         assert!(s.input.profiles.is_empty() && s.input.keyboard.is_empty());
         assert!(s.library.hidden_systems.is_empty() && s.library.system_order.is_empty());
-        assert!(!s.updates.enabled && s.updates.endpoint.is_empty());
+        assert!(s.updates.enabled && s.updates.endpoint.is_empty());
         assert_eq!(validate(&s), Ok(()));
+    }
+
+    #[test]
+    fn update_endpoint_defaults_to_the_github_release() {
+        let mut u = UpdateSettings::default();
+        assert_eq!(
+            u.effective_endpoint(),
+            "https://github.com/Wabfall/GameUnite/releases/latest/download/latest.json"
+        );
+        u.endpoint = "https://example.org/latest.json".into();
+        assert_eq!(u.effective_endpoint(), "https://example.org/latest.json");
     }
 
     #[test]
