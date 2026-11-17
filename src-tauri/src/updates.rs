@@ -1,6 +1,6 @@
-//! Updates (spec §13): `tauri-plugin-updater`, off until `updates.enabled` and an `https://`
-//! endpoint are set (the repository is private). Signature checked with the public key of
-//! `tauri.conf.json`.
+//! Updates (spec §13): `tauri-plugin-updater`, on by default (`updates.enabled`), reading the
+//! `latest.json` of the GitHub release unless `updates.endpoint` names another one. Signature
+//! checked with the public key of `tauri.conf.json`.
 
 use crate::events::UpdateInfo;
 use crate::state::AppState;
@@ -9,10 +9,10 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 
 async fn find(app: &AppHandle) -> Result<Option<Update>, String> {
     let u = app.state::<AppState>().settings().updates;
-    if !u.enabled || u.endpoint.is_empty() {
+    if !u.enabled {
         return Err("updates_off".into());
     }
-    let url = tauri::Url::parse(&u.endpoint)
+    let url = tauri::Url::parse(u.effective_endpoint())
         .map_err(|_| "setting_invalid:updates.endpoint".to_string())?;
     let updater = app
         .updater_builder()

@@ -2669,7 +2669,7 @@ impl AppState {
             log_dir: self.paths.log_dir.display().to_string(),
             portable: self.paths.portable,
             // Android reads the GitHub release directly (A3.3), without an updater endpoint.
-            updates_ready: cfg!(target_os = "android") || (u.enabled && !u.endpoint.is_empty()),
+            updates_ready: cfg!(target_os = "android") || u.enabled,
         }
     }
 
@@ -3197,7 +3197,7 @@ mod tests {
         );
         assert!(s.test_event("nope").is_err());
         assert_eq!(s.about().version, env!("CARGO_PKG_VERSION"));
-        assert!(!s.about().updates_ready);
+        assert!(s.about().updates_ready, "updates are on by default");
         assert!(s.folder("themes").unwrap().is_dir());
         assert!(s.folder("x").is_err());
     }

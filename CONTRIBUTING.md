@@ -42,7 +42,7 @@ npm run e2e
 
 ## Conventions
 
-- **Language**: code, identifiers, comments, commit messages and documentation are in English. The UI is translated into English and French: every new user-facing string goes into both `ui/src/lib/i18n/en.json` and `ui/src/lib/i18n/fr.json` (a test checks that no key is missing).
+- **Language**: code, identifiers, comments, commit messages and documentation are in English. The UI ships in 14 languages (`ui/src/lib/i18n/languages.ts`): every new user-facing string gets a key in every `ui/src/lib/i18n/*.json` file, translated, with the same `{placeholders}` (`.claude/skills/gameunite-i18n/SKILL.md` explains how; a test checks that no key or placeholder is missing).
 - **Commits**: [Conventional Commits](https://www.conventionalcommits.org/) with a scope, for example `feat(launcher): …`, `fix(ui): …`, `docs(design): …`, `test(e2e): …`.
 - **Tests**: new behavior comes with tests. Domain logic belongs in the crates (`crates/gu-*`), which do not depend on Tauri and are easy to unit test.
 - **ES-DE files**: GameUnite must never lose data in an ES-DE install. Writers preserve unknown fields and are tested with a read → write → read round trip.

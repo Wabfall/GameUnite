@@ -1167,5 +1167,6 @@
   "error.pairing_wait": "Na drugim komputerze właśnie pojawił się kod: odczekaj kilka sekund",
   "error.pairing_paused": "Zbyt wiele błędnych kodów: parowanie wstrzymane na godzinę",
   "error.pairing_wrong_code": "Błędny kod: sprawdź sześć cyfr na drugim komputerze",
-  "error.pairing_new_code": "Ten kod już nie działa: poproś o nowy"
+  "error.pairing_new_code": "Ten kod już nie działa: poproś o nowy",
+  "set.updates.official": "Oficjalny (GitHub)"
 }

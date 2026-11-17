@@ -676,7 +676,7 @@ function advancedItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
             kind: "action" as const,
             id: "endpoint",
             label: t("set.updates.endpoint"),
-            value: s.updates.endpoint || t("set.none"),
+            value: s.updates.endpoint || t("set.updates.official"),
             run: () => a.editPath("updates.endpoint", t("set.updates.endpoint"), s.updates.endpoint || null),
           },
         ]),

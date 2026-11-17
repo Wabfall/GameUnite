@@ -26,8 +26,8 @@ last_width = 3440
 last_height = 1360
 
 [sys.files]
-bootrom_path = 'C:\Users\Wabfall\scoop\apps\xemu\current\bootrom\mcpx_1.0.bin'
-flashrom_path = 'C:\Users\Wabfall\scoop\apps\xemu\current\flashrom\Complex_4627.bin'
-eeprom_path = 'C:\Users\Wabfall\scoop\apps\xemu\current\eeprom\eeprom.bin'
-hdd_path = 'C:\Users\Wabfall\scoop\apps\xemu\current\hdd\xbox_hdd.qcow2'
+bootrom_path = 'C:\Users\user\scoop\apps\xemu\current\bootrom\mcpx_1.0.bin'
+flashrom_path = 'C:\Users\user\scoop\apps\xemu\current\flashrom\Complex_4627.bin'
+eeprom_path = 'C:\Users\user\scoop\apps\xemu\current\eeprom\eeprom.bin'
+hdd_path = 'C:\Users\user\scoop\apps\xemu\current\hdd\xbox_hdd.qcow2'
 

@@ -1135,5 +1135,6 @@
   "error.pairing_wait": "Un codice è appena comparso sull'altro PC: aspetta qualche secondo",
   "error.pairing_paused": "Troppi codici errati: l'associazione è sospesa per un'ora",
   "error.pairing_wrong_code": "Codice errato: controlla le sei cifre sull'altro PC",
-  "error.pairing_new_code": "Questo codice non è più valido: chiedine uno nuovo"
+  "error.pairing_new_code": "Questo codice non è più valido: chiedine uno nuovo",
+  "set.updates.official": "Ufficiale (GitHub)"
 }
