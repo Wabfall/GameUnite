@@ -292,6 +292,36 @@ fn warns_when_the_rom_folder_is_missing() {
 }
 
 #[test]
+fn no_missing_rom_folder_warning_once_the_player_picked_folders() {
+    // Android: the default `files/ROMs` never exists, the player picks a SAF folder instead.
+    let home = tempfile::tempdir().unwrap();
+    let picked = home.path().join("picked");
+    std::fs::create_dir_all(&picked).unwrap();
+    let s = Settings {
+        rom_dir: Some(home.path().join("no-such-roms")),
+        library: LibrarySettings {
+            roots: vec![LibraryRoot {
+                id: "r1".into(),
+                path: picked,
+                tree: None,
+                system: None,
+                watch: true,
+            }],
+            ..LibrarySettings::default()
+        },
+        ..Settings::default()
+    };
+    let src = load_sources(&s, home.path(), &home.path().join("systems"));
+    assert!(
+        !src.warnings
+            .iter()
+            .any(|w| w.contains("ROM folder not found")),
+        "{:?}",
+        src.warnings
+    );
+}
+
+#[test]
 fn without_es_de_the_built_in_systems_are_used() {
     let home = tempfile::tempdir().unwrap();
     let settings = Settings {
