@@ -75,9 +75,10 @@ test("a Steam install is followed from Install to Play", async ({ gu }) => {
   fs.writeFileSync(manifestPath, MIDDLE);
   await expect(gu.page.locator(".install-panel.downloading")).toContainText("Go", { timeout: 15_000 });
 
-  // The Downloads screen opens with X on the home while the queue has items.
+  // The Downloads screen is in the quick menu while the queue has items (X only mutes).
   await gu.tab("home");
-  await gu.nav("sound");
+  await gu.nav("menu");
+  await gu.pick(/Téléchargements/);
   await expect(gu.page.locator(".downloads .dl-current")).toHaveAttribute("data-current", "steam:1145360");
   await expect(gu.page.locator(".downloads .dl-current")).toContainText("Hades");
 

@@ -13,6 +13,7 @@
   import type { GameQuality } from "../lib/bindings/GameQuality";
   import { biasLabel, openGameQuality } from "../lib/gamequality";
   import { discName, storeLabel } from "../lib/launch";
+  import { biosLines, preflight, type Preflight } from "../lib/preflight";
   import { art, has, mediaUrl } from "../lib/media";
   import { PreviewPlayer } from "../lib/preview";
   import { systemAccent } from "../lib/theme";
@@ -41,6 +42,8 @@
   let cheevosId = -1;
   let cheevosSeenVersion = -1;
   let hosts = $state<ClientHostView[]>([]);
+  /** What would stop the game, said before Play rather than after a failed launch. */
+  let warn = $state<Preflight>({ emulatorMissing: null, biosMissing: false });
 
   const g = $derived(d?.summary);
   const bg = $derived(g ? art(g, "backdrop") : null);
@@ -68,6 +71,10 @@
         api.resumeState(id).catch(() => null),
       ]);
       gq = d && d.summary.systemId !== "pcgames" ? await api.gameQuality(id).catch(() => null) : null;
+      warn =
+        d && !d.remote && !d.localRunner && d.summary.systemId !== "pcgames"
+          ? preflight(d.summary.systemId, choice, await biosLines())
+          : { emulatorMissing: null, biosMissing: false };
       if (!d) failed = true;
     } catch {
       failed = true;
@@ -258,6 +265,20 @@
               </button>
             {/if}
           </div>
+          {#if ui.mode === "full" && (warn.emulatorMissing || warn.biosMissing)}
+            <div class="g-warn">
+              {#if warn.emulatorMissing}
+                <button class="fx chipb warn" data-act="warn-emu" tabindex="-1" onclick={() => ui.open({ kind: "emulators" })}>
+                  {t("game.warn.emulator", { name: warn.emulatorMissing })}
+                </button>
+              {/if}
+              {#if warn.biosMissing}
+                <button class="fx chipb warn" data-act="warn-bios" tabindex="-1" onclick={() => ui.open({ kind: "system_files" })}>
+                  {t("game.warn.bios")}
+                </button>
+              {/if}
+            </div>
+          {/if}
           {#if d.localRunner}<p class="g-note">{t("androidApps.note")}</p>{/if}
           {#if d.description}<p class="desc">{d.description}</p>{/if}
         </div>

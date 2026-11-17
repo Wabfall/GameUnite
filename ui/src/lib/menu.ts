@@ -27,6 +27,7 @@ export type MenuAction =
   | "settings"
   | "exclude_pc"
   | "screensaver"
+  | "downloads"
   | "mode"
   | "stop_game"
   | "quit";
@@ -48,6 +49,8 @@ export type MenuCtx = {
   showHidden: boolean;
   /** Name of the game running (GameUnite brought in front during a game). */
   playing?: string;
+  /** Downloads are queued or running: their page is one entry away. */
+  downloads?: boolean;
 };
 
 export type MenuGroupId = "top" | "list" | "game" | "system" | "collection" | "app";
@@ -81,7 +84,10 @@ export function menuGroups(c: MenuCtx): MenuGroup[] {
     if (c.collectionsTab) col.push(c.showHidden ? "hide_hidden" : "show_hidden");
     groups.push({ id: "collection", entries: col });
   }
-  groups.push({ id: "app", entries: full ? ["settings", "screensaver", "mode", "quit"] : ["screensaver", "mode", "quit"] });
+  const app: MenuAction[] = full ? ["settings"] : [];
+  if (c.downloads) app.push("downloads");
+  app.push("screensaver", "mode", "quit");
+  groups.push({ id: "app", entries: app });
   return groups.filter((g) => g.entries.length);
 }
 

@@ -308,10 +308,7 @@
         favKey();
         break;
       case "sound":
-        if (!ui.pages.length && ui.tab === "home" && ui.downloads.items.length > 0) {
-          void ui.open({ kind: "downloads" });
-          break;
-        }
+        // Only the sound: the downloads page is in the top bar and the quick menu.
         ui.toggleSound();
         break;
       case "tab_prev":

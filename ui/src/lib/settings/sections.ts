@@ -211,8 +211,7 @@ function startupItems(_s: Settings, _c: SectionCtx, a: Actions): Item[] {
   ];
 }
 
-function launchItems(s: Settings, _c: SectionCtx, a: Actions): Item[] {
-  const secs = (list: number[]) => list.map((n) => ({ value: n, label: `${n} s` }));
+function launchItems(_s: Settings, _c: SectionCtx, _a: Actions): Item[] {
   return [
     {
       kind: "choice",
@@ -224,15 +223,6 @@ function launchItems(s: Settings, _c: SectionCtx, a: Actions): Item[] {
         label: t(`set.emulatorWindow.${v}`),
         detail: v === "windowed" ? t("set.emulatorWindow.windowedDetail") : undefined,
       })),
-    },
-    { kind: "choice", id: "killAfterS", label: t("set.killAfter"), path: "launch.killAfterS", options: secs([3, 6, 10, 15, 30]), needs: "canWatchProcess" },
-    { kind: "choice", id: "pcKillAfterS", label: t("set.pcKillAfter"), path: "launch.pcKillAfterS", options: secs([6, 12, 20, 30, 60]), needs: "canKillGame" },
-    {
-      kind: "action",
-      id: "selfExit",
-      label: t("set.selfExit"),
-      value: s.launch.selfExitEmulators.join(", ") || t("set.none"),
-      run: () => a.editList("launch.selfExitEmulators", t("set.selfExit"), s.launch.selfExitEmulators),
     },
     { kind: "sep", id: "sep1" },
     toggle("pauseInterface", t("set.pauseInterface"), "launch.pauseInterface"),
@@ -328,14 +318,13 @@ function cheevosItems(_s: Settings, c: SectionCtx, _a: Actions): Item[] {
   ];
 }
 
+/** ES-DE is part of this library: its paths are set or its systems were read. Otherwise the
+ * ES-DE lines (write-back, duplicates) mean nothing to the user and stay hidden. */
+export function usesEsde(s: Settings, c: SectionCtx): boolean {
+  return !!(s.esdeDataDir || s.esdeInstallDir) || c.systems.some((x) => x.source === "esde");
+}
+
 function libraryItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
-  const path = (id: string, key: "esdeDataDir" | "esdeInstallDir" | "romDir"): Item => ({
-    kind: "action",
-    id,
-    label: t(`set.${key}`),
-    value: s[key] ?? t("set.path.auto"),
-    run: () => a.editPath(key, t(`set.${key}`), s[key]),
-  });
   const shown = c.systems.filter((x) => !s.library.hiddenSystems.includes(x.id)).length;
   return [
     {
@@ -353,14 +342,11 @@ function libraryItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
       run: a.openUnrecognised,
     },
     { kind: "sep", id: "sep0" },
-    path("romDir", "romDir"),
-    path("esdeDataDir", "esdeDataDir"),
-    path("esdeInstallDir", "esdeInstallDir"),
     { kind: "action", id: "systems", label: t("set.systems"), value: `${shown} / ${c.systems.length}`, run: a.openSystemsEditor },
     { kind: "sep", id: "sep1" },
     toggle("showHidden", t("set.showHiddenGames"), "library.showHiddenGames"),
     { kind: "action", id: "importFrontend", label: t("frontends.settings"), run: a.openImportFrontend },
-    toggle("writeBack", t("set.writeBack"), "esde.writeBack"),
+    ...(usesEsde(s, c) ? [toggle("writeBack", t("set.writeBack"), "esde.writeBack")] : []),
     { kind: "sep", id: "sep2" },
     {
       kind: "choice",
@@ -512,7 +498,7 @@ function storesItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
     },
     { kind: "sep", id: "sep2" },
     toggle("showOwned", t("store.showOwned"), "pcGames.showOwned"),
-    toggle("dupes", t("set.hideEsdeDuplicates"), "pcGames.hideEsdeDuplicates"),
+    ...(usesEsde(s, c) ? [toggle("dupes", t("set.hideEsdeDuplicates"), "pcGames.hideEsdeDuplicates")] : []),
     {
       kind: "action",
       id: "exclude",
@@ -691,6 +677,51 @@ function homeItems(_s: Settings, c: SectionCtx, a: Actions): Item[] {
   ];
 }
 
+/** What only a tinkerer changes: forced-quit delays, ES-DE paths, event scripts, files. */
+function advancedItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
+  const secs = (list: number[]) => list.map((n) => ({ value: n, label: `${n} s` }));
+  const path = (id: string, key: "esdeDataDir" | "esdeInstallDir" | "romDir"): Item => ({
+    kind: "action",
+    id,
+    label: t(`set.${key}`),
+    value: s[key] ?? t("set.path.auto"),
+    run: () => a.editPath(key, t(`set.${key}`), s[key]),
+  });
+  const ab = c.about;
+  const android = ui.capabilities?.platform === "android";
+  return [
+    { kind: "choice", id: "killAfterS", label: t("set.killAfter"), path: "launch.killAfterS", options: secs([3, 6, 10, 15, 30]), needs: "canWatchProcess" },
+    { kind: "choice", id: "pcKillAfterS", label: t("set.pcKillAfter"), path: "launch.pcKillAfterS", options: secs([6, 12, 20, 30, 60]), needs: "canKillGame" },
+    {
+      kind: "action",
+      id: "selfExit",
+      label: t("set.selfExit"),
+      value: s.launch.selfExitEmulators.join(", ") || t("set.none"),
+      run: () => a.editList("launch.selfExitEmulators", t("set.selfExit"), s.launch.selfExitEmulators),
+    },
+    { kind: "sep", id: "sepEsde" },
+    path("romDir", "romDir"),
+    path("esdeDataDir", "esdeDataDir"),
+    path("esdeInstallDir", "esdeInstallDir"),
+    { kind: "sep", id: "sepEvents" },
+    ...eventsItems(s, c, a),
+    { kind: "sep", id: "sepFiles" },
+    ...(android
+      ? []
+      : [
+          {
+            kind: "action" as const,
+            id: "endpoint",
+            label: t("set.updates.endpoint"),
+            value: s.updates.endpoint || t("set.none"),
+            run: () => a.editPath("updates.endpoint", t("set.updates.endpoint"), s.updates.endpoint || null),
+          },
+        ]),
+    { kind: "action", id: "config", label: t("set.openConfig"), value: ab?.configDir ?? "", run: () => a.openFolder("config") },
+    { kind: "action", id: "logs", label: t("set.openLogs"), run: () => a.openFolder("logs") },
+  ];
+}
+
 function eventsItems(_s: Settings, c: SectionCtx, a: Actions): Item[] {
   return [
     ...c.scripts.map(
@@ -719,22 +750,10 @@ function aboutItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
   const android = ui.capabilities?.platform === "android";
   return [
     { kind: "info", id: "version", label: "GameUnite", value: ab ? `${ab.version}${ab.portable ? ` · ${t("set.portable")}` : ""}` : "" },
-    { kind: "action", id: "config", label: t("set.openConfig"), value: ab?.configDir ?? "", run: () => a.openFolder("config") },
-    { kind: "action", id: "logs", label: t("set.openLogs"), run: () => a.openFolder("logs") },
-    { kind: "sep", id: "sep1" },
-    ...(android
-      ? []
-      : [
-          toggle("updates", t("set.updates"), "updates.enabled"),
-          {
-            kind: "action" as const,
-            id: "endpoint",
-            label: t("set.updates.endpoint"),
-            value: s.updates.endpoint || t("set.none"),
-            run: () => a.editPath("updates.endpoint", t("set.updates.endpoint"), s.updates.endpoint || null),
-          },
-        ]),
+    ...(android ? [] : [toggle("updates", t("set.updates"), "updates.enabled")]),
     { kind: "action", id: "check", label: t("set.update.check"), value: android || ab?.updatesReady ? "" : t("error.updates_off"), run: a.checkUpdate },
+    { kind: "sep", id: "sep1" },
+    ...setupItems(s, c, a),
     { kind: "sep", id: "sep2" },
     { kind: "action", id: "reset", label: t("set.reset"), danger: true, run: a.resetSettings },
   ];
@@ -889,6 +908,8 @@ function themeItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
   }
   items.push(
     { kind: "sep", id: "sep2" },
+    ...homeItems(s, c, a),
+    { kind: "sep", id: "sep3" },
     {
       kind: "choice",
       id: "density",
@@ -983,7 +1004,6 @@ function setupItems(_s: Settings, c: SectionCtx, a: Actions): Item[] {
       label: t("setup.skipped"),
       value: skipped ? t("setup.skipped.n", { n: skipped }) : t("setup.skipped.none"),
     },
-    { kind: "sep", id: "setupSep" },
     ...failed.map(
       (step): Item => ({
         kind: "action",
@@ -1001,7 +1021,6 @@ type Builder = (s: Settings, c: SectionCtx, a: Actions) => Item[];
 /** Filled section by section (tasks 14 to 18). */
 const BUILDERS: Partial<Record<SectionId, Builder>> = {
   interface: interfaceItems,
-  home: homeItems,
   controls: controlsItems,
   launch: launchItems,
   emulators: emulatorsItems,
@@ -1014,8 +1033,7 @@ const BUILDERS: Partial<Record<SectionId, Builder>> = {
   saver: saverItems,
   theme: themeItems,
   parental: parentalItems,
-  events: eventsItems,
-  setup: setupItems,
+  advanced: advancedItems,
   about: aboutItems,
   gamepads: gamepadsItems,
   startup: startupItems,

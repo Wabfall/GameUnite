@@ -41,14 +41,13 @@ const everyCtx: SectionCtx = { ...emptyContext(), about: { version: "0.1.0", con
 describe("settings sections", () => {
   beforeEach(() => setLanguage("fr"));
 
-  it("five groups, games first, every section listed once", () => {
-    expect(SECTION_GROUPS.map((g) => g.id)).toEqual(["games", "library", "interface", "family", "system"]);
+  it("four groups, games first, every section listed once", () => {
+    expect(SECTION_GROUPS.map((g) => g.id)).toEqual(["games", "library", "interface", "system"]);
     expect(SECTIONS).toEqual([
       "emulators", "quality", "gamepads", "launch", "cheevos",
       "library", "stores", "scraper",
-      "interface", "theme", "home", "controls", "saver",
-      "parental",
-      "startup", "remote", "host", "events", "setup", "about",
+      "interface", "theme", "controls", "saver", "parental",
+      "startup", "remote", "host", "advanced", "about",
     ]);
     expect(new Set(SECTIONS).size).toBe(SECTIONS.length);
   });
@@ -72,7 +71,7 @@ describe("settings sections", () => {
     expect(src.options.map((o) => o.value)).toEqual(["all", "favorites", "collection:Canapé"]);
   });
 
-  it("Launching, Library, Events and About have their lines", () => {
+  it("Launching, Library, Advanced and About have their lines", () => {
     const full = {
       ...settings,
       launch: { emulatorWindow: "fullscreen", exitCombo: true, killAfterS: 6, pcKillAfterS: 12, selfExitEmulators: ["retroarch"], pauseInterface: true, minimizeOnLaunch: false, returnToFront: true, trackPlaytime: true, emulatorLogs: {} },
@@ -96,16 +95,22 @@ describe("settings sections", () => {
       about: { version: "0.1.0", configDir: "C:\\cfg", logDir: "C:\\logs", portable: false, updatesReady: false },
     };
     const ids = (id: Parameters<typeof sectionItems>[0]) => sectionItems(id, full, ctx, noActions).map((i) => i.id);
-    expect(ids("launch")).toContain("killAfterS");
-    expect(ids("launch")[0]).toBe("emulatorWindow");
+    expect(ids("launch")).toEqual(["emulatorWindow", "sep1", "pauseInterface", "minimizeOnLaunch", "returnToFront", "trackPlaytime"]);
     expect(ids("launch")).not.toContain("writeBack");
     expect(ids("launch")).not.toContain("exitCombo");
     expect(ids("launch")).not.toContain("emulators");
-    expect(ids("library")).toContain("writeBack");
+    // No ES-DE in this library: its lines stay hidden.
+    expect(ids("library")).not.toContain("writeBack");
+    expect(ids("library")).not.toContain("romDir");
     const lib = sectionItems("library", full, ctx, noActions);
     expect(lib.find((i) => i.id === "systems")).toMatchObject({ value: "1 / 2" });
-    expect(ids("events")).toEqual(["ev:game-start", "timeout", "folder"]);
-    expect(ids("about")[0]).toBe("version");
+    expect(ids("advanced")).toEqual([
+      "killAfterS", "pcKillAfterS", "selfExit",
+      "sepEsde", "romDir", "esdeDataDir", "esdeInstallDir",
+      "sepEvents", "ev:game-start", "timeout", "folder",
+      "sepFiles", "endpoint", "config", "logs",
+    ]);
+    expect(ids("about")).toEqual(["version", "updates", "check", "sep1", "run", "skipped", "sep2", "reset"]);
     expect(ids("parental")).toEqual(["mode", "code", "maxAge", "kidCollections", "kidRows"]);
   });
 
@@ -164,7 +169,7 @@ describe("settings sections", () => {
     const salon = { id: "salon", name: "Salon", builtin: true, theme: {} } as never;
     const ids = (theme: unknown) =>
       sectionItems("theme", s, { ...emptyContext(), theme: theme as never }, noActions).map((i) => i.id);
-    expect(ids(salon)).toEqual(["theme", "duplicate", "sep2", "density", "textScale", "overscan"]);
+    expect(ids(salon)).toEqual(["theme", "duplicate", "sep2", "rows", "reset", "sep3", "density", "textScale", "overscan"]);
     const mine = {
       id: "bleu",
       name: "Bleu",
@@ -181,7 +186,7 @@ describe("settings sections", () => {
     };
     expect(ids(mine)).toEqual([
       "theme", "duplicate", "sep1", "accent", "background", "favorite", "sizes", "radius", "blur", "dim", "anchor", "videos", "animations", "delete",
-      "sep2", "density", "textScale", "overscan",
+      "sep2", "rows", "reset", "sep3", "density", "textScale", "overscan",
     ]);
     const accent = sectionItems("theme", s, { ...emptyContext(), theme: mine as never }, noActions).find((i) => i.id === "accent");
     expect(accent).toMatchObject({ value: "Bleu" });
@@ -196,8 +201,15 @@ describe("settings sections", () => {
     expect(opts.find((o) => o.value === "salon")?.image).toBeUndefined();
   });
 
-  it("Home: the editor and the default home", () => {
-    expect(sectionItems("home", settings, emptyContext(), noActions).map((i) => i.id)).toEqual(["rows", "reset"]);
+  it("Library and PC games: the ES-DE lines only when ES-DE is used", () => {
+    const esde = { ...emptyContext(), systems: [{ id: "snes", fullName: "Super Nintendo", manufacturer: "Nintendo", gameCount: 3, hidden: false, source: "esde" }] } as SectionCtx;
+    const ids = (sec: "library" | "stores", s: Settings, c: SectionCtx) => sectionItems(sec, s, c, noActions).map((i) => i.id);
+    expect(ids("library", every, esde)).toContain("writeBack");
+    expect(ids("stores", every, esde)).toContain("dupes");
+    expect(ids("library", every, emptyContext())).not.toContain("writeBack");
+    expect(ids("stores", every, emptyContext())).not.toContain("dupes");
+    const path = { ...every, esdeDataDir: "D:\\ES-DE" } as Settings;
+    expect(ids("library", path, emptyContext())).toContain("writeBack");
   });
 
   it("Scraper: the screen first, then what to fill", () => {
@@ -214,7 +226,7 @@ describe("settings sections", () => {
       "gog", "gogAccount", "gogPhone", "toolsNote",
       "ubisoft", "ea", "battlenet", "xbox",
       "sep1", "gogLocal", "legendaryLocal",
-      "sep2", "showOwned", "dupes", "exclude",
+      "sep2", "showOwned", "exclude",
       "sep3", "pauseDownloads",
     ]);
   });

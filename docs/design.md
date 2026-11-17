@@ -310,12 +310,11 @@ Every action can be remapped (controller and keyboard); profiles are saved per c
 
 ## 11. Settings
 
-Sections in five titled groups (spec `2026-11-14-menus-reorganisation-design.md`), all also stored in `settings.json`. Rule: each setting has one home; elsewhere only a shortcut that opens the same dialog.
-- **Games and emulation**: **Emulators** (manage, emulator per system, system files), **Default quality** (level, widescreen when a patch exists), **In-game controllers** (players, exit combo and its buttons), **Launching** (window, forced-kill delays, emulators that handle exiting, UI pause, minimise, return to the front, play time), **Achievements**.
-- **Library**: **Folders and systems** (game folders, unrecognised, ROM and ES-DE folders, systems shown and their order, hidden games, import from another frontend, ES-DE write-back, purge, re-import, warnings), **PC games** (each store and its account, local tools, owned games, duplicates, exclusions, downloads while playing), **Scraper**.
-- **Interface**: **Language and sounds** (language, video previews, UI sounds), **Theme and display**, **Home** (row editor), **Navigation** (glyphs, Nintendo A/B swap, GameUnite's controller and keyboard mapping), **Screensaver**.
-- **Family**: **Modes and parental controls** (mode, code, age rule, collections and rows visible in Kid mode).
-- **System**: **Startup** (full screen, start with Windows, add to Steam, Android home app), **Play on another PC**, **Share this PC**, **Events**, **Setup assistant**, **About**.
+Sections in four titled groups (spec `2026-11-14-menus-reorganisation-design.md`, then the UX audit of 2026-11-17), all also stored in `settings.json`. Rule: each setting has one home; elsewhere only a shortcut that opens the same dialog. What only a tinkerer changes lives in **Advanced**, so the other sections read as a couch user's settings.
+- **Games and emulation**: **Emulators** (manage, emulator per system, system files), **Default quality** (level, widescreen when a patch exists), **In-game controllers** (players, exit combo and its buttons), **Launching** (window, UI pause, minimise, return to the front, play time), **Achievements**.
+- **Library**: **Folders and systems** (game folders, unrecognised, systems shown and their order, hidden games, import from another frontend, ES-DE write-back, purge, re-import, warnings), **PC games** (each store and its account, local tools, owned games, duplicates, exclusions, downloads while playing), **Info and images** (the scraper). The ES-DE lines (write-back, PC duplicates) only show when ES-DE is part of the library (an ES-DE path is set or a system comes from ES-DE).
+- **Interface**: **Language and sounds** (language, video previews, UI sounds), **Theme and home** (theme, its colours, home rows, density, text size, overscan), **Navigation** (glyphs, Nintendo A/B swap, GameUnite's controller and keyboard mapping), **Screensaver**, **Modes and parental controls** (mode, code, age rule, collections and rows visible in Kid mode).
+- **System**: **Startup** (full screen, start with the system, add to Steam, Android home app), **Remote play**, **Share this PC**, **Advanced** (forced-kill delays, emulators that handle exiting, ROM and ES-DE folders, event scripts, update address, configuration and log folders), **About** (version, updates, setup assistant and its skipped or failed steps, reset).
 
 ## 12. Errors, logging, security
 

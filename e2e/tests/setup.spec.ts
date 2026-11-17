@@ -59,8 +59,8 @@ test.describe("première installation", () => {
     const title = gu.view.locator(".setup-intro h1");
     await expect(title).toHaveText(/\S/, { timeout: 20_000 });
     const first = await title.textContent();
-    // Only the setup's own commands: A chooses, Menu continues.
-    await expect(gu.page.locator(".hints .hint")).toHaveText([/Retour/, /Passer/, /Choisir/, /Continuer/]);
+    // Only the setup's own commands; the focus is on Continue, so A says Continue.
+    await expect(gu.page.locator(".hints .hint")).toHaveText([/Retour/, /Passer/, /C.est parti/]);
     // The focus starts on the on-screen Continue button.
     await expect(gu.view.locator("[data-setup-next]")).toHaveClass(/\bf\b/);
     await gu.view.locator("[data-setup-next]").click();
@@ -83,7 +83,7 @@ test.describe("première installation", () => {
     expect(skipped).toBeGreaterThanOrEqual(6);
     await gu.nav("menu");
     await gu.pick(/Réglages|Settings/);
-    await gu.view.locator('.set-sec[data-sec="setup"]').click();
+    await gu.view.locator('.set-sec[data-sec="about"]').click();
     await expect(gu.view.locator('[data-item="skipped"]')).toContainText(String(skipped));
   });
 });
