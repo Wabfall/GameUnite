@@ -5,6 +5,7 @@ pub mod client;
 pub mod local;
 pub mod mdns;
 pub mod pairing;
+pub mod phone;
 pub mod server;
 pub mod wake;
 

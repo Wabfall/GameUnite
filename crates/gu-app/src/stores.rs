@@ -78,6 +78,67 @@ pub fn steam_id(setting: Option<&str>) -> Option<String> {
         })
 }
 
+/// A Steam account as a person types it: a SteamID64, a profile link, or the custom name of
+/// `steamcommunity.com/id/<name>`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SteamAccount {
+    Id(String),
+    Vanity(String),
+}
+
+/// `None` when the text cannot be a Steam account.
+pub fn parse_steam_account(input: &str) -> Option<SteamAccount> {
+    let s = input.trim().trim_end_matches('/');
+    let is_id =
+        |x: &str| x.len() == 17 && x.starts_with("7656") && x.bytes().all(|b| b.is_ascii_digit());
+    let is_name = |x: &str| {
+        (2..=32).contains(&x.len())
+            && x.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+    };
+    if is_id(s) {
+        return Some(SteamAccount::Id(s.to_string()));
+    }
+    if let Some((_, rest)) = s.split_once("steamcommunity.com/") {
+        let mut parts = rest.split(['/', '?', '#']);
+        return match (parts.next(), parts.next()) {
+            (Some("profiles"), Some(id)) if is_id(id) => Some(SteamAccount::Id(id.to_string())),
+            (Some("id"), Some(name)) if is_name(name) => {
+                Some(SteamAccount::Vanity(name.to_string()))
+            }
+            _ => None,
+        };
+    }
+    is_name(s).then(|| SteamAccount::Vanity(s.to_string()))
+}
+
+/// The SteamID64 of what was typed; a custom name is asked to Steam with the key.
+pub fn resolve_steam_account(http: &dyn Http, key: &str, input: &str) -> anyhow::Result<String> {
+    match parse_steam_account(input) {
+        Some(SteamAccount::Id(id)) => Ok(id),
+        Some(SteamAccount::Vanity(name)) => {
+            let url = format!(
+                "https://api.steampowered.com/ISteamUser/ResolveVanityURL/v1/?key={key}&vanityurl={name}"
+            );
+            let r = http.get(&url).map_err(|e| anyhow::anyhow!(e))?;
+            if r.status != 200 {
+                anyhow::bail!("Steam answered {}", r.status);
+            }
+            let v: serde_json::Value = serde_json::from_slice(&r.body)?;
+            match (
+                v["response"]["success"].as_i64(),
+                v["response"]["steamid"].as_str(),
+            ) {
+                (Some(1), Some(id)) => Ok(id.to_string()),
+                _ => anyhow::bail!("no Steam profile is called {name}"),
+            }
+        }
+        None => {
+            anyhow::bail!("not a Steam profile: give its link, its SteamID64 or its custom name")
+        }
+    }
+}
+
 /// "Disconnect": forgets the key and the cached list.
 pub fn disconnect_steam(cache_dir: &Path, secrets: &dyn Secrets) -> anyhow::Result<()> {
     credentials::set_steam_key(secrets, "")?;
@@ -395,6 +456,60 @@ mod tests {
     use gu_http::FakeHttp;
 
     const ANSWER: &str = r#"{"response":{"game_count":1,"games":[{"appid":10,"name":"Counter-Strike","playtime_forever":60}]}}"#;
+
+    #[test]
+    fn a_steam_account_is_an_id_a_profile_link_or_a_custom_name() {
+        let id = |x: &str| Some(SteamAccount::Id(x.to_string()));
+        let name = |x: &str| Some(SteamAccount::Vanity(x.to_string()));
+        assert_eq!(
+            parse_steam_account(" 76561197960287930 "),
+            id("76561197960287930")
+        );
+        assert_eq!(
+            parse_steam_account("https://steamcommunity.com/profiles/76561197960287930/"),
+            id("76561197960287930")
+        );
+        assert_eq!(
+            parse_steam_account("steamcommunity.com/id/gabelogannewell?l=french"),
+            name("gabelogannewell")
+        );
+        assert_eq!(
+            parse_steam_account("gabelogannewell"),
+            name("gabelogannewell")
+        );
+        assert_eq!(
+            parse_steam_account("https://steamcommunity.com/groups/x"),
+            None
+        );
+        assert_eq!(parse_steam_account("not a profile"), None);
+        assert_eq!(parse_steam_account(""), None);
+    }
+
+    #[test]
+    fn a_custom_name_is_asked_to_steam() {
+        let http = FakeHttp::new();
+        http.on(
+            "vanityurl=gabe",
+            200,
+            r#"{"response":{"steamid":"76561197960287930","success":1}}"#,
+        );
+        http.on(
+            "vanityurl=nobody",
+            200,
+            r#"{"response":{"success":42,"message":"No match"}}"#,
+        );
+        assert_eq!(
+            resolve_steam_account(&http, "KEY", "gabe").unwrap(),
+            "76561197960287930"
+        );
+        assert!(resolve_steam_account(&http, "KEY", "nobody").is_err());
+        // An id needs no call.
+        assert_eq!(
+            resolve_steam_account(&http, "KEY", "76561197960287930").unwrap(),
+            "76561197960287930"
+        );
+        assert!(resolve_steam_account(&http, "KEY", "not a profile").is_err());
+    }
 
     #[test]
     fn refresh_writes_the_cache_and_the_import_reads_it() {

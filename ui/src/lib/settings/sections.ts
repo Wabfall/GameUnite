@@ -28,6 +28,7 @@ import { collectionName } from "../collections";
 import { buttonLabel, defaultActions } from "../glyphs";
 import { LANGUAGES as UI_LANGUAGES, plural, locale, t } from "../i18n";
 import { MEDIA_BASE } from "../media";
+import { signIn } from "../phonelogin";
 import { KEY_ACTIONS, keyMap, prettyKey } from "../keymap";
 import { hostLabel, hostState } from "../remote";
 import { textOn } from "../theme";
@@ -274,31 +275,8 @@ function qualityItems(_s: Settings, c: SectionCtx, _a: Actions): Item[] {
 }
 
 function cheevosItems(_s: Settings, c: SectionCtx, _a: Actions): Item[] {
-  const login = () =>
-    ui.askText(t("cheevos.user"), "", (user) =>
-      ui.askText(
-        t("cheevos.key"),
-        "",
-        (key) =>
-          ui.askText(
-            t("cheevos.password"),
-            "",
-            async (password) => {
-              try {
-                await ui.withSecretFallback(() => api.cheevosLogin(user, key, password));
-                await ui.closeModal();
-                ui.settingsVersion++;
-                ui.notify(t("cheevos.login.done"));
-              } catch (e) {
-                await ui.closeModal();
-                ui.notify(ui.errorText(e));
-              }
-            },
-            { secret: true },
-          ),
-        { hint: t("cheevos.key_hint") },
-      ),
-    );
+  // A QR code: the phone types the key and the password (UX audit 2026-11-17).
+  const login = () => signIn("cheevos");
   const logout = async () => {
     if (!(await ui.confirm(t("cheevos.logout"), t("cheevos.logout")))) return;
     try {
@@ -405,23 +383,8 @@ function storesItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
   const value = connected
     ? [st?.steamId ?? "", when ? t("store.steam.refreshed", { when }) : ""].filter(Boolean).join(" · ")
     : t("store.steam.connect");
-  const connect = () =>
-    ui.askText(
-      t("store.steam.key"),
-      "",
-      async (key) => {
-        try {
-          const n = await ui.withSecretFallback(() => api.steamConnect(key));
-          await ui.closeModal();
-          ui.settingsVersion++;
-          ui.notify(t("store.steam.connected", { n }));
-        } catch (e) {
-          await ui.closeModal();
-          ui.notify(ui.errorText(e));
-        }
-      },
-      { hint: t("store.steam.key_hint"), secret: true },
-    );
+  // A QR code: the phone types the key, and the profile when no Steam client is signed in here.
+  const connect = () => signIn("steam", { needsAccount: !st?.steamId });
   const disconnect = async () => {
     if (!(await ui.confirm(t("store.steam.disconnect"), t("store.steam.disconnect")))) return;
     try {

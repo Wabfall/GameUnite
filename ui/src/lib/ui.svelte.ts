@@ -1,3 +1,4 @@
+import type { PhoneFormInfo } from "./bindings/PhoneFormInfo";
 import { tick } from "svelte";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { sfx, themeSoundUrls } from "./sfx";
@@ -87,7 +88,17 @@ export type Modal =
   | { kind: "filter"; ctl: ListCtl }
   | { kind: "report"; title: string; text: string; lines: string[] }
   | { kind: "capture"; title: string; target: "pad" | "key"; done: (value: string) => void | Promise<void> }
-  | { kind: "code"; eyebrow: string; title: string; done: (code: string[]) => void | Promise<void> };
+  | { kind: "code"; eyebrow: string; title: string; done: (code: string[]) => void | Promise<void> }
+  | {
+      kind: "phone";
+      /** What the phone signs in to. */
+      form: "steam" | "cheevos";
+      title: string;
+      info: PhoneFormInfo;
+      /** The on-screen keyboard instead. */
+      typeHere: () => void | Promise<void>;
+      done?: () => void;
+    };
 
 let nextKey = 1;
 

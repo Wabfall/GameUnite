@@ -493,12 +493,16 @@ pub fn stores_status(app: AppHandle) -> StoresStatus {
 /// Saves the key, asks Steam once (so a wrong key or a private profile is reported now),
 /// then starts an import.
 #[tauri::command]
-pub async fn steam_connect(app: AppHandle, key: String) -> CmdResult<usize> {
+pub async fn steam_connect(
+    app: AppHandle,
+    key: String,
+    account: Option<String>,
+) -> CmdResult<usize> {
     let state_app = app.clone();
     let n = blocking(move || {
         state_app
             .state::<AppState>()
-            .steam_connect(&key)
+            .steam_connect(&key, account.as_deref())
             .map_err(err)
     })
     .await?;

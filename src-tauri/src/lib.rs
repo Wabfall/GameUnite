@@ -11,6 +11,7 @@ mod commands_android;
 mod commands_downloads;
 mod commands_frontends;
 mod commands_linux;
+mod commands_phone;
 mod commands_remote;
 mod commands_remote_client;
 mod commands_roots;
@@ -312,6 +313,8 @@ pub fn run() {
             commands_downloads::install_target,
             commands_downloads::uninstall_game,
             commands_downloads::set_library_dir,
+            commands_phone::phone_form_start,
+            commands_phone::phone_form_stop,
             commands_stores::store_connect,
             commands_stores::store_connect_code,
             commands_stores::store_login_url,
