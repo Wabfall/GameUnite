@@ -7,7 +7,10 @@
     "licenses": "node scripts/third-party-licenses.mjs",
     "e2e": "playwright test -c e2e/playwright.config.ts",
     "e2e:build": "tauri build --debug --no-bundle",
-    "e2e:build:bridge": "npm --prefix ui run build && cargo build -p gameunite --features e2e-bridge"
+    "e2e:build:bridge": "npm --prefix ui run build && cargo build -p gameunite --features e2e-bridge",
+    "perf": "playwright test -c e2e/perf/playwright.config.ts",
+    "perf:build": "tauri build --no-bundle",
+    "perf:build:bridge": "npm --prefix ui run build && cargo build --release -p gameunite --features e2e-bridge"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.0",
