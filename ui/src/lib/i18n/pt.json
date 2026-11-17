@@ -1131,5 +1131,9 @@
   "phone.page.submit": "Enviar para o GameUnite",
   "phone.page.done": "Pronto! Pode largar o celular e olhar para a tela.",
   "phone.page.failed": "Não deu certo:",
-  "phone.page.closed": "Esta página não está mais aberta. Comece o login de novo pelo GameUnite."
+  "phone.page.closed": "Esta página não está mais aberta. Comece o login de novo pelo GameUnite.",
+  "error.pairing_wait": "Um código acabou de aparecer no outro PC: espere alguns segundos",
+  "error.pairing_paused": "Códigos errados demais: o pareamento fica pausado por uma hora",
+  "error.pairing_wrong_code": "Código errado: confira os seis dígitos no outro PC",
+  "error.pairing_new_code": "Este código não vale mais: peça um novo"
 }

@@ -1131,5 +1131,9 @@
   "phone.page.submit": "An GameUnite senden",
   "phone.page.done": "Erledigt! Du kannst das Handy weglegen und auf den Bildschirm schauen.",
   "phone.page.failed": "Das hat nicht geklappt:",
-  "phone.page.closed": "Diese Seite ist nicht mehr offen. Starte die Anmeldung in GameUnite erneut."
+  "phone.page.closed": "Diese Seite ist nicht mehr offen. Starte die Anmeldung in GameUnite erneut.",
+  "error.pairing_wait": "Auf dem anderen PC wurde gerade ein Code angezeigt: Warte ein paar Sekunden",
+  "error.pairing_paused": "Zu viele falsche Codes: Die Kopplung ist für eine Stunde pausiert",
+  "error.pairing_wrong_code": "Falscher Code: Prüfe die sechs Ziffern auf dem anderen PC",
+  "error.pairing_new_code": "Dieser Code gilt nicht mehr: Fordere einen neuen an"
 }

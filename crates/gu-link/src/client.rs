@@ -239,7 +239,7 @@ impl LinkClient {
             .json(&serde_json::json!({ "name": name }))
             .send()?;
         if response.status().as_u16() != 202 {
-            return Err(anyhow!("pairing refused: {}", response.status()));
+            return Err(pairing_refused(response));
         }
         Ok(())
     }
@@ -250,7 +250,7 @@ impl LinkClient {
             .json(&serde_json::json!({ "code": code }))
             .send()?;
         if !response.status().is_success() {
-            return Err(anyhow!("pairing refused: {}", response.status()));
+            return Err(pairing_refused(response));
         }
         Ok(response.json()?)
     }
@@ -326,6 +326,16 @@ impl LinkClient {
             return Err(anyhow!("the host refused to install: {error}"));
         }
         Ok(())
+    }
+}
+
+/// `pairing_wait: …`: the host's code first, which the interface translates.
+fn pairing_refused(response: reqwest::blocking::Response) -> anyhow::Error {
+    let status = response.status();
+    let body = response.json::<serde_json::Value>().unwrap_or_default();
+    match (body["code"].as_str(), body["error"].as_str()) {
+        (Some(code), Some(error)) => anyhow!("{code}: {error}"),
+        _ => anyhow!("pairing refused: {status}"),
     }
 }
 
@@ -456,6 +466,18 @@ mod tests {
         let with_token =
             LinkClient::new(server.addr, &server.fingerprint, Some(&paired.token)).unwrap();
         assert_eq!(with_token.library().unwrap()[0].name, "Game");
+    }
+
+    #[test]
+    fn a_refused_pairing_gives_the_hosts_code() {
+        let dir = tempfile::tempdir().unwrap();
+        let (server, _) = serve(dir.path());
+        let client = LinkClient::new(server.addr, &server.fingerprint, None).unwrap();
+        client.start_pairing("Mac").unwrap();
+        let again = client.start_pairing("Mac").unwrap_err().to_string();
+        assert!(again.starts_with("pairing_wait: "), "{again}");
+        let wrong = client.finish_pairing("x").unwrap_err().to_string();
+        assert!(wrong.starts_with("pairing_wrong_code: "), "{wrong}");
     }
 
     #[test]

@@ -67,7 +67,7 @@ pub fn write_info(remote_dir: &Path, info: &LocalInfo) -> anyhow::Result<()> {
     std::fs::create_dir_all(remote_dir)?;
     let path = info_path(remote_dir);
     let tmp = path.with_extension("json.tmp");
-    std::fs::write(&tmp, serde_json::to_vec(info)?)?;
+    crate::write_private(&tmp, &serde_json::to_vec(info)?)?;
     std::fs::rename(&tmp, &path)?;
     Ok(())
 }
@@ -177,6 +177,22 @@ pub fn start(secret: &str, api: Arc<dyn SessionApi>) -> anyhow::Result<LocalHand
 mod tests {
     use super::*;
     use std::sync::mpsc;
+
+    #[cfg(unix)]
+    #[test]
+    fn the_local_secret_is_readable_by_its_owner_only() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let info = LocalInfo {
+            port: 1,
+            secret: "s".into(),
+        };
+        write_info(dir.path(), &info).unwrap();
+        let path = info_path(dir.path());
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600);
+        assert_eq!(read_info(dir.path()), Some(info));
+    }
 
     struct UiApi;
     impl SessionApi for UiApi {

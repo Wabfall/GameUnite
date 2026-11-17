@@ -1163,5 +1163,9 @@
   "phone.page.submit": "Wyślij do GameUnite",
   "phone.page.done": "Gotowe! Możesz odłożyć telefon i spojrzeć na ekran.",
   "phone.page.failed": "Nie udało się:",
-  "phone.page.closed": "Ta strona nie jest już otwarta. Rozpocznij logowanie ponownie w GameUnite."
+  "phone.page.closed": "Ta strona nie jest już otwarta. Rozpocznij logowanie ponownie w GameUnite.",
+  "error.pairing_wait": "Na drugim komputerze właśnie pojawił się kod: odczekaj kilka sekund",
+  "error.pairing_paused": "Zbyt wiele błędnych kodów: parowanie wstrzymane na godzinę",
+  "error.pairing_wrong_code": "Błędny kod: sprawdź sześć cyfr na drugim komputerze",
+  "error.pairing_new_code": "Ten kod już nie działa: poproś o nowy"
 }

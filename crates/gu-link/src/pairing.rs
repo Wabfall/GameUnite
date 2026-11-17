@@ -2,6 +2,10 @@
 //!
 //! A code lives two minutes and allows five attempts; a successful pairing gives a token whose
 //! SHA-256 is the only thing kept, so `devices.json` never holds a usable secret.
+//!
+//! Anyone on the network can ask for a code, so asking code after code must not give more
+//! guesses: a new code waits [`START_INTERVAL_S`], and pairing pauses once [`MAX_FAILURES`]
+//! wrong codes were typed within [`FAILURE_WINDOW_S`], whatever the code they were for.
 
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
@@ -12,6 +16,12 @@ use std::path::Path;
 pub const CODE_TTL_S: i64 = 120;
 /// Wrong codes allowed before the code is dropped.
 pub const MAX_ATTEMPTS: u32 = 5;
+/// Seconds before a new code may replace the one on the host's screen.
+pub const START_INTERVAL_S: i64 = 10;
+/// Wrong codes allowed within [`FAILURE_WINDOW_S`], all codes together, before pairing pauses.
+pub const MAX_FAILURES: usize = 20;
+/// The window over which wrong codes are counted (one hour).
+pub const FAILURE_WINDOW_S: i64 = 3600;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -38,6 +48,12 @@ struct Pending {
 pub struct Pairing {
     #[serde(skip)]
     pending: Option<Pending>,
+    /// When the last code was made.
+    #[serde(skip)]
+    last_start: Option<i64>,
+    /// When each recent wrong code was typed.
+    #[serde(skip)]
+    failures: Vec<i64>,
     devices: Vec<Device>,
 }
 
@@ -51,6 +67,22 @@ pub enum PairingError {
     Locked,
     #[error("wrong pairing code")]
     WrongCode,
+    #[error("a code was just shown: wait a few seconds")]
+    TooSoon,
+    #[error("too many wrong codes: pairing is paused for an hour")]
+    Paused,
+}
+
+impl PairingError {
+    /// Stable code sent to the client, which shows it in the user's language.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::NoCode | Self::Expired | Self::Locked => "pairing_new_code",
+            Self::WrongCode => "pairing_wrong_code",
+            Self::TooSoon => "pairing_wait",
+            Self::Paused => "pairing_paused",
+        }
+    }
 }
 
 fn sha256_hex(text: &str) -> String {
@@ -76,8 +108,31 @@ fn random_hex(rng: &mut impl RngCore, bytes: usize) -> String {
 }
 
 impl Pairing {
+    /// Forgets wrong codes older than the window; true while pairing is paused.
+    fn paused(&mut self, now: i64) -> bool {
+        self.failures
+            .retain(|t| now.saturating_sub(*t) < FAILURE_WINDOW_S);
+        self.failures.len() >= MAX_FAILURES
+    }
+
     /// A six-digit code shown on the host for `name`; the previous pending code is dropped.
-    pub fn start(&mut self, name: &str, now: i64, rng: &mut impl RngCore) -> String {
+    pub fn start(
+        &mut self,
+        name: &str,
+        now: i64,
+        rng: &mut impl RngCore,
+    ) -> Result<String, PairingError> {
+        if self.paused(now) {
+            self.pending = None;
+            return Err(PairingError::Paused);
+        }
+        if self
+            .last_start
+            .is_some_and(|t| now.saturating_sub(t) < START_INTERVAL_S)
+        {
+            return Err(PairingError::TooSoon);
+        }
+        self.last_start = Some(now);
         let code = format!("{:06}", rng.next_u32() % 1_000_000);
         self.pending = Some(Pending {
             code: code.clone(),
@@ -85,7 +140,7 @@ impl Pairing {
             started: now,
             attempts: 0,
         });
-        code
+        Ok(code)
     }
 
     /// The new device's token (64 hex characters), or why the code is refused.
@@ -95,6 +150,10 @@ impl Pairing {
         now: i64,
         rng: &mut impl RngCore,
     ) -> Result<String, PairingError> {
+        if self.paused(now) {
+            self.pending = None;
+            return Err(PairingError::Paused);
+        }
         let Some(pending) = self.pending.as_mut() else {
             return Err(PairingError::NoCode);
         };
@@ -107,6 +166,7 @@ impl Pairing {
         }
         if !constant_eq(pending.code.as_bytes(), code.as_bytes()) {
             pending.attempts += 1;
+            self.failures.push(now);
             return Err(if pending.attempts >= MAX_ATTEMPTS {
                 PairingError::Locked
             } else {
@@ -181,7 +241,7 @@ mod tests {
     #[test]
     fn a_right_code_gives_a_token_once() {
         let mut p = Pairing::default();
-        let code = p.start("Mac de Wabfall", 1000, &mut fixed_rng(7));
+        let code = p.start("Mac de Wabfall", 1000, &mut fixed_rng(7)).unwrap();
         assert_eq!(code.len(), 6);
         let token = p.finish(&code, 1010, &mut fixed_rng(8)).unwrap();
         assert_eq!(token.len(), 64);
@@ -196,12 +256,12 @@ mod tests {
     #[test]
     fn codes_expire_and_attempts_are_limited() {
         let mut p = Pairing::default();
-        let code = p.start("x", 0, &mut fixed_rng(1));
+        let code = p.start("x", 0, &mut fixed_rng(1)).unwrap();
         assert!(
             p.finish(&code, 121, &mut fixed_rng(10)).is_err(),
             "expired after 2 minutes"
         );
-        let code = p.start("x", 200, &mut fixed_rng(2));
+        let code = p.start("x", 200, &mut fixed_rng(2)).unwrap();
         for _ in 0..5 {
             assert!(p.finish("000000", 201, &mut fixed_rng(11)).is_err());
         }
@@ -212,9 +272,72 @@ mod tests {
     }
 
     #[test]
+    fn a_new_code_waits_a_few_seconds() {
+        let mut p = Pairing::default();
+        p.start("x", 1000, &mut fixed_rng(1)).unwrap();
+        assert_eq!(
+            p.start("y", 1000 + START_INTERVAL_S - 1, &mut fixed_rng(2)),
+            Err(PairingError::TooSoon),
+            "the code on the host's screen is not replaced right away"
+        );
+        assert!(p
+            .start("y", 1000 + START_INTERVAL_S, &mut fixed_rng(3))
+            .is_ok());
+    }
+
+    #[test]
+    fn asking_code_after_code_gives_no_more_guesses() {
+        let mut p = Pairing::default();
+        let mut rng = fixed_rng(20);
+        let mut now = 0;
+        let mut compared = 0;
+        let mut paused = false;
+        // Someone on the network asks a code, burns its attempts, and asks another one.
+        for _ in 0..100 {
+            match p.start("x", now, &mut rng) {
+                Ok(_) => {}
+                Err(e) => {
+                    assert_eq!(e, PairingError::Paused);
+                    paused = true;
+                    break;
+                }
+            }
+            for _ in 0..MAX_ATTEMPTS {
+                match p.finish("bad", now, &mut rng) {
+                    Err(PairingError::WrongCode | PairingError::Locked) => compared += 1,
+                    Err(PairingError::Paused) => break,
+                    other => panic!("unexpected {other:?}"),
+                }
+            }
+            now += START_INTERVAL_S;
+        }
+        assert!(paused, "pairing pauses after too many wrong codes");
+        assert_eq!(compared, MAX_FAILURES);
+        // The right code is refused too while paused.
+        assert_eq!(p.finish("123456", now, &mut rng), Err(PairingError::Paused));
+        // It opens again once the window has passed.
+        let code = p.start("x", now + FAILURE_WINDOW_S, &mut rng).unwrap();
+        assert!(p.finish(&code, now + FAILURE_WINDOW_S, &mut rng).is_ok());
+    }
+
+    #[test]
+    fn errors_have_codes_the_client_translates() {
+        assert_eq!(PairingError::TooSoon.code(), "pairing_wait");
+        assert_eq!(PairingError::Paused.code(), "pairing_paused");
+        assert_eq!(PairingError::WrongCode.code(), "pairing_wrong_code");
+        for e in [
+            PairingError::NoCode,
+            PairingError::Expired,
+            PairingError::Locked,
+        ] {
+            assert_eq!(e.code(), "pairing_new_code");
+        }
+    }
+
+    #[test]
     fn revoking_a_device_invalidates_its_token() {
         let mut p = Pairing::default();
-        let code = p.start("x", 0, &mut fixed_rng(3));
+        let code = p.start("x", 0, &mut fixed_rng(3)).unwrap();
         let token = p.finish(&code, 1, &mut fixed_rng(4)).unwrap();
         let id = p.devices()[0].id.clone();
         p.revoke(&id);
@@ -226,7 +349,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("remote/devices.json");
         let mut p = Pairing::default();
-        let code = p.start("x", 0, &mut fixed_rng(5));
+        let code = p.start("x", 0, &mut fixed_rng(5)).unwrap();
         let token = p.finish(&code, 1, &mut fixed_rng(6)).unwrap();
         p.save(&path).unwrap();
         let text = std::fs::read_to_string(&path).unwrap();
