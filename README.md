@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Wabfall/GameUnite/actions/workflows/ci.yml/badge.svg)](https://github.com/Wabfall/GameUnite/actions/workflows/ci.yml)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](#license)
-![Platform: Windows 10/11 · macOS 13+](https://img.shields.io/badge/platform-Windows%2010%2F11%20%C2%B7%20macOS%2013%2B-0078d6.svg)
+![Platform: Windows 10/11 · macOS 13+ · Linux · Android](https://img.shields.io/badge/platform-Windows%2010%2F11%20%C2%B7%20macOS%2013%2B%20%C2%B7%20Linux%20%C2%B7%20Android-0078d6.svg)
 
 **A couch-friendly game launcher for emulators and PC games, built for a controller.**
 
@@ -24,7 +24,7 @@ It has its own library database, scraper, collections, themes and launcher. Alre
 - **Customizable**: a composable home screen (`home.json`), themes, display density and overscan, remappable controls, kiosk and kid modes, a screensaver.
 - **Scriptable**: event scripts (`game-start`, `game-end`…) and a command line for external tools.
 - **ES-DE import (optional)**: gamelists, media, collections and play statistics, with optional write-back so both frontends stay in sync.
-- **Bilingual UI**: English and French.
+- **14 languages**: English, French, German, Spanish, Italian, Portuguese, Dutch, Polish, Russian, Ukrainian, Turkish, Japanese, Korean and Chinese.
 
 > **Emulated systems:** for now, the list of systems and the emulator rules use the ES-DE file format (`es_systems.xml`, `es_find_rules.xml`), read from an ES-DE install or from your own `custom_systems` folder. PC games need nothing else.
 
@@ -32,7 +32,9 @@ It has its own library database, scraper, collections, themes and launcher. Alre
 
 ### Install
 
-Download `GameUnite_<version>_x64-setup.exe` from the latest [release](https://github.com/Wabfall/GameUnite/releases/latest). It is a per-user NSIS installer and needs no administrator rights. While the repository is private, only its members can download it, and the built-in updater cannot reach the release yet.
+Download `GameUnite_<version>_x64-setup.exe` from the latest [release](https://github.com/Wabfall/GameUnite/releases/latest). It is a per-user NSIS installer and needs no administrator rights. The installer is not code-signed yet: Windows SmartScreen may say "Windows protected your PC"; choose "More info", then "Run anyway".
+
+GameUnite checks for a new version at startup and offers to install it (signed with the project's updater key, verified before installing). Switch it off in Settings › About (`updates.enabled`).
 
 A release is made by pushing a `v<version>` tag: `.github/workflows/release.yml` builds Windows, macOS, Linux and Android, attaches them to the release, and writes one `latest.json` for the updater of every desktop platform.
 
@@ -40,13 +42,13 @@ A release is made by pushing a `v<version>` tag: `.github/workflows/release.yml`
 
 Every tagged release carries `GameUnite-<version>-arm64.apk` for handhelds (Retroid, AYN, Anbernic), phones and Android TV boxes; its SHA-256 is in the release notes.
 
-- **Obtainium** (recommended: it offers each new release): add `https://github.com/Wabfall/GameUnite` as an app source, keep the default APK filter and pick the file whose name ends in `-arm64.apk` if Obtainium asks. Obtainium needs a GitHub token while the repository is private.
+- **Obtainium** (recommended: it offers each new release): add `https://github.com/Wabfall/GameUnite` as an app source, keep the default APK filter and pick the file whose name ends in `-arm64.apk` if Obtainium asks.
 - **By hand**: download the APK from the release, open it, and allow GameUnite to install unknown apps when Android asks.
 - **From GameUnite**: Settings > About > "Check for an update" reads the latest GitHub release, downloads the APK and opens Android's own installer (on Android, updates cannot use the desktop updater).
 
 Native Android games (listed automatically with their icons, optional "every app" mode) and PC games through GameNative (Steam and GOG keys, `.steam`/`.gog` shortcut files) are described in `docs/manual-tests/android-apps.md`.
 
-The APK is signed with the project's release key: losing that key means installed copies can no longer update (two copies live in the password manager). Build it locally with `npm run tauri android build -- --apk --target aarch64`; the release job in `.github/workflows/release.yml` writes `keystore.properties` from the `ANDROID_KEYSTORE_*` and `ANDROID_KEY_*` secrets.
+The APK is signed with the project's release key: losing that key means installed copies can no longer update (the maintainer keeps two copies in a password manager). Build it locally with `npm run tauri android build -- --apk --target aarch64`; the release job in `.github/workflows/release.yml` writes `keystore.properties` from the `ANDROID_KEYSTORE_*` and `ANDROID_KEY_*` secrets.
 
 ### macOS
 
@@ -208,7 +210,9 @@ The built-in Salon theme can be duplicated from Settings › Theme and display t
 
 `npm run tauri build` produces a per-user NSIS installer (no administrator rights) in `target\release\bundle\nsis\`. CI publishes it as the `gameunite-setup` artifact.
 
-Auto-updates are wired but disabled (`updates.enabled` is false, `updates.endpoint` is empty). To turn them on: build the updater artifacts (`createUpdaterArtifacts`), sign them with `TAURI_SIGNING_PRIVATE_KEY` (kept out of the repository), publish `latest.json`, then set `updates.endpoint` (an `https://` URL) in `settings.json` or Settings › About.
+Updates are on by default (`updates.enabled`): at startup GameUnite reads the `latest.json` of the latest GitHub release (`updates.endpoint` empty) or the `https://` address set in `updates.endpoint`. The release workflow builds the updater artifacts, signs them with `TAURI_SIGNING_PRIVATE_KEY` (kept out of the repository) and merges one `latest.json` for Windows, macOS and Linux.
+
+The installers carry `THIRD-PARTY-LICENSES.txt`, the license texts of every library built into GameUnite. `npm run tauri build` regenerates it (`npm run licenses`, `scripts/third-party-licenses.mjs`).
 
 ## Testing
 
@@ -228,7 +232,19 @@ On failure, Playwright screenshots and traces are in `target\e2e-results\` and t
 
 **macOS and Linux.** WKWebView and WebKitGTK have no debugging port, so the suite drives the same core through its end-to-end bridge instead: `npm run e2e:build:bridge` builds the interface (`ui/dist`) and `target/debug/gameunite` with the `e2e-bridge` cargo feature (never in a release). With `GAMEUNITE_E2E_BRIDGE=<port>` the core serves the interface, its media and its commands and events on `127.0.0.1`, keeps its own window hidden and, on macOS, stays out of the Dock and never takes the focus; Playwright's headless Chromium loads the interface from it, `e2e/bridge-shim.js` standing in for Tauri's internals. Each test also gets its own `HOME`, so no emulator setting under `~/Library` is touched. `GU_HEADED=1` shows the browser. Windows-only tests (WebView2 suspension, an emulator install that would write to `/Applications`) are skipped there; screenshots compare to their own `-darwin` references. The browser engine differs from the app's (Chromium, not WebKit): layout and WebKit-only behaviour still need a look in the real app.
 
-CI runs all of the above on `windows-latest` for every push to `main` and every pull request.
+CI runs all of the above on `windows-latest` for every push to `main` and every pull request, and builds and checks the code on macOS and Linux.
+
+## Privacy
+
+GameUnite has no account, no telemetry and no analytics. It connects to the network only for what you use:
+
+- **GitHub**: the update check at startup (Settings › About to switch it off), and on Android the latest release;
+- **Scraper sources** (ScreenScraper, LaunchBox, libretro thumbnails): the name, system and checksum of the games you scrape, with your ScreenScraper account if you entered one; GameTDB and PCSX2's game list (title lists downloaded whole, nothing sent) to name disc games;
+- **Stores and accounts**: the Steam store (images and descriptions of your Steam games), the Steam Web API (your SteamID and Web API key) for owned games, RetroAchievements for achievements, Epic and GOG through Legendary / gogdl when you install their games;
+- **Emulator downloads**: each emulator's own release page, only when you install or update one;
+- **Remote play**: the PCs you pair, on your local network.
+
+Passwords and keys are kept in the system's credential store (Windows Credential Manager, macOS Keychain, Secret Service on Linux, Android Keystore), never in `settings.json` or in the log. The log stays on your machine (Settings › About › Open the logs).
 
 ## Documentation
 

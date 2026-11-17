@@ -32,8 +32,9 @@ body:
   - type: input
     id: os
     attributes:
-      label: Windows version
-      placeholder: Windows 11 24H2
+      label: System
+      description: Operating system and version, and the device for Android.
+      placeholder: Windows 11 24H2 / macOS 15.4 / SteamOS 3.7 / Android 15 on a Retroid Pocket 5
   - type: dropdown
     id: input
     attributes:
@@ -57,5 +58,5 @@ body:
     id: logs
     attributes:
       label: Log
-      description: Relevant lines from `%LOCALAPPDATA%\GameUnite\logs\gameunite-<date>.log`. Remove anything personal.
+      description: Relevant lines from the day's `gameunite.<date>.log`, in the folder that Settings › About › "Open the logs" opens (a crash is logged as `panic in thread …`). Remove anything personal.
       render: text
