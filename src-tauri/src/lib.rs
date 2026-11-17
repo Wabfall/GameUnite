@@ -164,6 +164,8 @@ pub fn run() {
             std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", paths.cache_dir.join("webview"));
         }
         let _ = paths.ensure_dirs();
+        // Before the console commands too: they install emulators.
+        let moved = paths.migrate_emulators();
         if let Some(cmd) = cli.as_ref().filter(|c| c.is_console()) {
             console::attach();
             std::process::exit(console::run(cmd, &paths));
@@ -175,6 +177,15 @@ pub fn run() {
         }
         let log = init_logging(&paths.log_dir);
         tracing::info!("GameUnite {} starting", env!("CARGO_PKG_VERSION"));
+        match moved {
+            Ok(Some(from)) => tracing::info!(
+                "installed emulators moved from {} to {}",
+                from.display(),
+                paths.emulators_dir().display()
+            ),
+            Ok(None) => {}
+            Err(e) => tracing::warn!("moving the installed emulators folder: {e}"),
+        }
         let had_settings = paths.settings_path().is_file();
         let state = match AppState::load(paths) {
             Ok(s) => s,
