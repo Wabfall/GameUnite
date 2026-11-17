@@ -1,0 +1,74 @@
+# Performance
+
+The design budgets (design.md §2 and §7): browse 3,000 games at 60 fps, start in under 2 s with a cached database, UI memory under 400 MB, on a high-end PC (RTX 5070) and on a modest one (Intel UHD 630).
+
+The bench (`e2e/perf/`, README "Performance bench") measures them on a generated library. This file keeps its results and what they mean.
+
+## How to run
+
+| Platform | Build | Run |
+|---|---|---|
+| Windows (the real WebView2) | `npm run perf:build` | `npm run perf` |
+| macOS, Linux (end-to-end bridge, headless Chromium) | `npm run perf:build:bridge` | `npm run perf` |
+
+`GU_PERF_GAMES=5000` changes the library size; `GU_PERF_KEEP=1` keeps the generated library (its path is printed). The report is `target/perf/<date>-<platform>.json`.
+
+On Windows the bench attaches to the app's own WebView2, so frame times and memory are the real ones (the window shows while it runs). On macOS and Linux it goes through the end-to-end bridge: same core, same interface, but in Playwright's headless Chromium with a software compositor. There, the main-thread numbers (script, style, layout, long tasks, DOM size, layer count) are meaningful; frame times only say that the main thread kept up, and memory is Chromium's, not WKWebView's or WebKitGTK's.
+
+### Reading the report
+
+- `cold start` / `warm start`: from spawning the process to the home rows (`homeRowsMs`) and to the covers on screen loaded (`coversOnScreenMs`). Through the bridge this includes launching Chromium, not creating the app's window.
+- `memory: …`: after a forced garbage collection. `coreMb` / `rendererMb` / `gpuMb` are resident sizes; `…FootprintMb` is what macOS charges to the process (Activity Monitor's figure). `decodedMb` is the decoded size of the images in the DOM, `layers` the composited layers.
+- `memory-infra: …`: Chromium's own breakdown by allocator for each process (`cc/image_memory` = the compositor's decoded image cache, `cc/tile_memory` = rasterised tiles, `blink_gc` / `v8` = DOM and JavaScript).
+- Browsing steps: `taskMs` is the renderer's main-thread busy time over the step (`scriptMs`, `styleMs`, `layoutMs` are parts of it), `longTasks` tasks over 50 ms, `over33ms` frames that missed two vsyncs, `blankTilesMax` / `blankSamplesPct` covers on screen still without their image (sampled every 100 ms).
+
+## 17 November 2026, macOS (bridge)
+
+MacBook Pro M5 Pro, 24 GB, macOS 27.0.1, release build of the core, Playwright 1.65 Chromium. 3,000 games over 30 systems (1,000 in `arcade`); 95 % with a 640×900 cover, 60 % a screenshot, 25 % a 1920×1080 fanart, 8 % a 640×480 preview video.
+
+| Measure | Result | Budget |
+|---|---|---|
+| Import of 3,000 games (core log) | 0.1 s, first and later starts | — |
+| Cold start → covers on screen | 0.51 s | — |
+| Warm start → covers on screen | 0.49 s | < 2 s ✓ (window creation not included) |
+| Home, every row at the pad's repeat rate | 60 fps, no long task, main thread 7 % busy | 60 fps ✓ (main thread) |
+| 1,000-game grid held down to the end | 60 fps, no long task, main thread 16 % busy, no blank cover | 60 fps ✓ (main thread) |
+| Thumbnails while scrolling a grid never shown before | keep up: no cover on screen without its image | — |
+| Core at rest | 50–95 MB footprint (190 MB just after a cold start, while it makes thumbnails) | — |
+| Renderer, home at rest | 130 MB footprint (JS heap 6 MB, 3,400 DOM nodes) | < 400 MB ✓ |
+| Renderer, home after browsing every row | 300 MB | < 400 MB ✓ |
+| Renderer, bottom of the 1,000-game grid | 735 MB, of which 362 MB is `cc/image_memory` | see below |
+| Same, back on the home, after a memory pressure signal | 206 MB | ✓ |
+
+### Found and fixed: one compositing layer per tile
+
+Every `.tile` had a 3D transform at rest (`perspective(900px) rotateX(0) rotateY(0) scale(1)`, there for the focused tile's tilt). Any 3D transform, even at zero, gives the element its own compositing layer: 67 layers on the home and 1,015 at the bottom of the 1,000-game grid, each with its own backing store, all composited every frame. Tiles at rest now have a 2D `scale(1)`; the tilt stays on `.tile.f`, and the focus animation is unchanged.
+
+| 1,000-game grid | Before | After |
+|---|---|---|
+| Composited layers at the bottom | 1,015 | 16 |
+| Main-thread time, held down to the end (16 s) | 4.0 s | 2.6 s |
+| Main-thread time, held up back to the top (16 s) | 4.9 s | 3.0 s |
+| Layers on the home | 67 | 48 at start, 25 after browsing |
+
+The gain on a real GPU (WebView2 on the UHD 630) should be larger than here: every layer also costs GPU memory and compositing work, which the software compositor of the bench does not show. To confirm with `npm run perf` on the PC.
+
+### The grid's memory is the compositor's image cache, not a leak
+
+At the bottom of the grid, 1,047 posters are in the DOM (the grid adds 120 at a time and never removes them) and the renderer is at 735 MB. Chromium's breakdown puts 362 MB of it in `cc/image_memory`: the compositor's cache of decoded images (1,000 thumbnails of 240×337 ≈ 315 MB). The DOM and JavaScript stay small (24,000 nodes, JS heap 18 MB).
+
+That cache has its own budget and is purgeable: on a memory pressure signal the renderer goes back to 206 MB. Removing far-away covers from the DOM was tried (an IntersectionObserver around the grid's scroller): it brought only −70 MB, because the cache keeps the decoded images anyway, and covers showed up blank for a moment while scrolling. Not kept.
+
+So the 400 MB budget holds at rest and while browsing the home; a deep scroll in a very large grid temporarily goes above it until Chromium trims its cache. There is little to win on GameUnite's side: a windowed grid would remove tiles from the DOM, which the trial above shows the cache does not follow, and smaller thumbnails would blur on big screens (the 240 px poster thumbnail is drawn at 163 px on a 1600 px window, but at up to 190 CSS px, 380 device pixels on a 4K TV at 200 %). What matters is how WebView2 sizes and trims this cache with a real GPU (`GpuImageDecodeCache`): the Windows run's `memory-infra` lines show it.
+
+### Seen, not changed
+
+- Each start resolves the library roots 4 or 5 times (`roots:` lines in the log, a few ms each here). On a network share or Android's storage access framework, each one lists folders again.
+- A warm start's import reports `~3000` (every game updated) when nothing changed on disk; it takes 0.1 s, but every row is written again.
+- The home's backdrops (1280 px) add up in the same image cache while browsing: 130 → 300 MB after every home row, purgeable the same way.
+
+### Still to measure
+
+- Windows with the real WebView2 (`npm run perf:build` then `npm run perf` on the PC), on the RTX 5070 and on a UHD 630: the frame times and memory that the budget is about. The measurement of 12 November (416 MB for the renderer at rest on the home) predates the fixed thumbnail sizes and this layer fix.
+- macOS's WKWebView and Linux's WebKitGTK: not reachable by the bench (no DevTools protocol); Activity Monitor on the real app while browsing.
+- Window creation and WebView start, which the bridge does not include in the startup times.

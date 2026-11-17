@@ -222,6 +222,7 @@ The installers carry `THIRD-PARTY-LICENSES.txt`, the license texts of every libr
 | Lints | `cargo fmt --all --check` and `cargo clippy --workspace --all-targets -- -D warnings` |
 | UI (Vitest, svelte-check) | `npm --prefix ui test` and `npm --prefix ui run check` |
 | End-to-end (Playwright) | `npm run e2e:build` then `npm run e2e` (macOS / Linux: `npm run e2e:build:bridge` then `npm run e2e`) |
+| Performance bench | `npm run perf:build` then `npm run perf` (macOS / Linux: `npm run perf:build:bridge` then `npm run perf`) |
 
 `e2e/` drives the real `gameunite.exe` (Rust core and WebView2) with Playwright, attached to the WebView2 debugging port. Each test generates a test library in ES-DE format (systems, metadata, box art, a collection, a manual, multi-disc games, and fake emulators that play, crash or are missing) and starts GameUnite on it, isolated by `GAMEUNITE_DATA_DIR` (it shares no single instance, start-with-Windows entry or WebView2 profile with your normal install). Controller input goes through the `nav` event emitted by the core; keyboard and mouse are Playwright's. The end-to-end suite runs the UI in French.
 
@@ -232,7 +233,9 @@ On failure, Playwright screenshots and traces are in `target\e2e-results\` and t
 
 **macOS and Linux.** WKWebView and WebKitGTK have no debugging port, so the suite drives the same core through its end-to-end bridge instead: `npm run e2e:build:bridge` builds the interface (`ui/dist`) and `target/debug/gameunite` with the `e2e-bridge` cargo feature (never in a release). With `GAMEUNITE_E2E_BRIDGE=<port>` the core serves the interface, its media and its commands and events on `127.0.0.1`, keeps its own window hidden and, on macOS, stays out of the Dock and never takes the focus; Playwright's headless Chromium loads the interface from it, `e2e/bridge-shim.js` standing in for Tauri's internals. Each test also gets its own `HOME`, so no emulator setting under `~/Library` is touched. `GU_HEADED=1` shows the browser. Windows-only tests (WebView2 suspension, an emulator install that would write to `/Applications`) are skipped there; screenshots compare to their own `-darwin` references. The browser engine differs from the app's (Chromium, not WebKit): layout and WebKit-only behaviour still need a look in the real app.
 
-CI runs all of the above on `windows-latest` for every push to `main` and every pull request, and builds and checks the code on macOS and Linux.
+**Performance bench.** `e2e/perf/` generates a library of 3,000 games over 30 systems (`GU_PERF_GAMES` for another size) with media at real sizes, starts an optimised build on it twice (empty, then filled thumbnail cache) and browses it at the controller's repeat rate: every home row, the 1,000-game grid of the biggest system to the end and back. It writes startup times, frame times, long tasks, main-thread time, composited layers, DOM size and the memory of the core and of the webview's processes to `target/perf/<date>-<platform>.json`. Results and how to read them: [docs/performance.md](docs/performance.md). It is not part of CI.
+
+CI runs all of the above (except the performance bench) on `windows-latest` for every push to `main` and every pull request, and builds and checks the code on macOS and Linux.
 
 ## Privacy
 

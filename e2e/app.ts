@@ -204,7 +204,7 @@ export class Gu {
 
 let nextPort = 9400 + Number(process.env.TEST_PARALLEL_INDEX ?? 0) * 20;
 
-interface Running {
+export interface Running {
   child: ChildProcess;
   browser: Browser;
   page: Page;
@@ -282,7 +282,7 @@ async function startBridge(fx: Fixture, port: number, extraEnv: Record<string, s
   return { child, browser, page };
 }
 
-async function start(fx: Fixture, port: number, extraEnv: Record<string, string>, browserArgs: string[] = []): Promise<Running> {
+export async function start(fx: Fixture, port: number, extraEnv: Record<string, string>, browserArgs: string[] = []): Promise<Running> {
   if (BRIDGE) return startBridge(fx, port, extraEnv, browserArgs);
   if (!existsSync(EXE)) throw new Error(`${EXE} is missing: run "npm run e2e:build" first`);
   const child = spawn(EXE, [], {
@@ -326,7 +326,7 @@ async function start(fx: Fixture, port: number, extraEnv: Record<string, string>
   return { child, browser, page };
 }
 
-async function stop(r: Running): Promise<void> {
+export async function stop(r: Running): Promise<void> {
   await r.browser.close().catch(() => {});
   if (r.child.exitCode === null) {
     const ended = new Promise((res) => r.child.once("exit", res));

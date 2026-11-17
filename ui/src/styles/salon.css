@@ -111,8 +111,11 @@ body.handoff .stage::after { opacity: 0; }
 .lane::-webkit-scrollbar { display: none; }
 
 /* ---------- vignettes ---------- */
+/* At rest a tile has a 2D transform only: a 3D one (perspective, rotateX/Y, even at 0) gives
+   every tile its own compositing layer, 1,000 of them in a big console's grid (≈ 600 MB in the
+   renderer, perf bench of 17/11/2026). The tilt is for the focused tile (.tile.f below). */
 .tile { position: relative; flex: none; border: 0; padding: 0; background: var(--ink-2); border-radius: calc(12px * var(--rk)); cursor: pointer; outline: none; text-align: left;
-  transform: perspective(900px) rotateX(calc(var(--rx, 0deg) * var(--focus-tilt, 1))) rotateY(calc(var(--ry, 0deg) * var(--focus-tilt, 1))) scale(1);
+  transform: scale(1);
   transition: transform .28s cubic-bezier(.2,.8,.2,1), box-shadow .28s; box-shadow: 0 8px 18px rgba(0,0,0,.35); }
 .tile.wide, .tile.coll { width: var(--tile-w); aspect-ratio: 16 / 9; }
 .tile.poster { width: var(--poster-w); aspect-ratio: 2 / 3; }
