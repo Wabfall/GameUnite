@@ -219,8 +219,8 @@ test.describe("downloads in German", () => {
 
     fs.mkdirSync(path.dirname(manifestPath), { recursive: true });
     fs.writeFileSync(manifestPath, MIDDLE);
-    // German decimal comma (the figures add Steam's download and staging phases).
-    await expect(panel).toContainText(new RegExp(`\\d+,\\d / \\d+,\\d ${de["unit.gb"]}`), { timeout: 15_000 });
+    // 4.5 of the 7.2 GB to download, German decimal comma.
+    await expect(panel).toContainText(`4,5 / 7,2 ${de["unit.gb"]}`, { timeout: 15_000 });
     await expectClean(gu, LANGUAGES.find((l) => l.id === "de")!, "install panel");
   });
 });
