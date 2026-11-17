@@ -1115,5 +1115,21 @@
   "setup.open": "设置向导",
   "settings.sec.advanced": "高级",
   "game.warn.emulator": "未安装 {name}",
-  "game.warn.bios": "缺少系统文件（BIOS）"
+  "game.warn.bios": "缺少系统文件（BIOS）",
+  "phone.scan": "用手机扫描此二维码：会打开一个页面，在那里粘贴你的信息即可，无需用手柄输入。",
+  "phone.same_network": "手机需要与本设备连接同一个 Wi-Fi。",
+  "phone.waiting": "正在等待手机…",
+  "phone.type_here": "在这里输入",
+  "phone.with_phone": "用手机",
+  "phone.no_network": "没有局域网：请在此屏幕上输入。",
+  "phone.page.steam.intro": "粘贴你的 Steam Web API 密钥：GameUnite 会列出你拥有的所有游戏，无论是否已安装。",
+  "phone.page.steam.get_key": "获取我的 Steam 密钥（请登录；任意域名均可）",
+  "phone.page.steam.account": "你的 Steam 个人资料",
+  "phone.page.steam.account_hint": "其链接、SteamID64 或自定义名称。如果这台电脑上已登录 Steam，则无需填写。",
+  "phone.page.cheevos.intro": "你的 RetroAchievements 账户。密码仅用于登录一次，绝不会保存。",
+  "phone.page.cheevos.get_key": "查找我的 Web API 密钥（设置 › 密钥）",
+  "phone.page.submit": "发送到 GameUnite",
+  "phone.page.done": "完成！可以放下手机，看屏幕了。",
+  "phone.page.failed": "未成功：",
+  "phone.page.closed": "此页面已关闭。请在 GameUnite 中重新登录。"
 }

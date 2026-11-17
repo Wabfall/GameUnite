@@ -1115,5 +1115,21 @@
   "setup.open": "セットアップアシスタント",
   "settings.sec.advanced": "詳細設定",
   "game.warn.emulator": "{name} がインストールされていません",
-  "game.warn.bios": "システムファイル (BIOS) がありません"
+  "game.warn.bios": "システムファイル (BIOS) がありません",
+  "phone.scan": "このコードをスマートフォンでスキャンしてください。開いたページに情報を貼り付けるだけで、コントローラーでの入力は不要です。",
+  "phone.same_network": "スマートフォンはこのデバイスと同じ Wi-Fi に接続してください。",
+  "phone.waiting": "スマートフォンを待っています…",
+  "phone.type_here": "ここで入力する",
+  "phone.with_phone": "スマートフォンで",
+  "phone.no_network": "ローカルネットワークがありません。この画面で入力してください。",
+  "phone.page.steam.intro": "Steam Web API キーを貼り付けてください。インストールの有無にかかわらず、所有するすべてのゲームを GameUnite が表示します。",
+  "phone.page.steam.get_key": "Steam キーを取得 (ログインしてください。ドメイン名は何でも構いません)",
+  "phone.page.steam.account": "Steam プロフィール",
+  "phone.page.steam.account_hint": "リンク、SteamID64、またはカスタム名。このコンピューターで Steam にログインしていれば不要です。",
+  "phone.page.cheevos.intro": "RetroAchievements のアカウントです。パスワードはログインに一度だけ使われ、保存されません。",
+  "phone.page.cheevos.get_key": "Web API キーを探す (設定 › キー)",
+  "phone.page.submit": "GameUnite に送信",
+  "phone.page.done": "完了しました!スマートフォンを置いて画面をご覧ください。",
+  "phone.page.failed": "うまくいきませんでした:",
+  "phone.page.closed": "このページは閉じられました。GameUnite からもう一度ログインしてください。"
 }

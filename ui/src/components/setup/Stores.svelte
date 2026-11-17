@@ -1,8 +1,14 @@
 <script lang="ts">
   import { t } from "../../lib/i18n";
+  import { signIn } from "../../lib/phonelogin";
   import { ui } from "../../lib/ui.svelte";
 
-  let { info, answers = $bindable({}), ontouch }: { info: any; answers: any; ontouch: () => void } = $props();
+  let {
+    info,
+    answers = $bindable({}),
+    ontouch,
+    reload,
+  }: { info: any; answers: any; ontouch: () => void; reload?: () => void } = $props();
   const found = $derived(info ?? {});
   const LABELS: Record<string, string> = {
     steam: "Steam",
@@ -37,6 +43,18 @@
     {#if found.detected?.[key]}<span class="pill ok">{t("setup.stores.detected")}</span>{/if}
     <i class="toggle" class:on={answers.stores?.[key]}></i>
   </button>
+  {#if key === "steam" && answers.stores?.steam && !found.steamConnected}
+    <!-- Owned games too: the key is typed on the phone (QR code), not with the controller. -->
+    <button
+      class="fx set-item"
+      data-steam-connect
+      tabindex="-1"
+      onclick={() => void signIn("steam", { needsAccount: !found.steamId, done: reload })}
+    >
+      <span>{t("store.steam.connect")}</span>
+      <span class="pill">{t("phone.with_phone")}</span>
+    </button>
+  {/if}
 {/snippet}
 
 <div class="setup-card">

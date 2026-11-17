@@ -1115,5 +1115,21 @@
   "setup.open": "Assistant de démarrage",
   "settings.sec.advanced": "Avancé",
   "game.warn.emulator": "{name} n'est pas installé",
-  "game.warn.bios": "Fichiers système (BIOS) manquants"
+  "game.warn.bios": "Fichiers système (BIOS) manquants",
+  "phone.scan": "Scanne ce code avec ton téléphone : une page s'ouvre, tu y colles tes infos. Rien à taper à la manette.",
+  "phone.same_network": "Le téléphone doit être sur le même Wi-Fi que cet appareil.",
+  "phone.waiting": "En attente du téléphone…",
+  "phone.type_here": "Taper ici plutôt",
+  "phone.with_phone": "Avec ton téléphone",
+  "phone.no_network": "Pas de réseau local : saisie sur cet écran.",
+  "phone.page.steam.intro": "Colle ta clé Web API Steam : GameUnite listera tous les jeux que tu possèdes, installés ou non.",
+  "phone.page.steam.get_key": "Obtenir ma clé Steam (connecte-toi ; n'importe quel nom de domaine convient)",
+  "phone.page.steam.account": "Ton profil Steam",
+  "phone.page.steam.account_hint": "Son lien, son SteamID64 ou son nom personnalisé. Inutile quand Steam est connecté sur cet ordinateur.",
+  "phone.page.cheevos.intro": "Ton compte RetroAchievements. Le mot de passe sert une seule fois à te connecter et n'est jamais enregistré.",
+  "phone.page.cheevos.get_key": "Trouver ma clé d'API web (Paramètres › Clés)",
+  "phone.page.submit": "Envoyer à GameUnite",
+  "phone.page.done": "C'est fait ! Tu peux poser ton téléphone et regarder l'écran.",
+  "phone.page.failed": "Ça n'a pas marché :",
+  "phone.page.closed": "Cette page n'est plus ouverte. Relance la connexion depuis GameUnite."
 }

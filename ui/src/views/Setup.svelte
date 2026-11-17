@@ -370,7 +370,12 @@
                 ontouch={touch}
               />
             {:else if current === "stores"}
-              <Stores info={infos.stores} bind:answers={answers.stores} ontouch={() => touch("stores")} />
+              <Stores
+                info={infos.stores}
+                bind:answers={answers.stores}
+                ontouch={() => touch("stores")}
+                reload={() => void refresh(["stores"])}
+              />
             {:else if current === "roms"}
               <Roms info={infos.roms} bind:answers={answers.roms} {pickFolder} ontouch={() => touch("roms")} />
             {:else if current === "emulators"}

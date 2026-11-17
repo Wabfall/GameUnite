@@ -1147,5 +1147,21 @@
   "setup.open": "Kreator konfiguracji",
   "settings.sec.advanced": "Zaawansowane",
   "game.warn.emulator": "{name} nie jest zainstalowany",
-  "game.warn.bios": "Brak plików systemowych (BIOS)"
+  "game.warn.bios": "Brak plików systemowych (BIOS)",
+  "phone.scan": "Zeskanuj ten kod telefonem: otworzy się strona, na której wkleisz swoje dane. Nic do wpisywania padem.",
+  "phone.same_network": "Telefon musi być w tej samej sieci Wi-Fi co to urządzenie.",
+  "phone.waiting": "Czekam na telefon…",
+  "phone.type_here": "Wpisz tutaj",
+  "phone.with_phone": "Telefonem",
+  "phone.no_network": "Brak sieci lokalnej: wpisz na tym ekranie.",
+  "phone.page.steam.intro": "Wklej swój klucz Steam Web API: GameUnite pokaże wszystkie posiadane gry, zainstalowane lub nie.",
+  "phone.page.steam.get_key": "Pobierz mój klucz Steam (zaloguj się; dowolna nazwa domeny)",
+  "phone.page.steam.account": "Twój profil Steam",
+  "phone.page.steam.account_hint": "Link, SteamID64 lub własna nazwa. Niepotrzebne, gdy Steam jest zalogowany na tym komputerze.",
+  "phone.page.cheevos.intro": "Twoje konto RetroAchievements. Hasło służy tylko raz do logowania i nigdy nie jest zapisywane.",
+  "phone.page.cheevos.get_key": "Znajdź mój klucz web API (Ustawienia › Klucze)",
+  "phone.page.submit": "Wyślij do GameUnite",
+  "phone.page.done": "Gotowe! Możesz odłożyć telefon i spojrzeć na ekran.",
+  "phone.page.failed": "Nie udało się:",
+  "phone.page.closed": "Ta strona nie jest już otwarta. Rozpocznij logowanie ponownie w GameUnite."
 }

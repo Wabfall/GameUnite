@@ -1115,5 +1115,21 @@
   "setup.open": "Setup assistant",
   "settings.sec.advanced": "Advanced",
   "game.warn.emulator": "{name} is not installed",
-  "game.warn.bios": "System files (BIOS) missing"
+  "game.warn.bios": "System files (BIOS) missing",
+  "phone.scan": "Scan this code with your phone: a page opens where you paste your details. Nothing to type with the controller.",
+  "phone.same_network": "The phone must be on the same Wi-Fi as this device.",
+  "phone.waiting": "Waiting for the phone…",
+  "phone.type_here": "Type it here instead",
+  "phone.with_phone": "With your phone",
+  "phone.no_network": "No local network: type it on this screen.",
+  "phone.page.steam.intro": "Paste your Steam Web API key: GameUnite will list every game you own, installed or not.",
+  "phone.page.steam.get_key": "Get my Steam key (sign in; any domain name will do)",
+  "phone.page.steam.account": "Your Steam profile",
+  "phone.page.steam.account_hint": "Its link, its SteamID64 or its custom name. Not needed when Steam is signed in on this computer.",
+  "phone.page.cheevos.intro": "Your RetroAchievements account. The password is used once to sign in and is never stored.",
+  "phone.page.cheevos.get_key": "Find my web API key (Settings › Keys)",
+  "phone.page.submit": "Send to GameUnite",
+  "phone.page.done": "Done! You can put your phone down and look at the screen.",
+  "phone.page.failed": "That did not work:",
+  "phone.page.closed": "This page is no longer open. Start the sign-in again from GameUnite."
 }

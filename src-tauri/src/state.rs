@@ -550,10 +550,18 @@ impl AppState {
     }
 
     /// Saves the key, asks Steam once; a wrong key or a private profile is not kept.
-    pub fn steam_connect(&self, key: &str) -> anyhow::Result<usize> {
+    /// Connects Steam with a Web API key. `account` (a profile link, a SteamID64 or a custom
+    /// name) is needed only when no Steam client is signed in on this machine; it is kept as
+    /// `pcGames.steamId`.
+    pub fn steam_connect(&self, key: &str, account: Option<&str>) -> anyhow::Result<usize> {
+        if let Some(account) = account.map(str::trim).filter(|a| !a.is_empty()) {
+            let http = self.http()?;
+            let id = gu_app::stores::resolve_steam_account(http.as_ref(), key, account)?;
+            self.update_settings(|s| s.pc_games.steam_id = Some(id))?;
+        }
         let id = gu_app::stores::steam_id(self.settings().pc_games.steam_id.as_deref())
             .ok_or_else(|| {
-                anyhow!("no Steam account found: sign in to Steam or set the SteamID")
+                anyhow!("no Steam account found: sign in to Steam on this computer, or give your Steam profile")
             })?;
         creds::set_steam_key(self.secrets.as_ref(), key)?;
         let http = self.http()?;

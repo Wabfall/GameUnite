@@ -1115,5 +1115,21 @@
   "setup.open": "Kurulum yardımcısı",
   "settings.sec.advanced": "Gelişmiş",
   "game.warn.emulator": "{name} yüklü değil",
-  "game.warn.bios": "Sistem dosyaları (BIOS) eksik"
+  "game.warn.bios": "Sistem dosyaları (BIOS) eksik",
+  "phone.scan": "Bu kodu telefonunla tara: bilgilerini yapıştıracağın bir sayfa açılır. Kumandayla yazacak bir şey yok.",
+  "phone.same_network": "Telefon bu cihazla aynı Wi-Fi ağında olmalı.",
+  "phone.waiting": "Telefon bekleniyor…",
+  "phone.type_here": "Burada yaz",
+  "phone.with_phone": "Telefonla",
+  "phone.no_network": "Yerel ağ yok: bu ekranda yaz.",
+  "phone.page.steam.intro": "Steam Web API anahtarını yapıştır: GameUnite, yüklü olsun olmasın sahip olduğun tüm oyunları listeler.",
+  "phone.page.steam.get_key": "Steam anahtarımı al (giriş yap; herhangi bir alan adı olur)",
+  "phone.page.steam.account": "Steam profilin",
+  "phone.page.steam.account_hint": "Bağlantısı, SteamID64'ü ya da özel adı. Bu bilgisayarda Steam'de oturum açıksa gerekmez.",
+  "phone.page.cheevos.intro": "RetroAchievements hesabın. Şifre yalnızca bir kez giriş için kullanılır ve asla kaydedilmez.",
+  "phone.page.cheevos.get_key": "Web API anahtarımı bul (Ayarlar › Anahtarlar)",
+  "phone.page.submit": "GameUnite'a gönder",
+  "phone.page.done": "Tamam! Telefonunu bırakıp ekrana bakabilirsin.",
+  "phone.page.failed": "Olmadı:",
+  "phone.page.closed": "Bu sayfa artık açık değil. Girişi GameUnite'tan yeniden başlat."
 }

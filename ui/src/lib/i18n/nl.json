@@ -1115,5 +1115,21 @@
   "setup.open": "Installatieassistent",
   "settings.sec.advanced": "Geavanceerd",
   "game.warn.emulator": "{name} is niet geïnstalleerd",
-  "game.warn.bios": "Systeembestanden (BIOS) ontbreken"
+  "game.warn.bios": "Systeembestanden (BIOS) ontbreken",
+  "phone.scan": "Scan deze code met je telefoon: er opent een pagina waar je je gegevens plakt. Niets te typen met de controller.",
+  "phone.same_network": "De telefoon moet op hetzelfde wifi-netwerk zitten als dit apparaat.",
+  "phone.waiting": "Wachten op de telefoon…",
+  "phone.type_here": "Hier typen",
+  "phone.with_phone": "Met je telefoon",
+  "phone.no_network": "Geen lokaal netwerk: typ het op dit scherm.",
+  "phone.page.steam.intro": "Plak je Steam Web API-sleutel: GameUnite toont dan alle games die je bezit, geïnstalleerd of niet.",
+  "phone.page.steam.get_key": "Mijn Steam-sleutel ophalen (log in; elke domeinnaam is goed)",
+  "phone.page.steam.account": "Je Steam-profiel",
+  "phone.page.steam.account_hint": "De link, de SteamID64 of de eigen naam. Niet nodig als Steam op deze computer is aangemeld.",
+  "phone.page.cheevos.intro": "Je RetroAchievements-account. Het wachtwoord wordt één keer gebruikt om in te loggen en nooit bewaard.",
+  "phone.page.cheevos.get_key": "Mijn web-API-sleutel vinden (Instellingen › Sleutels)",
+  "phone.page.submit": "Naar GameUnite sturen",
+  "phone.page.done": "Klaar! Je kunt je telefoon wegleggen en naar het scherm kijken.",
+  "phone.page.failed": "Dat lukte niet:",
+  "phone.page.closed": "Deze pagina is niet meer open. Start het inloggen opnieuw vanuit GameUnite."
 }

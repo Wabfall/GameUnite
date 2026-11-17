@@ -1115,5 +1115,21 @@
   "setup.open": "Einrichtungsassistent",
   "settings.sec.advanced": "Erweitert",
   "game.warn.emulator": "{name} ist nicht installiert",
-  "game.warn.bios": "Systemdateien (BIOS) fehlen"
+  "game.warn.bios": "Systemdateien (BIOS) fehlen",
+  "phone.scan": "Scanne diesen Code mit deinem Handy: Eine Seite öffnet sich, dort fügst du deine Daten ein. Nichts mit dem Controller tippen.",
+  "phone.same_network": "Das Handy muss im selben WLAN sein wie dieses Gerät.",
+  "phone.waiting": "Warte auf das Handy…",
+  "phone.type_here": "Stattdessen hier eingeben",
+  "phone.with_phone": "Mit dem Handy",
+  "phone.no_network": "Kein lokales Netzwerk: Eingabe auf diesem Bildschirm.",
+  "phone.page.steam.intro": "Füge deinen Steam-Web-API-Schlüssel ein: GameUnite listet alle Spiele, die du besitzt, installiert oder nicht.",
+  "phone.page.steam.get_key": "Meinen Steam-Schlüssel holen (anmelden; jeder Domainname geht)",
+  "phone.page.steam.account": "Dein Steam-Profil",
+  "phone.page.steam.account_hint": "Sein Link, seine SteamID64 oder sein eigener Name. Nicht nötig, wenn Steam auf diesem Computer angemeldet ist.",
+  "phone.page.cheevos.intro": "Dein RetroAchievements-Konto. Das Passwort dient nur einmal zur Anmeldung und wird nie gespeichert.",
+  "phone.page.cheevos.get_key": "Meinen Web-API-Schlüssel finden (Einstellungen › Schlüssel)",
+  "phone.page.submit": "An GameUnite senden",
+  "phone.page.done": "Erledigt! Du kannst das Handy weglegen und auf den Bildschirm schauen.",
+  "phone.page.failed": "Das hat nicht geklappt:",
+  "phone.page.closed": "Diese Seite ist nicht mehr offen. Starte die Anmeldung in GameUnite erneut."
 }

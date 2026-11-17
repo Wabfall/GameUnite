@@ -1147,5 +1147,21 @@
   "setup.open": "Майстер налаштування",
   "settings.sec.advanced": "Додатково",
   "game.warn.emulator": "{name} не встановлено",
-  "game.warn.bios": "Немає системних файлів (BIOS)"
+  "game.warn.bios": "Немає системних файлів (BIOS)",
+  "phone.scan": "Відскануйте цей код телефоном: відкриється сторінка, куди можна вставити дані. Нічого не треба вводити геймпадом.",
+  "phone.same_network": "Телефон має бути в тій самій мережі Wi-Fi, що й цей пристрій.",
+  "phone.waiting": "Очікування телефона…",
+  "phone.type_here": "Ввести тут",
+  "phone.with_phone": "З телефона",
+  "phone.no_network": "Немає локальної мережі: введіть дані на цьому екрані.",
+  "phone.page.steam.intro": "Вставте ключ Steam Web API: GameUnite покаже всі ваші ігри, встановлені й ні.",
+  "phone.page.steam.get_key": "Отримати ключ Steam (увійдіть; підійде будь-яке доменне ім'я)",
+  "phone.page.steam.account": "Ваш профіль Steam",
+  "phone.page.steam.account_hint": "Посилання, SteamID64 або власна назва. Не потрібно, якщо на цьому комп'ютері виконано вхід у Steam.",
+  "phone.page.cheevos.intro": "Ваш обліковий запис RetroAchievements. Пароль використовується один раз для входу й ніде не зберігається.",
+  "phone.page.cheevos.get_key": "Знайти мій ключ веб-API (Налаштування › Ключі)",
+  "phone.page.submit": "Надіслати в GameUnite",
+  "phone.page.done": "Готово! Можна відкласти телефон і дивитися на екран.",
+  "phone.page.failed": "Не вдалося:",
+  "phone.page.closed": "Ця сторінка більше не відкрита. Почніть вхід знову в GameUnite."
 }

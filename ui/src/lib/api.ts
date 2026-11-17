@@ -72,6 +72,9 @@ import type { ThemeView } from "./bindings/ThemeView";
 import type { UiSettings } from "./bindings/UiSettings";
 import type { UnrecognisedRow } from "./bindings/UnrecognisedRow";
 import type { UpdateInfo } from "./bindings/UpdateInfo";
+import type { PhoneFormDone } from "./bindings/PhoneFormDone";
+import type { PhoneFormInfo } from "./bindings/PhoneFormInfo";
+import type { PhonePage } from "./bindings/PhonePage";
 
 export type AndroidInstallChannel = "playStore" | "fdroid" | "apk";
 
@@ -95,7 +98,11 @@ export const api = {
   gameCheevos: (id: number, force = false) => invoke<GameProgress | null>("game_cheevos", { id, force }),
   cheevosBadge: (url: string) => invoke<string>("cheevos_badge", { url }),
   storesStatus: () => invoke<StoresStatus>("stores_status"),
-  steamConnect: (key: string) => invoke<number>("steam_connect", { key }),
+  /** `account`: a profile link, SteamID64 or custom name, when no Steam client is signed in here. */
+  steamConnect: (key: string, account: string | null = null) => invoke<number>("steam_connect", { key, account }),
+  /** A one-time page on the local network the phone fills in (Steam key, RetroAchievements). */
+  phoneFormStart: (kind: "steam" | "cheevos", page: PhonePage) => invoke<PhoneFormInfo>("phone_form_start", { kind, page }),
+  phoneFormStop: () => invoke<void>("phone_form_stop"),
   steamDisconnect: () => invoke<void>("steam_disconnect"),
   /** Linux: add GameUnite to Steam as a non-Steam game (L3). */
   steamAddShortcut: () => invoke<number>("steam_add_shortcut"),
@@ -309,4 +316,5 @@ export const events = {
   appPaused: on<null>("app-paused"),
   appResumed: on<null>("app-resumed"),
   androidInstallResult: on<AndroidInstallResult>("android-install-result"),
+  phoneFormDone: on<PhoneFormDone>("phone_form_done"),
 };
