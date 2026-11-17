@@ -259,6 +259,7 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if (args.optBoolean("grantRead", false)) {
                 intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                grantDocuments(intent, packageName, data, args.optJSONObject("extras"))
             }
             activity.startActivity(intent)
             invoke.resolve()
@@ -569,6 +570,38 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
 
     private fun optString(args: JSONObject, key: String): String? =
         if (!args.has(key) || args.isNull(key)) null else args.getString(key)
+
+    /**
+     * Lets the emulator read the ROM documents of its intent: as clip data, which the intent's
+     * read flag covers, and by an explicit grant, which also survives the emulator handing the
+     * game to another of its activities (Dolphin: TvMainActivity, then EmulationActivity).
+     */
+    private fun grantDocuments(intent: Intent, packageName: String, data: String?, extras: JSONObject?) {
+        val values = mutableListOf(data)
+        extras?.let { ex ->
+            for (key in ex.keys()) {
+                val extra = ex.getJSONObject(key)
+                when (extra.optString("type")) {
+                    "str" -> values.add(extra.optString("value"))
+                    "strArray" -> extra.optJSONArray("value")?.let { a ->
+                        for (i in 0 until a.length()) values.add(a.optString(i))
+                    }
+                }
+            }
+        }
+        val uris = Saf.contentUris(values).map { Uri.parse(it) }
+        if (uris.isEmpty()) return
+        val clip = android.content.ClipData.newRawUri("rom", uris[0])
+        for (uri in uris.drop(1)) clip.addItem(android.content.ClipData.Item(uri))
+        intent.clipData = clip
+        for (uri in uris) {
+            try {
+                activity.grantUriPermission(packageName, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (e: SecurityException) {
+                android.util.Log.w("GameUnite", "cannot grant $uri to $packageName: ${e.message}")
+            }
+        }
+    }
 
     private fun putExtra(intent: Intent, key: String, extra: JSONObject) {
         when (extra.optString("type")) {

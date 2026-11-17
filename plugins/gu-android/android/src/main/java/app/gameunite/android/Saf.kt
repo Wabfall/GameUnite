@@ -12,6 +12,14 @@ import android.provider.DocumentsContract
 object Saf {
     const val EXTERNAL_AUTHORITY = "com.android.externalstorage.documents"
 
+    /**
+     * The `content://` documents an emulator intent carries, in its data or its extras. The read
+     * grant of an intent only covers its data and clip data, while ES-DE passes the ROM in an
+     * extra (Dolphin's `AutoStartFile`, Azahar's `SelectedGame`): each one is granted by name.
+     */
+    fun contentUris(values: List<String?>): List<String> =
+        values.filterNotNull().filter { it.startsWith("content://") }.distinct()
+
     /** `/storage/<volume>/<path>` for internal and SD storage, `null` for another provider. */
     fun localPath(authority: String?, id: String): String? {
         if (authority != EXTERNAL_AUTHORITY) return null
