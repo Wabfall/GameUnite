@@ -257,7 +257,7 @@
 <div class="scroller" bind:this={root}>
   <div class="inner settings home-editor">
     <div class="p-head">
-      <div class="eyebrow soft">{t("settings.title")} › {t("settings.sec.home")}</div>
+      <div class="eyebrow soft">{t("settings.title")} › {t("settings.sec.theme")}</div>
       <h1>{t("homeedit.title")}</h1>
       <p class="note">{t("homeedit.help")}</p>
     </div>
