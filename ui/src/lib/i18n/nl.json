@@ -1116,6 +1116,8 @@
   "setup.open": "Installatieassistent",
   "settings.sec.advanced": "Geavanceerd",
   "game.warn.emulator": "{name} is niet geïnstalleerd",
+  "game.warn.rom_empty": "Dit bestand is leeg: het kan niet starten",
+  "game.warn.rom_encrypted": "Versleutelde 3DS-dump: 3DS-emulators starten alleen ontsleutelde dumps",
   "game.warn.bios": "Systeembestanden (BIOS) ontbreken",
   "phone.scan": "Scan deze code met je telefoon: er opent een pagina waar je je gegevens plakt. Niets te typen met de controller.",
   "phone.same_network": "De telefoon moet op hetzelfde wifi-netwerk zitten als dit apparaat.",

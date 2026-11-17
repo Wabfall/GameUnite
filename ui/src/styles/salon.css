@@ -197,6 +197,7 @@ body.handoff .stage::after { opacity: 0; }
 .btn.f { background: var(--accent); color: var(--on-accent); transform: scale(1.06); box-shadow: 0 12px 28px rgba(0,0,0,.45); }
 .desc { margin: 0; font-size: calc(15px * var(--fs)); line-height: 1.6; color: var(--fg-dim); max-width: 66ch; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
 .g-note { margin: 0; font-size: calc(13px * var(--fs)); color: var(--fg-dim); opacity: .8; }
+.g-note.rom-issue { color: var(--warn, #e0a64b); opacity: 1; font-weight: 600; }
 .g-warn { display: flex; flex-wrap: wrap; gap: 8px; }
 .chipb.warn { color: var(--warn, #e0a64b); }
 .chipb.warn.f { color: var(--on-accent); }

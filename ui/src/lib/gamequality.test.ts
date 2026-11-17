@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { setLanguage } from "./i18n";
-import { biasLabel, hasQuality, qualityEntries } from "./gamequality";
+import { biasLabel, hasQuality, isNativeApp, qualityEntries } from "./gamequality";
 
 describe("a game's quality lines", () => {
   beforeEach(() => setLanguage("en"));
@@ -32,5 +32,12 @@ describe("which games have a quality choice", () => {
     expect(hasQuality("pcgames")).toBe(false);
     expect(hasQuality("androidgames")).toBe(false);
     expect(hasQuality("androidapps")).toBe(false);
+  });
+
+  it("tells native Android apps from store games", () => {
+    expect(isNativeApp("androidgames")).toBe(true);
+    expect(isNativeApp("androidapps")).toBe(true);
+    expect(isNativeApp("pcgames")).toBe(false);
+    expect(isNativeApp("gba")).toBe(false);
   });
 });

@@ -7,9 +7,14 @@ import { ui } from "./ui.svelte";
 export type QualityLine = "quality" | "widescreen" | "fps60";
 export type QualityEntry = { id: QualityLine; label: string; value: string };
 
+/** Native Android apps: their icon is both their cover and their logo. */
+export function isNativeApp(systemId: string): boolean {
+  return systemId === "androidgames" || systemId === "androidapps";
+}
+
 /** Store games and native Android apps run without an emulator: no quality to choose. */
 export function hasQuality(systemId: string): boolean {
-  return !["pcgames", "androidgames", "androidapps"].includes(systemId);
+  return systemId !== "pcgames" && !isNativeApp(systemId);
 }
 
 const onOff = (v: boolean) => t(v ? "common.on" : "common.off");

@@ -635,6 +635,32 @@ pub fn alternatives(
         .collect()
 }
 
+/// Why the game's file cannot start, from its first bytes (an empty file, an encrypted 3DS
+/// dump); `None` when it looks fine, cannot be read, or is a folder or a store game.
+pub fn rom_issue(
+    src: &Sources,
+    lib: &Library,
+    id: GameId,
+) -> anyhow::Result<Option<crate::rom_check::RomIssue>> {
+    let p = prefs_of(lib, id)?;
+    if no_emulator(&p.system_id) {
+        return Ok(None);
+    }
+    let def = system_def(src, &p.system_id)?;
+    let (dir, _) = launch_dirs(src, &p, def);
+    let (game_path, entry_dir) = launch_path(&p, &dir);
+    if entry_dir.is_some() || is_m3u(&game_path) {
+        return Ok(None);
+    }
+    let Some(head) = src
+        .storage
+        .read_head(&dir.join(&game_path), crate::rom_check::HEAD)
+    else {
+        return Ok(None);
+    };
+    Ok(crate::rom_check::issue(&head, &game_path))
+}
+
 /// Discs of a `.m3u` game, relative to the system folder; empty for other games.
 pub fn discs(src: &Sources, lib: &Library, id: GameId) -> anyhow::Result<Vec<String>> {
     let p = prefs_of(lib, id)?;
@@ -783,6 +809,24 @@ mod tests {
             ..Default::default()
         };
         (src, env)
+    }
+
+    #[test]
+    fn an_empty_game_file_is_reported_before_launching() {
+        let tmp = tempfile::tempdir().unwrap();
+        let src = source(tmp.path());
+        let (lib, id) = library();
+        std::fs::create_dir_all(tmp.path().join("roms/snes")).unwrap();
+        std::fs::write(tmp.path().join("roms/snes/A.zip"), b"").unwrap();
+        assert_eq!(
+            rom_issue(&src, &lib, id).unwrap(),
+            Some(crate::rom_check::RomIssue::Empty)
+        );
+        std::fs::write(tmp.path().join("roms/snes/A.zip"), b"PK\x03\x04").unwrap();
+        assert_eq!(rom_issue(&src, &lib, id).unwrap(), None);
+        // A file that cannot be read says nothing.
+        std::fs::remove_file(tmp.path().join("roms/snes/A.zip")).unwrap();
+        assert_eq!(rom_issue(&src, &lib, id).unwrap(), None);
     }
 
     #[test]

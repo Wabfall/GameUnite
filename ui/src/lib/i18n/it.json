@@ -1116,6 +1116,8 @@
   "setup.open": "Configurazione guidata",
   "settings.sec.advanced": "Avanzate",
   "game.warn.emulator": "{name} non è installato",
+  "game.warn.rom_empty": "Questo file è vuoto: non può avviarsi",
+  "game.warn.rom_encrypted": "Dump 3DS crittografato: gli emulatori 3DS avviano solo dump decrittati",
   "game.warn.bios": "Mancano i file di sistema (BIOS)",
   "phone.scan": "Scansiona questo codice con il telefono: si apre una pagina dove incolli i tuoi dati. Niente da scrivere con il controller.",
   "phone.same_network": "Il telefono deve essere sulla stessa rete Wi-Fi di questo dispositivo.",

@@ -1116,6 +1116,8 @@
   "setup.open": "Assistant de démarrage",
   "settings.sec.advanced": "Avancé",
   "game.warn.emulator": "{name} n'est pas installé",
+  "game.warn.rom_empty": "Ce fichier est vide : il ne peut pas démarrer",
+  "game.warn.rom_encrypted": "ROM 3DS chiffrée : les émulateurs 3DS ne lancent que les ROMs déchiffrées",
   "game.warn.bios": "Fichiers système (BIOS) manquants",
   "phone.scan": "Scanne ce code avec ton téléphone : une page s'ouvre, tu y colles tes infos. Rien à taper à la manette.",
   "phone.same_network": "Le téléphone doit être sur le même Wi-Fi que cet appareil.",

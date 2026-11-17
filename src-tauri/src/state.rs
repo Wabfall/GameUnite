@@ -1199,11 +1199,20 @@ impl AppState {
     }
 
     pub fn game(&self, id: GameId) -> anyhow::Result<Option<GameDetail>> {
+        let src = self.sources();
         let lib = locked(&self.lib);
         if lib.restriction().kid_only && !lib.is_visible(id)? {
             return Ok(None);
         }
         let mut detail = lib.game(id)?;
+        if let Some(d) = detail.as_mut() {
+            // Read before launching: an empty file or an encrypted 3DS dump is told on the
+            // page instead of by the emulator's own error.
+            d.rom_issue = resolve::rom_issue(&src, &lib, id)
+                .ok()
+                .flatten()
+                .map(|i| i.key().to_string());
+        }
         drop(lib);
         if let Some(d) = detail.as_mut() {
             d.local_runner = self.local_runner(d.store_key.as_deref());

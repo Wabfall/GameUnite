@@ -1116,6 +1116,8 @@
   "setup.open": "Einrichtungsassistent",
   "settings.sec.advanced": "Erweitert",
   "game.warn.emulator": "{name} ist nicht installiert",
+  "game.warn.rom_empty": "Diese Datei ist leer: Sie kann nicht starten",
+  "game.warn.rom_encrypted": "Verschlüsselter 3DS-Dump: 3DS-Emulatoren starten nur entschlüsselte Dumps",
   "game.warn.bios": "Systemdateien (BIOS) fehlen",
   "phone.scan": "Scanne diesen Code mit deinem Handy: Eine Seite öffnet sich, dort fügst du deine Daten ein. Nichts mit dem Controller tippen.",
   "phone.same_network": "Das Handy muss im selben WLAN sein wie dieses Gerät.",

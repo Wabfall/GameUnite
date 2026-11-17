@@ -1116,6 +1116,8 @@
   "setup.open": "Kurulum yardımcısı",
   "settings.sec.advanced": "Gelişmiş",
   "game.warn.emulator": "{name} yüklü değil",
+  "game.warn.rom_empty": "Bu dosya boş: başlatılamaz",
+  "game.warn.rom_encrypted": "Şifreli 3DS dökümü: 3DS emülatörleri yalnızca şifresi çözülmüş dökümleri çalıştırır",
   "game.warn.bios": "Sistem dosyaları (BIOS) eksik",
   "phone.scan": "Bu kodu telefonunla tara: bilgilerini yapıştıracağın bir sayfa açılır. Kumandayla yazacak bir şey yok.",
   "phone.same_network": "Telefon bu cihazla aynı Wi-Fi ağında olmalı.",

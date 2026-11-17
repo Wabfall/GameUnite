@@ -1116,6 +1116,8 @@
   "setup.open": "セットアップアシスタント",
   "settings.sec.advanced": "詳細設定",
   "game.warn.emulator": "{name} がインストールされていません",
+  "game.warn.rom_empty": "このファイルは空です：起動できません",
+  "game.warn.rom_encrypted": "暗号化された3DSダンプ：3DSエミュレーターは復号済みのダンプのみ起動します",
   "game.warn.bios": "システムファイル (BIOS) がありません",
   "phone.scan": "このコードをスマートフォンでスキャンしてください。開いたページに情報を貼り付けるだけで、コントローラーでの入力は不要です。",
   "phone.same_network": "スマートフォンはこのデバイスと同じ Wi-Fi に接続してください。",
