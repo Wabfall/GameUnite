@@ -25,6 +25,8 @@ mod console;
 #[cfg(target_os = "android")]
 mod credentials_android;
 mod downloads;
+#[cfg(all(desktop, feature = "e2e-bridge"))]
+mod e2e_bridge;
 mod events;
 mod foreground;
 #[cfg(desktop)]
@@ -395,6 +397,8 @@ pub fn run() {
             #[cfg(target_os = "android")]
             android_boot(app)
                 .map_err(|e| -> Box<dyn std::error::Error> { format!("{e:#}").into() })?;
+            #[cfg(all(desktop, feature = "e2e-bridge"))]
+            e2e_bridge::start_if_asked(app);
             let handle = app.handle().clone();
             commands::start_import(handle.clone());
             rom_watch::restart(&handle);

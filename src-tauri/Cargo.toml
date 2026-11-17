@@ -47,6 +47,14 @@ tracing.workspace = true
 tracing-appender.workspace = true
 tracing-subscriber.workspace = true
 ts-rs.workspace = true
+# The end-to-end bridge (`e2e-bridge` feature): tests only.
+axum = { version = "0.8", optional = true }
+tokio = { version = "1", features = ["net", "sync", "time", "fs", "rt"], optional = true }
+
+[features]
+# Serves the core's IPC over HTTP for the end-to-end tests on macOS/Linux (`e2e/bridge-shim.js`).
+# Never in a release build.
+e2e-bridge = ["dep:axum", "dep:tokio"]
 
 [target.'cfg(windows)'.dependencies]
 webview2-com.workspace = true

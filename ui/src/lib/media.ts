@@ -3,11 +3,11 @@ import type { MediaKind } from "./bindings/MediaKind";
 export type Size = "poster" | "wide" | "backdrop";
 export type Want = MediaKind | "art";
 
-/** WebView2 exposes custom schemes as http://<scheme>.localhost. */
+/** WebView2 exposes custom schemes as http://<scheme>.localhost. The end-to-end bridge
+ * (`e2e/bridge-shim.js`) serves them under its own `/gu/`. */
 export const MEDIA_BASE =
-  typeof navigator !== "undefined" && /Windows/.test(navigator.userAgent)
-    ? "http://gu.localhost/"
-    : "gu://localhost/";
+  (typeof window !== "undefined" ? (window as { __GU_MEDIA_BASE__?: string }).__GU_MEDIA_BASE__ : undefined) ??
+  (typeof navigator !== "undefined" && /Windows/.test(navigator.userAgent) ? "http://gu.localhost/" : "gu://localhost/");
 
 /** Games whose images changed in this session: their URLs change so the WebView reloads them. */
 const versions = new Map<number, number>();

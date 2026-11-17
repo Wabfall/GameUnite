@@ -1,6 +1,11 @@
 // End-to-end harness: the real gameunite.exe (core in Rust, interface in WebView2) on a generated
 // test library, driven through WebView2's DevTools port. Gamepad commands go through the same
 // `nav` event the gamepad thread emits.
+//
+// macOS and Linux: their webviews have no DevTools port. The core is built with its end-to-end
+// bridge (`npm run e2e:build:bridge`, src-tauri/src/e2e_bridge.rs) and Playwright's Chromium loads
+// the built interface from it, `bridge-shim.js` standing in for Tauri: same core, same interface,
+// another browser engine.
 
 import { test as base, expect, chromium, type Browser, type Locator, type Page } from "@playwright/test";
 import { spawn, type ChildProcess } from "node:child_process";
@@ -9,7 +14,12 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { makeFixture, type Fixture } from "./fixture";
 
-export const EXE = resolve(process.env.GU_EXE ?? join(__dirname, "..", "target", "debug", "gameunite.exe"));
+/** Off Windows, through the end-to-end bridge (see above). */
+export const BRIDGE = process.platform !== "win32";
+export const EXE = resolve(
+  process.env.GU_EXE ?? join(__dirname, "..", "target", "debug", BRIDGE ? "gameunite" : "gameunite.exe"),
+);
+const UI_DIST = resolve(join(__dirname, "..", "ui", "dist"));
 
 export type Nav =
   | "up"
@@ -191,7 +201,73 @@ interface Running {
   page: Page;
 }
 
+/** The core's last log lines, for a start that failed. */
+function logTail(fx: Fixture): string {
+  const logs = join(fx.data, "logs");
+  return existsSync(logs)
+    ? readdirSync(logs)
+        .map((f) => readFileSync(join(logs, f), "utf8"))
+        .join("\n")
+        .split("\n")
+        .slice(-40)
+        .join("\n")
+    : "(no log folder)";
+}
+
+/** macOS / Linux: the core with its bridge, the interface in Playwright's Chromium. */
+async function startBridge(fx: Fixture, port: number, extraEnv: Record<string, string>, browserArgs: string[]): Promise<Running> {
+  if (!existsSync(EXE) || !existsSync(join(UI_DIST, "index.html")))
+    throw new Error(`${EXE} or ui/dist is missing: run "npm run e2e:build:bridge" first`);
+  const home = join(fx.root, "home");
+  mkdirSync(home, { recursive: true });
+  const child = spawn(EXE, [], {
+    env: {
+      ...process.env,
+      GAMEUNITE_DATA_DIR: fx.data,
+      GAMEUNITE_STEAM_DIR: join(fx.data, "steam"),
+      GAMEUNITE_E2E_BRIDGE: String(port),
+      GAMEUNITE_E2E_UI: UI_DIST,
+      // A home of its own: on a Mac the emulators' settings live under ~/Library, and a test
+      // must never write into the real ones.
+      HOME: home,
+      ...extraEnv,
+    },
+    stdio: ["ignore", "ignore", "pipe"],
+  });
+  let stderr = "";
+  child.stderr?.on("data", (b: Buffer) => (stderr += b.toString()));
+  const base = `http://127.0.0.1:${port}`;
+  let up = false;
+  for (let i = 0; i < 120 && !up && child.exitCode === null; i++) {
+    up = await fetch(`${base}/__e2e/ping`).then(
+      (r) => r.ok,
+      () => false,
+    );
+    if (!up) await new Promise((r) => setTimeout(r, 250));
+  }
+  if (!up) {
+    const exited = child.exitCode;
+    child.kill();
+    throw new Error(
+      `GameUnite's e2e bridge did not answer on ${base} (exe ${exited === null ? "still running" : `exited with code ${exited}`}; ` +
+        `built with --features e2e-bridge?)\nstderr:\n${stderr.trim() || "(empty)"}\nend of the core's log:\n${logTail(fx)}`,
+    );
+  }
+  const lang = browserArgs.find((a) => a.startsWith("--lang="))?.slice("--lang=".length);
+  const browser = await chromium.launch({
+    headless: !process.env.GU_HEADED,
+    args: ["--autoplay-policy=no-user-gesture-required", ...browserArgs],
+  });
+  // `--lang` is Windows' language for WebView2; Chromium takes it from the context's locale.
+  const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 }, locale: lang });
+  await ctx.addInitScript({ path: join(__dirname, "bridge-shim.js") });
+  const page = await ctx.newPage();
+  await page.goto(`${base}/`);
+  return { child, browser, page };
+}
+
 async function start(fx: Fixture, port: number, extraEnv: Record<string, string>, browserArgs: string[] = []): Promise<Running> {
+  if (BRIDGE) return startBridge(fx, port, extraEnv, browserArgs);
   if (!existsSync(EXE)) throw new Error(`${EXE} is missing: run "npm run e2e:build" first`);
   const child = spawn(EXE, [], {
     env: {
@@ -223,18 +299,9 @@ async function start(fx: Fixture, port: number, extraEnv: Record<string, string>
   if (!browser) {
     const exited = child.exitCode;
     child.kill();
-    const logs = join(fx.data, "logs");
-    const log = existsSync(logs)
-      ? readdirSync(logs)
-          .map((f) => readFileSync(join(logs, f), "utf8"))
-          .join("\n")
-          .split("\n")
-          .slice(-40)
-          .join("\n")
-      : "(no log folder)";
     throw new Error(
       `GameUnite's WebView2 did not open its DevTools port (exe ${exited === null ? "still running" : `exited with code ${exited}`})\n` +
-        `stderr:\n${stderr.trim() || "(empty)"}\nend of the core's log:\n${log}`,
+        `stderr:\n${stderr.trim() || "(empty)"}\nend of the core's log:\n${logTail(fx)}`,
     );
   }
   const ctx = browser.contexts()[0];

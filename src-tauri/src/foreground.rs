@@ -1,12 +1,25 @@
 //! Bringing GameUnite back in front after a game (spec §6.2).
 
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use tauri::{AppHandle, Manager};
 
 /// The window's full screen state when the game started: 0 unknown, 1 window, 2 full screen.
 /// An emulator in exclusive full screen (or a resolution change) can drop GameUnite's own
 /// full screen: it is put back as it was when coming back.
 static FULLSCREEN: AtomicU8 = AtomicU8::new(0);
+
+/// Set by the end-to-end bridge: the window never shows, nothing comes to the front.
+static HIDDEN: AtomicBool = AtomicBool::new(false);
+
+#[cfg(all(desktop, feature = "e2e-bridge"))]
+pub fn keep_hidden() {
+    HIDDEN.store(true, Ordering::SeqCst);
+}
+
+/// The window must stay hidden (end-to-end tests through the bridge).
+pub fn hidden() -> bool {
+    HIDDEN.load(Ordering::SeqCst)
+}
 
 pub fn remember(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
@@ -17,6 +30,9 @@ pub fn remember(app: &AppHandle) {
 }
 
 pub fn bring_to_front(app: &AppHandle) {
+    if hidden() {
+        return;
+    }
     let Some(w) = app.get_webview_window("main") else {
         return;
     };
