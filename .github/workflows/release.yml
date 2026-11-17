@@ -8,6 +8,9 @@ name: Release
 # Secrets (never committed; same updater key as Windows):
 #   TAURI_SIGNING_PRIVATE_KEY          content of the updater private key file
 #   TAURI_SIGNING_PRIVATE_KEY_PASSWORD password of that key (empty if it has none)
+#   GU_SS_DEVID, GU_SS_DEVPASSWORD     ScreenScraper developer account, built into the binary
+#                                      (`gu_app::credentials::dev`): without them users must
+#                                      enter their own developer credentials to scrape
 #   ANDROID_KEYSTORE_BASE64            release keystore, base64 (`base64 -i upload-keystore.jks`)
 #   ANDROID_KEYSTORE_PASSWORD          password of the keystore
 #   ANDROID_KEY_ALIAS                  key alias in that keystore
@@ -48,6 +51,8 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          GU_SS_DEVID: ${{ secrets.GU_SS_DEVID }}
+          GU_SS_DEVPASSWORD: ${{ secrets.GU_SS_DEVPASSWORD }}
         run: npm run tauri build
 
       - name: Collect the installer and the updater manifest part
@@ -127,6 +132,8 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          GU_SS_DEVID: ${{ secrets.GU_SS_DEVID }}
+          GU_SS_DEVPASSWORD: ${{ secrets.GU_SS_DEVPASSWORD }}
         run: npm run tauri build -- --target universal-apple-darwin --config '{"bundle":{"createUpdaterArtifacts":true}}'
 
       - name: Collect artifacts and write latest.json
@@ -196,6 +203,7 @@ jobs:
     # The oldest Ubuntu with WebKitGTK 4.1 packages: the AppImage runs on SteamOS and
     # older distributions (checked against SteamOS in L3.4 Step 1).
     runs-on: ubuntu-22.04
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
         with:
@@ -222,7 +230,19 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          GU_SS_DEVID: ${{ secrets.GU_SS_DEVID }}
+          GU_SS_DEVPASSWORD: ${{ secrets.GU_SS_DEVPASSWORD }}
+      # Also on manual runs, like the other jobs, so a build can be checked without a release.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-appimage
+          path: |
+            target/release/bundle/appimage/*.AppImage
+            target/release/bundle/appimage/*.AppImage.sig
+          if-no-files-found: error
+          retention-days: 7
       - name: Updater manifest part for Linux
+        if: startsWith(github.ref, 'refs/tags/')
         run: |
           python - <<'PY'
           import glob, json, os, subprocess
@@ -239,12 +259,15 @@ jobs:
           open("updater/linux.json", "w", encoding="utf-8").write(json.dumps(data, indent=2) + "\n")
           PY
       - uses: actions/upload-artifact@v7
+        if: startsWith(github.ref, 'refs/tags/')
         with:
           name: updater-linux
           path: updater/linux.json
           if-no-files-found: error
           retention-days: 7
+      # A manual run has no tag: it must not create a release named after the branch.
       - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -317,6 +340,8 @@ jobs:
         env:
           NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
           ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+          GU_SS_DEVID: ${{ secrets.GU_SS_DEVID }}
+          GU_SS_DEVPASSWORD: ${{ secrets.GU_SS_DEVPASSWORD }}
         run: npm run tauri android build -- --apk --target aarch64 --ci
 
       - name: Collect the APK and its SHA-256
