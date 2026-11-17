@@ -20,17 +20,33 @@ pub struct SteamState {
     pub complete: bool,
 }
 
+/// What the progress counts: the download, then what is left of the writing to disk.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Phase {
+    Download,
+    Stage,
+}
+
 impl SteamState {
-    /// Downloaded and staged bytes out of everything the install has to do.
-    pub fn as_progress(&self) -> (u64, u64) {
-        (
-            self.downloaded.saturating_add(self.staged),
-            self.to_download.saturating_add(self.to_stage),
-        )
+    /// Steam counts two things in two units: the bytes to download (compressed) and the bytes
+    /// to write to disk (the game's size, `SizeOnDisk`), written while it downloads. The sum
+    /// is neither: the progress is the download, then the disk writing still left after it.
+    fn phase(&self) -> Phase {
+        if self.downloaded < self.to_download
+            || (self.to_download > 0 && self.staged >= self.to_stage)
+        {
+            Phase::Download
+        } else {
+            Phase::Stage
+        }
     }
 
-    fn fraction_done(&self) -> (u64, u64) {
-        self.as_progress()
+    /// `(done, total)` bytes of the current phase.
+    pub fn as_progress(&self) -> (u64, u64) {
+        match self.phase() {
+            Phase::Download => (self.downloaded, self.to_download),
+            Phase::Stage => (self.staged, self.to_stage),
+        }
     }
 }
 
@@ -72,6 +88,8 @@ pub struct SteamTracker {
     speed: Speed,
     /// A manifest was seen: its disappearance means the install was cancelled.
     seen: bool,
+    /// The phase last measured: the speed starts again when it changes.
+    phase: Option<Phase>,
 }
 
 impl SteamTracker {
@@ -81,6 +99,7 @@ impl SteamTracker {
             libraries,
             speed: Speed::new(5),
             seen: false,
+            phase: None,
         }
     }
 
@@ -114,7 +133,13 @@ impl SteamTracker {
         let Ok(st) = parse_manifest(&text) else {
             return (State::WaitingForClient, Progress::default());
         };
-        let (done, total) = st.fraction_done();
+        let (done, total) = st.as_progress();
+        let phase = st.phase();
+        if self.phase.is_some_and(|p| p != phase) {
+            // Other bytes from here on: a speed across both would be meaningless.
+            self.speed = Speed::new(5);
+        }
+        self.phase = Some(phase);
         self.speed.sample(now, done);
         let mut progress = Progress {
             done,
@@ -160,18 +185,60 @@ mod tests {
         );
     }
 
-    #[test]
-    fn download_then_staging_make_one_progress() {
-        let s = SteamState {
-            to_download: 1000,
-            downloaded: 500,
-            to_stage: 1000,
-            staged: 0,
+    fn state(to_download: u64, downloaded: u64, to_stage: u64, staged: u64) -> SteamState {
+        SteamState {
+            to_download,
+            downloaded,
+            to_stage,
+            staged,
             complete: false,
+        }
+    }
+
+    #[test]
+    fn the_download_is_counted_in_downloaded_bytes() {
+        // Crusader Kings III on a Mac: 8.3 GB to download (compressed), 20.8 GB on disk. The
+        // sum (29.1 GB) is neither: the screen shows the download.
+        let ck3 = state(8_306_051_024, 4_000_000_000, 20_783_561_408, 9_000_000_000);
+        assert_eq!(ck3.as_progress(), (4_000_000_000, 8_306_051_024));
+        assert_eq!(state(1000, 500, 1000, 0).as_progress(), (500, 1000));
+    }
+
+    #[test]
+    fn once_downloaded_the_rest_of_the_disk_writing_is_counted() {
+        assert_eq!(state(1000, 1000, 2500, 2000).as_progress(), (2000, 2500));
+        // Nothing to download (files already there): the disk writing only.
+        assert_eq!(state(0, 0, 2500, 500).as_progress(), (500, 2500));
+        assert_eq!(state(1000, 1000, 2500, 2500).as_progress(), (1000, 1000));
+    }
+
+    #[test]
+    fn the_speed_starts_again_when_the_phase_changes() {
+        let tmp = tempfile::tempdir().unwrap();
+        let apps = tmp.path().join("steamapps");
+        std::fs::create_dir_all(&apps).unwrap();
+        let file = apps.join("appmanifest_1145360.acf");
+        let manifest = |downloaded: u64, staged: u64| {
+            format!(
+                "\"AppState\"\n{{\n\t\"appid\"\t\t\"1145360\"\n\t\"StateFlags\"\t\t\"1026\"\n\t\"BytesToDownload\"\t\t\"8000\"\n\t\"BytesDownloaded\"\t\t\"{downloaded}\"\n\t\"BytesToStage\"\t\t\"20000\"\n\t\"BytesStaged\"\t\t\"{staged}\"\n}}\n"
+            )
         };
-        // The plan's literal expected 750 here; the stated formula (downloaded + staged,
-        // to_download + to_stage) gives 500. The formula is what the UI shows.
-        assert_eq!(s.as_progress(), (500, 2000));
+        let mut t = SteamTracker::new("1145360", vec![tmp.path().to_path_buf()]);
+        std::fs::write(&file, manifest(2000, 5000)).unwrap();
+        t.poll_at(100);
+        std::fs::write(&file, manifest(6000, 15000)).unwrap();
+        let (_, p) = t.poll_at(102);
+        assert_eq!(
+            (p.done, p.total, p.speed_bps),
+            (6000, Some(8000), Some(2000))
+        );
+        // Downloaded: the disk writing goes on, measured on its own (no 8000 -> 18000 jump).
+        std::fs::write(&file, manifest(8000, 18000)).unwrap();
+        let (_, p) = t.poll_at(103);
+        assert_eq!((p.done, p.total, p.speed_bps), (18000, Some(20000), None));
+        std::fs::write(&file, manifest(8000, 19000)).unwrap();
+        let (_, p) = t.poll_at(104);
+        assert_eq!(p.speed_bps, Some(1000));
     }
 
     #[test]

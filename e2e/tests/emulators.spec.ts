@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, test, type Gu } from "../app";
+import { BRIDGE, expect, test, type Gu } from "../app";
 
 function crc32(buf: Buffer): number {
   let c = 0xffffffff;
@@ -150,6 +150,9 @@ async function openEmulators(gu: Gu): Promise<void> {
 
 test.describe("émulateurs", () => {
   test("installer un émulateur depuis un catalogue local", async ({ gu }) => {
+    // macOS installs into /Applications (nothing redirects it to the test folder) and
+    // opens the app once: never on the developer's Mac. Windows installs under the data folder.
+    test.skip(BRIDGE, "the macOS install writes to /Applications");
     await openEmulators(gu);
     const row = gu.view.locator('.set-item[data-emu="fake"]');
     await expect(row).toBeVisible();

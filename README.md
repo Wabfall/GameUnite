@@ -217,7 +217,7 @@ Auto-updates are wired but disabled (`updates.enabled` is false, `updates.endpoi
 | Rust (unit and integration) | `cargo test --workspace` |
 | Lints | `cargo fmt --all --check` and `cargo clippy --workspace --all-targets -- -D warnings` |
 | UI (Vitest, svelte-check) | `npm --prefix ui test` and `npm --prefix ui run check` |
-| End-to-end (Playwright) | `npm run e2e:build` then `npm run e2e` |
+| End-to-end (Playwright) | `npm run e2e:build` then `npm run e2e` (macOS / Linux: `npm run e2e:build:bridge` then `npm run e2e`) |
 
 `e2e/` drives the real `gameunite.exe` (Rust core and WebView2) with Playwright, attached to the WebView2 debugging port. Each test generates a test library in ES-DE format (systems, metadata, box art, a collection, a manual, multi-disc games, and fake emulators that play, crash or are missing) and starts GameUnite on it, isolated by `GAMEUNITE_DATA_DIR` (it shares no single instance, start-with-Windows entry or WebView2 profile with your normal install). Controller input goes through the `nav` event emitted by the core; keyboard and mouse are Playwright's. The end-to-end suite runs the UI in French.
 
@@ -225,6 +225,8 @@ Auto-updates are wired but disabled (`updates.enabled` is false, `updates.endpoi
 - `npm run e2e`: all tests (`npm run e2e -- tests/launch.spec.ts -g "Play"` for one); `GU_EXE` points to another executable (CI tests the release build).
 
 On failure, Playwright screenshots and traces are in `target\e2e-results\` and the data folder is kept (log in `gameunite\logs`). Test windows open on screen while the tests run.
+
+**macOS and Linux.** WKWebView and WebKitGTK have no debugging port, so the suite drives the same core through its end-to-end bridge instead: `npm run e2e:build:bridge` builds the interface (`ui/dist`) and `target/debug/gameunite` with the `e2e-bridge` cargo feature (never in a release). With `GAMEUNITE_E2E_BRIDGE=<port>` the core serves the interface, its media and its commands and events on `127.0.0.1`, keeps its own window hidden and, on macOS, stays out of the Dock and never takes the focus; Playwright's headless Chromium loads the interface from it, `e2e/bridge-shim.js` standing in for Tauri's internals. Each test also gets its own `HOME`, so no emulator setting under `~/Library` is touched. `GU_HEADED=1` shows the browser. Windows-only tests (WebView2 suspension, an emulator install that would write to `/Applications`) are skipped there; screenshots compare to their own `-darwin` references. The browser engine differs from the app's (Chromium, not WebKit): layout and WebKit-only behaviour still need a look in the real app.
 
 CI runs all of the above on `windows-latest` for every push to `main` and every pull request.
 

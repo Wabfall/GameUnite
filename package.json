@@ -5,7 +5,8 @@
   "scripts": {
     "tauri": "tauri",
     "e2e": "playwright test -c e2e/playwright.config.ts",
-    "e2e:build": "tauri build --debug --no-bundle"
+    "e2e:build": "tauri build --debug --no-bundle",
+    "e2e:build:bridge": "npm --prefix ui run build && cargo build -p gameunite --features e2e-bridge"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.0",

@@ -2,7 +2,7 @@
   import { onMount, tick } from "svelte";
   import { api, events } from "../lib/api";
   import type { ScrapeStatus } from "../lib/bindings/ScrapeStatus";
-  import { t } from "../lib/i18n";
+  import { locale, t } from "../lib/i18n";
   import { lineText, progress, quotaRatio } from "../lib/scraper";
   import { ui } from "../lib/ui.svelte";
 
@@ -19,7 +19,7 @@
   });
 
   const at = (secs: number) =>
-    new Intl.DateTimeFormat(undefined, { weekday: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(secs * 1000));
+    new Intl.DateTimeFormat(locale(), { weekday: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(secs * 1000));
 
   const title = $derived.by(() => {
     if (!s) return "";

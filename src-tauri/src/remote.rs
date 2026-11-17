@@ -291,7 +291,8 @@ impl HostApi for RemoteHost {
             .and_then(|w| w.is_visible().ok())
             .map(|visible| !visible)
             .unwrap_or(false);
-        if hidden {
+        // Under the end-to-end bridge the window is hidden on purpose: no system notification.
+        if hidden && !crate::foreground::hidden() {
             use tauri_plugin_notification::NotificationExt;
             let _ = self
                 .app
@@ -331,7 +332,11 @@ impl gu_link::local::SessionApi for LocalSession {
             return SessionReply::Played { played_s };
         }
         // No game asked: the stream shows the interface, which stays until the user quits it.
-        if let Some(w) = self.app.get_webview_window("main") {
+        if let Some(w) = self
+            .app
+            .get_webview_window("main")
+            .filter(|_| !crate::foreground::hidden())
+        {
             let _ = w.show();
             #[cfg(desktop)]
             let _ = w.set_fullscreen(true);

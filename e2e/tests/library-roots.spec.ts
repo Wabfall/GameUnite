@@ -101,7 +101,7 @@ test.describe("import from another frontend", () => {
     await row.click();
     await expect(gu.view.getByText("Aperçu, rien n'a encore changé")).toBeVisible();
     await expect(gu.view.getByText("1 jeux associés")).toBeVisible();
-    await expect(gu.view.getByText(/1 jeux hors de vos dossiers de jeux/)).toBeVisible();
+    await expect(gu.view.getByText(/1 jeux hors de tes dossiers de jeux/)).toBeVisible();
 
     await gu.view.locator(".set-item[data-import]").click();
     await gu.pick("Importer");

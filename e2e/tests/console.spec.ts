@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { expect, test } from "../app";
+import { BRIDGE, expect, test } from "../app";
 
 /** Minimizes the main window of a process (it loses the foreground). */
 function minimize(pid: number): void {
@@ -50,6 +50,8 @@ test.describe("video preview carried into the game page", () => {
 });
 
 test.describe("sleep during a game", () => {
+  // Minimizing the window and WebView2's suspension: Windows only (the bridge has no window).
+  test.skip(BRIDGE, "WebView2 and Windows windows only");
   test("the UI sleeps during the game and wakes up at the end", async ({ gu }) => {
     await gu.nav("accept", "accept");
     await expect(gu.toast).toContainText("Lancement de ActRaiser");

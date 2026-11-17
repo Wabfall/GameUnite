@@ -45,12 +45,17 @@ test.describe("première installation", () => {
     await expect(gu.view.locator('[data-sys="gba"]')).toBeVisible();
 
     const setup = JSON.parse(readFileSync(join(gu.fx.data, "setup.json"), "utf8"));
-    // The ROM folder ticked "Emulation" by itself; the other ways were not chosen.
-    expect(setup.answers.profile).toEqual(["emulation"]);
-    for (const step of ["welcome", "profile", "roms", "emulators", "startup", "summary"]) {
+    // The ROM folder ticked "Emulation" by itself; "PC" too when this machine has a store
+    // installed (Steam.app on a Mac: /Applications is not the test's); nothing else.
+    const stores = await gu.invoke<{ detected?: Record<string, boolean>; steamConnected?: boolean }>("setup_step_info", {
+      step: "stores",
+    });
+    const pc = Object.values(stores.detected ?? {}).some(Boolean) || stores.steamConnected === true;
+    expect([...setup.answers.profile].sort()).toEqual(pc ? ["emulation", "pc"] : ["emulation"]);
+    for (const step of ["welcome", "profile", "roms", "emulators", "startup", "summary", ...(pc ? ["stores"] : [])]) {
       expect(setup.steps[step]?.status, step).toBe("done");
     }
-    for (const step of ["stores", "remote", "host"]) {
+    for (const step of [...(pc ? [] : ["stores"]), "remote", "host"]) {
       expect(setup.steps[step]?.status, step).toBe("skipped");
     }
   });
