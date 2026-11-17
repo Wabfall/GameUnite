@@ -11,6 +11,14 @@ export function rowState(r: EmulatorRow): RowState {
   return r.policy === "configure-only" ? "configure_only" : "absent";
 }
 
+/** Emulators Home offers to install: absent, installable directly, and needed by a system with
+ * games that no emulator already here covers (RetroArch often covers them all). */
+export function missingEmulators(rows: EmulatorRow[]): EmulatorRow[] {
+  const here = (r: EmulatorRow) => ["installed", "update", "found"].includes(rowState(r));
+  const covered = new Set(rows.filter(here).flatMap((r) => r.systems));
+  return rows.filter((r) => r.policy === "direct" && rowState(r) === "absent" && r.systems.some((s) => !covered.has(s)));
+}
+
 /** Emulators the library needs (systems with games) first, then by name. */
 export function sortRows(rows: EmulatorRow[]): EmulatorRow[] {
   return [...rows].sort((a, b) => Number(b.systems.length > 0) - Number(a.systems.length > 0) || a.name.localeCompare(b.name));

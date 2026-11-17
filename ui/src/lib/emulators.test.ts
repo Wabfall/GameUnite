@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CandidateRow } from "./bindings/CandidateRow";
 import type { EmulatorRow } from "./bindings/EmulatorRow";
-import { androidChannels, candidateOrder, rowState, sheetActions, sortRows, statusLine, withUpdates } from "./emulators";
+import { androidChannels, candidateOrder, missingEmulators, rowState, sheetActions, sortRows, statusLine, withUpdates } from "./emulators";
 
 const cand = (p: Partial<CandidateRow>): CandidateRow => ({
   exe: "C:\\x.exe", version: null, source: "folder", portable: false, chosen: false, recommended: false, ...p,
@@ -48,6 +48,17 @@ describe("emulators view model", () => {
     expect(statusLine(row({ found: "A\\pcsx2.exe", candidates: [cand({ exe: "A\\pcsx2.exe" }), cand({ exe: "B\\pcsx2.exe" })] }))).toBe(
       "Found twice: choose",
     );
+  });
+
+  it("offers only emulators for systems nothing here covers", () => {
+    const rows = [
+      row({ id: "retroarch", found: "com.retroarch", systems: ["gba", "nds"] }),
+      row({ id: "melonds", systems: ["nds"] }),
+      row({ id: "dolphin", systems: ["gc"] }),
+      row({ id: "cemu", systems: [] }),
+      row({ id: "ryujinx", policy: "guided", systems: ["switch"] }),
+    ];
+    expect(missingEmulators(rows).map((r) => r.id)).toEqual(["dolphin"]);
   });
 
   it("android channels follow the catalogue", () => {

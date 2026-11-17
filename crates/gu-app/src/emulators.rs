@@ -297,17 +297,53 @@ pub fn offer(rule: &str, core: Option<&str>) -> Option<InstallOffer> {
 }
 
 /// Rows of every emulator of the catalogue plus every known emulator found by ES-DE's rules.
+/// Android: an emulator is found when its package is installed (apps have no executable
+/// path to resolve); `None` for an emulator without an Android build.
+fn android_found(e: &gu_install::catalog::Entry, installed: &[String]) -> Option<String> {
+    let a = e.android_arm64.as_ref()?;
+    installed
+        .iter()
+        .any(|p| p == &a.package)
+        .then(|| a.package.clone())
+}
+
 pub fn rows(
     paths: &AppPaths,
     src: &crate::pipeline::Sources,
     systems_with_games: &[String],
+    env: &dyn gu_launcher::HostEnv,
+) -> Vec<EmulatorRow> {
+    rows_on(
+        paths,
+        src,
+        systems_with_games,
+        env,
+        cfg!(target_os = "android"),
+    )
+}
+
+fn rows_on(
+    paths: &AppPaths,
+    src: &crate::pipeline::Sources,
+    systems_with_games: &[String],
+    env: &dyn gu_launcher::HostEnv,
+    android: bool,
 ) -> Vec<EmulatorRow> {
     let cat = catalog();
     let ins = installed(paths);
     let settings = crate::settings::load_settings(&paths.settings_path()).unwrap_or_default();
     let cached = crate::discover::load(&paths.emulators_config_dir()).unwrap_or_default();
     let state = crate::prepare::Preparer::from_paths(paths, Vec::new()).state();
-    let found: std::collections::BTreeMap<String, String> =
+    let packages = if android {
+        env.installed_packages()
+    } else {
+        Vec::new()
+    };
+    let found: std::collections::BTreeMap<String, String> = if android {
+        cat.emulators()
+            .filter_map(|e| Some((e.id.clone(), android_found(e, &packages)?)))
+            .collect()
+    } else {
         crate::resolve::default_programs(src, &gu_launcher::RealEnv)
             .into_iter()
             .filter_map(|(_, exe)| {
@@ -316,8 +352,11 @@ pub fn rows(
                     exe.to_string_lossy().into_owned(),
                 ))
             })
-            .collect();
+            .collect()
+    };
     cat.emulators()
+        // A desktop-only emulator cannot be installed on Android: not listed there.
+        .filter(|e| !android || e.android_arm64.is_some())
         .map(|e| {
             let m = state.emulators.get(&e.id).cloned().unwrap_or_default();
             let installed = ins.emulators.get(&e.id).map(|i| i.version.clone());
@@ -715,6 +754,20 @@ mod offer_tests {
 mod tests {
     use super::*;
     use gu_install::installs::Installed;
+
+    #[test]
+    fn on_android_an_emulator_is_found_by_its_installed_package() {
+        let cat = catalog();
+        let dolphin = cat.emulators().find(|e| e.id == "dolphin").unwrap();
+        let package = dolphin.android_arm64.as_ref().unwrap().package.clone();
+        assert_eq!(
+            android_found(dolphin, &["com.other".into(), package.clone()]),
+            Some(package)
+        );
+        assert_eq!(android_found(dolphin, &["com.other".into()]), None);
+        let desktop_only = cat.emulators().find(|e| e.android_arm64.is_none()).unwrap();
+        assert_eq!(android_found(desktop_only, &["anything".into()]), None);
+    }
 
     #[test]
     fn android_configuration_is_automatic_only_when_gu_emu_says_so() {

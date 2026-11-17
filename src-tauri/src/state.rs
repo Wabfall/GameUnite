@@ -2492,6 +2492,7 @@ impl AppState {
             &self.paths,
             &self.sources(),
             &systems,
+            self.host_env().as_ref(),
         ))
     }
 
