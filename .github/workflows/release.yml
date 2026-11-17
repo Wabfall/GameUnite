@@ -1,7 +1,9 @@
 name: Release
 
-# macOS universal DMG (M3.1), Linux AppImage (L3.4) and the signed Android APK (A3.1), with
-# updater artifacts. Windows keeps its installer in ci.yml.
+# Windows NSIS installer, macOS universal DMG (M3.1), Linux AppImage (L3.4) and the signed
+# Android APK (A3.1), with updater artifacts. Each desktop job leaves its part of the updater
+# manifest as an artifact; the `updater-manifest` job merges them into one `latest.json` on the
+# release, so every platform finds itself in the same file (the jobs used to overwrite it).
 #
 # Secrets (never committed; same updater key as Windows):
 #   TAURI_SIGNING_PRIVATE_KEY          content of the updater private key file
@@ -19,6 +21,82 @@ permissions:
   contents: write
 
 jobs:
+  windows:
+    # The per-user NSIS installer (no administrator rights) and its updater signature. Tauri 2
+    # signs the installer itself (`createUpdaterArtifacts: true` in tauri.conf.json): the updater
+    # downloads that same `-setup.exe` and runs it in passive mode.
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            ui/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: windows-release
+      - run: npm ci
+      - run: npm ci --prefix ui
+      - name: Build the installer
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npm run tauri build
+
+      - name: Collect the installer and the updater manifest part
+        shell: bash
+        run: |
+          set -euo pipefail
+          SETUP=$(ls target/release/bundle/nsis/*-setup.exe | head -n1)
+          mkdir -p dist updater
+          cp "$SETUP" "$SETUP.sig" dist/
+          node - "$SETUP" <<'NODE'
+          const fs = require("fs");
+          const setup = process.argv[2];
+          const version = require("./src-tauri/tauri.conf.json").version;
+          const asset = setup.split(/[\\/]/).pop();
+          const entry = {
+            signature: fs.readFileSync(`${setup}.sig`, "utf8").trim(),
+            url: `https://github.com/${process.env.GITHUB_REPOSITORY}/releases/download/${process.env.GITHUB_REF_NAME}/${asset}`,
+          };
+          fs.writeFileSync("updater/windows.json", JSON.stringify({ version, platforms: { "windows-x86_64": entry } }, null, 2) + "\n");
+          NODE
+          ls -l dist
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-setup
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          name: updater-windows
+          path: updater/windows.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Publish on the release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || \
+            gh release create "$GITHUB_REF_NAME" --title "GameUnite $VERSION" --generate-notes || \
+            gh release view "$GITHUB_REF_NAME" >/dev/null
+          gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+
   macos:
     runs-on: macos-latest
     timeout-minutes: 60
@@ -67,18 +145,17 @@ jobs:
           const [appTgz, sigPath] = process.argv.slice(2);
           const version = require("./src-tauri/tauri.conf.json").version;
           const asset = appTgz.split("/").pop();
-          const latest = {
-            version,
-            notes: "macOS universal build (ad-hoc signed, not notarized). First launch: System Settings > Privacy & Security > Open Anyway.",
-            pub_date: new Date().toISOString(),
-            platforms: {
-              "darwin-universal": {
-                signature: fs.readFileSync(sigPath, "utf8").trim(),
-                url: `https://github.com/${process.env.GITHUB_REPOSITORY}/releases/download/${process.env.GITHUB_REF_NAME}/${asset}`,
-              },
-            },
+          // The updater looks for `darwin-aarch64` or `darwin-x86_64` (tauri-plugin-updater
+          // `target()`), never `darwin-universal`: the universal archive serves both.
+          const entry = {
+            signature: fs.readFileSync(sigPath, "utf8").trim(),
+            url: `https://github.com/${process.env.GITHUB_REPOSITORY}/releases/download/${process.env.GITHUB_REF_NAME}/${asset}`,
           };
-          fs.writeFileSync("dist/latest.json", JSON.stringify(latest, null, 2) + "\n");
+          fs.mkdirSync("updater", { recursive: true });
+          fs.writeFileSync(
+            "updater/darwin.json",
+            JSON.stringify({ version, platforms: { "darwin-aarch64": entry, "darwin-x86_64": entry } }, null, 2) + "\n",
+          );
           NODE
           fi
           ls -lh dist
@@ -88,6 +165,13 @@ jobs:
         with:
           name: macos-universal
           path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          name: updater-darwin
+          path: updater/darwin.json
           if-no-files-found: error
           retention-days: 7
 
@@ -104,7 +188,8 @@ jobs:
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || \
             gh release create "$GITHUB_REF_NAME" \
               --title "GameUnite $VERSION" \
-              --notes "macOS universal DMG (ad-hoc signed, not notarized). First launch: System Settings > Privacy & Security > Open Anyway."
+              --notes "macOS universal DMG (ad-hoc signed, not notarized). First launch: System Settings > Privacy & Security > Open Anyway." || \
+            gh release view "$GITHUB_REF_NAME" >/dev/null
           gh release upload "$GITHUB_REF_NAME" dist/* --clobber
 
   linux-appimage:
@@ -137,7 +222,7 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-      - name: latest.json for the updater
+      - name: Updater manifest part for Linux
         run: |
           python - <<'PY'
           import glob, json, os, subprocess
@@ -149,22 +234,24 @@ jobs:
           tag = os.environ["GITHUB_REF_NAME"]
           repo = os.environ["GITHUB_REPOSITORY"]
           url = f"https://github.com/{repo}/releases/download/{tag}/{os.path.basename(appimage)}"
-          data = {
-              "version": version,
-              "notes": f"GameUnite {version}",
-              "pub_date": subprocess.check_output(["date", "-u", "+%Y-%m-%dT%H:%M:%SZ"], text=True).strip(),
-              "platforms": {"linux-x86_64": {"signature": signature, "url": url}},
-          }
-          open("latest.json", "w", encoding="utf-8").write(json.dumps(data, indent=2) + "\n")
+          data = {"version": version, "platforms": {"linux-x86_64": {"signature": signature, "url": url}}}
+          os.makedirs("updater", exist_ok=True)
+          open("updater/linux.json", "w", encoding="utf-8").write(json.dumps(data, indent=2) + "\n")
           PY
+      - uses: actions/upload-artifact@v7
+        with:
+          name: updater-linux
+          path: updater/linux.json
+          if-no-files-found: error
+          retention-days: 7
       - name: Publish the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           tag="${GITHUB_REF_NAME}"
-          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --generate-notes
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --generate-notes || gh release view "$tag" >/dev/null
           gh release upload "$tag" target/release/bundle/appimage/*.AppImage \
-            target/release/bundle/appimage/*.AppImage.sig latest.json --clobber
+            target/release/bundle/appimage/*.AppImage.sig --clobber
 
   android-apk:
     # arm64 only: every handheld, phone and TV box in the plan is arm64. The release build fails
@@ -267,9 +354,30 @@ jobs:
           TAG="${GITHUB_REF_NAME}"
           OUT="${{ steps.apk.outputs.name }}"
           SHA=$(cut -d' ' -f1 "$OUT.sha256")
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --generate-notes
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --generate-notes || gh release view "$TAG" >/dev/null
           gh release upload "$TAG" "$OUT" "$OUT.sha256" --clobber
           BODY=$(gh release view "$TAG" --json body -q .body)
           gh release edit "$TAG" --notes "$BODY
 
           Android arm64 APK: \`$OUT\` (SHA-256: \`$SHA\`)"
+
+  updater-manifest:
+    # One `latest.json` for every desktop platform, written once all three are on the release.
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [windows, macos, linux-appimage]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: updater-*
+          path: updater
+          merge-multiple: true
+      - name: Merge and publish latest.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          node .github/scripts/merge-latest.mjs updater latest.json
+          cat latest.json
+          gh release upload "$GITHUB_REF_NAME" latest.json --clobber
