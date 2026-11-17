@@ -227,11 +227,17 @@ impl PadSource for Sdl3 {
 mod tests {
     use super::*;
 
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
     #[test]
     fn windows_keeps_loading_sdl3_dll() {
         assert_eq!(SDL_LIBRARY, "SDL3.dll");
         assert_eq!(SDL_ENV, "GU_SDL3_DLL");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_loads_the_system_sdl3() {
+        assert_eq!(SDL_LIBRARY, "libSDL3.so.0");
     }
 
     #[cfg(target_os = "macos")]
