@@ -99,13 +99,13 @@ test.describe("themes", () => {
     await gu.typeText("Mon thème");
     await expect(item(gu, "theme")).toContainText("Mon thème");
     await item(gu, "accent").click();
+    const before = await gu.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim());
     await gu.pick("Bleu");
-    await expect
-      .poll(() => gu.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim()))
-      .not.toBe("");
-    const accent = await gu.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim());
-    const theme = JSON.parse(readFileSync(join(gu.fx.data, "themes", "mon-theme", "theme.json"), "utf8"));
-    expect(theme.colors.accent.toLowerCase()).toBe(accent.toLowerCase());
+    // The new color, not the one still applied a moment after the pick.
+    const accent = () => gu.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim());
+    await expect.poll(accent).not.toBe(before);
+    const theme = () => JSON.parse(readFileSync(join(gu.fx.data, "themes", "mon-theme", "theme.json"), "utf8"));
+    await expect.poll(async () => theme().colors.accent.toLowerCase()).toBe((await accent()).toLowerCase());
   });
 });
 

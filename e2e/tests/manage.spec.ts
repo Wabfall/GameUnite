@@ -70,7 +70,8 @@ test.describe("hidden games", () => {
     await menu(gu, "Réglages…");
     await gu.view.locator('.set-sec[data-sec="library"]').click();
     await gu.view.locator('.set-panel .set-item[data-item="showHidden"]').click();
-    await gu.nav("back");
+    // B: back to the section list, then out of Settings.
+    await gu.nav("back", "back");
     await expect(gu.view.locator(".grid .fx")).toHaveCount(30);
   });
 });

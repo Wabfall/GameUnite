@@ -1,5 +1,7 @@
 import { expect, test, type Gu } from "../app";
-import { SYSTEMS } from "../fixture";
+import { SCRIPT_EXT, SYSTEMS } from "../fixture";
+
+const WINDOWS = process.platform === "win32";
 
 /** Opens the game page of `name` from its console page. */
 async function openGame(gu: Gu, system: string, name: string): Promise<void> {
@@ -64,8 +66,9 @@ test.describe("launching", () => {
     const emu = gu.view.locator('[data-act="emu"]');
     await expect(emu).toContainText("Émulateur : Joue 5 s");
     await emu.click();
-    // A missing emulator is listed greyed out and cannot be chosen.
-    await expect(gu.modal.locator(".opt.off", { hasText: "Absent" })).toBeVisible();
+    // One entry per installed program: the missing emulator is not offered (since 14/11).
+    await expect(gu.modal.locator("button.opt", { hasText: /^Joue 2 s/ })).toBeVisible();
+    await expect(gu.modal.locator("button.opt", { hasText: "Absent" })).toHaveCount(0);
     await gu.pick(/^Joue 2 s/);
     await expect(emu).toContainText("Émulateur : Joue 2 s");
     await expect.poll(() => gu.gamelist("snes"), { timeout: 10_000 }).toMatch(/ActRaiser \(France\)[\s\S]*?<altemulator>Joue 2 s<\/altemulator>/);
@@ -88,10 +91,15 @@ test.describe("launching", () => {
 
 test.describe("event scripts", () => {
   test.use({
-    files: {
-      "scripts/game-start/prepare.bat": "@echo gameunite-toast: mode jeu activé\r\n",
-      "scripts/game-end/sync.bat": "@echo gameunite-toast: sauvegarde synchronisée %~2\r\n",
-    },
+    files: WINDOWS
+      ? {
+          "scripts/game-start/prepare.bat": "@echo gameunite-toast: mode jeu activé\r\n",
+          "scripts/game-end/sync.bat": "@echo gameunite-toast: sauvegarde synchronisée %~2\r\n",
+        }
+      : {
+          [`scripts/game-start/prepare.${SCRIPT_EXT}`]: 'print("gameunite-toast: mode jeu activé")\n',
+          [`scripts/game-end/sync.${SCRIPT_EXT}`]: 'import sys\nprint("gameunite-toast: sauvegarde synchronisée " + sys.argv[2])\n',
+        },
   });
 
   test("game-start and game-end: their messages are shown", async ({ gu }) => {
@@ -103,7 +111,11 @@ test.describe("event scripts", () => {
 });
 
 test.describe("blocking game-start script", () => {
-  test.use({ files: { "scripts/game-start/check.bat": "@echo gameunite-toast: NAS injoignable\r\n@exit /b 2\r\n" } });
+  test.use({
+    files: WINDOWS
+      ? { "scripts/game-start/check.bat": "@echo gameunite-toast: NAS injoignable\r\n@exit /b 2\r\n" }
+      : { [`scripts/game-start/check.${SCRIPT_EXT}`]: 'import sys\nprint("gameunite-toast: NAS injoignable")\nsys.exit(2)\n' },
+  });
 
   test("a script that exits with code 2 cancels the launch", async ({ gu }) => {
     await gu.nav("accept", "accept");
