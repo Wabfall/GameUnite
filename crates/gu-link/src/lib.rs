@@ -10,7 +10,37 @@ pub mod server;
 pub mod wake;
 
 use serde::{Deserialize, Serialize};
+use std::path::Path;
 use ts_rs::TS;
+
+/// Writes a file only its owner may read: the host's private key, the local secret.
+pub(crate) fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut file = options.open(path)?;
+    // The mode above only applies to a new file.
+    restrict(path)?;
+    file.write_all(bytes)
+}
+
+/// Owner-only access to an existing file. Outside Unix the file is already in the user's
+/// own profile folder, which other users cannot read.
+pub(crate) fn restrict(path: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
+    }
+    #[cfg(not(unix))]
+    let _ = path;
+    Ok(())
+}
 
 /// What a client needs to know about a host before pairing.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
