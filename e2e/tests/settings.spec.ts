@@ -35,7 +35,7 @@ test.describe("settings", () => {
   });
 
   test("a choice is saved to settings.json: forced-kill delay", async ({ gu }) => {
-    await openSettings(gu, "launch");
+    await openSettings(gu, "advanced");
     await item(gu, "killAfterS").click();
     await gu.pick("10 s");
     await expect(item(gu, "killAfterS")).toContainText("10 s");
@@ -62,7 +62,7 @@ test.describe("settings", () => {
 
 test.describe("composable home screen", () => {
   test("add a System row, then delete it; home.json follows", async ({ gu }) => {
-    await openSettings(gu, "home");
+    await openSettings(gu, "theme");
     await item(gu, "rows").click();
     await expect(gu.view.locator(".home-editor")).toBeVisible();
     const rows = gu.view.locator(".home-editor [data-row]");
@@ -82,7 +82,7 @@ test.describe("composable home screen", () => {
   });
 
   test("the added row appears on the home screen", async ({ gu }) => {
-    await openSettings(gu, "home");
+    await openSettings(gu, "theme");
     await item(gu, "rows").click();
     await gu.view.locator('.home-editor [data-item="add"]').click();
     await gu.pick("Une console");

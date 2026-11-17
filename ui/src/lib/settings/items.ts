@@ -1,13 +1,14 @@
-﻿import type { Capabilities } from "../bindings/Capabilities";
+import type { Capabilities } from "../bindings/Capabilities";
 import type { ChoiceOption } from "../launch";
 
-/** Sections of the settings screen in titled groups (spec 2026-11-14 §3.3): each setting has one home. */
+/** Sections of the settings screen in titled groups (spec 2026-11-14 §3.3): each setting has one
+ * home. Technical lines (forced-quit delays, ES-DE paths, scripts, update address) live in
+ * Advanced; the home rows sit with the theme, the setup assistant in About (UX audit 2026-11-17). */
 export const SECTION_GROUPS = [
   { id: "games", sections: ["emulators", "quality", "gamepads", "launch", "cheevos"] },
   { id: "library", sections: ["library", "stores", "scraper"] },
-  { id: "interface", sections: ["interface", "theme", "home", "controls", "saver"] },
-  { id: "family", sections: ["parental"] },
-  { id: "system", sections: ["startup", "remote", "host", "events", "setup", "about"] },
+  { id: "interface", sections: ["interface", "theme", "controls", "saver", "parental"] },
+  { id: "system", sections: ["startup", "remote", "host", "advanced", "about"] },
 ] as const;
 export type SectionId = (typeof SECTION_GROUPS)[number]["sections"][number];
 /** The sections in order (LB / RB walk through them). */

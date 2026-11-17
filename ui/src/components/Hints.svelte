@@ -56,8 +56,9 @@
     if (ui.focus.hasVideo || onGamePage) out.push([g("sound"), t(ui.sound ? "hint.sound.off" : "hint.sound.on")]);
     if (!ui.modal) {
       out.push([g("menu"), t("hint.menu")]);
+      // Surprise me keeps its button (Select) and its menu entry, but leaves the bar: at most
+      // five or six hints stay readable from the couch (UX audit 2026-11-17).
       if (ui.letters) out.push([g("letters"), t("hint.letters")]);
-      out.push([g("select"), t("hint.surprise")]);
     }
     if (!ui.pages.length) out.push([g("tabs"), t("hint.tabs")]);
     if (ui.top?.kind === "settings") out.push([g("tabs"), t("hint.sections")]);

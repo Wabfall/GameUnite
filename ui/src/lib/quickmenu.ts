@@ -51,6 +51,7 @@ export async function openQuickMenu(target: MenuTarget): Promise<void> {
     collectionsTab: ui.pages.length === 0 && ui.tab === "collections",
     showHidden: ui.showHiddenCollections,
     playing: ui.session?.name,
+    downloads: ui.downloads.items.length > 0,
   };
   const title = target.game?.name ?? (collection ? collectionName(collection) : t("menu.title"));
   const options: ChoiceOption[] = menuGroups(ctx).flatMap((g) => [
@@ -69,6 +70,7 @@ function label(id: MenuAction, c: MenuCtx): string {
   if (id === "remove_from_collection") return t("menu.remove_from_collection", { name: c.inCollection?.name ?? "" });
   if (id === "scrape_system") return t("menu.scrape_system", { name: c.system?.name ?? "" });
   if (id === "stop_game") return t("menu.stop_game", { name: c.playing ?? "" });
+  if (id === "downloads") return t("download.title");
   return t(`menu.${id}`);
 }
 
@@ -197,6 +199,10 @@ async function run(a: MenuAction, c: MenuCtx, ctl: ListCtl | null, col: Collecti
     case "stop_game":
       await ui.closeModal();
       if (!(await api.stopGame().catch(() => false))) ui.notify(t("menu.stop_game.none"));
+      return;
+    case "downloads":
+      await ui.closeModal();
+      await ui.open({ kind: "downloads" });
       return;
     case "quit":
       await ui.closeModal();

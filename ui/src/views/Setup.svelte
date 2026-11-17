@@ -276,21 +276,28 @@
     return true;
   }
 
-  onMount(() => {
-    void load();
-    // A moves and ticks inside the screen; the Menu button (or the Continue button) goes on.
+  /** The hints follow the focus: A says Continue on the Continue button, Choose elsewhere.
+   * Menu still goes on from anywhere, as a shortcut that is not shown (UX audit 2026-11-17). */
+  function setHints(onNext: boolean) {
     ui.extraHints = [
       ["back", t("setup.hint.back")],
       ["favorite", t("setup.hint.skip")],
-      ["accept", t("setup.hint.choose")],
-      ["menu", t("setup.hint.do")],
+      ["accept", t(onNext ? "setup.hint.do" : "setup.hint.choose")],
     ];
+  }
+
+  onMount(() => {
+    void load();
+    setHints(true);
+    const onFocus = (e: Event) => setHints(!!(e.target as HTMLElement | null)?.closest?.("[data-setup-next]"));
+    document.addEventListener("gu-focus", onFocus);
     const previousHook = ui.navHook;
     ui.navHook = (n) => handleNav(n);
     const self = ui.navHook;
     const unlisten = events.remoteHostsChanged(() => void refresh(["remote"]));
     return () => {
       if (ui.navHook === self) ui.navHook = previousHook;
+      document.removeEventListener("gu-focus", onFocus);
       ui.extraHints = [];
       void unlisten.then((f) => f());
     };

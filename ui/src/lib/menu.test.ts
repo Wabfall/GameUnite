@@ -62,6 +62,12 @@ describe("quick menu", () => {
     ).toEqual(["rename", "delete", "move_up", "move_down", "group", "unhide", "hide_hidden"]);
   });
 
+  it("downloads queued: their page sits with GameUnite's entries", () => {
+    expect(menuGroups({ ...base, downloads: true }).at(-1)?.entries).toEqual(["settings", "downloads", "screensaver", "mode", "quit"]);
+    expect(menuEntries({ ...base, mode: "kid", downloads: true })).toContain("downloads");
+    expect(menuEntries(base)).not.toContain("downloads");
+  });
+
   it("Kiosk and Kid modes keep only what changes nothing", () => {
     for (const mode of ["kid", "kiosk"] as const) {
       expect(
