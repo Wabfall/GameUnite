@@ -52,6 +52,24 @@ fn is_change(kind: &EventKind) -> bool {
     }
 }
 
+/// The folders as the system reports changes in them: links resolved (macOS reports
+/// `/private/var/…` for `/var/…`, and a ROM folder may be a symbolic link).
+fn resolved(dirs: &[SystemDir]) -> Vec<SystemDir> {
+    let real = |loc: &gu_core::Loc| match loc {
+        gu_core::Loc::Path(p) => {
+            gu_core::Loc::Path(std::fs::canonicalize(p).unwrap_or_else(|_| p.clone()))
+        }
+        other => other.clone(),
+    };
+    dirs.iter()
+        .map(|d| SystemDir {
+            root: real(&d.root),
+            dir: real(&d.dir),
+            ..d.clone()
+        })
+        .collect()
+}
+
 /// The systems touched by a set of changed paths.
 pub fn affected(dirs: &[SystemDir], paths: &[PathBuf]) -> Affected {
     let mut out = Affected::default();
@@ -104,7 +122,7 @@ pub fn start(
     let stop = Arc::new(AtomicBool::new(false));
     let mut debouncers = Vec::new();
     for root in roots.iter().filter(|r| r.watch && !is_network(&r.path)) {
-        let watched = dirs.clone();
+        let watched = resolved(&dirs);
         let callback = on_change.clone();
         let mut debouncer = match new_debouncer(
             Duration::from_secs(2),
@@ -252,7 +270,8 @@ mod tests {
         let _w = start(&roots, dirs, 0, move |a| {
             let _ = tx.send(a);
         });
-        std::thread::sleep(Duration::from_millis(300));
+        // macOS may still deliver the creation above, made just before the watch started.
+        while rx.recv_timeout(Duration::from_millis(3500)).is_ok() {}
         for _ in 0..3 {
             let _ = std::fs::read(snes.join("a.sfc")).unwrap();
             let _ = std::fs::read_dir(&snes).unwrap().count();
