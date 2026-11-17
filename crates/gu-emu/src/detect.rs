@@ -198,7 +198,24 @@ pub fn detect_on(exe: &Path, env: &dyn DirEnv, host: HostOs) -> Option<Detected>
         };
         hit.then(|| dir.join(root))
     });
-    let (layout, root, xdg) = if let Some(root) = flatpak_root(exe, def, env) {
+    // On Linux an explicit marker next to the executable (`portable.ini` beside a PCSX2 AppImage,
+    // a `User` folder) makes the emulator portable, as it does for the emulator itself; without
+    // one, the XDG folders below win over the implicit layouts of the Windows zips.
+    let marked = def
+        .portable
+        .iter()
+        .find_map(|(m, root)| {
+            let hit = match m {
+                Marker::File(f) => env.exists(&dir.join(f)),
+                Marker::Dir(d) => env.is_dir(&dir.join(d)),
+                _ => false,
+            };
+            hit.then(|| dir.join(root))
+        })
+        .filter(|_| host == HostOs::Other);
+    let (layout, root, xdg) = if let Some(root) = marked {
+        (Layout::Portable, root, false)
+    } else if let Some(root) = flatpak_root(exe, def, env) {
         (Layout::Installed, root, true)
     } else if let Some(root) = xdg_root(exe, def, env, host) {
         (Layout::Installed, root, true)
@@ -578,6 +595,18 @@ mod tests {
 
         let d = detect_on(Path::new("/usr/bin/retroarch"), &f, HostOs::Other).unwrap();
         assert_eq!(d.root, PathBuf::from("/home/u/.config/retroarch"));
+
+        // `portable.ini` beside the AppImage: PCSX2 keeps its settings there.
+        f.files
+            .insert(PathBuf::from("/home/u/Applications/portable.ini"));
+        let d = detect_on(
+            Path::new("/home/u/Applications/PCSX2.AppImage"),
+            &f,
+            HostOs::Other,
+        )
+        .unwrap();
+        assert_eq!(d.root, PathBuf::from("/home/u/Applications"));
+        assert_eq!(d.layout, Layout::Portable);
     }
 
     // Windows paths (`C:\\…`): read as one file name on other hosts.

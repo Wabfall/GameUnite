@@ -12,10 +12,6 @@ impl LinuxDiscoverEnv {
     pub fn new(extra_dirs: Vec<PathBuf>) -> Self {
         Self { extra_dirs }
     }
-
-    fn home() -> Option<PathBuf> {
-        dirs::home_dir()
-    }
 }
 
 impl DirEnv for LinuxDiscoverEnv {
@@ -29,6 +25,10 @@ impl DirEnv for LinuxDiscoverEnv {
 
     fn known(&self, name: &str) -> Option<PathBuf> {
         RealDirs.known(name)
+    }
+
+    fn home(&self) -> Option<PathBuf> {
+        RealDirs.home()
     }
 }
 
@@ -105,9 +105,7 @@ impl DiscoverEnv for LinuxDiscoverEnv {
     }
 
     fn shortcut_targets(&self) -> Vec<PathBuf> {
-        Self::home()
-            .map(|h| desktop_targets(&h))
-            .unwrap_or_default()
+        self.home().map(|h| desktop_targets(&h)).unwrap_or_default()
     }
 
     fn steam_libraries(&self) -> Vec<PathBuf> {
@@ -116,7 +114,7 @@ impl DiscoverEnv for LinuxDiscoverEnv {
 
     fn common_dirs(&self) -> Vec<PathBuf> {
         let mut out = self.extra_dirs.clone();
-        if let Some(home) = Self::home() {
+        if let Some(home) = self.home() {
             out.extend([
                 home.join(".local/share/flatpak/exports/bin"),
                 home.join("Applications"),

@@ -53,7 +53,7 @@ test.describe("sleep during a game", () => {
   // Minimizing the window and WebView2's suspension: Windows only (the bridge has no window).
   test.skip(BRIDGE, "WebView2 and Windows windows only");
   test("the UI sleeps during the game and wakes up at the end", async ({ gu }) => {
-    await gu.nav("accept", "accept");
+    await gu.play();
     await expect(gu.toast).toContainText("Lancement de ActRaiser");
     // The test game has no window: put GameUnite in the background, as a real game would.
     minimize(gu.child.pid!);
@@ -97,7 +97,7 @@ test.describe("quitting and closing the game", () => {
   test.use({ settings: { launch: { killAfterS: 1 } } });
 
   test("closing the game (like the combo): forced kill after the delay, end of session", async ({ gu }) => {
-    await gu.nav("accept", "accept");
+    await gu.play();
     await expect(gu.toast).toContainText("Lancement de ActRaiser");
     await expect.poll(() => gu.invoke<boolean>("stop_game"), { timeout: 5_000 }).toBe(true);
     await expect(gu.page.locator(".session-end.on")).toContainText("Session terminée", { timeout: 10_000 });

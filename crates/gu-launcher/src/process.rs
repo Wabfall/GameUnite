@@ -131,8 +131,11 @@ impl Tracked {
 
     /// Processes of the game still alive.
     pub fn pids(&mut self) -> Vec<u32> {
+        // Waited for first: an ended child stays a zombie until then, and Linux lists zombies
+        // with their process group, so the game would never end.
+        let main = self.main_alive();
         let mut v = self.job.as_ref().map(|j| j.pids()).unwrap_or_default();
-        if v.is_empty() && self.main_alive() {
+        if v.is_empty() && main {
             v.push(self.child.id());
         }
         v
@@ -269,6 +272,15 @@ mod unix_tests {
         assert!(until(|| t.pids().contains(&pid), Duration::from_secs(2)));
         t.kill();
         assert!(until(|| !t.running(), Duration::from_secs(2)));
+    }
+
+    #[test]
+    fn a_game_that_quits_by_itself_is_no_longer_running() {
+        // The ended leader stays a zombie until it is waited for: Linux still lists it, with
+        // its process group. The session must end anyway.
+        let mut t = Tracked::spawn(&sh(r#"-c "sleep 0.2""#)).unwrap();
+        assert!(until(|| !t.running(), Duration::from_secs(3)));
+        assert_eq!(t.exit_code(), Some(0));
     }
 
     #[test]

@@ -269,8 +269,33 @@ fn folder_game_launches_through_its_folderlink() {
     let (batch, _) = build_batch(&src, &[], true, &home.path().join("gu-media"));
     let mut lib = Library::open_in_memory().unwrap();
     lib.apply_import(&batch, 1).unwrap();
-    let r = resolve_game(&src, &lib, "wiiu", "Super Mario Bros. U", &RealEnv).unwrap();
+    // Whatever the machine has installed: every emulator is found.
+    let r = resolve_game(&src, &lib, "wiiu", "Super Mario Bros. U", &EveryEmulator).unwrap();
     assert!(r.args.ends_with(rpx), "{}", r.args);
+}
+
+/// A machine where every find rule matches: `PATH` and static paths have every program.
+struct EveryEmulator;
+
+impl gu_launcher::HostEnv for EveryEmulator {
+    fn registry_app_path(&self, exe: &str) -> Option<PathBuf> {
+        Some(PathBuf::from("emu").join(exe))
+    }
+    fn registry_value(&self, _: &str) -> Option<String> {
+        None
+    }
+    fn which(&self, exe: &str) -> Option<PathBuf> {
+        Some(PathBuf::from("emu").join(exe))
+    }
+    fn home(&self) -> Option<PathBuf> {
+        Some(PathBuf::from("home"))
+    }
+    fn exists(&self, _: &std::path::Path) -> bool {
+        true
+    }
+    fn glob(&self, pattern: &str) -> Vec<PathBuf> {
+        vec![PathBuf::from(pattern.replace('*', "x"))]
+    }
 }
 
 #[test]

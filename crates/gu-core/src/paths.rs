@@ -276,11 +276,17 @@ mod tests {
     fn installed_layout_uses_gameunite_folders() {
         let p = AppPaths::detect();
         if !p.portable {
-            assert!(p.config_dir.ends_with("GameUnite"));
-            let cache = if cfg!(windows) {
-                Path::new("GameUnite").join("cache")
+            // Linux folders are lower case (`~/.config/gameunite`), as XDG applications do.
+            let name = if cfg!(target_os = "linux") {
+                "gameunite"
             } else {
-                PathBuf::from("GameUnite")
+                "GameUnite"
+            };
+            assert!(p.config_dir.ends_with(name));
+            let cache = if cfg!(windows) {
+                Path::new(name).join("cache")
+            } else {
+                PathBuf::from(name)
             };
             assert!(p.cache_dir.ends_with(cache));
         }

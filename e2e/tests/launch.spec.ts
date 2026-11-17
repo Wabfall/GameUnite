@@ -15,7 +15,7 @@ test.describe("launching", () => {
   test("Play: the game runs, the session ends, play time is counted and written for ES-DE", async ({ gu }) => {
     await gu.nav("accept");
     await expect(gu.page.locator("[data-gpage]")).toHaveAttribute("data-name", "ActRaiser");
-    await gu.nav("accept");
+    await gu.play();
     await expect(gu.toast).toContainText("Lancement de ActRaiser");
     // The controller no longer moves the UI during the game.
     await expect(gu.page.locator("body")).toHaveClass(/in-game|paused/, { timeout: 5_000 }).catch(() => {});
@@ -33,7 +33,7 @@ test.describe("launching", () => {
   });
 
   test("a second launch during a game is refused", async ({ gu }) => {
-    await gu.nav("accept", "accept");
+    await gu.play();
     await expect(gu.toast).toContainText("Lancement de ActRaiser");
     const id = Number(await gu.page.locator("[data-gpage]").getAttribute("data-g"));
     const err = await gu.invoke("launch", { id, emulator: null }).catch((e) => e);
@@ -103,7 +103,7 @@ test.describe("event scripts", () => {
   });
 
   test("game-start and game-end: their messages are shown", async ({ gu }) => {
-    await gu.nav("accept", "accept");
+    await gu.play();
     await expect(gu.toast).toContainText("mode jeu activé", { timeout: 10_000 });
     // game-end messages go to the end-of-game panel.
     await expect(gu.page.locator(".session-end.on")).toContainText("sauvegarde synchronisée ActRaiser", { timeout: 20_000 });
@@ -118,7 +118,7 @@ test.describe("blocking game-start script", () => {
   });
 
   test("a script that exits with code 2 cancels the launch", async ({ gu }) => {
-    await gu.nav("accept", "accept");
+    await gu.play();
     await expect(gu.modal).toContainText("Lancement annulé par un script : NAS injoignable");
     const id = Number(await gu.page.locator("[data-gpage]").getAttribute("data-g"));
     const d = await gu.invoke<{ summary: { playCount: number } }>("game", { id });
