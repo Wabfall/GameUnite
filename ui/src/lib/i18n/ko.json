@@ -1131,5 +1131,9 @@
   "phone.page.submit": "GameUnite로 보내기",
   "phone.page.done": "완료되었습니다! 휴대폰을 내려놓고 화면을 보세요.",
   "phone.page.failed": "실패했습니다:",
-  "phone.page.closed": "이 페이지는 더 이상 열려 있지 않습니다. GameUnite에서 다시 로그인하세요."
+  "phone.page.closed": "이 페이지는 더 이상 열려 있지 않습니다. GameUnite에서 다시 로그인하세요.",
+  "error.pairing_wait": "다른 PC에 방금 코드가 표시되었습니다. 몇 초 기다려 주세요",
+  "error.pairing_paused": "잘못된 코드가 너무 많습니다. 페어링이 1시간 동안 중지됩니다",
+  "error.pairing_wrong_code": "잘못된 코드입니다. 다른 PC의 6자리 숫자를 확인하세요",
+  "error.pairing_new_code": "이 코드는 더 이상 유효하지 않습니다. 새 코드를 요청하세요"
 }

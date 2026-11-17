@@ -1131,5 +1131,9 @@
   "phone.page.submit": "Naar GameUnite sturen",
   "phone.page.done": "Klaar! Je kunt je telefoon wegleggen en naar het scherm kijken.",
   "phone.page.failed": "Dat lukte niet:",
-  "phone.page.closed": "Deze pagina is niet meer open. Start het inloggen opnieuw vanuit GameUnite."
+  "phone.page.closed": "Deze pagina is niet meer open. Start het inloggen opnieuw vanuit GameUnite.",
+  "error.pairing_wait": "Er is net een code getoond op de andere pc: wacht een paar seconden",
+  "error.pairing_paused": "Te veel verkeerde codes: koppelen is een uur gepauzeerd",
+  "error.pairing_wrong_code": "Verkeerde code: controleer de zes cijfers op de andere pc",
+  "error.pairing_new_code": "Deze code werkt niet meer: vraag een nieuwe aan"
 }

@@ -1131,5 +1131,9 @@
   "phone.page.submit": "Invia a GameUnite",
   "phone.page.done": "Fatto! Puoi posare il telefono e guardare lo schermo.",
   "phone.page.failed": "Non ha funzionato:",
-  "phone.page.closed": "Questa pagina non è più aperta. Riavvia l'accesso da GameUnite."
+  "phone.page.closed": "Questa pagina non è più aperta. Riavvia l'accesso da GameUnite.",
+  "error.pairing_wait": "Un codice è appena comparso sull'altro PC: aspetta qualche secondo",
+  "error.pairing_paused": "Troppi codici errati: l'associazione è sospesa per un'ora",
+  "error.pairing_wrong_code": "Codice errato: controlla le sei cifre sull'altro PC",
+  "error.pairing_new_code": "Questo codice non è più valido: chiedine uno nuovo"
 }

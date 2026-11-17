@@ -1131,5 +1131,9 @@
   "phone.page.submit": "发送到 GameUnite",
   "phone.page.done": "完成！可以放下手机，看屏幕了。",
   "phone.page.failed": "未成功：",
-  "phone.page.closed": "此页面已关闭。请在 GameUnite 中重新登录。"
+  "phone.page.closed": "此页面已关闭。请在 GameUnite 中重新登录。",
+  "error.pairing_wait": "另一台电脑刚刚显示了代码，请稍等几秒",
+  "error.pairing_paused": "错误代码过多：配对已暂停一小时",
+  "error.pairing_wrong_code": "代码错误：请核对另一台电脑上的六位数字",
+  "error.pairing_new_code": "此代码已失效，请重新获取"
 }

@@ -1131,5 +1131,9 @@
   "phone.page.submit": "GameUnite に送信",
   "phone.page.done": "完了しました!スマートフォンを置いて画面をご覧ください。",
   "phone.page.failed": "うまくいきませんでした:",
-  "phone.page.closed": "このページは閉じられました。GameUnite からもう一度ログインしてください。"
+  "phone.page.closed": "このページは閉じられました。GameUnite からもう一度ログインしてください。",
+  "error.pairing_wait": "もう一方の PC にコードが表示されたところです。数秒お待ちください",
+  "error.pairing_paused": "間違ったコードが多すぎます。ペアリングは 1 時間停止されます",
+  "error.pairing_wrong_code": "コードが違います。もう一方の PC の 6 桁の数字を確認してください",
+  "error.pairing_new_code": "このコードは使えなくなりました。新しいコードを要求してください"
 }

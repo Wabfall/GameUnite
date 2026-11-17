@@ -1131,5 +1131,9 @@
   "phone.page.submit": "Enviar a GameUnite",
   "phone.page.done": "¡Listo! Ya puedes dejar el móvil y mirar la pantalla.",
   "phone.page.failed": "No ha funcionado:",
-  "phone.page.closed": "Esta página ya no está abierta. Vuelve a iniciar sesión desde GameUnite."
+  "phone.page.closed": "Esta página ya no está abierta. Vuelve a iniciar sesión desde GameUnite.",
+  "error.pairing_wait": "Acaba de aparecer un código en el otro PC: espera unos segundos",
+  "error.pairing_paused": "Demasiados códigos incorrectos: el emparejamiento queda en pausa durante una hora",
+  "error.pairing_wrong_code": "Código incorrecto: revisa los seis dígitos del otro PC",
+  "error.pairing_new_code": "Este código ya no sirve: pide uno nuevo"
 }
