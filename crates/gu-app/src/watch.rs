@@ -1,7 +1,8 @@
 //! Watching local game folders and rescanning network ones on a timer (spec 5.3).
 
 use crate::roots::{LibraryRoot, SystemDir};
-use notify_debouncer_full::notify::RecursiveMode;
+use notify_debouncer_full::notify::event::{AccessKind, AccessMode};
+use notify_debouncer_full::notify::{EventKind, RecursiveMode};
 use notify_debouncer_full::{new_debouncer, DebounceEventResult, Debouncer, RecommendedCache};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -38,6 +39,16 @@ pub fn is_network(path: &Path) -> bool {
     #[cfg(not(windows))]
     {
         false
+    }
+}
+
+/// Whether an event changes the folder: everything but reads (a file closed after writing,
+/// Linux's `IN_CLOSE_WRITE`, is a change).
+fn is_change(kind: &EventKind) -> bool {
+    match kind {
+        EventKind::Access(AccessKind::Close(AccessMode::Write)) => true,
+        EventKind::Access(_) => false,
+        _ => true,
     }
 }
 
@@ -102,8 +113,11 @@ pub fn start(
                 let Ok(events) = result else {
                     return;
                 };
+                // Reads are not changes: Linux reports files opened and closed without writing,
+                // and the import itself reads the games, so it would start itself again forever.
                 let paths: Vec<PathBuf> = events
                     .iter()
+                    .filter(|e| is_change(&e.event.kind))
                     .flat_map(|e| e.event.paths.iter().cloned())
                     .collect();
                 let hit = affected(&watched, &paths);
@@ -209,5 +223,48 @@ mod tests {
             hit.roots_changed,
             "a new top-level folder may be a new system"
         );
+    }
+
+    /// Linux's inotify also reports files opened for reading: the import reads the games
+    /// (headers, sizes), so a read must not start another import, or it never stops.
+    #[test]
+    fn reading_a_game_starts_no_import_writing_one_does() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("roms");
+        let snes = root.join("snes");
+        std::fs::create_dir_all(&snes).unwrap();
+        std::fs::write(snes.join("a.sfc"), b"rom").unwrap();
+        let dirs = vec![SystemDir {
+            root_id: "main".into(),
+            root: gu_core::Loc::Path(root.clone()),
+            system: "snes".into(),
+            dir: gu_core::Loc::Path(snes.clone()),
+            only: None,
+        }];
+        let roots = vec![LibraryRoot {
+            id: "main".into(),
+            path: root.clone(),
+            tree: None,
+            system: None,
+            watch: true,
+        }];
+        let (tx, rx) = std::sync::mpsc::channel();
+        let _w = start(&roots, dirs, 0, move |a| {
+            let _ = tx.send(a);
+        });
+        std::thread::sleep(Duration::from_millis(300));
+        for _ in 0..3 {
+            let _ = std::fs::read(snes.join("a.sfc")).unwrap();
+            let _ = std::fs::read_dir(&snes).unwrap().count();
+        }
+        assert!(
+            rx.recv_timeout(Duration::from_millis(3500)).is_err(),
+            "a read started an import"
+        );
+        std::fs::write(snes.join("b.sfc"), b"rom").unwrap();
+        let hit = rx
+            .recv_timeout(Duration::from_secs(8))
+            .expect("a new game starts an import");
+        assert_eq!(hit.systems, vec!["snes".to_string()]);
     }
 }
