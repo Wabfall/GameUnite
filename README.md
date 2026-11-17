@@ -32,7 +32,9 @@ It has its own library database, scraper, collections, themes and launcher. Alre
 
 ### Install
 
-Download the `gameunite-setup` installer from the latest [CI run](https://github.com/Wabfall/GameUnite/actions/workflows/ci.yml) (or from Releases once they exist). It is a per-user NSIS installer and needs no administrator rights.
+Download `GameUnite_<version>_x64-setup.exe` from the latest [release](https://github.com/Wabfall/GameUnite/releases/latest). It is a per-user NSIS installer and needs no administrator rights. While the repository is private, only its members can download it, and the built-in updater cannot reach the release yet.
+
+A release is made by pushing a `v<version>` tag: `.github/workflows/release.yml` builds Windows, macOS, Linux and Android, attaches them to the release, and writes one `latest.json` for the updater of every desktop platform.
 
 ### Android
 
