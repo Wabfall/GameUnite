@@ -35,6 +35,7 @@ mod input;
 mod install;
 #[cfg(target_os = "android")]
 mod logcat;
+mod panic_log;
 #[cfg(desktop)]
 mod protocol;
 mod remote;
@@ -93,6 +94,7 @@ fn init_logging(dir: &std::path::Path) -> Option<tracing_appender::non_blocking:
         .with(file)
         .with(filter)
         .init();
+    panic_log::install();
     Some(guard)
 }
 
