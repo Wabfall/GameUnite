@@ -238,19 +238,26 @@ async function startBridge(fx: Fixture, port: number, extraEnv: Record<string, s
   child.stderr?.on("data", (b: Buffer) => (stderr += b.toString()));
   const base = `http://127.0.0.1:${port}`;
   let up = false;
+  let other = "";
   for (let i = 0; i < 120 && !up && child.exitCode === null; i++) {
-    up = await fetch(`${base}/__e2e/ping`).then(
-      (r) => r.ok,
-      () => false,
+    // Our own core only: a leftover one (a run killed midway) may still hold the port.
+    const pid = await fetch(`${base}/__e2e/ping`, { signal: AbortSignal.timeout(1000) }).then(
+      (r) => (r.ok ? r.text() : ""),
+      () => "",
     );
+    up = pid === String(child.pid);
+    if (pid && !up) other = pid;
     if (!up) await new Promise((r) => setTimeout(r, 250));
   }
   if (!up) {
     const exited = child.exitCode;
-    child.kill();
+    child.kill("SIGKILL");
     throw new Error(
-      `GameUnite's e2e bridge did not answer on ${base} (exe ${exited === null ? "still running" : `exited with code ${exited}`}; ` +
-        `built with --features e2e-bridge?)\nstderr:\n${stderr.trim() || "(empty)"}\nend of the core's log:\n${logTail(fx)}`,
+      (other
+        ? `port ${port} is held by another GameUnite (pid ${other}, left by an earlier run?): end it and run again\n`
+        : `GameUnite's e2e bridge did not answer on ${base} (exe ${exited === null ? "still running" : `exited with code ${exited}`}; ` +
+          `built with --features e2e-bridge?)\n`) +
+        `stderr:\n${stderr.trim() || "(empty)"}\nend of the core's log:\n${logTail(fx)}`,
     );
   }
   const lang = browserArgs.find((a) => a.startsWith("--lang="))?.slice("--lang=".length);
@@ -316,6 +323,8 @@ async function stop(r: Running): Promise<void> {
     const ended = new Promise((res) => r.child.once("exit", res));
     r.child.kill();
     await Promise.race([ended, new Promise((res) => setTimeout(res, 5000))]);
+    // Still there (a stuck core ignores the polite signal): it must not outlive the test.
+    if (r.child.exitCode === null && r.child.signalCode === null) r.child.kill("SIGKILL");
   }
 }
 

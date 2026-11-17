@@ -98,7 +98,12 @@ pub fn start_if_asked(app: &mut tauri::App) {
         notify: tokio::sync::Notify::new(),
     });
     let router = Router::new()
-        .route("/__e2e/ping", get(|| async { "ok" }))
+        // The process id: the harness checks that its own core answers, not a leftover one
+        // still holding the port.
+        .route(
+            "/__e2e/ping",
+            get(|| async { std::process::id().to_string() }),
+        )
         .route("/__e2e/seq", get(seq))
         .route("/__e2e/invoke", post(invoke))
         .route("/__e2e/listen", post(listen))
