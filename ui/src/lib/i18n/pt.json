@@ -788,6 +788,7 @@
   "roots.pickFolder": "Escolher uma pasta",
   "roots.all": "Todos os consoles",
   "roots.watch": "Observar alterações",
+  "roots.unwatched": "não monitorada",
   "roots.network": "Rede: reanalisada a cada {n} min",
   "roots.rescan": "Reanalisar agora",
   "roots.remove": "Remover esta pasta",

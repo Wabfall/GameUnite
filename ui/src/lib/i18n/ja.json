@@ -788,6 +788,7 @@
   "roots.pickFolder": "フォルダーを選択",
   "roots.all": "すべてのゲーム機",
   "roots.watch": "変更を監視",
+  "roots.unwatched": "監視なし",
   "roots.network": "ネットワーク: {n} 分ごとに再スキャン",
   "roots.rescan": "今すぐ再スキャン",
   "roots.remove": "このフォルダーを削除",

@@ -788,6 +788,7 @@
   "roots.pickFolder": "폴더 선택",
   "roots.all": "모든 콘솔",
   "roots.watch": "변경 사항 감시",
+  "roots.unwatched": "감시 안 함",
   "roots.network": "네트워크: {n}분마다 다시 검사",
   "roots.rescan": "지금 다시 검사",
   "roots.remove": "이 폴더 제거",

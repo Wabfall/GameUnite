@@ -140,7 +140,7 @@
                 <span>{r.system ? nameOf(r.system) : t("roots.all")}</span>
                 <span class="dot">· {plural("meta.games", totalGames(r))}</span>
                 {#if r.network}<span class="dot">· {t("roots.network", { n: r.rescanMinutes })}</span>{/if}
-                {#if r.watch === false}<span class="dot">· {t("common.off")}</span>{/if}
+                {#if r.watch === false}<span class="dot">· {t("roots.unwatched")}</span>{/if}
               </small>
               <small>{summary(r.counts, order, nameOf) || t("roots.summary.empty")}</small>
             </button>

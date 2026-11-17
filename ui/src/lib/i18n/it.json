@@ -788,6 +788,7 @@
   "roots.pickFolder": "Scegli una cartella",
   "roots.all": "Tutte le console",
   "roots.watch": "Controlla le modifiche",
+  "roots.unwatched": "non monitorata",
   "roots.network": "Rete: nuova scansione ogni {n} min",
   "roots.rescan": "Scansiona ora",
   "roots.remove": "Rimuovi questa cartella",

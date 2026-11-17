@@ -788,6 +788,7 @@
   "roots.pickFolder": "选择文件夹",
   "roots.all": "全部游戏机",
   "roots.watch": "监视更改",
+  "roots.unwatched": "未监视",
   "roots.network": "网络：每 {n} 分钟重新扫描",
   "roots.rescan": "立即重新扫描",
   "roots.remove": "移除此文件夹",

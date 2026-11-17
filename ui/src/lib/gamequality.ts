@@ -7,6 +7,11 @@ import { ui } from "./ui.svelte";
 export type QualityLine = "quality" | "widescreen" | "fps60";
 export type QualityEntry = { id: QualityLine; label: string; value: string };
 
+/** Store games and native Android apps run without an emulator: no quality to choose. */
+export function hasQuality(systemId: string): boolean {
+  return !["pcgames", "androidgames", "androidapps"].includes(systemId);
+}
+
 const onOff = (v: boolean) => t(v ? "common.on" : "common.off");
 
 /** Smoother / Automatic / Prettier. */

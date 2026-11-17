@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from "../lib/i18n";
-  import { mediaUrl } from "../lib/media";
+  import { has, mediaUrl } from "../lib/media";
   import { ui } from "../lib/ui.svelte";
   import CollectionTile from "../components/CollectionTile.svelte";
   import MoreTile from "../components/MoreTile.svelte";
@@ -20,10 +20,15 @@
   {#if g}
     <section class="nfeature">
       <button class="fx ncover-btn" tabindex="-1" aria-label={g.name} onclick={() => ui.open({ kind: "game", id: g.id })}>
-        <img class="ncover" src={mediaUrl(g.id, "cover", "poster")} alt="" />
+        {#if has(g, "cover")}
+          <img class="ncover" src={mediaUrl(g.id, "cover", "poster")} alt="" />
+        {:else}
+          <span class="ncover empty" aria-hidden="true"></span>
+        {/if}
       </button>
       <div class="ntext">
-        <span class="nresume">{t("home.resume")}</span>
+        <!-- "Continue" only for a game already played; otherwise the row it comes from. -->
+        <span class="nresume">{first?.kind === "continue" ? t("home.resume") : rowTitle(first!)}</span>
         <span class="nsys">{g.systemName}</span>
         <span class="nname">{g.name}</span>
         <button class="fx btn" data-act="play" tabindex="-1" onclick={() => ui.launch(g.id, g.name, null, "play", "local")}>▶ {t("game.play")}</button>

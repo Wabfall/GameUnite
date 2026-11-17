@@ -788,6 +788,7 @@
   "roots.pickFolder": "Map kiezen",
   "roots.all": "Alle consoles",
   "roots.watch": "Wijzigingen volgen",
+  "roots.unwatched": "niet bewaakt",
   "roots.network": "Netwerk: elke {n} min opnieuw gescand",
   "roots.rescan": "Nu opnieuw scannen",
   "roots.remove": "Deze map verwijderen",

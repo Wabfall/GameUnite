@@ -788,6 +788,7 @@
   "roots.pickFolder": "Pick a folder",
   "roots.all": "All consoles",
   "roots.watch": "Watch for changes",
+  "roots.unwatched": "not watched",
   "roots.network": "Network: rescanned every {n} min",
   "roots.rescan": "Rescan now",
   "roots.remove": "Remove this folder",

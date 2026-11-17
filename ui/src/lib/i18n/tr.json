@@ -788,6 +788,7 @@
   "roots.pickFolder": "Klasör seç",
   "roots.all": "Tüm konsollar",
   "roots.watch": "Değişiklikleri izle",
+  "roots.unwatched": "izlenmiyor",
   "roots.network": "Ağ: her {n} dk'da yeniden taranır",
   "roots.rescan": "Şimdi yeniden tara",
   "roots.remove": "Bu klasörü kaldır",

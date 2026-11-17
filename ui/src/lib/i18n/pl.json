@@ -804,6 +804,7 @@
   "roots.pickFolder": "Wybierz folder",
   "roots.all": "Wszystkie konsole",
   "roots.watch": "Obserwuj zmiany",
+  "roots.unwatched": "nieobserwowany",
   "roots.network": "Sieć: skanowanie co {n} min",
   "roots.rescan": "Skanuj teraz",
   "roots.remove": "Usuń ten folder",

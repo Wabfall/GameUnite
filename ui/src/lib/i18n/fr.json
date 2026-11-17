@@ -788,6 +788,7 @@
   "roots.pickFolder": "Choisir un dossier",
   "roots.all": "Toutes les consoles",
   "roots.watch": "Surveiller les changements",
+  "roots.unwatched": "non surveillé",
   "roots.network": "Réseau : relu toutes les {n} min",
   "roots.rescan": "Relire maintenant",
   "roots.remove": "Retirer ce dossier",

@@ -788,6 +788,7 @@
   "roots.pickFolder": "Elegir una carpeta",
   "roots.all": "Todas las consolas",
   "roots.watch": "Vigilar los cambios",
+  "roots.unwatched": "sin vigilar",
   "roots.network": "Red: se vuelve a explorar cada {n} min",
   "roots.rescan": "Explorar ahora",
   "roots.remove": "Quitar esta carpeta",

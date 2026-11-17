@@ -788,6 +788,7 @@
   "roots.pickFolder": "Ordner auswählen",
   "roots.all": "Alle Konsolen",
   "roots.watch": "Auf Änderungen achten",
+  "roots.unwatched": "nicht überwacht",
   "roots.network": "Netzwerk: alle {n} Min. neu gescannt",
   "roots.rescan": "Jetzt neu scannen",
   "roots.remove": "Diesen Ordner entfernen",

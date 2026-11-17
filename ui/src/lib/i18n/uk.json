@@ -804,6 +804,7 @@
   "roots.pickFolder": "Вибрати папку",
   "roots.all": "Усі консолі",
   "roots.watch": "Стежити за змінами",
+  "roots.unwatched": "не відстежується",
   "roots.network": "Мережа: повторне сканування кожні {n} хв",
   "roots.rescan": "Сканувати зараз",
   "roots.remove": "Видалити цю папку",
