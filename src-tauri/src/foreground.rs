@@ -39,6 +39,8 @@ pub fn bring_to_front(app: &AppHandle) {
     let _ = w.show();
     let was = FULLSCREEN.swap(0, Ordering::SeqCst);
     if was != 0 && w.is_fullscreen().ok() != Some(was == 2) {
+        // Full screen is a desktop window API; on Android the activity stays immersive.
+        #[cfg(desktop)]
         let _ = w.set_fullscreen(was == 2);
     }
     #[cfg(desktop)]

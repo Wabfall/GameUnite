@@ -273,7 +273,6 @@ pub use linux::LinuxProbe as Probe;
 pub struct Probe;
 
 #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
-
 impl HardwareProbe for Probe {
     fn gpu(&self) -> Option<Gpu> {
         None
