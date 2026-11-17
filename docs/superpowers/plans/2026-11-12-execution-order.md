@@ -25,6 +25,7 @@ This file says **who does what, in which order, and how parallel work avoids ste
 | L1–L3 | `2026-11-12-platforms-linux-steam-deck.md` | P0, M1 (shared Unix code); L3: S3 |
 | A0–A3 | `2026-11-12-platforms-android.md` | P0; A1: S0, S1 |
 | V1 | `2026-11-12-reste-a-faire-v1.md`, phases 2 and 3 only | nothing |
+| PR | `2026-11-17-public-release.md` (public release), agent tasks A1–A7 | A2: GitHub Actions running again (E1); A3: E8 |
 
 ## 2. Waves and lanes
 
@@ -104,6 +105,7 @@ Agents prepare these and stop; they never fake them or skip them silently.
 | M1 to M3 | Everything marked "on the Mac"; M3: the test from zero in a new standard macOS account. |
 | L3 | A Steam Deck (or SteamOS) for the Gaming Mode checks and the test from zero. |
 | A0 to A3, R3 | A handheld, the S24, an Android TV box; create the Android release keystore and store it in the password manager (two copies). |
+| Public release (PR) | Steps E1–E8 of `2026-11-17-public-release.md`: builds without paid Actions, ScreenScraper developer account, Windows signing, history before going public, hardware tests with the release build. |
 | Every milestone | Review and merge the PR; run the manual test steps marked for him. |
 
 ## 7. Brief for each agent
