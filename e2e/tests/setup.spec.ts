@@ -60,7 +60,7 @@ test.describe("première installation", () => {
     await expect(title).toHaveText(/\S/, { timeout: 20_000 });
     const first = await title.textContent();
     // Only the setup's own commands; the focus is on Continue, so A says Continue.
-    await expect(gu.page.locator(".hints .hint")).toHaveText([/Retour/, /Passer/, /Continuer/]);
+    await expect(gu.page.locator(".hints .hint")).toHaveText([/Retour/, /Passer/, /C.est parti/]);
     // The focus starts on the on-screen Continue button.
     await expect(gu.view.locator("[data-setup-next]")).toHaveClass(/\bf\b/);
     await gu.view.locator("[data-setup-next]").click();
