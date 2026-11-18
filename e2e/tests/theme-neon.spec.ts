@@ -31,10 +31,17 @@ test.describe("néon theme", () => {
     expect(await cssVar(gu, "--focus-glow")).toBe("#ff2a9d");
     expect(await cssVar(gu, "--display")).toContain("Barlow Condensed");
     // The font file is served and used.
-    await expect.poll(() => gu.page.evaluate(() => document.fonts.ready.then(() => document.fonts.check('800 20px "Barlow Condensed"')))).toBe(true);
+    await expect
+      .poll(() =>
+        gu.page.evaluate(() => document.fonts.ready.then(() => document.fonts.check('800 20px "Barlow Condensed"'))),
+      )
+      .toBe(true);
     // theme.css is applied: capitals on the row titles, a cyan offset under the focused tile.
     await expect(gu.page.locator(".row h2").first()).toHaveCSS("text-transform", "uppercase");
-    await expect(gu.page.locator(".tile.f").first()).toHaveCSS("box-shadow", /rgba\(25, 230, 255, 0\.95\) 6px 6px 0px 3px/);
+    await expect(gu.page.locator(".tile.f").first()).toHaveCSS(
+      "box-shadow",
+      /rgba\(25, 230, 255, 0\.95\) 6px 6px 0px 3px/,
+    );
     await gu.page.waitForTimeout(1500);
     await shot(gu, "home");
 
@@ -47,13 +54,17 @@ test.describe("néon theme", () => {
   test("pages: the grid behind the systems, and a system's own accent", async ({ gu }) => {
     await gu.tab("systems");
     await expect(gu.page.locator(".veil")).toHaveClass(/\bon\b/);
-    await expect.poll(() => gu.page.evaluate(() => getComputedStyle(document.querySelector(".veil")!, "::after").animationName)).toBe("neon-floor");
+    await expect
+      .poll(() => gu.page.evaluate(() => getComputedStyle(document.querySelector(".veil")!, "::after").animationName))
+      .toBe("neon-floor");
     await gu.page.waitForTimeout(1200);
     await shot(gu, "systems");
 
     await gu.nav("down", "accept");
     await expect(gu.view).toHaveAttribute("data-system", "snes");
-    await expect.poll(() => gu.view.evaluate((el) => getComputedStyle(el).getPropertyValue("--accent").trim())).toBe("#c79bff");
+    await expect
+      .poll(() => gu.view.evaluate((el) => getComputedStyle(el).getPropertyValue("--accent").trim()))
+      .toBe("#c79bff");
     await gu.page.waitForTimeout(1500);
     await shot(gu, "system");
 
@@ -71,7 +82,11 @@ test.describe("néon theme", () => {
     await gu.expectFocusName(/.+/);
     await gu.page.evaluate(() => document.body.classList.add("reduced"));
     await expect(gu.page.locator(".row.cur h2").first()).toHaveCSS("animation-name", "none");
-    expect(await gu.page.evaluate(() => getComputedStyle(document.querySelector(".veil")!, "::after").animationName)).toBe("none");
-    expect(await gu.page.evaluate(() => getComputedStyle(document.querySelector(".tile.f")!, "::after").animationName)).toBe("none");
+    expect(
+      await gu.page.evaluate(() => getComputedStyle(document.querySelector(".veil")!, "::after").animationName),
+    ).toBe("none");
+    expect(
+      await gu.page.evaluate(() => getComputedStyle(document.querySelector(".tile.f")!, "::after").animationName),
+    ).toBe("none");
   });
 });

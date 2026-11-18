@@ -58,7 +58,9 @@ test.describe("lists", () => {
 });
 
 test.describe("collections: order, hiding", () => {
-  test("Move up changes the order; hiding removes it from the tab, Show hidden collections brings it back", async ({ gu }) => {
+  test("Move up changes the order; hiding removes it from the tab, Show hidden collections brings it back", async ({
+    gu,
+  }) => {
     await gu.tab("collections");
     const names = () => gu.view.locator(".fx[data-col] .cname").allTextContents();
     await expect(gu.view.locator(".fx[data-col]", { hasText: "Canapé" })).toBeVisible();

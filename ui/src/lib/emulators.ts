@@ -16,12 +16,16 @@ export function rowState(r: EmulatorRow): RowState {
 export function missingEmulators(rows: EmulatorRow[]): EmulatorRow[] {
   const here = (r: EmulatorRow) => ["installed", "update", "found"].includes(rowState(r));
   const covered = new Set(rows.filter(here).flatMap((r) => r.systems));
-  return rows.filter((r) => r.policy === "direct" && rowState(r) === "absent" && r.systems.some((s) => !covered.has(s)));
+  return rows.filter(
+    (r) => r.policy === "direct" && rowState(r) === "absent" && r.systems.some((s) => !covered.has(s)),
+  );
 }
 
 /** Emulators the library needs (systems with games) first, then by name. */
 export function sortRows(rows: EmulatorRow[]): EmulatorRow[] {
-  return [...rows].sort((a, b) => Number(b.systems.length > 0) - Number(a.systems.length > 0) || a.name.localeCompare(b.name));
+  return [...rows].sort(
+    (a, b) => Number(b.systems.length > 0) - Number(a.systems.length > 0) || a.name.localeCompare(b.name),
+  );
 }
 
 export function sheetActions(r: EmulatorRow): SheetAction[] {

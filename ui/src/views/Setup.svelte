@@ -410,7 +410,13 @@
             {t("setup.hint.skip")}
           </button>
         {/if}
-        <button class="fx btn primary" data-setup-next tabindex="-1" disabled={busy || !current} onclick={() => void doIt()}>
+        <button
+          class="fx btn primary"
+          data-setup-next
+          tabindex="-1"
+          disabled={busy || !current}
+          onclick={() => void doIt()}
+        >
           {nextLabel}
         </button>
       </div>

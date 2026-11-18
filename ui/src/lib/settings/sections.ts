@@ -87,7 +87,28 @@ export const emptyContext = (): SectionCtx => ({
 });
 
 export async function loadContext(): Promise<SectionCtx> {
-  const [themes, systems, collections, scripts, about, warnings, home, mode, inputMap, quality, cheevosUser, stores, remoteDevices, remoteStatus, remoteFound, remoteClientHosts, apollo, roots, unrecognised, setup] = await Promise.all([
+  const [
+    themes,
+    systems,
+    collections,
+    scripts,
+    about,
+    warnings,
+    home,
+    mode,
+    inputMap,
+    quality,
+    cheevosUser,
+    stores,
+    remoteDevices,
+    remoteStatus,
+    remoteFound,
+    remoteClientHosts,
+    apollo,
+    roots,
+    unrecognised,
+    setup,
+  ] = await Promise.all([
     api.themes().catch(() => []),
     api.systemList().catch(() => []),
     api.collections(true).catch(() => []),
@@ -109,10 +130,38 @@ export async function loadContext(): Promise<SectionCtx> {
     api.unrecognisedList().catch(() => []),
     api.setupState().catch(() => null),
   ]);
-  return { themes, systems, collections, scripts, about, warnings, home, inputMap, quality, cheevosUser, stores, remoteDevices, remoteStatus, remoteFound, remoteClientHosts, apollo, roots, unrecognised, setup, theme: null, hasCode: mode?.hasCode ?? false };
+  return {
+    themes,
+    systems,
+    collections,
+    scripts,
+    about,
+    warnings,
+    home,
+    inputMap,
+    quality,
+    cheevosUser,
+    stores,
+    remoteDevices,
+    remoteStatus,
+    remoteFound,
+    remoteClientHosts,
+    apollo,
+    roots,
+    unrecognised,
+    setup,
+    theme: null,
+    hasCode: mode?.hasCode ?? false,
+  };
 }
 
-const toggle = (id: string, label: string, path: string, needs?: Need): Item => ({ kind: "toggle", id, label, path, needs });
+const toggle = (id: string, label: string, path: string, needs?: Need): Item => ({
+  kind: "toggle",
+  id,
+  label,
+  path,
+  needs,
+});
 
 function interfaceItems(_s: Settings, _c: SectionCtx, _a: Actions): Item[] {
   const loc = locale();
@@ -237,7 +286,13 @@ function launchItems(_s: Settings, _c: SectionCtx, _a: Actions): Item[] {
 
 function emulatorsItems(_s: Settings, c: SectionCtx, a: Actions): Item[] {
   return [
-    { kind: "action", id: "list", label: t("set.emulators.open"), needs: "canConfigureEmulators", run: a.openEmulators },
+    {
+      kind: "action",
+      id: "list",
+      label: t("set.emulators.open"),
+      needs: "canConfigureEmulators",
+      run: a.openEmulators,
+    },
     {
       kind: "action",
       id: "perSystem",
@@ -245,7 +300,13 @@ function emulatorsItems(_s: Settings, c: SectionCtx, a: Actions): Item[] {
       value: plural("meta.systems", c.systems.filter((x) => !x.hidden).length),
       run: () => a.systemEmulators(c.systems),
     },
-    { kind: "action", id: "bios", label: t("set.emulators.bios"), needs: "canConfigureEmulators", run: a.openSystemFiles },
+    {
+      kind: "action",
+      id: "bios",
+      label: t("set.emulators.bios"),
+      needs: "canConfigureEmulators",
+      run: a.openSystemFiles,
+    },
   ];
 }
 
@@ -261,7 +322,12 @@ function qualityItems(_s: Settings, c: SectionCtx, _a: Actions): Item[] {
   return [
     { kind: "info", id: "gpu", label: t("quality.gpu"), value: gpu },
     { kind: "info", id: "screen", label: t("quality.screen"), value: screen },
-    { kind: "info", id: "tierAuto", label: t("quality.tier"), value: t("quality.tier.auto", { tier: tierLabel(auto) }) },
+    {
+      kind: "info",
+      id: "tierAuto",
+      label: t("quality.tier"),
+      value: t("quality.tier.auto", { tier: tierLabel(auto) }),
+    },
     {
       kind: "choice",
       id: "forcedTier",
@@ -294,7 +360,13 @@ function cheevosItems(_s: Settings, c: SectionCtx, _a: Actions): Item[] {
     { kind: "action", id: "login", label: t("cheevos.login"), run: login },
     { kind: "action", id: "logout", label: t("cheevos.logout"), run: logout },
     { kind: "sep", id: "sep1" },
-    { kind: "toggle", id: "hardcore", label: t("cheevos.hardcore"), path: "cheevos.hardcore", detail: t("cheevos.hardcore.detail") },
+    {
+      kind: "toggle",
+      id: "hardcore",
+      label: t("cheevos.hardcore"),
+      path: "cheevos.hardcore",
+      detail: t("cheevos.hardcore.detail"),
+    },
   ];
 }
 
@@ -322,7 +394,13 @@ function libraryItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
       run: a.openUnrecognised,
     },
     { kind: "sep", id: "sep0" },
-    { kind: "action", id: "systems", label: t("set.systems"), value: `${shown} / ${c.systems.length}`, run: a.openSystemsEditor },
+    {
+      kind: "action",
+      id: "systems",
+      label: t("set.systems"),
+      value: `${shown} / ${c.systems.length}`,
+      run: a.openSystemsEditor,
+    },
     { kind: "sep", id: "sep1" },
     toggle("showHidden", t("set.showHiddenGames"), "library.showHiddenGames"),
     { kind: "action", id: "importFrontend", label: t("frontends.settings"), run: a.openImportFrontend },
@@ -379,9 +457,7 @@ function storesItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
   };
   const st = c.stores;
   const connected = st?.steamConnected ?? false;
-  const when = st?.steamRefreshedAt
-    ? new Date(st.steamRefreshedAt * 1000).toLocaleDateString(locale())
-    : "";
+  const when = st?.steamRefreshedAt ? new Date(st.steamRefreshedAt * 1000).toLocaleDateString(locale()) : "";
   const value = connected
     ? [st?.steamId ?? "", when ? t("store.steam.refreshed", { when }) : ""].filter(Boolean).join(" · ")
     : t("store.steam.connect");
@@ -489,7 +565,12 @@ function remoteItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
       });
     }
   } else {
-    items.push({ kind: "info", id: "remoteFoundNone", label: t("set.remote.found"), value: t("set.remote.found.none") });
+    items.push({
+      kind: "info",
+      id: "remoteFoundNone",
+      label: t("set.remote.found"),
+      value: t("set.remote.found.none"),
+    });
   }
   items.push({
     kind: "action",
@@ -508,7 +589,12 @@ function remoteItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
       });
     }
   } else {
-    items.push({ kind: "info", id: "remoteClientNone", label: t("set.remote.client.paired"), value: t("set.remote.devices.none") });
+    items.push({
+      kind: "info",
+      id: "remoteClientNone",
+      label: t("set.remote.client.paired"),
+      value: t("set.remote.devices.none"),
+    });
   }
   items.push({
     kind: "choice",
@@ -553,7 +639,7 @@ function hostItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
       kind: "info",
       id: "remoteFingerprint",
       label: t("set.remote.fingerprint"),
-      value: c.remoteStatus?.running ? c.remoteStatus.fingerprint ?? "" : t("set.remote.stopped"),
+      value: c.remoteStatus?.running ? (c.remoteStatus.fingerprint ?? "") : t("set.remote.stopped"),
     });
   }
   const apollo = c.apollo;
@@ -592,7 +678,12 @@ function hostItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
       });
     }
   } else {
-    items.push({ kind: "info", id: "remoteDevicesNone", label: t("set.remote.devices"), value: t("set.remote.devices.none") });
+    items.push({
+      kind: "info",
+      id: "remoteDevicesNone",
+      label: t("set.remote.devices"),
+      value: t("set.remote.devices.none"),
+    });
   }
   return items;
 }
@@ -655,8 +746,22 @@ function advancedItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
   const ab = c.about;
   const android = ui.capabilities?.platform === "android";
   return [
-    { kind: "choice", id: "killAfterS", label: t("set.killAfter"), path: "launch.killAfterS", options: secs([3, 6, 10, 15, 30]), needs: "canWatchProcess" },
-    { kind: "choice", id: "pcKillAfterS", label: t("set.pcKillAfter"), path: "launch.pcKillAfterS", options: secs([6, 12, 20, 30, 60]), needs: "canKillGame" },
+    {
+      kind: "choice",
+      id: "killAfterS",
+      label: t("set.killAfter"),
+      path: "launch.killAfterS",
+      options: secs([3, 6, 10, 15, 30]),
+      needs: "canWatchProcess",
+    },
+    {
+      kind: "choice",
+      id: "pcKillAfterS",
+      label: t("set.pcKillAfter"),
+      path: "launch.pcKillAfterS",
+      options: secs([6, 12, 20, 30, 60]),
+      needs: "canKillGame",
+    },
     {
       kind: "action",
       id: "selfExit",
@@ -682,22 +787,26 @@ function advancedItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
             run: () => a.editPath("updates.endpoint", t("set.updates.endpoint"), s.updates.endpoint || null),
           },
         ]),
-    { kind: "action", id: "config", label: t("set.openConfig"), value: ab?.configDir ?? "", run: () => a.openFolder("config") },
+    {
+      kind: "action",
+      id: "config",
+      label: t("set.openConfig"),
+      value: ab?.configDir ?? "",
+      run: () => a.openFolder("config"),
+    },
     { kind: "action", id: "logs", label: t("set.openLogs"), run: () => a.openFolder("logs") },
   ];
 }
 
 function eventsItems(_s: Settings, c: SectionCtx, a: Actions): Item[] {
   return [
-    ...c.scripts.map(
-      (e): Item => ({
-        kind: "action",
-        id: `ev:${e.event}`,
-        label: e.event,
-        value: e.scripts.length ? plural("set.scripts", e.scripts.length) : t("set.none"),
-        run: () => a.testEvent(e.event, e.scripts),
-      }),
-    ),
+    ...c.scripts.map((e): Item => ({
+      kind: "action",
+      id: `ev:${e.event}`,
+      label: e.event,
+      value: e.scripts.length ? plural("set.scripts", e.scripts.length) : t("set.none"),
+      run: () => a.testEvent(e.event, e.scripts),
+    })),
     {
       kind: "choice",
       id: "timeout",
@@ -714,9 +823,20 @@ function aboutItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
   // Android updates come from the GitHub release (A3.3): no endpoint to configure, always on.
   const android = ui.capabilities?.platform === "android";
   return [
-    { kind: "info", id: "version", label: "GameUnite", value: ab ? `${ab.version}${ab.portable ? ` · ${t("set.portable")}` : ""}` : "" },
+    {
+      kind: "info",
+      id: "version",
+      label: "GameUnite",
+      value: ab ? `${ab.version}${ab.portable ? ` · ${t("set.portable")}` : ""}` : "",
+    },
     ...(android ? [] : [toggle("updates", t("set.updates"), "updates.enabled")]),
-    { kind: "action", id: "check", label: t("set.update.check"), value: android || ab?.updatesReady ? "" : t("error.updates_off"), run: a.checkUpdate },
+    {
+      kind: "action",
+      id: "check",
+      label: t("set.update.check"),
+      value: android || ab?.updatesReady ? "" : t("error.updates_off"),
+      run: a.checkUpdate,
+    },
     { kind: "sep", id: "sep1" },
     ...setupItems(s, c, a),
     { kind: "sep", id: "sep2" },
@@ -725,8 +845,32 @@ function aboutItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
 }
 
 const PADS: PadKind[] = ["xbox", "playstation", "nintendo", "generic"];
-const REMAP_ACTIONS = ["accept", "back", "favorite", "sound", "tab_prev", "tab_next", "page_prev", "page_next", "menu", "select"];
-export const REMAP_BUTTONS: Btn[] = ["south", "east", "west", "north", "lb", "rb", "lt", "rt", "start", "select", "l3", "r3"];
+const REMAP_ACTIONS = [
+  "accept",
+  "back",
+  "favorite",
+  "sound",
+  "tab_prev",
+  "tab_next",
+  "page_prev",
+  "page_next",
+  "menu",
+  "select",
+];
+export const REMAP_BUTTONS: Btn[] = [
+  "south",
+  "east",
+  "west",
+  "north",
+  "lb",
+  "rb",
+  "lt",
+  "rt",
+  "start",
+  "select",
+  "l3",
+  "r3",
+];
 
 /** Whose button names to print for `kind` (the glyph style can force one). */
 function labelsFor(s: Settings, kind: PadKind): PadKind {
@@ -740,19 +884,20 @@ function controlsItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
       id: "glyphs",
       label: t("set.glyphs"),
       path: "input.glyphs",
-      options: (["auto", "xbox", "playstation", "nintendo", "generic"] as const).map((v) => ({ value: v, label: t(`set.glyphs.${v}`) })),
+      options: (["auto", "xbox", "playstation", "nintendo", "generic"] as const).map((v) => ({
+        value: v,
+        label: t(`set.glyphs.${v}`),
+      })),
     },
     toggle("confirmEast", t("set.confirmEast"), "input.nintendoConfirmEast"),
     { kind: "sep", id: "sep1" },
-    ...PADS.map(
-      (k): Item => ({
-        kind: "action",
-        id: `pad:${k}`,
-        label: t(`set.pad.${k}`),
-        value: t(c.inputMap?.customized.includes(k) ? "set.pad.custom" : "set.pad.default"),
-        run: () => a.openSub(`pad:${k}`, t(`set.pad.${k}`)),
-      }),
-    ),
+    ...PADS.map((k): Item => ({
+      kind: "action",
+      id: `pad:${k}`,
+      label: t(`set.pad.${k}`),
+      value: t(c.inputMap?.customized.includes(k) ? "set.pad.custom" : "set.pad.default"),
+      run: () => a.openSub(`pad:${k}`, t(`set.pad.${k}`)),
+    })),
     { kind: "action", id: "keyboard", label: t("set.keyboard"), run: () => a.openSub("keyboard", t("set.keyboard")) },
   ];
 }
@@ -782,15 +927,13 @@ export function subItems(sub: string, s: Settings, map: InputMap | null, a: Acti
   if (sub === "keyboard") {
     const keys = keyMap(s.input.keyboard);
     return [
-      ...KEY_ACTIONS.map(
-        (k): Item => ({
-          kind: "action",
-          id: `key:${k}`,
-          label: t(`set.action.${k}`),
-          value: keys[k].map(prettyKey).join(" · ") || t("set.none"),
-          run: () => void a.captureKey(k),
-        }),
-      ),
+      ...KEY_ACTIONS.map((k): Item => ({
+        kind: "action",
+        id: `key:${k}`,
+        label: t(`set.action.${k}`),
+        value: keys[k].map(prettyKey).join(" · ") || t("set.none"),
+        run: () => void a.captureKey(k),
+      })),
       { kind: "sep", id: "sep" },
       { kind: "action", id: "reset", label: t("set.keys.reset"), run: () => void a.resetKeys() },
     ];
@@ -799,26 +942,35 @@ export function subItems(sub: string, s: Settings, map: InputMap | null, a: Acti
   const actions = map?.profiles[kind] ?? defaultActions(kind, s.input.nintendoConfirmEast);
   const labels = labelsFor(s, kind);
   return [
-    ...REMAP_ACTIONS.map(
-      (n): Item => ({
-        kind: "action",
-        id: `act:${n}`,
-        label: t(`set.action.${n}`),
-        value: actions[n] ? buttonLabel(labels, actions[n] as Btn) : "—",
-        run: () => a.capturePad(kind, n),
-      }),
-    ),
+    ...REMAP_ACTIONS.map((n): Item => ({
+      kind: "action",
+      id: `act:${n}`,
+      label: t(`set.action.${n}`),
+      value: actions[n] ? buttonLabel(labels, actions[n] as Btn) : "—",
+      run: () => a.capturePad(kind, n),
+    })),
     { kind: "sep", id: "sep" },
     { kind: "action", id: "reset", label: t("set.pad.reset"), run: () => a.resetPad(kind) },
   ];
 }
 
 const ACCENTS: [string, string][] = [
-  ["#f4f5f7", "white"], ["#4da3ff", "blue"], ["#3ddc84", "green"], ["#ffd23f", "yellow"],
-  ["#ff8a3d", "orange"], ["#ff5a6e", "red"], ["#b18cff", "purple"], ["#ff7ac6", "pink"],
+  ["#f4f5f7", "white"],
+  ["#4da3ff", "blue"],
+  ["#3ddc84", "green"],
+  ["#ffd23f", "yellow"],
+  ["#ff8a3d", "orange"],
+  ["#ff5a6e", "red"],
+  ["#b18cff", "purple"],
+  ["#ff7ac6", "pink"],
 ];
 const BACKGROUNDS: [string, string][] = [
-  ["#0b0c10", "night"], ["#161a22", "slate"], ["#0b1426", "navy"], ["#0d1a14", "forest"], ["#1c0d12", "wine"], ["#1e1f24", "grey"],
+  ["#0b0c10", "night"],
+  ["#161a22", "slate"],
+  ["#0b1426", "navy"],
+  ["#0d1a14", "forest"],
+  ["#1c0d12", "wine"],
+  ["#1e1f24", "grey"],
 ];
 
 function themeItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
@@ -831,18 +983,39 @@ function themeItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
       id: "theme",
       label: t("set.theme"),
       path: "display.theme",
-      options: c.themes.map((x) => ({ value: x.id, label: x.name, detail: x.builtin ? t("set.theme.builtin") : undefined, image: x.preview ? `${MEDIA_BASE}theme-preview/${x.id}` : undefined })),
+      options: c.themes.map((x) => ({
+        value: x.id,
+        label: x.name,
+        detail: x.builtin ? t("set.theme.builtin") : undefined,
+        image: x.preview ? `${MEDIA_BASE}theme-preview/${x.id}` : undefined,
+      })),
     },
-    { kind: "action", id: "duplicate", label: t("set.theme.duplicate"), run: () => a.duplicateTheme(s.display.theme, v?.name ?? "Salon") },
+    {
+      kind: "action",
+      id: "duplicate",
+      label: t("set.theme.duplicate"),
+      run: () => a.duplicateTheme(s.display.theme, v?.name ?? "Salon"),
+    },
   ];
   if (v && !v.builtin) {
     const tm = v.theme;
-    const line = (id: string, label: string, list: { value: unknown; label: string }[], current: unknown, set: (x: unknown) => Promise<void>): Item => ({
+    const line = (
+      id: string,
+      label: string,
+      list: { value: unknown; label: string }[],
+      current: unknown,
+      set: (x: unknown) => Promise<void>,
+    ): Item => ({
       kind: "action",
       id,
       label,
       value: list.find((o) => same(o.value, current))?.label ?? String(current),
-      run: () => a.themeChoice(label, list.map((o) => ({ ...o, on: same(o.value, current) })), set),
+      run: () =>
+        a.themeChoice(
+          label,
+          list.map((o) => ({ ...o, on: same(o.value, current) })),
+          set,
+        ),
     });
     const colors = (list: [string, string][]) => list.map(([hex, name]) => ({ value: hex, label: t(`color.${name}`) }));
     items.push(
@@ -851,16 +1024,59 @@ function themeItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
         await a.themeValue("colors.accent", x);
         await a.themeValue("colors.accentText", textOn(String(x)));
       }),
-      line("background", t("set.theme.background"), colors(BACKGROUNDS), tm.colors.background, (x) => a.themeValue("colors.background", x)),
-      line("favorite", t("set.theme.favorite"), colors(ACCENTS), tm.colors.favorite, (x) => a.themeValue("colors.favorite", x)),
-      line("sizes", t("set.theme.sizes"), [80, 90, 100, 115, 130].map((n) => ({ value: n, label: pct(n) })), tm.sizes.tile, async (x) => {
-        for (const k of ["tile", "poster", "system"]) await a.themeValue(`sizes.${k}`, x);
-      }),
-      line("radius", t("set.theme.radius"), [0, 50, 100, 150].map((n) => ({ value: n, label: pct(n) })), tm.radius, (x) => a.themeValue("radius", x)),
-      line("blur", t("set.theme.blur"), [0, 10, 18, 30].map((n) => ({ value: n, label: `${n} px` })), tm.backdrop.blur, (x) => a.themeValue("backdrop.blur", x)),
-      line("dim", t("set.theme.dim"), [0.5, 0.65, 0.75, 0.85].map((n) => ({ value: n, label: pct(Math.round(n * 100)) })), tm.backdrop.dim, (x) => a.themeValue("backdrop.dim", x)),
-      line("anchor", t("set.theme.anchor"), [45, 55, 65].map((n) => ({ value: n, label: pct(n) })), tm.anchor, (x) => a.themeValue("anchor", x)),
-      line("videos", t("set.theme.videos"), [{ value: true, label: t("common.on") }, { value: false, label: t("common.off") }], tm.videos, (x) => a.themeValue("videos", x)),
+      line("background", t("set.theme.background"), colors(BACKGROUNDS), tm.colors.background, (x) =>
+        a.themeValue("colors.background", x),
+      ),
+      line("favorite", t("set.theme.favorite"), colors(ACCENTS), tm.colors.favorite, (x) =>
+        a.themeValue("colors.favorite", x),
+      ),
+      line(
+        "sizes",
+        t("set.theme.sizes"),
+        [80, 90, 100, 115, 130].map((n) => ({ value: n, label: pct(n) })),
+        tm.sizes.tile,
+        async (x) => {
+          for (const k of ["tile", "poster", "system"]) await a.themeValue(`sizes.${k}`, x);
+        },
+      ),
+      line(
+        "radius",
+        t("set.theme.radius"),
+        [0, 50, 100, 150].map((n) => ({ value: n, label: pct(n) })),
+        tm.radius,
+        (x) => a.themeValue("radius", x),
+      ),
+      line(
+        "blur",
+        t("set.theme.blur"),
+        [0, 10, 18, 30].map((n) => ({ value: n, label: `${n} px` })),
+        tm.backdrop.blur,
+        (x) => a.themeValue("backdrop.blur", x),
+      ),
+      line(
+        "dim",
+        t("set.theme.dim"),
+        [0.5, 0.65, 0.75, 0.85].map((n) => ({ value: n, label: pct(Math.round(n * 100)) })),
+        tm.backdrop.dim,
+        (x) => a.themeValue("backdrop.dim", x),
+      ),
+      line(
+        "anchor",
+        t("set.theme.anchor"),
+        [45, 55, 65].map((n) => ({ value: n, label: pct(n) })),
+        tm.anchor,
+        (x) => a.themeValue("anchor", x),
+      ),
+      line(
+        "videos",
+        t("set.theme.videos"),
+        [
+          { value: true, label: t("common.on") },
+          { value: false, label: t("common.off") },
+        ],
+        tm.videos,
+        (x) => a.themeValue("videos", x),
+      ),
       line(
         "animations",
         t("set.theme.animations"),
@@ -868,7 +1084,13 @@ function themeItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
         tm.animations,
         (x) => a.themeValue("animations", x),
       ),
-      { kind: "action", id: "delete", label: t("set.theme.delete"), danger: true, run: () => a.deleteTheme(v.id, v.name) },
+      {
+        kind: "action",
+        id: "delete",
+        label: t("set.theme.delete"),
+        danger: true,
+        run: () => a.deleteTheme(v.id, v.name),
+      },
     );
   }
   items.push(
@@ -880,9 +1102,18 @@ function themeItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
       id: "density",
       label: t("set.density"),
       path: "display.density",
-      options: (["auto", "compact", "normal", "large"] as const).map((d) => ({ value: d, label: t(`set.density.${d}`) })),
+      options: (["auto", "compact", "normal", "large"] as const).map((d) => ({
+        value: d,
+        label: t(`set.density.${d}`),
+      })),
     },
-    { kind: "choice", id: "textScale", label: t("set.textScale"), path: "display.textScale", options: [85, 100, 115, 130].map((n) => ({ value: n, label: pct(n) })) },
+    {
+      kind: "choice",
+      id: "textScale",
+      label: t("set.textScale"),
+      path: "display.textScale",
+      options: [85, 100, 115, 130].map((n) => ({ value: n, label: pct(n) })),
+    },
     {
       kind: "choice",
       id: "overscan",
@@ -897,7 +1128,19 @@ function themeItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
 const SOURCES = ["screenscraper", "launchbox", "libretro"];
 const REGIONS = ["fr", "eu", "us", "wor", "jp"];
 const LANGUAGES = ["fr", "en"];
-const MEDIA = ["cover", "back", "fanart", "screenshot", "titlescreen", "marquee", "3dbox", "physical", "video", "manual", "miximage"];
+const MEDIA = [
+  "cover",
+  "back",
+  "fanart",
+  "screenshot",
+  "titlescreen",
+  "marquee",
+  "3dbox",
+  "physical",
+  "video",
+  "manual",
+  "miximage",
+];
 
 function scraperItems(s: Settings, _c: SectionCtx, a: Actions): Item[] {
   const sc = s.scraper;
@@ -928,35 +1171,55 @@ function scraperItems(s: Settings, _c: SectionCtx, a: Actions): Item[] {
       id: "sources",
       label: t("set.scraper.sources"),
       value: sc.sources.map((x) => t(`set.scraper.source.${x}`)).join(" › "),
-      run: () => a.reorderList("scraper.sources", t("set.scraper.sources"), sc.sources.length ? sc.sources : SOURCES, (x) => t(`set.scraper.source.${x}`)),
+      run: () =>
+        a.reorderList("scraper.sources", t("set.scraper.sources"), sc.sources.length ? sc.sources : SOURCES, (x) =>
+          t(`set.scraper.source.${x}`),
+        ),
     },
     {
       kind: "action",
       id: "regions",
       label: t("set.scraper.regions"),
       value: sc.regions.join(" › "),
-      run: () => a.reorderList("scraper.regions", t("set.scraper.regions"), sc.regions.length ? sc.regions : REGIONS, (x) => t(`set.scraper.region.${x}`)),
+      run: () =>
+        a.reorderList("scraper.regions", t("set.scraper.regions"), sc.regions.length ? sc.regions : REGIONS, (x) =>
+          t(`set.scraper.region.${x}`),
+        ),
     },
     {
       kind: "action",
       id: "languages",
       label: t("set.scraper.languages"),
       value: sc.languages.join(" › "),
-      run: () => a.reorderList("scraper.languages", t("set.scraper.languages"), sc.languages.length ? sc.languages : LANGUAGES, (x) => (x === "fr" ? "Français" : "English")),
+      run: () =>
+        a.reorderList(
+          "scraper.languages",
+          t("set.scraper.languages"),
+          sc.languages.length ? sc.languages : LANGUAGES,
+          (x) => (x === "fr" ? "Français" : "English"),
+        ),
     },
     {
       kind: "action",
       id: "media",
       label: t("set.scraper.media"),
       value: String(sc.media.length),
-      run: () => a.toggleList("scraper.media", t("set.scraper.media"), MEDIA.map((m) => ({ value: m, label: t(`media.${m}`) })), sc.media),
+      run: () =>
+        a.toggleList(
+          "scraper.media",
+          t("set.scraper.media"),
+          MEDIA.map((m) => ({ value: m, label: t(`media.${m}`) })),
+          sc.media,
+        ),
     },
   ];
 }
 
 function setupItems(_s: Settings, c: SectionCtx, a: Actions): Item[] {
   // Only the current steps: a setup.json from the first version keeps keys no longer asked.
-  const steps = Object.fromEntries(Object.entries(c.setup?.steps ?? {}).filter(([k]) => STEP_ORDER.includes(k as Step)));
+  const steps = Object.fromEntries(
+    Object.entries(c.setup?.steps ?? {}).filter(([k]) => STEP_ORDER.includes(k as Step)),
+  );
   const skipped = Object.values(steps).filter((r) => r?.status === "skipped").length;
   const failed = Object.entries(steps)
     .filter(([, r]) => r?.status === "failed")
@@ -969,15 +1232,13 @@ function setupItems(_s: Settings, c: SectionCtx, a: Actions): Item[] {
       label: t("setup.skipped"),
       value: skipped ? t("setup.skipped.n", { n: skipped }) : t("setup.skipped.none"),
     },
-    ...failed.map(
-      (step): Item => ({
-        kind: "action",
-        id: `setup:${step}`,
-        label: t(`setup.step.${step}`),
-        value: t("setup.redo"),
-        run: () => a.openSetup(step),
-      }),
-    ),
+    ...failed.map((step): Item => ({
+      kind: "action",
+      id: `setup:${step}`,
+      label: t(`setup.step.${step}`),
+      value: t("setup.redo"),
+      run: () => a.openSetup(step),
+    })),
   ];
 }
 

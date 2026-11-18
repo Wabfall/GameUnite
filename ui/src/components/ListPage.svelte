@@ -232,27 +232,43 @@
       {@render head(list, total)}
       <div class="meta">
         <span>{t("sort.label", { sort: sortLabel(sort) })}</span>
-        {#if custom}<span class="dot">{t("filter.label", { desc: describeFilter(filter, (id) => sysNames.get(id) ?? id) })}</span>{/if}
+        {#if custom}<span class="dot">
+            {t("filter.label", { desc: describeFilter(filter, (id) => sysNames.get(id) ?? id) })}
+          </span>{/if}
         {#if preset !== "all" && status === "ready"}<span class="dot">{plural("meta.games", list.length)}</span>{/if}
       </div>
     </header>
     <div class="chips">
       {#each presets as p (p.id)}
         {#if p.id === "all" || (counts[p.id] ?? 0) > 0}
-          <button class="fx chipb" class:on={preset === p.id} tabindex="-1" onclick={() => setFilter(withPreset(p.filter))}>
+          <button
+            class="fx chipb"
+            class:on={preset === p.id}
+            tabindex="-1"
+            onclick={() => setFilter(withPreset(p.filter))}
+          >
             {t(p.label)} <small>{counts[p.id] ?? ""}</small>
           </button>
         {/if}
       {/each}
       {#each systemChips as s (s.id)}
-        <button class="fx chipb" class:on={preset === `sys:${s.id}`} tabindex="-1" onclick={() => setFilter(withPreset({ systems: [s.id] }))}>
+        <button
+          class="fx chipb"
+          class:on={preset === `sys:${s.id}`}
+          tabindex="-1"
+          onclick={() => setFilter(withPreset({ systems: [s.id] }))}
+        >
           {s.name} <small>{s.n}</small>
         </button>
       {/each}
       {#if custom}
-        <button class="fx chipb on" tabindex="-1" onclick={openFilters}>{t("filter.custom")} <small>{list.length}</small></button>
+        <button class="fx chipb on" tabindex="-1" onclick={openFilters}>
+          {t("filter.custom")} <small>{list.length}</small>
+        </button>
       {/if}
-      <button class="fx chipb" tabindex="-1" onclick={() => setSort(nextSort(sorts, sort))}>{t("sort.label", { sort: sortLabel(sort) })}</button>
+      <button class="fx chipb" tabindex="-1" onclick={() => setSort(nextSort(sorts, sort))}>
+        {t("sort.label", { sort: sortLabel(sort) })}
+      </button>
       <button class="fx chipb" tabindex="-1" onclick={openFilters}>{t("filter.more")}</button>
       <button class="fx chipb" tabindex="-1" onclick={surprise}>⚄ {t("surprise")}</button>
     </div>
@@ -268,7 +284,9 @@
     {:else if status === "ready"}
       <div class="empty">
         {t(custom ? "page.empty.filter" : "page.empty")}
-        {#if custom}<button class="fx chipb" tabindex="-1" onclick={() => setFilter(emptyFilter())}>{t("filter.clear")}</button>{/if}
+        {#if custom}<button class="fx chipb" tabindex="-1" onclick={() => setFilter(emptyFilter())}>
+            {t("filter.clear")}
+          </button>{/if}
       </div>
     {/if}
   </div>

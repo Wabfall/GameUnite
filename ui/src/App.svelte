@@ -610,8 +610,8 @@
         clearTimeout(pairingTimer);
         pairingTimer = setTimeout(() => (pairing = null), 125_000);
       }),
-      events.remoteDevicesChanged(() => (ui.settingsVersion++)),
-      events.remoteHostsChanged(() => (ui.settingsVersion++)),
+      events.remoteDevicesChanged(() => ui.settingsVersion++),
+      events.remoteHostsChanged(() => ui.settingsVersion++),
       events.remoteLaunchStep((e) => {
         const step = e.state.step;
         if (step === "streaming") {
@@ -841,12 +841,25 @@
   {@const m = ui.modal}
   <!-- A tap beside the panel closes it (a menu, a choice), like Android's sheets and dialogs. -->
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-  <div id="modal" class="modal-wrap" onclick={(e) => { if (e.target === e.currentTarget && m.kind !== "capture") void ui.closeModal(); }}>
-    {#if m.kind === "choice"}<ChoiceModal {m} />{:else if m.kind === "text"}<TextModal {m} />{:else if m.kind === "code"}<CodeModal {m} />{:else if m.kind === "filter"}<FilterModal {m} />{:else if m.kind === "capture"}<CaptureModal {m} />{:else if m.kind === "report"}<ReportModal {m} />{:else if m.kind === "launch_error"}<LaunchError view={m.view} />{:else if m.kind === "phone"}<PhoneModal {m} />{/if}
+  <div
+    id="modal"
+    class="modal-wrap"
+    onclick={(e) => {
+      if (e.target === e.currentTarget && m.kind !== "capture") void ui.closeModal();
+    }}
+  >
+    {#if m.kind === "choice"}<ChoiceModal {m} />{:else if m.kind === "text"}<TextModal
+        {m}
+      />{:else if m.kind === "code"}<CodeModal {m} />{:else if m.kind === "filter"}<FilterModal
+        {m}
+      />{:else if m.kind === "capture"}<CaptureModal {m} />{:else if m.kind === "report"}<ReportModal
+        {m}
+      />{:else if m.kind === "launch_error"}<LaunchError view={m.view} />{:else if m.kind === "phone"}<PhoneModal
+        {m}
+      />{/if}
   </div>
 {/if}
 {#if ui.saver}<Screensaver />{/if}
 {#if pairing}<RemoteCode code={pairing.code} client={pairing.client} />{/if}
 <RemoteLaunch />
 <SessionEnd />
-

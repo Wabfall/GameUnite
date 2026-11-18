@@ -19,7 +19,9 @@ export function preflight(systemId: string, choice: EmulatorChoice | null, bios:
     }
   }
   // A line without folder means the emulator itself is missing: that one is said above.
-  const biosMissing = bios.some((b) => b.system === systemId && b.required && b.folder !== null && b.state === "missing");
+  const biosMissing = bios.some(
+    (b) => b.system === systemId && b.required && b.folder !== null && b.state === "missing",
+  );
   return { emulatorMissing, biosMissing };
 }
 
@@ -32,4 +34,3 @@ export function biosLines(): Promise<BiosLine[]> {
   if (!cache || now - cache.at > KEEP_MS) cache = { at: now, lines: api.systemFiles().catch(() => []) };
   return cache.lines;
 }
-

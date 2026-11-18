@@ -61,15 +61,24 @@
               {/if}
             {/each}
             {#if r.kind === "favorites" && r.total}
-              <MoreTile label={t("tile.more.favorites", { n: r.total })} onclick={() => ui.switchTab("favorites", true)} />
+              <MoreTile
+                label={t("tile.more.favorites", { n: r.total })}
+                onclick={() => ui.switchTab("favorites", true)}
+              />
             {/if}
             {#if r.collectionId !== null && (r.total ?? 0) > r.games.length}
               {@const id = r.collectionId}
-              <MoreTile label={t("tile.more.all", { n: r.total ?? 0 })} onclick={() => ui.open({ kind: "collection", id })} />
+              <MoreTile
+                label={t("tile.more.all", { n: r.total ?? 0 })}
+                onclick={() => ui.open({ kind: "collection", id })}
+              />
             {/if}
             {#if r.systemId !== null && (r.total ?? 0) > r.games.length}
               {@const id = r.systemId}
-              <MoreTile label={t("tile.more.all", { n: r.total ?? 0 })} onclick={() => ui.open({ kind: "system", id })} />
+              <MoreTile
+                label={t("tile.more.all", { n: r.total ?? 0 })}
+                onclick={() => ui.open({ kind: "system", id })}
+              />
             {/if}
           {/if}
         </div>

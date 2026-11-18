@@ -53,15 +53,21 @@
   <div class="inner">
     <header class="p-head">
       <h1>{t("page.systems")}</h1>
-      <div class="meta"><span>{plural("meta.systems", systems.length)}</span><span class="dot">{gamesCount(total)}</span></div>
+      <div class="meta">
+        <span>{plural("meta.systems", systems.length)}</span><span class="dot">{gamesCount(total)}</span>
+      </div>
     </header>
     {#if failed}
-      <div class="empty">{t("error.load")} <button class="fx chipb" tabindex="-1" onclick={load}>{t("error.retry")}</button></div>
+      <div class="empty">
+        {t("error.load")} <button class="fx chipb" tabindex="-1" onclick={load}>{t("error.retry")}</button>
+      </div>
     {/if}
     {#each groups as [maker, list] (maker)}
       <section class="sect">
         <h2>{maker}</h2>
-        <div class="grid systems">{#each list as s (s.id)}<SystemTile {s} />{/each}</div>
+        <div class="grid systems">
+          {#each list as s (s.id)}<SystemTile {s} />{/each}
+        </div>
       </section>
     {/each}
   </div>

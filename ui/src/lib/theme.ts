@@ -9,7 +9,9 @@ export function themeFile(name: string, base = MEDIA_BASE): string {
 /** `@font-face` rules of the theme's fonts, served from the active theme's folder. */
 export function fontFaces(view: Pick<ThemeView, "fonts">, base = MEDIA_BASE): string {
   return view.fonts
-    .map((f) => `@font-face { font-family: "${f.family}"; src: url("${themeFile(f.file, base)}"); font-display: swap; }`)
+    .map(
+      (f) => `@font-face { font-family: "${f.family}"; src: url("${themeFile(f.file, base)}"); font-display: swap; }`,
+    )
     .join("\n");
 }
 

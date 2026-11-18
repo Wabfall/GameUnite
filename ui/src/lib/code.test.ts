@@ -14,7 +14,9 @@ describe("code", () => {
     expect(codeGlyph("up", pad("xbox"))).toBe("↑");
     expect(codeGlyph("accept", pad("playstation"))).toBe("✕");
     expect(codeGlyph("tab_next", pad("nintendo"))).toBe("R");
-    expect(codeGlyph("tab_prev", { kind: "keyboard", labels: "xbox", actions: {}, keys: keyMap(undefined) })).toBe("⇧Tab");
+    expect(codeGlyph("tab_prev", { kind: "keyboard", labels: "xbox", actions: {}, keys: keyMap(undefined) })).toBe(
+      "⇧Tab",
+    );
   });
 
   it("reads the keyboard", () => {

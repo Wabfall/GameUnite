@@ -12,9 +12,7 @@
     return () => void off.then((f) => f());
   });
 
-  const name = $derived(
-    progress?.job ? (progress.job.kind === "core" ? progress.job.core : progress.job.id) : "",
-  );
+  const name = $derived(progress?.job ? (progress.job.kind === "core" ? progress.job.core : progress.job.id) : "");
   const percent = $derived(Math.round((progress?.fraction ?? 0) * 100));
 </script>
 

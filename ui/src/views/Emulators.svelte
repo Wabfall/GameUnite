@@ -274,7 +274,12 @@
           <div class="set-items">
             {#if android}
               {#each androidChannels(row) as c (c.channel)}
-                <button class="fx set-item" data-emu-action={`android-${c.channel}`} tabindex="-1" onclick={() => installAndroid(row, c.channel)}>
+                <button
+                  class="fx set-item"
+                  data-emu-action={`android-${c.channel}`}
+                  tabindex="-1"
+                  onclick={() => installAndroid(row, c.channel)}
+                >
                   <span>
                     {c.channel === "apk"
                       ? t("emu.android.apk", { version: c.version ?? "" })
@@ -295,7 +300,9 @@
                 <div class="set-item info" data-emu-config="manual">
                   <span>{t("emu.android.config.manual")}</span>
                   <small>
-                    {t("emu.android.config.controller")} · {t("emu.android.config.resolution")} · {t("emu.android.config.cheevos")}
+                    {t("emu.android.config.controller")} · {t("emu.android.config.resolution")} · {t(
+                      "emu.android.config.cheevos",
+                    )}
                   </small>
                 </div>
               {:else}
@@ -365,7 +372,13 @@
           {t("emu.found.addDir")}
         </button>
         {#if !android}
-          <button class="fx chipb" data-emu-action="check-updates" tabindex="-1" onclick={checkUpdates} disabled={checking}>
+          <button
+            class="fx chipb"
+            data-emu-action="check-updates"
+            tabindex="-1"
+            onclick={checkUpdates}
+            disabled={checking}
+          >
             {checking ? t("emu.updates.checking") : t("emu.updates.check")}
           </button>
           {#if pending.length}

@@ -23,7 +23,9 @@
 
   const offered = $derived(availableWays(ui.capabilities));
   const detected = $derived(new Set(detectedWays(infos, ui.capabilities)));
-  const found = $derived((infos.existing ?? {}) as { found?: boolean; games?: number; location?: string; sync?: boolean });
+  const found = $derived(
+    (infos.existing ?? {}) as { found?: boolean; games?: number; location?: string; sync?: boolean },
+  );
   const frontends = $derived((existing?.frontends ?? []) as FrontendEntry[]);
   /** ES-DE or another frontend: taken over whatever the ways chosen (Playnite holds PC games too). */
   const showExisting = $derived(hasExisting(infos.existing));
@@ -136,7 +138,10 @@
     text-align: left;
     cursor: pointer;
     outline: none;
-    transition: background 0.2s, border-color 0.2s, transform 0.2s;
+    transition:
+      background 0.2s,
+      border-color 0.2s,
+      transform 0.2s;
   }
   .way.on {
     border-color: rgba(var(--fg-rgb), 0.55);

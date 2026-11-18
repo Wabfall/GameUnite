@@ -1,3 +1,8 @@
+<script lang="ts" module>
+  const PAD =
+    "M7 7h10a5 5 0 014.9 6l-.9 4.2A2.5 2.5 0 0116.6 18l-2.1-2.5h-5L7.4 18A2.5 2.5 0 013 17.2L2.1 13A5 5 0 017 7zm0 3v1.5H5.5v1H7V14h1v-1.5h1.5v-1H8V10H7zm9.5.5a1 1 0 100 2 1 1 0 000-2zm-2 2a1 1 0 100 2 1 1 0 000-2z";
+</script>
+
 <script lang="ts">
   import { LANGUAGES, lang, t } from "../../lib/i18n";
   import { ui } from "../../lib/ui.svelte";
@@ -49,11 +54,6 @@
     <span class="pill">{t("setup.welcome.change")}</span>
   </button>
 </div>
-
-<script lang="ts" module>
-  const PAD =
-    "M7 7h10a5 5 0 014.9 6l-.9 4.2A2.5 2.5 0 0116.6 18l-2.1-2.5h-5L7.4 18A2.5 2.5 0 013 17.2L2.1 13A5 5 0 017 7zm0 3v1.5H5.5v1H7V14h1v-1.5h1.5v-1H8V10H7zm9.5.5a1 1 0 100 2 1 1 0 000-2zm-2 2a1 1 0 100 2 1 1 0 000-2z";
-</script>
 
 <style>
   .setup-welcome {

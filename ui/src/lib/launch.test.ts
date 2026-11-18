@@ -3,7 +3,17 @@ import type { EmulatorChoice } from "./bindings/EmulatorChoice";
 import type { Ended } from "./bindings/Ended";
 import type { LaunchFailure } from "./bindings/LaunchFailure";
 import { setLanguage } from "./i18n";
-import { discName, emulatorOptions, exitCode, failureView, isFailure, primaryAction, quickExitView, sessionLines, storeLabel } from "./launch";
+import {
+  discName,
+  emulatorOptions,
+  exitCode,
+  failureView,
+  isFailure,
+  primaryAction,
+  quickExitView,
+  sessionLines,
+  storeLabel,
+} from "./launch";
 
 const ended = (over: Partial<Ended> = {}): Ended => ({
   id: 7,
@@ -29,7 +39,15 @@ describe("launch views", () => {
   });
 
   it("recognises launch failures", () => {
-    const f: LaunchFailure = { id: 1, name: "Zelda", kind: "emulator_not_found", message: "x", tried: ["C:\\a.exe"], alternatives: ["B"], install: null };
+    const f: LaunchFailure = {
+      id: 1,
+      name: "Zelda",
+      kind: "emulator_not_found",
+      message: "x",
+      tried: ["C:\\a.exe"],
+      alternatives: ["B"],
+      install: null,
+    };
     expect(isFailure(f)).toBe(true);
     expect(isFailure("text")).toBe(false);
     const v = failureView(f);
@@ -42,8 +60,15 @@ describe("launch views", () => {
   });
 
   it("offers to install the missing emulator", () => {
-    const v = failureView({ id: 1, name: "Okami", kind: "emulator_not_found", message: "", tried: [], alternatives: [],
-      install: { id: "pcsx2", name: "PCSX2", guided: false, core: null } });
+    const v = failureView({
+      id: 1,
+      name: "Okami",
+      kind: "emulator_not_found",
+      message: "",
+      tried: [],
+      alternatives: [],
+      install: { id: "pcsx2", name: "PCSX2", guided: false, core: null },
+    });
     expect(v.install).toEqual({ id: "pcsx2", label: "Installer PCSX2", core: null, guided: false });
   });
 
@@ -62,7 +87,8 @@ describe("launch views", () => {
     ]);
   });
 
-  it("emulator options start with the default", () => {    const c: EmulatorChoice = {
+  it("emulator options start with the default", () => {
+    const c: EmulatorChoice = {
       options: [
         { label: "Eden", available: true, detail: "" },
         { label: "Ryujinx", available: false, detail: "missing" },

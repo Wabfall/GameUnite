@@ -6,7 +6,10 @@ async function resize(gu: Gu, width: number, height: number, format: string): Pr
 }
 
 const px = (gu: Gu, sel: string, prop: string) =>
-  gu.page.locator(sel).first().evaluate((el, p) => parseFloat(getComputedStyle(el).getPropertyValue(p)), prop);
+  gu.page
+    .locator(sel)
+    .first()
+    .evaluate((el, p) => parseFloat(getComputedStyle(el).getPropertyValue(p)), prop);
 
 test.describe("landscape formats", () => {
   test("pocket (phone sideways): small tabs and covers", async ({ gu }) => {
@@ -56,7 +59,10 @@ test.describe("narrow (phone upright)", () => {
     await resize(gu, 384, 832, "narrow");
     await gu.page.locator('.bnav [data-tab="systems"]').click();
     await gu.view.locator('.fx[data-sys="snes"]').click();
-    const cols = await gu.page.locator(".grid.posters").first().evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
+    const cols = await gu.page
+      .locator(".grid.posters")
+      .first()
+      .evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
     expect(cols).toBe(3);
   });
 
@@ -93,7 +99,7 @@ test("a format change on another tab keeps the tab and does not jump to a home g
   await resize(gu, 384, 832, "narrow");
   await resize(gu, 832, 384, "pocket");
   await expect(gu.page.locator('.top [data-tab="systems"]')).toHaveClass("fx tab on");
-  await expect(gu.page.locator('.home .fx.f[data-g]')).toHaveCount(0);
+  await expect(gu.page.locator(".home .fx.f[data-g]")).toHaveCount(0);
 });
 
 test("turning the phone keeps the focused game", async ({ gu }) => {
@@ -111,15 +117,40 @@ async function finger(gu: Gu, sel: string, holdMs = 0): Promise<void> {
   const box = (await el.boundingBox())!;
   const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   await el.evaluate((node, p) => {
-    const o = { bubbles: true, cancelable: true, composed: true, pointerType: "touch", isPrimary: true, clientX: p.x, clientY: p.y };
+    const o = {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      pointerType: "touch",
+      isPrimary: true,
+      clientX: p.x,
+      clientY: p.y,
+    };
     node.dispatchEvent(new PointerEvent("pointerdown", o));
   }, at);
   if (holdMs) await gu.page.waitForTimeout(holdMs);
   await el.evaluate((node, p) => {
-    const o = { bubbles: true, cancelable: true, composed: true, pointerType: "touch", isPrimary: true, clientX: p.x, clientY: p.y };
+    const o = {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      pointerType: "touch",
+      isPrimary: true,
+      clientX: p.x,
+      clientY: p.y,
+    };
     node.dispatchEvent(new PointerEvent("pointerup", o));
     // The click that may follow the finger lifting (after a long press too).
-    node.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, composed: true, detail: 1, clientX: p.x, clientY: p.y }));
+    node.dispatchEvent(
+      new MouseEvent("click", {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        detail: 1,
+        clientX: p.x,
+        clientY: p.y,
+      }),
+    );
   }, at);
 }
 
@@ -141,7 +172,12 @@ test.describe("by touch (Android)", () => {
     await expect(gu.modal).toContainText("Réglages…");
     // Anchored to the bottom edge, once its slide-in is over.
     const vh = gu.page.viewportSize()!.height;
-    await expect.poll(async () => { const b = (await gu.modal.boundingBox())!; return Math.round(b.y + b.height); }).toBe(vh);
+    await expect
+      .poll(async () => {
+        const b = (await gu.modal.boundingBox())!;
+        return Math.round(b.y + b.height);
+      })
+      .toBe(vh);
     await gu.page.mouse.click(10, 10);
     await expect(gu.modal).toHaveCount(0);
   });

@@ -129,7 +129,12 @@
       </div>
       <div class="set-panel wide">
         <div class="set-items">
-          <button class="fx set-item" data-roots-action="add" tabindex="-1" onclick={() => (android ? pickAndroidFolder() : (picking = true))}>
+          <button
+            class="fx set-item"
+            data-roots-action="add"
+            tabindex="-1"
+            onclick={() => (android ? pickAndroidFolder() : (picking = true))}
+          >
             {android ? t("roots.pickFolder") : t("roots.add")}
           </button>
           <div class="set-sep"></div>

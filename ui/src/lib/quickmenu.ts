@@ -41,7 +41,8 @@ export async function openQuickMenu(target: MenuTarget): Promise<void> {
           quality: !isPc,
         }
       : undefined,
-    system: top?.kind === "system" ? { id: top.id, name: systems.find((s) => s.id === top.id)?.name ?? top.id } : undefined,
+    system:
+      top?.kind === "system" ? { id: top.id, name: systems.find((s) => s.id === top.id)?.name ?? top.id } : undefined,
     inCollection:
       target.game && pageCol?.kind === "custom" && gameCols.includes(pageCol.id)
         ? { id: pageCol.id, name: pageCol.name }

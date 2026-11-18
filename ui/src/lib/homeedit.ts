@@ -73,7 +73,13 @@ export function rowOptions(type: string): RowOption[] {
   }
 }
 
-const emptyFilter = () => ({ genre: [] as string[], manufacturer: [] as string[], system: [] as string[], minRating: null, minPlayers: null });
+const emptyFilter = () => ({
+  genre: [] as string[],
+  manufacturer: [] as string[],
+  system: [] as string[],
+  minRating: null,
+  minPlayers: null,
+});
 
 /** A complete row of this type, ready to show. */
 export function newRow(type: string, subject?: string): RowSpec {
@@ -132,7 +138,11 @@ export function choicesFor(o: RowOption): { value: unknown; label: string }[] {
   const any = { value: null, label: t("homeedit.any") };
   switch (o) {
     case "shape":
-      return [auto, { value: "poster", label: t("homeedit.shape.poster") }, { value: "wide", label: t("homeedit.shape.wide") }];
+      return [
+        auto,
+        { value: "poster", label: t("homeedit.shape.poster") },
+        { value: "wide", label: t("homeedit.shape.wide") },
+      ];
     case "limit":
       return [auto, ...[6, 12, 18, 24, 30, 60].map((n) => ({ value: n, label: String(n) }))];
     case "basedOn":
@@ -183,7 +193,9 @@ export function optionValue(r: RowSpec, o: RowOption, n: Names): string {
     case "genres":
     case "systems": {
       const list = v as string[];
-      return list.length ? list.map((x) => (o === "systems" ? (n.systems.get(x) ?? x) : x)).join(", ") : t("homeedit.any");
+      return list.length
+        ? list.map((x) => (o === "systems" ? (n.systems.get(x) ?? x) : x)).join(", ")
+        : t("homeedit.any");
     }
     default:
       return choicesFor(o).find((c) => JSON.stringify(c.value) === JSON.stringify(v))?.label ?? String(v ?? "—");
@@ -201,7 +213,9 @@ export function setOption(r: RowSpec, o: RowOption, v: unknown): RowSpec {
     case "minPlayers":
       return { ...r, filter: { ...f, minPlayers: v as number | null } };
     case "minRating":
-      return r.type === "filter" ? { ...r, filter: { ...f, minRating: v as number | null } } : { ...r, minRating: v as number | null };
+      return r.type === "filter"
+        ? { ...r, filter: { ...f, minRating: v as number | null } }
+        : { ...r, minRating: v as number | null };
     default:
       return { ...r, [o]: v };
   }

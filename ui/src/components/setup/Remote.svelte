@@ -47,7 +47,12 @@
   <button class="fx set-item" data-remote-action="search" tabindex="-1" onclick={() => void search()}>
     <span>{t("setup.remote.search")}</span>
   </button>
-  <button class="fx set-item" data-remote-action="address" tabindex="-1" onclick={() => void actions.addRemoteByAddress()}>
+  <button
+    class="fx set-item"
+    data-remote-action="address"
+    tabindex="-1"
+    onclick={() => void actions.addRemoteByAddress()}
+  >
     <span>{t("set.remote.client.address")}</span>
   </button>
 </div>

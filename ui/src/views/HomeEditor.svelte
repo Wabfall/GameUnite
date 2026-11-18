@@ -75,7 +75,10 @@
       ui.notify(t("error.home_empty"));
       return;
     }
-    if (!(await ui.confirm(t("homeedit.delete.confirm", { name: rowLabel(spec.rows[i], names) }), t("homeedit.delete")))) return;
+    if (
+      !(await ui.confirm(t("homeedit.delete.confirm", { name: rowLabel(spec.rows[i], names) }), t("homeedit.delete")))
+    )
+      return;
     const rows = spec.rows.filter((_, j) => j !== i);
     sel = Math.min(i, rows.length - 1);
     await save({ rows }, sel);
@@ -125,7 +128,8 @@
     return () => el.removeEventListener("gu-focus", onFocus);
   });
 
-  const collectionChoices = (): Opt[] => cols.filter((c) => c.kind !== "auto").map((c) => ({ value: c.name, label: collectionName(c) }));
+  const collectionChoices = (): Opt[] =>
+    cols.filter((c) => c.kind !== "auto").map((c) => ({ value: c.name, label: collectionName(c) }));
   const systemChoices = (): Opt[] => systems.map((s) => ({ value: s.id, label: s.fullName }));
   const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
@@ -141,7 +145,12 @@
   }
 
   /** A list where A ticks or unticks (genres, consoles of a filter row). */
-  async function multi(title: string, list: { value: string; label: string }[], current: string[], set: (v: string[]) => Promise<boolean>) {
+  async function multi(
+    title: string,
+    list: { value: string; label: string }[],
+    current: string[],
+    set: (v: string[]) => Promise<boolean>,
+  ) {
     const show = async (cur: string[], keep?: string): Promise<void> => {
       await ui.openModal({
         kind: "choice",
@@ -234,7 +243,12 @@
         return;
       }
       case "systems":
-        await multi(t("homeedit.opt.systems"), systems.map((s) => ({ value: s.id, label: s.fullName })), row.filter?.system ?? [], apply);
+        await multi(
+          t("homeedit.opt.systems"),
+          systems.map((s) => ({ value: s.id, label: s.fullName })),
+          row.filter?.system ?? [],
+          apply,
+        );
         return;
       default:
         await pickFrom(t(`homeedit.opt.${opt}`), choicesFor(opt), close, optionRaw(row, opt));
@@ -278,8 +292,12 @@
             </button>
           {/each}
           <div class="set-sep"></div>
-          <button class="fx set-item" data-item="add" tabindex="-1" onclick={add}><span>＋ {t("homeedit.add")}</span></button>
-          <button class="fx set-item" data-item="reset" tabindex="-1" onclick={resetAll}><span>{t("homeedit.reset")}</span></button>
+          <button class="fx set-item" data-item="add" tabindex="-1" onclick={add}>
+            <span>＋ {t("homeedit.add")}</span>
+          </button>
+          <button class="fx set-item" data-item="reset" tabindex="-1" onclick={resetAll}>
+            <span>{t("homeedit.reset")}</span>
+          </button>
         </div>
       </div>
       <div class="set-panel">

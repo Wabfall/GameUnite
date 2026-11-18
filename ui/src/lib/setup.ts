@@ -27,7 +27,16 @@ export type Way = "pc" | "emulation" | "remote" | "host";
  */
 export type Screen = "welcome" | "profile" | "stores" | "roms" | "emulators" | "remote" | "host" | "summary";
 
-export const SCREEN_ORDER: Screen[] = ["welcome", "profile", "stores", "roms", "emulators", "remote", "host", "summary"];
+export const SCREEN_ORDER: Screen[] = [
+  "welcome",
+  "profile",
+  "stores",
+  "roms",
+  "emulators",
+  "remote",
+  "host",
+  "summary",
+];
 
 export const SCREEN_STEPS: Record<Screen, Step[]> = {
   welcome: ["welcome"],
@@ -138,8 +147,7 @@ function tickedFrontend(value: unknown): Record<string, unknown>[] {
     if (
       best < 0 ||
       modified > currentModified ||
-      (modified === currentModified &&
-        (rank[frontend.kind ?? ""] ?? 9) < (rank[current?.kind ?? ""] ?? 9))
+      (modified === currentModified && (rank[frontend.kind ?? ""] ?? 9) < (rank[current?.kind ?? ""] ?? 9))
     ) {
       best = index;
     }
@@ -168,12 +176,18 @@ export function defaultAnswers(step: Step, info: unknown, caps: Capabilities | n
     case "stores": {
       const detected = (i.detected ?? {}) as Record<string, boolean>;
       const stores: Record<string, boolean> = {};
-      const offered = caps?.stores.length ? caps.stores : ["steam", "epic", "ubisoft", "gog", "ea", "battlenet", "xbox"];
+      const offered = caps?.stores.length
+        ? caps.stores
+        : ["steam", "epic", "ubisoft", "gog", "ea", "battlenet", "xbox"];
       for (const key of offered) stores[key] = detected[key] ?? key === "steam";
       return { stores };
     }
     case "roms": {
-      const candidates = (i.candidates ?? []) as { path: string; system: string | null; counts: Record<string, number> }[];
+      const candidates = (i.candidates ?? []) as {
+        path: string;
+        system: string | null;
+        counts: Record<string, number>;
+      }[];
       return {
         roots: candidates
           .filter((c) => Object.values(c.counts ?? {}).some((n) => n > 0))
@@ -208,7 +222,9 @@ export function defaultAnswers(step: Step, info: unknown, caps: Capabilities | n
       return {
         install: [
           ...new Set(
-            systems.filter((s) => (s.install === true || s.guided === true) && s.emulator).map((s) => s.emulator as string),
+            systems
+              .filter((s) => (s.install === true || s.guided === true) && s.emulator)
+              .map((s) => s.emulator as string),
           ),
         ],
       };

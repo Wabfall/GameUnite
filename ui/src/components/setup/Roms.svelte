@@ -61,7 +61,10 @@
         // GameUnite places each game itself; Settings › Game folders can still force a console.
         answers = {
           ...answers,
-          rootsSaf: [...picked.filter((r) => r.path !== folder.path), { path: folder.path, tree: folder.tree, system: null }],
+          rootsSaf: [
+            ...picked.filter((r) => r.path !== folder.path),
+            { path: folder.path, tree: folder.tree, system: null },
+          ],
         };
       } catch (e) {
         ui.notify(ui.errorText(e));

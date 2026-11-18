@@ -9,10 +9,24 @@
   let loaded = $state(false);
 </script>
 
-<button class="fx tile coll" class:dim={c.hidden} data-col={c.id} aria-label={collectionName(c)} tabindex="-1" onclick={() => ui.open({ kind: "collection", id: c.id })}>
+<button
+  class="fx tile coll"
+  class:dim={c.hidden}
+  data-col={c.id}
+  aria-label={collectionName(c)}
+  tabindex="-1"
+  onclick={() => ui.open({ kind: "collection", id: c.id })}
+>
   <div class="clip">
     {#if c.artGame !== null}
-      <img class="art" class:ld={loaded} src={mediaUrl(c.artGame, "art", "wide")} alt="" loading="lazy" onload={() => (loaded = true)} />
+      <img
+        class="art"
+        class:ld={loaded}
+        src={mediaUrl(c.artGame, "art", "wide")}
+        alt=""
+        loading="lazy"
+        onload={() => (loaded = true)}
+      />
     {/if}
     <div class="shade strong"></div>
   </div>

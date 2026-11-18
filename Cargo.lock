@@ -2247,7 +2247,6 @@ dependencies = [
  "gu-systems",
  "hex",
  "keyring",
- "notify",
  "notify-debouncer-full",
  "objc2",
  "objc2-foundation",
@@ -2275,7 +2274,6 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
- "thiserror 2.0.21",
  "ts-rs",
  "zip",
 ]
@@ -2345,7 +2343,6 @@ dependencies = [
  "gu-core",
  "gu-esde",
  "plist",
- "quick-xml",
  "rusqlite",
  "serde",
  "tempfile",
@@ -2512,7 +2509,6 @@ dependencies = [
 name = "gu-scraper"
 version = "0.4.0"
 dependencies = [
- "chrono",
  "crc32fast",
  "gu-core",
  "gu-http",
@@ -2521,9 +2517,7 @@ dependencies = [
  "md-5",
  "quick-xml",
  "regex",
- "reqwest 0.12.28",
  "rusqlite",
- "serde",
  "serde_json",
  "sha1",
  "tempfile",
@@ -2542,7 +2536,6 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
- "ts-rs",
  "zip",
 ]
 

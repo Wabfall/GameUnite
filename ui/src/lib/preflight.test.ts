@@ -28,7 +28,16 @@ describe("preflight", () => {
   });
 
   it("the emulator used is not installed", () => {
-    expect(preflight("psx", choice("DuckStation", [["DuckStation", false], ["Beetle PSX", true]]), []).emulatorMissing).toBe("DuckStation");
+    expect(
+      preflight(
+        "psx",
+        choice("DuckStation", [
+          ["DuckStation", false],
+          ["Beetle PSX", true],
+        ]),
+        [],
+      ).emulatorMissing,
+    ).toBe("DuckStation");
   });
 
   it("no emulator chosen and none available: the first one is named", () => {

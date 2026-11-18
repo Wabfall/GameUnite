@@ -12,14 +12,21 @@
   let { rows, track = $bindable(), rowTitle, continueSub }: LayoutProps = $props();
   // The card is pinned to the first game of the Continue row, else of the first game row: it does
   // not change while a lane scrolls.
-  const first = $derived(rows.find((r) => r.kind === "continue" && r.games.length > 0) ?? rows.find((r) => r.games.length > 0));
+  const first = $derived(
+    rows.find((r) => r.kind === "continue" && r.games.length > 0) ?? rows.find((r) => r.games.length > 0),
+  );
   const g = $derived(first?.games[0]);
 </script>
 
 <div class="scroller narrow-home" bind:this={track}>
   {#if g}
     <section class="nfeature">
-      <button class="fx ncover-btn" tabindex="-1" aria-label={g.name} onclick={() => ui.open({ kind: "game", id: g.id })}>
+      <button
+        class="fx ncover-btn"
+        tabindex="-1"
+        aria-label={g.name}
+        onclick={() => ui.open({ kind: "game", id: g.id })}
+      >
         {#if has(g, "cover")}
           <img class="ncover" src={mediaUrl(g.id, "cover", "poster")} alt="" />
         {:else}
@@ -31,7 +38,14 @@
         <span class="nresume">{first?.kind === "continue" ? t("home.resume") : rowTitle(first!)}</span>
         <span class="nsys">{g.systemName}</span>
         <span class="nname">{g.name}</span>
-        <button class="fx btn" data-act="play" tabindex="-1" onclick={() => ui.launch(g.id, g.name, null, "play", "local")}>▶ {t("game.play")}</button>
+        <button
+          class="fx btn"
+          data-act="play"
+          tabindex="-1"
+          onclick={() => ui.launch(g.id, g.name, null, "play", "local")}
+        >
+          ▶ {t("game.play")}
+        </button>
       </div>
     </section>
   {/if}
@@ -52,7 +66,10 @@
             {/if}
           {/each}
           {#if r.kind === "favorites" && r.total}
-            <MoreTile label={t("tile.more.favorites", { n: r.total })} onclick={() => ui.switchTab("favorites", true)} />
+            <MoreTile
+              label={t("tile.more.favorites", { n: r.total })}
+              onclick={() => ui.switchTab("favorites", true)}
+            />
           {/if}
         {/if}
       </div>

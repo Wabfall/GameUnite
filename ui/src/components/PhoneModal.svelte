@@ -33,6 +33,7 @@
   <h2>{m.title}</h2>
   <div class="phone-body">
     <!-- The SVG comes from the core (qrcode crate), built from our own URL. -->
+    <!-- eslint-disable-next-line svelte/no-at-html-tags -->
     <div class="qr">{@html m.info.qrSvg}</div>
     <div class="phone-text">
       <p>{t("phone.scan")}</p>
@@ -42,7 +43,9 @@
     </div>
   </div>
   <div class="actions">
-    <button class="fx btn" data-act="type-here" tabindex="-1" onclick={() => void typeHere()}>{t("phone.type_here")}</button>
+    <button class="fx btn" data-act="type-here" tabindex="-1" onclick={() => void typeHere()}>
+      {t("phone.type_here")}
+    </button>
     <button class="fx btn" data-act="close" tabindex="-1" onclick={() => ui.closeModal()}>{t("common.close")}</button>
   </div>
 </div>

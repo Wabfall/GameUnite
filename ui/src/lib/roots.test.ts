@@ -39,11 +39,7 @@ describe("roots view model", () => {
 
   it("sorts unrecognised items by root then path", () => {
     const rows = [unknown({ path: "b" }), unknown({ rootId: "r1", path: "a" }), unknown({ path: "a" })];
-    expect(sortUnrecognised(rows).map((r) => `${r.rootId}/${r.path}`)).toEqual([
-      "main/a",
-      "main/b",
-      "r1/a",
-    ]);
+    expect(sortUnrecognised(rows).map((r) => `${r.rootId}/${r.path}`)).toEqual(["main/a", "main/b", "r1/a"]);
   });
 
   it("puts the guess first in the system choice", () => {

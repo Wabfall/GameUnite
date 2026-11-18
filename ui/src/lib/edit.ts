@@ -111,7 +111,13 @@ export function textOf(f: GameFields, field: EditField): string | null {
 
 export function fieldRows(f: GameFields, tr: Tr = t): FieldRow[] {
   return ROWS.map(([field, kind]) => {
-    const row: FieldRow = { field, kind, label: tr(`edit.field.${field}`), value: "", locked: f.locked.includes(field) };
+    const row: FieldRow = {
+      field,
+      kind,
+      label: tr(`edit.field.${field}`),
+      value: "",
+      locked: f.locked.includes(field),
+    };
     switch (kind) {
       case "players":
         row.value = playersText(f.players);
