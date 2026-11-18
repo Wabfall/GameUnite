@@ -1,5 +1,7 @@
 # Jalon 4 — gestion : plan d'implémentation
 
+> **Status:** done, merged into `main` in November 2026. The checkboxes below were not ticked as the work went: they are not open work.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** tenir sa ludothèque à la manette, sans ES-DE : éditeur de fiche avec verrous et « Rétablir », masquer un jeu, changer la jaquette, scraper à trois sources (ScreenScraper, base LaunchBox, miniatures libretro) avec quota et reprise, lecteur de manuels PDF.

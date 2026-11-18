@@ -1,5 +1,7 @@
 # Standalone S1: library roots and ROM scanner, implementation plan
 
+> **Status:** done, merged into `main` in November 2026. Boxes still open are checks on real hardware or with real accounts (see `docs/manual-tests/`), not code left to write.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** ROMs can live in several folders, laid out any way (ES-DE, EmuDeck, RetroBat, No-Intro names, one folder per console anywhere, a messy folder): GameUnite recognises the system of each folder and file, lists what it could not recognise with a one-button fix, keeps watching local folders, and can propose (never impose) a clean layout.

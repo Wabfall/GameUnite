@@ -1,5 +1,7 @@
 # Jalon 3 — salon et navigation : plan d'implémentation
 
+> **Status:** done, merged into `main` in November 2026. The checkboxes below were not ticked as the work went: they are not open work.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** tout ce qui sert au canapé au-delà du lancement : menu rapide (bouton Menu), filtres et tris complets enregistrables en collection « filtre », saut par lettre (LT / RT), Surprends-moi (Select), collections automatiques, collections perso éditables et réécrites en `custom-*.cfg`, écran de veille, modes Kiosque et Enfant protégés par un code de 4 boutons.

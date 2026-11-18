@@ -1,5 +1,7 @@
 # Jalon 1b — application Tauri et interface : plan d'implémentation
 
+> **Status:** done, merged into `main` in November 2026. The checkboxes below were not ticked as the work went: they are not open work.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** livrer `GameUnite.exe` : l'interface de salon du prototype validé, branchée sur le cœur Rust du 1a (bibliothèque réelle, images et vidéos servies par `gu://`, manettes lues par le cœur, lancement simple), en français et en anglais.

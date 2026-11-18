@@ -1,5 +1,7 @@
 # Émulation E0 — socle : implementation plan
 
+> **Status:** done, merged into `main` in November 2026. The checkboxes below were not ticked as the work went: they are not open work.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Give GameUnite a safe way to change emulator configuration files: a table of known emulators, detection of where their files are, format editors that only touch the lines they change, an `apply` step with a registry of owned keys, "release" back to the original files, and a hook that runs before every launch.

@@ -1,5 +1,7 @@
 # Platforms M1 to M3: macOS, implementation plan
 
+> **Status:** done, merged into `main` in November 2026. Boxes still open are checks on real hardware or with real accounts (see `docs/manual-tests/`), not code left to write.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** GameUnite on a Mac does what it does on Windows: launches every system and PC store game, follows and ends games, reads the controller in the background, installs and configures emulators, and goes from a clean install to a game in under 10 minutes, tested in a new user account on Wabfall's Mac.

@@ -1,5 +1,7 @@
 # Émulation E4 — succès RetroAchievements : implementation plan
 
+> **Status:** done, merged into `main` in November 2026. Boxes still open are checks on real hardware or with real accounts (see `docs/manual-tests/`), not code left to write.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** One RetroAchievements account, entered once in GameUnite, works in every emulator that supports achievements; each game's sheet shows its achievements; a home row lists the games in progress.

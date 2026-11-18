@@ -1,5 +1,7 @@
 # Émulation E1 — installation des émulateurs : implementation plan
 
+> **Status:** done, merged into `main` in November 2026. The checkboxes below were not ticked as the work went: they are not open work.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Install, update and uninstall emulators from GameUnite, from their official sources, only where their licence and authors allow it; install RetroArch cores on demand; check BIOS files and copy them from a folder the user owns; offer "Install" from the launch error screen and a first-run assistant.

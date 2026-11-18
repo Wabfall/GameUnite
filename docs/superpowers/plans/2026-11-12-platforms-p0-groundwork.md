@@ -1,5 +1,7 @@
 # Platforms P0: shared groundwork, implementation plan
 
+> **Status:** done, merged into `main` in November 2026. Boxes still open are checks on real hardware or with real accounts (see `docs/manual-tests/`), not code left to write.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** The whole workspace builds and its tests pass on Windows, macOS, Linux and for Android in CI, with per-platform paths, per-platform system data and platform capabilities exposed to the UI, and nothing changes on Windows.

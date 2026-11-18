@@ -1,5 +1,7 @@
 # Standalone S5: import from other frontends, implementation plan
 
+> **Status:** done, merged into `main` in November 2026. Boxes still open are checks on real hardware or with real accounts (see `docs/manual-tests/`), not code left to write.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A user coming from RetroBat, LaunchBox / Big Box, Pegasus or Playnite brings their metadata, media, favorites, play data and collections into GameUnite with one import and a report, the same way an ES-DE user does today. One-shot import, no sync.

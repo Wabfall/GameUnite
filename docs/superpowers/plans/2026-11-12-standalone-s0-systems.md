@@ -1,5 +1,7 @@
 # Standalone S0: built-in system definitions, implementation plan
 
+> **Status:** done, merged into `main` in November 2026. Boxes still open are checks on real hardware or with real accounts (see `docs/manual-tests/`), not code left to write.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** GameUnite knows its systems, their extensions and their launch commands without an ES-DE install: on a PC where ES-DE was never installed, every supported system appears and its games launch with the emulators installed by E1; an existing ES-DE user sees no change.

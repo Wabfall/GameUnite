@@ -1,5 +1,7 @@
 # Émulation E3 — qualité graphique : implementation plan
 
+> **Status:** done, merged into `main` in November 2026. The checkboxes below were not ticked as the work went: they are not open work.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Each emulator gets the best settings for this PC, this screen (or this Moonlight stream) and this game, without the player choosing anything; the player can only say "smoother" or "prettier" for a game, and turn on a 60 fps patch when the emulator's own base has one.
