@@ -1,4 +1,4 @@
-import { STEP_ORDER } from "../setup";
+import { STEP_ORDER, startWithSystemKey } from "../setup";
 import { api } from "../api";
 import type { About } from "../bindings/About";
 import type { ApolloStatus } from "../bindings/ApolloStatus";
@@ -202,9 +202,11 @@ function saverItems(_s: Settings, c: SectionCtx, a: Actions): Item[] {
 }
 
 function startupItems(_s: Settings, _c: SectionCtx, a: Actions): Item[] {
+  // Android: the app is always immersive and starts as the home app, not with the session.
+  const android = ui.capabilities?.platform === "android";
   return [
-    toggle("startFullscreen", t("set.startFullscreen"), "interface.startFullscreen"),
-    toggle("startWithWindows", t("set.startWithWindows"), "interface.startWithWindows", "canAutostart"),
+    ...(android ? [] : [toggle("startFullscreen", t("set.startFullscreen"), "interface.startFullscreen")]),
+    toggle("startWithWindows", t(startWithSystemKey(ui.capabilities)), "interface.startWithWindows", "canAutostart"),
     { kind: "action", id: "addToSteam", label: t("set.addToSteam"), needs: "canAddToSteam", run: a.addToSteam },
     ...(ui.capabilities?.platform === "android"
       ? [{ kind: "action" as const, id: "homeApp", label: t("set.homeApp"), run: a.setHomeApp }]

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { LANGUAGES, setLanguage } from "../i18n";
+import { LANGUAGES, setLanguage, t } from "../i18n";
 import { ui } from "../ui.svelte";
 import type { Actions } from "./actions";
 import { SECTIONS, SECTION_GROUPS } from "./items";
@@ -112,6 +112,21 @@ describe("settings sections", () => {
     ]);
     expect(ids("about")).toEqual(["version", "updates", "check", "sep1", "run", "skipped", "sep2", "reset"]);
     expect(ids("parental")).toEqual(["mode", "code", "maxAge", "kidCollections", "kidRows"]);
+  });
+
+  it("Startup on Android: the home app only; on a Mac the label names macOS", () => {
+    const s = { ...settings } as unknown as Settings;
+    const android = { platform: "android", canAutostart: false } as unknown as NonNullable<Parameters<typeof sectionItems>[4]>;
+    const mac = { platform: "macos", canAutostart: true } as unknown as NonNullable<Parameters<typeof sectionItems>[4]>;
+    try {
+      ui.capabilities = android;
+      expect(sectionItems("startup", s, emptyContext(), noActions, android).map((i) => i.id)).toEqual(["homeApp"]);
+      ui.capabilities = mac;
+      const items = sectionItems("startup", s, emptyContext(), noActions, mac);
+      expect(items.find((i) => i.id === "startWithWindows")).toMatchObject({ label: t("setup.startup.withMacos") });
+    } finally {
+      ui.capabilities = null;
+    }
   });
 
   it("Library: Android apps toggles only on Android", () => {
