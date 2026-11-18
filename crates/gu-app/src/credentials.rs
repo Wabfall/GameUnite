@@ -231,7 +231,7 @@ impl FileSecrets {
         let cipher = ChaCha20Poly1305::new((&key).into());
         let (nonce, body) = bytes.split_at(12);
         let plain = match cipher.decrypt(
-            Nonce::from_slice(nonce),
+            &Nonce::try_from(nonce).expect("split_at(12)"),
             Payload {
                 msg: body,
                 aad: AAD,
@@ -253,7 +253,7 @@ impl FileSecrets {
         let json = serde_json::to_vec(map)?;
         let encrypted = cipher
             .encrypt(
-                Nonce::from_slice(&nonce),
+                &Nonce::from(nonce),
                 Payload {
                     msg: &json,
                     aad: AAD,

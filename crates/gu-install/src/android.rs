@@ -191,11 +191,7 @@ mod tests {
     }
 
     fn good_entry() -> Entry {
-        entry(
-            format!("{:x}", Sha256::digest(BODY)),
-            true,
-            Some("com.flycast"),
-        )
+        entry(hex::encode(Sha256::digest(BODY)), true, Some("com.flycast"))
     }
 
     #[derive(Default)]

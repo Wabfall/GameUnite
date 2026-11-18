@@ -121,7 +121,7 @@ fn hash_if_needed(asset: &mut Asset, http: &dyn Http) -> Result<(), String> {
     if r.status != 200 {
         return Err(format!("{}: HTTP {}", asset.url, r.status));
     }
-    asset.sha256 = format!("{:x}", Sha256::digest(&r.body));
+    asset.sha256 = hex::encode(Sha256::digest(&r.body));
     asset.size = r.body.len() as u64;
     Ok(())
 }
