@@ -18,6 +18,7 @@ const SETTLE: Duration = Duration::from_millis(1500);
 
 pub fn enter(app: &AppHandle) {
     WANTED.store(true, Ordering::SeqCst);
+    crate::foreground::remember(app);
     eco(true);
     app_nap(true);
     app.state::<AppState>().set_input_idle(true);

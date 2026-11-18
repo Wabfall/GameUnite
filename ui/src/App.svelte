@@ -1,5 +1,6 @@
 ﻿<script lang="ts">
-  import { onMount } from "svelte";
+  import { isKeyboardKey } from "./lib/touch";
+  import { onMount, tick } from "svelte";
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { api, events } from "./lib/api";
   import type { Nav } from "./lib/bindings/Nav";
@@ -24,6 +25,7 @@
   import Hints from "./components/Hints.svelte";
   import LaunchError from "./components/LaunchError.svelte";
   import ReportModal from "./components/ReportModal.svelte";
+  import PhoneModal from "./components/PhoneModal.svelte";
   import RemoteCode from "./components/RemoteCode.svelte";
   import RemoteLaunch from "./components/RemoteLaunch.svelte";
   import Screensaver from "./components/Screensaver.svelte";
@@ -31,6 +33,7 @@
   import Stage from "./components/Stage.svelte";
   import TextModal from "./components/TextModal.svelte";
   import Toast from "./components/Toast.svelte";
+  import BottomNav from "./components/BottomNav.svelte";
   import TopBar from "./components/TopBar.svelte";
   import CollectionPage from "./views/CollectionPage.svelte";
   import Collections from "./views/Collections.svelte";
@@ -58,6 +61,10 @@
   import Unrecognised from "./views/Unrecognised.svelte";
 
   let topEl = $state<HTMLElement>();
+  let bottomEl = $state<HTMLElement>();
+  /** A long press by touch, as Android's own (≈ ViewConfiguration.getLongPressTimeout). */
+  const LONG_PRESS_MS = 450;
+  const tabsEl = () => (ui.format === "narrow" ? bottomEl : topEl);
   const activeView = () => document.querySelector<HTMLElement>("#views > .view:not([hidden])");
 
   const engine = new FocusEngine({
@@ -65,7 +72,7 @@
       const modal = document.querySelector<HTMLElement>("#modal .panel");
       if (modal) return [modal];
       const out: HTMLElement[] = [];
-      if (ui.pages.length === 0 && topEl) out.push(topEl);
+      if (ui.pages.length === 0 && tabsEl()) out.push(tabsEl()!);
       const v = activeView();
       if (v) out.push(v);
       return out;
@@ -139,6 +146,31 @@
     requestAnimationFrame(attempt);
   };
 
+  // The layout swaps with the screen format (turning the phone): give the focus back to the game
+  // it was on (home only), else to the current tab's button, else to the first thing.
+  let seenFormat = ui.format;
+  $effect(() => {
+    const f = ui.format;
+    if (f === seenFormat) return;
+    seenFormat = f;
+    const cur = engine.cur;
+    const id = ui.tab === "home" && !ui.pages.length && cur?.dataset.g ? Number(cur.dataset.g) : null;
+    if (id !== null) {
+      void tick().then(() => ui.focusGame(id));
+      return;
+    }
+    void tick().then(() => {
+      const c = engine.cur;
+      if (c && c.isConnected && !c.closest("[hidden]")) return;
+      const bar = f === "narrow" ? ".bnav" : ".top";
+      const btn = ui.pages.length ? null : document.querySelector<HTMLElement>(`${bar} [data-tab="${ui.tab}"]`);
+      if (btn) {
+        engine.drop();
+        engine.set(btn);
+      } else ui.focusFirstIfNone();
+    });
+  });
+
   const idle = new Idle();
 
   /** A focus move with its tick, or a thud when nothing is that way. */
@@ -176,14 +208,23 @@
       await ui.closeModal();
       return;
     }
+    // Settings: B in a section's details goes back to the section list, then B leaves.
+    const sec = engine.cur?.closest(".set-panel")
+      ? document.querySelector<HTMLElement>(`#views .view:not([hidden]) [data-sec="${ui.settingsSection}"]`)
+      : null;
+    if (sec) {
+      engine.set(sec);
+      return;
+    }
     if (await ui.back()) return;
-    if (!engine.cur?.closest(".top")) {
-      engine.set(topEl?.querySelector<HTMLElement>(`[data-tab="${ui.tab}"]`) ?? null);
+    // By touch there is no focus to bring back to the tabs: Back goes straight to Home.
+    if (!ui.touchOnly && !engine.cur?.closest(".top, .bnav")) {
+      engine.set(tabsEl()?.querySelector<HTMLElement>(`[data-tab="${ui.tab}"]`) ?? null);
       return;
     }
     if (ui.tab !== "home") {
       await ui.switchTab("home");
-      engine.set(topEl?.querySelector<HTMLElement>('[data-tab="home"]') ?? null);
+      engine.set(tabsEl()?.querySelector<HTMLElement>('[data-tab="home"]') ?? null);
       return;
     }
     // Nothing left to go back to: B (circle) offers to quit, like a console's home.
@@ -268,10 +309,7 @@
         favKey();
         break;
       case "sound":
-        if (!ui.pages.length && ui.tab === "home" && ui.downloads.items.length > 0) {
-          void ui.open({ kind: "downloads" });
-          break;
-        }
+        // Only the sound: the downloads page is in the top bar and the quick menu.
         ui.toggleSound();
         break;
       case "tab_prev":
@@ -324,6 +362,7 @@
   };
 
   function onKey(e: KeyboardEvent) {
+    if (isKeyboardKey(e.key)) ui.lastInput = "key";
     // AltGr (Ctrl + Alt under Windows) types @ # { [ | on a French keyboard: a character, not a shortcut.
     const altGr = e.ctrlKey && e.altKey && !e.metaKey && e.key.length === 1;
     if (!altGr && (e.ctrlKey || e.metaKey || e.altKey)) return;
@@ -435,8 +474,48 @@
     }
   }
 
+  // A long press on a game or a collection, by touch: its options (Android's usual gesture).
+  let pressTimer: ReturnType<typeof setTimeout> | null = null;
+  let pressAt: { x: number; y: number } | null = null;
+  let pressFired = false;
+  function cancelPress() {
+    if (pressTimer) clearTimeout(pressTimer);
+    pressTimer = null;
+    pressAt = null;
+  }
+  function onPressStart(e: PointerEvent) {
+    cancelPress();
+    pressFired = false;
+    if (e.pointerType !== "touch" && e.pointerType !== "pen") return;
+    if (ui.modal) return;
+    const el = (e.target as Element | null)?.closest<HTMLElement>(".fx[data-g], .fx[data-col]");
+    if (!el || !engine.inRoots(el)) return;
+    pressAt = { x: e.clientX, y: e.clientY };
+    pressTimer = setTimeout(() => {
+      pressTimer = null;
+      pressFired = true;
+      navigator.vibrate?.(12);
+      engine.set(el, true);
+      openMenu();
+    }, LONG_PRESS_MS);
+  }
+  function onPressMove(e: PointerEvent) {
+    if (pressAt && Math.hypot(e.clientX - pressAt.x, e.clientY - pressAt.y) > 10) cancelPress();
+  }
+
+  function onContextMenu(e: Event) {
+    if (ui.touchOnly && !(e.target as Element | null)?.closest("input, textarea")) e.preventDefault();
+  }
+
   // Capture phase: the focus moves before the button's own action runs.
   function onClickCapture(e: MouseEvent) {
+    if (pressFired) {
+      // The click that ends a long press does not open the game too.
+      pressFired = false;
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     wake();
     ui.firstGesture();
     const el = (e.target as Element | null)?.closest<HTMLElement>(".fx");
@@ -471,6 +550,18 @@
   }
 
   onMount(() => {
+    ui.sendNav = handleNav;
+    // Fingers (phone, tablet): the hints become buttons. The last input decides; before any,
+    // the primary pointer does.
+    const coarse = matchMedia("(pointer: coarse)");
+    const pointer = () => (ui.coarsePointer = coarse.matches);
+    pointer();
+    coarse.addEventListener("change", pointer);
+    const lastPointer = (e: PointerEvent) => {
+      if (e.pointerType === "touch" || e.pointerType === "pen") ui.lastInput = "touch";
+      else if (e.pointerType === "mouse" && e.type === "pointerdown") ui.lastInput = "mouse";
+    };
+    document.addEventListener("pointerdown", lastPointer, true);
     const unlisten = [
       events.nav(handleNav),
       events.padChanged((p) => (ui.pad = p.connected ? { kind: p.kind, name: p.name } : null)),
@@ -510,6 +601,9 @@
       events.toast((m) => ui.notify(m)),
       events.homeChanged(() => ui.homeVersion++),
       events.updateAvailable((u) => ui.notify(t("update.available", { v: u.version }))),
+      events.emulatorUpdates((list) =>
+        ui.notify(t("emu.updates.toast", { names: list.map((u) => u.name).join(", ") })),
+      ),
       events.scrapeProgress((x) => (ui.scrapeStatus = x)),
       events.remotePairingCode((p) => {
         pairing = p;
@@ -560,6 +654,12 @@
     document.addEventListener("wheel", onWheel, { passive: false });
     document.addEventListener("touchstart", onTouchStart, { passive: true });
     document.addEventListener("touchend", onTouchEnd, { passive: true });
+    document.addEventListener("pointerdown", onPressStart, true);
+    document.addEventListener("pointermove", onPressMove, true);
+    document.addEventListener("pointerup", cancelPress, true);
+    document.addEventListener("pointercancel", cancelPress, true);
+    // The WebView's own long-press menu (copy, share…) never shows over GameUnite.
+    document.addEventListener("contextmenu", onContextMenu);
     const saverTimer = setInterval(() => {
       if (
         shouldStart({
@@ -599,7 +699,19 @@
       document.removeEventListener("wheel", onWheel);
       document.removeEventListener("touchstart", onTouchStart);
       document.removeEventListener("touchend", onTouchEnd);
+      document.removeEventListener("pointerdown", onPressStart, true);
+      document.removeEventListener("pointermove", onPressMove, true);
+      document.removeEventListener("pointerup", cancelPress, true);
+      document.removeEventListener("pointercancel", cancelPress, true);
+      document.removeEventListener("contextmenu", onContextMenu);
+      cancelPress();
     };
+  });
+
+  // Android: the orientation setting, at start and whenever it changes.
+  $effect(() => {
+    const mode = ui.settings?.interface.orientation;
+    if (mode && ui.capabilities?.platform === "android") void api.setOrientation(mode).catch(() => {});
   });
 
   // The home preview stops as soon as the home is not shown, unless the game page shown took
@@ -631,6 +743,18 @@
     document.body.classList.toggle("handoff", ui.handoff !== null && ui.previewPlaying && ui.top?.key === ui.handoff);
   });
 
+  // Fingers: Android-style options (bottom sheets, ⋮), see styles/touch.css.
+  $effect(() => {
+    document.documentElement.toggleAttribute("data-touch", ui.touchOnly);
+  });
+
+  const bnavOn = $derived(ui.format === "narrow" && !ui.pages.length);
+  $effect(() => {
+    if (bnavOn) document.documentElement.setAttribute("data-bnav", "");
+    else document.documentElement.removeAttribute("data-bnav");
+    return () => document.documentElement.removeAttribute("data-bnav");
+  });
+
   const veilOn = $derived(ui.pages.length ? ui.top?.kind !== "game" : ui.tab !== "home");
 </script>
 
@@ -639,6 +763,9 @@
 <Stage />
 <div class="veil" class:on={veilOn}></div>
 <TopBar bind:el={topEl} gone={ui.pages.length > 0} />
+{#if bnavOn}
+  <BottomNav bind:el={bottomEl} />
+{/if}
 
 <div id="views">
   {#each ui.visited as name (name)}
@@ -712,14 +839,24 @@
 
 {#if ui.modal}
   {@const m = ui.modal}
-  <div id="modal" class="modal-wrap">
+  <!-- A tap beside the panel closes it (a menu, a choice), like Android's sheets and dialogs. -->
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div
+    id="modal"
+    class="modal-wrap"
+    onclick={(e) => {
+      if (e.target === e.currentTarget && m.kind !== "capture") void ui.closeModal();
+    }}
+  >
     {#if m.kind === "choice"}<ChoiceModal {m} />{:else if m.kind === "text"}<TextModal
         {m}
       />{:else if m.kind === "code"}<CodeModal {m} />{:else if m.kind === "filter"}<FilterModal
         {m}
       />{:else if m.kind === "capture"}<CaptureModal {m} />{:else if m.kind === "report"}<ReportModal
         {m}
-      />{:else if m.kind === "launch_error"}<LaunchError view={m.view} />{/if}
+      />{:else if m.kind === "launch_error"}<LaunchError view={m.view} />{:else if m.kind === "phone"}<PhoneModal
+        {m}
+      />{/if}
   </div>
 {/if}
 {#if ui.saver}<Screensaver />{/if}

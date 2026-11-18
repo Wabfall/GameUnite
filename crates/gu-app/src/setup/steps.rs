@@ -25,6 +25,30 @@ pub struct RomsInfo {
     pub candidates: Vec<crate::setup::probe::Candidate>,
     /// Consoles a new collection can start with.
     pub scratch_systems: Vec<String>,
+    /// Android: storage cannot be scanned without a grant, so the step asks for a folder
+    /// through the Storage Access Framework instead of probing (spec §7.3).
+    pub pick_saf: bool,
+}
+
+/// Desktop probes the drives; Android cannot scan storage without a SAF grant.
+pub fn roms_info(
+    android: bool,
+    candidates: Vec<crate::setup::probe::Candidate>,
+    scratch_systems: Vec<String>,
+) -> RomsInfo {
+    if android {
+        RomsInfo {
+            candidates: Vec::new(),
+            scratch_systems,
+            pick_saf: true,
+        }
+    } else {
+        RomsInfo {
+            candidates,
+            scratch_systems,
+            pick_saf: false,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -45,16 +69,20 @@ pub struct StoresInfo {
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub struct PlayersInfo {
-    pub players: Vec<gu_pads::Player>,
+pub struct ProfileInfo {
+    /// Ways of playing chosen at the last run (`pc`, `emulation`, `remote`, `host`); empty on
+    /// a first run, when the interface pre-ticks what the other steps detected.
+    pub chosen: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub struct AccountsInfo {
-    pub scraper: Option<String>,
-    pub cheevos: Option<String>,
+pub struct HostInfo {
+    /// The GameUnite server already runs (Settings › Share this PC).
+    pub enabled: bool,
+    /// Apollo or Sunshine, which streams the games once a device starts one.
+    pub apollo: crate::apollo::ApolloStatus,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -127,6 +155,63 @@ pub struct EmulatorSystemInfo {
     pub configure_only: bool,
     pub emulator: Option<String>,
     pub note: String,
+    /// Android's official install channels for the chosen emulator (spec §7.5).
+    pub channels: Vec<AndroidChannelInfo>,
+}
+
+/// One official Android install channel from the catalogue (A2.1).
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AndroidChannelInfo {
+    /// `playStore`, `fdroid` or `apk`.
+    pub channel: String,
+    /// Version of the official APK, when the catalogue has one.
+    pub version: Option<String>,
+}
+
+fn android_channels(entry: &gu_install::Entry) -> Vec<AndroidChannelInfo> {
+    let Some(android) = entry.android_arm64.as_ref() else {
+        return Vec::new();
+    };
+    let mut channels = Vec::new();
+    if android.play_store {
+        channels.push(AndroidChannelInfo {
+            channel: "playStore".into(),
+            version: None,
+        });
+    }
+    if let Some(apk) = android.apk.as_ref() {
+        channels.push(AndroidChannelInfo {
+            channel: "apk".into(),
+            version: Some(apk.version.clone()),
+        });
+    }
+    // Last: F-Droid opens a web page when the F-Droid app is missing.
+    if android.fdroid.is_some() {
+        channels.push(AndroidChannelInfo {
+            channel: "fdroid".into(),
+            version: None,
+        });
+    }
+    channels
+}
+
+/// Catalogue emulator ids whose Android package is among `installed`: the package itself or
+/// a variant of it (`com.retroarch.aarch64` and `com.retroarch.ra32` are RetroArch).
+pub fn android_present(catalog: &gu_install::Catalog, installed: &[String]) -> BTreeSet<String> {
+    catalog
+        .emulators
+        .iter()
+        .filter(|e| {
+            e.android_arm64.as_ref().is_some_and(|a| {
+                installed
+                    .iter()
+                    .any(|p| p == &a.package || p.starts_with(&format!("{}.", a.package)))
+            })
+        })
+        .map(|e| e.id.clone())
+        .collect()
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -159,6 +244,7 @@ pub fn emulators_info(
                     configure_only: false,
                     emulator: Some(e.id.clone()),
                     note: e.name.clone(),
+                    channels: android_channels(e),
                 };
             }
             if let Some(e) = entries
@@ -173,6 +259,7 @@ pub fn emulators_info(
                     configure_only: false,
                     emulator: Some(e.id.clone()),
                     note: e.name.clone(),
+                    channels: android_channels(e),
                 };
             }
             if let Some(e) = entries
@@ -187,6 +274,7 @@ pub fn emulators_info(
                     configure_only: false,
                     emulator: Some(e.id.clone()),
                     note: e.policy_note.clone(),
+                    channels: android_channels(e),
                 };
             }
             let e = entries.first();
@@ -198,6 +286,7 @@ pub fn emulators_info(
                 configure_only: true,
                 emulator: e.map(|e| e.id.clone()),
                 note: e.map(|e| e.policy_note.clone()).unwrap_or_default(),
+                channels: e.map(|e| android_channels(e)).unwrap_or_default(),
             }
         })
         .collect();
@@ -275,11 +364,31 @@ pub struct SummaryItem {
     pub section: Option<String>,
 }
 
+/// What the setup ended up with, said in the user's terms on the last screen.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SummaryFacts {
+    /// Games in the library, store games included.
+    pub games: u32,
+    /// Consoles with at least one game.
+    pub systems: u32,
+    /// Stores turned on (`steam`, `epic`…).
+    pub stores: Vec<String>,
+    /// An emulator install is queued or running.
+    pub installing: bool,
+    /// Hosts this device can play from.
+    pub hosts: Vec<String>,
+    /// This PC lets other devices play its games.
+    pub sharing: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct SummaryInfo {
     pub items: Vec<SummaryItem>,
+    pub facts: SummaryFacts,
     /// Linux: Steam is installed, so the shortcut can be offered.
     pub steam_installed: bool,
 }
@@ -288,18 +397,22 @@ pub struct SummaryInfo {
 pub fn section_for_step(step: Step) -> Option<&'static str> {
     match step {
         Step::Welcome => Some("interface"),
+        Step::Profile | Step::Summary => None,
         Step::Existing | Step::Roms => Some("library"),
         Step::Stores => Some("stores"),
         Step::Emulators | Step::Bios => Some("emulators"),
-        Step::Players => Some("controls"),
-        Step::Quality => Some("quality"),
-        Step::Accounts => Some("cheevos"),
-        Step::Startup => Some("interface"),
-        Step::Summary => None,
+        Step::Remote => Some("remote"),
+        Step::Host => Some("host"),
+        Step::Startup => Some("startup"),
     }
 }
 
-pub fn summary(state: &SetupState, running: &[Step], steam_installed: bool) -> SummaryInfo {
+pub fn summary(
+    state: &SetupState,
+    running: &[Step],
+    facts: SummaryFacts,
+    steam_installed: bool,
+) -> SummaryInfo {
     let items = Step::ALL
         .iter()
         .map(|step| {
@@ -319,6 +432,7 @@ pub fn summary(state: &SetupState, running: &[Step], steam_installed: bool) -> S
         .collect();
     SummaryInfo {
         items,
+        facts,
         steam_installed,
     }
 }
@@ -345,6 +459,72 @@ mod tests {
 
         let none = existing_info(None, 0, None, now, Vec::new());
         assert!(!none.found && !none.import && !none.sync);
+    }
+
+    #[test]
+    fn android_rom_folders_are_picked_instead_of_probed() {
+        let android = roms_info(true, Vec::new(), vec!["snes".to_string()]);
+        assert!(android.pick_saf);
+        assert!(android.candidates.is_empty());
+        let desktop = roms_info(false, Vec::new(), vec![]);
+        assert!(!desktop.pick_saf);
+    }
+
+    #[test]
+    fn installed_android_packages_map_to_emulators() {
+        let cat = gu_install::Catalog::embedded();
+        let pkgs = |l: &[&str]| l.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let found = android_present(
+            &cat,
+            &pkgs(&[
+                "com.retroarch",
+                "org.azahar_emu.azahar",
+                "com.android.chrome",
+            ]),
+        );
+        assert!(
+            found.contains("retroarch") && found.contains("azahar"),
+            "{found:?}"
+        );
+        assert_eq!(found.len(), 2, "{found:?}");
+        assert!(android_present(&cat, &pkgs(&["com.retroarch.aarch64"])).contains("retroarch"));
+        assert!(android_present(&cat, &pkgs(&["com.retroarchfake"])).is_empty());
+        assert!(android_present(&cat, &[]).is_empty());
+    }
+
+    #[test]
+    fn android_channels_put_stores_with_a_page_last() {
+        let cat = gu_install::Catalog::embedded();
+        let info = emulators_info(&["gba".to_string()], &BTreeSet::new(), &cat);
+        let order: Vec<&str> = info.systems[0]
+            .channels
+            .iter()
+            .map(|c| c.channel.as_str())
+            .collect();
+        assert_eq!(order, ["apk", "fdroid"]);
+    }
+
+    #[test]
+    fn android_emulators_carry_their_install_channels() {
+        let cat = gu_install::Catalog::embedded();
+        let info = emulators_info(&["dreamcast".to_string()], &BTreeSet::new(), &cat);
+        let dreamcast = &info.systems[0];
+        assert_eq!(dreamcast.emulator.as_deref(), Some("flycast"));
+        let channels: Vec<&str> = dreamcast
+            .channels
+            .iter()
+            .map(|c| c.channel.as_str())
+            .collect();
+        assert!(channels.contains(&"playStore"), "{channels:?}");
+        assert!(channels.contains(&"apk"), "{channels:?}");
+        assert_eq!(
+            dreamcast
+                .channels
+                .iter()
+                .find(|c| c.channel == "apk")
+                .and_then(|c| c.version.clone()),
+            Some("2.7".to_string())
+        );
     }
 
     #[test]
@@ -400,7 +580,7 @@ mod tests {
         state.mark(Step::Welcome, StepStatus::Done, 1);
         state.mark(Step::Existing, StepStatus::Skipped, 2);
         state.mark(Step::Bios, StepStatus::Failed, 3);
-        let s = summary(&state, &[Step::Emulators], false);
+        let s = summary(&state, &[Step::Emulators], SummaryFacts::default(), false);
         let get = |step: Step| s.items.iter().find(|i| i.step == step).unwrap();
         assert_eq!(get(Step::Welcome).status, "done");
         assert_eq!(get(Step::Existing).status, "skipped");
@@ -408,5 +588,7 @@ mod tests {
         assert_eq!(get(Step::Emulators).status, "running");
         assert_eq!(get(Step::Roms).status, "pending");
         assert_eq!(get(Step::Roms).section.as_deref(), Some("library"));
+        assert_eq!(get(Step::Host).section.as_deref(), Some("host"));
+        assert_eq!(get(Step::Profile).section, None);
     }
 }

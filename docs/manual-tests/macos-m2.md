@@ -5,10 +5,24 @@ installation into `/Applications` or `~/Applications`, the Gatekeeper explanatio
 non-notarized apps, macOS data roots for the config adapters, the SDL3 dylib and macOS pad
 GUIDs, the Metal/NSScreen hardware probe, and rcheevos built with clang.
 
-Everything below is **for Wabfall on the Mac**. The agent ran the Windows checks only: the
-`.dmg`/`.app` tests (`#[cfg(target_os = "macos")]`), the `spctl` status on real bundles, the
-pad GUID dump, the Metal probe and `cargo test -p gu-cheevos` with clang were not executed.
-The `spctl` fixtures are marked "NOT CAPTURED" in `crates/gu-install/src/macos.rs`.
+## Checked on the Mac (2026-11-17, M5 Pro, macOS 27.0.1)
+
+- [x] The `.dmg` and zipped `.app` install tests run for real (`hdiutil` attach/detach; macOS 27
+      prints a deprecation notice for `hdiutil create/detach`, which still work).
+- [x] `spctl` outputs captured from the installed apps and used as fixtures. A rejected app
+      without `com.apple.quarantine` (melonDS, Azahar, Cemu, Eden here) starts without a word:
+      the Gatekeeper screen now only appears for quarantined bundles.
+- [x] Data roots compared with this Mac: RetroArch, PCSX2, Dolphin, PPSSPP (`~/.config`),
+      Azahar match; **Eden** uses XDG folders on macOS (`~/.config/eden/qt-config.ini`), fixed.
+- [x] Dry runs (`--prepare … --dry-run`) for Dolphin, Eden, Azahar, RetroArch: values look right;
+      Dolphin keeps its native **Metal** renderer (it was switched to Vulkan), RetroArch keeps the
+      **mfi** joypad driver with its own button numbers (it was switched to sdl2).
+- [x] Metal probe: Apple M5 Pro, 3024×1964 @ 120 Hz, tier "High".
+- [x] SDL3.dylib (3.2.30, universal) loads and initialises gamepads; rcheevos builds with clang.
+- [x] RetroArch cores are now downloaded from the macOS buildbot (`apple/osx/<arch>`) as
+      `.dylib` into `~/Library/Application Support/RetroArch/cores` (it was the Windows buildbot).
+- [ ] Pad GUID dump with real controllers (`macos_raw` in `crates/gu-pads/src/guids.rs`).
+- [ ] Installing an emulator from the catalogue on a Mac without it, and an achievement game.
 
 Use a scratch library so the real setup is not touched:
 

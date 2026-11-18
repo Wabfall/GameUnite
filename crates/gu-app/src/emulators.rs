@@ -9,6 +9,17 @@ use serde::Serialize;
 use std::path::{Path, PathBuf};
 use ts_rs::TS;
 
+/// An installed emulator with a newer download.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct EmulatorUpdate {
+    pub id: String,
+    pub name: String,
+    pub installed: String,
+    pub latest: String,
+}
+
 /// One line of Réglages › Émulateurs.
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -34,9 +45,53 @@ pub struct EmulatorRow {
     pub user_choice: Option<String>,
     /// ES-DE systems with games that use it.
     pub systems: Vec<String>,
+    /// Android's official install channels; `None` when the catalogue has no Android build.
+    pub android: Option<AndroidRow>,
+    /// Whether Android lets GameUnite write this emulator's settings; `None` when the
+    /// catalogue has no Android build.
+    pub android_config: Option<AndroidConfigRow>,
     pub pads: bool,
     pub quality: bool,
     pub cheevos: bool,
+}
+
+/// The Android channels of an emulator (spec §7.5): the Play Store, F-Droid or an official
+/// APK whose SHA-256 is in the catalogue.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AndroidRow {
+    pub package: String,
+    pub play_store: bool,
+    /// The package id F-Droid publishes, when it differs from the Android package.
+    pub fdroid: Option<String>,
+    /// Version of the official APK, when the catalogue has one.
+    pub apk: Option<String>,
+}
+
+/// Android configuration of an emulator (spec §7.5): GameUnite writes it in shared storage,
+/// or the user sets controller, resolution and achievements up by hand.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AndroidConfigRow {
+    /// `automatic` when GameUnite writes the settings, `manual` otherwise.
+    pub status: String,
+    /// The file in the shared folder that GameUnite writes (`automatic` only).
+    pub path: Option<String>,
+}
+
+fn android_config_row(def: &gu_emu::EmulatorDef) -> AndroidConfigRow {
+    match def.android_config {
+        gu_emu::AndroidConfig::Writable { path } => AndroidConfigRow {
+            status: "automatic".into(),
+            path: Some(path.into()),
+        },
+        gu_emu::AndroidConfig::Manual => AndroidConfigRow {
+            status: "manual".into(),
+            path: None,
+        },
+    }
 }
 
 /// One install of an emulator found on the machine.
@@ -150,7 +205,65 @@ pub fn catalog() -> Catalog {
         }
         tracing::warn!("GU_TEST_CATALOG: could not read the catalogue");
     }
-    gu_install::remote::current_or_embedded()
+    let mut cat = gu_install::remote::current_or_embedded();
+    let paths = AppPaths::detect();
+    let live = gu_install::live::Live::load(&paths.cache_dir);
+    gu_install::live::overlay(
+        &mut cat,
+        &live,
+        gu_install::catalog::Target::current(),
+        env!("CARGO_PKG_VERSION"),
+    );
+    cat
+}
+
+/// Asks the emulators' authors for newer releases of the installed emulators, unless a
+/// check of this build is less than a day old (`force`: always). Returns the emulators
+/// that have an update.
+pub fn check_updates(
+    paths: &AppPaths,
+    http: &dyn gu_http::Http,
+    force: bool,
+) -> anyhow::Result<Vec<EmulatorUpdate>> {
+    use gu_install::live::{self, Live};
+    let now = chrono::Utc::now().timestamp();
+    let version = env!("CARGO_PKG_VERSION");
+    let mut current = Live::load(&paths.cache_dir);
+    if force || !current.is_fresh(now, version) {
+        current = live::check(
+            &live::sources(),
+            &installed(paths),
+            http,
+            gu_install::catalog::Target::current(),
+            now,
+            version,
+        );
+        for e in &current.errors {
+            tracing::warn!("emulator update check: {e}");
+        }
+        current.save(&paths.cache_dir)?;
+    }
+    Ok(updates(paths))
+}
+
+/// The installed emulators whose catalogue download is newer.
+pub fn updates(paths: &AppPaths) -> Vec<EmulatorUpdate> {
+    let cat = catalog();
+    let ins = installed(paths);
+    cat.emulators()
+        .filter_map(|e| {
+            let latest = e.download_for(gu_install::catalog::Target::current())?;
+            let i = ins.emulators.get(&e.id)?;
+            (i.version != latest.version && i.version != "guided" && i.linux.is_none()).then(|| {
+                EmulatorUpdate {
+                    id: e.id.clone(),
+                    name: e.name.clone(),
+                    installed: i.version.clone(),
+                    latest: latest.version.clone(),
+                }
+            })
+        })
+        .collect()
 }
 
 /// The install offer for a missing emulator (ES-DE rule name) or core.
@@ -184,17 +297,53 @@ pub fn offer(rule: &str, core: Option<&str>) -> Option<InstallOffer> {
 }
 
 /// Rows of every emulator of the catalogue plus every known emulator found by ES-DE's rules.
+/// Android: an emulator is found when its package is installed (apps have no executable
+/// path to resolve); `None` for an emulator without an Android build.
+fn android_found(e: &gu_install::catalog::Entry, installed: &[String]) -> Option<String> {
+    let a = e.android_arm64.as_ref()?;
+    installed
+        .iter()
+        .any(|p| p == &a.package)
+        .then(|| a.package.clone())
+}
+
 pub fn rows(
     paths: &AppPaths,
     src: &crate::pipeline::Sources,
     systems_with_games: &[String],
+    env: &dyn gu_launcher::HostEnv,
+) -> Vec<EmulatorRow> {
+    rows_on(
+        paths,
+        src,
+        systems_with_games,
+        env,
+        cfg!(target_os = "android"),
+    )
+}
+
+fn rows_on(
+    paths: &AppPaths,
+    src: &crate::pipeline::Sources,
+    systems_with_games: &[String],
+    env: &dyn gu_launcher::HostEnv,
+    android: bool,
 ) -> Vec<EmulatorRow> {
     let cat = catalog();
     let ins = installed(paths);
     let settings = crate::settings::load_settings(&paths.settings_path()).unwrap_or_default();
     let cached = crate::discover::load(&paths.emulators_config_dir()).unwrap_or_default();
     let state = crate::prepare::Preparer::from_paths(paths, Vec::new()).state();
-    let found: std::collections::BTreeMap<String, String> =
+    let packages = if android {
+        env.installed_packages()
+    } else {
+        Vec::new()
+    };
+    let found: std::collections::BTreeMap<String, String> = if android {
+        cat.emulators()
+            .filter_map(|e| Some((e.id.clone(), android_found(e, &packages)?)))
+            .collect()
+    } else {
         crate::resolve::default_programs(src, &gu_launcher::RealEnv)
             .into_iter()
             .filter_map(|(_, exe)| {
@@ -203,12 +352,17 @@ pub fn rows(
                     exe.to_string_lossy().into_owned(),
                 ))
             })
-            .collect();
+            .collect()
+    };
     cat.emulators()
+        // A desktop-only emulator cannot be installed on Android: not listed there.
+        .filter(|e| !android || e.android_arm64.is_some())
         .map(|e| {
             let m = state.emulators.get(&e.id).cloned().unwrap_or_default();
             let installed = ins.emulators.get(&e.id).map(|i| i.version.clone());
-            let latest = e.windows_x64.as_ref().map(|a| a.version.clone());
+            let latest = e
+                .download_for(gu_install::catalog::Target::current())
+                .map(|a| a.version.clone());
             let list: Vec<gu_emu::discover::Candidate> = cached
                 .candidates
                 .iter()
@@ -285,6 +439,17 @@ pub fn rows(
                     .filter(|s| systems_with_games.contains(s))
                     .cloned()
                     .collect(),
+                android: e.android_arm64.as_ref().map(|a| AndroidRow {
+                    package: a.package.clone(),
+                    play_store: a.play_store,
+                    fdroid: a.fdroid.clone(),
+                    apk: a.apk.as_ref().map(|apk| apk.version.clone()),
+                }),
+                android_config: e
+                    .android_arm64
+                    .as_ref()
+                    .and_then(|_| gu_emu::by_id(&e.id))
+                    .map(android_config_row),
                 pads: m.pads,
                 quality: m.quality,
                 cheevos: m.cheevos,
@@ -591,6 +756,30 @@ mod tests {
     use gu_install::installs::Installed;
 
     #[test]
+    fn on_android_an_emulator_is_found_by_its_installed_package() {
+        let cat = catalog();
+        let dolphin = cat.emulators().find(|e| e.id == "dolphin").unwrap();
+        let package = dolphin.android_arm64.as_ref().unwrap().package.clone();
+        assert_eq!(
+            android_found(dolphin, &["com.other".into(), package.clone()]),
+            Some(package)
+        );
+        assert_eq!(android_found(dolphin, &["com.other".into()]), None);
+        let desktop_only = cat.emulators().find(|e| e.android_arm64.is_none()).unwrap();
+        assert_eq!(android_found(desktop_only, &["anything".into()]), None);
+    }
+
+    #[test]
+    fn android_configuration_is_automatic_only_when_gu_emu_says_so() {
+        let retro = android_config_row(gu_emu::by_id("retroarch").unwrap());
+        assert_eq!(retro.status, "automatic");
+        assert_eq!(retro.path.as_deref(), Some("retroarch.cfg"));
+        let dolphin = android_config_row(gu_emu::by_id("dolphin").unwrap());
+        assert_eq!(dolphin.status, "manual");
+        assert_eq!(dolphin.path, None);
+    }
+
+    #[test]
     fn installed_emulators_come_first() {
         let mut rules = FindRules::default();
         rules.emulators.insert(
@@ -625,7 +814,11 @@ mod tests {
         let first = &rules.emulators["PCSX2"][0];
         assert_eq!(
             first.entries,
-            vec![r"C:\GU\emulators\pcsx2\pcsx2-qt.exe".to_string()]
+            vec![Path::new(r"C:\GU\emulators")
+                .join("pcsx2")
+                .join("pcsx2-qt.exe")
+                .to_string_lossy()
+                .into_owned()]
         );
         assert_eq!(
             rules.emulators["PCSX2"].len(),
@@ -633,12 +826,16 @@ mod tests {
             "ES-DE's rules stay after"
         );
         assert_eq!(
-            rules.emulators["RETROARCH"][0].entries[0],
-            r"C:\GU\emulators\retroarch\retroarch.exe"
+            Path::new(&rules.emulators["RETROARCH"][0].entries[0]),
+            Path::new(r"C:\GU\emulators")
+                .join("retroarch")
+                .join("retroarch.exe")
         );
         assert_eq!(
-            rules.cores["RETROARCH"][0].entries[0],
-            r"C:\GU\emulators\retroarch\cores"
+            Path::new(&rules.cores["RETROARCH"][0].entries[0]),
+            Path::new(r"C:\GU\emulators")
+                .join("retroarch")
+                .join("cores")
         );
     }
 

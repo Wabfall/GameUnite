@@ -4,9 +4,71 @@ use std::collections::BTreeMap;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
-/// Log files of common emulators. Key: start of the executable name, lower case;
-/// values: candidates, first existing wins. Completed by `launch.emulatorLogs`.
+/// Log files of common emulators on this platform. Key: start of the executable name, lower
+/// case; values: candidates, first existing wins. Completed by `launch.emulatorLogs`.
 pub fn default_logs() -> BTreeMap<String, Vec<String>> {
+    if cfg!(target_os = "macos") {
+        macos_logs()
+    } else if cfg!(windows) {
+        windows_logs()
+    } else {
+        linux_logs()
+    }
+}
+
+fn table(entries: Vec<(&str, Vec<&str>)>) -> BTreeMap<String, Vec<String>> {
+    entries
+        .into_iter()
+        .map(|(k, v)| (k.to_string(), v.into_iter().map(String::from).collect()))
+        .collect()
+}
+
+/// Checked on a Mac (Azahar, Dolphin, PCSX2, Eden) or from the emulators' sources (Cemu's user
+/// folder, RPCS3's cache folder). Eden is a Qt app with XDG folders even on macOS.
+fn macos_logs() -> BTreeMap<String, Vec<String>> {
+    table(vec![
+        (
+            "azahar",
+            vec!["~/Library/Application Support/Azahar/log/azahar_log.txt"],
+        ),
+        ("cemu", vec!["~/Library/Application Support/Cemu/log.txt"]),
+        (
+            "dolphin",
+            vec!["~/Library/Application Support/Dolphin/Logs/dolphin.log"],
+        ),
+        (
+            "eden",
+            vec![
+                "~/.local/share/eden/log/eden_log.txt",
+                "~/Library/Application Support/eden/log/eden_log.txt",
+            ],
+        ),
+        (
+            "pcsx2",
+            vec!["~/Library/Application Support/PCSX2/logs/emulog.txt"],
+        ),
+        ("rpcs3", vec!["~/Library/Caches/rpcs3/RPCS3.log"]),
+    ])
+}
+
+fn linux_logs() -> BTreeMap<String, Vec<String>> {
+    table(vec![
+        (
+            "azahar",
+            vec!["~/.local/share/azahar-emu/log/azahar_log.txt"],
+        ),
+        ("cemu", vec!["~/.local/share/Cemu/log.txt"]),
+        (
+            "dolphin",
+            vec!["~/.local/share/dolphin-emu/Logs/dolphin.log"],
+        ),
+        ("eden", vec!["~/.local/share/eden/log/eden_log.txt"]),
+        ("pcsx2", vec!["~/.config/PCSX2/logs/emulog.txt"]),
+        ("rpcs3", vec!["~/.cache/rpcs3/RPCS3.log"]),
+    ])
+}
+
+fn windows_logs() -> BTreeMap<String, Vec<String>> {
     [
         (
             "azahar",
@@ -45,8 +107,13 @@ pub fn default_logs() -> BTreeMap<String, Vec<String>> {
     .collect()
 }
 
-/// `%EMUDIR%`, `%APPDATA%`, `%LOCALAPPDATA%`, `%USERPROFILE%`.
+/// `%EMUDIR%`, `%APPDATA%`, `%LOCALAPPDATA%`, `%USERPROFILE%`, and a leading `~`.
 pub fn expand(template: &str, emudir: &Path) -> PathBuf {
+    if let Some(rest) = template.strip_prefix("~/") {
+        if let Some(home) = dirs::home_dir() {
+            return home.join(rest);
+        }
+    }
     let mut s = template.replace("%EMUDIR%", &emudir.to_string_lossy());
     for (var, name) in [
         ("%APPDATA%", "APPDATA"),
@@ -125,9 +192,9 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let emu = tmp.path().join("Cemu.exe");
         std::fs::write(tmp.path().join("log.txt"), "x").unwrap();
-        let mut table = default_logs();
+        let mut table = table(vec![("cemu", vec!["%EMUDIR%/log.txt"])]);
         assert_eq!(find_log(&table, &emu), Some(tmp.path().join("log.txt")));
-        table.insert("cemu_".into(), vec![r"%EMUDIR%\other.txt".into()]);
+        table.insert("cemu_".into(), vec!["%EMUDIR%/other.txt".into()]);
         let emu2 = tmp.path().join("cemu_debug.exe");
         assert_eq!(
             find_log(&table, &emu2),
@@ -137,6 +204,32 @@ mod tests {
         assert_eq!(find_log(&table, &tmp.path().join("unknown.exe")), None);
     }
 
+    #[test]
+    fn the_platform_table_uses_paths_of_this_platform() {
+        let table = default_logs();
+        for (emulator, candidates) in &table {
+            for c in candidates {
+                assert_eq!(
+                    c.contains('\\'),
+                    cfg!(windows),
+                    "{emulator}: {c} does not look like a path of this platform"
+                );
+            }
+        }
+        assert!(table.contains_key("dolphin") && table.contains_key("pcsx2"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn home_relative_logs_are_expanded() {
+        let home = dirs::home_dir().unwrap();
+        assert_eq!(
+            expand("~/Library/Logs/x.log", Path::new("/Applications")),
+            home.join("Library/Logs/x.log")
+        );
+    }
+
+    #[cfg(windows)]
     #[test]
     fn expands_folders() {
         let p = expand(r"%EMUDIR%\user\log.txt", Path::new(r"C:\Emu"));

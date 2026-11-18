@@ -1,6 +1,6 @@
 <script lang="ts">
   import { locale, t } from "../lib/i18n";
-  import { HEART, SEARCH } from "../lib/icons";
+  import { HEART, SEARCH, SLIDERS } from "../lib/icons";
   import { TABS, ui, type Tab } from "../lib/ui.svelte";
   import { overall } from "../lib/downloads";
   import DownloadRing from "./DownloadRing.svelte";
@@ -16,7 +16,10 @@
 </script>
 
 <header class="top" class:gone bind:this={el}>
-  <nav class="tabs" aria-label="Sections">
+  {#if ui.format === "narrow"}
+    <h1 class="ttl">{t(`tabs.${ui.tab}`)}</h1>
+  {/if}
+  <nav class="tabs" aria-label={t("nav.sections")}>
     {#each TABS as tab (tab)}
       <button
         class="fx tab"
@@ -43,5 +46,30 @@
     </button>
   {/if}
   <InstallProgress />
+  {#if ui.mode === "full"}
+    <button
+      class="fx top-set"
+      data-act="settings"
+      tabindex="-1"
+      title={t("settings.title")}
+      aria-label={t("settings.title")}
+      onclick={() => (ui.top?.kind === "settings" ? undefined : ui.open({ kind: "settings" }))}
+    >
+      <svg viewBox="0 0 24 24"><path d={SLIDERS} /></svg>
+    </button>
+  {/if}
+  {#if ui.touchOnly || ui.capabilities?.platform === "android" || (ui.format === "narrow" && !ui.pad)}
+    <!-- Android's overflow button (⋮): the options of the screen; a long press on a game gives its own. -->
+    <button
+      class="fx top-menu dots"
+      class:touch={ui.touchOnly}
+      data-act="menu"
+      tabindex="-1"
+      aria-label={t("hint.menu")}
+      onclick={() => ui.sendNav?.("menu")}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5v.01M12 12v.01M12 18.5v.01" /></svg>
+    </button>
+  {/if}
   <div class="clock">{now.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })}</div>
 </header>

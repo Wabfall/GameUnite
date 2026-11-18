@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/*", "plugins/*", "src-tauri"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.4.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/Wabfall/GameUnite"
@@ -57,11 +57,12 @@ objc2 = "0.6"
 objc2-app-kit = "0.3"
 objc2-foundation = "0.3"
 objc2-service-management = "0.3"
-quick-xml = "0.37"
+quick-xml = "0.42"
 rand = "0.9"
 regex = "1"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
-rusqlite = { version = "0.32", features = ["bundled"] }
+# `fallible_uint`: u64 columns (play time…) as with rusqlite 0.32, out-of-range values are errors.
+rusqlite = { version = "0.41", features = ["bundled", "fallible_uint"] }
 plist = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -103,7 +104,7 @@ windows = { version = "0.62", features = [
 ] }
 webview2-com = "0.39"
 winreg = "0.55"
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [profile.dev.package."*"]
 opt-level = 2

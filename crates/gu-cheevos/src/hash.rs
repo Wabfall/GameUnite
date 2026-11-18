@@ -142,8 +142,10 @@ fn tag(text: &[u8; 4]) -> u32 {
 
 fn words(value: &[u8]) -> Vec<u32> {
     value
-        .chunks_exact(4)
-        .map(|w| u32::from_be_bytes([w[0], w[1], w[2], w[3]]))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|w| u32::from_be_bytes(*w))
         .collect()
 }
 
@@ -152,16 +154,26 @@ fn parse_tracks(metadata: &[Metadata]) -> Vec<Track> {
     let mut cht2 = Vec::new();
     for entry in metadata {
         match entry.metatag {
-            t if t == tag(b"CHT2") => cht2.extend(
-                words(&entry.value)
-                    .chunks_exact(7)
-                    .map(|w| (w[0], w[1], w[5], w[6])),
-            ),
-            t if t == tag(b"CHTR") => chtr.extend(
-                words(&entry.value)
-                    .chunks_exact(6)
-                    .map(|w| (w[0], w[1], w[5], 0)),
-            ),
+            t if t == tag(b"CHT2") => {
+                let words = words(&entry.value);
+                cht2.extend(
+                    words
+                        .as_chunks::<7>()
+                        .0
+                        .iter()
+                        .map(|w| (w[0], w[1], w[5], w[6])),
+                );
+            }
+            t if t == tag(b"CHTR") => {
+                let words = words(&entry.value);
+                chtr.extend(
+                    words
+                        .as_chunks::<6>()
+                        .0
+                        .iter()
+                        .map(|w| (w[0], w[1], w[5], 0)),
+                );
+            }
             _ => {}
         }
     }
@@ -395,7 +407,7 @@ fn zipped_rom(path: &Path) -> Option<Vec<u8>> {
         if entry.is_dir() {
             continue;
         }
-        let name = entry.name().to_ascii_lowercase();
+        let name = entry.name().ok()?.to_ascii_lowercase();
         if name.ends_with(".txt") || name.ends_with(".xml") || name.ends_with(".nfo") {
             continue;
         }

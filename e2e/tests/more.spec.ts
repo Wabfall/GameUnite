@@ -28,6 +28,22 @@ test.describe("multi-disc", () => {
 });
 
 test.describe("lists", () => {
+  test("quick menu on a game: headings, GameUnite last, quality dialog", async ({ gu }) => {
+    await systemPage(gu, "snes");
+    await gu.nav("menu");
+    await expect(gu.modal.locator(".opt-head")).toHaveText(["Cette liste", "Ce jeu", "Cette console", "GameUnite"]);
+    await expect(gu.modal.locator("button.opt").last()).toHaveText("Quitter GameUnite");
+    await expect(gu.modal).not.toContainText("Scraper…");
+    await gu.pick("Qualité et image…");
+    await expect(gu.modal.locator("h2")).toContainText("Qualité :");
+    await expect(gu.modal.locator('[data-opt="quality"]')).toContainText("Automatique (par défaut)");
+    await gu.pick(/^Qualité/);
+    await gu.pick("Plus beau");
+    await expect(gu.modal.locator('[data-opt="quality"]')).toContainText("Plus beau");
+    const id = Number(await gu.view.locator(".grid .fx").first().getAttribute("data-g"));
+    expect((await gu.invoke<{ bias: number }>("game_quality", { id })).bias).toBe(1);
+  });
+
   test("Go to letter… from the quick menu", async ({ gu }) => {
     await systemPage(gu, "snes");
     await menu(gu, "Aller à la lettre…");
@@ -77,7 +93,9 @@ test.describe("systems shown", () => {
 
 test.describe("scraper", () => {
   test("the Scraper screen opens: nothing running, no account", async ({ gu }) => {
-    await menu(gu, "Scraper…");
+    await menu(gu, "Réglages…");
+    await gu.view.locator('.set-sec[data-sec="scraper"]').click();
+    await gu.view.locator('.set-panel .set-item[data-item="screen"]').click();
     await expect(gu.view).toContainText("Rien en cours");
   });
 });

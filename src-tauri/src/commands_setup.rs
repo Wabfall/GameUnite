@@ -4,9 +4,9 @@ use crate::state::AppState;
 use gu_app::setup::probe;
 use gu_app::setup::scratch;
 use gu_app::setup::steps::{
-    self, AccountsInfo, ExistingFrontend, PlayersInfo, RomsInfo, StoresInfo, WelcomeInfo,
+    self, ExistingFrontend, HostInfo, ProfileInfo, StoresInfo, SummaryFacts, WelcomeInfo,
 };
-use gu_app::setup::{load, save, SetupState, Step, StepStatus};
+use gu_app::setup::{load, save, SetupState, Step, StepStatus, PROFILE_KEY};
 use gu_library::GameQuery;
 use gu_library::SystemRow;
 use std::collections::BTreeSet;
@@ -63,7 +63,12 @@ fn present_emulators(state: &AppState) -> BTreeSet<String> {
         &mut src.rules,
         &gu_app::discover::chosen(&state.paths, &settings),
     );
-    for (_, exe) in gu_app::resolve::default_programs(&src, &gu_launcher::RealEnv) {
+    let env = state.host_env();
+    out.extend(steps::android_present(
+        &gu_app::emulators::catalog(),
+        &env.installed_packages(),
+    ));
+    for (_, exe) in gu_app::resolve::default_programs(&src, env.as_ref()) {
         if let Some(d) = gu_emu::identify(&exe) {
             out.insert(d.id.to_string());
         }
@@ -157,7 +162,46 @@ fn last_used(data_dir: &Path) -> Option<i64> {
         .map(|d| d.as_secs() as i64)
 }
 
-fn step_info(state: &AppState, step: Step) -> anyhow::Result<serde_json::Value> {
+/// What the library, the stores and remote play hold now, for the last screen.
+fn summary_facts(app: &AppHandle) -> SummaryFacts {
+    let state = app.state::<AppState>();
+    let settings = state.settings();
+    let systems = state.systems().unwrap_or_default();
+    let p = &settings.pc_games;
+    let stores = [
+        ("steam", p.steam),
+        ("epic", p.epic),
+        ("ubisoft", p.ubisoft),
+        ("gog", p.gog),
+        ("ea", p.ea),
+        ("battlenet", p.battlenet),
+        ("xbox", p.xbox),
+    ]
+    .into_iter()
+    .filter(|(_, on)| *on)
+    .map(|(k, _)| k.to_string())
+    .collect();
+    SummaryFacts {
+        games: state.count_games(&GameQuery::default()).unwrap_or(0) as u32,
+        systems: systems
+            .iter()
+            .filter(|s| s.game_count > 0 && s.id != "pcgames")
+            .count() as u32,
+        stores,
+        installing: state.install_progress().job.is_some(),
+        hosts: crate::commands_remote_client::remote_hosts(app.clone())
+            .into_iter()
+            .map(|h| h.name)
+            .collect(),
+        sharing: settings.remote.host_enabled,
+    }
+}
+
+/// The ways of playing the profile step accepts.
+const WAYS: [&str; 4] = ["pc", "emulation", "remote", "host"];
+
+fn step_info(app: &AppHandle, step: Step) -> anyhow::Result<serde_json::Value> {
+    let state = &*app.state::<AppState>();
     let settings = state.settings();
     let src = gu_app::pipeline::load_sources(
         &settings,
@@ -176,6 +220,9 @@ fn step_info(state: &AppState, step: Step) -> anyhow::Result<serde_json::Value> 
                 pad_kind: pad.as_ref().map(|p| p.kind.as_str().to_string()),
             })?
         }
+        Step::Profile => serde_json::to_value(ProfileInfo {
+            chosen: load(&state.paths.setup_path()).profile(),
+        })?,
         Step::Existing => {
             let location = src.location.as_ref().map(|l| l.data_dir.clone());
             let games = state.count_games(&GameQuery::default()).unwrap_or(0) as u32;
@@ -216,14 +263,25 @@ fn step_info(state: &AppState, step: Step) -> anyhow::Result<serde_json::Value> 
                 detected,
             })?
         }
-        Step::Roms => serde_json::to_value(RomsInfo {
-            candidates: probe::probe_from(
-                &probe::default_starts_from(),
-                gu_systems::catalog(),
-                Duration::from_secs(3),
-            ),
-            scratch_systems: scratch::default_systems(&gu_install::Catalog::embedded()),
-        })?,
+        Step::Roms => {
+            let scratch_systems = scratch::default_systems(&gu_install::Catalog::embedded());
+            // Android cannot scan storage without a SAF grant, and the step asks for the
+            // folder first instead of probing (spec §7.3).
+            let candidates = if cfg!(target_os = "android") {
+                Vec::new()
+            } else {
+                probe::probe_from(
+                    &probe::default_starts_from(),
+                    gu_systems::catalog(),
+                    Duration::from_secs(3),
+                )
+            };
+            serde_json::to_value(steps::roms_info(
+                cfg!(target_os = "android"),
+                candidates,
+                scratch_systems,
+            ))?
+        }
         Step::Emulators => {
             let systems = systems_with_games(state);
             serde_json::to_value(steps::emulators_info(
@@ -235,44 +293,47 @@ fn step_info(state: &AppState, step: Step) -> anyhow::Result<serde_json::Value> 
         Step::Bios => {
             let systems = systems_with_games(state);
             let table = gu_install::bios::table_embedded();
-            let mut src = src;
-            gu_app::emulators::add_installed(
-                &mut src.rules,
-                &gu_app::emulators::installed(&state.paths),
-                &state.paths.emulators_dir(),
-            );
-            gu_app::discover::add_found(
-                &mut src.rules,
-                &gu_app::discover::chosen(&state.paths, &settings),
-            );
-            let folder = |system: &str| {
-                let def = table.get(system)?;
-                let exe = gu_app::resolve::default_programs(&src, &gu_launcher::RealEnv)
-                    .into_iter()
-                    .map(|(_, exe)| exe)
-                    .find(|exe| gu_emu::identify(exe).is_some_and(|d| d.id == def.emulator));
-                gu_app::emulators::bios_folder(def, &|id| {
-                    if id == def.emulator {
-                        exe.clone()
-                    } else {
-                        None
-                    }
-                })
+            // Android apps cannot write into another app's private folder (spec §7.5):
+            // the step only lists the missing files for a by-hand copy.
+            let info = if cfg!(target_os = "android") {
+                steps::bios_info(&systems, &table, &|_| None)
+            } else {
+                let mut src = src;
+                gu_app::emulators::add_installed(
+                    &mut src.rules,
+                    &gu_app::emulators::installed(&state.paths),
+                    &state.paths.emulators_dir(),
+                );
+                gu_app::discover::add_found(
+                    &mut src.rules,
+                    &gu_app::discover::chosen(&state.paths, &settings),
+                );
+                let folder = |system: &str| {
+                    let def = table.get(system)?;
+                    let exe = gu_app::resolve::default_programs(&src, state.host_env().as_ref())
+                        .into_iter()
+                        .map(|(_, exe)| exe)
+                        .find(|exe| gu_emu::identify(exe).is_some_and(|d| d.id == def.emulator));
+                    gu_app::emulators::bios_folder(def, &|id| {
+                        if id == def.emulator {
+                            exe.clone()
+                        } else {
+                            None
+                        }
+                    })
+                };
+                steps::bios_info(&systems, &table, &folder)
             };
-            serde_json::to_value(steps::bios_info(&systems, &table, &folder))?
+            serde_json::to_value(info)?
         }
-        Step::Players => serde_json::to_value(PlayersInfo {
-            players: state.players(),
-        })?,
-        Step::Quality => serde_json::to_value(gu_app::quality::quality_info(
-            &gu_quality::hardware::Probe,
-            &state.paths.cache_dir.join("display-target.json"),
-            &settings.quality,
-            0,
-        ))?,
-        Step::Accounts => serde_json::to_value(AccountsInfo {
-            scraper: state.scrape_status().account,
-            cheevos: state.cheevos_account(),
+        // Hosts on the network (two seconds of mDNS) and the ones already paired.
+        Step::Remote => serde_json::json!({
+            "found": crate::commands_remote_client::remote_discovered(app.clone()),
+            "paired": crate::commands_remote_client::remote_hosts(app.clone()),
+        }),
+        Step::Host => serde_json::to_value(HostInfo {
+            enabled: settings.remote.host_enabled,
+            apollo: gu_app::apollo::status(),
         })?,
         Step::Startup => serde_json::to_value(steps::StartupInfo {
             start_with_windows: settings.interface.start_with_windows,
@@ -287,6 +348,7 @@ fn step_info(state: &AppState, step: Step) -> anyhow::Result<serde_json::Value> 
             serde_json::to_value(steps::summary(
                 &setup,
                 &running,
+                summary_facts(app),
                 gu_app::steam_shortcut::steam_dir().is_some(),
             ))?
         }
@@ -306,6 +368,17 @@ fn apply_step(app: &AppHandle, step: Step, answers: &serde_json::Value) -> anyho
             if let Some(fullscreen) = bool_at(answers, "fullscreen") {
                 state.settings_set("interface.startFullscreen", serde_json::json!(fullscreen))?;
             }
+        }
+        Step::Profile => {
+            let chosen: Vec<String> = strings_at(answers, "ways")
+                .into_iter()
+                .filter(|w| WAYS.contains(&w.as_str()))
+                .collect();
+            gu_app::setup::remember(
+                &state.paths.setup_path(),
+                PROFILE_KEY,
+                serde_json::json!(chosen),
+            )?;
         }
         Step::Existing => {
             if bool_at(answers, "import").unwrap_or(true) {
@@ -387,6 +460,29 @@ fn apply_step(app: &AppHandle, step: Step, answers: &serde_json::Value) -> anyho
                     })?;
                 }
             }
+            // Android: folders picked through SAF keep their tree URI, never a plain path.
+            if let Some(roots) = value_at(answers, "rootsSaf").and_then(|v| v.as_array()) {
+                for root in roots {
+                    let (Some(path), Some(tree)) = (
+                        root.get("path").and_then(|v| v.as_str()),
+                        root.get("tree").and_then(|v| v.as_str()),
+                    ) else {
+                        continue;
+                    };
+                    let system = root
+                        .get("system")
+                        .and_then(|v| v.as_str())
+                        .map(String::from);
+                    state.change_settings(|s| {
+                        gu_app::roots::add_saf_root(
+                            &mut s.library,
+                            std::path::PathBuf::from(path),
+                            tree.to_string(),
+                            system.clone(),
+                        );
+                    })?;
+                }
+            }
             for path in strings_at(answers, "extraPaths") {
                 state.change_settings(|s| {
                     gu_app::roots::add_root(&mut s.library, std::path::PathBuf::from(path), None);
@@ -403,18 +499,44 @@ fn apply_step(app: &AppHandle, step: Step, answers: &serde_json::Value) -> anyho
                     state.queue_install(crate::state::InstallJob::Install { id });
                 }
             }
-        }
-        Step::Bios => {
-            if let Some(folder) = value_at(answers, "folder").and_then(|v| v.as_str()) {
-                if !folder.is_empty() {
-                    state.import_system_files(Path::new(folder))?;
+            // Android: the catalogue's official channel, queued through the system installer
+            // or the store page (A2.2); desktop answers never carry this key.
+            if let Some(installs) = value_at(answers, "androidInstalls").and_then(|v| v.as_array())
+            {
+                for install in installs {
+                    let (Some(id), Some(channel)) = (
+                        install.get("id").and_then(|v| v.as_str()),
+                        install.get("channel").and_then(|v| v.as_str()),
+                    ) else {
+                        continue;
+                    };
+                    if !matches!(channel, "playStore" | "fdroid" | "apk") {
+                        continue;
+                    }
+                    state.queue_install(crate::state::InstallJob::Android {
+                        id: id.to_string(),
+                        channel: channel.to_string(),
+                    });
                 }
             }
         }
-        Step::Players | Step::Accounts | Step::Summary => {}
-        Step::Quality => {
-            if let Some(widescreen) = bool_at(answers, "widescreen") {
-                state.settings_set("quality.widescreen", serde_json::json!(widescreen))?;
+        Step::Bios => {
+            // Android never downloads BIOS and cannot write into another app's private
+            // folder: the step is a by-hand checklist (spec §7.5).
+            if !cfg!(target_os = "android") {
+                if let Some(folder) = value_at(answers, "folder").and_then(|v| v.as_str()) {
+                    if !folder.is_empty() {
+                        state.import_system_files(Path::new(folder))?;
+                    }
+                }
+            }
+        }
+        // Pairing happens on the step itself (the host shows a code): nothing left to do.
+        Step::Remote | Step::Summary => {}
+        Step::Host => {
+            if let Some(on) = bool_at(answers, "enabled") {
+                state.settings_set("remote.hostEnabled", serde_json::json!(on))?;
+                crate::remote::sync(app);
             }
         }
         Step::Startup => {
@@ -423,6 +545,12 @@ fn apply_step(app: &AppHandle, step: Step, answers: &serde_json::Value) -> anyho
             }
             if let Some(on) = bool_at(answers, "fullscreen") {
                 state.settings_set("interface.startFullscreen", serde_json::json!(on))?;
+            }
+            // Android: choose GameUnite as the home app; Android itself asks the user to
+            // confirm (A0.3). Turning it off stays in Settings › Interface.
+            if cfg!(target_os = "android") && bool_at(answers, "homeApp") == Some(true) {
+                crate::commands_android::set_home_app(app.clone(), true)
+                    .map_err(anyhow::Error::msg)?;
             }
             state.sync_autostart();
         }
@@ -433,9 +561,7 @@ fn apply_step(app: &AppHandle, step: Step, answers: &serde_json::Value) -> anyho
 fn record(app: &AppHandle, step: Step, status: StepStatus) -> CmdResult<()> {
     let state = app.state::<AppState>();
     let path = state.paths.setup_path();
-    let mut setup = load(&path);
-    setup.mark(step, status, now());
-    save(&path, &setup).map_err(|e| e.to_string())
+    gu_app::setup::record(&path, step, status, now()).map_err(|e| e.to_string())
 }
 
 #[tauri::command(async)]
@@ -445,7 +571,7 @@ pub fn setup_state(app: AppHandle) -> SetupState {
 
 #[tauri::command(async)]
 pub fn setup_step_info(app: AppHandle, step: Step) -> CmdResult<serde_json::Value> {
-    step_info(&app.state::<AppState>(), step).map_err(err)
+    step_info(&app, step).map_err(err)
 }
 
 #[tauri::command(async)]

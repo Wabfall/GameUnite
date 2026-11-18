@@ -98,7 +98,8 @@ fn zip_single(path: &Path, id: &mut Identity) -> zip::result::ZipResult<bool> {
         return Ok(false);
     };
     let mut e = z.by_index(i)?;
-    id.inner_name = Some(e.name().rsplit('/').next().unwrap_or(e.name()).to_string());
+    let name = e.name()?.into_owned();
+    id.inner_name = Some(name.rsplit('/').next().unwrap_or(&name).to_string());
     id.size = Some(e.size());
     id.crc32 = Some(format!("{:08X}", e.crc32()));
     if e.size() <= HASH_LIMIT {

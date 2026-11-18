@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
+  import Narrow from "../layouts/Narrow.svelte";
   import { api } from "../lib/api";
   import type { EmulatorRow } from "../lib/bindings/EmulatorRow";
   import type { GameSummary } from "../lib/bindings/GameSummary";
@@ -7,13 +8,13 @@
   import type { Hero } from "../layouts/types";
   import { layoutFor } from "../layouts";
   import { collectionName } from "../lib/collections";
-  import { rowState } from "../lib/emulators";
+  import { missingEmulators } from "../lib/emulators";
   import { ago, duration } from "../lib/format";
   import { t } from "../lib/i18n";
   import { art, has, mediaUrl } from "../lib/media";
   import { ui } from "../lib/ui.svelte";
 
-  const Layout = $derived(layoutFor(ui.theme?.theme.layout));
+  const Layout = $derived(ui.format === "narrow" ? Narrow : layoutFor(ui.theme?.theme.layout));
 
   let rows = $state<HomeRow[]>([]);
   let failed = $state(false);
@@ -57,7 +58,7 @@
         return;
       }
       const list = await api.emulators();
-      assistant = list.filter((r) => r.systems.length > 0 && rowState(r) === "absent" && r.policy === "direct");
+      assistant = missingEmulators(list);
     } catch {
       assistant = [];
     }
@@ -169,13 +170,9 @@
 
 <div bind:this={root}>
   {#if assistant.length && !assistantDismissed}
-    <div
-      class="panel"
-      role="status"
-      style="position: absolute; z-index: 5; top: calc(env(safe-area-inset-top, 0px) + 92px); left: var(--gl); width: min(560px, 80vw); max-height: none; padding: 18px 22px; flex-direction: row; align-items: center; justify-content: space-between; gap: 16px;"
-    >
-      <p style="margin: 0">{t("assistant.emu.title", { n: assistant.length })}</p>
-      <div class="actions" style="flex: none">
+    <div class="panel emu-assistant" role="status">
+      <p>{t("assistant.emu.title", { n: assistant.length })}</p>
+      <div class="actions">
         <button class="fx btn" tabindex="-1" onclick={installAll}>{t("assistant.emu.install")}</button>
         <button class="fx btn" tabindex="-1" onclick={dismissAssistant}>{t("assistant.emu.later")}</button>
       </div>
@@ -192,6 +189,17 @@
         <p>{t("import.running")}</p>
       {:else}
         <p>{t("empty.library")}</p>
+        {#if ui.mode === "full"}
+          <!-- The two ways to fill an empty library, one press away (UX audit 2026-11-17). -->
+          <div class="actions">
+            <button class="fx btn" data-act="empty-setup" tabindex="-1" onclick={() => ui.open({ kind: "setup" })}>
+              {t("setup.open")}
+            </button>
+            <button class="fx btn" data-act="empty-roots" tabindex="-1" onclick={() => ui.open({ kind: "roots" })}>
+              {t("roots.add")}
+            </button>
+          </div>
+        {/if}
       {/if}
     </div>
   {/if}

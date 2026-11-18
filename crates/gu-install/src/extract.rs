@@ -40,15 +40,17 @@ pub fn extract(kind: Archive, archive: &Path, dest: &Path) -> Result<Vec<String>
 fn extract_zip(archive: &Path, dest: &Path) -> Result<Vec<String>, String> {
     let f = std::fs::File::open(archive).map_err(|e| e.to_string())?;
     let mut z = zip::ZipArchive::new(f).map_err(|e| e.to_string())?;
-    // Check every name before writing anything.
+    // Check every name before writing anything, written with `/` as it is extracted below
+    // (`..\x` is one plain name outside Windows, but `../x` once its `\` became `/`).
     for i in 0..z.len() {
         let e = z.by_index(i).map_err(|e| e.to_string())?;
-        safe_join(dest, e.name()).ok_or_else(|| format!("unsafe path in archive: {}", e.name()))?;
+        let name = e.name().map_err(|e| e.to_string())?.replace('\\', "/");
+        safe_join(dest, &name).ok_or_else(|| format!("unsafe path in archive: {name}"))?;
     }
     let mut files = Vec::new();
     for i in 0..z.len() {
         let mut e = z.by_index(i).map_err(|e| e.to_string())?;
-        let name = e.name().replace('\\', "/");
+        let name = e.name().map_err(|e| e.to_string())?.replace('\\', "/");
         let out = safe_join(dest, &name).expect("checked above");
         if e.is_dir() {
             std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
@@ -156,10 +158,23 @@ mod tests {
     }
 
     #[test]
+    fn refuses_backslash_paths_that_leave_the_folder() {
+        // `\` separates folders on Windows only: elsewhere the name is checked as written
+        // with `/`, the way it is extracted.
+        let (d, p) = zip_with(&[("ok.txt", b"y"), ("..\\evil.exe", b"x")]);
+        let out = d.path().join("out");
+        assert!(extract(Archive::Zip, &p, &out).is_err());
+        assert!(!d.path().join("evil.exe").exists());
+        assert!(!out.join("ok.txt").exists(), "nothing is written");
+    }
+
+    #[test]
     fn safe_join_rules() {
         let base = Path::new(r"C:\out");
         assert!(safe_join(base, "a/b.txt").is_some());
         assert!(safe_join(base, "../x").is_none());
+        // A drive is a path prefix on Windows only; elsewhere entry names have `/` (see `extract`).
+        #[cfg(windows)]
         assert!(safe_join(base, r"C:\Windows\x").is_none());
         assert!(safe_join(base, "/abs").is_none());
     }

@@ -2,7 +2,8 @@
 //! it, and writes its SHA-256 and size. Used by the `catalog-refresh` maintenance binary.
 
 use crate::catalog::{
-    Archive, Asset, Catalog, Entry, Kind, LinuxAppImage, LinuxAsset, Policy, PortableStep,
+    AndroidApk, AndroidEntry, Archive, Asset, Catalog, Entry, Kind, LinuxAppImage, LinuxAsset,
+    Policy, PortableStep,
 };
 use gu_http::Http;
 use serde::Deserialize;
@@ -46,6 +47,17 @@ pub struct Source {
     #[serde(default)]
     pub portable: Vec<PortableStep>,
     pub macos: Option<MacosSource>,
+    pub android: Option<AndroidSource>,
+}
+
+/// The `[<emulator>.android]` table: the Android package and its official install channels.
+#[derive(Debug, Clone, Deserialize)]
+pub struct AndroidSource {
+    pub package: String,
+    #[serde(default)]
+    pub play_store: bool,
+    pub fdroid: Option<String>,
+    pub apk: Option<AndroidApk>,
 }
 
 /// The `[<emulator>.macos]` table: the official macOS asset and the `.app` it contains.
@@ -85,6 +97,10 @@ fn version_key(v: &str) -> Vec<u64> {
 struct GhRelease {
     tag_name: String,
     prerelease: bool,
+    /// ISO 8601: compares as text. GitHub does not list every repository by date
+    /// (rpcs3-binaries-win put a 2021 build first).
+    #[serde(default)]
+    published_at: Option<String>,
     assets: Vec<GhAsset>,
 }
 
@@ -92,10 +108,13 @@ struct GhRelease {
 struct GhAsset {
     name: String,
     browser_download_url: String,
+    /// `sha256:<hex>`, published by GitHub for assets uploaded since mid-2025.
+    #[serde(default)]
+    digest: Option<String>,
 }
 
 /// Where a release is found (GitHub, or a page and a URL template).
-struct Spec<'a> {
+pub(crate) struct Spec<'a> {
     github: Option<&'a str>,
     asset: Option<&'a str>,
     prerelease: bool,
@@ -104,7 +123,7 @@ struct Spec<'a> {
     url: Option<&'a str>,
 }
 
-fn spec_of(src: &Source) -> Spec<'_> {
+pub(crate) fn spec_of(src: &Source) -> Spec<'_> {
     Spec {
         github: src.github.as_deref(),
         asset: src.asset.as_deref(),
@@ -115,7 +134,7 @@ fn spec_of(src: &Source) -> Spec<'_> {
     }
 }
 
-fn spec_of_macos(src: &MacosSource) -> Spec<'_> {
+pub(crate) fn spec_of_macos(src: &MacosSource) -> Spec<'_> {
     Spec {
         github: src.github.as_deref(),
         asset: src.asset.as_deref(),
@@ -128,6 +147,14 @@ fn spec_of_macos(src: &MacosSource) -> Spec<'_> {
 
 /// `(version, url)` of the latest release.
 fn latest(spec: &Spec, http: &dyn Http) -> Result<(String, String), String> {
+    latest_with_digest(spec, http).map(|(v, u, _)| (v, u))
+}
+
+/// `(version, url, sha256)` of the latest release; the SHA-256 when GitHub publishes it.
+pub(crate) fn latest_with_digest(
+    spec: &Spec,
+    http: &dyn Http,
+) -> Result<(String, String, Option<String>), String> {
     if let Some(repo) = spec.github {
         let re = regex::Regex::new(spec.asset.ok_or("asset regex missing")?)
             .map_err(|e| e.to_string())?;
@@ -143,11 +170,28 @@ fn latest(spec: &Spec, http: &dyn Http) -> Result<(String, String), String> {
             if releases.is_empty() {
                 break;
             }
-            for rel in releases.iter().filter(|r| spec.prerelease || !r.prerelease) {
-                if let Some(a) = rel.assets.iter().find(|a| re.is_match(&a.name)) {
-                    let v = rel.tag_name.trim_start_matches(['v', '.']).to_string();
-                    return Ok((v, a.browser_download_url.clone()));
-                }
+            // The most recently published release of the page that has a matching asset.
+            let best = releases
+                .iter()
+                .filter(|r| spec.prerelease || !r.prerelease)
+                .filter_map(|r| {
+                    r.assets
+                        .iter()
+                        .find(|a| re.is_match(&a.name))
+                        .map(|a| (r, a))
+                })
+                // Reversed: on a tie (no dates), the first listed wins, as before.
+                .rev()
+                .max_by(|(x, _), (y, _)| x.published_at.cmp(&y.published_at));
+            if let Some((rel, a)) = best {
+                let v = rel.tag_name.trim_start_matches(['v', '.']).to_string();
+                let sha = a
+                    .digest
+                    .as_deref()
+                    .and_then(|d| d.strip_prefix("sha256:"))
+                    .filter(|h| h.len() == 64 && h.chars().all(|c| c.is_ascii_hexdigit()))
+                    .map(str::to_ascii_lowercase);
+                return Ok((v, a.browser_download_url.clone(), sha));
             }
         }
         return Err(format!("GitHub {repo}: no release with a matching asset"));
@@ -168,7 +212,7 @@ fn latest(spec: &Spec, http: &dyn Http) -> Result<(String, String), String> {
         .max_by_key(|v| version_key(v))
         .ok_or_else(|| format!("{page}: no version found"))?;
     let u = fill(url, &v);
-    Ok((v, u))
+    Ok((v, u, None))
 }
 
 fn asset_of(src: &Source, http: &dyn Http) -> Result<Asset, String> {
@@ -289,6 +333,12 @@ pub fn refresh(sources: &Sources, http: &dyn Http, version: u32) -> (Catalog, Ve
                 None
             }
         };
+        let android_arm64 = s.android.as_ref().map(|a| AndroidEntry {
+            package: a.package.clone(),
+            play_store: a.play_store,
+            fdroid: a.fdroid.clone(),
+            apk: a.apk.clone(),
+        });
         emulators.push(Entry {
             id: id.clone(),
             name: s.name.clone(),
@@ -306,6 +356,7 @@ pub fn refresh(sources: &Sources, http: &dyn Http, version: u32) -> (Catalog, Ve
             macos_arm64,
             macos_x64,
             linux_x64,
+            android_arm64,
         });
     }
     (
@@ -334,6 +385,9 @@ pub fn merge_previous(mut new: Catalog, old: &Catalog) -> Catalog {
                 }
                 if e.linux_x64.is_none() {
                     e.linux_x64 = o.linux_x64.clone();
+                }
+                if e.android_arm64.is_none() {
+                    e.android_arm64 = o.android_arm64.clone();
                 }
             }
             None => new.emulators.push(o.clone()),
@@ -428,6 +482,31 @@ exe = "legendary.exe"
     }
 
     #[test]
+    fn latest_takes_the_most_recently_published_release() {
+        let h = FakeHttp::new();
+        h.on(
+            "api.github.com/repos/RPCS3/rpcs3-binaries-win/releases",
+            200,
+            r#"[{"tag_name":"build-fff","prerelease":false,"published_at":"2021-09-01T00:00:00Z",
+                 "assets":[{"name":"rpcs3-v0.0.18-12817-fff0c96b_win64.7z","browser_download_url":"old"}]},
+                {"tag_name":"build-abc","prerelease":false,"published_at":"2026-11-01T00:00:00Z",
+                 "assets":[{"name":"rpcs3-v0.0.43-20372-abc_win64_msvc.7z","browser_download_url":"new"}]}]"#,
+        );
+        let spec = Spec {
+            github: Some("RPCS3/rpcs3-binaries-win"),
+            asset: Some(r"^rpcs3-v[\d.]+-\d+-[0-9a-f]+_win64(_msvc)?\.7z$"),
+            prerelease: false,
+            page: None,
+            version: None,
+            url: None,
+        };
+        assert_eq!(
+            latest(&spec, &h).unwrap(),
+            ("build-abc".into(), "new".into())
+        );
+    }
+
+    #[test]
     fn builds_entries_from_github_pages_and_guided() {
         let sources: Sources = toml::from_str(SRC).unwrap();
         let (cat, errors) = refresh(&sources, &http(), 5);
@@ -475,6 +554,73 @@ exe = "legendary.exe"
         let (cat, errors) = refresh(&sources, &h, 1);
         assert_eq!(errors.len(), 3, "{errors:?}");
         assert!(cat.entry("pcsx2").is_none());
+    }
+
+    #[test]
+    fn android_tables_become_android_arm64_entries_without_downloads() {
+        let src = r#"
+[retroarch]
+name = "RetroArch"
+license = "GPL-3.0-only"
+license_url = "https://l"
+homepage = "https://h"
+policy = "configure-only"
+policy_note = "n"
+
+[retroarch.android]
+package = "com.retroarch"
+fdroid = "com.retroarch"
+
+[duckstation]
+name = "DuckStation"
+license = "CC-BY-NC-ND-4.0"
+license_url = "https://l"
+homepage = "https://h"
+policy = "configure-only"
+policy_note = "n"
+
+[duckstation.android]
+package = "com.github.stenzek.duckstation"
+play_store = true
+
+[flycast]
+name = "Flycast"
+license = "GPL-2.0-only"
+license_url = "https://l"
+homepage = "https://h"
+policy = "configure-only"
+policy_note = "n"
+
+[flycast.android]
+package = "com.flycast.emulator"
+play_store = true
+apk = { version = "2.7", url = "https://g/flycast-2.7.apk", sha256 = "1ac54d77b8283f6d58d077396d0916ec12c15b7e4ada9d957836a64590756c00", size = 36280670 }
+"#;
+        let h = FakeHttp::new();
+        let sources: Sources = toml::from_str(src).unwrap();
+        let (cat, errors) = refresh(&sources, &h, 1);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(
+            cat.entry("retroarch").unwrap().android_arm64,
+            Some(AndroidEntry {
+                package: "com.retroarch".into(),
+                play_store: false,
+                fdroid: Some("com.retroarch".into()),
+                apk: None,
+            })
+        );
+        let duck = cat
+            .entry("duckstation")
+            .unwrap()
+            .android_arm64
+            .clone()
+            .unwrap();
+        assert!(duck.play_store);
+        assert!(duck.fdroid.is_none() && duck.apk.is_none());
+        let fly = cat.entry("flycast").unwrap().android_arm64.clone().unwrap();
+        assert_eq!(fly.apk.as_ref().unwrap().version, "2.7");
+        assert_eq!(fly.apk.as_ref().unwrap().size, 36280670);
+        assert_eq!(cat.validate(), Vec::<String>::new());
     }
 
     #[test]

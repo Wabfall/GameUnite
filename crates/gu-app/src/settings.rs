@@ -17,7 +17,9 @@ pub struct Settings {
     #[ts(type = "string | null")]
     pub rom_dir: Option<PathBuf>,
     pub pc_games: PcGamesSettings,
-    /// `fr` or `en`; `None` follows the system language.
+    pub android_apps: crate::android_apps::AndroidAppsSettings,
+    /// An interface language id (`fr`, `en`, `ja`…, `ui/src/lib/i18n/languages.ts`); `None` follows
+    /// the system language. An id the interface does not know shows English.
     pub language: Option<String>,
     pub input: InputSettings,
     pub library: LibrarySettings,
@@ -302,6 +304,18 @@ impl Default for EventSettings {
     }
 }
 
+/// How GameUnite turns on Android (games keep their emulator's choice).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum Orientation {
+    /// Follows the device and the system rotation lock.
+    #[default]
+    Auto,
+    Landscape,
+    Portrait,
+}
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
 #[ts(export)]
@@ -356,6 +370,8 @@ pub struct InterfaceSettings {
     pub ui_sounds: bool,
     /// Their volume, 0 to 100.
     pub ui_sound_volume: u32,
+    /// Android: auto (default), landscape or portrait.
+    pub orientation: Orientation,
 }
 
 impl Default for InterfaceSettings {
@@ -370,6 +386,7 @@ impl Default for InterfaceSettings {
             preview_sound: PreviewSound::Auto,
             ui_sounds: true,
             ui_sound_volume: 60,
+            orientation: Orientation::default(),
         }
     }
 }
@@ -513,14 +530,40 @@ impl Default for QualitySettings {
     }
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+/// The `latest.json` the release workflow attaches to every GitHub release.
+pub const DEFAULT_UPDATE_ENDPOINT: &str = concat!(
+    env!("CARGO_PKG_REPOSITORY"),
+    "/releases/latest/download/latest.json"
+);
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default, rename_all = "camelCase")]
 #[ts(export)]
 pub struct UpdateSettings {
-    /// Off while the repository is private (spec §13).
+    /// Checks at startup and from Settings › About.
     pub enabled: bool,
-    /// `https://…/latest.json` of the updater; empty: none.
+    /// `https://…/latest.json` of the updater; empty: the official GitHub release.
     pub endpoint: String,
+}
+
+impl Default for UpdateSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            endpoint: String::new(),
+        }
+    }
+}
+
+impl UpdateSettings {
+    /// The address the updater reads: the one set by hand, else [`DEFAULT_UPDATE_ENDPOINT`].
+    pub fn effective_endpoint(&self) -> &str {
+        if self.endpoint.is_empty() {
+            DEFAULT_UPDATE_ENDPOINT
+        } else {
+            &self.endpoint
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -537,6 +580,9 @@ pub struct ScraperSettings {
     pub fields: Vec<gu_library::ScrapeField>,
     /// Replace values already there (never locked ones).
     pub overwrite: bool,
+    /// Fetch details for new games on its own after an import (without ScreenScraper when
+    /// there is no developer account: the other sources need none).
+    pub auto: bool,
     /// Also work while a game runs.
     pub during_game: bool,
     /// A source that did not find a game is asked again after this many days.
@@ -564,6 +610,7 @@ impl Default for ScraperSettings {
             ],
             fields: gu_library::ScrapeField::ALL.to_vec(),
             overwrite: false,
+            auto: true,
             during_game: false,
             retry_days: 30,
         }
@@ -599,7 +646,7 @@ pub fn validate(s: &Settings) -> Result<(), String> {
     let bad = |what: &str| Err(format!("setting_invalid:{what}"));
     if s.language
         .as_deref()
-        .is_some_and(|l| l != "fr" && l != "en")
+        .is_some_and(|l| !(2..=3).contains(&l.len()) || !l.chars().all(|c| c.is_ascii_lowercase()))
     {
         return bad("language");
     }
@@ -710,6 +757,21 @@ mod tests {
     use super::*;
 
     #[test]
+    fn orientation_defaults_to_auto_and_reads_its_three_values() {
+        assert_eq!(Settings::default().interface.orientation, Orientation::Auto);
+        for (json, want) in [
+            ("\"auto\"", Orientation::Auto),
+            ("\"landscape\"", Orientation::Landscape),
+            ("\"portrait\"", Orientation::Portrait),
+        ] {
+            let s: Settings =
+                serde_json::from_str(&format!("{{\"interface\":{{\"orientation\":{json}}}}}"))
+                    .unwrap();
+            assert_eq!(s.interface.orientation, want);
+        }
+    }
+
+    #[test]
     fn interface_settings_defaults() {
         let s: Settings = serde_json::from_str("{}").unwrap();
         assert_eq!(s.language, None);
@@ -765,7 +827,7 @@ mod tests {
         assert!(s.scraper.media.contains(&MediaKind::Video));
         assert!(!s.scraper.media.contains(&MediaKind::Miximage));
         assert_eq!(s.scraper.fields, vec![gu_library::ScrapeField::Genre]);
-        assert!(s.scraper.overwrite && !s.scraper.during_game);
+        assert!(s.scraper.overwrite && !s.scraper.during_game && s.scraper.auto);
         assert_eq!(s.scraper.retry_days, 30);
     }
 
@@ -826,8 +888,19 @@ mod tests {
         assert_eq!(s.input.exit_buttons, vec!["select", "start"]);
         assert!(s.input.profiles.is_empty() && s.input.keyboard.is_empty());
         assert!(s.library.hidden_systems.is_empty() && s.library.system_order.is_empty());
-        assert!(!s.updates.enabled && s.updates.endpoint.is_empty());
+        assert!(s.updates.enabled && s.updates.endpoint.is_empty());
         assert_eq!(validate(&s), Ok(()));
+    }
+
+    #[test]
+    fn update_endpoint_defaults_to_the_github_release() {
+        let mut u = UpdateSettings::default();
+        assert_eq!(
+            u.effective_endpoint(),
+            "https://github.com/Wabfall/GameUnite/releases/latest/download/latest.json"
+        );
+        u.endpoint = "https://example.org/latest.json".into();
+        assert_eq!(u.effective_endpoint(), "https://example.org/latest.json");
     }
 
     #[test]
@@ -890,7 +963,14 @@ mod tests {
             f(&mut s);
             assert_eq!(validate(&s), Err(format!("setting_invalid:{what}")));
         };
-        bad(&|s| s.language = Some("de".into()), "language");
+        bad(&|s| s.language = Some("../en".into()), "language");
+        bad(&|s| s.language = Some("EN".into()), "language");
+        // Every language the interface offers can be saved.
+        for id in crate::steam::tests::ui_languages() {
+            let mut s = ok.clone();
+            s.language = Some(id.clone());
+            assert_eq!(validate(&s), Ok(()), "{id}");
+        }
         bad(&|s| s.launch.kill_after_s = 0, "launch.killAfterS");
         bad(&|s| s.display.overscan = 6, "display.overscan");
         bad(&|s| s.remote.port = 80, "remote.port");

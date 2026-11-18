@@ -1,6 +1,7 @@
 //! GameUnite's app crate: the desktop entry point (`main.rs`) and, on mobile, Tauri's
 //! `mobile_entry_point` both run [`run`].
 
+mod android_apps;
 // The Android release check; kept in the test build so its `FakeHttp` tests run on desktop.
 #[cfg(any(target_os = "android", test))]
 mod android_update;
@@ -10,6 +11,7 @@ mod commands_android;
 mod commands_downloads;
 mod commands_frontends;
 mod commands_linux;
+mod commands_phone;
 mod commands_remote;
 mod commands_remote_client;
 mod commands_roots;
@@ -24,12 +26,16 @@ mod console;
 #[cfg(target_os = "android")]
 mod credentials_android;
 mod downloads;
+#[cfg(all(desktop, feature = "e2e-bridge"))]
+mod e2e_bridge;
 mod events;
 mod foreground;
 #[cfg(desktop)]
 mod input;
 mod install;
-#[cfg(desktop)]
+#[cfg(target_os = "android")]
+mod logcat;
+mod panic_log;
 mod protocol;
 mod remote;
 mod remote_wake;
@@ -67,14 +73,27 @@ fn init_logging(dir: &std::path::Path) -> Option<tracing_appender::non_blocking:
     let filter = tracing_subscriber::filter::Targets::new()
         .with_default(tracing::Level::INFO)
         .with_target("gilrs", tracing::Level::ERROR);
+    let file = tracing_subscriber::fmt::layer()
+        .with_writer(writer)
+        .with_ansi(false);
+    // Android: logcat too (a release build's files folder cannot be read from outside).
+    #[cfg(target_os = "android")]
     tracing_subscriber::registry()
+        .with(file)
         .with(
             tracing_subscriber::fmt::layer()
-                .with_writer(writer)
-                .with_ansi(false),
+                .with_writer(logcat::Line::default)
+                .with_ansi(false)
+                .without_time(),
         )
         .with(filter)
         .init();
+    #[cfg(not(target_os = "android"))]
+    tracing_subscriber::registry()
+        .with(file)
+        .with(filter)
+        .init();
+    panic_log::install();
     Some(guard)
 }
 
@@ -88,7 +107,10 @@ static LOG_GUARD: std::sync::OnceLock<tracing_appender::non_blocking::WorkerGuar
 fn android_boot(app: &tauri::App) -> anyhow::Result<()> {
     use gu_android::GuAndroidExt;
     let files = app.gu_android().files_dir().map_err(anyhow::Error::msg)?;
-    let paths = AppPaths::in_dir(std::path::Path::new(&files));
+    let mut paths = AppPaths::in_dir(std::path::Path::new(&files));
+    // The app's own files dir, not a portable install next to an executable (Settings >
+    // About said "portable" on Android).
+    paths.portable = false;
     paths.ensure_dirs()?;
     if let Some(guard) = init_logging(&paths.log_dir) {
         let _ = LOG_GUARD.set(guard);
@@ -103,7 +125,9 @@ fn android_boot(app: &tauri::App) -> anyhow::Result<()> {
     state.set_secrets(credentials_android::secrets(app.handle()));
     state.set_host_env(commands_android::host_env(app.handle().clone()));
     state.set_intent_host(commands_android::intent_host(app.handle().clone()));
+    state.set_android_install_host(commands_android::android_install_host(app.handle().clone()));
     state.set_storage(commands_android::storage(app.handle().clone()));
+    state.set_android_apps_source(commands_android::apps_source(app.handle().clone()));
     app.manage(state);
     Ok(())
 }
@@ -142,6 +166,8 @@ pub fn run() {
             std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", paths.cache_dir.join("webview"));
         }
         let _ = paths.ensure_dirs();
+        // Before the console commands too: they install emulators.
+        let moved = paths.migrate_emulators();
         if let Some(cmd) = cli.as_ref().filter(|c| c.is_console()) {
             console::attach();
             std::process::exit(console::run(cmd, &paths));
@@ -153,6 +179,15 @@ pub fn run() {
         }
         let log = init_logging(&paths.log_dir);
         tracing::info!("GameUnite {} starting", env!("CARGO_PKG_VERSION"));
+        match moved {
+            Ok(Some(from)) => tracing::info!(
+                "installed emulators moved from {} to {}",
+                from.display(),
+                paths.emulators_dir().display()
+            ),
+            Ok(None) => {}
+            Err(e) => tracing::warn!("moving the installed emulators folder: {e}"),
+        }
         let had_settings = paths.settings_path().is_file();
         let state = match AppState::load(paths) {
             Ok(s) => s,
@@ -195,10 +230,9 @@ pub fn run() {
     if let Some(state) = desktop_state {
         builder = builder.manage(state);
     }
-    #[cfg(desktop)]
-    {
-        builder = builder.register_asynchronous_uri_scheme_protocol("gu", protocol::handler);
-    }
+    // Images, videos and theme files: `gu://localhost/…`, or `http://gu.localhost/…` on
+    // Windows and Android (WebView2 and the Android WebView route custom schemes that way).
+    builder = builder.register_asynchronous_uri_scheme_protocol("gu", protocol::handler);
     let app = builder
         .invoke_handler(tauri::generate_handler![
             commands::ui_settings,
@@ -295,6 +329,8 @@ pub fn run() {
             commands_downloads::install_target,
             commands_downloads::uninstall_game,
             commands_downloads::set_library_dir,
+            commands_phone::phone_form_start,
+            commands_phone::phone_form_stop,
             commands_stores::store_connect,
             commands_stores::store_connect_code,
             commands_stores::store_login_url,
@@ -322,6 +358,8 @@ pub fn run() {
             commands::choose_emulator_path,
             commands::add_emulator_dir,
             commands::install_emulator,
+            commands::check_emulator_updates,
+            commands::update_all_emulators,
             commands::uninstall_emulator,
             commands::guided_install,
             commands::install_core,
@@ -361,16 +399,23 @@ pub fn run() {
             commands_remote_client::remote_install,
             commands_remote_client::remote_resync,
             commands_android::set_home_app,
+            commands_android::set_orientation,
             commands_android::android_resumed,
             #[cfg(target_os = "android")]
             commands_update_android::check_update,
             #[cfg(target_os = "android")]
             commands_update_android::install_update,
+            commands_android::android_install,
+            commands_android::android_open_unknown_sources,
+            commands_android::android_open_usage_access,
+            commands_android::android_move_to_back,
         ])
         .setup(move |app| {
             #[cfg(target_os = "android")]
             android_boot(app)
                 .map_err(|e| -> Box<dyn std::error::Error> { format!("{e:#}").into() })?;
+            #[cfg(all(desktop, feature = "e2e-bridge"))]
+            e2e_bridge::start_if_asked(app);
             let handle = app.handle().clone();
             commands::start_import(handle.clone());
             rom_watch::restart(&handle);
@@ -387,6 +432,7 @@ pub fn run() {
             #[cfg(desktop)]
             if !isolated {
                 updates::check_at_startup(handle.clone());
+                commands::check_emulator_updates_at_startup(handle.clone());
                 state.sync_autostart();
             }
             #[cfg(target_os = "android")]
@@ -422,6 +468,13 @@ pub fn run() {
         {
             sleep::on_focus(handle, focused);
         } else if let tauri::RunEvent::Exit = event {
+            // A clean-up step (remote server, ES-DE write, a pad or session thread) could hang
+            // and leave the process running with no window: it ends after 3 s whatever happens.
+            std::thread::spawn(|| {
+                std::thread::sleep(std::time::Duration::from_secs(3));
+                tracing::warn!("exit: clean-up took over 3 s, ending the process");
+                std::process::exit(0);
+            });
             let state = handle.state::<AppState>();
             remote::stop_local(handle);
             state.end_active_on_exit();
@@ -429,6 +482,7 @@ pub fn run() {
             if let Err(e) = state.flush_esde() {
                 tracing::warn!("ES-DE write at exit: {e:#}");
             }
+            std::process::exit(0);
         }
     });
 }

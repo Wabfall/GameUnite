@@ -2,7 +2,7 @@
   import type { GameSummary } from "../lib/bindings/GameSummary";
   import type { RemoteRef } from "../lib/bindings/RemoteRef";
   import { hostDownload, statusLine } from "../lib/downloads";
-  import { lang, t } from "../lib/i18n";
+  import { t } from "../lib/i18n";
   import { ui } from "../lib/ui.svelte";
   import DownloadRing from "./DownloadRing.svelte";
 
@@ -18,7 +18,7 @@
   <div class="install-panel downloading" data-download={dl.key}>
     <div class="ip-head">
       <DownloadRing {fraction} size={40} label={dl.name} showPercent />
-      <span>{statusLine(dl, lang())}</span>
+      <span>{statusLine(dl)}</span>
     </div>
     {#if dl.backend === "steam" && dl.state.kind === "waitingForClient"}
       <span class="ip-target">{t("download.confirm_on_host", { host: hostName })}</span>

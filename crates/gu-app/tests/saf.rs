@@ -218,3 +218,62 @@ fn extensions(system: &str) -> Vec<String> {
         .map(|s| s.extensions.clone())
         .unwrap_or_default()
 }
+
+/// The import reads the library roots through the storage it is given: on Android the SAF
+/// bridge. It used to build its own local-file storage, which sees nothing in a `content://`
+/// tree: a folder picked on the phone gave no game at all.
+#[test]
+fn the_import_reads_a_saf_root_through_the_given_storage() {
+    use gu_app::settings::{LibrarySettings, PcGamesSettings, Settings};
+    use std::sync::Arc;
+
+    let home = tempfile::tempdir().unwrap();
+    let paths = gu_core::AppPaths::in_dir(&home.path().join("gameunite"));
+    paths.ensure_dirs().unwrap();
+    let saf = FakeSaf::new();
+    let settings = Settings {
+        library: LibrarySettings {
+            roots: vec![LibraryRoot {
+                id: "phone".into(),
+                path: "/storage/emulated/0/ROMs".into(),
+                tree: Some(saf.tree.clone()),
+                system: None,
+                watch: false,
+            }],
+            ..LibrarySettings::default()
+        },
+        pc_games: PcGamesSettings {
+            steam: false,
+            epic: false,
+            ubisoft: false,
+            gog: false,
+            ea: false,
+            battlenet: false,
+            xbox: false,
+            show_owned: false,
+            ..PcGamesSettings::default()
+        },
+        ..Settings::default()
+    };
+
+    let (report, _) = gu_app::pipeline::run_import_with_steam(
+        &paths,
+        &settings,
+        home.path(),
+        None,
+        Arc::new(saf),
+        &[],
+    )
+    .unwrap();
+
+    assert!(report.added >= 2, "games added: {}", report.added);
+    let lib = gu_library::Library::open(&paths.db_path()).unwrap();
+    let snes = lib
+        .count_games(&gu_library::GameQuery {
+            system: Some("snes".into()),
+            limit: 100,
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(snes, 2, "Mario and Zelda");
+}

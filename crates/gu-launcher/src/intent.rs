@@ -50,12 +50,17 @@ pub struct IntentCtx<'a> {
     pub rom_path: Option<&'a str>,
     /// `%ROMSAF%` (and `%ROMPROVIDER%` until a FileProvider URI is available).
     pub rom_saf: &'a str,
+    /// Text of the game file, for `%INJECT%` and `%FILEINJECT%` (only the first line is used).
+    /// `None` when the file could not be read.
+    pub rom_content: Option<&'a str>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum IntentError {
     #[error("this emulator needs a file path but no path is known")]
     NeedsFilePath,
+    #[error("this command reads the game file, which could not be read")]
+    NeedsFileContent,
     #[error("unknown variable {0} in Android launch command")]
     UnknownVariable(String),
     #[error("empty Android launch command")]
@@ -224,6 +229,13 @@ fn parse_component(component: &str) -> Result<(String, Option<String>), IntentEr
 }
 
 fn expand_value(value: &str, ctx: &IntentCtx<'_>, package: &str) -> Result<String, IntentError> {
+    // `%INJECT%=<anything>` and a bare `%FILEINJECT%` both stand for the first line of the game file.
+    if value == "%FILEINJECT%" || value.starts_with("%INJECT%=") {
+        return ctx
+            .rom_content
+            .and_then(first_line)
+            .ok_or(IntentError::NeedsFileContent);
+    }
     let mut out = String::with_capacity(value.len());
     let mut last = 0;
     for m in RE_VAR.find_iter(value) {
@@ -233,6 +245,16 @@ fn expand_value(value: &str, ctx: &IntentCtx<'_>, package: &str) -> Result<Strin
     }
     out.push_str(&value[last..]);
     Ok(out)
+}
+
+/// The first non-blank line of a game file, trimmed, without a leading UTF-8 BOM.
+fn first_line(content: &str) -> Option<String> {
+    // `trim` does not remove U+FEFF, so the BOM is stripped from each line (it can only start the file).
+    content
+        .lines()
+        .map(|line| line.trim_start_matches('\u{feff}').trim())
+        .find(|line| !line.is_empty())
+        .map(str::to_string)
 }
 
 fn resolve_var(var: &str, ctx: &IntentCtx<'_>, package: &str) -> Result<String, IntentError> {
@@ -348,7 +370,79 @@ mod tests {
             component,
             rom_path,
             rom_saf,
+            rom_content: None,
         }
+    }
+
+    fn ctx_with_content<'a>(component: &'a str, rom_content: Option<&'a str>) -> IntentCtx<'a> {
+        IntentCtx {
+            component,
+            rom_path: None,
+            rom_saf: "content://x",
+            rom_content,
+        }
+    }
+
+    #[test]
+    fn gamenative_takes_the_app_id_from_the_game_file() {
+        let spec = parse_intent(
+            "%EMULATOR_GAMENATIVE% %ACTION%=app.gamenative.LAUNCH_GAME %EXTRA_game_source%=STEAM %EXTRAINTEGER_app_id%=%INJECT%=%ROM%",
+            &ctx_with_content("app.gamenative/.MainActivity", Some("\u{feff} 620\n")),
+        )
+        .unwrap();
+        assert_eq!(spec.package, "app.gamenative");
+        assert_eq!(
+            spec.activity.as_deref(),
+            Some("app.gamenative.MainActivity")
+        );
+        assert_eq!(spec.action.as_deref(), Some("app.gamenative.LAUNCH_GAME"));
+        assert_eq!(spec.extras["game_source"], Extra::Str("STEAM".into()));
+        assert_eq!(spec.extras["app_id"], Extra::Int(620));
+    }
+
+    #[test]
+    fn fileinject_sets_the_package_from_the_first_line() {
+        let spec = parse_intent(
+            "%ANDROIDAPP%=%FILEINJECT%",
+            &ctx_with_content("", Some("com.foo.game")),
+        )
+        .unwrap();
+        assert_eq!(spec.package, "com.foo.game");
+        assert_eq!(spec.activity, None);
+    }
+
+    #[test]
+    fn fileinject_sets_the_activity_when_the_line_has_one() {
+        let spec = parse_intent(
+            "%ANDROIDAPP%=%FILEINJECT%",
+            &ctx_with_content("", Some("com.foo/.Main")),
+        )
+        .unwrap();
+        assert_eq!(spec.package, "com.foo");
+        assert_eq!(spec.activity.as_deref(), Some("com.foo.Main"));
+    }
+
+    #[test]
+    fn inject_skips_blank_lines_and_strips_the_bom() {
+        let spec = parse_intent(
+            "%EMULATOR_X% %EXTRAINTEGER_app_id%=%INJECT%=%ROM%",
+            &ctx_with_content("a/b", Some("\u{feff}\n  \r\n 42 \r\nignored\n")),
+        )
+        .unwrap();
+        assert_eq!(spec.extras["app_id"], Extra::Int(42));
+    }
+
+    #[test]
+    fn inject_without_content_needs_the_file() {
+        for content in [None, Some(""), Some("  \n\u{feff}\n")] {
+            let err = parse_intent(
+                "%EMULATOR_X% %EXTRAINTEGER_app_id%=%INJECT%=%ROM%",
+                &ctx_with_content("a/b", content),
+            );
+            assert_eq!(err, Err(IntentError::NeedsFileContent), "{content:?}");
+        }
+        let err = parse_intent("%ANDROIDAPP%=%FILEINJECT%", &ctx_with_content("", None));
+        assert_eq!(err, Err(IntentError::NeedsFileContent));
     }
 
     #[test]
@@ -359,6 +453,7 @@ mod tests {
                 component: "com.retroarch.aarch64/com.retroarch.browser.retroactivity.RetroActivityFuture",
                 rom_path: Some("/storage/emulated/0/ROMs/snes/Mario.sfc"),
                 rom_saf: "content://com.android.externalstorage.documents/tree/primary%3AROMs/document/primary%3AROMs%2Fsnes%2FMario.sfc",
+                rom_content: None,
             },
         )
         .unwrap();
@@ -387,6 +482,7 @@ mod tests {
                 component: "org.dolphinemu.dolphinemu/.ui.main.MainActivity",
                 rom_path: None,
                 rom_saf: "content://x/doc",
+                rom_content: None,
             },
         )
         .unwrap();
@@ -403,6 +499,7 @@ mod tests {
                 component: "a/b",
                 rom_path: None,
                 rom_saf: "content://x",
+                rom_content: None,
             },
         );
         assert!(matches!(err, Err(IntentError::NeedsFilePath)));
@@ -638,13 +735,7 @@ mod tests {
 
     #[test]
     fn unsupported_catalog_variables_are_errors() {
-        for var in [
-            "%ROMPATHRAW%",
-            "%FILEINJECT%",
-            "%INJECT%",
-            "%STARTDIR%",
-            "%ROMRAWWIN%",
-        ] {
+        for var in ["%ROMPATHRAW%", "%STARTDIR%", "%ROMRAWWIN%"] {
             let template = format!("%EMULATOR_X% %EXTRA_A%={var}");
             let err = parse_intent(
                 &template,

@@ -39,6 +39,12 @@ pub struct Seen {
 /// Pads of the XInput pass (RawInput off) in their order, with the GUID of the same pad in the
 /// RawInput pass (n-th pad of the same vendor and product).
 pub fn merge(raw: &[Seen], xinput: &[Seen]) -> Vec<Pad> {
+    merge_on(raw, xinput, cfg!(windows))
+}
+
+/// `merge` for a host with XInput (Windows) or without: elsewhere SDL may still give an Xbox pad
+/// a player index (HIDAPI), but no emulator has an XInput device to bind it to.
+pub fn merge_on(raw: &[Seen], xinput: &[Seen], has_xinput: bool) -> Vec<Pad> {
     let mut used = vec![false; raw.len()];
     xinput
         .iter()
@@ -63,7 +69,7 @@ pub fn merge(raw: &[Seen], xinput: &[Seen]) -> Vec<Pad> {
                 kind,
                 sensors: x.sensors,
                 index: i as u32,
-                xinput_slot: (kind == PadType::Xbox && x.player_index >= 0)
+                xinput_slot: (has_xinput && kind == PadType::Xbox && x.player_index >= 0)
                     .then_some(x.player_index as u32),
             }
         })
@@ -203,6 +209,13 @@ impl Sdl3 {
 
 impl PadSource for Sdl3 {
     fn pads(&self) -> Vec<Pad> {
+        // The RawInput hint only exists on Windows: elsewhere both passes would be the same.
+        if !cfg!(windows) {
+            let Some(seen) = self.pass(true) else {
+                return Vec::new();
+            };
+            return merge(&seen, &seen);
+        }
         let (Some(raw), Some(xin)) = (self.pass(true), self.pass(false)) else {
             return Vec::new();
         };
@@ -214,11 +227,17 @@ impl PadSource for Sdl3 {
 mod tests {
     use super::*;
 
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
     #[test]
     fn windows_keeps_loading_sdl3_dll() {
         assert_eq!(SDL_LIBRARY, "SDL3.dll");
         assert_eq!(SDL_ENV, "GU_SDL3_DLL");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_loads_the_system_sdl3() {
+        assert_eq!(SDL_LIBRARY, "libSDL3.so.0");
     }
 
     #[cfg(target_os = "macos")]
@@ -258,7 +277,7 @@ mod tests {
                 ..seen("Xbox 360 Controller", "xin-x2", 0x045e, 0x028e)
             },
         ];
-        let pads = merge(&raw, &xin);
+        let pads = merge_on(&raw, &xin, true);
         assert_eq!(pads.len(), 3);
         assert_eq!(
             (
@@ -273,5 +292,20 @@ mod tests {
         assert_eq!(pads[2].xinput_slot, Some(1));
         assert_eq!(pads[1].kind, PadType::Ps4);
         assert_eq!(pads[1].xinput_slot, None);
+    }
+
+    #[test]
+    fn no_xinput_slot_without_xinput() {
+        let x = Seen {
+            player_index: 0,
+            ..seen("Xbox Wireless Controller", "g", 0x045e, 0x0b13)
+        };
+        let one = std::slice::from_ref(&x);
+        let pads = merge_on(one, one, false);
+        assert_eq!(pads[0].kind, PadType::Xbox);
+        assert_eq!(
+            pads[0].xinput_slot, None,
+            "Dolphin gets SDL/0/<name> on macOS"
+        );
     }
 }

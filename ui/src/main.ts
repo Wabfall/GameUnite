@@ -6,11 +6,14 @@ import "@fontsource/inter-tight/600.css";
 import "@fontsource/inter-tight/700.css";
 import "@fontsource/inter-tight/800.css";
 import "./styles/salon.css";
+import "./styles/formats.css";
+import "./styles/touch.css";
 import { mount } from "svelte";
 import App from "./App.svelte";
 import { api } from "./lib/api";
 import { applyDisplay } from "./lib/display";
 import { setLanguage, t } from "./lib/i18n";
+import { applyFormat } from "./lib/screen";
 import { applyTheme } from "./lib/theme";
 import { ui } from "./lib/ui.svelte";
 
@@ -43,9 +46,11 @@ async function start(): Promise<void> {
       const p = await api.padState().catch(() => null);
       if (p?.connected) ui.pad = { kind: p.kind, name: p.name };
     }, 1000);
+  ui.format = applyFormat();
   mount(App, { target: document.getElementById("app")! });
   if (theme?.warning) ui.notify(t("theme.broken"));
   window.addEventListener("resize", () => {
+    ui.format = applyFormat();
     if (ui.settings) applyDisplay(ui.settings.display);
   });
 }

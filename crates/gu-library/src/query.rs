@@ -128,6 +128,12 @@ pub struct GameDetail {
     pub collections: Vec<CollectionRef>,
     /// The host this game lives on, or the one that has an alternative copy.
     pub remote: Option<RemoteRef>,
+    /// Store key of a PC game (`steam:620`): its own path locally, the host's key for a remote row.
+    pub store_key: Option<String>,
+    /// App that can run this game on this device (`GameNative`); filled by the app, Android only.
+    pub local_runner: Option<String>,
+    /// Why its file cannot start (`empty`, `encrypted-3ds`); filled by the app from the file.
+    pub rom_issue: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -419,7 +425,12 @@ impl GameQuery {
             conds.push(e.to_string());
         }
         if let Some(s) = &self.system {
-            conds.push("g.system_id = ?".into());
+            if s == PC_SYSTEM {
+                // One "PC" for the user: store games and ES-DE's Windows shortcuts.
+                conds.push(format!("g.system_id IN (?, '{ESDE_WINDOWS}')"));
+            } else {
+                conds.push("g.system_id = ?".into());
+            }
             params.push(Value::Text(s.clone()));
         }
         if !self.systems.is_empty() {
@@ -655,7 +666,8 @@ impl Library {
         let mut detail = self.conn.query_row(
             "SELECT g.path, g.is_dir, g.description, g.release_date, g.developer, g.publisher, g.players_min, \
              g.launch_uri, g.alt_emulator, g.folderlink, g.install_dir, u.emulator_override, u.disc_choice, g.install_uri, \
-             g.remote_host, g.remote_game, g.remote_alt_host, g.remote_alt_game \
+             g.remote_host, g.remote_game, g.remote_alt_host, g.remote_alt_game, \
+             CASE WHEN g.system_id = 'pcgames' AND g.remote_host IS NULL THEN g.path ELSE g.store_key END \
              FROM games g LEFT JOIN game_user u ON u.game_id = g.id WHERE g.id = ?1",
             [id],
             |r| {
@@ -682,6 +694,9 @@ impl Library {
                         r.get(16)?,
                         r.get(17)?,
                     ),
+                    store_key: r.get(18)?,
+                    local_runner: None,
+                    rom_issue: None,
                 })
             },
         )?;
@@ -763,7 +778,9 @@ impl Library {
                 art_game: r.get(8)?,
             })
         })?;
-        Ok(rows.collect::<rusqlite::Result<_>>()?)
+        let mut rows: Vec<SystemRow> = rows.collect::<rusqlite::Result<_>>()?;
+        fold_windows_into_pc(&mut rows);
+        Ok(rows)
     }
 
     /// Every collection, automatic ones first; `include_hidden` adds the hidden ones.
@@ -819,8 +836,59 @@ impl Library {
     }
 }
 
+/// The store games' system, and ES-DE's Windows system (its `.bat` and `.lnk` shortcuts).
+const PC_SYSTEM: &str = "pcgames";
+const ESDE_WINDOWS: &str = "windows";
+
+/// ES-DE's "Windows" and GameUnite's "PC" are both PC games: one tile, counted together
+/// (each game keeps its own system, so it still starts as before).
+fn fold_windows_into_pc(rows: &mut Vec<SystemRow>) {
+    let Some(w) = rows.iter().position(|r| r.id == ESDE_WINDOWS) else {
+        return;
+    };
+    let Some(p) = rows.iter().position(|r| r.id == PC_SYSTEM) else {
+        return;
+    };
+    let win = rows.remove(w);
+    let pc = &mut rows[if w < p { p - 1 } else { p }];
+    pc.game_count += win.game_count;
+    if pc.art_game.is_none() {
+        pc.art_game = win.art_game;
+    }
+}
+
 #[cfg(test)]
 mod tests {
+
+    fn sys_row(id: &str, n: i64) -> SystemRow {
+        SystemRow {
+            id: id.into(),
+            name: id.into(),
+            full_name: id.into(),
+            manufacturer: None,
+            year: None,
+            sort_order: 0,
+            alt_emulator: None,
+            game_count: n,
+            art_game: None,
+        }
+    }
+
+    #[test]
+    fn windows_shortcuts_fold_into_the_pc_tile() {
+        let mut rows = vec![
+            sys_row("windows", 16),
+            sys_row("snes", 3),
+            sys_row("pcgames", 46),
+        ];
+        fold_windows_into_pc(&mut rows);
+        let ids: Vec<_> = rows.iter().map(|r| (r.id.as_str(), r.game_count)).collect();
+        assert_eq!(ids, vec![("snes", 3), ("pcgames", 62)]);
+        // Without store games, ES-DE's Windows stays as it is.
+        let mut alone = vec![sys_row("windows", 2)];
+        fold_windows_into_pc(&mut alone);
+        assert_eq!(alone.len(), 1);
+    }
     use super::*;
     use crate::{ImportBatch, ImportCollection, ImportGame, ImportSystem, Library, SeedUser};
     use gu_core::{MediaKind, SystemInfo};

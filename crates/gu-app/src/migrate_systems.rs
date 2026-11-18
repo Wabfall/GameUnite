@@ -42,7 +42,7 @@ pub fn plan(catalog: &[System], esde_bundled: &[SystemDef]) -> Plan {
     let mut out = Plan::default();
     for def in esde_bundled {
         let same = catalog.iter().find(|s| s.id == def.name).is_some_and(|s| {
-            same_extensions(&s.extensions, &def.extensions)
+            same_extensions(s.extensions_for(platform), &def.extensions)
                 && catalog_commands(s, platform) == command_list(&def.commands)
         });
         if same {
@@ -141,12 +141,12 @@ mod tests {
                     &[("Snes9x", "%EMULATOR_RETROARCH% %ROM%")],
                 ),
                 None,
-                gu_core::Platform::Windows,
+                gu_core::platform::current(),
             ),
             gu_systems::convert::from_esde(
                 &def("nes", &[".nes"], &[("Mesen", "%EMULATOR_RETROARCH% %ROM%")]),
                 None,
-                gu_core::Platform::Windows,
+                gu_core::platform::current(),
             ),
         ];
         let esde = vec![

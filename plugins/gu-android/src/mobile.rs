@@ -3,8 +3,15 @@
 use serde::{Deserialize, Serialize};
 use tauri::{plugin::PluginHandle, Runtime};
 
-use crate::{PadInfo, SafEntry, SafFolder};
+use crate::{AndroidApp, AppIcons, PadInfo, SafEntry, SafFolder};
 use gu_launcher::IntentSpec;
+
+#[derive(Serialize)]
+struct AppIconArgs<'a> {
+    package: &'a str,
+    icon: &'a str,
+    banner: &'a str,
+}
 
 #[derive(Serialize)]
 struct SetHomeAppArgs {
@@ -71,6 +78,11 @@ struct LocalPath {
     path: Option<String>,
 }
 
+#[derive(Serialize)]
+struct PackageArgs<'a> {
+    package: &'a str,
+}
+
 /// Handle to the Kotlin `GuAndroidPlugin`.
 pub struct GuAndroid<R: Runtime>(pub(crate) PluginHandle<R>);
 
@@ -93,6 +105,17 @@ impl<R: Runtime> GuAndroid<R> {
     pub fn set_home_app(&self, on: bool) -> Result<(), String> {
         self.0
             .run_mobile_plugin("setHomeApp", SetHomeAppArgs { on })
+            .map_err(|e| e.to_string())
+    }
+
+    /// `auto`, `landscape` or `portrait` (the activity's requested orientation).
+    pub fn set_orientation(&self, mode: &str) -> Result<(), String> {
+        #[derive(Serialize)]
+        struct Args<'a> {
+            mode: &'a str,
+        }
+        self.0
+            .run_mobile_plugin("setOrientation", Args { mode })
             .map_err(|e| e.to_string())
     }
 
@@ -139,6 +162,27 @@ impl<R: Runtime> GuAndroid<R> {
             .map_err(|e| e.to_string())
     }
 
+    /// Launchable apps (phone and TV launchers), one entry per package.
+    pub fn apps(&self) -> Result<Vec<AndroidApp>, String> {
+        self.0
+            .run_mobile_plugin("apps", ())
+            .map_err(|e| e.to_string())
+    }
+
+    /// Writes the app's icon and, when it has one, its banner as PNG files.
+    pub fn app_icon(&self, package: &str, icon: &str, banner: &str) -> Result<AppIcons, String> {
+        self.0
+            .run_mobile_plugin(
+                "appIcon",
+                AppIconArgs {
+                    package,
+                    icon,
+                    banner,
+                },
+            )
+            .map_err(|e| e.to_string())
+    }
+
     /// Opens Android's folder picker; the tree URI is kept by the user's permission.
     pub fn pick_folder(&self) -> Result<SafFolder, String> {
         self.0
@@ -175,6 +219,41 @@ impl<R: Runtime> GuAndroid<R> {
     pub fn install_apk(&self, path: &str) -> Result<(), String> {
         self.0
             .run_mobile_plugin("installApk", InstallArgs { path })
+            .map_err(|e| e.to_string())
+    }
+
+    /// Opens the Play Store page of `package`, falling back to its https page.
+    pub fn open_store(&self, package: &str) -> Result<(), String> {
+        self.0
+            .run_mobile_plugin("openStore", PackageArgs { package })
+            .map_err(|e| e.to_string())
+    }
+
+    /// Opens the F-Droid page of `package`, falling back to its web page.
+    pub fn open_fdroid(&self, package: &str) -> Result<(), String> {
+        self.0
+            .run_mobile_plugin("openFdroid", PackageArgs { package })
+            .map_err(|e| e.to_string())
+    }
+
+    /// Android's "install unknown apps" screen for GameUnite.
+    pub fn open_unknown_sources(&self) -> Result<(), String> {
+        self.0
+            .run_mobile_plugin("openUnknownSources", ())
+            .map_err(|e| e.to_string())
+    }
+
+    /// Sends the app to the background.
+    pub fn move_to_back(&self) -> Result<(), String> {
+        self.0
+            .run_mobile_plugin("moveToBack", ())
+            .map_err(|e| e.to_string())
+    }
+
+    /// Android's usage-access screen, for exact play time (A1.2).
+    pub fn open_usage_access(&self) -> Result<(), String> {
+        self.0
+            .run_mobile_plugin("openUsageAccess", ())
             .map_err(|e| e.to_string())
     }
 }

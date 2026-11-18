@@ -1,8 +1,10 @@
 //! Tauri commands: thin wrappers over `AppState`, run off the main thread.
 
+#[cfg(desktop)]
+use crate::events::UpdateInfo;
 use crate::events::{
     About, EventScripts, InputMap, LibraryChanged, ModeChange, ModeView, PadChanged, ScrapeStatus,
-    Screensaver, ScriptReport, SettingsChanged, UiSettings, UpdateInfo,
+    Screensaver, ScriptReport, SettingsChanged, UiSettings,
 };
 use crate::state::{AppState, InstallJob, InstallProgress};
 use gu_app::play::LaunchFailure;
@@ -493,12 +495,16 @@ pub fn stores_status(app: AppHandle) -> StoresStatus {
 /// Saves the key, asks Steam once (so a wrong key or a private profile is reported now),
 /// then starts an import.
 #[tauri::command]
-pub async fn steam_connect(app: AppHandle, key: String) -> CmdResult<usize> {
+pub async fn steam_connect(
+    app: AppHandle,
+    key: String,
+    account: Option<String>,
+) -> CmdResult<usize> {
     let state_app = app.clone();
     let n = blocking(move || {
         state_app
             .state::<AppState>()
-            .steam_connect(&key)
+            .steam_connect(&key, account.as_deref())
             .map_err(err)
     })
     .await?;
@@ -679,6 +685,42 @@ pub fn install_emulator(app: AppHandle, id: String) {
         .queue_install(InstallJob::Install { id });
 }
 
+/// Asks the emulators' authors for newer releases now.
+#[tauri::command(async)]
+pub fn check_emulator_updates(app: AppHandle) -> CmdResult<Vec<gu_app::emulators::EmulatorUpdate>> {
+    app.state::<AppState>()
+        .check_emulator_updates(true)
+        .map_err(err)
+}
+
+/// Queues every available emulator update; returns how many.
+#[tauri::command(async)]
+pub fn update_all_emulators(app: AppHandle) -> usize {
+    app.state::<AppState>().update_all_emulators()
+}
+
+/// At start-up (desktop): `emulator_updates` when installed emulators have newer releases.
+pub fn check_emulator_updates_at_startup(app: AppHandle) {
+    std::thread::spawn(move || {
+        // After the import and the discovery, which use the network too.
+        std::thread::sleep(std::time::Duration::from_secs(20));
+        match app.state::<AppState>().check_emulator_updates(false) {
+            Ok(list) if !list.is_empty() => {
+                tracing::info!(
+                    "emulator updates: {}",
+                    list.iter()
+                        .map(|u| u.name.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                );
+                let _ = app.emit("emulator_updates", list);
+            }
+            Ok(_) => {}
+            Err(e) => tracing::warn!("emulator update check: {e:#}"),
+        }
+    });
+}
+
 #[tauri::command(async)]
 pub fn uninstall_emulator(app: AppHandle, id: String, keep_data: bool) {
     app.state::<AppState>()
@@ -802,6 +844,16 @@ pub fn start_import(app: AppHandle) {
                 }
             }
         };
+        if payload.ok && payload.added > 0 {
+            let state = app.state::<AppState>();
+            if state.settings().scraper.auto {
+                // Complete games need no request and sources that missed a game wait
+                // `retry_days`, so asking for everything is cheap.
+                if let Err(e) = state.scrape(gu_library::ScrapeScope::All, Some(false), None) {
+                    tracing::warn!("automatic scrape: {e:#}");
+                }
+            }
+        }
         if payload.ok {
             let scripts = app.state::<AppState>().run_event(Event::LibraryUpdated);
             for t in scripts.toasts() {

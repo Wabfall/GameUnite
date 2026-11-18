@@ -19,4 +19,16 @@ discChoice: string | null, collections: Array<CollectionRef>,
 /**
  * The host this game lives on, or the one that has an alternative copy.
  */
-remote: RemoteRef | null, };
+remote: RemoteRef | null, 
+/**
+ * Store key of a PC game (`steam:620`): its own path locally, the host's key for a remote row.
+ */
+storeKey: string | null, 
+/**
+ * App that can run this game on this device (`GameNative`); filled by the app, Android only.
+ */
+localRunner: string | null, 
+/**
+ * Why its file cannot start (`empty`, `encrypted-3ds`); filled by the app from the file.
+ */
+romIssue: string | null, };

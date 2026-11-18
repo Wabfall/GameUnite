@@ -4,7 +4,7 @@ use std::marker::PhantomData;
 
 use tauri::Runtime;
 
-use crate::{PadInfo, SafEntry, SafFolder};
+use crate::{AndroidApp, AppIcons, PadInfo, SafEntry, SafFolder};
 use gu_launcher::IntentSpec;
 
 /// No-op handle: there is no Android input device on desktop.
@@ -28,6 +28,11 @@ impl<R: Runtime> GuAndroid<R> {
         Err("Android intents are not available on this platform".into())
     }
 
+    /// Android only: nothing to turn on desktop.
+    pub fn set_orientation(&self, _mode: &str) -> Result<(), String> {
+        Ok(())
+    }
+
     /// Android only: no usage stats on desktop.
     pub fn usage_time(&self, _package: &str, _from: i64, _to: i64) -> Result<Option<f64>, String> {
         Ok(None)
@@ -36,6 +41,16 @@ impl<R: Runtime> GuAndroid<R> {
     /// Android only: no package manager on desktop.
     pub fn packages(&self) -> Result<Vec<String>, String> {
         Ok(Vec::new())
+    }
+
+    /// Android only: no launcher apps on desktop.
+    pub fn apps(&self) -> Result<Vec<AndroidApp>, String> {
+        Err("installed apps are Android only".into())
+    }
+
+    /// Android only: no app icons on desktop.
+    pub fn app_icon(&self, _package: &str, _icon: &str, _banner: &str) -> Result<AppIcons, String> {
+        Err("app icons are Android only".into())
     }
 
     /// Android only: no Storage Access Framework on desktop.
@@ -58,5 +73,30 @@ impl<R: Runtime> GuAndroid<R> {
     /// The system installer only exists on Android.
     pub fn install_apk(&self, _path: &str) -> Result<(), String> {
         Err("the system installer is Android only".into())
+    }
+
+    /// Android only: no Play Store on desktop.
+    pub fn open_store(&self, _package: &str) -> Result<(), String> {
+        Err("the Play Store is Android only".into())
+    }
+
+    /// Android only: no F-Droid on desktop.
+    pub fn open_fdroid(&self, _package: &str) -> Result<(), String> {
+        Err("F-Droid is Android only".into())
+    }
+
+    /// Android only: no "install unknown apps" screen here.
+    pub fn open_unknown_sources(&self) -> Result<(), String> {
+        Err("unknown app sources are Android only".into())
+    }
+
+    /// Android only: the window is closed on desktop.
+    pub fn move_to_back(&self) -> Result<(), String> {
+        Err("moving to the background is Android only".into())
+    }
+
+    /// Android only: no usage access on desktop.
+    pub fn open_usage_access(&self) -> Result<(), String> {
+        Err("usage access is Android only".into())
     }
 }

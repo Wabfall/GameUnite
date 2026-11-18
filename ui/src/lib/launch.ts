@@ -35,6 +35,7 @@ export function looksLikeGatekeeper(exitCode: number | null, log: string[]): boo
   );
 }
 
+/** One line of a choice dialog. `heading`: a title line between groups, never focused nor picked. */
 export type ChoiceOption = {
   id: string;
   label: string;
@@ -42,6 +43,7 @@ export type ChoiceOption = {
   image?: string;
   disabled?: boolean;
   on?: boolean;
+  heading?: boolean;
 };
 
 export function isFailure(e: unknown): e is LaunchFailure {

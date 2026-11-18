@@ -100,27 +100,27 @@ mod tests {
     #[test]
     fn the_user_choice_wins() {
         let list = vec![
-            c(r"A\pcsx2.exe", Some("2.2.0"), Source::Folder),
-            c(r"B\pcsx2.exe", Some("1.6.0"), Source::Folder),
+            c("A/pcsx2.exe", Some("2.2.0"), Source::Folder),
+            c("B/pcsx2.exe", Some("1.6.0"), Source::Folder),
         ];
-        let p = pick(&list, Some(&PathBuf::from(r"B\pcsx2.exe")), &|_| 0);
-        assert_eq!(p.unwrap().exe, PathBuf::from(r"B\pcsx2.exe"));
+        let p = pick(&list, Some(&PathBuf::from("B/pcsx2.exe")), &|_| 0);
+        assert_eq!(p.unwrap().exe, PathBuf::from("B/pcsx2.exe"));
     }
 
     #[test]
     fn then_the_one_with_the_users_saves_then_the_newest() {
         let list = vec![
-            c(r"A\pcsx2.exe", Some("2.2.0"), Source::Folder),
-            c(r"B\pcsx2.exe", Some("1.6.0"), Source::Folder),
+            c("A/pcsx2.exe", Some("2.2.0"), Source::Folder),
+            c("B/pcsx2.exe", Some("1.6.0"), Source::Folder),
         ];
         let saves = |root: &std::path::Path| if root.ends_with("B") { 40 } else { 0 };
         assert_eq!(
             pick(&list, None, &saves).unwrap().exe,
-            PathBuf::from(r"B\pcsx2.exe")
+            PathBuf::from("B/pcsx2.exe")
         );
         assert_eq!(
             pick(&list, None, &|_| 0).unwrap().exe,
-            PathBuf::from(r"A\pcsx2.exe")
+            PathBuf::from("A/pcsx2.exe")
         );
     }
 
@@ -134,8 +134,8 @@ mod tests {
     #[test]
     fn conflicts_lists_repeated_ids_once() {
         let list = vec![
-            c(r"A\pcsx2.exe", None, Source::Folder),
-            c(r"B\pcsx2.exe", None, Source::Folder),
+            c("A/pcsx2.exe", None, Source::Folder),
+            c("B/pcsx2.exe", None, Source::Folder),
             Candidate {
                 id: "dolphin".into(),
                 ..c(r"B\Dolphin.exe", None, Source::Folder)
@@ -148,11 +148,11 @@ mod tests {
     fn gameunite_install_wins_when_nothing_else_says() {
         let list = vec![
             c(r"Z\pcsx2.exe", Some("9.0"), Source::Folder),
-            c(r"A\pcsx2.exe", Some("1.0"), Source::GameUnite),
+            c("A/pcsx2.exe", Some("1.0"), Source::GameUnite),
         ];
         assert_eq!(
             pick(&list, None, &|_| 0).unwrap().exe,
-            PathBuf::from(r"A\pcsx2.exe")
+            PathBuf::from("A/pcsx2.exe")
         );
     }
 }

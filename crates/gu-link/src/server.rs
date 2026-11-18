@@ -1,7 +1,7 @@
 //! The host's HTTPS server: pairing, library, images, play, quit and status.
 
 use crate::cert::CertPaths;
-use crate::pairing::{Pairing, CODE_TTL_S};
+use crate::pairing::{Pairing, PairingError, CODE_TTL_S};
 use crate::{DownloadsView, Info, InstallRequest, LibraryItem, PlayRequest, Status};
 use axum::extract::{DefaultBodyLimit, Path, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
@@ -137,6 +137,19 @@ fn persist(state: &ServerState) {
     }
 }
 
+/// A refused pairing: its message and the code the client translates.
+fn pairing_refused(e: PairingError) -> Response {
+    let status = match e {
+        PairingError::TooSoon | PairingError::Paused => StatusCode::TOO_MANY_REQUESTS,
+        _ => StatusCode::FORBIDDEN,
+    };
+    (
+        status,
+        Json(json!({"error": e.to_string(), "code": e.code()})),
+    )
+        .into_response()
+}
+
 #[derive(Deserialize)]
 struct PairStart {
     name: String,
@@ -207,9 +220,13 @@ async fn pair_start(
         )
             .into_response();
     }
-    let code = {
+    let started = {
         let mut pairing = lock(&state.pairing);
         pairing.start(&name, unix_now(), &mut rand::rng())
+    };
+    let code = match started {
+        Ok(code) => code,
+        Err(e) => return pairing_refused(e),
     };
     state.api.show_code(&code, &name);
     (StatusCode::ACCEPTED, Json(json!({"expiresIn": CODE_TTL_S}))).into_response()
@@ -234,7 +251,7 @@ async fn pair_finish(
             )
                 .into_response()
         }
-        Err(e) => (StatusCode::FORBIDDEN, Json(json!({"error": e.to_string()}))).into_response(),
+        Err(e) => pairing_refused(e),
     }
 }
 
@@ -724,6 +741,47 @@ mod tests {
         assert_eq!(refused.status(), reqwest::StatusCode::BAD_REQUEST);
         let body: serde_json::Value = refused.json().await.unwrap();
         assert_eq!(body["error"], "unknown game");
+    }
+
+    #[tokio::test]
+    async fn a_second_code_right_away_is_refused() {
+        let (host, dir) = fake();
+        let cert = cert::ensure(&dir.path().join("remote"), "test").unwrap();
+        let server = start(
+            "127.0.0.1:0".parse().unwrap(),
+            &cert,
+            Arc::new(Mutex::new(Pairing::default())),
+            None,
+            host.clone(),
+        )
+        .unwrap();
+        let client = reqwest::Client::builder()
+            .danger_accept_invalid_certs(true)
+            .build()
+            .unwrap();
+        let url = format!("https://{}/v1/pair/start", server.addr);
+        let first = client
+            .post(&url)
+            .json(&json!({"name": "Mac"}))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(first.status(), reqwest::StatusCode::ACCEPTED);
+        let shown = host.code.lock().unwrap().clone();
+        let second = client
+            .post(&url)
+            .json(&json!({"name": "Other"}))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(second.status(), reqwest::StatusCode::TOO_MANY_REQUESTS);
+        let body: serde_json::Value = second.json().await.unwrap();
+        assert_eq!(body["code"], "pairing_wait");
+        assert_eq!(
+            *host.code.lock().unwrap(),
+            shown,
+            "the code on the host's screen stays"
+        );
     }
 
     #[tokio::test]

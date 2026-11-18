@@ -4,12 +4,18 @@ import android.app.Activity
 import android.app.AppOpsManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
+import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.hardware.input.InputManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
@@ -48,16 +54,18 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
 
     private val deviceListener = object : InputManager.InputDeviceListener {
         override fun onInputDeviceAdded(deviceId: Int) {
-            InputDevice.getDevice(deviceId)?.let { if (isPadSource(it.sources)) padChanged(it, true) }
+            InputDevice.getDevice(deviceId)?.let { if (isPad(it)) padChanged(it, true) }
         }
 
         override fun onInputDeviceRemoved(deviceId: Int) {
-            if (deviceId == lastPadId) lastPadId = -1
+            // Only the pad going away changes the glyphs (not a keyboard or a stylus).
+            if (deviceId != lastPadId) return
+            lastPadId = -1
             padChanged(null, false)
         }
 
         override fun onInputDeviceChanged(deviceId: Int) {
-            InputDevice.getDevice(deviceId)?.let { if (isPadSource(it.sources)) padChanged(it, true) }
+            InputDevice.getDevice(deviceId)?.let { if (isPad(it)) padChanged(it, true) }
         }
     }
 
@@ -70,7 +78,11 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
         var instance: GuAndroidPlugin? = null
             private set
 
-        /** Gamepads, D-pads (TV remotes) and joysticks; keyboard text fields stay untouched. */
+        /** A real pad, for the glyphs and the pad list (not a touchpad, keyboard or stylus). */
+        fun isPad(device: InputDevice): Boolean = PadEvents.isPadSource(device.sources, device.isVirtual)
+
+        /** Events to read as navigation: gamepads, D-pads (TV remotes) and joysticks; keyboard
+         * text fields stay untouched. */
         fun isPadSource(source: Int): Boolean =
             source and (
                 InputDevice.SOURCE_GAMEPAD or
@@ -81,6 +93,11 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
         /** Called by `MainActivity.dispatchKeyEvent`. */
         fun handleKey(event: KeyEvent) {
             instance?.onKey(event)
+        }
+
+        /** Called by `MainActivity`'s back callback. */
+        fun handleSystemBack() {
+            instance?.handleSystemBack()
         }
 
         /** Called by `MainActivity.dispatchGenericMotionEvent`. */
@@ -97,7 +114,7 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
         manager?.registerInputDeviceListener(deviceListener, null)
         val first = InputDevice.getDeviceIds().toList()
             .mapNotNull { InputDevice.getDevice(it) }
-            .firstOrNull { isPadSource(it.sources) }
+            .firstOrNull { isPad(it) }
         if (first != null) padChanged(first, true)
     }
 
@@ -105,6 +122,18 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun filesDir(invoke: Invoke) {
         invoke.resolveObject(activity.filesDir.absolutePath)
+    }
+
+    /** `auto` follows the sensor and the system lock; games keep their own orientation. */
+    @Command
+    fun setOrientation(invoke: Invoke) {
+        val mode = invoke.getArgs().getString("mode") ?: "auto"
+        activity.requestedOrientation = when (mode) {
+            "landscape" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            "portrait" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            else -> ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+        }
+        invoke.resolve()
     }
 
     /** Enables or disables the home-screen alias, then lets Android ask which home app to use. */
@@ -171,7 +200,7 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
     fun padInfo(invoke: Invoke) {
         val devices = InputDevice.getDeviceIds().toList().mapNotNull { id: Int ->
             val device = InputDevice.getDevice(id) ?: return@mapNotNull null
-            if (!isPadSource(device.sources)) return@mapNotNull null
+            if (!isPad(device)) return@mapNotNull null
             mapOf(
                 "name" to device.name,
                 "vendorId" to device.vendorId,
@@ -187,12 +216,24 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
         try {
             val args = invoke.getArgs()
             val packageName = args.getString("package")
-            val intent = Intent()
             val activityName = optString(args, "activity")
-            if (activityName != null) {
-                intent.component = ComponentName(packageName, activityName)
+            val intent: Intent
+            if (activityName == null && optString(args, "action") == null && optString(args, "data") == null) {
+                // A bare package: start its own launch activity (phone, then Android TV).
+                val pm = activity.packageManager
+                intent = pm.getLaunchIntentForPackage(packageName)
+                    ?: pm.getLeanbackLaunchIntentForPackage(packageName)
+                    ?: run {
+                        invoke.reject("no launch activity in $packageName")
+                        return
+                    }
             } else {
-                intent.setPackage(packageName)
+                intent = Intent()
+                if (activityName != null) {
+                    intent.component = ComponentName(packageName, activityName)
+                } else {
+                    intent.setPackage(packageName)
+                }
             }
             optString(args, "action")?.let { intent.action = it }
             optString(args, "category")?.let { intent.addCategory(it) }
@@ -218,6 +259,7 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if (args.optBoolean("grantRead", false)) {
                 intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                grantDocuments(intent, packageName, data, args.optJSONObject("extras"))
             }
             activity.startActivity(intent)
             invoke.resolve()
@@ -284,6 +326,86 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
         invoke.resolveObject(names)
     }
 
+    /** Launchable apps (phone and Android TV launchers), one entry per package. */
+    @Command
+    fun apps(invoke: Invoke) {
+        try {
+            val pm = activity.packageManager
+            val found = mutableListOf<Apps.Candidate>()
+            for ((category, launcher) in listOf(
+                Intent.CATEGORY_LAUNCHER to true,
+                Intent.CATEGORY_LEANBACK_LAUNCHER to false
+            )) {
+                val query = Intent(Intent.ACTION_MAIN).addCategory(category)
+                for (info in pm.queryIntentActivities(query, 0)) {
+                    val ai = info.activityInfo ?: continue
+                    val app = ai.applicationInfo ?: continue
+                    val updated = try {
+                        pm.getPackageInfo(ai.packageName, 0).lastUpdateTime / 1000
+                    } catch (e: PackageManager.NameNotFoundException) {
+                        0L
+                    }
+                    found.add(
+                        Apps.Candidate(
+                            packageName = ai.packageName,
+                            activity = ai.name,
+                            label = info.loadLabel(pm).toString(),
+                            isGame = Apps.isGame(Build.VERSION.SDK_INT, app.category, app.flags),
+                            updatedAt = updated,
+                            launcher = launcher
+                        )
+                    )
+                }
+            }
+            val list = org.json.JSONArray()
+            for (c in Apps.dedupe(found)) {
+                list.put(
+                    JSONObject()
+                        .put("package", c.packageName)
+                        .put("activity", c.activity)
+                        .put("label", c.label)
+                        .put("isGame", c.isGame)
+                        .put("updatedAt", c.updatedAt)
+                )
+            }
+            invoke.resolveObject(list)
+        } catch (e: Exception) {
+            invoke.reject(e.message ?: "cannot list the installed apps")
+        }
+    }
+
+    /** Writes the icon (256 px) and, when the app has one, its TV banner as PNG files. */
+    @Command
+    fun appIcon(invoke: Invoke) {
+        try {
+            val args = invoke.getArgs()
+            val packageName = args.getString("package")
+            val pm = activity.packageManager
+            val info = pm.getApplicationInfo(packageName, 0)
+            val icon = writePng(info.loadIcon(pm), 256, 256, java.io.File(args.getString("icon")))
+            val bannerDrawable = info.loadBanner(pm)
+            val banner = bannerDrawable != null && writePng(
+                bannerDrawable,
+                bannerDrawable.intrinsicWidth.takeIf { it > 0 } ?: 320,
+                bannerDrawable.intrinsicHeight.takeIf { it > 0 } ?: 180,
+                java.io.File(args.getString("banner"))
+            )
+            invoke.resolveObject(mapOf("icon" to icon, "banner" to banner))
+        } catch (e: Exception) {
+            invoke.reject(e.message ?: "cannot export the app icon")
+        }
+    }
+
+    private fun writePng(drawable: android.graphics.drawable.Drawable, w: Int, h: Int, file: java.io.File): Boolean {
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        drawable.setBounds(0, 0, w, h)
+        drawable.draw(Canvas(bitmap))
+        file.parentFile?.mkdirs()
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bitmap.recycle()
+        return true
+    }
+
     /**
      * Opens the system folder picker. `ACTION_OPEN_DOCUMENT_TREE` answers through
      * `onActivityResult`, hence [pickFolderResult] rather than a synchronous resolve.
@@ -317,9 +439,14 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
             invoke.reject(e.message ?: "the folder permission was refused")
             return
         }
-        invoke.resolveObject(
-            mapOf("tree" to uri.toString(), "path" to Saf.displayPath(uri))
-        )
+        // Never let a provider's odd URI crash the app (it closed after the folder was picked).
+        try {
+            invoke.resolveObject(
+                mapOf("tree" to uri.toString(), "path" to Saf.displayPath(uri))
+            )
+        } catch (e: Exception) {
+            invoke.reject(e.message ?: "cannot read the chosen folder")
+        }
     }
 
     /** Direct children of a document in a picked tree (name, document URI, size, date). */
@@ -361,6 +488,78 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
         invoke.resolveObject(mapOf("path" to Saf.localPath(uri)))
     }
 
+    /** Opens the Play Store page, then its https page when no store app handles it. */
+    @Command
+    fun openStore(invoke: Invoke) {
+        try {
+            installer.openStore(invoke.getArgs().getString("package"))
+            invoke.resolve()
+        } catch (e: Exception) {
+            invoke.reject(e.message ?: "no store handles this package")
+        }
+    }
+
+    /** Opens the F-Droid page, then its web page when the app is not installed. */
+    @Command
+    fun openFdroid(invoke: Invoke) {
+        try {
+            installer.openFdroid(invoke.getArgs().getString("package"))
+            invoke.resolve()
+        } catch (e: Exception) {
+            invoke.reject(e.message ?: "no F-Droid app or browser handles this package")
+        }
+    }
+
+    /** Opens Android's "install unknown apps" screen for GameUnite. */
+    @Command
+    fun openUnknownSources(invoke: Invoke) {
+        try {
+            installer.openUnknownSources()
+            invoke.resolve()
+        } catch (e: Exception) {
+            invoke.reject(e.message ?: "Android refused to open its settings")
+        }
+    }
+
+    /** Opens Android's usage-access screen, optional and used for exact play time (A1.2). */
+    @Command
+    fun openUsageAccess(invoke: Invoke) {
+        try {
+            try {
+                // GameUnite's own page when the system has one.
+                activity.startActivity(
+                    Intent(
+                        Settings.ACTION_USAGE_ACCESS_SETTINGS,
+                        Uri.parse("package:" + activity.packageName)
+                    )
+                )
+            } catch (e: ActivityNotFoundException) {
+                activity.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            }
+            invoke.resolve()
+        } catch (e: Exception) {
+            invoke.reject(e.message ?: "Android refused to open its usage access settings")
+        }
+    }
+
+    /** Sends the app to the background (Back at the root on Android: no quit confirmation). */
+    @Command
+    fun moveToBack(invoke: Invoke) {
+        activity.moveTaskToBack(true)
+        invoke.resolve()
+    }
+
+    /** The system Back gesture or key: handled like a pad B. */
+    fun handleSystemBack() {
+        emitNav("back")
+    }
+
+    /** The system installer's result: the interface reloads the emulator list. */
+    fun emitInstallResult(packageName: String, status: String) {
+        val payload = mapOf("package" to packageName, "status" to status)
+        emitJson("android-install-result", jsonMapper().writeValueAsString(payload))
+    }
+
     override fun onPause(activity: AppCompatActivity) {
         emitJson("app-paused", "null")
     }
@@ -371,6 +570,38 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
 
     private fun optString(args: JSONObject, key: String): String? =
         if (!args.has(key) || args.isNull(key)) null else args.getString(key)
+
+    /**
+     * Lets the emulator read the ROM documents of its intent: as clip data, which the intent's
+     * read flag covers, and by an explicit grant, which also survives the emulator handing the
+     * game to another of its activities (Dolphin: TvMainActivity, then EmulationActivity).
+     */
+    private fun grantDocuments(intent: Intent, packageName: String, data: String?, extras: JSONObject?) {
+        val values = mutableListOf(data)
+        extras?.let { ex ->
+            for (key in ex.keys()) {
+                val extra = ex.getJSONObject(key)
+                when (extra.optString("type")) {
+                    "str" -> values.add(extra.optString("value"))
+                    "strArray" -> extra.optJSONArray("value")?.let { a ->
+                        for (i in 0 until a.length()) values.add(a.optString(i))
+                    }
+                }
+            }
+        }
+        val uris = Saf.contentUris(values).map { Uri.parse(it) }
+        if (uris.isEmpty()) return
+        val clip = android.content.ClipData.newRawUri("rom", uris[0])
+        for (uri in uris.drop(1)) clip.addItem(android.content.ClipData.Item(uri))
+        intent.clipData = clip
+        for (uri in uris) {
+            try {
+                activity.grantUriPermission(packageName, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (e: SecurityException) {
+                android.util.Log.w("GameUnite", "cannot grant $uri to $packageName: ${e.message}")
+            }
+        }
+    }
 
     private fun putExtra(intent: Intent, key: String, extra: JSONObject) {
         when (extra.optString("type")) {
@@ -446,7 +677,7 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
 
     /** A pad just became the active one: the interface updates its glyphs. */
     private fun ensurePadChanged(device: InputDevice?) {
-        if (device == null || device.id == lastPadId || !isPadSource(device.sources)) return
+        if (device == null || device.id == lastPadId || !isPad(device)) return
         padChanged(device, true)
     }
 

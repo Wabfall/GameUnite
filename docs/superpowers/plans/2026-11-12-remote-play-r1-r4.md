@@ -220,11 +220,11 @@ ALTER TABLE games ADD COLUMN remote_alt_game TEXT;
 
 ### Task 11: Moonlight's intent
 
-- [ ] **Step 1: Research (time-boxed, one hour)**: in Moonlight Android's source (`moonlight-android`, `ShortcutTrampoline` / `AppView` activities), the intent that starts a stream of a given app on a given host (extras such as host UUID or name and app id or name); write the findings at the top of `crates/gu-app/src/moonlight.rs`'s Android section.
-- [ ] **Step 2: Failing test**: `android_intent(host, app)` gives the `IntentSpec` of A1 (package `com.limelight`, activity, extras) from the findings.
-- [ ] **Step 3: Implement** through A1's `launchIntent`; the Remote plan's `Streaming` step ends at the next `app-resumed` (A1.2) instead of a process exit; Moonlight missing → Play Store / GitHub (Obtainium) offer.
-- [ ] **Step 4:** Remove section 7.4 of the cross-platform spec in favour of this one (edit the spec, one paragraph pointing here) and close A1.4 in the Android plan.
-- [ ] **Step 5: Manual test** `remote-r3.md` from the handheld and the S24; PR "feat: remote play from Android (R3)".
+- [x] **Step 1: Research (time-boxed, one hour)**: in Moonlight Android's source (`moonlight-android`, `ShortcutTrampoline` / `AppView` activities), the intent that starts a stream of a given app on a given host (extras such as host UUID or name and app id or name); write the findings at the top of `crates/gu-app/src/moonlight.rs`'s Android section.
+- [x] **Step 2: Failing test**: `android_intent(host, app)` gives the `IntentSpec` of A1 (package `com.limelight`, activity, extras) from the findings.
+- [x] **Step 3: Implement** through A1's `launchIntent`; the Remote plan's `Streaming` step ends at the next `app-resumed` (A1.2) instead of a process exit; Moonlight missing → Play Store / GitHub (Obtainium) offer.
+- [x] **Step 4:** Remove section 7.4 of the cross-platform spec in favour of this one (edit the spec, one paragraph pointing here) and close A1.4 in the Android plan.
+- [x] **Step 5: Manual test** `remote-r3.md` from the handheld and the S24; PR "feat: remote play from Android (R3)".
 
 ---
 

@@ -22,13 +22,14 @@ pub enum Effect {
 const LOCKED: [&str; 2] = ["interface.mode", "interface.code"];
 
 /// Path (or prefix ending with `.`) → effect.
-const EFFECTS: [(&str, Effect); 11] = [
+const EFFECTS: [(&str, Effect); 12] = [
     ("input.", Effect::Input),
     ("interface.startWithWindows", Effect::Autostart),
     ("library.hiddenSystems", Effect::Reimport),
     ("library.systemOrder", Effect::Reimport),
     ("library.showHiddenGames", Effect::Restriction),
     ("pcGames.", Effect::Reimport),
+    ("androidApps.", Effect::Reimport),
     ("romDir", Effect::Reimport),
     ("esdeDataDir", Effect::Reimport),
     ("esdeInstallDir", Effect::Reimport),
@@ -116,6 +117,8 @@ mod tests {
         let (_, fx) = apply_setting(&cur, "library.hiddenSystems", json!(["nes"])).unwrap();
         assert_eq!(fx, vec![Effect::Reimport]);
         let (_, fx) = apply_setting(&cur, "pcGames.steam", json!(false)).unwrap();
+        assert_eq!(fx, vec![Effect::Reimport]);
+        let (_, fx) = apply_setting(&cur, "androidApps.allApps", json!(true)).unwrap();
         assert_eq!(fx, vec![Effect::Reimport]);
         let (s, fx) = apply_setting(&cur, "romDir", json!("D:\\Games\\roms")).unwrap();
         assert_eq!(s.rom_dir.unwrap().to_string_lossy(), "D:\\Games\\roms");

@@ -64,8 +64,9 @@
       {#if plan}
         <div class="meta">
           <span>{plural("organise.move_count", plan.moves.length)}</span>
-          {#if plan.conflicts.length}<span class="dot">· {plural("organise.conflicts", plan.conflicts.length)}</span
-            >{/if}
+          {#if plan.conflicts.length}<span class="dot">
+              · {plural("organise.conflicts", plan.conflicts.length)}
+            </span>{/if}
         </div>
       {/if}
     </div>

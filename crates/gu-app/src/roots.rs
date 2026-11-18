@@ -75,6 +75,15 @@ fn next_id(lib: &LibrarySettings) -> String {
 
 /// Adds a root and returns its id (`r1`, `r2`…), the first free one.
 pub fn add_root(lib: &mut LibrarySettings, path: PathBuf, system: Option<String>) -> String {
+    // A folder already there is kept once; the new console choice wins.
+    if let Some(root) = lib
+        .roots
+        .iter_mut()
+        .find(|r| r.tree.is_none() && r.path == path)
+    {
+        root.system = system;
+        return root.id.clone();
+    }
     let id = next_id(lib);
     lib.roots.push(LibraryRoot {
         id: id.clone(),
@@ -86,6 +95,25 @@ pub fn add_root(lib: &mut LibrarySettings, path: PathBuf, system: Option<String>
     id
 }
 
+/// Keeps one root per folder (same tree, or same local path), the first one; true when some
+/// were removed. Older setups added the picked folder again at each run.
+pub fn dedupe(lib: &mut LibrarySettings) -> bool {
+    let before = lib.roots.len();
+    let mut seen: Vec<(Option<String>, PathBuf)> = Vec::new();
+    lib.roots.retain(|r| {
+        let key = match &r.tree {
+            Some(tree) => (Some(tree.clone()), PathBuf::new()),
+            None => (None, r.path.clone()),
+        };
+        if seen.contains(&key) {
+            return false;
+        }
+        seen.push(key);
+        true
+    });
+    lib.roots.len() != before
+}
+
 /// Adds a folder chosen with the Android Storage Access Framework: the tree URI is kept so the
 /// scanner can walk it after a restart (spec §7.3).
 pub fn add_saf_root(
@@ -94,6 +122,16 @@ pub fn add_saf_root(
     tree: String,
     system: Option<String>,
 ) -> String {
+    // The same tree picked again (each run of the setup) is kept once; the new choice wins.
+    if let Some(root) = lib
+        .roots
+        .iter_mut()
+        .find(|r| r.tree.as_deref() == Some(tree.as_str()))
+    {
+        root.system = system;
+        root.path = path;
+        return root.id.clone();
+    }
     let id = next_id(lib);
     lib.roots.push(LibraryRoot {
         id: id.clone(),
@@ -191,7 +229,23 @@ pub fn resolve(
                         dir: entry.loc,
                         only: None,
                     }),
-                    None => out.unknown_folders.push(shown_path(storage, &entry.loc)),
+                    // Mixed content (downloads in bulk): each game goes to its own system;
+                    // a folder where nothing is recognised is reported as unknown.
+                    None => {
+                        let mixed = mixed_folder(&recogniser, storage, &entry.loc);
+                        if mixed.is_empty() {
+                            out.unknown_folders.push(shown_path(storage, &entry.loc));
+                        }
+                        for (system, files) in mixed {
+                            out.dirs.push(SystemDir {
+                                root_id: root.id.clone(),
+                                root: root_loc.clone(),
+                                system,
+                                dir: entry.loc.clone(),
+                                only: Some(files),
+                            });
+                        }
+                    }
                 }
             } else if gu_systems::debris::is_debris(&name) {
                 continue;
@@ -226,6 +280,64 @@ pub fn resolve_fs(
     fixes: &std::collections::BTreeMap<String, String>,
 ) -> Resolved {
     resolve(&FsStorage, roots, catalog, fixes)
+}
+
+/// Games of a folder whose files belong to several systems, per system (relative paths with
+/// `/`, as the ROM scan writes them). Files nobody recognises are left out: they are not games
+/// (or not ones GameUnite can place), and fixing a single file would set the whole root.
+fn mixed_folder(
+    recogniser: &gu_systems::recognise::Recogniser<'_>,
+    storage: &dyn Storage,
+    folder: &Loc,
+) -> std::collections::BTreeMap<String, Vec<String>> {
+    let mut files = Vec::new();
+    walk_files(storage, folder, "", 0, &mut files);
+    let mut by_system: std::collections::BTreeMap<String, Vec<String>> = Default::default();
+    for (rel, loc) in files {
+        let name = rel.rsplit('/').next().unwrap_or(&rel);
+        if gu_systems::debris::is_debris(name) {
+            continue;
+        }
+        if let Some((system, _)) = recogniser.file_in(storage, &loc) {
+            by_system.entry(system.to_string()).or_default().push(rel);
+        }
+    }
+    by_system
+}
+
+/// Every file under `dir` (hidden ones skipped), at most `MIXED_MAX_FILES` and
+/// `MIXED_MAX_DEPTH` folders deep: a folder in bulk, not a whole disk.
+fn walk_files(
+    storage: &dyn Storage,
+    dir: &Loc,
+    prefix: &str,
+    depth: usize,
+    out: &mut Vec<(String, Loc)>,
+) {
+    const MIXED_MAX_FILES: usize = 5000;
+    const MIXED_MAX_DEPTH: usize = 4;
+    let mut entries = storage.list(dir);
+    entries.sort_by(|a, b| a.name.cmp(&b.name));
+    for entry in entries {
+        if out.len() >= MIXED_MAX_FILES {
+            return;
+        }
+        if entry.name.starts_with('.') {
+            continue;
+        }
+        let rel = if prefix.is_empty() {
+            entry.name.clone()
+        } else {
+            format!("{prefix}/{}", entry.name)
+        };
+        if entry.is_dir {
+            if depth < MIXED_MAX_DEPTH {
+                walk_files(storage, &entry.loc, &rel, depth + 1, out);
+            }
+        } else {
+            out.push((rel, entry.loc));
+        }
+    }
 }
 
 /// A folder whose sampled files all belong to one system.
@@ -342,6 +454,49 @@ mod tests {
     }
 
     #[test]
+    fn a_mixed_folder_has_each_of_its_files_recognised() {
+        let tmp = tempfile::tempdir().unwrap();
+        touch(&tmp.path().join("Divers/a.gba"));
+        touch(&tmp.path().join("Divers/DS/b.nds"));
+        touch(&tmp.path().join("Divers/c.xyz"));
+        let root = LibraryRoot {
+            id: MAIN.into(),
+            path: tmp.path().into(),
+            tree: None,
+            system: None,
+            watch: true,
+        };
+        let r = resolve(&[root], gu_systems::catalog(), &Default::default());
+        let mut dirs: Vec<_> = r
+            .dirs
+            .iter()
+            .map(|d| (d.system.clone(), d.dir.clone(), d.only.clone()))
+            .collect();
+        dirs.sort_by(|a, b| a.0.cmp(&b.0));
+        let divers = Loc::path(tmp.path().join("Divers"));
+        assert_eq!(
+            dirs,
+            vec![
+                (
+                    "gba".to_string(),
+                    divers.clone(),
+                    Some(vec!["a.gba".to_string()])
+                ),
+                (
+                    "nds".to_string(),
+                    divers,
+                    Some(vec!["DS/b.nds".to_string()])
+                ),
+            ]
+        );
+        assert!(
+            r.unknown_folders.is_empty(),
+            "the folder is not unrecognised: {:?}",
+            r.unknown_folders
+        );
+    }
+
+    #[test]
     fn single_system_root_and_folder_fix() {
         let tmp = tempfile::tempdir().unwrap();
         touch(&tmp.path().join("ps2/x.iso"));
@@ -411,5 +566,45 @@ mod tests {
         );
         assert!(!root.watch);
         assert_eq!(root.loc().display(), "/storage/emulated/0/ROMs");
+    }
+
+    #[test]
+    fn adding_a_folder_twice_keeps_one_root() {
+        // Each run of the setup added the picked folder again: 7 copies on the S24.
+        let tree = "content://com.android.externalstorage.documents/tree/primary%3ARoms";
+        let mut lib = LibrarySettings::default();
+        let first = add_saf_root(
+            &mut lib,
+            PathBuf::from("/storage/emulated/0/Roms"),
+            tree.into(),
+            None,
+        );
+        let again = add_saf_root(
+            &mut lib,
+            PathBuf::from("/storage/emulated/0/Roms"),
+            tree.into(),
+            Some("nds".into()),
+        );
+        assert_eq!(first, again);
+        assert_eq!(lib.roots.len(), 1);
+        assert_eq!(
+            lib.roots[0].system.as_deref(),
+            Some("nds"),
+            "the new choice wins"
+        );
+
+        // Settings written by an older version: the copies are dropped at start.
+        lib.roots.push(lib.roots[0].clone());
+        lib.roots.push(lib.roots[0].clone());
+        assert!(dedupe(&mut lib));
+        assert_eq!(lib.roots.len(), 1);
+        assert!(!dedupe(&mut lib));
+
+        let local = add_root(&mut lib, PathBuf::from("D:/Games/roms"), None);
+        assert_eq!(
+            add_root(&mut lib, PathBuf::from("D:/Games/roms"), None),
+            local
+        );
+        assert_eq!(lib.roots.len(), 2);
     }
 }

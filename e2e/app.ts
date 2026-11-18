@@ -1,6 +1,11 @@
 // End-to-end harness: the real gameunite.exe (core in Rust, interface in WebView2) on a generated
 // test library, driven through WebView2's DevTools port. Gamepad commands go through the same
 // `nav` event the gamepad thread emits.
+//
+// macOS and Linux: their webviews have no DevTools port. The core is built with its end-to-end
+// bridge (`npm run e2e:build:bridge`, src-tauri/src/e2e_bridge.rs) and Playwright's Chromium loads
+// the built interface from it, `bridge-shim.js` standing in for Tauri: same core, same interface,
+// another browser engine.
 
 import { test as base, expect, chromium, type Browser, type Locator, type Page } from "@playwright/test";
 import { spawn, type ChildProcess } from "node:child_process";
@@ -9,7 +14,12 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { makeFixture, type Fixture } from "./fixture";
 
-export const EXE = resolve(process.env.GU_EXE ?? join(__dirname, "..", "target", "debug", "gameunite.exe"));
+/** Off Windows, through the end-to-end bridge (see above). */
+export const BRIDGE = process.platform !== "win32";
+export const EXE = resolve(
+  process.env.GU_EXE ?? join(__dirname, "..", "target", "debug", BRIDGE ? "gameunite" : "gameunite.exe"),
+);
+const UI_DIST = resolve(join(__dirname, "..", "ui", "dist"));
 
 export type Nav =
   | "up"
@@ -40,6 +50,15 @@ export class Gu {
       await this.emit("nav", n);
       await this.page.waitForTimeout(120);
     }
+  }
+
+  /** From the focused game on a list: A opens its page, A again on Play once Play has the
+   * focus (the page focuses it when its data has loaded; on a slower machine a second A sent
+   * at once would land before). */
+  async play(): Promise<void> {
+    if ((await this.page.locator("[data-gpage]").count()) === 0) await this.nav("accept");
+    await expect(this.focused).toHaveAttribute("data-act", "play");
+    await this.nav("accept");
   }
 
   /** Any core event (`pad_changed`, `game_ended`…), delivered to the interface. */
@@ -184,13 +203,96 @@ export class Gu {
 
 let nextPort = 9400 + Number(process.env.TEST_PARALLEL_INDEX ?? 0) * 20;
 
-interface Running {
+export interface Running {
   child: ChildProcess;
   browser: Browser;
   page: Page;
 }
 
-async function start(fx: Fixture, port: number, extraEnv: Record<string, string>): Promise<Running> {
+/** The core's last log lines, for a start that failed. */
+function logTail(fx: Fixture): string {
+  const logs = join(fx.data, "logs");
+  return existsSync(logs)
+    ? readdirSync(logs)
+        .map((f) => readFileSync(join(logs, f), "utf8"))
+        .join("\n")
+        .split("\n")
+        .slice(-40)
+        .join("\n")
+    : "(no log folder)";
+}
+
+/** macOS / Linux: the core with its bridge, the interface in Playwright's Chromium. */
+async function startBridge(
+  fx: Fixture,
+  port: number,
+  extraEnv: Record<string, string>,
+  browserArgs: string[],
+): Promise<Running> {
+  if (!existsSync(EXE) || !existsSync(join(UI_DIST, "index.html")))
+    throw new Error(`${EXE} or ui/dist is missing: run "npm run e2e:build:bridge" first`);
+  const home = join(fx.root, "home");
+  mkdirSync(home, { recursive: true });
+  const child = spawn(EXE, [], {
+    env: {
+      ...process.env,
+      GAMEUNITE_DATA_DIR: fx.data,
+      GAMEUNITE_STEAM_DIR: join(fx.data, "steam"),
+      GAMEUNITE_E2E_BRIDGE: String(port),
+      GAMEUNITE_E2E_UI: UI_DIST,
+      // A home of its own: on a Mac the emulators' settings live under ~/Library, and a test
+      // must never write into the real ones.
+      HOME: home,
+      ...extraEnv,
+    },
+    stdio: ["ignore", "ignore", "pipe"],
+  });
+  let stderr = "";
+  child.stderr?.on("data", (b: Buffer) => (stderr += b.toString()));
+  const base = `http://127.0.0.1:${port}`;
+  let up = false;
+  let other = "";
+  for (let i = 0; i < 120 && !up && child.exitCode === null; i++) {
+    // Our own core only: a leftover one (a run killed midway) may still hold the port.
+    const pid = await fetch(`${base}/__e2e/ping`, { signal: AbortSignal.timeout(1000) }).then(
+      (r) => (r.ok ? r.text() : ""),
+      () => "",
+    );
+    up = pid === String(child.pid);
+    if (pid && !up) other = pid;
+    if (!up) await new Promise((r) => setTimeout(r, 250));
+  }
+  if (!up) {
+    const exited = child.exitCode;
+    child.kill("SIGKILL");
+    throw new Error(
+      (other
+        ? `port ${port} is held by another GameUnite (pid ${other}, left by an earlier run?): end it and run again\n`
+        : `GameUnite's e2e bridge did not answer on ${base} (exe ${exited === null ? "still running" : `exited with code ${exited}`}; ` +
+          `built with --features e2e-bridge?)\n`) +
+        `stderr:\n${stderr.trim() || "(empty)"}\nend of the core's log:\n${logTail(fx)}`,
+    );
+  }
+  const lang = browserArgs.find((a) => a.startsWith("--lang="))?.slice("--lang=".length);
+  const browser = await chromium.launch({
+    headless: !process.env.GU_HEADED,
+    args: ["--autoplay-policy=no-user-gesture-required", ...browserArgs],
+  });
+  // `--lang` is Windows' language for WebView2; Chromium takes it from the context's locale.
+  const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 }, locale: lang });
+  await ctx.addInitScript({ path: join(__dirname, "bridge-shim.js") });
+  const page = await ctx.newPage();
+  await page.goto(`${base}/`);
+  return { child, browser, page };
+}
+
+export async function start(
+  fx: Fixture,
+  port: number,
+  extraEnv: Record<string, string>,
+  browserArgs: string[] = [],
+): Promise<Running> {
+  if (BRIDGE) return startBridge(fx, port, extraEnv, browserArgs);
   if (!existsSync(EXE)) throw new Error(`${EXE} is missing: run "npm run e2e:build" first`);
   const child = spawn(EXE, [], {
     env: {
@@ -199,7 +301,11 @@ async function start(fx: Fixture, port: number, extraEnv: Record<string, string>
       // The test library's Steam folder: never the real one in the registry.
       GAMEUNITE_STEAM_DIR: join(fx.data, "steam"),
       WEBVIEW2_USER_DATA_FOLDER: join(fx.root, "webview"),
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} --autoplay-policy=no-user-gesture-required`,
+      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: [
+        `--remote-debugging-port=${port}`,
+        "--autoplay-policy=no-user-gesture-required",
+        ...browserArgs,
+      ].join(" "),
       ...extraEnv,
     },
     stdio: ["ignore", "ignore", "pipe"],
@@ -218,18 +324,9 @@ async function start(fx: Fixture, port: number, extraEnv: Record<string, string>
   if (!browser) {
     const exited = child.exitCode;
     child.kill();
-    const logs = join(fx.data, "logs");
-    const log = existsSync(logs)
-      ? readdirSync(logs)
-          .map((f) => readFileSync(join(logs, f), "utf8"))
-          .join("\n")
-          .split("\n")
-          .slice(-40)
-          .join("\n")
-      : "(no log folder)";
     throw new Error(
       `GameUnite's WebView2 did not open its DevTools port (exe ${exited === null ? "still running" : `exited with code ${exited}`})\n` +
-        `stderr:\n${stderr.trim() || "(empty)"}\nend of the core's log:\n${log}`,
+        `stderr:\n${stderr.trim() || "(empty)"}\nend of the core's log:\n${logTail(fx)}`,
     );
   }
   const ctx = browser.contexts()[0];
@@ -238,12 +335,14 @@ async function start(fx: Fixture, port: number, extraEnv: Record<string, string>
   return { child, browser, page };
 }
 
-async function stop(r: Running): Promise<void> {
+export async function stop(r: Running): Promise<void> {
   await r.browser.close().catch(() => {});
   if (r.child.exitCode === null) {
     const ended = new Promise((res) => r.child.once("exit", res));
     r.child.kill();
     await Promise.race([ended, new Promise((res) => setTimeout(res, 5000))]);
+    // Still there (a stuck core ignores the polite signal): it must not outlive the test.
+    if (r.child.exitCode === null && r.child.signalCode === null) r.child.kill("SIGKILL");
   }
 }
 
@@ -254,6 +353,8 @@ export const test = base.extend<{
   /** Files written under the ROM folder before it starts (`snes/game.zip`). */
   roms: Record<string, string | Buffer>;
   env: Record<string, string>;
+  /** Extra WebView2 switches (`--lang=pl`: the language Windows would give). */
+  browserArgs: string[];
   /** A clean PC: no settings.json, no setup.json, an empty library and its own home folder. */
   fresh: boolean;
   gu: Gu;
@@ -265,9 +366,10 @@ export const test = base.extend<{
   files: [{}, { option: true }],
   /** Extra environment variables for gameunite.exe (`GU_TEST_CATALOG`). */
   env: [{}, { option: true }],
+  browserArgs: [[], { option: true }],
   roms: [{}, { option: true }],
   fresh: [false, { option: true }],
-  gu: async ({ settings, files, roms, videos, env, fresh }, use, info) => {
+  gu: async ({ settings, files, roms, videos, env, browserArgs, fresh }, use, info) => {
     const root = mkdtempSync(join(tmpdir(), "gu-e2e-"));
     const fx = makeFixture(root, settings, videos);
     let home = "";
@@ -309,7 +411,7 @@ export const test = base.extend<{
     }
     const port = nextPort++;
     const runEnv = fresh ? { ...env, GAMEUNITE_HOME: home } : env;
-    const running = await start(fx, port, runEnv);
+    const running = await start(fx, port, runEnv, browserArgs);
     const gu = new Gu(running.page, fx, running.child);
     if (fresh) {
       // A clean install opens on the setup, with the focus on its content.

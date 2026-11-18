@@ -73,11 +73,13 @@ test("a Steam install is followed from Install to Play", async ({ gu }) => {
   // Steam writes the manifest when the user confirms; the tracker reports the download.
   fs.mkdirSync(path.dirname(manifestPath), { recursive: true });
   fs.writeFileSync(manifestPath, MIDDLE);
-  await expect(gu.page.locator(".install-panel.downloading")).toContainText("Go", { timeout: 15_000 });
+  // The download's own bytes: 4.5 of 7.2 GB (not the download and the disk writing added up).
+  await expect(gu.page.locator(".install-panel.downloading")).toContainText("4,5 / 7,2 Go", { timeout: 15_000 });
 
-  // The Downloads screen opens with X on the home while the queue has items.
+  // The Downloads screen is in the quick menu while the queue has items (X only mutes).
   await gu.tab("home");
-  await gu.nav("sound");
+  await gu.nav("menu");
+  await gu.pick(/Téléchargements/);
   await expect(gu.page.locator(".downloads .dl-current")).toHaveAttribute("data-current", "steam:1145360");
   await expect(gu.page.locator(".downloads .dl-current")).toContainText("Hades");
 

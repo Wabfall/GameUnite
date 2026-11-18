@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Wabfall/GameUnite/actions/workflows/ci.yml/badge.svg)](https://github.com/Wabfall/GameUnite/actions/workflows/ci.yml)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](#license)
-![Platform: Windows 10/11](https://img.shields.io/badge/platform-Windows%2010%2F11-0078d6.svg)
+![Platform: Windows 10/11 · macOS 13+ · Linux · Android](https://img.shields.io/badge/platform-Windows%2010%2F11%20%C2%B7%20macOS%2013%2B%20%C2%B7%20Linux%20%C2%B7%20Android-0078d6.svg)
 
 **A couch-friendly game launcher for emulators and PC games, built for a controller.**
 
@@ -10,7 +10,7 @@ GameUnite is a standalone launcher designed to be used from the couch: a full-sc
 
 It has its own library database, scraper, collections, themes and launcher. Already using [ES-DE](https://es-de.org/)? GameUnite can import your library (metadata, media, collections, play statistics) and keep it in sync if you want.
 
-> **Status:** v1 is feature-complete (five milestones). Windows 10/11 x64 only for now; macOS, Linux/Steam Deck and Android are planned, and the code is kept portable.
+> **Status:** v1 is feature-complete (five milestones). Windows 10/11 x64 and macOS 13+ (Apple Silicon and Intel, one universal app); Linux/Steam Deck and Android are in progress, and the code is kept portable.
 
 ## Features
 
@@ -24,7 +24,7 @@ It has its own library database, scraper, collections, themes and launcher. Alre
 - **Customizable**: a composable home screen (`home.json`), themes, display density and overscan, remappable controls, kiosk and kid modes, a screensaver.
 - **Scriptable**: event scripts (`game-start`, `game-end`…) and a command line for external tools.
 - **ES-DE import (optional)**: gamelists, media, collections and play statistics, with optional write-back so both frontends stay in sync.
-- **Bilingual UI**: English and French.
+- **14 languages**: English, French, German, Spanish, Italian, Portuguese, Dutch, Polish, Russian, Ukrainian, Turkish, Japanese, Korean and Chinese.
 
 > **Emulated systems:** for now, the list of systems and the emulator rules use the ES-DE file format (`es_systems.xml`, `es_find_rules.xml`), read from an ES-DE install or from your own `custom_systems` folder. PC games need nothing else.
 
@@ -32,27 +32,46 @@ It has its own library database, scraper, collections, themes and launcher. Alre
 
 ### Install
 
-Download the `gameunite-setup` installer from the latest [CI run](https://github.com/Wabfall/GameUnite/actions/workflows/ci.yml) (or from Releases once they exist). It is a per-user NSIS installer and needs no administrator rights.
+Download `GameUnite_<version>_x64-setup.exe` from the latest [release](https://github.com/Wabfall/GameUnite/releases/latest). It is a per-user NSIS installer and needs no administrator rights. The installer is not code-signed yet: Windows SmartScreen may say "Windows protected your PC"; choose "More info", then "Run anyway".
+
+GameUnite checks for a new version at startup and offers to install it (signed with the project's updater key, verified before installing). Switch it off in Settings › About (`updates.enabled`).
+
+A release is made by pushing a `v<version>` tag: `.github/workflows/release.yml` builds Windows, macOS, Linux and Android, attaches them to the release, and writes one `latest.json` for the updater of every desktop platform.
 
 ### Android
 
 Every tagged release carries `GameUnite-<version>-arm64.apk` for handhelds (Retroid, AYN, Anbernic), phones and Android TV boxes; its SHA-256 is in the release notes.
 
-- **Obtainium** (recommended: it offers each new release): add `https://github.com/Wabfall/GameUnite` as an app source, keep the default APK filter and pick the file whose name ends in `-arm64.apk` if Obtainium asks. Obtainium needs a GitHub token while the repository is private.
+- **Obtainium** (recommended: it offers each new release): add `https://github.com/Wabfall/GameUnite` as an app source, keep the default APK filter and pick the file whose name ends in `-arm64.apk` if Obtainium asks.
 - **By hand**: download the APK from the release, open it, and allow GameUnite to install unknown apps when Android asks.
 - **From GameUnite**: Settings > About > "Check for an update" reads the latest GitHub release, downloads the APK and opens Android's own installer (on Android, updates cannot use the desktop updater).
 
-The APK is signed with the project's release key: losing that key means installed copies can no longer update (two copies live in the password manager). Build it locally with `npm run tauri android build -- --apk --target aarch64`; the release job in `.github/workflows/release.yml` writes `keystore.properties` from the `ANDROID_KEYSTORE_*` and `ANDROID_KEY_*` secrets.
+Native Android games (listed automatically with their icons, optional "every app" mode) and PC games through GameNative (Steam and GOG keys, `.steam`/`.gog` shortcut files) are described in `docs/manual-tests/android-apps.md`.
+
+The APK is signed with the project's release key: losing that key means installed copies can no longer update (the maintainer keeps two copies in a password manager). Build it locally with `npm run tauri android build -- --apk --target aarch64`; the release job in `.github/workflows/release.yml` writes `keystore.properties` from the `ANDROID_KEYSTORE_*` and `ANDROID_KEY_*` secrets.
+
+### macOS
+
+Download `GameUnite_<version>_universal.dmg` from the release, open it and drag GameUnite to Applications. The app is signed ad hoc, not notarized: the first time, macOS refuses to open it; open System Settings › Privacy & Security and choose "Open Anyway" (once).
+
+- Emulators are found in `/Applications`, `~/Applications` and Homebrew's Caskroom, ROM folders in `~/ROMs`, `~/Games`, `~/Documents` and every volume under `/Volumes` (NAS shares included). An existing ES-DE for macOS (`ES-DE.app` and `~/ES-DE`) is imported like on Windows.
+- RetroArch must match its cores: an Intel RetroArch (running under Rosetta) cannot load Apple Silicon cores. GameUnite says so before launching and offers the other emulators of the system; the RetroArch it installs is the universal build.
+- Store games: Steam (`~/Library/Application Support/Steam`), Epic through Heroic/Legendary or the Epic launcher, GOG Galaxy. Ubisoft, EA, Battle.net and the Xbox app do not exist on macOS.
+- Secrets go to the Keychain; "Start with macOS" uses a Login Item.
 
 ### Build from source
 
-Requirements: Windows 10/11, [Rust stable](https://rustup.rs/) (MSVC toolchain), [Node.js 24](https://nodejs.org/) and the WebView2 runtime (preinstalled on Windows 11).
+Requirements: Windows 10/11 or macOS 13+, [Rust stable](https://rustup.rs/) (MSVC toolchain on Windows), [Node.js 24](https://nodejs.org/), and the WebView2 runtime on Windows (preinstalled on Windows 11). Clone with `--recursive` (`crates/gu-cheevos/rcheevos` is a submodule: without it the app does not link).
 
 ```sh
 npm ci && npm ci --prefix ui   # once
 npm run tauri dev              # development build with hot reload
 npm run tauri build            # release build and installer (target/release/bundle/nsis/)
+# macOS: the universal app and DMG of the release job
+npm run tauri build -- --target universal-apple-darwin
 ```
+
+On macOS, run the Rust tests with `HOME` pointing to an empty folder (`HOME=$(mktemp -d) cargo test --workspace`, keeping `RUSTUP_HOME` and `CARGO_HOME`): emulator data roots live in the home folder there, and a test that forgets `gu_emu::SandboxDirs` would otherwise write into your own emulators' settings.
 
 The TypeScript types shared with the UI (`ui/src/lib/bindings/`) are regenerated by `cargo test --workspace`.
 
@@ -139,7 +158,7 @@ Scripts live in `%APPDATA%\GameUnite\scripts\<event>\*.bat|.cmd|.ps1|.py|.exe`. 
 - **Hidden games**: "Hide this game" in the quick menu or the editor. "Show hidden games" shows them greyed out, with a "Hidden" label on their page. Never available in Kiosk or Kid mode.
 - **Box art**: "Change the cover…" copies a screenshot, title screen, artwork… or "Fetch from the scraper" (box art only, overwriting). The previous image is kept as `.bak-gameunite`.
 - **Scraper**: Menu → "Scraper…" or "Fetch info (scraper)" on a game, "Fetch info: <system>" on a system. Sources `scraper.sources` (default `screenscraper`, `launchbox`, `libretro`), regions `scraper.regions` (`fr`, `eu`, `us`, `wor`, `jp`), languages `scraper.languages` (`fr`, `en`), fields and media `scraper.fields` / `scraper.media`, `scraper.overwrite`, `scraper.duringGame`, `scraper.retryDays` (30). The ScreenScraper quota is respected (it stops 15 requests before the limit) and scraping resumes the next day; the queue also resumes after a game.
-- **ScreenScraper account**: Scraper screen or `gameunite --scraper-login` (user), `--scraper-login --dev` (developer credentials). Stored in the Windows Credential Manager, never in `settings.json` or the log.
+- **ScreenScraper account**: Scraper screen or `gameunite --scraper-login` (user), `--scraper-login --dev` (developer credentials). Stored in the Windows Credential Manager or the macOS Keychain, never in `settings.json` or the log.
 - **Media**: written to `%APPDATA%\GameUnite\media\`, or to ES-DE's `downloaded_media` when ES-DE sync is on (store games always stay in GameUnite's folder).
 - **Manuals**: a "Manual" button appears when the game has a PDF. LB / RB and ← → turn pages, LT / RT zoom (1 to 3), A toggles full page / full width, the directions scroll and B closes. Keyboard: arrows, Page Up / Page Down, `+` / `-`, Enter, Esc.
 
@@ -191,7 +210,9 @@ The built-in Salon theme can be duplicated from Settings › Theme and display t
 
 `npm run tauri build` produces a per-user NSIS installer (no administrator rights) in `target\release\bundle\nsis\`. CI publishes it as the `gameunite-setup` artifact.
 
-Auto-updates are wired but disabled (`updates.enabled` is false, `updates.endpoint` is empty). To turn them on: build the updater artifacts (`createUpdaterArtifacts`), sign them with `TAURI_SIGNING_PRIVATE_KEY` (kept out of the repository), publish `latest.json`, then set `updates.endpoint` (an `https://` URL) in `settings.json` or Settings › About.
+Updates are on by default (`updates.enabled`): at startup GameUnite reads the `latest.json` of the latest GitHub release (`updates.endpoint` empty) or the `https://` address set in `updates.endpoint`. The release workflow builds the updater artifacts, signs them with `TAURI_SIGNING_PRIVATE_KEY` (kept out of the repository) and merges one `latest.json` for Windows, macOS and Linux.
+
+The installers carry `THIRD-PARTY-LICENSES.txt`, the license texts of every library built into GameUnite. `npm run tauri build` regenerates it (`npm run licenses`, `scripts/third-party-licenses.mjs`).
 
 ## Testing
 
@@ -200,7 +221,8 @@ Auto-updates are wired but disabled (`updates.enabled` is false, `updates.endpoi
 | Rust (unit and integration) | `cargo test --workspace` |
 | Lints | `cargo fmt --all --check` and `cargo clippy --workspace --all-targets -- -D warnings` |
 | UI (Vitest, svelte-check) | `npm --prefix ui test` and `npm --prefix ui run check` |
-| End-to-end (Playwright) | `npm run e2e:build` then `npm run e2e` |
+| End-to-end (Playwright) | `npm run e2e:build` then `npm run e2e` (macOS / Linux: `npm run e2e:build:bridge` then `npm run e2e`) |
+| Performance bench | `npm run perf:build` then `npm run perf` (macOS / Linux: `npm run perf:build:bridge` then `npm run perf`) |
 
 `e2e/` drives the real `gameunite.exe` (Rust core and WebView2) with Playwright, attached to the WebView2 debugging port. Each test generates a test library in ES-DE format (systems, metadata, box art, a collection, a manual, multi-disc games, and fake emulators that play, crash or are missing) and starts GameUnite on it, isolated by `GAMEUNITE_DATA_DIR` (it shares no single instance, start-with-Windows entry or WebView2 profile with your normal install). Controller input goes through the `nav` event emitted by the core; keyboard and mouse are Playwright's. The end-to-end suite runs the UI in French.
 
@@ -209,7 +231,23 @@ Auto-updates are wired but disabled (`updates.enabled` is false, `updates.endpoi
 
 On failure, Playwright screenshots and traces are in `target\e2e-results\` and the data folder is kept (log in `gameunite\logs`). Test windows open on screen while the tests run.
 
-CI runs all of the above on `windows-latest` for every push to `main` and every pull request.
+**macOS and Linux.** WKWebView and WebKitGTK have no debugging port, so the suite drives the same core through its end-to-end bridge instead: `npm run e2e:build:bridge` builds the interface (`ui/dist`) and `target/debug/gameunite` with the `e2e-bridge` cargo feature (never in a release). With `GAMEUNITE_E2E_BRIDGE=<port>` the core serves the interface, its media and its commands and events on `127.0.0.1`, keeps its own window hidden and, on macOS, stays out of the Dock and never takes the focus; Playwright's headless Chromium loads the interface from it, `e2e/bridge-shim.js` standing in for Tauri's internals. Each test also gets its own `HOME`, so no emulator setting under `~/Library` is touched. `GU_HEADED=1` shows the browser. Windows-only tests (WebView2 suspension, an emulator install that would write to `/Applications`) are skipped there; screenshots compare to their own `-darwin` references. The browser engine differs from the app's (Chromium, not WebKit): layout and WebKit-only behaviour still need a look in the real app.
+
+**Performance bench.** `e2e/perf/` generates a library of 3,000 games over 30 systems (`GU_PERF_GAMES` for another size) with media at real sizes, starts an optimised build on it twice (empty, then filled thumbnail cache) and browses it at the controller's repeat rate: every home row, the 1,000-game grid of the biggest system to the end and back. It writes startup times, frame times, long tasks, main-thread time, composited layers, DOM size and the memory of the core and of the webview's processes to `target/perf/<date>-<platform>.json`. Results and how to read them: [docs/performance.md](docs/performance.md). It is not part of CI.
+
+CI runs all of the above (except the performance bench) on `windows-latest` for every push to `main` and every pull request, and builds and checks the code on macOS and Linux.
+
+## Privacy
+
+GameUnite has no account, no telemetry and no analytics. It connects to the network only for what you use:
+
+- **GitHub**: the update check at startup (Settings › About to switch it off), and on Android the latest release;
+- **Scraper sources** (ScreenScraper, LaunchBox, libretro thumbnails): the name, system and checksum of the games you scrape, with your ScreenScraper account if you entered one; GameTDB and PCSX2's game list (title lists downloaded whole, nothing sent) to name disc games;
+- **Stores and accounts**: the Steam store (images and descriptions of your Steam games), the Steam Web API (your SteamID and Web API key) for owned games, RetroAchievements for achievements, Epic and GOG through Legendary / gogdl when you install their games;
+- **Emulator downloads**: each emulator's own release page, only when you install or update one;
+- **Remote play**: the PCs you pair, on your local network.
+
+Passwords and keys are kept in the system's credential store (Windows Credential Manager, macOS Keychain, Secret Service on Linux, Android Keystore), never in `settings.json` or in the log. The log stays on your machine (Settings › About › Open the logs).
 
 ## Documentation
 

@@ -1,5 +1,7 @@
 import { expect, test, type Gu } from "../app";
-import { SYSTEMS } from "../fixture";
+import { SCRIPT_EXT, SYSTEMS } from "../fixture";
+
+const WINDOWS = process.platform === "win32";
 
 /** Opens the game page of `name` from its console page. */
 async function openGame(gu: Gu, system: string, name: string): Promise<void> {
@@ -13,7 +15,7 @@ test.describe("launching", () => {
   test("Play: the game runs, the session ends, play time is counted and written for ES-DE", async ({ gu }) => {
     await gu.nav("accept");
     await expect(gu.page.locator("[data-gpage]")).toHaveAttribute("data-name", "ActRaiser");
-    await gu.nav("accept");
+    await gu.play();
     await expect(gu.toast).toContainText("Lancement de ActRaiser");
     // The controller no longer moves the UI during the game.
     await expect(gu.page.locator("body"))
@@ -39,7 +41,7 @@ test.describe("launching", () => {
   });
 
   test("a second launch during a game is refused", async ({ gu }) => {
-    await gu.nav("accept", "accept");
+    await gu.play();
     await expect(gu.toast).toContainText("Lancement de ActRaiser");
     const id = Number(await gu.page.locator("[data-gpage]").getAttribute("data-g"));
     const err = await gu.invoke("launch", { id, emulator: null }).catch((e) => e);
@@ -72,8 +74,9 @@ test.describe("launching", () => {
     const emu = gu.view.locator('[data-act="emu"]');
     await expect(emu).toContainText("Émulateur : Joue 5 s");
     await emu.click();
-    // A missing emulator is listed greyed out and cannot be chosen.
-    await expect(gu.modal.locator(".opt.off", { hasText: "Absent" })).toBeVisible();
+    // One entry per installed program: the missing emulator is not offered (since 14/11).
+    await expect(gu.modal.locator("button.opt", { hasText: /^Joue 2 s/ })).toBeVisible();
+    await expect(gu.modal.locator("button.opt", { hasText: "Absent" })).toHaveCount(0);
     await gu.pick(/^Joue 2 s/);
     await expect(emu).toContainText("Émulateur : Joue 2 s");
     await expect
@@ -83,18 +86,35 @@ test.describe("launching", () => {
     await gu.pick(/Par défaut/);
     await expect(emu).toContainText("Émulateur : Joue 5 s");
   });
+
+  test("the Quality chip opens the game's quality dialog and follows it", async ({ gu }) => {
+    await gu.nav("accept");
+    const chip = gu.view.locator('[data-act="quality"]');
+    await expect(chip).toContainText("Qualité : Automatique");
+    await chip.click();
+    await gu.pick(/^Qualité/);
+    await gu.pick("Plus fluide");
+    await gu.closeModals();
+    await expect(chip).toContainText("Qualité : Plus fluide");
+  });
 });
 
 test.describe("event scripts", () => {
   test.use({
-    files: {
-      "scripts/game-start/prepare.bat": "@echo gameunite-toast: mode jeu activé\r\n",
-      "scripts/game-end/sync.bat": "@echo gameunite-toast: sauvegarde synchronisée %~2\r\n",
-    },
+    files: WINDOWS
+      ? {
+          "scripts/game-start/prepare.bat": "@echo gameunite-toast: mode jeu activé\r\n",
+          "scripts/game-end/sync.bat": "@echo gameunite-toast: sauvegarde synchronisée %~2\r\n",
+        }
+      : {
+          [`scripts/game-start/prepare.${SCRIPT_EXT}`]: 'print("gameunite-toast: mode jeu activé")\n',
+          [`scripts/game-end/sync.${SCRIPT_EXT}`]:
+            'import sys\nprint("gameunite-toast: sauvegarde synchronisée " + sys.argv[2])\n',
+        },
   });
 
   test("game-start and game-end: their messages are shown", async ({ gu }) => {
-    await gu.nav("accept", "accept");
+    await gu.play();
     await expect(gu.toast).toContainText("mode jeu activé", { timeout: 10_000 });
     // game-end messages go to the end-of-game panel.
     await expect(gu.page.locator(".session-end.on")).toContainText("sauvegarde synchronisée ActRaiser", {
@@ -104,10 +124,17 @@ test.describe("event scripts", () => {
 });
 
 test.describe("blocking game-start script", () => {
-  test.use({ files: { "scripts/game-start/check.bat": "@echo gameunite-toast: NAS injoignable\r\n@exit /b 2\r\n" } });
+  test.use({
+    files: WINDOWS
+      ? { "scripts/game-start/check.bat": "@echo gameunite-toast: NAS injoignable\r\n@exit /b 2\r\n" }
+      : {
+          [`scripts/game-start/check.${SCRIPT_EXT}`]:
+            'import sys\nprint("gameunite-toast: NAS injoignable")\nsys.exit(2)\n',
+        },
+  });
 
   test("a script that exits with code 2 cancels the launch", async ({ gu }) => {
-    await gu.nav("accept", "accept");
+    await gu.play();
     await expect(gu.modal).toContainText("Lancement annulé par un script : NAS injoignable");
     const id = Number(await gu.page.locator("[data-gpage]").getAttribute("data-g"));
     const d = await gu.invoke<{ summary: { playCount: number } }>("game", { id });

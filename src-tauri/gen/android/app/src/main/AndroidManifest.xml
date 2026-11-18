@@ -11,6 +11,14 @@
          QUERY_ALL_PACKAGES). Keep in sync with catalog/find_rules/android.xml; the
          `manifest_queries_every_catalog_android_package` test checks it. -->
     <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.LAUNCHER"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+        </intent>
         <package android:name="aenu.aps3e"/>
         <package android:name="aenu.aps3e.premium"/>
         <package android:name="aenu.ax360e"/>
@@ -164,7 +172,7 @@
             android:launchMode="singleTask"
             android:label="@string/main_activity_title"
             android:name=".MainActivity"
-            android:screenOrientation="sensorLandscape"
+            android:screenOrientation="fullUser"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

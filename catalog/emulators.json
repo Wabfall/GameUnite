@@ -1,5 +1,5 @@
 {
-  "catalogVersion": 5,
+  "catalogVersion": 7,
   "emulators": [
     {
       "id": "azahar",
@@ -55,6 +55,17 @@
       },
       "linux-x64": {
         "flatpak": "org.azahar_emu.Azahar"
+      },
+      "android-arm64": {
+        "package": "org.azahar_emu.azahar",
+        "playStore": false,
+        "fdroid": null,
+        "apk": {
+          "version": "2126.2",
+          "url": "https://github.com/azahar-emu/azahar/releases/download/2126.2/azahar-android-vanilla-2126.2.apk",
+          "sha256": "b511d1d38012c5ab0dfdb4479335059bb89ef17acfbf0ba45e79107ed4185ba3",
+          "size": 50187175
+        }
       }
     },
     {
@@ -111,7 +122,8 @@
       },
       "linux-x64": {
         "flatpak": "info.cemu.Cemu"
-      }
+      },
+      "android-arm64": null
     },
     {
       "id": "dolphin",
@@ -168,6 +180,12 @@
       },
       "linux-x64": {
         "flatpak": "org.DolphinEmu.dolphin-emu"
+      },
+      "android-arm64": {
+        "package": "org.dolphinemu.dolphinemu",
+        "playStore": true,
+        "fdroid": "org.dolphinemu.dolphinemu",
+        "apk": null
       }
     },
     {
@@ -190,6 +208,12 @@
       "macos-x64": null,
       "linux-x64": {
         "flatpak": "org.duckstation.DuckStation"
+      },
+      "android-arm64": {
+        "package": "com.github.stenzek.duckstation",
+        "playStore": true,
+        "fdroid": null,
+        "apk": null
       }
     },
     {
@@ -209,7 +233,9 @@
       "assetPattern": null,
       "windows-x64": null,
       "macos-arm64": null,
-      "macos-x64": null
+      "macos-x64": null,
+      "linux-x64": null,
+      "android-arm64": null
     },
     {
       "id": "flycast",
@@ -263,6 +289,17 @@
       },
       "linux-x64": {
         "flatpak": "org.flycast.Flycast"
+      },
+      "android-arm64": {
+        "package": "com.flycast.emulator",
+        "playStore": true,
+        "fdroid": null,
+        "apk": {
+          "version": "2.7",
+          "url": "https://github.com/flyinghead/flycast/releases/download/v2.7/flycast-2.7.apk",
+          "sha256": "1ac54d77b8283f6d58d077396d0916ec12c15b7e4ada9d957836a64590756c00",
+          "size": 36280670
+        }
       }
     },
     {
@@ -290,7 +327,9 @@
         "portable": []
       },
       "macos-arm64": null,
-      "macos-x64": null
+      "macos-x64": null,
+      "linux-x64": null,
+      "android-arm64": null
     },
     {
       "id": "legendary",
@@ -317,7 +356,9 @@
         "portable": []
       },
       "macos-arm64": null,
-      "macos-x64": null
+      "macos-x64": null,
+      "linux-x64": null,
+      "android-arm64": null
     },
     {
       "id": "mame",
@@ -346,7 +387,9 @@
         "portable": []
       },
       "macos-arm64": null,
-      "macos-x64": null
+      "macos-x64": null,
+      "linux-x64": null,
+      "android-arm64": null
     },
     {
       "id": "melonds",
@@ -398,7 +441,8 @@
       },
       "linux-x64": {
         "flatpak": "net.kuribo64.melonDS"
-      }
+      },
+      "android-arm64": null
     },
     {
       "id": "pcsx2",
@@ -454,7 +498,8 @@
       },
       "linux-x64": {
         "flatpak": "net.pcsx2.PCSX2"
-      }
+      },
+      "android-arm64": null
     },
     {
       "id": "ppsspp",
@@ -506,6 +551,12 @@
       },
       "linux-x64": {
         "flatpak": "org.ppsspp.PPSSPP"
+      },
+      "android-arm64": {
+        "package": "org.ppsspp.ppsspp",
+        "playStore": true,
+        "fdroid": "org.ppsspp.ppsspp",
+        "apk": null
       }
     },
     {
@@ -572,6 +623,17 @@
       },
       "linux-x64": {
         "flatpak": "org.libretro.RetroArch"
+      },
+      "android-arm64": {
+        "package": "com.retroarch",
+        "playStore": false,
+        "fdroid": "com.retroarch",
+        "apk": {
+          "version": "1.22.2",
+          "url": "https://buildbot.libretro.com/stable/1.22.2/android/RetroArch.apk",
+          "sha256": "2eca60b3a540697cd7676edea2fbabdfaf54c3ae958584168231981099d2868a",
+          "size": 198332624
+        }
       }
     },
     {
@@ -590,10 +652,10 @@
       "downloadPage": null,
       "assetPattern": null,
       "windows-x64": {
-        "version": "build-fff0c96bf38d1ada075e524c4753a7f263c06449",
-        "url": "https://github.com/RPCS3/rpcs3-binaries-win/releases/download/build-fff0c96bf38d1ada075e524c4753a7f263c06449/rpcs3-v0.0.18-12817-fff0c96b_win64.7z",
-        "sha256": "ddfb55895da15fd947fcb85b1f4ec8369db6371275bcedb46bac042812702b6d",
-        "size": 19959032,
+        "version": "build-fd027c99b8824e9a9b6f5b2d5ae33f9202e29da3",
+        "url": "https://github.com/RPCS3/rpcs3-binaries-win/releases/download/build-fd027c99b8824e9a9b6f5b2d5ae33f9202e29da3/rpcs3-v0.0.43-20581-fd027c99_win64_msvc.7z",
+        "sha256": "b5a1d65d001a77645a9367349eb94dc2d8fdfa7ecbb97a054b372bacf010bd1d",
+        "size": 37222119,
         "archive": "7z",
         "root": "",
         "exe": "rpcs3.exe",
@@ -601,10 +663,10 @@
         "portable": []
       },
       "macos-arm64": {
-        "version": "build-ffeb16fe1ec7a6a62ac317270dab20197b060ef9",
-        "url": "https://github.com/RPCS3/rpcs3-binaries-mac/releases/download/build-ffeb16fe1ec7a6a62ac317270dab20197b060ef9/rpcs3-v0.0.37-18146-ffeb16fe_macos.7z",
-        "sha256": "14150b90a45060cd218dad861ec0acd0bf77fcec4425f75b2fe9ba3110b6dc25",
-        "size": 69226013,
+        "version": "build-fd027c99b8824e9a9b6f5b2d5ae33f9202e29da3",
+        "url": "https://github.com/RPCS3/rpcs3-binaries-mac/releases/download/build-fd027c99b8824e9a9b6f5b2d5ae33f9202e29da3/rpcs3-v0.0.43-20581-fd027c99_macos.7z",
+        "sha256": "0886e9a52f15cd3f9e6c3ea4ef99953730e898fbb5e608a9b07f3e1f6c491461",
+        "size": 39861823,
         "archive": "7z",
         "root": "",
         "exe": "",
@@ -612,10 +674,10 @@
         "portable": []
       },
       "macos-x64": {
-        "version": "build-ffeb16fe1ec7a6a62ac317270dab20197b060ef9",
-        "url": "https://github.com/RPCS3/rpcs3-binaries-mac/releases/download/build-ffeb16fe1ec7a6a62ac317270dab20197b060ef9/rpcs3-v0.0.37-18146-ffeb16fe_macos.7z",
-        "sha256": "14150b90a45060cd218dad861ec0acd0bf77fcec4425f75b2fe9ba3110b6dc25",
-        "size": 69226013,
+        "version": "build-fd027c99b8824e9a9b6f5b2d5ae33f9202e29da3",
+        "url": "https://github.com/RPCS3/rpcs3-binaries-mac/releases/download/build-fd027c99b8824e9a9b6f5b2d5ae33f9202e29da3/rpcs3-v0.0.43-20581-fd027c99_macos.7z",
+        "sha256": "0886e9a52f15cd3f9e6c3ea4ef99953730e898fbb5e608a9b07f3e1f6c491461",
+        "size": 39861823,
         "archive": "7z",
         "root": "",
         "exe": "",
@@ -624,7 +686,8 @@
       },
       "linux-x64": {
         "flatpak": "net.rpcs3.RPCS3"
-      }
+      },
+      "android-arm64": null
     },
     {
       "id": "ryujinx",
@@ -643,7 +706,9 @@
       "assetPattern": null,
       "windows-x64": null,
       "macos-arm64": null,
-      "macos-x64": null
+      "macos-x64": null,
+      "linux-x64": null,
+      "android-arm64": null
     },
     {
       "id": "shadps4",
@@ -672,7 +737,9 @@
         "portable": []
       },
       "macos-arm64": null,
-      "macos-x64": null
+      "macos-x64": null,
+      "linux-x64": null,
+      "android-arm64": null
     },
     {
       "id": "vita3k",
@@ -691,7 +758,19 @@
       "assetPattern": "^windows-latest( \\(\\d+\\))?\\.zip$",
       "windows-x64": null,
       "macos-arm64": null,
-      "macos-x64": null
+      "macos-x64": null,
+      "linux-x64": null,
+      "android-arm64": {
+        "package": "org.vita3k.emulator",
+        "playStore": false,
+        "fdroid": null,
+        "apk": {
+          "version": "4067",
+          "url": "https://github.com/Vita3K/Vita3K-builds/releases/download/4067/vita3k-4067-be692710-android.apk",
+          "sha256": "dabc68b8738cb223a4945a7d4b347eef0474dc294395a81a4adc0379897e39fa",
+          "size": 28234596
+        }
+      }
     },
     {
       "id": "xemu",
@@ -747,7 +826,8 @@
       },
       "linux-x64": {
         "flatpak": "app.xemu.xemu"
-      }
+      },
+      "android-arm64": null
     },
     {
       "id": "xenia",
@@ -765,10 +845,10 @@
       "downloadPage": null,
       "assetPattern": null,
       "windows-x64": {
-        "version": "9369464",
-        "url": "https://github.com/xenia-canary/xenia-canary-releases/releases/download/9369464/xenia_canary_windows.zip",
-        "sha256": "69cded77b325ce73b0eea26c7ae517e48db72a4c27675e3bf3b59c96648f5056",
-        "size": 4751175,
+        "version": "f2a90ce",
+        "url": "https://github.com/xenia-canary/xenia-canary-releases/releases/download/f2a90ce/xenia_canary_windows.zip",
+        "sha256": "be12d8e796ce9c3261df9affede3e826c5597d18e6063bb69b5b2942e89065a2",
+        "size": 4973992,
         "archive": "zip",
         "root": "",
         "exe": "xenia_canary.exe",
@@ -780,7 +860,9 @@
         ]
       },
       "macos-arm64": null,
-      "macos-x64": null
+      "macos-x64": null,
+      "linux-x64": null,
+      "android-arm64": null
     }
   ]
 }

@@ -9,10 +9,13 @@
     start = null,
     choose,
     cancel,
+    eyebrow = null,
   }: {
     start?: string | null;
     choose: (path: string) => void;
     cancel: () => void;
+    /** Where the browser was opened from (Settings › Game folders by default). */
+    eyebrow?: string | null;
   } = $props();
 
   let path = $state<string | null>(null);
@@ -61,7 +64,7 @@
 <div class="scroller">
   <div class="inner settings">
     <div class="p-head">
-      <div class="eyebrow soft">{t("settings.title")} › {t("roots.title")}</div>
+      <div class="eyebrow soft">{eyebrow ?? `${t("settings.title")} › ${t("roots.title")}`}</div>
       <h1>{t("roots.pick.title")}</h1>
       <div class="meta"><span>{path ?? ""}</span></div>
     </div>

@@ -10,7 +10,10 @@
   import { duration, formatDate, players } from "../lib/format";
   import { t } from "../lib/i18n";
   import { HEART, PLAY } from "../lib/icons";
+  import type { GameQuality } from "../lib/bindings/GameQuality";
+  import { biasLabel, hasQuality, isNativeApp, openGameQuality } from "../lib/gamequality";
   import { discName, storeLabel } from "../lib/launch";
+  import { biosLines, preflight, type Preflight } from "../lib/preflight";
   import { art, has, mediaUrl } from "../lib/media";
   import { PreviewPlayer } from "../lib/preview";
   import { systemAccent } from "../lib/theme";
@@ -34,10 +37,13 @@
   let choice = $state<EmulatorChoice | null>(null);
   let resume = $state<ResumeInfo | null>(null);
   let discs = $state<string[]>([]);
+  let gq = $state<GameQuality | null>(null);
   let cheevos = $state<GameProgress | null>(null);
   let cheevosId = -1;
   let cheevosSeenVersion = -1;
   let hosts = $state<ClientHostView[]>([]);
+  /** What would stop the game, said before Play rather than after a failed launch. */
+  let warn = $state<Preflight>({ emulatorMissing: null, biosMissing: false });
 
   const g = $derived(d?.summary);
   const bg = $derived(g ? art(g, "backdrop") : null);
@@ -62,6 +68,11 @@
         api.discs(id).catch(() => []),
         api.resumeState(id).catch(() => null),
       ]);
+      gq = d && hasQuality(d.summary.systemId) ? await api.gameQuality(id).catch(() => null) : null;
+      warn =
+        d && !d.remote && !d.localRunner && d.summary.systemId !== "pcgames"
+          ? preflight(d.summary.systemId, choice, await biosLines())
+          : { emulatorMissing: null, biosMissing: false };
       if (!d) failed = true;
     } catch {
       failed = true;
@@ -185,7 +196,21 @@
             </span>
           {/if}
           <div class="actions">
-            {#if remote && !remote.alt}
+            {#if d.localRunner}
+              <button
+                class="fx btn"
+                data-act="gamenative"
+                tabindex="-1"
+                onclick={() => ui.launch(g.id, g.name, null, "play", "local")}
+              >
+                <svg viewBox="0 0 16 16"><path d={PLAY} /></svg>{t("androidApps.play")}
+              </button>
+              {#if remote}
+                <button class="fx btn" data-act="remote" tabindex="-1" onclick={() => ui.launchRemote(g.id, g.name)}>
+                  {t("game.play_on", { host: remoteHost })}
+                </button>
+              {/if}
+            {:else if remote && !remote.alt}
               {#if g.installed === false}
                 <RemoteInstallPanel {g} {remote} hostName={remoteHost} />
               {:else}
@@ -235,9 +260,9 @@
                 tabindex="-1"
                 onclick={() => ui.toggleFavorite(g.id, g.name)}
               >
-                <svg viewBox="0 0 24 24"><path d={HEART} /></svg><span
-                  >{t(fav ? "game.favorite.on" : "game.favorite.add")}</span
-                >
+                <svg viewBox="0 0 24 24"><path d={HEART} /></svg><span>
+                  {t(fav ? "game.favorite.on" : "game.favorite.add")}
+                </span>
               </button>
             {/if}
             {#if has(g, "manual")}
@@ -250,6 +275,20 @@
                 {t("game.manual")}
               </button>
             {/if}
+            {#if ui.touchOnly}
+              <!-- By touch: the options the Menu button gives on a pad. -->
+              <button
+                class="fx btn opts-btn"
+                data-act="options"
+                tabindex="-1"
+                aria-label={t("hint.menu")}
+                onclick={() => ui.sendNav?.("menu")}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5v.01M12 12v.01M12 18.5v.01" /></svg><span>
+                  {t("hint.menu")}
+                </span>
+              </button>
+            {/if}
             {#if choice}
               <button class="fx chipb" data-act="emu" tabindex="-1" onclick={pickEmulator}>
                 {t("game.emulator", { name: choice.current ?? "?" })}
@@ -260,11 +299,55 @@
                 {t("game.disc", { name: discName(d.discChoice) })}
               </button>
             {/if}
+            {#if gq && ui.mode === "full"}
+              <button
+                class="fx chipb"
+                data-act="quality"
+                tabindex="-1"
+                onclick={() =>
+                  openGameQuality(g.id, g.name, async () => {
+                    gq = await api.gameQuality(g.id).catch(() => gq);
+                  })}
+              >
+                {t("game.quality", { value: biasLabel(gq.bias) })}
+              </button>
+            {/if}
           </div>
+          {#if ui.mode === "full" && (warn.emulatorMissing || warn.biosMissing)}
+            <div class="g-warn">
+              {#if warn.emulatorMissing}
+                <button
+                  class="fx chipb warn"
+                  data-act="warn-emu"
+                  tabindex="-1"
+                  onclick={() => ui.open({ kind: "emulators" })}
+                >
+                  {t("game.warn.emulator", { name: warn.emulatorMissing })}
+                </button>
+              {/if}
+              {#if warn.biosMissing}
+                <button
+                  class="fx chipb warn"
+                  data-act="warn-bios"
+                  tabindex="-1"
+                  onclick={() => ui.open({ kind: "system_files" })}
+                >
+                  {t("game.warn.bios")}
+                </button>
+              {/if}
+            </div>
+          {/if}
+          {#if d.romIssue}
+            <!-- Told before launching: the emulator would only show its own error. -->
+            <p class="g-note rom-issue" data-rom-issue={d.romIssue}>
+              {t(d.romIssue === "empty" ? "game.warn.rom_empty" : "game.warn.rom_encrypted")}
+            </p>
+          {/if}
+          {#if d.localRunner}<p class="g-note">{t("androidApps.note")}</p>{/if}
           {#if d.description}<p class="desc">{d.description}</p>{/if}
         </div>
         <aside class="g-side">
-          {#if has(g, "cover")}
+          {#if has(g, "cover") && !isNativeApp(g.systemId)}
             <img
               class="g-cover"
               class:ld={coverLoaded}
@@ -298,8 +381,10 @@
                 class="fx chipb"
                 data-col={c.id}
                 tabindex="-1"
-                onclick={() => ui.open({ kind: "collection", id: c.id })}>{c.name}</button
+                onclick={() => ui.open({ kind: "collection", id: c.id })}
               >
+                {c.name}
+              </button>
             {/each}
           </div>
         </section>

@@ -17,6 +17,21 @@ pub fn set_home_app(app: AppHandle, on: bool) -> Result<(), String> {
     }
 }
 
+/// Applies `interface.orientation`; nothing to do on desktop.
+#[tauri::command]
+pub fn set_orientation(app: AppHandle, mode: String) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    {
+        use gu_android::GuAndroidExt;
+        app.gu_android().set_orientation(&mode)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (app, mode);
+        Ok(())
+    }
+}
+
 /// Android came back to the front: an intent game started by GameUnite has ended (§7.2).
 #[tauri::command]
 pub fn android_resumed(app: AppHandle) -> Result<(), String> {
@@ -39,11 +54,9 @@ pub fn host_env(app: AppHandle) -> std::sync::Arc<dyn gu_launcher::HostEnv> {
     use gu_android::GuAndroidExt;
     use gu_launcher::HostEnv;
     use std::path::{Path, PathBuf};
-    use std::sync::OnceLock;
 
     struct AndroidHostEnv {
         app: AppHandle,
-        packages: OnceLock<Vec<String>>,
     }
 
     impl HostEnv for AndroidHostEnv {
@@ -72,22 +85,24 @@ pub fn host_env(app: AppHandle) -> std::sync::Arc<dyn gu_launcher::HostEnv> {
         }
 
         fn installed_packages(&self) -> Vec<String> {
-            self.packages
-                .get_or_init(|| match self.app.gu_android().packages() {
-                    Ok(packages) => packages,
-                    Err(e) => {
-                        tracing::warn!("installed packages: {e}");
-                        Vec::new()
-                    }
-                })
-                .clone()
+            // No cache: an emulator installed through A2.2 must be seen without a restart.
+            match self.app.gu_android().packages() {
+                Ok(packages) => packages,
+                Err(e) => {
+                    tracing::warn!("installed packages: {e}");
+                    Vec::new()
+                }
+            }
         }
     }
 
-    std::sync::Arc::new(AndroidHostEnv {
-        app,
-        packages: OnceLock::new(),
-    })
+    std::sync::Arc::new(AndroidHostEnv { app })
+}
+
+/// The installed launchable apps with their exported icons (`<media>/android`).
+#[cfg(target_os = "android")]
+pub fn apps_source(app: AppHandle) -> crate::state::AppsSource {
+    std::sync::Arc::new(move |media_dir| crate::android_apps::collect(&app, media_dir))
 }
 
 /// The plugin behind `IntentHost`: starts intents and reads usage stats.
@@ -169,4 +184,105 @@ pub fn storage(app: AppHandle) -> std::sync::Arc<dyn gu_core::Storage> {
     }
 
     std::sync::Arc::new(SafeStorage::new(AndroidSaf(app)))
+}
+
+/// The system installer and the official store pages behind `AndroidInstallHost` (A2.2).
+#[cfg(target_os = "android")]
+pub fn android_install_host(
+    app: AppHandle,
+) -> std::sync::Arc<dyn gu_install::android::AndroidInstallHost> {
+    use gu_android::GuAndroidExt;
+    use gu_install::android::{AndroidInstallHost, AndroidInstallStart};
+    use std::path::Path;
+
+    struct AndroidInstaller(AppHandle);
+
+    impl AndroidInstallHost for AndroidInstaller {
+        fn install_apk(&self, path: &Path) -> Result<AndroidInstallStart, String> {
+            match self.0.gu_android().install_apk(&path.to_string_lossy()) {
+                Ok(()) => Ok(AndroidInstallStart::Started),
+                // A3's installer opens the setting itself and reports this code.
+                Err(e) if e.contains("needs_permission") => {
+                    Ok(AndroidInstallStart::NeedsPermission)
+                }
+                Err(e) => Err(e),
+            }
+        }
+
+        fn open_play_store(&self, package: &str) -> Result<(), String> {
+            self.0.gu_android().open_store(package)
+        }
+
+        fn open_fdroid(&self, package: &str) -> Result<(), String> {
+            self.0.gu_android().open_fdroid(package)
+        }
+    }
+
+    std::sync::Arc::new(AndroidInstaller(app))
+}
+
+/// Queues an Android install: `playStore`, `fdroid`, or `apk` (downloaded and hash-checked).
+#[tauri::command(async)]
+pub fn android_install(app: AppHandle, id: String, channel: String) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    {
+        use tauri::Manager;
+        match channel.as_str() {
+            "playStore" | "fdroid" | "apk" => {}
+            _ => return Err(format!("unknown Android install channel {channel}")),
+        }
+        app.state::<crate::state::AppState>()
+            .queue_install(crate::state::InstallJob::Android { id, channel });
+        Ok(())
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (app, id, channel);
+        Err("installing emulators is Android only".into())
+    }
+}
+
+/// Android's "install unknown apps" screen, for GameUnite itself.
+#[tauri::command]
+pub fn android_open_unknown_sources(app: AppHandle) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    {
+        use gu_android::GuAndroidExt;
+        app.gu_android().open_unknown_sources()
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        Err("unknown app sources are Android only".into())
+    }
+}
+
+/// Back at the root of the interface: the app goes to the background instead of closing.
+#[tauri::command]
+pub fn android_move_to_back(app: AppHandle) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    {
+        use gu_android::GuAndroidExt;
+        app.gu_android().move_to_back()
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        Err("moving to the background is Android only".into())
+    }
+}
+
+/// Android's usage-access screen, optional and used for exact play time (A1.2).
+#[tauri::command]
+pub fn android_open_usage_access(app: AppHandle) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    {
+        use gu_android::GuAndroidExt;
+        app.gu_android().open_usage_access()
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        Err("usage access is Android only".into())
+    }
 }

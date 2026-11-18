@@ -380,7 +380,7 @@ export const actions = {
       },
     });
   },
-  /** Settings › Launching › Emulators per console: a console, then its emulator. */
+  /** Settings › Emulators › Emulator per system: a console, then its emulator. */
   systemEmulators: async (systems: SystemEntry[]) => {
     await ui.openModal({
       kind: "choice",

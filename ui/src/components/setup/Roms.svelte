@@ -1,99 +1,173 @@
 <script lang="ts">
-  import { t } from "../../lib/i18n";
+  import { onMount } from "svelte";
+  import { api } from "../../lib/api";
+  import { plural, t } from "../../lib/i18n";
   import { ui } from "../../lib/ui.svelte";
 
-  let { info, answers = $bindable({}) }: { info: any; answers: any } = $props();
-  const found = $derived(info ?? {});
-  const candidates = $derived(
-    (found.candidates ?? []) as { path: string; system: string | null; counts: Record<string, number> }[],
-  );
-  const systems = $derived((found.scratchSystems ?? []) as string[]);
+  type Candidate = { path: string; system: string | null; counts: Record<string, number> };
+
+  let {
+    info,
+    answers = $bindable({}),
+    pickFolder,
+    ontouch,
+  }: { info: any; answers: any; pickFolder: (done: (path: string) => void) => void; ontouch: () => void } = $props();
+  const found = $derived(info ?? null);
+  const android = $derived(ui.capabilities?.platform === "android");
+  const candidates = $derived((found?.candidates ?? []) as Candidate[]);
+  const systems = $derived((found?.scratchSystems ?? []) as string[]);
+  const picked = $derived((answers.rootsSaf ?? []) as { path: string; tree: string; system: string | null }[]);
+  const extra = $derived((answers.extraPaths ?? []) as string[]);
+
+  /** Console names as people say them (« Super Nintendo », not `snes`). */
+  let names = $state<Record<string, string>>({});
+  onMount(() => {
+    void api
+      .systems()
+      .then((rows) => (names = Object.fromEntries(rows.map((r) => [r.id, r.fullName || r.name]))))
+      .catch(() => {});
+  });
+  const nameOf = (id: string) => names[id] ?? id.toUpperCase();
 
   function selected(path: string): boolean {
     return (answers.roots ?? []).some((r: { path: string }) => r.path === path);
   }
-  function toggle(c: { path: string; system: string | null }) {
+  function toggle(c: Candidate) {
+    ontouch();
     const roots = (answers.roots ?? []) as { path: string; system: string | null }[];
-    answers.roots = selected(c.path)
-      ? roots.filter((r) => r.path !== c.path)
-      : [...roots, { path: c.path, system: c.system }];
+    answers = {
+      ...answers,
+      roots: selected(c.path) ? roots.filter((r) => r.path !== c.path) : [...roots, { path: c.path, system: c.system }],
+    };
   }
-  function counts(c: { counts: Record<string, number> }): string {
-    return Object.entries(c.counts ?? {})
+  /** The consoles found in a folder, the biggest first. */
+  function summary(c: Candidate): string {
+    const parts = Object.entries(c.counts ?? {})
       .filter(([, n]) => n > 0)
-      .map(([s, n]) => `${s.toUpperCase()} ${n}`)
-      .join(" · ");
+      .sort((a, b) => b[1] - a[1]);
+    const shown = parts.slice(0, 4).map(([s, n]) => `${nameOf(s)} · ${n}`);
+    if (parts.length > 4) shown.push(`+${parts.length - 4}`);
+    return shown.join("  ·  ");
   }
-  function addFolder() {
-    void ui.askText(
-      t("setup.roms.add"),
-      "",
-      (path) => {
-        if (!path.trim()) return;
-        answers.extraPaths = [...(answers.extraPaths ?? []), path.trim()];
-        void ui.closeModal();
-      },
-      { hint: t("setup.roms.add_hint") },
-    );
+  function total(c: Candidate): number {
+    return Object.values(c.counts ?? {}).reduce((a, n) => a + n, 0);
+  }
+
+  async function addFolder() {
+    ontouch();
+    if (android) {
+      try {
+        const folder = await api.pickRomFolder();
+        // GameUnite places each game itself; Settings › Game folders can still force a console.
+        answers = {
+          ...answers,
+          rootsSaf: [
+            ...picked.filter((r) => r.path !== folder.path),
+            { path: folder.path, tree: folder.tree, system: null },
+          ],
+        };
+      } catch (e) {
+        ui.notify(ui.errorText(e));
+      }
+      return;
+    }
+    pickFolder((path) => {
+      if (!extra.includes(path)) answers = { ...answers, extraPaths: [...extra, path] };
+    });
+  }
+  function removeExtra(path: string) {
+    ontouch();
+    answers = { ...answers, extraPaths: extra.filter((p) => p !== path) };
+  }
+  function toggleScratch() {
+    ontouch();
+    answers = { ...answers, scratch: !answers.scratch };
   }
   function pickDrive() {
-    void ui.askText(
-      t("setup.roms.scratch_drive"),
-      "",
-      (path) => {
-        answers.scratchDrive = path.trim();
-        void ui.closeModal();
-      },
-      { hint: t("setup.roms.scratch_hint") },
-    );
+    ontouch();
+    pickFolder((path) => (answers = { ...answers, scratchDrive: path }));
   }
   function toggleSystem(id: string) {
+    ontouch();
     const list = (answers.scratchSystems ?? []) as string[];
-    answers.scratchSystems = list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
+    answers = { ...answers, scratchSystems: list.includes(id) ? list.filter((x) => x !== id) : [...list, id] };
   }
 </script>
 
-<div class="setup-step">
-  <div class="setup-found">
-    <p>{t("setup.roms.found", { n: candidates.length })}</p>
-    {#if (answers.extraPaths ?? []).length}
-      {#each answers.extraPaths as p (p)}<p class="note">+ {p}</p>{/each}
+<div class="setup-card">
+  {#if !android}
+    {#if found === null}
+      <p class="note inset">{t("setup.roms.searching")}</p>
+    {:else if !candidates.length}
+      <p class="note inset">{t("setup.roms.none")}</p>
+    {/if}
+    {#each candidates as c (c.path)}
+      <button class="fx set-item" data-rom={c.path} tabindex="-1" onclick={() => toggle(c)}>
+        <span class="setup-row">
+          <span>{c.path}</span>
+          <small>{summary(c) || t("setup.roms.no_games")}</small>
+        </span>
+        {#if total(c) > 0}<span class="pill ok">{plural("setup.roms.games", total(c))}</span>{/if}
+        <i class="toggle" class:on={selected(c.path)}></i>
+      </button>
+    {/each}
+    {#each extra as p (p)}
+      <button class="fx set-item" data-rom-extra={p} tabindex="-1" onclick={() => removeExtra(p)}>
+        <span class="setup-row"><span>{p}</span><small>{t("setup.roms.added")}</small></span>
+        <i class="toggle on"></i>
+      </button>
+    {/each}
+  {:else}
+    {#each picked as p (p.path)}
+      <div class="set-item info"><span>{p.path}</span></div>
+    {/each}
+    {#if !picked.length}<p class="note inset">{t("setup.roms.pick_help")}</p>{/if}
+  {/if}
+  <button class="fx set-item" data-roms-action="add" tabindex="-1" onclick={() => void addFolder()}>
+    <span>{android && !picked.length ? t("setup.roms.pick") : t("setup.roms.add")}</span>
+    <span class="pill">＋</span>
+  </button>
+</div>
+
+{#if !android}
+  <div class="setup-label">{t("setup.roms.or")}</div>
+  <div class="setup-card">
+    <button class="fx set-item" data-roms-action="scratch" tabindex="-1" onclick={toggleScratch}>
+      <span class="setup-row">
+        <span>{t("setup.roms.scratch")}</span>
+        <small>{t("setup.roms.scratch_help")}</small>
+      </span>
+      <i class="toggle" class:on={answers.scratch}></i>
+    </button>
+    {#if answers.scratch}
+      <button class="fx set-item" data-roms-action="drive" tabindex="-1" onclick={pickDrive}>
+        <span>{t("setup.roms.scratch_where")}</span>
+        <small>{answers.scratchDrive ?? t("setup.roms.scratch_drive")}</small>
+      </button>
+      <div class="chips">
+        {#each systems as id (id)}
+          <button
+            class="fx chipb"
+            class:on={(answers.scratchSystems ?? []).includes(id)}
+            tabindex="-1"
+            onclick={() => toggleSystem(id)}
+          >
+            {nameOf(id)}
+          </button>
+        {/each}
+      </div>
     {/if}
   </div>
-  <div class="set-panel wide">
-    <div class="set-items">
-      {#each candidates as c (c.path)}
-        <button class="fx set-item" data-rom={c.path} tabindex="-1" onclick={() => toggle(c)}>
-          <span>{counts(c) || t("setup.roms.no_games")}</span>
-          <small class="dot">{c.path}</small>
-          <i class="toggle" class:on={selected(c.path)}></i>
-        </button>
-      {/each}
-      <div class="set-sep"></div>
-      <button class="fx set-item" data-roms-action="add" tabindex="-1" onclick={addFolder}>
-        <span>{t("setup.roms.add")}</span>
-      </button>
-      <button
-        class="fx set-item"
-        data-roms-action="scratch"
-        tabindex="-1"
-        onclick={() => (answers.scratch = !answers.scratch)}
-      >
-        <span>{t("setup.roms.scratch")}</span>
-        <i class="toggle" class:on={answers.scratch}></i>
-      </button>
-      {#if answers.scratch}
-        <button class="fx set-item" data-roms-action="drive" tabindex="-1" onclick={pickDrive}>
-          <span>{answers.scratchDrive ?? t("setup.roms.scratch_drive")}</span>
-        </button>
-        <div class="setup-systems">
-          {#each systems as id (id)}
-            <button class="fx chipb" tabindex="-1" onclick={() => toggleSystem(id)}>
-              {id.toUpperCase()}
-            </button>
-          {/each}
-        </div>
-      {/if}
-    </div>
-  </div>
-</div>
+{/if}
+
+<style>
+  .inset {
+    margin: 8px 12px;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 4px 4px;
+  }
+</style>

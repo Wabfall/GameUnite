@@ -1,3 +1,4 @@
+import type { PhoneFormInfo } from "./bindings/PhoneFormInfo";
 import { tick } from "svelte";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { sfx, themeSoundUrls } from "./sfx";
@@ -10,6 +11,7 @@ import type { InputMap } from "./bindings/InputMap";
 import type { MediaKind } from "./bindings/MediaKind";
 import type { ModeChange } from "./bindings/ModeChange";
 import type { Nav } from "./bindings/Nav";
+import { isTouchOnly, type LastInput } from "./touch";
 import type { PadKind } from "./bindings/PadKind";
 import type { PreviewSound } from "./bindings/PreviewSound";
 import type { Queue } from "./bindings/Queue";
@@ -27,6 +29,7 @@ import { emulatorOptions, failureView, isFailure, type ChoiceOption, type Launch
 import { listOf, type ListCtl } from "./listctl";
 import { bumpMedia } from "./media";
 import type { Mode } from "./menu";
+import type { Format } from "./screen";
 import { hasFinished } from "./remote";
 import { SECTIONS, type SectionId } from "./settings/items";
 import { applyTheme } from "./theme";
@@ -85,7 +88,17 @@ export type Modal =
   | { kind: "filter"; ctl: ListCtl }
   | { kind: "report"; title: string; text: string; lines: string[] }
   | { kind: "capture"; title: string; target: "pad" | "key"; done: (value: string) => void | Promise<void> }
-  | { kind: "code"; eyebrow: string; title: string; done: (code: string[]) => void | Promise<void> };
+  | { kind: "code"; eyebrow: string; title: string; done: (code: string[]) => void | Promise<void> }
+  | {
+      kind: "phone";
+      /** What the phone signs in to. */
+      form: "steam" | "cheevos";
+      title: string;
+      info: PhoneFormInfo;
+      /** The on-screen keyboard instead. */
+      typeHere: () => void | Promise<void>;
+      done?: () => void;
+    };
 
 let nextKey = 1;
 
@@ -111,6 +124,14 @@ class Ui {
   /** The GameUnite window is the one in front: sounds only then. */
   focused = $state(true);
   pad = $state<{ kind: PadKind; name: string } | null>(null);
+  /** Layout picked from the window's space (`lib/screen.ts`); markup changes only in `narrow`. */
+  format = $state<Format>("salon");
+  /** The primary pointer is a finger (phone, tablet); see `touchOnly`. */
+  coarsePointer = $state(false);
+  /** The kind of the last input (finger or stylus, mouse, key); see `touchOnly`. */
+  lastInput = $state<LastInput>(null);
+  /** Sends a command as the gamepad would (set by App: tapped hints use it). */
+  sendNav: ((n: Nav) => void) | null = null;
   confirmEast = $state(true);
   inGame = $state(false);
   /** Android put the app in the background: previews stop and the interface sleeps. */
@@ -156,7 +177,7 @@ class Ui {
   homeVersion = $state(0);
   /** Lists of the settings screen to read again (themes, collections…). */
   settingsVersion = $state(0);
-  settingsSection = $state<SectionId>("interface");
+  settingsSection = $state<SectionId>(SECTIONS[0]);
   /** Extra hints a view adds while it is open. */
   extraHints = $state<[Action, string][]>([]);
   /** Latest scraper progress, for the discreet indicator. */
@@ -322,16 +343,6 @@ class Ui {
     }
   }
 
-  async setShowHiddenGames(on: boolean): Promise<void> {
-    try {
-      await api.setShowHiddenGames(on);
-      this.showHiddenGames = on;
-      this.libraryVersion++;
-    } catch (e) {
-      this.notify(this.errorText(e));
-    }
-  }
-
   /** Queues games for the scraper; a message says how many. */
   async scrape(
     scope: ScrapeScope,
@@ -365,6 +376,10 @@ class Ui {
   /** Yes or no; B closes the dialog and nothing happens. */
   /** B on the home tabs, or Menu › Quit: asks first, Cancel has the focus. */
   async quitApp(): Promise<void> {
+    if (this.capabilities?.platform === "android") {
+      await api.moveToBack();
+      return;
+    }
     if (!(await this.confirm(t("quit.confirm"), t("quit.yes")))) return;
     await getCurrentWindow().close();
   }
@@ -535,6 +550,11 @@ class Ui {
     return this.settings?.interface.previewDelayMs ?? 1300;
   }
 
+  /** A phone or tablet used with the fingers: hints are buttons without key names. */
+  get touchOnly(): boolean {
+    return isTouchOnly({ coarse: this.coarsePointer, pad: this.pad !== null, lastInput: this.lastInput });
+  }
+
   /** What the hints print: the pad plugged in (or the keyboard), its remapped buttons, the
    * glyph style chosen. */
   get glyphs(): GlyphCtx {
@@ -598,6 +618,8 @@ class Ui {
       const r = await api.setSetting(path, value);
       this.applySettings(r.settings);
       if (r.reimport) this.importing = true;
+      // Hidden games in or out: the lists already shown reload.
+      if (path === "library.showHiddenGames") this.libraryVersion++;
       if (path.startsWith("input.")) this.inputMap = await api.inputMap();
       if (path === "display.theme") await this.reloadTheme();
       if (path === "language") location.reload();

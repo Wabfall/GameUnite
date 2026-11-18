@@ -11,6 +11,16 @@ export function rowState(r: EmulatorRow): RowState {
   return r.policy === "configure-only" ? "configure_only" : "absent";
 }
 
+/** Emulators Home offers to install: absent, installable directly, and needed by a system with
+ * games that no emulator already here covers (RetroArch often covers them all). */
+export function missingEmulators(rows: EmulatorRow[]): EmulatorRow[] {
+  const here = (r: EmulatorRow) => ["installed", "update", "found"].includes(rowState(r));
+  const covered = new Set(rows.filter(here).flatMap((r) => r.systems));
+  return rows.filter(
+    (r) => r.policy === "direct" && rowState(r) === "absent" && r.systems.some((s) => !covered.has(s)),
+  );
+}
+
 /** Emulators the library needs (systems with games) first, then by name. */
 export function sortRows(rows: EmulatorRow[]): EmulatorRow[] {
   return [...rows].sort(
@@ -23,6 +33,19 @@ export function sheetActions(r: EmulatorRow): SheetAction[] {
   if (r.policy === "direct") return ["install"];
   if (r.policy === "guided") return ["guided"];
   return [];
+}
+
+export type AndroidInstallChannel = "playStore" | "fdroid" | "apk";
+
+/** The official Android channels a row can install through, in display order. */
+export function androidChannels(r: EmulatorRow): { channel: AndroidInstallChannel; version: string | null }[] {
+  const a = r.android;
+  if (!a) return [];
+  return [
+    ...(a.playStore ? [{ channel: "playStore" as const, version: null }] : []),
+    ...(a.fdroid ? [{ channel: "fdroid" as const, version: null }] : []),
+    ...(a.apk ? [{ channel: "apk" as const, version: a.apk }] : []),
+  ];
 }
 
 /** Recommended install first, then the newest, then by path. */
@@ -48,7 +71,10 @@ function compareVersions(a: string | null, b: string | null): number {
 
 /** What the row says under its name: install state, or where it was found. */
 export function statusLine(r: EmulatorRow): string {
-  if (r.installed) return t("emu.found.installed", { version: r.installed });
+  if (r.installed) {
+    const line = t("emu.found.installed", { version: r.installed });
+    return r.update ? `${line} · ${t("emu.updates.available", { version: r.update })}` : line;
+  }
   if (r.found) {
     if (r.candidates.length > 1 && !r.userChoice) return t("emu.found.choose");
     const ordered = candidateOrder(r.candidates);
@@ -67,4 +93,9 @@ export function candidateOption(c: CandidateRow): { label: string; detail: strin
     .filter(Boolean)
     .join(" · ");
   return { label: c.exe, detail };
+}
+
+/** Installed emulators with a newer download. */
+export function withUpdates(rows: EmulatorRow[]): EmulatorRow[] {
+  return rows.filter((r) => r.installed && r.update);
 }

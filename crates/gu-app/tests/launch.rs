@@ -66,7 +66,8 @@ fn emulator_choice_lists_the_system_commands() {
         .iter()
         .map(|o| (o.label.as_str(), o.available))
         .collect();
-    assert_eq!(opts, vec![("Shell", true), ("Missing", false)]);
+    // "Missing" is not installed: only the installed emulator is offered.
+    assert_eq!(opts, vec![("Shell", true)]);
     assert_eq!(c.current.as_deref(), Some("Shell"));
     assert_eq!((c.chosen, c.fallback.as_deref()), (None, Some("Shell")));
     let s = system_emulator_choice(&f.src, &lib, "test", &RealEnv)

@@ -45,8 +45,11 @@ fn import_list_and_resolve_on_the_console() {
         .unwrap()
         .ends_with("ActRaiser (France).png"));
 
-    let resolve = CliCommand::Resolve("snes/ActRaiser (France).zip".into());
-    let out = run_console(&resolve, &paths, &settings, &home).unwrap();
-    assert!(out.contains("retroarch.exe"), "{out}");
+    // The fixture's emulators are Windows ones (`retroarch.exe`).
+    if cfg!(windows) {
+        let resolve = CliCommand::Resolve("snes/ActRaiser (France).zip".into());
+        let out = run_console(&resolve, &paths, &settings, &home).unwrap();
+        assert!(out.contains("retroarch.exe"), "{out}");
+    }
     assert!(run_console(&CliCommand::Continue, &paths, &settings, &home).is_err());
 }

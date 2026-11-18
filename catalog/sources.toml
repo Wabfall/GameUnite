@@ -1,6 +1,8 @@
 # How catalog-refresh finds each emulator. Licence and policy data are copied as is into
 # emulators.json. GitHub: the latest non-prerelease release, first asset matching `asset`.
 # Page: `version` regex on `page` (highest version wins), then `url` with {version}.
+# `[<id>.android]`: Android package plus official channels only (`play_store`, `fdroid` package,
+# or a fixed official `apk` with the SHA-256 checked before the system installer runs).
 
 [retroarch]
 name = "RetroArch"
@@ -25,6 +27,16 @@ version = '(\d+\.\d+\.\d+)/'
 url = "https://buildbot.libretro.com/stable/{version}/apple/osx/universal/RetroArch_Metal.dmg"
 archive = "dmg"
 app = "RetroArch.app"
+
+# F-Droid's universal build (com.retroarch) is the recommended store channel, and the buildbot
+# APK below is the same package from the author; the Google Play build is years behind
+# (docs.libretro.com/guides/install-android), so it stays off. The default retroarch.cfg is
+# in Android/data (private since Android 11), but RetroArch accepts an alternative config path,
+# so A2.3 can pass a retroarch.cfg from shared storage with %EXTRA_CONFIGFILE%.
+[retroarch.android]
+package = "com.retroarch"
+fdroid = "com.retroarch"
+apk = { version = "1.22.2", url = "https://buildbot.libretro.com/stable/1.22.2/android/RetroArch.apk", sha256 = "2eca60b3a540697cd7676edea2fbabdfaf54c3ae958584168231981099d2868a", size = 198332624 }
 
 [pcsx2]
 name = "PCSX2"
@@ -71,6 +83,14 @@ url = "https://dl.dolphin-emu.org/releases/{version}/dolphin-{version}-universal
 archive = "dmg"
 app = "Dolphin.app"
 
+# Official Android app on Google Play and F-Droid. Its user directory is in
+# Android/data/org.dolphinemu.dolphinemu/files (private since Android 11); Dolphin's own
+# User Data screen exports and imports it (dolphin-emu.org/docs/guides/controlling-global-user-directory).
+[dolphin.android]
+package = "org.dolphinemu.dolphinemu"
+play_store = true
+fdroid = "org.dolphinemu.dolphinemu"
+
 [ppsspp]
 name = "PPSSPP"
 flatpak = "org.ppsspp.PPSSPP"
@@ -91,6 +111,18 @@ github = "hrydgard/ppsspp"
 asset = '^PPSSPPSDL-macOS-v[\d.]+\.zip$'
 archive = "zip"
 app = "PPSSPPSDL.app"
+
+# Official Android app on Google Play and F-Droid. The PSP memory stick (and ppsspp.ini) can be
+# a shared-storage folder chosen at first run; the fallback is Android/data (private since
+# Android 11). Source: ppsspp.org/docs/getting-started/save-data-and-storage.
+[ppsspp.android]
+package = "org.ppsspp.ppsspp"
+play_store = true
+fdroid = "org.ppsspp.ppsspp"
+
+# No [melonds.android]: the Android app is a separate third-party port (rafaelvcaetano) and the
+# melonDS team says it is not in charge of it (melonds.kuribo64.net board), so it is not an
+# official Android channel.
 
 [melonds]
 name = "melonDS"
@@ -133,6 +165,16 @@ github = "azahar-emu/azahar"
 asset = '^azahar-macos-universal-[\d.]+\.zip$'
 archive = "zip"
 app = "Azahar.app"
+
+# Official vanilla Android build (org.azahar_emu.azahar); the Google Play variant keeps the old
+# io.github.lime3ds.android id and is not the package here. Azahar asks for its user directory
+# during setup, so a shared-storage folder can be chosen.
+[azahar.android]
+package = "org.azahar_emu.azahar"
+apk = { version = "2126.2", url = "https://github.com/azahar-emu/azahar/releases/download/2126.2/azahar-android-vanilla-2126.2.apk", sha256 = "b511d1d38012c5ab0dfdb4479335059bb89ef17acfbf0ba45e79107ed4185ba3", size = 50187175 }
+
+# No [cemu.android]: the Android port is a community fork that the Cemu project does not endorse
+# (cemu-project/Cemu PR #1909); the official team says Android is not on its roadmap.
 
 [cemu]
 name = "Cemu"
@@ -232,6 +274,14 @@ asset = '^flycast-macOS-[\d.]+\.zip$'
 archive = "zip"
 app = "Flycast.app"
 
+# Official Google Play page and the APK from the author's GitHub release. The data directory is
+# Android/data/com.flycast.emulator/files/data by default (private since Android 11); Flycast
+# asks for a home directory at first run (flyinghead/flycast issue #314).
+[flycast.android]
+package = "com.flycast.emulator"
+play_store = true
+apk = { version = "2.7", url = "https://github.com/flyinghead/flycast/releases/download/v2.7/flycast-2.7.apk", sha256 = "1ac54d77b8283f6d58d077396d0916ec12c15b7e4ada9d957836a64590756c00", size = 36280670 }
+
 [vita3k]
 name = "Vita3K"
 systems = ["psvita"]
@@ -242,6 +292,13 @@ policy = "guided"
 policy_note = "Vita3K only publishes a rolling build (the same file name replaced on every commit): no fixed SHA-256 can be checked, so GameUnite opens the official page and installs the file you download."
 download_page = "https://github.com/Vita3K/Vita3K/releases/tag/continuous"
 asset_pattern = '^windows-latest( \(\d+\))?\.zip$'
+
+# Official Android APK from Vita3K's own build repository (a fixed build, because the continuous
+# APK name is replaced on every commit). The OS/game data folder can be chosen, including an SD
+# card (Vita3K-Android release 12 notes).
+[vita3k.android]
+package = "org.vita3k.emulator"
+apk = { version = "4067", url = "https://github.com/Vita3K/Vita3K-builds/releases/download/4067/vita3k-4067-be692710-android.apk", sha256 = "dabc68b8738cb223a4945a7d4b347eef0474dc294395a81a4adc0379897e39fa", size = 28234596 }
 
 [shadps4]
 name = "shadPS4"
@@ -280,6 +337,13 @@ policy = "guided"
 policy_note = "Its author does not allow repackaging or third-party distribution: GameUnite opens the official page and installs the file you download. Same policy on macOS, where DuckStation publishes its official build on the same GitHub releases page."
 download_page = "https://github.com/stenzek/duckstation/releases/latest"
 asset_pattern = '^duckstation-windows-x64-release( \(\d+\))?\.zip$'
+
+# Official Google Play app; no APK channel because its author does not allow redistribution and
+# direct APK links are not permitted. User data is in Android/data (private since Android 11);
+# DuckStation's Transfer Data option exports and imports it.
+[duckstation.android]
+package = "com.github.stenzek.duckstation"
+play_store = true
 
 [eden]
 name = "Eden"

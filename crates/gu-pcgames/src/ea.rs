@@ -5,18 +5,30 @@ use crate::{PcGame, Store};
 use std::path::Path;
 
 fn first_content_id(xml: &str) -> Option<String> {
+    use quick_xml::events::Event;
     let mut reader = quick_xml::Reader::from_str(xml);
-    let mut inside = false;
+    // `None` outside `<contentID>`; inside, its text so far (entities arrive as separate events).
+    let mut id: Option<String> = None;
     loop {
         match reader.read_event().ok()? {
-            quick_xml::events::Event::Start(e) if e.name().as_ref() == b"contentID" => {
-                inside = true
+            Event::Start(e) if e.name().as_ref() == "contentID" => id = Some(String::new()),
+            Event::Text(t) => {
+                if let Some(id) = id.as_mut() {
+                    id.push_str(&t.into_inner());
+                }
             }
-            quick_xml::events::Event::Text(t) if inside => {
-                let id = t.unescape().ok()?.trim().to_string();
-                return (!id.is_empty()).then_some(id);
+            Event::GeneralRef(r) => {
+                if let Some(id) = id.as_mut() {
+                    id.push_str(&quick_xml::escape::unescape(&format!("&{};", &*r)).ok()?);
+                }
             }
-            quick_xml::events::Event::Eof => return None,
+            Event::End(_) if id.is_some() => {
+                let id = id.take()?.trim().to_string();
+                if !id.is_empty() {
+                    return Some(id);
+                }
+            }
+            Event::Eof => return None,
             _ => {}
         }
     }
@@ -58,6 +70,16 @@ pub fn ea_games(entries: &[UninstallEntry]) -> Vec<PcGame> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_content_id_keeps_its_entities_and_skips_empty_ones() {
+        assert_eq!(
+            first_content_id("<a><contentID> </contentID><contentID>A&amp;B&#46;1</contentID></a>")
+                .as_deref(),
+            Some("A&B.1")
+        );
+        assert_eq!(first_content_id("<a><other>x</other></a>"), None);
+    }
 
     #[test]
     fn ea_games_have_an_installer_data_file() {

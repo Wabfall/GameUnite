@@ -69,7 +69,11 @@ test.describe("hidden games", () => {
     await gu.tab("systems");
     await gu.view.locator('.fx[data-sys="snes"]').click();
     await expect(gu.view.locator(".grid .fx")).toHaveCount(29);
-    await menu(gu, "Afficher les jeux masqués");
+    await menu(gu, "Réglages…");
+    await gu.view.locator('.set-sec[data-sec="library"]').click();
+    await gu.view.locator('.set-panel .set-item[data-item="showHidden"]').click();
+    // B: back to the section list, then out of Settings.
+    await gu.nav("back", "back");
     await expect(gu.view.locator(".grid .fx")).toHaveCount(30);
   });
 });

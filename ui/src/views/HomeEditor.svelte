@@ -271,7 +271,7 @@
 <div class="scroller" bind:this={root}>
   <div class="inner settings home-editor">
     <div class="p-head">
-      <div class="eyebrow soft">{t("settings.title")} › {t("settings.sec.home")}</div>
+      <div class="eyebrow soft">{t("settings.title")} › {t("settings.sec.theme")}</div>
       <h1>{t("homeedit.title")}</h1>
       <p class="note">{t("homeedit.help")}</p>
     </div>
@@ -292,12 +292,12 @@
             </button>
           {/each}
           <div class="set-sep"></div>
-          <button class="fx set-item" data-item="add" tabindex="-1" onclick={add}
-            ><span>＋ {t("homeedit.add")}</span></button
-          >
-          <button class="fx set-item" data-item="reset" tabindex="-1" onclick={resetAll}
-            ><span>{t("homeedit.reset")}</span></button
-          >
+          <button class="fx set-item" data-item="add" tabindex="-1" onclick={add}>
+            <span>＋ {t("homeedit.add")}</span>
+          </button>
+          <button class="fx set-item" data-item="reset" tabindex="-1" onclick={resetAll}>
+            <span>{t("homeedit.reset")}</span>
+          </button>
         </div>
       </div>
       <div class="set-panel">

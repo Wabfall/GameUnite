@@ -74,14 +74,14 @@ impl LaunchFailure {
             Some(LaunchError::CoreNotFound { file, tried, .. }) => {
                 f.kind = FailureKind::EmulatorNotFound;
                 f.tried = tried.clone();
-                let core = if file.to_ascii_lowercase().ends_with("_libretro.dll") {
-                    file.clone()
-                } else {
-                    format!("{file}_libretro.dll")
-                };
+                let core = gu_install::cores::core_file(file);
                 f.install = crate::emulators::offer("RETROARCH", Some(&core)).map(Box::new);
             }
-            Some(LaunchError::NoRuleForEmulator(_)) | Some(LaunchError::NoRuleForCore(_)) => {
+            // An Intel RetroArch with Apple Silicon cores (macOS): the message says which; the
+            // screen offers the other emulators of the system.
+            Some(LaunchError::NoRuleForEmulator(_))
+            | Some(LaunchError::NoRuleForCore(_))
+            | Some(LaunchError::CoreArchitecture { .. }) => {
                 f.kind = FailureKind::EmulatorNotFound;
             }
             _ => {}
@@ -160,7 +160,8 @@ impl PlayConfig {
             pc_close_grace: Duration::from_secs(s.launch.pc_kill_after_s),
             logs,
             quick_exit: Duration::from_secs(3),
-            appear_timeout: Duration::from_secs(180),
+            // A launcher's update or sign-in can take a while; 2 minutes, not 3.
+            appear_timeout: Duration::from_secs(120),
             poll: Duration::from_secs(2),
             window: s.launch.emulator_window.mode(),
             retroarch_window_cfg: paths.cache_dir.join("retroarch-fenetre.cfg"),
@@ -245,7 +246,10 @@ pub struct Running {
     started: Instant,
     emulator: Option<PathBuf>,
     label: Option<String>,
+    /// "Close the game" (quick menu, remote client): always closes.
     stop: Arc<AtomicBool>,
+    /// The exit combo: left to an emulator that exits by itself on it.
+    combo: Arc<AtomicBool>,
 }
 
 /// Runs the game-start scripts, starts the game and opens its session.
@@ -288,6 +292,13 @@ pub fn start(
     crate::save_state::apply(&mut target, cfg.mode, &cfg.cache_dir, &gu_emu::RealDirs);
     apply_window(cfg, &mut target);
     let mut prep_messages = Vec::new();
+    if let (Some(_), Plan::Command(r)) = (&cfg.prepare, &target.plan) {
+        let game = std::path::Path::new(&target.script_path);
+        if let Some(fw) = crate::ps3_firmware::ensure(&r.program, game) {
+            tracing::info!("PS3 firmware: {fw:?}");
+            prep_messages.extend(crate::ps3_firmware::message(&fw));
+        }
+    }
     if let (Some(p), Plan::Command(r)) = (&cfg.prepare, &target.plan) {
         if let Some(report) = p.run(
             &r.program,
@@ -423,6 +434,7 @@ pub fn start(
             emulator,
             label,
             stop: Arc::new(AtomicBool::new(false)),
+            combo: Arc::new(AtomicBool::new(false)),
         },
         started,
     ))
@@ -438,9 +450,15 @@ impl Running {
         self.session
     }
 
-    /// Set it (exit combo) to close the game: its windows first, then its processes.
+    /// Set it ("Close the game") to close the game: its windows first, then its processes.
     pub fn stop_flag(&self) -> Arc<AtomicBool> {
         self.stop.clone()
+    }
+
+    /// Set it (exit combo) to close the game, unless its emulator exits by itself on the combo
+    /// (`launch.selfExitEmulators`, RetroArch by default): closing it too would skip its save.
+    pub fn combo_flag(&self) -> Arc<AtomicBool> {
+        self.combo.clone()
     }
 
     /// Android: the signal the app state sets when the app comes back to the front.
@@ -482,9 +500,13 @@ impl Running {
             let Some(watch) = self.watch.as_mut() else {
                 break Status::NeverStarted;
             };
-            if stopping.is_none() && self.stop.swap(false, Ordering::SeqCst) && !self_exit {
-                watch.close();
-                stopping = Some(Instant::now());
+            if stopping.is_none() {
+                let asked = self.stop.swap(false, Ordering::SeqCst);
+                let combo = self.combo.swap(false, Ordering::SeqCst) && !self_exit;
+                if asked || combo {
+                    watch.close();
+                    stopping = Some(Instant::now());
+                }
             }
             if let Some(t) = stopping {
                 if !killed && t.elapsed() >= grace {

@@ -4,6 +4,7 @@
 
 use crate::resolve::{Plan, Target};
 use gu_emu::{detect, DirEnv};
+use gu_launcher::command::{command_line_of, escape_in_quotes, path_str, quote, tokens};
 use gu_launcher::Resolved;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -277,42 +278,15 @@ fn ini_value(text: &str, section: &str, key: &str) -> Option<String> {
     None
 }
 
-fn tokens(args: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut cur = String::new();
-    let mut quoted = false;
-    for c in args.chars() {
-        if c == '"' {
-            quoted = !quoted;
-        }
-        if c == ' ' && !quoted {
-            if !cur.is_empty() {
-                out.push(std::mem::take(&mut cur));
-            }
-        } else {
-            cur.push(c);
-        }
-    }
-    if !cur.is_empty() {
-        out.push(cur);
-    }
-    out
-}
-
 fn rebuild(r: &mut Resolved, toks: Vec<String>) {
     r.args = toks.join(" ");
-    let program = r.program.to_string_lossy().replace('/', "\\");
-    r.command_line = if r.args.is_empty() {
-        format!("\"{program}\"")
-    } else {
-        format!("\"{program}\" {}", r.args)
-    };
+    r.command_line = command_line_of(&r.program, &r.args);
 }
 
 /// RetroArch takes one `--appendconfig` (files separated by `|`): ours joins an existing one.
 fn append_config(r: &mut Resolved, cfg: &Path) {
     let mut toks = tokens(&r.args);
-    let ours = cfg.to_string_lossy().replace('/', "\\");
+    let ours = escape_in_quotes(&path_str(cfg));
     if let Some(i) = toks.iter().position(|t| t == "--appendconfig") {
         if let Some(v) = toks.get_mut(i + 1) {
             *v = format!("\"{}|{ours}\"", v.trim_matches('"'));
@@ -350,8 +324,7 @@ fn set_option(r: &mut Resolved, strip: &[&str], option: &str, file: &Path) {
         }
         i += 1;
     }
-    let file = file.to_string_lossy().replace('/', "\\");
-    toks.insert(0, format!("\"{file}\""));
+    toks.insert(0, quote(&path_str(file)));
     toks.insert(0, option.to_string());
     rebuild(r, toks);
 }
@@ -360,7 +333,7 @@ fn set_option(r: &mut Resolved, strip: &[&str], option: &str, file: &Path) {
 mod tests {
     use super::*;
     use gu_core::GameId;
-    use gu_emu::RealDirs;
+    use gu_emu::SandboxDirs;
     use std::fs;
 
     fn command(program: &Path, args: &str) -> Target {
@@ -420,14 +393,14 @@ mod tests {
             .join("roms/Game.sfc")
             .to_string_lossy()
             .into_owned();
-        let info = inspect(&t, &RealDirs).unwrap();
+        let info = inspect(&t, &SandboxDirs::windows(tmp.path())).unwrap();
         assert_eq!(info.emulator, "retroarch");
         assert!(info.file.ends_with("Game.state.auto"));
         apply(
             &mut t,
             LaunchMode::Continue,
             &tmp.path().join("cache"),
-            &RealDirs,
+            &SandboxDirs::windows(tmp.path()),
         );
         let Plan::Command(r) = &t.plan else { panic!() };
         assert!(r.args.starts_with("--appendconfig "), "{}", r.args);
@@ -451,12 +424,12 @@ mod tests {
             .join("roms/Game.sfc")
             .to_string_lossy()
             .into_owned();
-        assert!(inspect(&t, &RealDirs).is_none());
+        assert!(inspect(&t, &SandboxDirs::windows(tmp.path())).is_none());
         apply(
             &mut t,
             LaunchMode::New,
             &tmp.path().join("cache"),
-            &RealDirs,
+            &SandboxDirs::windows(tmp.path()),
         );
         let Plan::Command(r) = &t.plan else { panic!() };
         assert!(r.args.starts_with("--appendconfig "), "{}", r.args);
@@ -478,7 +451,7 @@ mod tests {
             &mut t,
             LaunchMode::Continue,
             &tmp.path().join("cache"),
-            &RealDirs,
+            &SandboxDirs::windows(tmp.path()),
         );
         let Plan::Command(r) = &t.plan else { panic!() };
         assert_eq!(r.args, "-L core.dll \"Game.sfc\"");
@@ -509,14 +482,14 @@ mod tests {
         .unwrap();
         let mut t = command(&exe, "-fullscreen -state 2 -- \"burnout.iso\"");
         t.game_path = iso.to_string_lossy().into_owned();
-        let info = inspect(&t, &RealDirs).unwrap();
+        let info = inspect(&t, &SandboxDirs::windows(tmp.path())).unwrap();
         assert_eq!(info.emulator, "pcsx2");
         assert_eq!(Path::new(&info.file), new);
         apply(
             &mut t,
             LaunchMode::Continue,
             &tmp.path().join("cache"),
-            &RealDirs,
+            &SandboxDirs::windows(tmp.path()),
         );
         let Plan::Command(r) = &t.plan else { panic!() };
         assert!(r.args.starts_with("-statefile \""), "{}", r.args);
@@ -541,14 +514,14 @@ mod tests {
         fs::write(&iso, b).unwrap();
         let mut t = command(&exe, "-b -e \"melee.iso\"");
         t.game_path = iso.to_string_lossy().into_owned();
-        let info = inspect(&t, &RealDirs).unwrap();
+        let info = inspect(&t, &SandboxDirs::windows(tmp.path())).unwrap();
         assert_eq!(info.emulator, "dolphin");
         assert_eq!(Path::new(&info.file), new);
         apply(
             &mut t,
             LaunchMode::Continue,
             &tmp.path().join("cache"),
-            &RealDirs,
+            &SandboxDirs::windows(tmp.path()),
         );
         let Plan::Command(r) = &t.plan else { panic!() };
         assert!(r.args.starts_with("-s \""), "{}", r.args);
@@ -561,12 +534,12 @@ mod tests {
         let exe = tmp.path().join("cmd.exe");
         let mut t = command(&exe, "/C play.bat");
         t.game_path = tmp.path().join("play.bat").to_string_lossy().into_owned();
-        assert!(inspect(&t, &RealDirs).is_none());
+        assert!(inspect(&t, &SandboxDirs::windows(tmp.path())).is_none());
         apply(
             &mut t,
             LaunchMode::Continue,
             &tmp.path().join("cache"),
-            &RealDirs,
+            &SandboxDirs::windows(tmp.path()),
         );
         let Plan::Command(r) = &t.plan else { panic!() };
         assert_eq!(r.args, "/C play.bat");

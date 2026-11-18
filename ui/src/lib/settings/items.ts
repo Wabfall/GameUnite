@@ -1,27 +1,18 @@
-﻿import type { Capabilities } from "../bindings/Capabilities";
+import type { Capabilities } from "../bindings/Capabilities";
 import type { ChoiceOption } from "../launch";
 
-/** Sections of the settings screen (spec Â§11), in order. */
-export const SECTIONS = [
-  "interface",
-  "home",
-  "theme",
-  "controls",
-  "launch",
-  "emulators",
-  "quality",
-  "cheevos",
-  "library",
-  "stores",
-  "remote",
-  "scraper",
-  "saver",
-  "parental",
-  "events",
-  "setup",
-  "about",
+/** Sections of the settings screen in titled groups (spec 2026-11-14 §3.3): each setting has one
+ * home. Technical lines (forced-quit delays, ES-DE paths, scripts, update address) live in
+ * Advanced; the home rows sit with the theme, the setup assistant in About (UX audit 2026-11-17). */
+export const SECTION_GROUPS = [
+  { id: "games", sections: ["emulators", "quality", "gamepads", "launch", "cheevos"] },
+  { id: "library", sections: ["library", "stores", "scraper"] },
+  { id: "interface", sections: ["interface", "theme", "controls", "saver", "parental"] },
+  { id: "system", sections: ["startup", "remote", "host", "advanced", "about"] },
 ] as const;
-export type SectionId = (typeof SECTIONS)[number];
+export type SectionId = (typeof SECTION_GROUPS)[number]["sections"][number];
+/** The sections in order (LB / RB walk through them). */
+export const SECTIONS: readonly SectionId[] = SECTION_GROUPS.flatMap((g) => g.sections);
 
 export type Opt = { value: unknown; label: string; detail?: string; image?: string };
 

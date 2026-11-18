@@ -12,6 +12,14 @@ import android.provider.DocumentsContract
 object Saf {
     const val EXTERNAL_AUTHORITY = "com.android.externalstorage.documents"
 
+    /**
+     * The `content://` documents an emulator intent carries, in its data or its extras. The read
+     * grant of an intent only covers its data and clip data, while ES-DE passes the ROM in an
+     * extra (Dolphin's `AutoStartFile`, Azahar's `SelectedGame`): each one is granted by name.
+     */
+    fun contentUris(values: List<String?>): List<String> =
+        values.filterNotNull().filter { it.startsWith("content://") }.distinct()
+
     /** `/storage/<volume>/<path>` for internal and SD storage, `null` for another provider. */
     fun localPath(authority: String?, id: String): String? {
         if (authority != EXTERNAL_AUTHORITY) return null
@@ -27,11 +35,24 @@ object Saf {
         return if (path.isEmpty()) root else "$root/$path"
     }
 
+    /**
+     * The document id of a SAF URI, from its decoded path segments: a picked folder is
+     * `tree/<id>` (its tree id; `DocumentsContract.getDocumentId` throws on it), a document is
+     * `document/<id>` or `tree/<id>/document/<id>`. `null` for any other shape.
+     */
+    fun documentId(segments: List<String>): String? = when {
+        segments.size >= 4 && segments[0] == "tree" && segments[2] == "document" -> segments[3]
+        segments.size >= 2 && segments[0] == "document" -> segments[1]
+        segments.size >= 2 && segments[0] == "tree" -> segments[1]
+        else -> null
+    }
+
     fun localPath(uri: Uri): String? =
-        localPath(uri.authority, DocumentsContract.getDocumentId(uri))
+        documentId(uri.pathSegments)?.let { localPath(uri.authority, it) }
 
     fun displayPath(uri: Uri): String = localPath(uri)
-        ?: Uri.decode(DocumentsContract.getTreeDocumentId(uri))
+        ?: documentId(uri.pathSegments)
+        ?: uri.toString()
 
     /** Children of `document` in the tree `tree`; hidden files are kept, the scanner skips them. */
     fun listTree(resolver: ContentResolver, tree: Uri, document: Uri): List<Map<String, Any?>> {

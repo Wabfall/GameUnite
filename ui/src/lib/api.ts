@@ -16,6 +16,7 @@ import type { EditField } from "./bindings/EditField";
 import type { EditValue } from "./bindings/EditValue";
 import type { EmulatorChoice } from "./bindings/EmulatorChoice";
 import type { EmulatorRow } from "./bindings/EmulatorRow";
+import type { EmulatorUpdate } from "./bindings/EmulatorUpdate";
 import type { Ended } from "./bindings/Ended";
 import type { EventScripts } from "./bindings/EventScripts";
 import type { GameDetail } from "./bindings/GameDetail";
@@ -70,6 +71,14 @@ import type { ThemeView } from "./bindings/ThemeView";
 import type { UiSettings } from "./bindings/UiSettings";
 import type { UnrecognisedRow } from "./bindings/UnrecognisedRow";
 import type { UpdateInfo } from "./bindings/UpdateInfo";
+import type { PhoneFormDone } from "./bindings/PhoneFormDone";
+import type { PhoneFormInfo } from "./bindings/PhoneFormInfo";
+import type { PhonePage } from "./bindings/PhonePage";
+
+export type AndroidInstallChannel = "playStore" | "fdroid" | "apk";
+
+/** What `android-install-result` carries when Android's installer is done. */
+export type AndroidInstallResult = { package: string; status: "pendingUserAction" | "installed" | "failed" };
 
 export const api = {
   uiSettings: () => invoke<UiSettings>("ui_settings"),
@@ -88,7 +97,12 @@ export const api = {
   gameCheevos: (id: number, force = false) => invoke<GameProgress | null>("game_cheevos", { id, force }),
   cheevosBadge: (url: string) => invoke<string>("cheevos_badge", { url }),
   storesStatus: () => invoke<StoresStatus>("stores_status"),
-  steamConnect: (key: string) => invoke<number>("steam_connect", { key }),
+  /** `account`: a profile link, SteamID64 or custom name, when no Steam client is signed in here. */
+  steamConnect: (key: string, account: string | null = null) => invoke<number>("steam_connect", { key, account }),
+  /** A one-time page on the local network the phone fills in (Steam key, RetroAchievements). */
+  phoneFormStart: (kind: "steam" | "cheevos", page: PhonePage) =>
+    invoke<PhoneFormInfo>("phone_form_start", { kind, page }),
+  phoneFormStop: () => invoke<void>("phone_form_stop"),
   steamDisconnect: () => invoke<void>("steam_disconnect"),
   /** Linux: add GameUnite to Steam as a non-Steam game (L3). */
   steamAddShortcut: () => invoke<number>("steam_add_shortcut"),
@@ -164,6 +178,7 @@ export const api = {
   inputMap: () => invoke<InputMap>("input_map"),
   inputCapture: (on: boolean) => invoke<void>("input_capture", { on }),
   /** Android: enables or disables the home-screen alias, then opens the system home setting. */
+  setOrientation: (mode: string) => invoke<void>("set_orientation", { mode }),
   setHomeApp: (on: boolean) => invoke<void>("set_home_app", { on }),
   /** Android: the app came back to the front; an intent game has ended. */
   androidResumed: () => invoke<void>("android_resumed"),
@@ -212,7 +227,6 @@ export const api = {
   editGame: (id: number, field: EditField, value: EditValue) => invoke<void>("edit_game", { id, field, value }),
   resetField: (id: number, field: EditField) => invoke<void>("reset_field", { id, field }),
   setGameHidden: (id: number, hidden: boolean) => invoke<void>("set_game_hidden", { id, hidden }),
-  setShowHiddenGames: (on: boolean) => invoke<void>("set_show_hidden_games", { on }),
   coverFrom: (id: number, kind: MediaKind) => invoke<void>("cover_from", { id, kind }),
   scrape: (scope: ScrapeScope, overwrite: boolean | null = null, kinds: MediaKind[] | null = null) =>
     invoke<number>("scrape", { scope, overwrite, kinds }),
@@ -226,6 +240,16 @@ export const api = {
   chooseEmulatorPath: (id: string, path: string | null) => invoke<void>("choose_emulator_path", { id, path }),
   addEmulatorDir: (path: string) => invoke<number>("add_emulator_dir", { path }),
   installEmulator: (id: string) => invoke<void>("install_emulator", { id }),
+  checkEmulatorUpdates: () => invoke<EmulatorUpdate[]>("check_emulator_updates"),
+  updateAllEmulators: () => invoke<number>("update_all_emulators"),
+  /** Android: Play Store, F-Droid or the official APK, through the install thread. */
+  androidInstall: (id: string, channel: AndroidInstallChannel) => invoke<void>("android_install", { id, channel }),
+  /** Android: opens the "install unknown apps" screen for GameUnite. */
+  androidOpenUnknownSources: () => invoke<void>("android_open_unknown_sources"),
+  /** Android: sends the app to the background (Back at the root). */
+  moveToBack: () => invoke<void>("android_move_to_back"),
+  /** Android: opens the usage-access screen, optional and used for exact play time. */
+  openUsageAccess: () => invoke<void>("android_open_usage_access"),
   uninstallEmulator: (id: string, keepData: boolean) => invoke<void>("uninstall_emulator", { id, keepData }),
   guidedInstall: (id: string) => invoke<void>("guided_install", { id }),
   installCore: (core: string) => invoke<void>("install_core", { core }),
@@ -275,6 +299,7 @@ export const events = {
   padButton: on<PadButton>("pad_button"),
   homeChanged: on<null>("home_changed"),
   updateAvailable: on<UpdateInfo>("update_available"),
+  emulatorUpdates: on<EmulatorUpdate[]>("emulator_updates"),
   scrapeProgress: on<ScrapeStatus>("scrape_progress"),
   installProgress: on<InstallProgress>("install_progress"),
   remotePairingCode: on<PairingCode>("remote_pairing_code"),
@@ -285,4 +310,6 @@ export const events = {
   downloadFinished: on<DownloadFinished>("download-finished"),
   appPaused: on<null>("app-paused"),
   appResumed: on<null>("app-resumed"),
+  androidInstallResult: on<AndroidInstallResult>("android-install-result"),
+  phoneFormDone: on<PhoneFormDone>("phone_form_done"),
 };

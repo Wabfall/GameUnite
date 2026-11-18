@@ -14,6 +14,23 @@ pub enum Marker {
     UnlessFile(&'static str),
 }
 
+/// What GameUnite can do about an emulator's configuration on Android (spec §7.5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AndroidConfig {
+    /// The emulator reads a configuration file from shared storage and GameUnite may write it.
+    /// `path` is relative to the configured folder the app is granted (A2.4 provides it).
+    Writable { path: &'static str },
+    /// Android keeps the settings in the app's private folder, or the emulator asks for a
+    /// folder at first run: GameUnite shows what to set by hand instead.
+    Manual,
+}
+
+impl AndroidConfig {
+    pub fn is_writable(self) -> bool {
+        matches!(self, Self::Writable { .. })
+    }
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct FileDef {
     pub role: &'static str,
@@ -45,6 +62,8 @@ pub struct EmulatorDef {
     /// cannot read or write it, so the emulator is "configure only" until plist support lands.
     /// None of the emulators known today does; the flag lets catalogue entries say so.
     pub macos_plist: bool,
+    /// Whether GameUnite can write the emulator's settings on Android (spec §7.5).
+    pub android_config: AndroidConfig,
     pub files: &'static [FileDef],
 }
 
@@ -75,6 +94,11 @@ pub static KNOWN: &[EmulatorDef] = &[
         // RetroArch puts retroarch.cfg and retroarch-core-options.cfg in .../RetroArch/config.
         installed_macos: Some("~/Library/Application Support/RetroArch/config"),
         macos_plist: false,
+        // RetroArch accepts an alternative configuration file from shared storage; the Android
+        // command passes it with %EXTRA_CONFIGFILE% (catalog/sources.toml, RetroArch docs).
+        android_config: AndroidConfig::Writable {
+            path: "retroarch.cfg",
+        },
         files: &[
             FileDef {
                 role: "main",
@@ -102,6 +126,7 @@ pub static KNOWN: &[EmulatorDef] = &[
         installed: Some(r"%DOCUMENTS%\PCSX2"),
         installed_macos: Some("~/Library/Application Support/PCSX2"),
         macos_plist: false,
+        android_config: AndroidConfig::Manual,
         files: &[FileDef {
             role: "main",
             format: SP,
@@ -119,6 +144,7 @@ pub static KNOWN: &[EmulatorDef] = &[
         installed: Some(r"%DOCUMENTS%\DuckStation"),
         installed_macos: Some("~/Library/Application Support/DuckStation"),
         macos_plist: false,
+        android_config: AndroidConfig::Manual,
         files: &[FileDef {
             role: "main",
             format: SP,
@@ -139,6 +165,7 @@ pub static KNOWN: &[EmulatorDef] = &[
         installed: Some(r"%APPDATA%\Dolphin Emulator"),
         installed_macos: Some("~/Library/Application Support/Dolphin"),
         macos_plist: false,
+        android_config: AndroidConfig::Manual,
         files: &[
             FileDef {
                 role: "main",
@@ -189,6 +216,7 @@ pub static KNOWN: &[EmulatorDef] = &[
         // The official macOS build keeps its user data in ~/.config/ppsspp (PPSSPP docs).
         installed_macos: Some("~/.config/ppsspp"),
         macos_plist: false,
+        android_config: AndroidConfig::Manual,
         files: &[
             FileDef {
                 role: "main",
@@ -213,6 +241,7 @@ pub static KNOWN: &[EmulatorDef] = &[
         installed: Some(r"%APPDATA%\Azahar"),
         installed_macos: Some("~/Library/Application Support/Azahar"),
         macos_plist: false,
+        android_config: AndroidConfig::Manual,
         files: &[FileDef {
             role: "main",
             format: QT,
@@ -228,8 +257,10 @@ pub static KNOWN: &[EmulatorDef] = &[
         xdg_root: Some("eden"),
         portable: &[(Marker::Dir("user"), "user")],
         installed: Some(r"%APPDATA%\eden"),
-        installed_macos: Some("~/Library/Application Support/eden"),
+        // A yuzu fork: XDG folders on macOS too (`~/.config/eden`, logs in `~/.local/share`).
+        installed_macos: Some("~/.config/eden"),
         macos_plist: false,
+        android_config: AndroidConfig::Manual,
         files: &[FileDef {
             role: "main",
             format: QT,
@@ -247,6 +278,7 @@ pub static KNOWN: &[EmulatorDef] = &[
         installed: Some(r"%APPDATA%\Ryujinx"),
         installed_macos: Some("~/Library/Application Support/Ryujinx"),
         macos_plist: false,
+        android_config: AndroidConfig::Manual,
         files: &[FileDef {
             role: "main",
             format: Format::Json,
@@ -267,6 +299,7 @@ pub static KNOWN: &[EmulatorDef] = &[
         installed: Some(r"%APPDATA%\Cemu"),
         installed_macos: Some("~/Library/Application Support/Cemu"),
         macos_plist: false,
+        android_config: AndroidConfig::Manual,
         files: &[
             FileDef {
                 role: "main",
@@ -306,15 +339,16 @@ pub static KNOWN: &[EmulatorDef] = &[
         installed: None,
         installed_macos: Some("~/Library/Application Support/rpcs3"),
         macos_plist: false,
+        android_config: AndroidConfig::Manual,
         files: &[
             FileDef {
                 role: "main",
-                format: Format::Yaml,
+                format: Format::YamlCreate,
                 rel: &[r"config\config.yml", "config.yml"],
             },
             FileDef {
                 role: "input",
-                format: Format::Yaml,
+                format: Format::YamlCreate,
                 rel: &[
                     r"config\input_configs\global\Default.yml",
                     r"input_configs\global\Default.yml",
@@ -343,6 +377,7 @@ pub static KNOWN: &[EmulatorDef] = &[
         installed: Some(r"%APPDATA%\xemu\xemu"),
         installed_macos: Some("~/Library/Application Support/xemu/xemu"),
         macos_plist: false,
+        android_config: AndroidConfig::Manual,
         files: &[FileDef {
             role: "main",
             format: Format::Toml,
@@ -361,6 +396,7 @@ pub static KNOWN: &[EmulatorDef] = &[
         // Xenia is DirectX/Windows only: no macOS data root.
         installed_macos: None,
         macos_plist: false,
+        android_config: AndroidConfig::Manual,
         files: &[FileDef {
             role: "main",
             format: Format::Toml,
@@ -379,6 +415,7 @@ pub static KNOWN: &[EmulatorDef] = &[
         // Qt's ConfigLocation is ~/Library/Preferences on macOS; melonDS.toml lives there.
         installed_macos: Some("~/Library/Preferences/melonDS"),
         macos_plist: false,
+        android_config: AndroidConfig::Manual,
         files: &[],
     },
     EmulatorDef {
@@ -392,6 +429,7 @@ pub static KNOWN: &[EmulatorDef] = &[
         installed: None,
         installed_macos: Some("~/Library/Application Support/Flycast"),
         macos_plist: false,
+        android_config: AndroidConfig::Manual,
         files: &[],
     },
     EmulatorDef {
@@ -406,6 +444,7 @@ pub static KNOWN: &[EmulatorDef] = &[
         // MAME's macOS inipath starts with $HOME/Library/Application Support/mame.
         installed_macos: Some("~/Library/Application Support/mame"),
         macos_plist: false,
+        android_config: AndroidConfig::Manual,
         files: &[],
     },
     EmulatorDef {
@@ -420,6 +459,7 @@ pub static KNOWN: &[EmulatorDef] = &[
         // Vita3K's macOS pref path is ~/Library/Application Support/Vita3K/Vita3K.
         installed_macos: Some("~/Library/Application Support/Vita3K/Vita3K"),
         macos_plist: false,
+        android_config: AndroidConfig::Manual,
         files: &[],
     },
     EmulatorDef {
@@ -434,6 +474,7 @@ pub static KNOWN: &[EmulatorDef] = &[
         // The macOS build's user folder is not documented yet; no adapter reads it.
         installed_macos: None,
         macos_plist: false,
+        android_config: AndroidConfig::Manual,
         files: &[],
     },
 ];
@@ -486,27 +527,46 @@ mod tests {
 
     #[test]
     fn identifies_by_the_start_of_the_executable_name() {
+        assert_eq!(identify(Path::new(r"pcsx2-qt.exe")).unwrap().id, "pcsx2");
+        assert_eq!(identify(Path::new(r"Dolphin.exe")).unwrap().id, "dolphin");
         assert_eq!(
-            identify(Path::new(r"C:\x\pcsx2-qt.exe")).unwrap().id,
-            "pcsx2"
-        );
-        assert_eq!(
-            identify(Path::new(r"C:\x\Dolphin.exe")).unwrap().id,
-            "dolphin"
-        );
-        assert_eq!(
-            identify(Path::new(r"C:\x\retroarch.exe")).unwrap().id,
+            identify(Path::new(r"retroarch.exe")).unwrap().id,
             "retroarch"
         );
         assert_eq!(
-            identify(Path::new(r"C:\x\PPSSPPWindows64.exe")).unwrap().id,
+            identify(Path::new(r"PPSSPPWindows64.exe")).unwrap().id,
             "ppsspp"
         );
         assert_eq!(
-            identify(Path::new(r"C:\x\xenia_canary.exe")).unwrap().id,
+            identify(Path::new(r"xenia_canary.exe")).unwrap().id,
             "xenia"
         );
-        assert!(identify(Path::new(r"C:\x\notepad.exe")).is_none());
+        assert!(identify(Path::new(r"notepad.exe")).is_none());
+        // Executables of the macOS bundles (checked on a Mac).
+        for (exe, id) in [
+            (
+                "/Applications/RetroArch.app/Contents/MacOS/RetroArch",
+                "retroarch",
+            ),
+            ("/Applications/PCSX2.app/Contents/MacOS/PCSX2", "pcsx2"),
+            (
+                "/Applications/Dolphin.app/Contents/MacOS/Dolphin",
+                "dolphin",
+            ),
+            (
+                "/Applications/PPSSPPSDL.app/Contents/MacOS/PPSSPPSDL",
+                "ppsspp",
+            ),
+            (
+                "/Applications/melonDS.app/Contents/MacOS/melonDS",
+                "melonds",
+            ),
+            ("/Applications/Azahar.app/Contents/MacOS/azahar", "azahar"),
+            ("/Applications/Cemu.app/Contents/MacOS/Cemu", "cemu"),
+            ("/Applications/Eden.app/Contents/MacOS/eden", "eden"),
+        ] {
+            assert_eq!(identify(Path::new(exe)).map(|d| d.id), Some(id), "{exe}");
+        }
         assert_eq!(
             identify(Path::new(
                 "/home/u/.local/share/flatpak/exports/bin/net.pcsx2.PCSX2"
@@ -549,7 +609,7 @@ mod tests {
     fn longest_start_wins() {
         // "duckstation-qt" must not be taken for something shorter, and "rpcs3" not for "rpc".
         assert_eq!(
-            identify(Path::new(r"C:\x\duckstation-qt-x64-ReleaseLTCG.exe"))
+            identify(Path::new(r"duckstation-qt-x64-ReleaseLTCG.exe"))
                 .unwrap()
                 .id,
             "duckstation"
@@ -594,6 +654,38 @@ mod tests {
                 "{}: no known emulator stores its settings in a binary plist yet",
                 e.id
             );
+        }
+    }
+
+    #[test]
+    fn android_configuration_is_writable_only_where_a_shared_path_is_known() {
+        assert_eq!(
+            by_id("retroarch").unwrap().android_config,
+            AndroidConfig::Writable {
+                path: "retroarch.cfg"
+            }
+        );
+        for id in [
+            "dolphin",
+            "duckstation",
+            "flycast",
+            "azahar",
+            "vita3k",
+            "ppsspp",
+        ] {
+            let def = by_id(id).unwrap();
+            assert_eq!(def.android_config, AndroidConfig::Manual, "{id}");
+            assert!(!def.android_config.is_writable(), "{id}");
+        }
+        for e in KNOWN {
+            if let AndroidConfig::Writable { path } = e.android_config {
+                assert!(!path.is_empty(), "{}: empty Android config path", e.id);
+                assert!(
+                    !path.contains(['\\', '/']),
+                    "{}: the Android path is relative to the granted folder: {path}",
+                    e.id
+                );
+            }
         }
     }
 

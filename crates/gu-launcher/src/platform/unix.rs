@@ -6,7 +6,7 @@ use std::collections::HashSet;
 use std::io;
 use std::path::PathBuf;
 use std::process::Child;
-use sysinfo::{Pid, ProcessesToUpdate, System};
+use sysinfo::{Pid, ProcessStatus, ProcessesToUpdate, System};
 
 fn system() -> Option<System> {
     let mut sys = System::new().ok()?;
@@ -41,7 +41,15 @@ impl Job {
             return Vec::new();
         };
         let mut out = HashSet::new();
-        for pid in sys.processes().keys() {
+        // Zombies have ended: a helper not yet waited for by its parent must not keep the game on.
+        let alive = |pid: Pid| {
+            sys.process(pid)
+                .is_some_and(|p| p.status() != ProcessStatus::Zombie)
+        };
+        for (pid, p) in sys.processes() {
+            if p.status() == ProcessStatus::Zombie {
+                continue;
+            }
             let pid = pid.as_u32();
             let same_group = unsafe { libc::getpgid(pid as libc::pid_t) } == root as libc::pid_t;
             if same_group {
@@ -52,7 +60,10 @@ impl Job {
         let mut frontier = vec![Pid::from_u32(root)];
         while let Some(pid) = frontier.pop() {
             if sys.process(pid).is_some() {
-                out.insert(pid.as_u32());
+                // An ended leader's helpers still count: walk through it, do not keep it.
+                if alive(pid) {
+                    out.insert(pid.as_u32());
+                }
                 for child in sys.processes().keys() {
                     if child.as_u32() != pid.as_u32()
                         && sys.process(*child).and_then(|c| c.parent()) == Some(pid)

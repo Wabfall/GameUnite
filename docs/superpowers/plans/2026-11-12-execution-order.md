@@ -25,6 +25,7 @@ This file says **who does what, in which order, and how parallel work avoids ste
 | L1–L3 | `2026-11-12-platforms-linux-steam-deck.md` | P0, M1 (shared Unix code); L3: S3 |
 | A0–A3 | `2026-11-12-platforms-android.md` | P0; A1: S0, S1 |
 | V1 | `2026-11-12-reste-a-faire-v1.md`, phases 2 and 3 only | nothing |
+| PR | `2026-11-17-public-release.md` (public release), agent tasks A1–A7 | A2: GitHub Actions running again (E1); A3: E8 |
 
 ## 2. Waves and lanes
 
@@ -64,16 +65,17 @@ Why this split:
 | `0009_roots.sql` | S1 | `root_id`, `unrecognised` table |
 | `0010_updates.sql` | D2 | `update_available` (if D2 stores it in the library) |
 | `0011_remote.sql` | R2 | `remote_host`, `remote_game`, `remote_alt_*` |
+| `0012_store_key.sql` | android-apps | `store_key` |
 
 If a milestone needs a migration not listed here, take the next free number at rebase time and update this table in the same PR.
 
 **`gu-library/src/import.rs` SQL parameters** (`INSERT_SQL`, `update_sql`): S4, S1, D2 and R2 each append columns. Append at the end only, and renumber the `?N` placeholders at rebase time; these four PRs must be merged one at a time, each rebased on the previous.
 
-**Hotspot files** (several lanes edit them): `Cargo.toml`, `Cargo.lock`, `crates/gu-app/src/settings.rs`, `src-tauri/src/commands.rs`, `src-tauri/src/state.rs`, `src-tauri/src/main.rs`, `ui/src/lib/api.ts`, `ui/src/lib/ui.svelte.ts`, `ui/src/App.svelte`, `ui/src/lib/settings/sections.ts`, `ui/src/lib/i18n/en.json`, `ui/src/lib/i18n/fr.json`, `ui/src/components/Poster.svelte`, `Wide.svelte`, `ui/src/views/Game.svelte`, `ui/src/lib/bindings/`.
+**Hotspot files** (several lanes edit them): `Cargo.toml`, `Cargo.lock`, `crates/gu-app/src/settings.rs`, `src-tauri/src/commands.rs`, `src-tauri/src/state.rs`, `src-tauri/src/main.rs`, `ui/src/lib/api.ts`, `ui/src/lib/ui.svelte.ts`, `ui/src/App.svelte`, `ui/src/lib/settings/sections.ts`, `ui/src/lib/i18n/*.json` (every locale file), `ui/src/components/Poster.svelte`, `Wide.svelte`, `ui/src/views/Game.svelte`, `ui/src/lib/bindings/`.
 - New code goes in **new files** whenever the plan allows (new module, new component), and hotspot files get only the few lines that wire it in.
 - New Tauri commands: in a new file `src-tauri/src/commands_<lane>.rs` (`commands_stores.rs`, `commands_remote.rs`…), registered with one line in the handler list.
 - New settings: a new struct in the lane's own module, added to `Settings` with one field line.
-- i18n: keys under the lane's own prefix (`store.*`, `download.*`, `remote.*`, `setup.*`, `roots.*`, `systems.*`, `emu.found.*`), added as a block at the end of both files, English and French in the same commit.
+- i18n: keys under the lane's own prefix (`store.*`, `download.*`, `remote.*`, `setup.*`, `roots.*`, `systems.*`, `emu.found.*`), added as a block at the end of every locale file (`ui/src/lib/i18n/*.json`, 14 languages), all translated in the same commit (skill `gameunite-i18n`).
 - `ui/src/lib/bindings/` is generated: never hand-edit; regenerate after rebase and commit the result.
 - `Cargo.lock`: on conflict, take `main`'s and run `cargo build` to update it.
 
@@ -103,6 +105,7 @@ Agents prepare these and stop; they never fake them or skip them silently.
 | M1 to M3 | Everything marked "on the Mac"; M3: the test from zero in a new standard macOS account. |
 | L3 | A Steam Deck (or SteamOS) for the Gaming Mode checks and the test from zero. |
 | A0 to A3, R3 | A handheld, the S24, an Android TV box; create the Android release keystore and store it in the password manager (two copies). |
+| Public release (PR) | Steps E1–E8 of `2026-11-17-public-release.md`: builds without paid Actions, ScreenScraper developer account, Windows signing, history before going public, hardware tests with the release build. |
 | Every milestone | Review and merge the PR; run the manual test steps marked for him. |
 
 ## 7. Brief for each agent

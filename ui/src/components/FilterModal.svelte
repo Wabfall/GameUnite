@@ -72,9 +72,9 @@
     <h3>{t("filter.sort")}</h3>
     <div class="chips">
       {#each ctl.sorts as s (s)}
-        <button class="fx chipb" class:on={ctl.sort === s} tabindex="-1" onclick={() => ctl.setSort(s)}
-          >{sortLabel(s)}</button
-        >
+        <button class="fx chipb" class:on={ctl.sort === s} tabindex="-1" onclick={() => ctl.setSort(s)}>
+          {sortLabel(s)}
+        </button>
       {/each}
     </div>
   </section>
@@ -128,8 +128,10 @@
             class="fx chipb"
             class:on={f.systems.includes(s.id)}
             tabindex="-1"
-            onclick={() => set({ systems: toggle(f.systems, s.id) })}>{s.name}</button
+            onclick={() => set({ systems: toggle(f.systems, s.id) })}
           >
+            {s.name}
+          </button>
         {/each}
       </div>
     </section>
@@ -142,14 +144,18 @@
         class="fx chipb"
         class:on={f.favoritesOnly}
         tabindex="-1"
-        onclick={() => set({ favoritesOnly: !f.favoritesOnly })}>{t("filter.favorites")}</button
+        onclick={() => set({ favoritesOnly: !f.favoritesOnly })}
       >
+        {t("filter.favorites")}
+      </button>
       <button
         class="fx chipb"
         class:on={f.neverPlayed}
         tabindex="-1"
-        onclick={() => set({ neverPlayed: !f.neverPlayed })}>{t("filter.never")}</button
+        onclick={() => set({ neverPlayed: !f.neverPlayed })}
       >
+        {t("filter.never")}
+      </button>
       <button class="fx chipb" class:on={!!f.text} tabindex="-1" onclick={editText}>
         {f.text ? t("filter.text", { text: f.text }) : t("filter.text.none")}
       </button>

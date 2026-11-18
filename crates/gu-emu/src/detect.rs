@@ -38,6 +38,54 @@ pub trait DirEnv {
     fn known(&self, name: &str) -> Option<PathBuf>;
     /// `$HOME`, for the Linux XDG and Flatpak roots.
     fn home(&self) -> Option<PathBuf>;
+    /// Whose conventions `detect` follows (data roots, portable layouts).
+    fn host(&self) -> HostOs {
+        HostOs::current()
+    }
+}
+
+/// The real file system with every known folder (`HOME`, `APPDATA`, `DOCUMENTS`…) inside `root`
+/// and the conventions of `host`. Tests use it so that an emulator detected in a temporary folder
+/// never resolves to the user's own settings: on macOS, a data root such as
+/// `~/Library/Application Support/PCSX2` would otherwise be the real one.
+pub struct SandboxDirs {
+    pub root: PathBuf,
+    pub host: HostOs,
+}
+
+impl SandboxDirs {
+    pub fn new(root: &Path, host: HostOs) -> Self {
+        Self {
+            root: root.to_path_buf(),
+            host,
+        }
+    }
+
+    /// Windows conventions (portable layouts next to the executable) on any host.
+    pub fn windows(root: &Path) -> Self {
+        Self::new(root, HostOs::Windows)
+    }
+}
+
+impl DirEnv for SandboxDirs {
+    fn exists(&self, p: &Path) -> bool {
+        p.exists()
+    }
+    fn is_dir(&self, p: &Path) -> bool {
+        p.is_dir()
+    }
+    fn known(&self, name: &str) -> Option<PathBuf> {
+        Some(match name {
+            "HOME" => self.root.join("home"),
+            other => self.root.join("known").join(other.to_lowercase()),
+        })
+    }
+    fn home(&self) -> Option<PathBuf> {
+        Some(self.root.join("home"))
+    }
+    fn host(&self) -> HostOs {
+        self.host
+    }
 }
 
 pub struct RealDirs;
@@ -70,6 +118,10 @@ pub struct Detected {
     pub exe: PathBuf,
     pub layout: Layout,
     pub root: PathBuf,
+    /// The root is an XDG config folder (`~/.config/<name>`: Linux, Flatpak, the Qt emulators
+    /// on macOS). There, Qt emulators keep `qt-config.ini` in the root itself, not in the
+    /// `config` folder of their Windows layout.
+    pub xdg: bool,
 }
 
 fn expand(template: &str, env: &dyn DirEnv) -> Option<PathBuf> {
@@ -119,7 +171,7 @@ fn xdg_root(exe: &Path, def: &EmulatorDef, env: &dyn DirEnv, host: HostOs) -> Op
 }
 
 pub fn detect(exe: &Path, env: &dyn DirEnv) -> Option<Detected> {
-    detect_on(exe, env, HostOs::current())
+    detect_on(exe, env, env.host())
 }
 
 /// Detection with the system's conventions chosen by the caller, so a fake macOS layout can be
@@ -131,30 +183,51 @@ pub fn detect_on(exe: &Path, env: &dyn DirEnv, host: HostOs) -> Option<Detected>
         HostOs::Windows | HostOs::Other => def.installed,
         HostOs::MacOs => def.installed_macos,
     };
-    // Portable layouts are a Windows convention for now (M2.4 only adds macOS data roots): on
-    // macOS, a known data root wins. Emulators without one fall back to their executable folder.
-    let portable = if host == HostOs::MacOs && installed.is_some() {
-        None
-    } else {
-        def.portable.iter().find_map(|(m, root)| {
+    // On macOS a known data root wins over the implicit portable layouts of the Windows zips
+    // (`Always`, `UnlessFile`): an app bundle keeps its settings in the user's Library. An
+    // explicit marker next to the executable (`portable.ini`, a `User` folder) still makes the
+    // emulator portable, as the emulators themselves do. Emulators without a data root fall back
+    // to their executable folder.
+    let implicit_ignored = host == HostOs::MacOs && installed.is_some();
+    let portable = def.portable.iter().find_map(|(m, root)| {
+        let hit = match m {
+            Marker::Always => !implicit_ignored,
+            Marker::File(f) => env.exists(&dir.join(f)),
+            Marker::Dir(d) => env.is_dir(&dir.join(d)),
+            Marker::UnlessFile(f) => !implicit_ignored && !env.exists(&dir.join(f)),
+        };
+        hit.then(|| dir.join(root))
+    });
+    // On Linux an explicit marker next to the executable (`portable.ini` beside a PCSX2 AppImage,
+    // a `User` folder) makes the emulator portable, as it does for the emulator itself; without
+    // one, the XDG folders below win over the implicit layouts of the Windows zips.
+    let marked = def
+        .portable
+        .iter()
+        .find_map(|(m, root)| {
             let hit = match m {
-                Marker::Always => true,
                 Marker::File(f) => env.exists(&dir.join(f)),
                 Marker::Dir(d) => env.is_dir(&dir.join(d)),
-                Marker::UnlessFile(f) => !env.exists(&dir.join(f)),
+                _ => false,
             };
             hit.then(|| dir.join(root))
         })
-    };
-    let (layout, root) = if let Some(root) = flatpak_root(exe, def, env) {
-        (Layout::Installed, root)
+        .filter(|_| host == HostOs::Other);
+    let (layout, root, xdg) = if let Some(root) = marked {
+        (Layout::Portable, root, false)
+    } else if let Some(root) = flatpak_root(exe, def, env) {
+        (Layout::Installed, root, true)
     } else if let Some(root) = xdg_root(exe, def, env, host) {
-        (Layout::Installed, root)
+        (Layout::Installed, root, true)
     } else {
         match (portable, installed) {
-            (Some(root), _) => (Layout::Portable, root),
-            (None, Some(t)) => (Layout::Installed, expand(t, env)?),
-            (None, None) => (Layout::Portable, dir.clone()),
+            (Some(root), _) => (Layout::Portable, root, false),
+            (None, Some(t)) => (
+                Layout::Installed,
+                expand(t, env)?,
+                t.starts_with("~/.config/"),
+            ),
+            (None, None) => (Layout::Portable, dir.clone(), false),
         }
     };
     Some(Detected {
@@ -162,6 +235,7 @@ pub fn detect_on(exe: &Path, env: &dyn DirEnv, host: HostOs) -> Option<Detected>
         exe: exe.to_path_buf(),
         layout,
         root,
+        xdg,
     })
 }
 
@@ -196,16 +270,25 @@ impl Detected {
     ) -> Option<PathBuf> {
         let f = self.def.file(role)?;
         let game = game.filter(|g| !g.is_empty());
-        let mut all = Vec::with_capacity(f.rel.len());
+        let mut all = Vec::with_capacity(f.rel.len() * 2);
         for r in f.rel {
-            if r.contains("{GAME}") {
+            let r = if r.contains("{GAME}") {
                 let Some(g) = game else {
                     continue;
                 };
-                all.push(self.join_rel(&r.replace("{GAME}", g)));
+                r.replace("{GAME}", g)
             } else {
-                all.push(self.join_rel(r));
+                r.to_string()
+            };
+            if self.xdg {
+                if let Some(flat) = r
+                    .strip_prefix("config\\")
+                    .or_else(|| r.strip_prefix("config/"))
+                {
+                    all.push(self.join_rel(flat));
+                }
             }
+            all.push(self.join_rel(&r));
         }
         all.iter()
             .find(|p| env.exists(p))
@@ -256,8 +339,30 @@ mod tests {
 
     fn fake_macos() -> Fake {
         let mut f = Fake::default();
-        f.known.insert("HOME".into(), PathBuf::from(r"C:\U"));
+        f.known.insert("HOME".into(), PathBuf::from("/Users/u"));
         f
+    }
+
+    #[test]
+    fn macos_explicit_portable_markers_still_win() {
+        let mut f = fake_macos();
+        let exe = Path::new("/Users/u/Emus/PCSX2.app/Contents/MacOS/PCSX2");
+        let d = detect_on(exe, &f, HostOs::MacOs).unwrap();
+        assert_eq!(d.layout, Layout::Installed, "no marker: the Library folder");
+        f.files.insert(PathBuf::from(
+            "/Users/u/Emus/PCSX2.app/Contents/MacOS/portable.ini",
+        ));
+        let d = detect_on(exe, &f, HostOs::MacOs).unwrap();
+        assert_eq!(
+            d.layout,
+            Layout::Portable,
+            "portable.ini next to the executable"
+        );
+        assert_eq!(d.root, Path::new("/Users/u/Emus/PCSX2.app/Contents/MacOS"));
+        // RetroArch's Windows zips are always portable; a macOS bundle is not.
+        let ra = Path::new("/Applications/RetroArch.app/Contents/MacOS/RetroArch");
+        let d = detect_on(ra, &f, HostOs::MacOs).unwrap();
+        assert_eq!(d.layout, Layout::Installed);
     }
 
     #[test]
@@ -268,31 +373,43 @@ mod tests {
                 r"/Applications/RetroArch.app/Contents/MacOS/RetroArch",
                 "retroarch",
                 "main",
-                r"C:\U\Library\Application Support\RetroArch\config\retroarch.cfg",
+                "/Users/u/Library/Application Support/RetroArch/config/retroarch.cfg",
             ),
             (
                 r"/Applications/PCSX2.app/Contents/MacOS/PCSX2",
                 "pcsx2",
                 "main",
-                r"C:\U\Library\Application Support\PCSX2\inis\PCSX2.ini",
+                "/Users/u/Library/Application Support/PCSX2/inis/PCSX2.ini",
             ),
             (
                 r"/Applications/Dolphin.app/Contents/MacOS/Dolphin",
                 "dolphin",
                 "gfx",
-                r"C:\U\Library\Application Support\Dolphin\Config\GFX.ini",
+                "/Users/u/Library/Application Support/Dolphin/Config/GFX.ini",
             ),
             (
                 r"/Applications/PPSSPPSDL.app/Contents/MacOS/PPSSPPSDL",
                 "ppsspp",
                 "main",
-                r"C:\U\.config\ppsspp\PSP\SYSTEM\ppsspp.ini",
+                "/Users/u/.config/ppsspp/PSP/SYSTEM/ppsspp.ini",
+            ),
+            (
+                r"/Applications/Eden.app/Contents/MacOS/eden",
+                "eden",
+                "main",
+                "/Users/u/.config/eden/qt-config.ini",
+            ),
+            (
+                r"/Applications/Azahar.app/Contents/MacOS/azahar",
+                "azahar",
+                "main",
+                "/Users/u/Library/Application Support/Azahar/config/qt-config.ini",
             ),
             (
                 r"/Applications/xemu.app/Contents/MacOS/xemu",
                 "xemu",
                 "main",
-                r"C:\U\Library\Application Support\xemu\xemu\xemu.toml",
+                "/Users/u/Library/Application Support/xemu/xemu/xemu.toml",
             ),
         ];
         for (exe, id, role, want) in cases {
@@ -307,6 +424,8 @@ mod tests {
         }
     }
 
+    // Windows paths (`C:\\…`): read as one file name on other hosts.
+    #[cfg(windows)]
     #[test]
     fn windows_detection_is_unchanged_by_detect_on() {
         let f = fake();
@@ -349,6 +468,8 @@ mod tests {
         );
     }
 
+    // Windows paths (`C:\\…`): read as one file name on other hosts.
+    #[cfg(windows)]
     #[test]
     fn portable_dolphin_uses_its_user_folder() {
         let mut f = fake();
@@ -362,6 +483,8 @@ mod tests {
         );
     }
 
+    // Windows paths (`C:\\…`): read as one file name on other hosts.
+    #[cfg(windows)]
     #[test]
     fn installed_pcsx2_uses_documents() {
         let f = fake();
@@ -373,6 +496,8 @@ mod tests {
         );
     }
 
+    // Windows paths (`C:\\…`): read as one file name on other hosts.
+    #[cfg(windows)]
     #[test]
     fn ppsspp_is_portable_unless_installed_txt() {
         let f = fake();
@@ -384,6 +509,8 @@ mod tests {
         assert_eq!(d.root, PathBuf::from(r"C:\U\Documents\PPSSPP"));
     }
 
+    // Windows paths (`C:\\…`): read as one file name on other hosts.
+    #[cfg(windows)]
     #[test]
     fn the_first_existing_candidate_wins() {
         let mut f = fake();
@@ -401,6 +528,8 @@ mod tests {
         );
     }
 
+    // Windows paths (`C:\\…`): read as one file name on other hosts.
+    #[cfg(windows)]
     #[test]
     fn unknown_executables_and_roles() {
         let f = fake();
@@ -409,6 +538,8 @@ mod tests {
         assert!(d.file_path_in("nope", &f).is_none());
     }
 
+    // Windows paths (`C:\\…`): read as one file name on other hosts.
+    #[cfg(windows)]
     #[test]
     fn no_portable_marker_and_no_installed_root_means_portable() {
         let f = fake();
@@ -417,6 +548,8 @@ mod tests {
         assert_eq!(d.root, PathBuf::from(r"C:\M"));
     }
 
+    // Windows paths (`C:\\…`): read as one file name on other hosts.
+    #[cfg(windows)]
     #[test]
     fn a_game_id_fills_the_game_path() {
         let mut f = fake();
@@ -462,8 +595,22 @@ mod tests {
 
         let d = detect_on(Path::new("/usr/bin/retroarch"), &f, HostOs::Other).unwrap();
         assert_eq!(d.root, PathBuf::from("/home/u/.config/retroarch"));
+
+        // `portable.ini` beside the AppImage: PCSX2 keeps its settings there.
+        f.files
+            .insert(PathBuf::from("/home/u/Applications/portable.ini"));
+        let d = detect_on(
+            Path::new("/home/u/Applications/PCSX2.AppImage"),
+            &f,
+            HostOs::Other,
+        )
+        .unwrap();
+        assert_eq!(d.root, PathBuf::from("/home/u/Applications"));
+        assert_eq!(d.layout, Layout::Portable);
     }
 
+    // Windows paths (`C:\\…`): read as one file name on other hosts.
+    #[cfg(windows)]
     #[test]
     fn per_game_candidates_prefer_the_existing_file() {
         let mut f = fake();

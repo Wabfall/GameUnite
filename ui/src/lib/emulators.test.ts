@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { CandidateRow } from "./bindings/CandidateRow";
 import type { EmulatorRow } from "./bindings/EmulatorRow";
-import { candidateOrder, rowState, sheetActions, sortRows, statusLine } from "./emulators";
+import {
+  androidChannels,
+  candidateOrder,
+  missingEmulators,
+  rowState,
+  sheetActions,
+  sortRows,
+  statusLine,
+  withUpdates,
+} from "./emulators";
 
 const cand = (p: Partial<CandidateRow>): CandidateRow => ({
   exe: "C:\\x.exe",
@@ -28,6 +37,8 @@ const row = (p: Partial<EmulatorRow>): EmulatorRow => ({
   candidates: [],
   userChoice: null,
   systems: [],
+  android: null,
+  androidConfig: null,
   pads: false,
   quality: false,
   cheevos: false,
@@ -62,6 +73,16 @@ describe("emulators view model", () => {
 
   it("status lines", () => {
     expect(statusLine(row({ installed: "2.2.0" }))).toBe("Installed by GameUnite · 2.2.0");
+    expect(statusLine(row({ installed: "2.2.0", update: "2.3.0" }))).toBe(
+      "Installed by GameUnite · 2.2.0 · Update available · 2.3.0",
+    );
+    expect(
+      withUpdates([
+        row({ id: "a", installed: "1", update: "2" }),
+        row({ id: "b", installed: "1" }),
+        row({ id: "c" }),
+      ]).map((r) => r.id),
+    ).toEqual(["a"]);
     const pcsx2 = cand({ exe: "D:\\Emulation\\PCSX2\\pcsx2-qt.exe", version: "2.2.0", portable: true, chosen: true });
     expect(statusLine(row({ found: pcsx2.exe, candidates: [pcsx2] }))).toBe(
       "Found: D:\\Emulation\\PCSX2\\pcsx2-qt.exe · 2.2.0 · portable",
@@ -71,6 +92,35 @@ describe("emulators view model", () => {
         row({ found: "A\\pcsx2.exe", candidates: [cand({ exe: "A\\pcsx2.exe" }), cand({ exe: "B\\pcsx2.exe" })] }),
       ),
     ).toBe("Found twice: choose");
+  });
+
+  it("offers only emulators for systems nothing here covers", () => {
+    const rows = [
+      row({ id: "retroarch", found: "com.retroarch", systems: ["gba", "nds"] }),
+      row({ id: "melonds", systems: ["nds"] }),
+      row({ id: "dolphin", systems: ["gc"] }),
+      row({ id: "cemu", systems: [] }),
+      row({ id: "ryujinx", policy: "guided", systems: ["switch"] }),
+    ];
+    expect(missingEmulators(rows).map((r) => r.id)).toEqual(["dolphin"]);
+  });
+
+  it("android channels follow the catalogue", () => {
+    expect(androidChannels(row({}))).toEqual([]);
+    expect(
+      androidChannels(
+        row({
+          android: { package: "com.flycast.emulator", playStore: true, fdroid: "com.flycast", apk: "2.7" },
+        }),
+      ),
+    ).toEqual([
+      { channel: "playStore", version: null },
+      { channel: "fdroid", version: null },
+      { channel: "apk", version: "2.7" },
+    ]);
+    expect(
+      androidChannels(row({ android: { package: "org.example", playStore: false, fdroid: null, apk: null } })),
+    ).toEqual([]);
   });
 
   it("recommended install first, then the newest", () => {

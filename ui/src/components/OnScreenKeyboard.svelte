@@ -33,9 +33,9 @@
   <button class="fx key w3" data-key="⌫" tabindex="-1" onclick={() => type("⌫")}>{t("search.delete")}</button>
   <button class="fx key w3" data-key="clear" tabindex="-1" onclick={() => type("clear")}>{t("search.clear")}</button>
   {#if shift}
-    <button class="fx key w3" class:on={upper} data-key="shift" tabindex="-1" onclick={() => type("shift")}
-      >⇧ {t("kbd.shift")}</button
-    >
+    <button class="fx key w3" class:on={upper} data-key="shift" tabindex="-1" onclick={() => type("shift")}>
+      ⇧ {t("kbd.shift")}
+    </button>
   {/if}
   {#if ok}
     <button class="fx key w3 ok" tabindex="-1" onclick={ok}>{t("kbd.ok")}</button>

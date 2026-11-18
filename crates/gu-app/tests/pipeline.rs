@@ -185,6 +185,10 @@ fn imports_the_fixture_and_resolves_commands() {
         vec!["Canapé"]
     );
 
+    // Command resolution: the fixture's emulators are Windows ones (`retroarch.exe`).
+    if !cfg!(windows) {
+        return;
+    }
     let r = resolve_game(&src, &lib, "snes", "ActRaiser (France).zip", &RealEnv).unwrap();
     assert!(
         r.program.ends_with(r"Emulators\RetroArch\retroarch.exe"),
@@ -255,17 +259,43 @@ fn imports_folder_game_with_folderlink() {
 
 #[test]
 fn folder_game_launches_through_its_folderlink() {
+    let rpx = if cfg!(windows) {
+        r#"Super Mario Bros. U\code\game.rpx""#
+    } else {
+        r#"Super Mario Bros. U/code/game.rpx""#
+    };
     let home = tempfile::tempdir().unwrap();
     let src = load_sources(&settings(), home.path(), &home.path().join("systems"));
     let (batch, _) = build_batch(&src, &[], true, &home.path().join("gu-media"));
     let mut lib = Library::open_in_memory().unwrap();
     lib.apply_import(&batch, 1).unwrap();
-    let r = resolve_game(&src, &lib, "wiiu", "Super Mario Bros. U", &RealEnv).unwrap();
-    assert!(
-        r.args.ends_with(r#"Super Mario Bros. U\code\game.rpx""#),
-        "{}",
-        r.args
-    );
+    // Whatever the machine has installed: every emulator is found.
+    let r = resolve_game(&src, &lib, "wiiu", "Super Mario Bros. U", &EveryEmulator).unwrap();
+    assert!(r.args.ends_with(rpx), "{}", r.args);
+}
+
+/// A machine where every find rule matches: `PATH` and static paths have every program.
+struct EveryEmulator;
+
+impl gu_launcher::HostEnv for EveryEmulator {
+    fn registry_app_path(&self, exe: &str) -> Option<PathBuf> {
+        Some(PathBuf::from("emu").join(exe))
+    }
+    fn registry_value(&self, _: &str) -> Option<String> {
+        None
+    }
+    fn which(&self, exe: &str) -> Option<PathBuf> {
+        Some(PathBuf::from("emu").join(exe))
+    }
+    fn home(&self) -> Option<PathBuf> {
+        Some(PathBuf::from("home"))
+    }
+    fn exists(&self, _: &std::path::Path) -> bool {
+        true
+    }
+    fn glob(&self, pattern: &str) -> Vec<PathBuf> {
+        vec![PathBuf::from(pattern.replace('*', "x"))]
+    }
 }
 
 #[test]
@@ -281,6 +311,36 @@ fn warns_when_the_rom_folder_is_missing() {
         src.warnings
             .iter()
             .any(|w| w.contains("ROM folder not found") && w.contains("no-such-roms")),
+        "{:?}",
+        src.warnings
+    );
+}
+
+#[test]
+fn no_missing_rom_folder_warning_once_the_player_picked_folders() {
+    // Android: the default `files/ROMs` never exists, the player picks a SAF folder instead.
+    let home = tempfile::tempdir().unwrap();
+    let picked = home.path().join("picked");
+    std::fs::create_dir_all(&picked).unwrap();
+    let s = Settings {
+        rom_dir: Some(home.path().join("no-such-roms")),
+        library: LibrarySettings {
+            roots: vec![LibraryRoot {
+                id: "r1".into(),
+                path: picked,
+                tree: None,
+                system: None,
+                watch: true,
+            }],
+            ..LibrarySettings::default()
+        },
+        ..Settings::default()
+    };
+    let src = load_sources(&s, home.path(), &home.path().join("systems"));
+    assert!(
+        !src.warnings
+            .iter()
+            .any(|w| w.contains("ROM folder not found")),
         "{:?}",
         src.warnings
     );

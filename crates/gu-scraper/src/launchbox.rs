@@ -89,8 +89,9 @@ fn records<R: BufRead>(
     r: R,
     mut f: impl FnMut(&str, &HashMap<String, String>) -> rusqlite::Result<()>,
 ) -> Result<(), String> {
+    // No `trim_text`: it trims each text event, and the text around an entity (`A &amp; B`)
+    // comes as separate events. A field is trimmed once complete, below.
     let mut reader = quick_xml::Reader::from_reader(r);
-    reader.config_mut().trim_text(true);
     let mut buf = Vec::new();
     let (mut depth, mut tag, mut field) = (0usize, String::new(), String::new());
     let mut fields: HashMap<String, String> = HashMap::new();
@@ -101,7 +102,7 @@ fn records<R: BufRead>(
         {
             Event::Start(e) => {
                 depth += 1;
-                let name = String::from_utf8_lossy(e.name().as_ref()).into_owned();
+                let name = e.name().as_ref().to_string();
                 if depth == 2 {
                     tag = name;
                     fields.clear();
@@ -110,16 +111,32 @@ fn records<R: BufRead>(
                 }
             }
             Event::Text(t) if depth == 3 => {
-                let v = t.unescape().map_err(|e| e.to_string())?;
+                fields
+                    .entry(field.clone())
+                    .or_default()
+                    .push_str(&t.into_inner());
+            }
+            Event::GeneralRef(r) if depth == 3 => {
+                let entity = format!("&{};", &*r);
+                let v = quick_xml::escape::unescape(&entity).map_err(|e| e.to_string())?;
                 fields.entry(field.clone()).or_default().push_str(&v);
             }
             Event::CData(t) if depth == 3 => {
                 fields
                     .entry(field.clone())
                     .or_default()
-                    .push_str(&String::from_utf8_lossy(&t));
+                    .push_str(&t.into_inner());
             }
             Event::End(_) => {
+                if depth == 3 {
+                    match fields.get_mut(&field) {
+                        Some(v) if v.trim().is_empty() => {
+                            fields.remove(&field);
+                        }
+                        Some(v) if v.trim().len() != v.len() => *v = v.trim().to_string(),
+                        _ => {}
+                    }
+                }
                 if depth == 2 {
                     f(&tag, &fields).map_err(|e| e.to_string())?;
                 }

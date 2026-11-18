@@ -125,7 +125,7 @@ fn update_remote(tx: &Transaction, id: i64, host_id: &str, g: &RemoteGame) -> Re
     tx.execute(
         "UPDATE games SET name = ?2, sort_name = ?3, description = ?4, genre = ?5, players_max = ?6, \
          release_date = ?7, installed = ?8, source = 'remote', remote_host = ?9, remote_game = ?10, \
-         missing_since = NULL WHERE id = ?1",
+         store_key = ?11, missing_since = NULL WHERE id = ?1",
         params![
             id,
             g.name,
@@ -136,7 +136,8 @@ fn update_remote(tx: &Transaction, id: i64, host_id: &str, g: &RemoteGame) -> Re
             g.year.map(|y| y.to_string()),
             g.installed,
             host_id,
-            g.game_id
+            g.game_id,
+            g.key
         ],
     )?;
     Ok(())
@@ -151,8 +152,8 @@ fn insert_remote(
 ) -> Result<i64> {
     tx.execute(
         "INSERT INTO games (system_id, path, name, sort_name, description, genre, players_max, \
-         release_date, installed, source, root_id, remote_host, remote_game, added_at, updated_at) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 'remote', 'remote', ?10, ?11, ?12, ?12)",
+         release_date, installed, source, root_id, remote_host, remote_game, added_at, updated_at, store_key) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 'remote', 'remote', ?10, ?11, ?12, ?12, ?13)",
         params![
             g.system,
             path,
@@ -165,7 +166,8 @@ fn insert_remote(
             g.installed,
             host_id,
             g.game_id,
-            now
+            now,
+            g.key
         ],
     )?;
     Ok(tx.last_insert_rowid())
@@ -431,5 +433,36 @@ mod tests {
             lib.summary(id).unwrap().is_some(),
             "the row stays, hidden as missing"
         );
+    }
+
+    #[test]
+    fn the_store_key_is_stored_on_insert_and_update() {
+        let mut lib = Library::open_in_memory().unwrap();
+        let mut game = remote("host-a", "9", "pcgames", "Portal");
+        game.key = Some("steam:400".into());
+        lib.sync_remote("host-a", &[game.clone()], 1).unwrap();
+        let id = lib
+            .game_id("pcgames", &remote_path("host-a", "9"))
+            .unwrap()
+            .unwrap();
+        let key = |lib: &Library| lib.game(id).unwrap().unwrap().store_key;
+        assert_eq!(key(&lib).as_deref(), Some("steam:400"));
+        assert_eq!(
+            lib.launch_prefs(id).unwrap().unwrap().store_key.as_deref(),
+            Some("steam:400")
+        );
+        game.key = Some("steam:401".into());
+        lib.sync_remote("host-a", &[game], 2).unwrap();
+        assert_eq!(key(&lib).as_deref(), Some("steam:401"));
+    }
+
+    #[test]
+    fn a_local_pc_row_uses_its_path_as_store_key() {
+        let lib = lib_with(&[("pcgames", "steam:7", "Portal"), ("ps3", "a.iso", "A")]);
+        let id = lib.game_id("pcgames", "steam:7").unwrap().unwrap();
+        let p = lib.launch_prefs(id).unwrap().unwrap();
+        assert_eq!(p.store_key.as_deref(), Some("steam:7"));
+        let id = lib.game_id("ps3", "a.iso").unwrap().unwrap();
+        assert_eq!(lib.launch_prefs(id).unwrap().unwrap().store_key, None);
     }
 }

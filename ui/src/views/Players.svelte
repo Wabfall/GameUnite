@@ -61,7 +61,7 @@
 <div class="scroller">
   <div class="inner settings">
     <div class="p-head">
-      <div class="eyebrow soft">{t("settings.title")} › {t("settings.sec.controls")}</div>
+      <div class="eyebrow soft">{t("settings.title")} › {t("settings.sec.gamepads")}</div>
       <h1>{t("players.title")}</h1>
     </div>
     <div class="set-panel wide">

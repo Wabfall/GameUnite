@@ -15,7 +15,7 @@ pub fn intents(ctx: &QualityCtx) -> Vec<Intent> {
         set(
             "main",
             &["GPU", "Renderer"],
-            Value::str(if ctx.vulkan() { "Vulkan" } else { "D3D12" }),
+            Value::str(ctx.native_backend()),
             "pilote graphique",
         ),
         set(
@@ -51,7 +51,10 @@ mod tests {
         let (_d, det) = det("duckstation-qt.exe", &["portable.txt"]);
         let i = intents(&ctx_for(&det, "psx", 1440, Tier::VeryHigh));
         assert_eq!(value(&i, &["GPU", "ResolutionScale"]).as_deref(), Some("6"));
-        assert_eq!(value(&i, &["GPU", "Renderer"]).as_deref(), Some("Vulkan"));
+        assert_eq!(
+            value(&i, &["GPU", "Renderer"]).as_deref(),
+            Some(backend("Vulkan"))
+        );
         assert_eq!(value(&i, &["GPU", "PGXPEnable"]).as_deref(), Some("true"));
         assert_eq!(value(&i, &["GPU", "TrueColor"]).as_deref(), Some("true"));
         assert_eq!(value(&i, &["Display", "VSync"]).as_deref(), Some("true"));
@@ -73,7 +76,10 @@ mod tests {
             widescreen: true,
         };
         let i = intents(&ctx);
-        assert_eq!(value(&i, &["GPU", "Renderer"]).as_deref(), Some("D3D12"));
+        assert_eq!(
+            value(&i, &["GPU", "Renderer"]).as_deref(),
+            Some(backend("D3D12"))
+        );
         assert_eq!(value(&i, &["GPU", "ResolutionScale"]).as_deref(), Some("2"));
         assert_eq!(value(&i, &["GPU", "PGXPEnable"]).as_deref(), Some("false"));
     }

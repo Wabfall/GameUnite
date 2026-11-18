@@ -142,7 +142,7 @@ mod tests {
 #[allow(dead_code)]
 pub(crate) mod test_util {
     use crate::model::{Pad, PadType, Player};
-    use gu_emu::{apply, detect, ApplyOpts, Detected, Intent, RealDirs, Registry};
+    use gu_emu::{apply, detect, ApplyOpts, Detected, Intent, Registry, SandboxDirs};
     use std::path::{Path, PathBuf};
 
     pub fn xbox(index: u32) -> Pad {
@@ -207,7 +207,7 @@ pub(crate) mod test_util {
             std::fs::create_dir_all(to.parent().unwrap()).unwrap();
             std::fs::copy(fx.join(fixture), to).unwrap();
         }
-        let det = detect(&d.path().join(exe), &RealDirs).unwrap();
+        let det = detect(&d.path().join(exe), &SandboxDirs::windows(d.path())).unwrap();
         (d, det)
     }
 
@@ -221,7 +221,7 @@ pub(crate) mod test_util {
             &ApplyOpts {
                 dry_run: false,
                 is_running: &|_| false,
-                env: &RealDirs,
+                env: &SandboxDirs::windows(det.exe.parent().unwrap()),
                 now: 0,
             },
         );

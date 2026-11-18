@@ -1,8 +1,8 @@
-# Logiciels tiers
+# Third-party software
 
-GameUnite n'inclut aucun émulateur : il les télécharge chez leurs auteurs à la demande de l'utilisateur. Leurs licences sont affichées dans Réglages › Émulateurs.
+GameUnite includes no emulator: it downloads them from their authors when the user asks for it. Their licenses are shown in Settings › Emulators.
 
-Bibliothèques incluses ou liées : voir `cargo about` / `npm ls` pour la liste complète. Ajouts de l'émulation unifiée : SDL 3 (zlib, E2), rcheevos (MIT, compilé dans GameUnite, E4), chd (BSD-3-Clause, E4).
+The license texts of every library built into GameUnite (Rust crates, the interface's npm packages, rcheevos, SDL 3, fonts) are in [`src-tauri/resources/THIRD-PARTY-LICENSES.txt`](src-tauri/resources/THIRD-PARTY-LICENSES.txt), which the installers carry next to the executable. `scripts/third-party-licenses.mjs` writes it (`npm run licenses`; `npm run tauri build` runs it too). Notable components: SDL 3 (zlib), rcheevos (MIT, compiled into GameUnite), chd (BSD-3-Clause).
 
 ## ES-DE system definitions and find rules
 
@@ -31,3 +31,9 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+## Barlow Condensed (Néon example theme)
+
+`themes/neon/BarlowCondensed-ExtraBoldItalic.ttf` is the Barlow Condensed ExtraBold Italic font,
+Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow), under the SIL Open Font
+License 1.1. The license text is next to the font: `themes/neon/OFL.txt`.

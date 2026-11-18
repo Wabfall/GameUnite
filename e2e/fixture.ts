@@ -31,8 +31,21 @@ export interface FixtureSystem {
   games: FixtureGame[];
 }
 
-/** cmd.exe "plays" for `s` seconds. */
-const play = (s: number) => `%HIDEWINDOW% %EMULATOR_OS-SHELL% /C ping -n ${s + 1} 127.0.0.1 >nul`;
+const WINDOWS = process.platform === "win32";
+/** ES-DE's folder of bundled systems for this platform (`resources/systems/<key>`). */
+const PLATFORM = WINDOWS ? "windows" : process.platform === "darwin" ? "macos" : "linux";
+
+/** The shell (cmd.exe, sh elsewhere) "plays" for `s` seconds; `OS-SHELL2` is another shell
+ * (32-bit cmd.exe, bash on macOS, sh on Linux): the emulator choice lists one entry per program, so an
+ * alternative must be another program. */
+const play = (s: number, emu = "OS-SHELL") =>
+  WINDOWS ? `%HIDEWINDOW% %EMULATOR_${emu}% /C ping -n ${s + 1} 127.0.0.1 >nul` : `%EMULATOR_${emu}% -c "sleep ${s}"`;
+const SHELL2 = WINDOWS
+  ? `<rule type="staticpath"><entry>${process.env.SystemRoot ?? "C:\\Windows"}\\SysWOW64\\cmd.exe</entry></rule>`
+  : // GameUnite's own rules make OS-SHELL zsh on macOS (bash on Linux): another one here.
+    `<rule type="systempath"><entry>${process.platform === "darwin" ? "bash" : "sh"}</entry></rule>`;
+/** The shell ends at once with code 3. */
+const crash = WINDOWS ? "%HIDEWINDOW% %EMULATOR_OS-SHELL% /C exit 3" : `%EMULATOR_OS-SHELL% -c "exit 3"`;
 
 const GENRES = ["Plates-formes", "RPG", "Course", "Action", "Puzzle", "Sport"];
 const DEVS = ["Nintendo", "Capcom", "Konami", "Sega", "Square"];
@@ -64,7 +77,7 @@ export const SYSTEMS: FixtureSystem[] = [
     ext: ".zip",
     commands: [
       ["Joue 5 s", play(5)],
-      ["Joue 2 s", play(2)],
+      ["Joue 2 s", play(2, "OS-SHELL2")],
       ["Absent", "%EMULATOR_NOPE% %ROM%"],
     ],
     games: [
@@ -110,8 +123,8 @@ export const SYSTEMS: FixtureSystem[] = [
     ext: ".zip",
     // Closes at once with code 3: the launch error screen.
     commands: [
-      ["Plante", "%HIDEWINDOW% %EMULATOR_OS-SHELL% /C exit 3"],
-      ["Joue 5 s", play(5)],
+      ["Plante", crash],
+      ["Joue 5 s", play(5, "OS-SHELL2")],
     ],
     games: games("Crash", 4),
   },
@@ -236,12 +249,15 @@ const COLORS: [number, number, number][] = [
 
 /** Writes the whole library under `root`; `settings` is merged into GameUnite's settings.json;
  * `videos` (`snes/ActRaiser (France)`) get the test preview video. */
+/** Event scripts: `.bat` on Windows, Python elsewhere (the only kind macOS and Linux run). */
+export const SCRIPT_EXT = WINDOWS ? "bat" : "py";
+
 export function makeFixture(root: string, settings: Record<string, unknown> = {}, videos: string[] = []): Fixture {
   const app = join(root, "esde-app");
   const esdeData = join(root, "ES-DE");
   const roms = join(root, "roms");
   const data = join(root, "gameunite");
-  const sysDir = join(app, "resources", "systems", "windows");
+  const sysDir = join(app, "resources", "systems", PLATFORM);
   for (const d of [sysDir, join(esdeData, "settings"), join(esdeData, "collections"), data])
     mkdirSync(d, { recursive: true });
   writeFileSync(join(app, "ES-DE.exe"), "");
@@ -250,7 +266,7 @@ export function makeFixture(root: string, settings: Record<string, unknown> = {}
     (s) => `  <system>
     <name>${s.id}</name>
     <fullname>${esc(s.fullname)}</fullname>
-    <path>%ROMPATH%\\${s.id}</path>
+    <path>%ROMPATH%${WINDOWS ? "\\" : "/"}${s.id}</path>
     <extension>${s.ext} ${s.ext.toUpperCase()}</extension>
 ${s.commands.map(([l, c]) => `    <command label="${esc(l)}">${esc(c)}</command>`).join("\n")}
     <platform>${s.id}</platform>
@@ -260,7 +276,7 @@ ${s.commands.map(([l, c]) => `    <command label="${esc(l)}">${esc(c)}</command>
   writeFileSync(join(sysDir, "es_systems.xml"), `<?xml version="1.0"?>\n<systemList>\n${systems}\n</systemList>\n`);
   writeFileSync(
     join(sysDir, "es_find_rules.xml"),
-    `<?xml version="1.0"?>\n<ruleList>\n  <emulator name="OS-SHELL">\n    <rule type="systempath"><entry>cmd.exe</entry></rule>\n  </emulator>\n</ruleList>\n`,
+    `<?xml version="1.0"?>\n<ruleList>\n  <emulator name="OS-SHELL">\n    <rule type="systempath"><entry>${WINDOWS ? "cmd.exe" : "sh"}</entry></rule>\n  </emulator>\n  <emulator name="OS-SHELL2">\n    ${SHELL2}\n  </emulator>\n</ruleList>\n`,
   );
   writeFileSync(
     join(esdeData, "settings", "es_settings.xml"),

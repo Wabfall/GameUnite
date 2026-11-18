@@ -153,6 +153,8 @@ Add one test per real command family of the Android catalog (pick five systems w
 
 ### Task A1.4: PC games through Moonlight (spike, then build)
 
+Superseded by R3 ([`2026-11-12-remote-play-r1-r4.md`](2026-11-12-remote-play-r1-r4.md) task 11): the A1.4 code path is kept and extended by R3.
+
 - [x] **Step 1: Spike (half a day), result written in the spec's section 7.4.** Recommended design to validate: the GameUnite instance on the PC exposes a small LAN endpoint (off by default, enabled in Settings › Streaming, paired once with a 6-digit code shown on the TV) that returns its PC game list (S4 data: key, name, images) and accepts "next session: launch <key>"; the Android app shows those games in a "PC" system, and "Play" first sends the "next session" request, then starts Moonlight on the host's GameUnite app (Moonlight intent: check Moonlight Android's shortcut intent, `com.limelight` `ShortcutTrampoline` with host and app extras, in its source); on the PC, GameUnite started by Apollo/Sunshine for that session launches the requested game. Alternatives to compare: Moonlight's own app list (needs GameStream pairing and certificates in GameUnite), Sunshine/Apollo's web API (needs the admin password).
 - [x] **Step 2: Build the chosen design** with tests on both sides (the R2 link already has the desktop side; Android side with a fake plugin), then a manual test from the handheld to the PC (in `docs/manual-tests/android-a1.md`, for Wabfall).
 - [x] **Step 3: Commit** `feat(android): PC games start a Moonlight stream on the PC`.
@@ -167,29 +169,29 @@ Add one test per real command family of the Android catalog (pick five systems w
 
 ### Task A2.1: Android entries in the catalogue
 
-- [ ] **Step 1: Failing test**: an `android-arm64` entry has `package`, and any of `playStore: true`, `fdroid: "<package>"`, `apk: { url, sha256 }`; `validate` requires at least one and https URLs.
-- [ ] **Step 2:** Fill `sources.toml` per emulator with the official channels only (author's GitHub releases, F-Droid, Play Store page) and the same per-emulator checks as on desktop; note which ones keep their configuration in shared storage (RetroArch: `Android/data` is private since Android 11, but RetroArch can use a config in shared storage; check each emulator).
-- [ ] **Step 3: Commit** `feat(catalog): Android emulators and their install channels`.
+- [x] **Step 1: Failing test**: an `android-arm64` entry has `package`, and any of `playStore: true`, `fdroid: "<package>"`, `apk: { url, sha256 }`; `validate` requires at least one and https URLs.
+- [x] **Step 2:** Fill `sources.toml` per emulator with the official channels only (author's GitHub releases, F-Droid, Play Store page) and the same per-emulator checks as on desktop; note which ones keep their configuration in shared storage (RetroArch: `Android/data` is private since Android 11, but RetroArch can use a config in shared storage; check each emulator). Channels and configuration notes are in the `[<id>.android]` comments of `catalog/sources.toml`.
+- [x] **Step 3: Commit** `feat(catalog): Android emulators and their install channels`.
 
 ### Task A2.2: Installing through the system installer
 
 **Files:** `Installer.kt`, `crates/gu-install/src/android.rs`, `src-tauri/src/install.rs`
 
-- [ ] **Step 1: Failing tests** (Rust, fake plugin): choosing "APK" downloads with the existing downloader, checks SHA-256, then calls `installApk(path)`; without the "install unknown apps" permission, the plugin returns `NeedsPermission` and the UI opens `Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES` for GameUnite with an explanation; "Play Store" opens `market://details?id=<package>` (fallback `https://play.google.com/store/apps/details?id=`); "F-Droid" opens `fdroid.app://details?id=` or the F-Droid web page.
+- [x] **Step 1: Failing tests** (Rust, fake plugin): choosing "APK" downloads with the existing downloader, checks SHA-256, then calls `installApk(path)`; without the "install unknown apps" permission, the plugin returns `NeedsPermission` and the UI opens `Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES` for GameUnite with an explanation; "Play Store" opens `market://details?id=<package>` (fallback `https://play.google.com/store/apps/details?id=`); "F-Droid" opens `fdroid.app://details?id=` or the F-Droid web page.
 - [x] **Step 2: Implement** Kotlin `installApk` with a `PackageInstaller` session (the system shows its confirmation; the result comes back through a `PendingIntent` broadcast) and `packages` refreshed after install.
-- [ ] **Step 3: Commit** `feat(android): install emulators through the store, F-Droid or the system installer`.
+- [x] **Step 3: Commit** `feat(android): install emulators through the store, F-Droid or the system installer`.
 
 ### Task A2.3: What can be configured
 
-- [ ] **Step 1:** For each emulator of the Android catalogue, on the handheld: where its settings live, whether GameUnite can write them (shared storage path readable through SAF with a folder grant, or nothing); record it in `EmulatorDef` (`android_config: Option<&str>` + a `ConfigureOnly`/`Manual` status).
-- [ ] **Step 2:** Apply E2/E3/E4 intents only to the writable ones (RetroArch at least, through a `retroarch.cfg` in shared storage passed with `%EXTRA_CONFIGFILE%`); for the others, the Emulators screen shows a short checklist of what to set by hand (controller, resolution, achievements login) instead of the automatic badge. BIOS: checked and imported into the folders that are in shared storage, never downloaded.
-- [ ] **Step 3: Commit** `feat(android): configure emulators where Android allows it, checklists elsewhere`.
+- [x] **Step 1:** For each emulator of the Android catalogue, on the handheld: where its settings live, whether GameUnite can write them (shared storage path readable through SAF with a folder grant, or nothing); record it in `EmulatorDef` (`android_config: Option<&str>` + a `ConfigureOnly`/`Manual` status).
+- [x] **Step 2:** Apply E2/E3/E4 intents only to the writable ones (RetroArch at least, through a `retroarch.cfg` in shared storage passed with `%EXTRA_CONFIGFILE%`); for the others, the Emulators screen shows a short checklist of what to set by hand (controller, resolution, achievements login) instead of the automatic badge. BIOS: checked and imported into the folders that are in shared storage, never downloaded.
+- [x] **Step 3: Commit** `feat(android): configure emulators where Android allows it, checklists elsewhere`.
 
 ### Task A2.4: Setup on Android
 
-- [ ] **Step 1:** S3's steps on Android: welcome, ROM folders (SAF picker instead of the probe: Android cannot scan storage without a grant; propose "Pick your ROM folder" first, then optional others), emulators (A2.2), BIOS (A2.3), streaming host (A1.4), accounts (ScreenScraper, RetroAchievements), home app (A0.3), usage access (optional, A1.2). Steps hidden through P0's capabilities and `stepsToShow`.
-- [ ] **Step 2:** e2e is desktop-only; write `android-a2.md`: a freshly reset handheld set up from GameUnite alone, every system confirmation counted, until a first game runs.
-- [ ] **Step 3:** PR "feat: emulators and setup on Android (A2)".
+- [x] **Step 1:** S3's steps on Android: welcome, ROM folders (SAF picker instead of the probe: Android cannot scan storage without a grant; propose "Pick your ROM folder" first, then optional others), emulators (A2.2), BIOS (A2.3), streaming host (A1.4), accounts (ScreenScraper, RetroAchievements), home app (A0.3), usage access (optional, A1.2). Steps hidden through P0's capabilities and `stepsToShow`.
+- [x] **Step 2:** e2e is desktop-only; write `android-a2.md`: a freshly reset handheld set up from GameUnite alone, every system confirmation counted, until a first game runs.
+- [x] **Step 3:** PR "feat: emulators and setup on Android (A2)".
 
 ---
 

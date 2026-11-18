@@ -24,6 +24,7 @@ use gu_app::themes::{self, ThemeEntry, ThemeView};
 use gu_core::{AppPaths, FsStorage, GameId, MediaKind, Storage};
 use gu_events::{Event, Outcome};
 use gu_input::{Btn, InputHandle, Nav, PadKind, REMAP_ACTIONS, REMAP_BUTTONS};
+use gu_install::android::AndroidInstallHost;
 use gu_launcher::{HostEnv, RealEnv};
 use gu_library::{
     CollectionRow, EditField, EditValue, GameDetail, GameFields, GameFilter, GameQuality,
@@ -52,10 +53,26 @@ pub enum Want {
 #[serde(tag = "kind", rename_all = "snake_case")]
 #[ts(export)]
 pub enum InstallJob {
-    Install { id: String },
-    Uninstall { id: String, keep_data: bool },
-    Guided { id: String, since: i64 },
-    Core { core: String },
+    Install {
+        id: String,
+    },
+    Uninstall {
+        id: String,
+        keep_data: bool,
+    },
+    Guided {
+        id: String,
+        since: i64,
+    },
+    Core {
+        core: String,
+    },
+    /// Android: `playStore`, `fdroid` or `apk` (the APK is downloaded and checked first).
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    Android {
+        id: String,
+        channel: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, ts_rs::TS)]
@@ -80,7 +97,10 @@ impl InstallProgress {
 /// The game being played.
 struct Active {
     name: String,
+    /// "Close the game": always closes.
     stop: Arc<AtomicBool>,
+    /// The exit combo; `None` (remote stream): the combo closes like `stop`.
+    combo: Option<Arc<AtomicBool>>,
     session: i64,
     count_playtime: bool,
     started: i64,
@@ -180,9 +200,21 @@ pub struct AppState {
     host_env: Mutex<Option<Arc<dyn HostEnv>>>,
     /// Android: starts intents and reads usage stats.
     intent_host: Mutex<Option<Arc<dyn IntentHost>>>,
+    /// Android: the system installer and the official store pages.
+    android_install_host: Mutex<Option<Arc<dyn AndroidInstallHost>>>,
+    /// Android: lists the installed apps (icons exported under the given media folder).
+    android_apps: Mutex<Option<AppsSource>>,
     /// Where ROM folders are read: local files, or the Android SAF bridge.
     storage: Mutex<Arc<dyn Storage>>,
 }
+
+/// Lists the launchable apps and exports their icons under `<media dir>/android`.
+pub(crate) type AppsSource =
+    Arc<dyn Fn(&Path) -> Vec<gu_app::android_apps::AppEntry> + Send + Sync>;
+
+/// The Android applicationId (`build.gradle.kts`); `select` drops it from the app list.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+const OWN_PACKAGE: &str = "app.gameunite";
 
 fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
@@ -260,7 +292,9 @@ impl AppState {
             local_session: Mutex::new(None),
             rom_watch: Mutex::new(None),
             host_env: Mutex::new(None),
+            android_apps: Mutex::new(None),
             intent_host: Mutex::new(None),
+            android_install_host: Mutex::new(None),
             storage: Mutex::new(Arc::new(FsStorage)),
         };
         state.resume_downloads();
@@ -291,6 +325,14 @@ impl AppState {
     /// S1: once, turns the old single ROM folder into the main library root.
     fn run_rom_dir_migration(&self) {
         if !self.settings().library.roots.is_empty() {
+            // Older setups added the same picked folder at each run: one copy is kept.
+            if gu_app::roots::dedupe(&mut self.settings().library.clone()) {
+                if let Err(e) = self.update_settings(|s| {
+                    gu_app::roots::dedupe(&mut s.library);
+                }) {
+                    tracing::warn!("library roots dedupe: {e:#}");
+                }
+            }
             return;
         }
         let src = load_sources(&self.settings(), &self.home, &self.paths.systems_dir());
@@ -339,10 +381,26 @@ impl AppState {
         *locked(&self.host_env) = Some(env);
     }
 
+    /// Android: the plugin that lists the installed apps.
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    pub fn set_android_apps_source(&self, source: AppsSource) {
+        *locked(&self.android_apps) = Some(source);
+    }
+
     /// Android: the plugin that starts intents and reads usage stats.
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
     pub fn set_intent_host(&self, host: Arc<dyn IntentHost>) {
         *locked(&self.intent_host) = Some(host);
+    }
+
+    /// Android: the system installer and the store pages.
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    pub fn set_android_install_host(&self, host: Arc<dyn AndroidInstallHost>) {
+        *locked(&self.android_install_host) = Some(host);
+    }
+
+    fn android_install_host(&self) -> Option<Arc<dyn AndroidInstallHost>> {
+        locked(&self.android_install_host).clone()
     }
 
     /// Android: reads ROM folders through the Storage Access Framework.
@@ -356,7 +414,7 @@ impl AppState {
         locked(&self.storage).clone()
     }
 
-    fn host_env(&self) -> Arc<dyn HostEnv> {
+    pub(crate) fn host_env(&self) -> Arc<dyn HostEnv> {
         locked(&self.host_env)
             .clone()
             .unwrap_or_else(|| Arc::new(RealEnv))
@@ -408,11 +466,14 @@ impl AppState {
         }
         let settings = self.settings();
         let http = self.http().ok();
+        let apps = self.android_app_entries(&settings);
         let result = gu_app::pipeline::run_import_with_steam(
             &self.paths,
             &settings,
             &self.home,
             http.as_deref(),
+            self.storage(),
+            &apps,
         );
         self.importing.store(false, Ordering::SeqCst);
         let (report, warnings) = result?;
@@ -423,6 +484,21 @@ impl AppState {
         *locked(&self.sources) = None;
         self.sync_remote_hosts();
         Ok(Some(report))
+    }
+
+    /// Android: the installed apps the import lists (empty elsewhere or when the setting is off).
+    fn android_app_entries(&self, settings: &Settings) -> Vec<gu_app::android_apps::AppEntry> {
+        if !cfg!(target_os = "android")
+            || !(settings.android_apps.games || settings.android_apps.all_apps)
+        {
+            return Vec::new();
+        }
+        let Some(source) = locked(&self.android_apps).clone() else {
+            return Vec::new();
+        };
+        let entries = source(&self.paths.media_dir());
+        let emulators = gu_app::android_apps::emulator_packages(&self.sources().rules);
+        gu_app::android_apps::select(&entries, &settings.android_apps, &emulators, OWN_PACKAGE)
     }
 
     /// Hosts paired from this client: their games enter the library; an unreachable host
@@ -474,10 +550,18 @@ impl AppState {
     }
 
     /// Saves the key, asks Steam once; a wrong key or a private profile is not kept.
-    pub fn steam_connect(&self, key: &str) -> anyhow::Result<usize> {
+    /// Connects Steam with a Web API key. `account` (a profile link, a SteamID64 or a custom
+    /// name) is needed only when no Steam client is signed in on this machine; it is kept as
+    /// `pcGames.steamId`.
+    pub fn steam_connect(&self, key: &str, account: Option<&str>) -> anyhow::Result<usize> {
+        if let Some(account) = account.map(str::trim).filter(|a| !a.is_empty()) {
+            let http = self.http()?;
+            let id = gu_app::stores::resolve_steam_account(http.as_ref(), key, account)?;
+            self.update_settings(|s| s.pc_games.steam_id = Some(id))?;
+        }
         let id = gu_app::stores::steam_id(self.settings().pc_games.steam_id.as_deref())
             .ok_or_else(|| {
-                anyhow!("no Steam account found: sign in to Steam or set the SteamID")
+                anyhow!("no Steam account found: sign in to Steam on this computer, or give your Steam profile")
             })?;
         creds::set_steam_key(self.secrets.as_ref(), key)?;
         let http = self.http()?;
@@ -1115,11 +1199,38 @@ impl AppState {
     }
 
     pub fn game(&self, id: GameId) -> anyhow::Result<Option<GameDetail>> {
+        let src = self.sources();
         let lib = locked(&self.lib);
         if lib.restriction().kid_only && !lib.is_visible(id)? {
             return Ok(None);
         }
-        Ok(lib.game(id)?)
+        let mut detail = lib.game(id)?;
+        if let Some(d) = detail.as_mut() {
+            // Read before launching: an empty file or an encrypted 3DS dump is told on the
+            // page instead of by the emulator's own error.
+            d.rom_issue = resolve::rom_issue(&src, &lib, id)
+                .ok()
+                .flatten()
+                .map(|i| i.key().to_string());
+        }
+        drop(lib);
+        if let Some(d) = detail.as_mut() {
+            d.local_runner = self.local_runner(d.store_key.as_deref());
+        }
+        Ok(detail)
+    }
+
+    /// Android: the app that can run this PC game here (GameNative), when installed.
+    fn local_runner(&self, store_key: Option<&str>) -> Option<String> {
+        if !cfg!(target_os = "android") {
+            return None;
+        }
+        gu_app::gamenative::source_of(store_key?)?;
+        self.host_env()
+            .installed_packages()
+            .iter()
+            .any(|p| p == gu_app::gamenative::PACKAGE)
+            .then(|| "GameNative".to_string())
     }
 
     pub fn similar(&self, id: GameId) -> anyhow::Result<Vec<GameSummary>> {
@@ -1337,6 +1448,7 @@ impl AppState {
         *active = Some(Active {
             name: started.name.clone(),
             stop: running.stop_flag(),
+            combo: Some(running.combo_flag()),
             session: running.session(),
             count_playtime: cfg.track_playtime,
             started: chrono::Utc::now().timestamp(),
@@ -1399,6 +1511,7 @@ impl AppState {
         *active = Some(Active {
             name: target.name.clone(),
             stop: stop.clone(),
+            combo: None,
             session: -1,
             count_playtime: false,
             started: chrono::Utc::now().timestamp(),
@@ -1538,15 +1651,26 @@ impl AppState {
             .unwrap_or_else(crate::remote::computer_name)
     }
 
-    /// Exit combo: asks the running game to close. False when no game runs
-    /// (or one is still starting).
+    /// "Close the game" (quick menu, remote client): closes the running game, even under an
+    /// emulator that exits by itself on the exit combo. False when no game runs (or one is
+    /// still starting).
     pub fn request_stop(&self) -> bool {
+        self.raise(|a| &a.stop)
+    }
+
+    /// Exit combo: like `request_stop`, but an emulator that exits by itself on the combo
+    /// (RetroArch by default) is left to do it.
+    pub fn request_combo_stop(&self) -> bool {
+        self.raise(|a| a.combo.as_ref().unwrap_or(&a.stop))
+    }
+
+    fn raise(&self, flag: impl FnOnce(&Active) -> &Arc<AtomicBool>) -> bool {
         let Ok(active) = self.active.try_lock() else {
             return false;
         };
         match active.as_ref() {
             Some(a) => {
-                a.stop.store(true, Ordering::SeqCst);
+                flag(a).store(true, Ordering::SeqCst);
                 true
             }
             None => false,
@@ -1767,12 +1891,39 @@ impl AppState {
                 gu_app::emulators::guided_now(&self.paths, id, *since)
             }
             InstallJob::Core { core } => {
-                let cores = self.paths.emulators_dir().join("retroarch").join("cores");
+                let cores =
+                    gu_install::cores::cores_dir(&self.paths.emulators_dir().join("retroarch"));
                 gu_install::cores::install_core(&http, core, &cores)
                     .map(|_| ())
                     .map_err(|e| anyhow::anyhow!(e))
             }
+            InstallJob::Android { id, channel } => self.run_android_install(&http, id, channel),
         }
+    }
+
+    /// Android: downloads and checks the official APK, or opens the Play Store or F-Droid page.
+    fn run_android_install(&self, http: &dyn Http, id: &str, channel: &str) -> anyhow::Result<()> {
+        let entry = gu_app::emulators::catalog()
+            .entry(id)
+            .cloned()
+            .ok_or_else(|| anyhow!("{id} is not in the catalogue"))?;
+        let host = self
+            .android_install_host()
+            .ok_or_else(|| anyhow!("Android installs are not available on this platform"))?;
+        match channel {
+            "apk" => {
+                let downloads = self.paths.emulators_dir().join("_telechargements");
+                let start =
+                    gu_install::android::install_apk(http, host.as_ref(), &entry, &downloads)?;
+                if start == gu_install::android::AndroidInstallStart::NeedsPermission {
+                    bail!(gu_install::android::NEEDS_PERMISSION);
+                }
+            }
+            "playStore" => gu_install::android::open_play_store(host.as_ref(), &entry)?,
+            "fdroid" => gu_install::android::open_fdroid(host.as_ref(), &entry)?,
+            _ => bail!("unknown Android install channel {channel}"),
+        }
+        Ok(())
     }
 
     /// Queues games; `overwrite` defaults to the setting. Refused outside Full mode.
@@ -2321,6 +2472,24 @@ impl AppState {
     }
 
     /// Réglages › Émulateurs: every catalogued emulator, with the systems that have games.
+    /// Newer releases of the installed emulators (once a day unless `force`).
+    pub fn check_emulator_updates(
+        &self,
+        force: bool,
+    ) -> anyhow::Result<Vec<gu_app::emulators::EmulatorUpdate>> {
+        let http = self.http()?;
+        gu_app::emulators::check_updates(&self.paths, http.as_ref(), force)
+    }
+
+    /// Queues the update of every installed emulator that has one; returns how many.
+    pub fn update_all_emulators(&self) -> usize {
+        let list = gu_app::emulators::updates(&self.paths);
+        for u in &list {
+            self.queue_install(InstallJob::Install { id: u.id.clone() });
+        }
+        list.len()
+    }
+
     pub fn emulator_rows(&self) -> anyhow::Result<Vec<gu_app::emulators::EmulatorRow>> {
         let systems: Vec<String> = self
             .systems()?
@@ -2332,6 +2501,7 @@ impl AppState {
             &self.paths,
             &self.sources(),
             &systems,
+            self.host_env().as_ref(),
         ))
     }
 
@@ -2356,7 +2526,7 @@ impl AppState {
     pub fn release_emulator(&self, id: &str) -> anyhow::Result<String> {
         self.require_full()?;
         let src = self.sources();
-        let exe = gu_app::resolve::default_programs(&src, &gu_launcher::RealEnv)
+        let exe = gu_app::resolve::default_programs(&src, self.host_env().as_ref())
             .into_iter()
             .map(|(_, exe)| exe)
             .find(|exe| gu_emu::identify(exe).is_some_and(|d| d.id == id))
@@ -2509,7 +2679,7 @@ impl AppState {
             log_dir: self.paths.log_dir.display().to_string(),
             portable: self.paths.portable,
             // Android reads the GitHub release directly (A3.3), without an updater endpoint.
-            updates_ready: cfg!(target_os = "android") || (u.enabled && !u.endpoint.is_empty()),
+            updates_ready: cfg!(target_os = "android") || u.enabled,
         }
     }
 
@@ -2810,6 +2980,8 @@ mod tests {
         assert!(!s.request_stop(), "nothing runs");
     }
 
+    // "Installed" means the fixture's Windows emulators (`retroarch.exe`).
+    #[cfg(windows)]
     #[test]
     fn emulator_choices_through_the_state() {
         let (_tmp, s) = state();
@@ -2821,9 +2993,9 @@ mod tests {
                 .unwrap()
                 .unwrap()
                 .options
-                .len()
-                >= 2,
-            "the catalog lists every ES-DE command"
+                .iter()
+                .all(|o| o.available),
+            "only installed emulators are offered when one is"
         );
         s.set_system_emulator("snes", Some("Snes9x (Standalone)"))
             .unwrap();
@@ -3035,7 +3207,7 @@ mod tests {
         );
         assert!(s.test_event("nope").is_err());
         assert_eq!(s.about().version, env!("CARGO_PKG_VERSION"));
-        assert!(!s.about().updates_ready);
+        assert!(s.about().updates_ready, "updates are on by default");
         assert!(s.folder("themes").unwrap().is_dir());
         assert!(s.folder("x").is_err());
     }

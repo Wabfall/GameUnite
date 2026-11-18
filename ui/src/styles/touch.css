@@ -1,0 +1,85 @@
+/* Used with the fingers (`data-touch` on the root, set while `ui.touchOnly`): Android-style
+   options. salon.css is untouched; nothing here applies to a pad, a keyboard or a mouse. */
+
+/* The ⋮ overflow button shows in every format by touch, not only in the narrow one. */
+:root[data-touch] .top-menu.touch {
+  display: grid;
+  margin-left: auto;
+}
+/* The ⋮ button takes the right end of the bar: the clock follows it instead of lying under it. */
+:root[data-touch] .top-menu.touch ~ .clock {
+  position: static;
+  margin-left: 4px;
+}
+.top-menu.dots svg {
+  stroke-width: 3.2;
+}
+
+/* Menus and choices are a bottom sheet: full width, a grab handle, a tap above it closes it. */
+:root[data-touch] .modal-wrap {
+  place-items: end stretch;
+  padding: 0;
+}
+:root[data-touch] .modal-wrap > .panel {
+  width: 100%;
+  max-width: 640px;
+  justify-self: center;
+  max-height: min(78vh, calc(100vh - env(safe-area-inset-top, 0px) - 24px));
+  box-sizing: border-box;
+  padding: 26px max(18px, env(safe-area-inset-right, 0px)) calc(18px + env(safe-area-inset-bottom, 0px))
+    max(18px, env(safe-area-inset-left, 0px));
+  border-radius: calc(22px * var(--rk)) calc(22px * var(--rk)) 0 0;
+  position: relative;
+  gap: 10px;
+  animation: gu-sheet-up 0.18s ease-out;
+}
+:root[data-touch] .modal-wrap > .panel::before {
+  content: "";
+  position: absolute;
+  top: 9px;
+  left: 50%;
+  width: 40px;
+  height: 4px;
+  margin-left: -20px;
+  border-radius: 2px;
+  background: var(--fg-faint);
+}
+:root[data-touch] .modal-wrap > .panel h2 {
+  font-size: calc(18px * var(--fs));
+}
+:root[data-touch] .modal-wrap > .panel .opt {
+  min-height: 48px;
+}
+@keyframes gu-sheet-up {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-touch] .modal-wrap > .panel {
+    animation: none;
+  }
+}
+
+/* A long press shows a game's options: no text selection or system callout on the tiles. */
+:root[data-touch] [data-g],
+:root[data-touch] [data-col] {
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* The game page's own ⋮ Options button, by touch only. */
+.btn.opts-btn svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+}

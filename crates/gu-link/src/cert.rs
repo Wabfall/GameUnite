@@ -37,8 +37,10 @@ pub fn ensure(dir: &Path, host_name: &str) -> anyhow::Result<CertPaths> {
         let pair = KeyPair::generate()?;
         let pem = params.self_signed(&pair)?.pem();
         std::fs::write(&cert, pem)?;
-        std::fs::write(&key, pair.serialize_pem())?;
+        crate::write_private(&key, pair.serialize_pem().as_bytes())?;
     }
+    // Also a key written by an older version, with the default mode.
+    crate::restrict(&key)?;
     let pem = std::fs::read_to_string(&cert).context("reading the host certificate")?;
     Ok(CertPaths {
         cert,
@@ -81,6 +83,20 @@ mod tests {
         assert_eq!(first.fingerprint, second.fingerprint);
         let cert_text = std::fs::read_to_string(&first.cert).unwrap();
         assert_eq!(fingerprint(&cert_text).unwrap(), first.fingerprint);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_private_key_is_readable_by_its_owner_only() {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+        let dir = tempfile::tempdir().unwrap();
+        let paths = ensure(dir.path(), "x").unwrap();
+        assert_eq!(mode(&paths.key), 0o600);
+        // A key written by an older version is tightened.
+        std::fs::set_permissions(&paths.key, std::fs::Permissions::from_mode(0o644)).unwrap();
+        ensure(dir.path(), "x").unwrap();
+        assert_eq!(mode(&paths.key), 0o600);
     }
 
     #[test]

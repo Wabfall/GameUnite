@@ -7,9 +7,9 @@ use gu_app::cli::{parse_flags, CliCommand};
 use gu_app::moonlight::{self, RealMoonlightEnv, Screen};
 use gu_app::play::{Ended, FailureKind, LaunchFailure, Started};
 use gu_app::remote_client;
+use gu_app::remote_play::{self, Clock, RemoteLink, Step, Waker};
 #[cfg(not(target_os = "android"))]
-use gu_app::remote_play::MoonlightStream;
-use gu_app::remote_play::{self, Clock, RemoteLink, Step, Streamer, Waker};
+use gu_app::remote_play::{MoonlightStream, Streamer};
 use gu_app::resolve::Plan;
 use gu_app::save_state::LaunchMode;
 use gu_link::client::LinkClient;
@@ -58,7 +58,10 @@ pub fn launch(
             crate::sleep::leave(&handle);
             if state.settings().launch.return_to_front {
                 foreground::bring_to_front(&handle);
-            } else if let Some(w) = handle.get_webview_window("main") {
+            } else if let Some(w) = handle
+                .get_webview_window("main")
+                .filter(|_| !foreground::hidden())
+            {
                 let _ = w.show();
             }
             match ended {

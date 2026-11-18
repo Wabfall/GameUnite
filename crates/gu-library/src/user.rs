@@ -32,6 +32,9 @@ pub struct LaunchPrefs {
     pub system_alt: Option<String>,
     /// Disc of a `.m3u` game to start instead of the playlist.
     pub disc_choice: Option<String>,
+    /// Store key (`steam:620`): the row's own path for a local `pcgames` row, else the
+    /// `store_key` column (remote rows).
+    pub store_key: Option<String>,
 }
 
 impl LaunchPrefs {
@@ -109,7 +112,8 @@ impl Library {
             .query_row(
                 "SELECT g.system_id, g.path, g.name, g.is_dir, g.folderlink, g.launch_uri, g.install_dir, \
                  u.emulator_override, g.alt_emulator, s.emulator_override, s.alt_emulator, u.disc_choice, \
-                 g.installed, g.install_uri, g.root_id \
+                 g.installed, g.install_uri, g.root_id, \
+                 CASE WHEN g.system_id = 'pcgames' AND g.remote_host IS NULL THEN g.path ELSE g.store_key END \
                  FROM games g JOIN systems s ON s.id = g.system_id \
                  LEFT JOIN game_user u ON u.game_id = g.id WHERE g.id = ?1",
                 [id],
@@ -130,6 +134,7 @@ impl Library {
                         installed: r.get(12)?,
                         install_uri: r.get(13)?,
                         root_id: r.get(14)?,
+                        store_key: r.get(15)?,
                     })
                 },
             )

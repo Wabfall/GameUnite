@@ -4,6 +4,7 @@ const COMMANDS: &[&str] = &[
     "padInfo",
     "filesDir",
     "setHomeApp",
+    "setOrientation",
     "secretSet",
     "secretGet",
     "secretDelete",
@@ -14,6 +15,8 @@ const COMMANDS: &[&str] = &[
     "listTree",
     "readHead",
     "filePath",
+    "apps",
+    "appIcon",
 ];
 
 fn main() {

@@ -18,17 +18,24 @@ test.describe("settings", () => {
   test("LB / RB switch sections, B goes back", async ({ gu }) => {
     await openSettings(gu);
     const on = gu.view.locator(".set-sec.on");
-    await expect(on).toHaveAttribute("data-sec", "interface");
+    await expect(on).toHaveAttribute("data-sec", "emulators");
     await gu.nav("tab_next");
-    await expect(on).toHaveAttribute("data-sec", "home");
+    await expect(on).toHaveAttribute("data-sec", "quality");
     await gu.nav("tab_prev", "tab_prev");
     await expect(on).toHaveAttribute("data-sec", "about");
     await gu.nav("back");
     await expect(gu.view.locator(".settings")).toHaveCount(0);
   });
 
+  test("the top bar opens Settings, in Full mode only", async ({ gu }) => {
+    await gu.page.locator('.top [data-act="settings"]').click();
+    await expect(gu.view.locator(".settings")).toBeVisible();
+    await expect(gu.view.locator(".set-sec.on")).toHaveAttribute("data-sec", "emulators");
+    await expect(gu.view.locator(".set-group").first()).toHaveText("Jeux et émulation");
+  });
+
   test("a choice is saved to settings.json: forced-kill delay", async ({ gu }) => {
-    await openSettings(gu, "launch");
+    await openSettings(gu, "advanced");
     await item(gu, "killAfterS").click();
     await gu.pick("10 s");
     await expect(item(gu, "killAfterS")).toContainText("10 s");
@@ -55,7 +62,7 @@ test.describe("settings", () => {
 
 test.describe("composable home screen", () => {
   test("add a System row, then delete it; home.json follows", async ({ gu }) => {
-    await openSettings(gu, "home");
+    await openSettings(gu, "theme");
     await item(gu, "rows").click();
     await expect(gu.view.locator(".home-editor")).toBeVisible();
     const rows = gu.view.locator(".home-editor [data-row]");
@@ -76,7 +83,7 @@ test.describe("composable home screen", () => {
   });
 
   test("the added row appears on the home screen", async ({ gu }) => {
-    await openSettings(gu, "home");
+    await openSettings(gu, "theme");
     await item(gu, "rows").click();
     await gu.view.locator('.home-editor [data-item="add"]').click();
     await gu.pick("Une console");
@@ -93,17 +100,16 @@ test.describe("themes", () => {
     await gu.typeText("Mon thème");
     await expect(item(gu, "theme")).toContainText("Mon thème");
     await item(gu, "accent").click();
-    await gu.pick("Bleu");
-    await expect
-      .poll(() =>
-        gu.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim()),
-      )
-      .not.toBe("");
-    const accent = await gu.page.evaluate(() =>
+    const before = await gu.page.evaluate(() =>
       getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
     );
-    const theme = JSON.parse(readFileSync(join(gu.fx.data, "themes", "mon-theme", "theme.json"), "utf8"));
-    expect(theme.colors.accent.toLowerCase()).toBe(accent.toLowerCase());
+    await gu.pick("Bleu");
+    // The new color, not the one still applied a moment after the pick.
+    const accent = () =>
+      gu.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim());
+    await expect.poll(accent).not.toBe(before);
+    const theme = () => JSON.parse(readFileSync(join(gu.fx.data, "themes", "mon-theme", "theme.json"), "utf8"));
+    await expect.poll(async () => theme().colors.accent.toLowerCase()).toBe((await accent()).toLowerCase());
   });
 });
 
@@ -139,11 +145,11 @@ test.describe("controls", () => {
     const hints = gu.page.locator(".hints");
     await gu.emit("pad_changed", { kind: "playstation", name: "DualShock 4", connected: true });
     await expect(gu.page.locator(".pad")).toContainText("DualShock 4");
-    await expect(hints.locator("span", { hasText: "Ouvrir" }).locator("b")).toHaveText("✕");
-    await expect(hints.locator("span", { hasText: "Retour" }).locator("b")).toHaveText("○");
+    await expect(hints.locator(".hint", { hasText: "Ouvrir" }).locator("b")).toHaveText("✕");
+    await expect(hints.locator(".hint", { hasText: "Retour" }).locator("b")).toHaveText("○");
     await gu.emit("pad_changed", { kind: "nintendo", name: "Pro Controller", connected: true });
     // Nintendo: A (right) confirms by default.
-    await expect(hints.locator("span", { hasText: "Ouvrir" }).locator("b")).toHaveText("A");
+    await expect(hints.locator(".hint", { hasText: "Ouvrir" }).locator("b")).toHaveText("A");
     await gu.emit("pad_changed", { kind: "xbox", name: "Xbox", connected: false });
     await expect(gu.page.locator(".pad")).not.toContainText("Pro Controller");
   });

@@ -1,6 +1,7 @@
 //! GameUnite application layer: settings, import pipeline, game resolution.
 
 pub mod android;
+pub mod android_apps;
 pub mod apollo;
 pub mod autostart;
 pub mod capabilities;
@@ -12,6 +13,7 @@ pub mod disks;
 pub mod emulators;
 pub mod esde_sync;
 pub mod frontends;
+pub mod gamenative;
 pub mod home;
 pub mod media_files;
 pub mod migrate_systems;
@@ -23,11 +25,13 @@ pub mod pc_library;
 pub mod pipeline;
 pub mod play;
 pub mod prepare;
+pub mod ps3_firmware;
 pub mod quality;
 pub mod remote_client;
 pub mod remote_host;
 pub mod remote_play;
 pub mod resolve;
+pub mod rom_check;
 pub mod roots;
 pub mod save_state;
 pub mod scrape_run;

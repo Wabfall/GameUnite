@@ -58,11 +58,18 @@ fn apply(s: &mut System, o: &SystemOverride) {
     }
     if let Some(v) = &o.extensions {
         s.extensions = v.iter().map(|e| e.to_lowercase()).collect();
+        // An explicit list wins on every platform.
+        s.extensions_by_platform.clear();
     }
     for e in &o.add_extensions {
         let e = e.to_lowercase();
         if !s.extensions.contains(&e) {
-            s.extensions.push(e);
+            s.extensions.push(e.clone());
+        }
+        for list in s.extensions_by_platform.values_mut() {
+            if !list.contains(&e) {
+                list.push(e.clone());
+            }
         }
     }
     for a in &o.aliases {
@@ -99,6 +106,7 @@ fn new_system(o: &SystemOverride) -> System {
         year: None,
         kind: o.kind.unwrap_or(Kind::Other),
         extensions: Vec::new(),
+        extensions_by_platform: BTreeMap::new(),
         aliases: vec![o.id.clone()],
         platforms: Vec::new(),
         commands: BTreeMap::new(),
@@ -182,6 +190,32 @@ mod tests {
         );
         assert_eq!(snes.commands_for(Platform::Windows).len(), 2);
         assert_eq!(snes.name, "Super Nintendo");
+    }
+
+    #[test]
+    fn overrides_apply_on_top_of_the_per_platform_extensions() {
+        let mut s = crate::catalog().get("steam").unwrap().clone();
+        assert!(s
+            .extensions_for(Platform::Android)
+            .contains(&".steam".into()));
+        apply(
+            &mut s,
+            &SystemOverride {
+                add_extensions: vec![".Foo".into()],
+                ..SystemOverride::default()
+            },
+        );
+        assert!(s.extensions_for(Platform::Android).contains(&".foo".into()));
+        assert!(s.extensions_for(Platform::Windows).contains(&".foo".into()));
+        apply(
+            &mut s,
+            &SystemOverride {
+                extensions: Some(vec![".X".into()]),
+                ..SystemOverride::default()
+            },
+        );
+        assert_eq!(s.extensions_for(Platform::Android), [".x".to_string()]);
+        assert_eq!(s.extensions_for(Platform::Windows), [".x".to_string()]);
     }
 
     #[test]

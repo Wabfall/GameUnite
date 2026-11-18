@@ -190,7 +190,8 @@ body.handoff .stage::after {
   transform: translateY(-16px);
 }
 .top.gone .tab,
-.top.gone .top-dl {
+.top.gone .top-dl,
+.top.gone .top-set {
   visibility: hidden;
 }
 .tabs {
@@ -422,6 +423,9 @@ body.handoff .stage::after {
 }
 
 /* ---------- vignettes ---------- */
+/* At rest a tile has a 2D transform only: a 3D one (perspective, rotateX/Y, even at 0) gives
+   every tile its own compositing layer, 1,000 of them in a big console's grid (≈ 600 MB in the
+   renderer, perf bench of 17/11/2026). The tilt is for the focused tile (.tile.f below). */
 .tile {
   position: relative;
   flex: none;
@@ -432,8 +436,7 @@ body.handoff .stage::after {
   cursor: pointer;
   outline: none;
   text-align: left;
-  transform: perspective(900px) rotateX(calc(var(--rx, 0deg) * var(--focus-tilt, 1)))
-    rotateY(calc(var(--ry, 0deg) * var(--focus-tilt, 1))) scale(1);
+  transform: scale(1);
   transition:
     transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
     box-shadow 0.28s;
@@ -938,6 +941,28 @@ body.handoff .stage::after {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+.g-note {
+  margin: 0;
+  font-size: calc(13px * var(--fs));
+  color: var(--fg-dim);
+  opacity: 0.8;
+}
+.g-note.rom-issue {
+  color: var(--warn, #e0a64b);
+  opacity: 1;
+  font-weight: 600;
+}
+.g-warn {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chipb.warn {
+  color: var(--warn, #e0a64b);
+}
+.chipb.warn.f {
+  color: var(--on-accent);
+}
 .g-side {
   display: flex;
   flex-direction: column;
@@ -1025,6 +1050,36 @@ body.handoff .stage::after {
   font-size: calc(10px * var(--fs));
   color: var(--fg);
 }
+/* Hints are buttons (a tap sends the command); on a desktop they look exactly like plain text. */
+.hints .hint {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-shadow: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+/* Fingers only (phone, tablet): real buttons, across the bottom, without key names. */
+.hints.touch {
+  left: var(--gl);
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.hints.touch .hint {
+  padding: 10px 18px;
+  border-radius: calc(20px * var(--rk));
+  background: rgba(38, 40, 48, 0.88);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  color: var(--fg);
+  font-size: calc(15px * var(--fs));
+  text-shadow: none;
+}
 .pad {
   position: fixed;
   z-index: 11;
@@ -1091,6 +1146,11 @@ body.handoff .stage::after {
   .pad,
   .bottom-shade {
     display: none;
+  }
+  /* Without a pad, a narrow phone needs its buttons. */
+  .hints.touch {
+    display: flex;
+    justify-content: center;
   }
   .hero {
     gap: 8px;
@@ -1216,6 +1276,26 @@ body {
   flex-wrap: wrap;
   gap: 10px;
 }
+/* Home: emulators the library still needs. */
+.emu-assistant {
+  position: absolute;
+  z-index: 5;
+  top: calc(env(safe-area-inset-top, 0px) + 92px);
+  left: var(--gl);
+  width: min(560px, 80vw);
+  max-height: none;
+  padding: 18px 22px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.emu-assistant p {
+  margin: 0;
+}
+.emu-assistant .actions {
+  flex: none;
+}
 .opts {
   display: flex;
   flex-direction: column;
@@ -1271,6 +1351,17 @@ body {
 }
 .opt.f small {
   color: rgba(var(--ink-rgb), 0.6);
+}
+.opt-head {
+  padding: 10px 16px 0;
+  color: var(--fg-faint);
+  font-size: calc(12px * var(--fs));
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.opt-head:first-child {
+  padding-top: 0;
 }
 .session-end {
   position: fixed;
@@ -1777,6 +1868,21 @@ body.reduced *::after {
   background: var(--glass-hi);
   color: var(--fg);
 }
+.set-group {
+  padding: 14px 16px 2px;
+  color: var(--fg-faint);
+  font-size: calc(12px * var(--fs));
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.set-group:first-child {
+  padding-top: 0;
+}
+.set-nav .set-sec {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
 .set-panel {
   padding: 16px;
   border-radius: calc(20px * var(--rk));
@@ -1799,6 +1905,32 @@ body.reduced *::after {
 }
 .set-item.info {
   cursor: default;
+  background: none;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  font-weight: 500;
+  font-size: calc(13px * var(--fs));
+  color: var(--fg-dim);
+}
+/* Read-only facts: no tile, muted, a small "i" so they do not pass for settings. */
+.set-item.info > span::before {
+  content: "i";
+  display: inline-grid;
+  place-items: center;
+  width: 1.25em;
+  height: 1.25em;
+  margin-right: 0.6em;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 0.8em;
+  font-style: italic;
+  opacity: 0.7;
+}
+.set-item.info > span:empty::before {
+  display: none;
+}
+.set-item.info small {
+  font-weight: 400;
 }
 .set-item.danger span {
   color: var(--heart);
@@ -1850,6 +1982,9 @@ body.reduced *::after {
   .set-nav {
     flex-direction: row;
     flex-wrap: wrap;
+  }
+  .set-group {
+    width: 100%;
   }
 }
 .set-item.grab {
@@ -2003,6 +2138,27 @@ body.reduced *::after {
   outline: none;
 }
 .top-dl.f {
+  color: var(--fg);
+  background: var(--glass);
+}
+.top-set {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  background: none;
+  color: var(--fg-dim);
+  cursor: pointer;
+  padding: 6px;
+  border-radius: 999px;
+  outline: none;
+}
+.top-set svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+.top-set.f {
   color: var(--fg);
   background: var(--glass);
 }

@@ -24,7 +24,7 @@ He does not run commands himself. Understand his prompt as one of these and act 
 5. **Respect the shared-file rules** of section 4 of the execution order (reserved migration numbers, new commands and settings in new files, i18n blocks per lane, regenerated bindings).
 6. **When a step needs Wabfall** (real files from his PC, an account, a key, a UAC prompt, a Mac, a Steam Deck, an Android device: section 6 of the execution order), prepare everything, ask him in one clear French message what to do or to give, and continue with the next task that does not depend on it. A secret he gives (Steam Web API key…) goes only where the plan says (the credential store at run time), never in a file, a commit, a fixture or a log.
 7. **Before the PR**, from the worktree:
-   `npm run lint` (ESLint, Prettier, typos, taplo, ruff, cargo-deny, cargo-machete; fix with `npm --prefix ui run format`, `taplo fmt`, `ruff format .`, `typos -w`), `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `npm --prefix ui run check`, `npm --prefix ui test`; when the interface changed, also `npm run e2e:build` then `npm run e2e` (`GU_EXE` as in `.github/workflows/ci.yml` if needed). Regenerate the TypeScript bindings and commit them (`git diff --exit-code -- ui/src/lib/bindings` must be clean after the tests).
+   `npm run lint` (ESLint, Prettier, typos, taplo, ruff, cargo-deny, cargo-machete; fix with `npm --prefix ui run format`, `taplo fmt`, `ruff format .`, `typos -w`), `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `npm --prefix ui run check`, `npm --prefix ui test`; when the interface changed, also `npm run e2e:build` then `npm run e2e` (`GU_EXE` as in `.github/workflows/ci.yml` if needed); on a Mac, `npm run e2e:build:bridge` then `npm run e2e` (README, "macOS and Linux"; run `cargo test` with `HOME` isolated). Regenerate the TypeScript bindings and commit them (`git diff --exit-code -- ui/src/lib/bindings` must be clean after the tests).
 8. **Pull request**: rebase on `origin/main` (`git fetch && git rebase origin/main`), push the branch, open one PR to `main` with `gh pr create`: what it delivers, the tasks done, the last lines of each check command (GitHub Actions may not run: account billing), what was verified and how, what is left for Wabfall (manual test steps, hardware). Then tell him in French: the PR link, two or three lines of what changed, and what he has to do (review, merge, test on device).
 9. **Never**: push to `main`, merge a PR, force-push a branch that is not yours, rewrite merged history, delete branches or worktrees you did not create, commit secrets or personal data, work around a failing test by weakening it, change the design of a plan without saying so in the PR.
 
@@ -34,6 +34,15 @@ From `origin/main` and GitHub: for each milestone of the execution order, its st
 - what is in review (PR links) and what he must do;
 - what can start now, as prompts to paste, one per opencode session ("fais S1"), respecting the lanes and at most five sessions at once;
 - what waits for him (section 6 of the execution order).
+
+## Interface text: every language, every time
+
+The interface ships in 14 languages (`ui/src/lib/i18n/languages.ts`: en, fr, de, es, it, pt, nl, pl, ru, uk, tr, ja, ko, zh), one JSON file each next to `en.json`. Follow the `gameunite-i18n` skill (`.claude/skills/gameunite-i18n/SKILL.md`) whenever a change adds, renames or rewords a user-visible string:
+
+- No user-visible text in code: every string goes through `t()` / `plural()` with a key in **every** locale file, translated (not English copied), with the same `{placeholders}`.
+- Plurals use the language's own CLDR forms (`<key>.one`/`.other`, plus `.few`/`.many` for pl, ru, uk).
+- Dates and numbers through `locale()` (`toLocaleString(locale())`), never `lang() === "fr"`.
+- `npm --prefix ui test` (`i18n.test.ts`) fails when a file misses a key or a placeholder: never weaken it.
 
 ## Project facts
 

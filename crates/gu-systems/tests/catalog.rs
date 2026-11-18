@@ -84,3 +84,38 @@ fn every_platform_has_find_rules() {
         .iter()
         .any(|r| r.kind == gu_esde::find_rules::RuleKind::AndroidPackage));
 }
+
+#[test]
+fn android_shortcut_files_are_in_the_catalog() {
+    let c = Catalog::embedded();
+    let win = [".amazon", ".desktop", ".epic", ".gog", ".pcgame", ".steam"];
+    for (id, want) in [
+        ("steam", &[".desktop", ".pcgame", ".steam"][..]),
+        ("windows", &win[..]),
+        ("epic", &win[..]),
+        ("androidapps", &[".app"][..]),
+        ("androidgames", &[".app"][..]),
+    ] {
+        let s = c.get(id).unwrap();
+        assert_eq!(s.extensions_for(Platform::Android), want, "{id}");
+    }
+    assert!(c
+        .get("steam")
+        .unwrap()
+        .extensions_for(Platform::Windows)
+        .contains(&".bat".to_string()));
+    for s in &c.systems {
+        for list in s.extensions_by_platform.values() {
+            assert!(list
+                .iter()
+                .all(|e| e.starts_with('.') && *e == e.to_lowercase()));
+        }
+    }
+}
+
+#[test]
+fn the_catalog_round_trips_with_the_field() {
+    let c = Catalog::embedded();
+    let back = Catalog::parse(&serde_json::to_string(&c).unwrap()).unwrap();
+    assert_eq!(c, back);
+}

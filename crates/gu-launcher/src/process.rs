@@ -14,15 +14,59 @@ pub fn is_running(exe: &str) -> bool {
         .any(|(_, n)| n.eq_ignore_ascii_case(exe))
 }
 
-/// Processes whose executable is inside `dir` (store games, spec §6.2).
-pub fn pids_under(dir: &Path) -> Vec<u32> {
-    let mut prefix = dir.to_string_lossy().replace('/', "\\").to_lowercase();
-    if !prefix.ends_with('\\') {
-        prefix.push('\\');
-    }
+/// Bootstrap executables that only hand over to a publisher's launcher and wait for it:
+/// `PlayGTAV.exe` stays open behind the Rockstar launcher's error box while the game never
+/// starts. Seeing only one of these does not mean the game is running.
+const STUBS: &[&str] = &[
+    "playgtav.exe",
+    "playrdr2.exe",
+    "playgtaiv.exe",
+    "launcher.exe",
+];
+
+/// Whether this executable is a bootstrap stub (see `STUBS`).
+pub fn is_stub(exe: &Path) -> bool {
+    exe.file_name()
+        .map(|n| n.to_string_lossy().to_lowercase())
+        .is_some_and(|n| STUBS.contains(&n.as_str()))
+}
+
+/// Processes inside `dir` that are the game itself, not a bootstrap stub.
+pub fn game_pids_under(dir: &Path) -> Vec<u32> {
+    let prefix = folder_prefix(dir);
     processes()
         .into_iter()
-        .filter(|(_, p)| p.to_string_lossy().to_lowercase().starts_with(&prefix))
+        .filter(|(_, p)| comparable(p).starts_with(&prefix) && !is_stub(p))
+        .map(|(pid, _)| pid)
+        .collect()
+}
+
+/// A path compared without case and, on Windows, with either separator (game folders, process
+/// paths). macOS volumes ignore case by default too.
+fn comparable(p: &Path) -> String {
+    let s = p.to_string_lossy().to_lowercase();
+    if cfg!(windows) {
+        s.replace('/', "\\")
+    } else {
+        s
+    }
+}
+
+fn folder_prefix(dir: &Path) -> String {
+    let sep = std::path::MAIN_SEPARATOR;
+    let mut prefix = comparable(dir);
+    if !prefix.ends_with(sep) {
+        prefix.push(sep);
+    }
+    prefix
+}
+
+/// Processes whose executable is inside `dir` (store games, spec §6.2).
+pub fn pids_under(dir: &Path) -> Vec<u32> {
+    let prefix = folder_prefix(dir);
+    processes()
+        .into_iter()
+        .filter(|(_, p)| comparable(p).starts_with(&prefix))
         .map(|(pid, _)| pid)
         .collect()
 }
@@ -87,8 +131,11 @@ impl Tracked {
 
     /// Processes of the game still alive.
     pub fn pids(&mut self) -> Vec<u32> {
+        // Waited for first: an ended child stays a zombie until then, and Linux lists zombies
+        // with their process group, so the game would never end.
+        let main = self.main_alive();
         let mut v = self.job.as_ref().map(|j| j.pids()).unwrap_or_default();
-        if v.is_empty() && self.main_alive() {
+        if v.is_empty() && main {
             v.push(self.child.id());
         }
         v
@@ -228,6 +275,15 @@ mod unix_tests {
     }
 
     #[test]
+    fn a_game_that_quits_by_itself_is_no_longer_running() {
+        // The ended leader stays a zombie until it is waited for: Linux still lists it, with
+        // its process group. The session must end anyway.
+        let mut t = Tracked::spawn(&sh(r#"-c "sleep 0.2""#)).unwrap();
+        assert!(until(|| !t.running(), Duration::from_secs(3)));
+        assert_eq!(t.exit_code(), Some(0));
+    }
+
+    #[test]
     fn children_of_the_shell_are_followed_and_killed() {
         let mut t = Tracked::spawn(&sh(r#"-c "sleep 30 & sleep 30""#)).unwrap();
         assert!(until(|| t.pids().len() >= 3, Duration::from_secs(2)));
@@ -239,5 +295,28 @@ mod unix_tests {
     fn processes_include_this_test() {
         let pid = std::process::id();
         assert!(processes().iter().any(|(p, _)| *p == pid));
+    }
+
+    #[test]
+    fn store_games_are_found_by_their_install_folder() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("steamapps/common/My Game");
+        std::fs::create_dir_all(&dir).unwrap();
+        let exe = dir.join("MyGame");
+        std::fs::copy("/bin/sleep", &exe).unwrap();
+        let mut child = std::process::Command::new(&exe).arg("30").spawn().unwrap();
+        let folder = tmp.path().join("steamapps/common/My Game");
+        assert!(until(
+            || pids_under(&folder).contains(&child.id()),
+            Duration::from_secs(5)
+        ));
+        assert!(
+            pids_under(&tmp.path().join("steamapps/common/My")).is_empty(),
+            "a folder is a whole path component"
+        );
+        assert!(game_pids_under(&folder).contains(&child.id()));
+        terminate(&[child.id()]);
+        let _ = child.wait();
+        assert!(pids_under(&folder).is_empty());
     }
 }

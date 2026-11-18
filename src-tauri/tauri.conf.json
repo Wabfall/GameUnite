@@ -1,13 +1,13 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "GameUnite",
-  "version": "0.1.0",
+  "version": "0.4.0",
   "identifier": "app.gameunite.desktop",
   "build": {
     "frontendDist": "../ui/dist",
     "devUrl": "http://localhost:5173",
     "beforeDevCommand": "npm --prefix ui run dev",
-    "beforeBuildCommand": "npm --prefix ui run build"
+    "beforeBuildCommand": "npm --prefix ui run build && node scripts/third-party-licenses.mjs"
   },
   "app": {
     "windows": [
@@ -33,7 +33,8 @@
     "resources": {
       "resources/SDL3.dll": "./",
       "resources/SDL3.dylib": "./",
-      "resources/SDL3-LICENSE.txt": "./"
+      "resources/SDL3-LICENSE.txt": "./",
+      "resources/THIRD-PARTY-LICENSES.txt": "./"
     },
     "publisher": "GameUnite",
     "copyright": "© 2026 Wabfall",
