@@ -1191,5 +1191,8 @@
   "settings.desc.advanced": "Технічні параметри, скрипти та адреса оновлень.",
   "settings.desc.about": "Версія, майстер налаштування та ліцензії.",
   "setup.way.android": "Ігри Android",
-  "setup.way.android.help": "Ігри, встановлені на цьому пристрої, і ваші ігри Steam або GOG через GameNative."
+  "setup.way.android.help": "Ігри, встановлені на цьому пристрої, і ваші ігри Steam або GOG через GameNative.",
+  "set.licenses": "Сторонні ліцензії",
+  "licenses.loading": "Завантаження ліцензій…",
+  "licenses.failed": "Не вдається показати ліцензії"
 }

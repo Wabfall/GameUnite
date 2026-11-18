@@ -10,6 +10,7 @@ mod commands;
 mod commands_android;
 mod commands_downloads;
 mod commands_frontends;
+mod commands_licenses;
 mod commands_linux;
 mod commands_phone;
 mod commands_remote;
@@ -307,6 +308,7 @@ pub fn run() {
             commands::event_scripts,
             commands::test_event,
             commands::about,
+            commands_licenses::third_party_licenses,
             commands::capabilities,
             commands::cheevos_account,
             commands::cheevos_login,

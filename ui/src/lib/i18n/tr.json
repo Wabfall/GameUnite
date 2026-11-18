@@ -1159,5 +1159,8 @@
   "settings.desc.advanced": "Teknik seçenekler, betikler ve güncelleme adresi.",
   "settings.desc.about": "Sürüm, kurulum sihirbazı ve lisanslar.",
   "setup.way.android": "Android oyunları",
-  "setup.way.android.help": "Bu cihazda yüklü oyunlar ve GameNative ile Steam veya GOG oyunların."
+  "setup.way.android.help": "Bu cihazda yüklü oyunlar ve GameNative ile Steam veya GOG oyunların.",
+  "set.licenses": "Üçüncü taraf lisansları",
+  "licenses.loading": "Lisanslar yükleniyor…",
+  "licenses.failed": "Lisanslar gösterilemiyor"
 }

@@ -45,6 +45,7 @@
   import Home from "./views/Home.svelte";
   import HomeEditor from "./views/HomeEditor.svelte";
   import ImportFrontend from "./views/ImportFrontend.svelte";
+  import Licenses from "./views/Licenses.svelte";
   import Manual from "./views/Manual.svelte";
   import Organise from "./views/Organise.svelte";
   import Players from "./views/Players.svelte";
@@ -805,6 +806,8 @@
         <SystemFiles />
       {:else if p.kind === "manual"}
         <Manual id={p.id} active={i === ui.pages.length - 1} />
+      {:else if p.kind === "licenses"}
+        <Licenses active={i === ui.pages.length - 1} />
       {:else if p.kind === "settings"}
         <Settings />
       {:else if p.kind === "settings_sub"}

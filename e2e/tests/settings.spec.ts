@@ -155,6 +155,24 @@ test.describe("controls", () => {
   });
 });
 
+test.describe("third-party licenses", () => {
+  test("About opens the license texts, the pad scrolls them, B closes", async ({ gu }) => {
+    await openSettings(gu, "about");
+    await item(gu, "licenses").click();
+    const text = gu.page.locator(".licenses-text");
+    await expect(text).toContainText("GameUnite: third-party software", { timeout: 15_000 });
+    await expect(text).toContainText("Rust crates");
+    // Its own hints: LB / RB a screen at a time, B closes; no "Open".
+    await expect(gu.page.locator(".hints .hint")).toHaveText(["Page", "Fermer"].map((h) => new RegExp(h)));
+    const scroller = gu.page.locator(".licenses-scroll");
+    await gu.nav("down", "down");
+    await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    await gu.nav("back");
+    await expect(gu.page.locator(".licenses")).toHaveCount(0);
+    await expect(item(gu, "licenses")).toBeVisible();
+  });
+});
+
 test.describe("manual", () => {
   test("the PDF manual opens from the game page and closes with B", async ({ gu }) => {
     await gu.nav("accept");

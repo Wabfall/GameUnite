@@ -1159,5 +1159,8 @@
   "settings.desc.advanced": "技術的なオプション、スクリプト、更新先。",
   "settings.desc.about": "バージョン、セットアップアシスタント、ライセンス。",
   "setup.way.android": "Androidゲーム",
-  "setup.way.android.help": "この端末にインストールされたゲームと、GameNative経由のSteam・GOGゲーム。"
+  "setup.way.android.help": "この端末にインストールされたゲームと、GameNative経由のSteam・GOGゲーム。",
+  "set.licenses": "サードパーティのライセンス",
+  "licenses.loading": "ライセンスを読み込み中…",
+  "licenses.failed": "ライセンスを表示できません"
 }

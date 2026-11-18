@@ -1191,5 +1191,8 @@
   "settings.desc.advanced": "Opcje techniczne, skrypty i adres aktualizacji.",
   "settings.desc.about": "Wersja, kreator konfiguracji i licencje.",
   "setup.way.android": "Gry na Androida",
-  "setup.way.android.help": "Gry zainstalowane na tym urządzeniu oraz Twoje gry Steam lub GOG przez GameNative."
+  "setup.way.android.help": "Gry zainstalowane na tym urządzeniu oraz Twoje gry Steam lub GOG przez GameNative.",
+  "set.licenses": "Licencje stron trzecich",
+  "licenses.loading": "Wczytywanie licencji…",
+  "licenses.failed": "Nie można wyświetlić licencji"
 }
