@@ -516,10 +516,11 @@
   }
   .setup-actions {
     flex: none;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 6px;
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: center;
+    justify-items: center;
+    gap: 2px 18px;
     padding: 8px 72px 92px;
   }
   .setup.touch .setup-actions {
@@ -541,6 +542,7 @@
   /* Continue comes first, whatever the order in the markup. */
   .setup-actions .btn.primary {
     order: -1;
+    grid-column: 1 / -1;
   }
   .setup-actions .btn.ghost {
     order: 0;

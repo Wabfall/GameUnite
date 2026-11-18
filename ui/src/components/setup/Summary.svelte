@@ -137,23 +137,42 @@
 <p class="note foot">{t("setup.summary.later")}</p>
 
 <style>
-  .facts {
-    gap: 4px;
+  /* The numbers of the library, side by side like the canvas's "C'est prêt". */
+  :global(.setup .setup-card).facts {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 14px 56px;
+    padding: 8px 0 18px;
+    background: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
   .fact {
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 16px;
-    padding: 10px 16px;
+    gap: 6px;
+    max-width: 260px;
+    text-align: center;
   }
   .fact b {
     flex: none;
-    width: 3.2em;
     font-family: var(--display);
     font-weight: 800;
-    font-size: calc(26px * var(--fs));
+    font-size: calc(48px * var(--fs));
+    letter-spacing: -0.03em;
+    line-height: 1;
     font-variant-numeric: tabular-nums;
-    text-align: right;
+  }
+  .fact :global(.setup-row) {
+    align-items: center;
+    text-align: center;
+    flex: none;
+  }
+  .fact :global(.setup-row small) {
+    text-align: center;
   }
   .fact.warn b {
     color: #ffc266;
