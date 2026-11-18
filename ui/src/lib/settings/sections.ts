@@ -173,7 +173,10 @@ function interfaceItems(_s: Settings, _c: SectionCtx, _a: Actions): Item[] {
       path: "language",
       options: [
         { value: null, label: t("set.language.system") },
-        ...UI_LANGUAGES.map((l) => ({ value: l.id, label: l.name })),
+        ...UI_LANGUAGES.map((l) => ({
+          value: l.id,
+          label: l.beta ? t("set.language.beta", { name: l.name }) : l.name,
+        })),
       ],
     },
     ...(ui.capabilities?.platform === "android"

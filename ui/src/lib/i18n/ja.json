@@ -1162,5 +1162,6 @@
   "setup.way.android.help": "この端末にインストールされたゲームと、GameNative経由のSteam・GOGゲーム。",
   "set.licenses": "サードパーティのライセンス",
   "licenses.loading": "ライセンスを読み込み中…",
-  "licenses.failed": "ライセンスを表示できません"
+  "licenses.failed": "ライセンスを表示できません",
+  "set.language.beta": "{name}（ベータ版）"
 }

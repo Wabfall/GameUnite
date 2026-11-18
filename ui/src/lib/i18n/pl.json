@@ -1194,5 +1194,6 @@
   "setup.way.android.help": "Gry zainstalowane na tym urządzeniu oraz Twoje gry Steam lub GOG przez GameNative.",
   "set.licenses": "Licencje stron trzecich",
   "licenses.loading": "Wczytywanie licencji…",
-  "licenses.failed": "Nie można wyświetlić licencji"
+  "licenses.failed": "Nie można wyświetlić licencji",
+  "set.language.beta": "{name} (beta)"
 }

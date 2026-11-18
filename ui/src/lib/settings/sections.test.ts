@@ -88,6 +88,18 @@ const everyCtx: SectionCtx = {
 describe("settings sections", () => {
   beforeEach(() => setLanguage("fr"));
 
+  it("languages not yet read by a native speaker say beta", () => {
+    const item = sectionItems("interface", settings as unknown as Settings, emptyContext(), noActions).find(
+      (i) => i.id === "language",
+    );
+    const labels = item && "options" in item ? item.options.map((o) => o.label) : [];
+    expect(labels).toContain("English");
+    expect(labels).toContain("Français");
+    expect(labels).toContain("Deutsch (bêta)");
+    expect(labels).toContain("日本語 (bêta)");
+    expect(labels.filter((l) => l.endsWith("(bêta)"))).toHaveLength(12);
+  });
+
   it("four groups, games first, every section listed once", () => {
     expect(SECTION_GROUPS.map((g) => g.id)).toEqual(["games", "library", "interface", "system"]);
     expect(SECTIONS).toEqual([
@@ -129,7 +141,7 @@ describe("settings sections", () => {
     if (lang.kind !== "choice") throw new Error();
     expect(lang.path).toBe("language");
     expect(lang.options.map((o) => o.value)).toEqual([null, ...LANGUAGES.map((l) => l.id)]);
-    expect(lang.options.find((o) => o.value === "ja")?.label).toBe("日本語");
+    expect(lang.options.find((o) => o.value === "ja")?.label).toBe("日本語 (bêta)");
   });
 
   it("Screensaver: the collections are sources", () => {

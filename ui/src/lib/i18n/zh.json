@@ -1162,5 +1162,6 @@
   "setup.way.android.help": "此设备上已安装的游戏，以及通过 GameNative 运行的 Steam 或 GOG 游戏。",
   "set.licenses": "第三方许可",
   "licenses.loading": "正在加载许可…",
-  "licenses.failed": "无法显示许可"
+  "licenses.failed": "无法显示许可",
+  "set.language.beta": "{name}（测试版）"
 }

@@ -1194,5 +1194,6 @@
   "setup.way.android.help": "Игры, установленные на этом устройстве, и ваши игры Steam или GOG через GameNative.",
   "set.licenses": "Сторонние лицензии",
   "licenses.loading": "Загрузка лицензий…",
-  "licenses.failed": "Не удаётся показать лицензии"
+  "licenses.failed": "Не удаётся показать лицензии",
+  "set.language.beta": "{name} (бета)"
 }

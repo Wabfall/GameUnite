@@ -24,7 +24,7 @@ It has its own library database, scraper, collections, themes and launcher. Alre
 - **Customizable**: a composable home screen (`home.json`), themes, display density and overscan, remappable controls, kiosk and kid modes, a screensaver.
 - **Scriptable**: event scripts (`game-start`, `game-end`…) and a command line for external tools.
 - **ES-DE import (optional)**: gamelists, media, collections and play statistics, with optional write-back so both frontends stay in sync.
-- **14 languages**: English, French, German, Spanish, Italian, Portuguese, Dutch, Polish, Russian, Ukrainian, Turkish, Japanese, Korean and Chinese.
+- **14 languages**: English, French, German, Spanish, Italian, Portuguese, Dutch, Polish, Russian, Ukrainian, Turkish, Japanese, Korean and Chinese. All but English and French were translated by agents and say "beta" in the language list until a native speaker has read them.
 
 > **Emulated systems:** for now, the list of systems and the emulator rules use the ES-DE file format (`es_systems.xml`, `es_find_rules.xml`), read from an ES-DE install or from your own `custom_systems` folder. PC games need nothing else.
 
