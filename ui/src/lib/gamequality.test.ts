@@ -13,10 +13,18 @@ describe("a game's quality lines", () => {
   });
 
   it("says when a line follows the default", () => {
-    const [q, ws] = qualityEntries({ bias: 0, widescreen: null, fps60: false }, { widescreen: true, fps60: false }, false);
+    const [q, ws] = qualityEntries(
+      { bias: 0, widescreen: null, fps60: false },
+      { widescreen: true, fps60: false },
+      false,
+    );
     expect(q.value).toBe("Automatic (default)");
     expect(ws.value).toBe("Off (default)");
-    const [p, on] = qualityEntries({ bias: 1, widescreen: true, fps60: false }, { widescreen: true, fps60: false }, false);
+    const [p, on] = qualityEntries(
+      { bias: 1, widescreen: true, fps60: false },
+      { widescreen: true, fps60: false },
+      false,
+    );
     expect(p.value).toBe("Prettier");
     expect(on.value).toBe("On");
   });

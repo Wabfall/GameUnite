@@ -2,7 +2,17 @@ import type { Btn } from "./bindings/Btn";
 import { buttonLabel, glyph, type Action, type GlyphCtx } from "./glyphs";
 
 /** Same list as the core (`gu_app::modes::CODE_KEYS`). */
-export const CODE_KEYS = ["up", "down", "left", "right", "accept", "favorite", "sound", "tab_prev", "tab_next"] as const;
+export const CODE_KEYS = [
+  "up",
+  "down",
+  "left",
+  "right",
+  "accept",
+  "favorite",
+  "sound",
+  "tab_prev",
+  "tab_next",
+] as const;
 export type CodeKey = (typeof CODE_KEYS)[number];
 
 export const isCodeKey = (k: string): k is CodeKey => (CODE_KEYS as readonly string[]).includes(k);

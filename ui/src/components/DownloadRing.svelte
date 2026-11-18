@@ -14,7 +14,14 @@
 </script>
 
 <span class="dl-ring-wrap" style="width: {size}px; height: {size}px">
-  <svg class="dl-ring" width={size} height={size} viewBox="0 0 {size} {size}" role="img" aria-label={label || "download"}>
+  <svg
+    class="dl-ring"
+    width={size}
+    height={size}
+    viewBox="0 0 {size} {size}"
+    role="img"
+    aria-label={label || "download"}
+  >
     <circle class="bg" cx={size / 2} cy={size / 2} {r} fill="none" stroke-width={stroke} />
     {#if fraction === null}
       <circle

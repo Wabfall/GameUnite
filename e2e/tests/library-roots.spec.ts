@@ -15,7 +15,8 @@ const item = (gu: Gu, id: string) => gu.view.locator(`.set-panel .set-item[data-
 type Summary = { id: number; name: string };
 
 /** The SNES games of the library, as the core lists them. */
-const snesGames = (gu: Gu) => gu.invoke<Summary[]>("list_games", { query: { system: "snes", limit: 500 } }).catch(() => [] as Summary[]);
+const snesGames = (gu: Gu) =>
+  gu.invoke<Summary[]>("list_games", { query: { system: "snes", limit: 500 } }).catch(() => [] as Summary[]);
 
 /** The description of the SNES game whose name contains `name` ("" when none). */
 async function snesDescription(gu: Gu, name: string): Promise<string> {
@@ -58,10 +59,7 @@ test.describe("library roots", () => {
 
     // And the game is in the console after the re-import.
     await expect
-      .poll(
-        async () => (await snesGames(gu)).some((g) => g.name.includes("Mystery Quest")),
-        { timeout: 15_000 },
-      )
+      .poll(async () => (await snesGames(gu)).some((g) => g.name.includes("Mystery Quest")), { timeout: 15_000 })
       .toBe(true);
   });
 });

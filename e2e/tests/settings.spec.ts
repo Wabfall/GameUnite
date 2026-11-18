@@ -71,7 +71,8 @@ test.describe("composable home screen", () => {
     await gu.pick("Une console");
     await gu.pick(/Mega Drive/);
     await expect(rows).toHaveCount(before + 1);
-    const home = () => JSON.parse(readFileSync(join(gu.fx.data, "home.json"), "utf8")) as { rows: { type: string; system?: string }[] };
+    const home = () =>
+      JSON.parse(readFileSync(join(gu.fx.data, "home.json"), "utf8")) as { rows: { type: string; system?: string }[] };
     expect(home().rows.at(-1)).toMatchObject({ type: "system", system: "megadrive" });
     // Delete: Y on the row, then confirm.
     await rows.last().hover();
@@ -99,10 +100,13 @@ test.describe("themes", () => {
     await gu.typeText("Mon thème");
     await expect(item(gu, "theme")).toContainText("Mon thème");
     await item(gu, "accent").click();
-    const before = await gu.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim());
+    const before = await gu.page.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
+    );
     await gu.pick("Bleu");
     // The new color, not the one still applied a moment after the pick.
-    const accent = () => gu.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim());
+    const accent = () =>
+      gu.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim());
     await expect.poll(accent).not.toBe(before);
     const theme = () => JSON.parse(readFileSync(join(gu.fx.data, "themes", "mon-theme", "theme.json"), "utf8"));
     await expect.poll(async () => theme().colors.accent.toLowerCase()).toBe((await accent()).toLowerCase());

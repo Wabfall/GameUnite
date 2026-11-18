@@ -224,7 +224,8 @@ class Ui {
   async open(page: NewPage): Promise<void> {
     const key = nextKey++;
     // OK on a home tile whose video plays: the game page goes on with that video.
-    if (page.kind === "game" && !this.pages.length && this.previewPlaying && this.preview?.id === page.id) this.handoff = key;
+    if (page.kind === "game" && !this.pages.length && this.previewPlaying && this.preview?.id === page.id)
+      this.handoff = key;
     this.pages = [...this.pages, { ...page, key }];
     await tick();
     this.afterChange("push", true);
@@ -343,7 +344,11 @@ class Ui {
   }
 
   /** Queues games for the scraper; a message says how many. */
-  async scrape(scope: ScrapeScope, name: string, opts: { overwrite?: boolean; kinds?: MediaKind[] } = {}): Promise<void> {
+  async scrape(
+    scope: ScrapeScope,
+    name: string,
+    opts: { overwrite?: boolean; kinds?: MediaKind[] } = {},
+  ): Promise<void> {
     try {
       const n = await api.scrape(scope, opts.overwrite ?? null, opts.kinds ?? null);
       this.notify(t("toast.scrape.queued", { n, name }));
@@ -556,7 +561,8 @@ class Ui {
     const kind = this.pad?.kind ?? "keyboard";
     const style = this.settings?.input.glyphs ?? "auto";
     const labels = style === "auto" ? (kind === "keyboard" ? "xbox" : kind) : style;
-    const actions = kind === "keyboard" ? {} : (this.inputMap?.profiles[kind] ?? defaultActions(kind, this.confirmEast));
+    const actions =
+      kind === "keyboard" ? {} : (this.inputMap?.profiles[kind] ?? defaultActions(kind, this.confirmEast));
     return { kind, labels, actions, keys: keyMap(this.settings?.input.keyboard) };
   }
 

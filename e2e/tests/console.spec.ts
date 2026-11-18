@@ -16,7 +16,9 @@ const stageTime = (gu: { page: import("@playwright/test").Page }) =>
 test.describe("video preview carried into the game page", () => {
   test.use({ videos: ["snes/ActRaiser (France)"], settings: { interface: { previewDelayMs: 800 } } });
 
-  test("A on a game whose video is playing: the page opens without stopping or restarting the video", async ({ gu }) => {
+  test("A on a game whose video is playing: the page opens without stopping or restarting the video", async ({
+    gu,
+  }) => {
     await expect(gu.focused).toHaveAttribute("data-name", "ActRaiser");
     await expect(gu.page.locator(".stage video.on")).toBeVisible({ timeout: 10_000 });
     await expect.poll(() => stageTime(gu), { timeout: 10_000 }).toBeGreaterThan(1.5);
@@ -84,7 +86,7 @@ test.describe("UI sounds", () => {
 });
 
 test.describe("quitting and closing the game", () => {
-  test("B on the home screen: the tab bar, then \"Quit GameUnite?\" with Cancel first", async ({ gu }) => {
+  test('B on the home screen: the tab bar, then "Quit GameUnite?" with Cancel first', async ({ gu }) => {
     await gu.nav("back");
     await expect(gu.focused).toHaveAttribute("data-tab", "home");
     await gu.nav("back");

@@ -1,6 +1,11 @@
 /** First letter without accent, `#` for anything else. */
 export function letterOf(name: string): string {
-  const c = name.trim().normalize("NFD").replace(/\p{Diacritic}/gu, "").charAt(0).toUpperCase();
+  const c = name
+    .trim()
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .charAt(0)
+    .toUpperCase();
   return c >= "A" && c <= "Z" ? c : "#";
 }
 

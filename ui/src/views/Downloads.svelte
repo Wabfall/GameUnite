@@ -10,9 +10,7 @@
   const current = $derived(items[0]);
   const done = $derived(ui.downloads.completed);
   const fraction = $derived(
-    current?.state.kind === "running" && current.progress.total
-      ? current.progress.done / current.progress.total
-      : null,
+    current?.state.kind === "running" && current.progress.total ? current.progress.done / current.progress.total : null,
   );
 
   async function moveTop(key: string) {
@@ -41,11 +39,7 @@
 
   async function togglePause(d: Download) {
     try {
-      ui.setDownloads(
-        d.state.kind === "paused"
-          ? await api.downloadResume(d.key)
-          : await api.downloadPause(d.key),
-      );
+      ui.setDownloads(d.state.kind === "paused" ? await api.downloadResume(d.key) : await api.downloadPause(d.key));
     } catch (e) {
       ui.notify(ui.errorText(e));
     }
@@ -92,7 +86,7 @@
   {#if current}
     <section class="dl-current" data-current={current.key}>
       <span class="dl-big-ring">
-        <DownloadRing fraction={fraction} size={96} label={current.name} showPercent />
+        <DownloadRing {fraction} size={96} label={current.name} showPercent />
       </span>
       <div class="dl-info">
         <h2>{current.name}</h2>
@@ -155,11 +149,7 @@
         {#each h.downloads.items as d (d.key)}
           <div class="dl-line">
             {#if d.state.kind === "running" && d.progress.total}
-              <DownloadRing
-                fraction={d.progress.done / d.progress.total}
-                size={30}
-                label={d.name}
-              />
+              <DownloadRing fraction={d.progress.done / d.progress.total} size={30} label={d.name} />
             {/if}
             <span class="dl-name">{d.name}</span>
             <span class="dl-status">{statusLine(d)}</span>

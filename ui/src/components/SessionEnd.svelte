@@ -23,6 +23,8 @@
     {#if coverOk}
       <img src={mediaUrl(ui.ended.id, "cover", "poster")} alt="" onerror={() => (coverOk = false)} />
     {/if}
-    <div><b>{lines[0]}</b>{#if lines[1]}<span>{lines[1]}</span>{/if}</div>
+    <div>
+      <b>{lines[0]}</b>{#if lines[1]}<span>{lines[1]}</span>{/if}
+    </div>
   {/if}
 </div>

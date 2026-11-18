@@ -35,7 +35,6 @@ chrono.workspace = true
 clap.workspace = true
 dirs.workspace = true
 hex.workspace = true
-notify.workspace = true
 notify-debouncer-full.workspace = true
 rand.workspace = true
 serde.workspace = true

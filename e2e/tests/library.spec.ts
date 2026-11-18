@@ -12,9 +12,13 @@ test.describe("favorites", () => {
     await expect(gu.focused).toHaveClass(/\bfav\b/);
     // Written to ES-DE's gamelist by the write-back thread (0.5 s after the change).
     await expect
-      .poll(() => /<path>\.\/Super Metroid \(Europe\)\.zip<\/path>[\s\S]*?<favorite>true<\/favorite>/.test(gu.gamelist("snes")), {
-        timeout: 10_000,
-      })
+      .poll(
+        () =>
+          /<path>\.\/Super Metroid \(Europe\)\.zip<\/path>[\s\S]*?<favorite>true<\/favorite>/.test(gu.gamelist("snes")),
+        {
+          timeout: 10_000,
+        },
+      )
       .toBe(true);
     await expect(gu.page.locator(".lane .fx.f")).toHaveCount(1);
     await gu.nav("favorite");
@@ -67,7 +71,9 @@ test.describe("systems and lists", () => {
     await expect(grid.first()).not.toHaveAttribute("data-name", first!);
   });
 
-  test("grid: the controller moves through the rows, the page opens and B comes back to the same game", async ({ gu }) => {
+  test("grid: the controller moves through the rows, the page opens and B comes back to the same game", async ({
+    gu,
+  }) => {
     await gu.tab("systems");
     await gu.view.locator('.fx[data-sys="snes"]').click();
     await gu.view.locator(".grid .fx").first().hover();

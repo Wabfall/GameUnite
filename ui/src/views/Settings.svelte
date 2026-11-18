@@ -13,7 +13,12 @@
   let root = $state<HTMLElement>();
   const items = $derived(
     ui.settings
-      ? sectionItems(ui.settingsSection, ui.settings, { ...ctx, theme: ui.theme, inputMap: ui.inputMap ?? ctx.inputMap }, actions)
+      ? sectionItems(
+          ui.settingsSection,
+          ui.settings,
+          { ...ctx, theme: ui.theme, inputMap: ui.inputMap ?? ctx.inputMap },
+          actions,
+        )
       : [],
   );
 
@@ -83,9 +88,11 @@
               data-sec={s}
               tabindex="-1"
               onclick={() => void openSection(s)}
-              ><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={SECTION_ICONS[s]} /></svg></span
-              ><span class="t">{t(`settings.sec.${s}`)}</span></button
             >
+              <span class="ico">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d={SECTION_ICONS[s]} /></svg>
+              </span><span class="t">{t(`settings.sec.${s}`)}</span>
+            </button>
           {/each}
         {/each}
       </nav>
@@ -100,7 +107,10 @@
                 tabindex="-1"
                 onclick={() => void ui.setSetting("display.theme", th.id)}
               >
-                <span class="card" style={th.preview ? `background-image:url(${MEDIA_BASE}theme-preview/${th.id})` : ""}>
+                <span
+                  class="card"
+                  style={th.preview ? `background-image:url(${MEDIA_BASE}theme-preview/${th.id})` : ""}
+                >
                   {#if ui.settings?.display.theme === th.id}
                     <span class="gu-check on"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></span>
                   {/if}

@@ -51,7 +51,11 @@ it("by touch, only a screen's own hints stay as buttons", () => {
   expect(touchHints(all, { setup: false, special: false, own: ["accept", "sound"] })).toEqual([["sound", "Reset"]]);
   // Editor, manual, scraper: their commands stay, without Open and Back.
   expect(touchHints(all, { setup: false, special: true, own: [] }).map(([a]) => a)).toEqual([
-    "favorite", "menu", "select", "tabs", "sound",
+    "favorite",
+    "menu",
+    "select",
+    "tabs",
+    "sound",
   ]);
   // The setup keeps what it asked for (Back and Next).
   expect(touchHints(all, { setup: true, special: false, own: [] })).toBe(all);

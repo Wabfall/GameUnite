@@ -41,14 +41,24 @@
     }, 120);
   });
 
-  const norm = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+  const norm = (s: string) =>
+    s
+      .normalize("NFD")
+      .replace(/\p{Diacritic}/gu, "")
+      .toLowerCase();
   const nq = $derived(norm(ui.query.trim()));
   const sysHits = $derived(nq ? systems.filter((s) => norm(s.name).includes(nq) || norm(s.fullName).includes(nq)) : []);
   const colHits = $derived(nq ? cols.filter((c) => norm(collectionName(c)).includes(nq)) : []);
   const suggestions = $derived([
     ...new Set([
-      ...[...cols].sort((a, b) => b.gameCount - a.gameCount).slice(0, 8).map((c) => collectionName(c)),
-      ...[...systems].sort((a, b) => b.gameCount - a.gameCount).slice(0, 4).map((s) => s.name),
+      ...[...cols]
+        .sort((a, b) => b.gameCount - a.gameCount)
+        .slice(0, 8)
+        .map((c) => collectionName(c)),
+      ...[...systems]
+        .sort((a, b) => b.gameCount - a.gameCount)
+        .slice(0, 4)
+        .map((s) => s.name),
     ]),
   ]);
 </script>
@@ -81,7 +91,9 @@
       <section class="sect">
         <h2>{plural("search.games", results.length, { n: results.length >= LIMIT ? `${LIMIT}+` : results.length })}</h2>
         {#if results.length}
-          <div class="grid posters">{#each results as g (g.id)}<Poster {g} />{/each}</div>
+          <div class="grid posters">
+            {#each results as g (g.id)}<Poster {g} />{/each}
+          </div>
         {:else}
           <div class="empty">{t("search.none", { q: ui.query.trim() })}</div>
         {/if}

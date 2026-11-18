@@ -13,7 +13,12 @@
 </script>
 
 <div class="setup-card">
-  <button class="fx set-item" data-host="enabled" tabindex="-1" onclick={() => (answers = { ...answers, enabled: !answers.enabled })}>
+  <button
+    class="fx set-item"
+    data-host="enabled"
+    tabindex="-1"
+    onclick={() => (answers = { ...answers, enabled: !answers.enabled })}
+  >
     <span class="setup-row">
       <span>{t("set.remote.host")}</span>
       <small>{t("setup.host.enabled_help")}</small>
@@ -40,7 +45,13 @@
     {/if}
   </div>
   {#if apollo?.installed}
-    <button class="fx set-item" data-host="apollo" tabindex="-1" disabled={apollo.appPresent} onclick={() => void addToApollo()}>
+    <button
+      class="fx set-item"
+      data-host="apollo"
+      tabindex="-1"
+      disabled={apollo.appPresent}
+      onclick={() => void addToApollo()}
+    >
       <span>{t("set.remote.apollo.add")}</span>
       {#if apollo.appPresent}<span class="pill ok">{t("set.remote.apollo.present")}</span>{/if}
     </button>

@@ -16,9 +16,7 @@
     dl?.state.kind === "running" && dl.progress.total ? dl.progress.done / dl.progress.total : null,
   );
   const localIndex = $derived(ui.downloads.items.findIndex((d) => d.key === g.key));
-  const place = $derived(
-    localIndex >= 0 ? localIndex + 1 : hostDownloadPlace(g, ui.hostDownloads),
-  );
+  const place = $derived(localIndex >= 0 ? localIndex + 1 : hostDownloadPlace(g, ui.hostDownloads));
   let loaded = $state(false);
   let failed = $state(false);
 </script>
@@ -41,8 +39,15 @@
 >
   <div class="clip">
     {#if has(g, "cover") && !failed}
-      <img class="art" class:ld={loaded} src={mediaUrl(g.id, "cover", "poster")} alt="" loading="lazy"
-        onload={() => (loaded = true)} onerror={() => (failed = true)} />
+      <img
+        class="art"
+        class:ld={loaded}
+        src={mediaUrl(g.id, "cover", "poster")}
+        alt=""
+        loading="lazy"
+        onload={() => (loaded = true)}
+        onerror={() => (failed = true)}
+      />
     {:else}
       <div class="tname">{g.name}</div>
     {/if}
@@ -51,7 +56,7 @@
   {#if g.remoteHost || g.remoteAltHost}<MoonlightBadge small={!!g.remoteAltHost} />{/if}
   {#if tile === "downloading"}
     <div class="dl-veil"></div>
-    <span class="dl-ring"><DownloadRing fraction={fraction} size={46} label={g.name} showPercent /></span>
+    <span class="dl-ring"><DownloadRing {fraction} size={46} label={g.name} showPercent /></span>
   {:else if tile === "queued"}
     <span class="dl-queue">{t("download.in_queue", { n: place })}</span>
   {:else if tile === "failed"}

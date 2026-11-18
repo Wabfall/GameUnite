@@ -24,12 +24,24 @@ You don't need ES-DE or any games to work on GameUnite: `tests/fixtures/` and th
 CI runs the following on every pull request. Please run them locally before pushing:
 
 ```sh
+npm run lint                      # ESLint, Prettier, typos, taplo, ruff, cargo-deny, cargo-machete
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace            # also regenerates ui/src/lib/bindings/
 npm --prefix ui run check
 npm --prefix ui test
 ```
+
+`npm run lint` needs a few standalone tools besides Rust and Node:
+
+```sh
+cargo install --locked typos-cli taplo-cli cargo-deny cargo-machete   # or cargo binstall, or Scoop/Homebrew
+pip install ruff                                                     # or uv tool install ruff
+```
+
+Most findings fix themselves: `npm --prefix ui run format` (Prettier), `npm --prefix ui run lint -- --fix` (ESLint), `taplo fmt`, `ruff format .`, `typos -w`. `npm ci` at the root also installs a [lefthook](https://lefthook.dev) pre-commit hook that runs these on the staged files. Optional extras: `cargo nextest run --workspace` (faster test runner; doctests still need `cargo test --doc`) and `cargo llvm-cov --workspace --html` (coverage report in `target/llvm-cov/html`).
+
+Dependency policy (`deny.toml`): licences compatible with GPL-3.0-or-later, crates from crates.io only, no known vulnerability. To make `git blame` skip formatting-only commits: `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
 
 If you changed a type shared with the UI, commit the regenerated files in `ui/src/lib/bindings/`: CI fails when they are out of date.
 

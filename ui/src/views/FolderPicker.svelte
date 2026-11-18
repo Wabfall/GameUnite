@@ -5,7 +5,12 @@
   import { t } from "../lib/i18n";
   import { ui } from "../lib/ui.svelte";
 
-  let { start = null, choose, cancel, eyebrow = null }: {
+  let {
+    start = null,
+    choose,
+    cancel,
+    eyebrow = null,
+  }: {
     start?: string | null;
     choose: (path: string) => void;
     cancel: () => void;
@@ -43,11 +48,16 @@
   }
 
   function type() {
-    ui.askText(t("roots.pick.title"), path ?? "", (v) => {
-      path = v;
-      void api.listDirs(v).then((d) => (dirs = d));
-      void ui.closeModal();
-    }, { hint: t("roots.type.hint") });
+    ui.askText(
+      t("roots.pick.title"),
+      path ?? "",
+      (v) => {
+        path = v;
+        void api.listDirs(v).then((d) => (dirs = d));
+        void ui.closeModal();
+      },
+      { hint: t("roots.type.hint") },
+    );
   }
 </script>
 

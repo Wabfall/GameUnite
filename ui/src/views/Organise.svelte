@@ -13,7 +13,7 @@
     const out: Record<string, number> = {};
     for (const m of plan?.moves ?? []) {
       const cut = Math.max(m.to.lastIndexOf("\\"), m.to.lastIndexOf("/"));
-      const system = cut > 0 ? m.to.slice(0, cut).split(/[\\/]/).pop() ?? "" : "";
+      const system = cut > 0 ? (m.to.slice(0, cut).split(/[\\/]/).pop() ?? "") : "";
       out[system] = (out[system] ?? 0) + 1;
     }
     return Object.entries(out).sort((a, b) => a[0].localeCompare(b[0]));
@@ -64,7 +64,9 @@
       {#if plan}
         <div class="meta">
           <span>{plural("organise.move_count", plan.moves.length)}</span>
-          {#if plan.conflicts.length}<span class="dot">· {plural("organise.conflicts", plan.conflicts.length)}</span>{/if}
+          {#if plan.conflicts.length}<span class="dot">
+              · {plural("organise.conflicts", plan.conflicts.length)}
+            </span>{/if}
         </div>
       {/if}
     </div>

@@ -27,10 +27,16 @@ const results: { step: string; [k: string]: unknown }[] = [];
 function rssMb(pid: number): number | null {
   try {
     if (process.platform === "win32") {
-      const out = execFileSync("powershell.exe", ["-NoProfile", "-Command", `(Get-Process -Id ${pid}).WorkingSet64`]).toString();
+      const out = execFileSync("powershell.exe", [
+        "-NoProfile",
+        "-Command",
+        `(Get-Process -Id ${pid}).WorkingSet64`,
+      ]).toString();
       return Math.round(Number(out.trim()) / 2 ** 20);
     }
-    const out = execFileSync("ps", ["-o", "rss=", "-p", String(pid)]).toString().trim();
+    const out = execFileSync("ps", ["-o", "rss=", "-p", String(pid)])
+      .toString()
+      .trim();
     return out ? Math.round(Number(out) / 1024) : null;
   } catch {
     return null;
@@ -124,13 +130,21 @@ async function memoryInfraDump(r: Running, step: string): Promise<void> {
   const procs = await browserProcesses(r);
   const types = new Map(procs.map((p) => [p.id, p.type]));
   const out: Record<string, Record<string, number>> = {};
-  for (const ev of chunks as { ph: string; pid: number; args?: { dumps?: { allocators?: Record<string, { attrs?: Record<string, { value: string }> }> } } }[]) {
+  for (const ev of chunks as {
+    ph: string;
+    pid: number;
+    args?: { dumps?: { allocators?: Record<string, { attrs?: Record<string, { value: string }> }> } };
+  }[]) {
     const al = ev.ph === "v" ? ev.args?.dumps?.allocators : undefined;
     if (!al) continue;
     const top: Record<string, number> = {};
     for (const [name, d] of Object.entries(al)) {
       // Top-level allocators and a few known children worth naming.
-      if (name.split("/").length > 2 && !/^(cc\/|skia\/sk_resource_cache|web_cache\/|blink_objects|discardable)/.test(name)) continue;
+      if (
+        name.split("/").length > 2 &&
+        !/^(cc\/|skia\/sk_resource_cache|web_cache\/|blink_objects|discardable)/.test(name)
+      )
+        continue;
       const v = d.attrs?.effective_size?.value ?? d.attrs?.size?.value;
       if (!v) continue;
       const mb = Math.round(parseInt(v, 16) / 2 ** 20);
@@ -160,9 +174,16 @@ async function layerCount(r: Running): Promise<number | null> {
 /** Records frame intervals and long tasks in the page from now on. */
 async function probeStart(r: Running): Promise<void> {
   await r.page.evaluate(() => {
-    const w = window as unknown as { __perf?: { frames: number[]; long: number[]; stop: boolean; obs?: PerformanceObserver } };
+    const w = window as unknown as {
+      __perf?: { frames: number[]; long: number[]; stop: boolean; obs?: PerformanceObserver };
+    };
     w.__perf?.obs?.disconnect();
-    const p = { frames: [] as number[], long: [] as number[], stop: false, obs: undefined as PerformanceObserver | undefined };
+    const p = {
+      frames: [] as number[],
+      long: [] as number[],
+      stop: false,
+      obs: undefined as PerformanceObserver | undefined,
+    };
     w.__perf = p;
     let last = performance.now();
     const tick = (t: number) => {
@@ -177,7 +198,14 @@ async function probeStart(r: Running): Promise<void> {
       let n = 0;
       for (const i of document.querySelectorAll<HTMLImageElement>(".view:not([hidden]) img.art")) {
         const b = i.getBoundingClientRect();
-        if (b.bottom > 0 && b.top < innerHeight && b.right > 0 && b.left < innerWidth && !(i.complete && i.naturalWidth)) n++;
+        if (
+          b.bottom > 0 &&
+          b.top < innerHeight &&
+          b.right > 0 &&
+          b.left < innerWidth &&
+          !(i.complete && i.naturalWidth)
+        )
+          n++;
       }
       (p as unknown as { blank: number[] }).blank.push(n);
       setTimeout(sample, 100);

@@ -21,14 +21,23 @@ const sources = Object.fromEntries(
     }),
   ),
 );
-const lines = Object.entries(sources).flatMap(([file, text]) => text.split("\n").map((line, i) => ({ at: `${file}:${i + 1}`, line })));
+const lines = Object.entries(sources).flatMap(([file, text]) =>
+  text.split("\n").map((line, i) => ({ at: `${file}:${i + 1}`, line })),
+);
 
 /** Keys read with a literal: `t("a.b")`, `plural("a.b", n)`. */
 const literal = (fn: string) =>
-  lines.flatMap(({ at, line }) => [...line.matchAll(new RegExp(`\\b${fn}\\(\\s*["']([\\w.-]+)["']`, "g"))].map((m) => ({ at, key: m[1] })));
+  lines.flatMap(({ at, line }) =>
+    [...line.matchAll(new RegExp(`\\b${fn}\\(\\s*["']([\\w.-]+)["']`, "g"))].map((m) => ({ at, key: m[1] })),
+  );
 /** Keys built at run time: `t(\`set.${key}\`)` → the fixed part before the first `${`. */
 const templated = (fn: string) =>
-  lines.flatMap(({ at, line }) => [...line.matchAll(new RegExp(`\\b${fn}\\(\\s*\`([^\`]*)\``, "g"))].map((m) => ({ at, prefix: m[1].split("${")[0] })));
+  lines.flatMap(({ at, line }) =>
+    [...line.matchAll(new RegExp(`\\b${fn}\\(\\s*\`([^\`]*)\``, "g"))].map((m) => ({
+      at,
+      prefix: m[1].split("${")[0],
+    })),
+  );
 
 /** Plural categories a language uses for whole counts (`few`, `many` for pl, ru, uk). */
 const categories = (loc: string): string[] => {
@@ -68,7 +77,11 @@ describe("i18n coverage", () => {
   for (const l of LANGUAGES) {
     it(`${l.id}: every plural has the forms ${l.locale} needs for whole counts`, () => {
       const d = dict(l.id);
-      const missing = bases.flatMap((b) => categories(l.locale).filter((c) => !(`${b}.${c}` in d)).map((c) => `${b}.${c}`));
+      const missing = bases.flatMap((b) =>
+        categories(l.locale)
+          .filter((c) => !(`${b}.${c}` in d))
+          .map((c) => `${b}.${c}`),
+      );
       expect(missing).toEqual([]);
     });
   }
@@ -93,7 +106,9 @@ describe("i18n coverage", () => {
       const d = dict(l.id);
       const words = Object.keys(EN).filter((k) => /\p{L}{4,}/u.test(EN[k].replace(/\{\w+\}/g, "")));
       const same = words.filter((k) => d[k] === EN[k]);
-      expect(same.length / words.length, `${same.length} of ${words.length} texts identical to English`).toBeLessThan(0.15);
+      expect(same.length / words.length, `${same.length} of ${words.length} texts identical to English`).toBeLessThan(
+        0.15,
+      );
     });
   }
 
@@ -114,12 +129,15 @@ describe("i18n coverage", () => {
 // A line listed here is a known exception, with its reason.
 const KNOWN: Record<string, string> = {
   // The core describes BIOS files in French and English only (BiosLine.purposeFr / purposeEn).
-  "/src/views/SystemFiles.svelte": "lang() === \"fr\" ? l.purposeFr : l.purposeEn",
+  "/src/views/SystemFiles.svelte": 'lang() === "fr" ? l.purposeFr : l.purposeEn',
 };
 
 describe("locale-sensitive code", () => {
   const offending = (re: RegExp) =>
-    lines.filter(({ at, line }) => re.test(line) && !Object.entries(KNOWN).some(([f, l]) => at.startsWith(`${f}:`) && line.includes(l)));
+    lines.filter(
+      ({ at, line }) =>
+        re.test(line) && !Object.entries(KNOWN).some(([f, l]) => at.startsWith(`${f}:`) && line.includes(l)),
+    );
 
   it("never branches on one language", () => {
     expect(offending(/\blang\(\)\s*[!=]==?/).map(({ at, line }) => `${at} ${line.trim()}`)).toEqual([]);
@@ -127,7 +145,9 @@ describe("locale-sensitive code", () => {
 
   it("never hardcodes a locale tag (they live in languages.ts)", () => {
     const tags = LANGUAGES.map((l) => l.locale).join("|");
-    const hits = offending(new RegExp(`["'](${tags})["']`)).filter(({ at }) => !at.startsWith("/src/lib/i18n/languages.ts:"));
+    const hits = offending(new RegExp(`["'](${tags})["']`)).filter(
+      ({ at }) => !at.startsWith("/src/lib/i18n/languages.ts:"),
+    );
     expect(hits.map(({ at, line }) => `${at} ${line.trim()}`)).toEqual([]);
   });
 

@@ -23,7 +23,9 @@
 
   const offered = $derived(availableWays(ui.capabilities));
   const detected = $derived(new Set(detectedWays(infos, ui.capabilities)));
-  const found = $derived((infos.existing ?? {}) as { found?: boolean; games?: number; location?: string; sync?: boolean });
+  const found = $derived(
+    (infos.existing ?? {}) as { found?: boolean; games?: number; location?: string; sync?: boolean },
+  );
   const frontends = $derived((existing?.frontends ?? []) as FrontendEntry[]);
   /** ES-DE or another frontend: taken over whatever the ways chosen (Playnite holds PC games too). */
   const showExisting = $derived(hasExisting(infos.existing));
@@ -150,7 +152,10 @@
     backdrop-filter: blur(30px);
     -webkit-backdrop-filter: blur(30px);
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
-    transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.28s, background 0.2s;
+    transition:
+      transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
+      box-shadow 0.28s,
+      background 0.2s;
   }
   .way svg {
     width: 52px;
@@ -169,7 +174,9 @@
   .way:global(.f) .card {
     transform: scale(1.1);
     background: var(--glass-hi);
-    box-shadow: 0 26px 46px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+    box-shadow:
+      0 26px 46px rgba(0, 0, 0, 0.6),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.28);
   }
   .text {
     display: flex;

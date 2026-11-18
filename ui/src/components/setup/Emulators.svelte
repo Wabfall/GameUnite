@@ -35,14 +35,14 @@
 
   const android = $derived(ui.capabilities?.platform === "android");
   const systems = $derived(((info ?? {}).systems ?? []) as SystemInfo[]);
-  const biosBySystem = $derived(
-    new Map((((bios ?? {}).systems ?? []) as BiosSystem[]).map((b) => [b.system, b])),
-  );
+  const biosBySystem = $derived(new Map((((bios ?? {}).systems ?? []) as BiosSystem[]).map((b) => [b.system, b])));
   const missingBios = $derived([...biosBySystem.values()].filter((b) => b.state === "missing"));
   const ready = $derived(systems.filter((s) => s.present && biosBySystem.get(s.system)?.state !== "missing").length);
-  const installable = $derived(
-    [...new Set(systems.filter((s) => !s.present && (s.install || s.guided) && s.emulator).map((s) => s.emulator as string))],
-  );
+  const installable = $derived([
+    ...new Set(
+      systems.filter((s) => !s.present && (s.install || s.guided) && s.emulator).map((s) => s.emulator as string),
+    ),
+  ]);
   const allQueued = $derived(installable.length > 0 && installable.every((id) => (answers.install ?? []).includes(id)));
 
   let names = $state<Record<string, string>>({});
@@ -70,12 +70,17 @@
 
   // Android: one channel per emulator, the first one by default; A cycles through the others.
   function channelOf(s: SystemInfo): string | null {
-    return ((answers.androidInstalls ?? []) as { id: string; channel: string }[]).find((i) => i.id === s.emulator)?.channel ?? null;
+    return (
+      ((answers.androidInstalls ?? []) as { id: string; channel: string }[]).find((i) => i.id === s.emulator)
+        ?.channel ?? null
+    );
   }
   function cycleChannel(s: SystemInfo) {
     if (!s.emulator) return;
     ontouch();
-    const list = ((answers.androidInstalls ?? []) as { id: string; channel: string }[]).filter((i) => i.id !== s.emulator);
+    const list = ((answers.androidInstalls ?? []) as { id: string; channel: string }[]).filter(
+      (i) => i.id !== s.emulator,
+    );
     const options = [...s.channels.map((c) => c.channel), null];
     const next = options[(options.indexOf(channelOf(s)) + 1) % options.length];
     answers = { ...answers, androidInstalls: next ? [...list, { id: s.emulator, channel: next }] : list };
@@ -98,7 +103,8 @@
       if (!s.channels.length) return { label: t("setup.consoles.no_android"), kind: "warn" };
       return channel ? { label: channelLabel(s, channel), kind: "" } : { label: t("setup.consoles.later"), kind: "" };
     }
-    if (queued(s)) return { label: s.install ? t("setup.consoles.will_install") : t("setup.consoles.will_open"), kind: "" };
+    if (queued(s))
+      return { label: s.install ? t("setup.consoles.will_install") : t("setup.consoles.will_open"), kind: "" };
     if (s.install || s.guided) return { label: t("setup.consoles.later"), kind: "" };
     return { label: t("setup.emulators.configure"), kind: "warn" };
   }
@@ -106,7 +112,7 @@
   /** The emulator by its name, then the system files still missing. */
   function detail(s: SystemInfo): string {
     const name = (s.present || s.install) && s.note ? s.note : (s.emulator ?? "—");
-    const missing = biosBySystem.get(s.system)?.state === "missing" ? biosBySystem.get(s.system)?.missing ?? [] : [];
+    const missing = biosBySystem.get(s.system)?.state === "missing" ? (biosBySystem.get(s.system)?.missing ?? []) : [];
     return [name, ...(missing.length ? [missing.join(", ")] : [])].join(" · ");
   }
 

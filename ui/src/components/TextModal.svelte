@@ -22,7 +22,9 @@
   <h2>{m.title}</h2>
   {#if m.hint}<p class="hint">{m.hint}</p>{/if}
   <div class="query">
-    {#if ui.text}{m.secret ? "•".repeat(ui.text.length) : ui.text}{:else}<span class="ph">{t("text.placeholder")}</span>{/if}<span class="caret"></span>
+    {#if ui.text}{m.secret ? "•".repeat(ui.text.length) : ui.text}{:else}<span class="ph">
+        {t("text.placeholder")}
+      </span>{/if}<span class="caret"></span>
   </div>
   <OnScreenKeyboard value={ui.text} onchange={(v) => (ui.text = v)} max={m.max ?? 60} shift {ok} />
 </div>

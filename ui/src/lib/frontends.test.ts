@@ -51,9 +51,6 @@ describe("frontend report lines", () => {
           suggestedRoots: [String.raw`E:\other`, String.raw`E:\other`, String.raw`F:\more`],
         }),
       ),
-    ).toEqual([
-      "4 descriptions added",
-      String.raw`2 games not in your game folders: add E:\other, F:\more?`,
-    ]);
+    ).toEqual(["4 descriptions added", String.raw`2 games not in your game folders: add E:\other, F:\more?`]);
   });
 });

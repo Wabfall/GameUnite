@@ -18,13 +18,23 @@
 
   $effect(() => {
     const b = $state.snapshot(ctl.base);
-    void api.genres(b).then((g) => (genres = g.slice(0, 24))).catch(() => (genres = []));
-    if (!b.system) void api.systems().then((s) => (systems = s.filter((x) => x.gameCount > 0))).catch(() => (systems = []));
+    void api
+      .genres(b)
+      .then((g) => (genres = g.slice(0, 24)))
+      .catch(() => (genres = []));
+    if (!b.system)
+      void api
+        .systems()
+        .then((s) => (systems = s.filter((x) => x.gameCount > 0)))
+        .catch(() => (systems = []));
   });
 
   $effect(() => {
     const q = mergeQuery($state.snapshot(ctl.base), $state.snapshot(f) as GameFilter);
-    void api.countGames(q).then((n) => (count = n)).catch(() => (count = null));
+    void api
+      .countGames(q)
+      .then((n) => (count = n))
+      .catch(() => (count = null));
   });
 
   const set = (patch: Partial<GameFilter>) => ctl.setFilter({ ...snap(), ...patch });
@@ -62,7 +72,9 @@
     <h3>{t("filter.sort")}</h3>
     <div class="chips">
       {#each ctl.sorts as s (s)}
-        <button class="fx chipb" class:on={ctl.sort === s} tabindex="-1" onclick={() => ctl.setSort(s)}>{sortLabel(s)}</button>
+        <button class="fx chipb" class:on={ctl.sort === s} tabindex="-1" onclick={() => ctl.setSort(s)}>
+          {sortLabel(s)}
+        </button>
       {/each}
     </div>
   </section>
@@ -72,7 +84,12 @@
       <h3>{t("filter.genres")}</h3>
       <div class="chips">
         {#each genres as g (g.name)}
-          <button class="fx chipb" class:on={f.genres.includes(g.name)} tabindex="-1" onclick={() => set({ genres: toggle(f.genres, g.name) })}>
+          <button
+            class="fx chipb"
+            class:on={f.genres.includes(g.name)}
+            tabindex="-1"
+            onclick={() => set({ genres: toggle(f.genres, g.name) })}
+          >
             {g.name} <small>{g.count}</small>
           </button>
         {/each}
@@ -107,7 +124,14 @@
       <h3>{t("filter.systems")}</h3>
       <div class="chips">
         {#each systems as s (s.id)}
-          <button class="fx chipb" class:on={f.systems.includes(s.id)} tabindex="-1" onclick={() => set({ systems: toggle(f.systems, s.id) })}>{s.name}</button>
+          <button
+            class="fx chipb"
+            class:on={f.systems.includes(s.id)}
+            tabindex="-1"
+            onclick={() => set({ systems: toggle(f.systems, s.id) })}
+          >
+            {s.name}
+          </button>
         {/each}
       </div>
     </section>
@@ -116,8 +140,22 @@
   <section>
     <h3>{t("filter.other")}</h3>
     <div class="chips">
-      <button class="fx chipb" class:on={f.favoritesOnly} tabindex="-1" onclick={() => set({ favoritesOnly: !f.favoritesOnly })}>{t("filter.favorites")}</button>
-      <button class="fx chipb" class:on={f.neverPlayed} tabindex="-1" onclick={() => set({ neverPlayed: !f.neverPlayed })}>{t("filter.never")}</button>
+      <button
+        class="fx chipb"
+        class:on={f.favoritesOnly}
+        tabindex="-1"
+        onclick={() => set({ favoritesOnly: !f.favoritesOnly })}
+      >
+        {t("filter.favorites")}
+      </button>
+      <button
+        class="fx chipb"
+        class:on={f.neverPlayed}
+        tabindex="-1"
+        onclick={() => set({ neverPlayed: !f.neverPlayed })}
+      >
+        {t("filter.never")}
+      </button>
       <button class="fx chipb" class:on={!!f.text} tabindex="-1" onclick={editText}>
         {f.text ? t("filter.text", { text: f.text }) : t("filter.text.none")}
       </button>

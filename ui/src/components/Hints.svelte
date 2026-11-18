@@ -52,7 +52,8 @@
       [g("back"), t("hint.back")],
     ];
     const onGamePage = ui.top?.kind === "game";
-    if (ui.mode === "full" && (ui.focus.game !== undefined || onGamePage)) out.push([g("favorite"), t("hint.favorite")]);
+    if (ui.mode === "full" && (ui.focus.game !== undefined || onGamePage))
+      out.push([g("favorite"), t("hint.favorite")]);
     if (ui.focus.hasVideo || onGamePage) out.push([g("sound"), t(ui.sound ? "hint.sound.off" : "hint.sound.on")]);
     if (!ui.modal) {
       out.push([g("menu"), t("hint.menu")]);
@@ -75,7 +76,13 @@
 <!-- Each hint is also a button: a tap sends the same command as the gamepad (phones, tablets). -->
 <div class="hints" class:touch={ui.touchOnly}>
   {#each items as [action, label] (label)}
-    <button type="button" class="hint" data-hint={action} tabindex="-1" onclick={() => ui.sendNav?.(navForAction(action))}>
+    <button
+      type="button"
+      class="hint"
+      data-hint={action}
+      tabindex="-1"
+      onclick={() => ui.sendNav?.(navForAction(action))}
+    >
       {#if !ui.touchOnly}<b>{glyph(ui.glyphs, action)}</b>{/if}{label}
     </button>
   {/each}

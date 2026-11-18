@@ -84,7 +84,9 @@
     }
   }
 
-  const fraction = $derived(dl?.state.kind === "running" ? (dl.progress.total ? dl.progress.done / dl.progress.total : null) : null);
+  const fraction = $derived(
+    dl?.state.kind === "running" ? (dl.progress.total ? dl.progress.done / dl.progress.total : null) : null,
+  );
 </script>
 
 {#if dl}
@@ -106,13 +108,13 @@
           <button class="fx btn" data-act="resume" tabindex="-1" onclick={resume}>
             {t("download.resume")}
           </button>
-{:else if g.updateAvailable}
-  <div class="install-panel">
-    <button class="fx btn" data-act="update" tabindex="-1" onclick={() => ui.update(g.id)}>
-      {t("download.update")}
-    </button>
-  </div>
-{:else}
+        {:else if g.updateAvailable}
+          <div class="install-panel">
+            <button class="fx btn" data-act="update" tabindex="-1" onclick={() => ui.update(g.id)}>
+              {t("download.update")}
+            </button>
+          </div>
+        {:else}
           <button class="fx btn" data-act="pause" tabindex="-1" onclick={pause}>
             {t("download.pause")}
           </button>

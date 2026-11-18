@@ -27,7 +27,10 @@ const SOUNDS: Record<Sfx, { tones: Tone[]; noise?: { dur: number; gain: number; 
   // Going down: back.
   back: { tones: [{ f: [820, 470], dur: 0.09, gain: 0.15, type: "triangle" }] },
   // Air swish when the tab or section changes.
-  tab: { tones: [{ f: [520, 700], dur: 0.06, gain: 0.05, type: "sine" }], noise: { dur: 0.13, gain: 0.12, band: [900, 3200] } },
+  tab: {
+    tones: [{ f: [520, 700], dur: 0.06, gain: 0.05, type: "sine" }],
+    noise: { dur: 0.13, gain: 0.12, band: [900, 3200] },
+  },
   // Soft thud at the end of a row.
   bump: { tones: [{ f: [170, 120], dur: 0.07, gain: 0.22, type: "sine" }] },
   // A pop when a menu or dialog opens.
@@ -92,7 +95,10 @@ class SoundFx {
   allowed = true;
 
   /** Loads the active theme's sounds; a missing or broken one keeps the synthesised sound. */
-  async setThemeSounds(urls: Partial<Record<Sfx, string>>, fetcher: (u: string) => Promise<Response> = fetch): Promise<void> {
+  async setThemeSounds(
+    urls: Partial<Record<Sfx, string>>,
+    fetcher: (u: string) => Promise<Response> = fetch,
+  ): Promise<void> {
     const gen = ++this.themeGen;
     this.buffers.clear();
     const entries = Object.entries(urls) as [Sfx, string][];

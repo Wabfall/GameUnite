@@ -2,7 +2,7 @@
   import { untrack } from "svelte";
   import { PreviewPlayer } from "../lib/preview";
   import { ui } from "../lib/ui.svelte";
-  import { themeFile, imageLuminance, onImage, onImageRgb } from "../lib/theme";
+  import { themeFile, imageLuminance, onImage } from "../lib/theme";
 
   type Layer = { key: number; url: string; soft: boolean; on: boolean };
   let layers = $state<Layer[]>([]);
@@ -92,7 +92,8 @@
   {#if layer && !layerVideo}
     <img class="layer" src={themeFile(layer.file)} alt="" style:opacity={layer.opacity} />
   {:else if layer && !ui.theme?.reducedMotion && !ui.inGame && !osReducedMotion()}
-    <video class="layer" src={themeFile(layer.file)} style:opacity={layer.opacity} autoplay loop muted playsinline></video>
+    <video class="layer" src={themeFile(layer.file)} style:opacity={layer.opacity} autoplay loop muted playsinline
+    ></video>
   {/if}
   <div class="lift"></div>
 </div>

@@ -51,9 +51,7 @@
   const dl = $derived(g ? ui.downloads.items.find((x) => x.key === g.key) : undefined);
   const store = $derived(d ? storeLabel(d.path) : "");
   const remote = $derived(d?.remote ?? null);
-  const remoteHost = $derived(
-    remote ? (hosts.find((h) => h.id === remote.host)?.name ?? remote.host) : "",
-  );
+  const remoteHost = $derived(remote ? (hosts.find((h) => h.id === remote.host)?.name ?? remote.host) : "");
   /** Opened while the home video of this game played: that video goes on behind the page. */
   const adopted = $derived(ui.handoff === pkey && ui.preview?.id === id);
   /** The home video shows through (until it ends: then the page's own backdrop). */
@@ -133,7 +131,8 @@
     untrack(() => player)?.setSound(s);
   });
 
-  const facts = $derived.by((): [string, string][] => {    if (!d || !g) return [];
+  const facts = $derived.by((): [string, string][] => {
+    if (!d || !g) return [];
     const list: [string, string][] = [
       [t("fact.developer"), d.developer ?? ""],
       [t("fact.publisher"), d.publisher && d.publisher !== d.developer ? d.publisher : ""],
@@ -198,7 +197,12 @@
           {/if}
           <div class="actions">
             {#if d.localRunner}
-              <button class="fx btn" data-act="gamenative" tabindex="-1" onclick={() => ui.launch(g.id, g.name, null, "play", "local")}>
+              <button
+                class="fx btn"
+                data-act="gamenative"
+                tabindex="-1"
+                onclick={() => ui.launch(g.id, g.name, null, "play", "local")}
+              >
                 <svg viewBox="0 0 16 16"><path d={PLAY} /></svg>{t("androidApps.play")}
               </button>
               {#if remote}
@@ -217,14 +221,29 @@
             {:else if g.installed === false || dl || g.updateAvailable}
               <InstallPanel {g} {store} />
             {:else if resume}
-                <button class="fx btn" data-act="continue" tabindex="-1" onclick={() => ui.launch(g.id, g.name, null, "continue", "local")}>
+              <button
+                class="fx btn"
+                data-act="continue"
+                tabindex="-1"
+                onclick={() => ui.launch(g.id, g.name, null, "continue", "local")}
+              >
                 <svg viewBox="0 0 16 16"><path d={PLAY} /></svg>{t("game.continue", { name: resume.emulatorName })}
               </button>
-                <button class="fx btn" data-act="new" tabindex="-1" onclick={() => ui.launch(g.id, g.name, null, "new", "local")}>
+              <button
+                class="fx btn"
+                data-act="new"
+                tabindex="-1"
+                onclick={() => ui.launch(g.id, g.name, null, "new", "local")}
+              >
                 {t("game.new_game")}
               </button>
             {:else}
-              <button class="fx btn" data-act="play" tabindex="-1" onclick={() => ui.launch(g.id, g.name, null, "play", "local")}>
+              <button
+                class="fx btn"
+                data-act="play"
+                tabindex="-1"
+                onclick={() => ui.launch(g.id, g.name, null, "play", "local")}
+              >
                 <svg viewBox="0 0 16 16"><path d={PLAY} /></svg>{t("game.play", { store })}
               </button>
               {#if remote?.alt}
@@ -234,19 +253,40 @@
               {/if}
             {/if}
             {#if ui.mode === "full"}
-              <button class="fx btn" class:lovd={fav} data-act="fav" tabindex="-1" onclick={() => ui.toggleFavorite(g.id, g.name)}>
-                <svg viewBox="0 0 24 24"><path d={HEART} /></svg><span>{t(fav ? "game.favorite.on" : "game.favorite.add")}</span>
+              <button
+                class="fx btn"
+                class:lovd={fav}
+                data-act="fav"
+                tabindex="-1"
+                onclick={() => ui.toggleFavorite(g.id, g.name)}
+              >
+                <svg viewBox="0 0 24 24"><path d={HEART} /></svg><span>
+                  {t(fav ? "game.favorite.on" : "game.favorite.add")}
+                </span>
               </button>
             {/if}
             {#if has(g, "manual")}
-              <button class="fx btn" data-act="manual" tabindex="-1" onclick={() => ui.open({ kind: "manual", id: g.id })}>
+              <button
+                class="fx btn"
+                data-act="manual"
+                tabindex="-1"
+                onclick={() => ui.open({ kind: "manual", id: g.id })}
+              >
                 {t("game.manual")}
               </button>
             {/if}
             {#if ui.touchOnly}
               <!-- By touch: the options the Menu button gives on a pad. -->
-              <button class="fx btn opts-btn" data-act="options" tabindex="-1" aria-label={t("hint.menu")} onclick={() => ui.sendNav?.("menu")}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5v.01M12 12v.01M12 18.5v.01" /></svg><span>{t("hint.menu")}</span>
+              <button
+                class="fx btn opts-btn"
+                data-act="options"
+                tabindex="-1"
+                aria-label={t("hint.menu")}
+                onclick={() => ui.sendNav?.("menu")}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5v.01M12 12v.01M12 18.5v.01" /></svg><span>
+                  {t("hint.menu")}
+                </span>
               </button>
             {/if}
             {#if choice}
@@ -260,7 +300,15 @@
               </button>
             {/if}
             {#if gq && ui.mode === "full"}
-              <button class="fx chipb" data-act="quality" tabindex="-1" onclick={() => openGameQuality(g.id, g.name, async () => { gq = await api.gameQuality(g.id).catch(() => gq); })}>
+              <button
+                class="fx chipb"
+                data-act="quality"
+                tabindex="-1"
+                onclick={() =>
+                  openGameQuality(g.id, g.name, async () => {
+                    gq = await api.gameQuality(g.id).catch(() => gq);
+                  })}
+              >
                 {t("game.quality", { value: biasLabel(gq.bias) })}
               </button>
             {/if}
@@ -268,12 +316,22 @@
           {#if ui.mode === "full" && (warn.emulatorMissing || warn.biosMissing)}
             <div class="g-warn">
               {#if warn.emulatorMissing}
-                <button class="fx chipb warn" data-act="warn-emu" tabindex="-1" onclick={() => ui.open({ kind: "emulators" })}>
+                <button
+                  class="fx chipb warn"
+                  data-act="warn-emu"
+                  tabindex="-1"
+                  onclick={() => ui.open({ kind: "emulators" })}
+                >
                   {t("game.warn.emulator", { name: warn.emulatorMissing })}
                 </button>
               {/if}
               {#if warn.biosMissing}
-                <button class="fx chipb warn" data-act="warn-bios" tabindex="-1" onclick={() => ui.open({ kind: "system_files" })}>
+                <button
+                  class="fx chipb warn"
+                  data-act="warn-bios"
+                  tabindex="-1"
+                  onclick={() => ui.open({ kind: "system_files" })}
+                >
                   {t("game.warn.bios")}
                 </button>
               {/if}
@@ -290,10 +348,19 @@
         </div>
         <aside class="g-side">
           {#if has(g, "cover") && !isNativeApp(g.systemId)}
-            <img class="g-cover" class:ld={coverLoaded} src={mediaUrl(g.id, "cover", "poster")} alt="" onload={() => (coverLoaded = true)} />
+            <img
+              class="g-cover"
+              class:ld={coverLoaded}
+              src={mediaUrl(g.id, "cover", "poster")}
+              alt=""
+              onload={() => (coverLoaded = true)}
+            />
           {/if}
           <dl class="facts">
-            {#each facts as [k, v] (k)}<div><dt>{k}</dt><dd>{v}</dd></div>{/each}
+            {#each facts as [k, v] (k)}<div>
+                <dt>{k}</dt>
+                <dd>{v}</dd>
+              </div>{/each}
           </dl>
         </aside>
       </div>
@@ -301,11 +368,23 @@
         <section class="row">
           <h2>{t("game.see_also")}</h2>
           <div class="chips">
-            <button class="fx chipb" data-sys={g.systemId} tabindex="-1" onclick={() => ui.open({ kind: "system", id: g.systemId })}>
+            <button
+              class="fx chipb"
+              data-sys={g.systemId}
+              tabindex="-1"
+              onclick={() => ui.open({ kind: "system", id: g.systemId })}
+            >
               {t("game.all_of", { name: g.systemName })}
             </button>
             {#each d.collections as c (c.id)}
-              <button class="fx chipb" data-col={c.id} tabindex="-1" onclick={() => ui.open({ kind: "collection", id: c.id })}>{c.name}</button>
+              <button
+                class="fx chipb"
+                data-col={c.id}
+                tabindex="-1"
+                onclick={() => ui.open({ kind: "collection", id: c.id })}
+              >
+                {c.name}
+              </button>
             {/each}
           </div>
         </section>
@@ -313,7 +392,9 @@
         {#if sim.length}
           <section class="row">
             <h2>{t("game.similar")}</h2>
-            <div class="lane">{#each sim as s (s.id)}<Poster g={s} />{/each}</div>
+            <div class="lane">
+              {#each sim as s (s.id)}<Poster g={s} />{/each}
+            </div>
           </section>
         {/if}
       </div>

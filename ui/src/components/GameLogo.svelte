@@ -8,7 +8,13 @@
 </script>
 
 {#if has(g, "marquee") && !failed}
-  <img class="hero-logo" class:ld={loaded} src={mediaUrl(g.id, "marquee", "wide")} alt={g.name}
-    onload={() => (loaded = true)} onerror={() => (failed = true)} />
+  <img
+    class="hero-logo"
+    class:ld={loaded}
+    src={mediaUrl(g.id, "marquee", "wide")}
+    alt={g.name}
+    onload={() => (loaded = true)}
+    onerror={() => (failed = true)}
+  />
 {/if}
 <div class="hero-name">{g.name}</div>

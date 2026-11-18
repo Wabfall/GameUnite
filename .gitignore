@@ -22,3 +22,6 @@ Thumbs.db
 .DS_Store
 # Test fixtures are tool logs, kept in the repo.
 !crates/*/tests/fixtures/**/*.log
+
+# Python
+__pycache__/

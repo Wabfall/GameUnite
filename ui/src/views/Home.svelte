@@ -192,8 +192,12 @@
         {#if ui.mode === "full"}
           <!-- The two ways to fill an empty library, one press away (UX audit 2026-11-17). -->
           <div class="actions">
-            <button class="fx btn" data-act="empty-setup" tabindex="-1" onclick={() => ui.open({ kind: "setup" })}>{t("setup.open")}</button>
-            <button class="fx btn" data-act="empty-roots" tabindex="-1" onclick={() => ui.open({ kind: "roots" })}>{t("roots.add")}</button>
+            <button class="fx btn" data-act="empty-setup" tabindex="-1" onclick={() => ui.open({ kind: "setup" })}>
+              {t("setup.open")}
+            </button>
+            <button class="fx btn" data-act="empty-roots" tabindex="-1" onclick={() => ui.open({ kind: "roots" })}>
+              {t("roots.add")}
+            </button>
           </div>
         {/if}
       {/if}

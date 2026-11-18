@@ -24,7 +24,15 @@ export type Need = keyof Capabilities;
 export type Item =
   | { kind: "toggle"; id: string; label: string; path: string; detail?: string; needs?: Need }
   | { kind: "choice"; id: string; label: string; path: string; options: Opt[]; title?: string; needs?: Need }
-  | { kind: "action"; id: string; label: string; value?: string; danger?: boolean; run: () => void | Promise<void>; needs?: Need }
+  | {
+      kind: "action";
+      id: string;
+      label: string;
+      value?: string;
+      danger?: boolean;
+      run: () => void | Promise<void>;
+      needs?: Need;
+    }
   | { kind: "info"; id: string; label: string; value: string; needs?: Need }
   | { kind: "sep"; id: string; needs?: Need };
 
@@ -37,7 +45,10 @@ export function visibleItems(items: Item[], caps: Capabilities | null): Item[] {
 export function getPath(obj: unknown, path: string): unknown {
   return path
     .split(".")
-    .reduce<unknown>((o, k) => (o !== null && typeof o === "object" ? (o as Record<string, unknown>)[k] : undefined), obj);
+    .reduce<unknown>(
+      (o, k) => (o !== null && typeof o === "object" ? (o as Record<string, unknown>)[k] : undefined),
+      obj,
+    );
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -63,11 +74,16 @@ export function valueText(item: Item, s: unknown, on: string, off: string): stri
 /** The options of a choice, the current one ticked; ids are indexes. */
 export function choiceOptions(item: Extract<Item, { kind: "choice" }>, s: unknown): ChoiceOption[] {
   const v = getPath(s, item.path);
-  return item.options.map((o, i) => ({ id: String(i), label: o.label, detail: o.detail, image: o.image, on: same(o.value, v) }));
+  return item.options.map((o, i) => ({
+    id: String(i),
+    label: o.label,
+    detail: o.detail,
+    image: o.image,
+    on: same(o.value, v),
+  }));
 }
 
 /** `1300` â†’ `1,3 s` in French. */
 export function seconds(ms: number, locale: string): string {
   return `${(ms / 1000).toLocaleString(locale, { maximumFractionDigits: 1 })} s`;
 }
-

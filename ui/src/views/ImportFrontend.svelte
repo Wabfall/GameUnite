@@ -48,7 +48,10 @@
 
   async function runImport() {
     if (!selected || busy) return;
-    if (!(await ui.confirm(t("frontends.import.confirm", { kind: frontendLabel(selected.kind) }), t("frontends.import")))) return;
+    if (
+      !(await ui.confirm(t("frontends.import.confirm", { kind: frontendLabel(selected.kind) }), t("frontends.import")))
+    )
+      return;
     busy = true;
     ui.importing = true;
     try {
@@ -136,12 +139,7 @@
             <div class="set-item" tabindex="-1"><span>{line}</span></div>
           {/each}
           {#each result.suggestedRoots as root (root)}
-            <button
-              class="fx set-item"
-              data-suggested-root={root}
-              tabindex="-1"
-              onclick={() => void addRoot(root)}
-            >
+            <button class="fx set-item" data-suggested-root={root} tabindex="-1" onclick={() => void addRoot(root)}>
               <span>{t("frontends.root.add")}</span>
               <small>{root}</small>
             </button>

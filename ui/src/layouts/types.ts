@@ -5,9 +5,7 @@ import type { HomeRow } from "../lib/bindings/HomeRow";
 import type { SystemRow } from "../lib/bindings/SystemRow";
 
 export type Hero =
-  | { kind: "game"; g: GameSummary }
-  | { kind: "system"; s: SystemRow }
-  | { kind: "collection"; c: CollectionRow };
+  { kind: "game"; g: GameSummary } | { kind: "system"; s: SystemRow } | { kind: "collection"; c: CollectionRow };
 
 /** What Home gives a layout: the data and the focus state it keeps itself. */
 export type LayoutProps = {

@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 import type { GameFields } from "./bindings/GameFields";
-import { coverChoices, dateInput, dateText, fieldRows, playersId, playersText, ratingChoices, ratingText, textOf, words } from "./edit";
+import {
+  coverChoices,
+  dateInput,
+  dateText,
+  fieldRows,
+  playersId,
+  playersText,
+  ratingChoices,
+  ratingText,
+  textOf,
+  words,
+} from "./edit";
 
 const fields: GameFields = {
   id: 1,
@@ -44,7 +55,16 @@ describe("editor values", () => {
   it("builds the rows in the order of the mock-up", () => {
     const rows = fieldRows(fields, tr);
     expect(rows.map((r) => r.field)).toEqual([
-      "name", "genre", "players", "rating", "release_date", "developer", "publisher", "description", "kid_friendly", "hidden",
+      "name",
+      "genre",
+      "players",
+      "rating",
+      "release_date",
+      "developer",
+      "publisher",
+      "description",
+      "kid_friendly",
+      "hidden",
     ]);
     expect(rows[0].value).toBe("Île Paisible");
     expect(rows[1]).toMatchObject({ value: "—", locked: true });

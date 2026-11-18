@@ -14,13 +14,22 @@ describe("quick menu", () => {
     });
     expect(groups.map((g) => g.id)).toEqual(["top", "list", "game", "system", "app"]);
     expect(groups.find((g) => g.id === "game")?.entries).toEqual([
-      "add_to_collection", "emulator", "game_quality", "edit", "scrape_game", "hide_game",
+      "add_to_collection",
+      "emulator",
+      "game_quality",
+      "edit",
+      "scrape_game",
+      "hide_game",
     ]);
     expect(groups.at(-1)?.entries).toEqual(APP);
   });
 
   it("no entry has two homes: scraper, hidden games and code are gone", () => {
-    const e = menuEntries({ ...base, game: { id: 1, name: "Zelda", collections: 0, quality: true }, list: { sort: "name" } });
+    const e = menuEntries({
+      ...base,
+      game: { id: 1, name: "Zelda", collections: 0, quality: true },
+      list: { sort: "name" },
+    });
     for (const gone of ["scraper", "show_hidden_games", "hide_hidden_games", "code"]) expect(e).not.toContain(gone);
     expect(new Set(e).size).toBe(e.length);
   });
@@ -32,9 +41,13 @@ describe("quick menu", () => {
   });
 
   it("a PC game: excluded last in its group, no quality", () => {
-    const g = menuGroups({ ...base, game: { id: 1, name: "Hades", collections: 0, pc: "steam:1145360" } }).find((x) => x.id === "game");
+    const g = menuGroups({ ...base, game: { id: 1, name: "Hades", collections: 0, pc: "steam:1145360" } }).find(
+      (x) => x.id === "game",
+    );
     expect(g?.entries).toEqual(["add_to_collection", "emulator", "edit", "scrape_game", "hide_game", "exclude_pc"]);
-    expect(menuEntries({ ...base, mode: "kiosk", game: { id: 1, name: "Hades", collections: 0, pc: "steam:1" } })).not.toContain("exclude_pc");
+    expect(
+      menuEntries({ ...base, mode: "kiosk", game: { id: 1, name: "Hades", collections: 0, pc: "steam:1" } }),
+    ).not.toContain("exclude_pc");
   });
 
   it("a game on its custom collection's page can leave it", () => {
@@ -44,11 +57,16 @@ describe("quick menu", () => {
       inCollection: { id: 3, name: "RPG" },
       list: { sort: "position" },
     });
-    expect(e.slice(e.indexOf("add_to_collection"), e.indexOf("add_to_collection") + 2)).toEqual(["add_to_collection", "remove_from_collection"]);
+    expect(e.slice(e.indexOf("add_to_collection"), e.indexOf("add_to_collection") + 2)).toEqual([
+      "add_to_collection",
+      "remove_from_collection",
+    ]);
   });
 
   it("a hidden game can be shown again", () => {
-    expect(menuEntries({ ...base, game: { id: 1, name: "Zelda", collections: 0, hidden: true } })).toContain("unhide_game");
+    expect(menuEntries({ ...base, game: { id: 1, name: "Zelda", collections: 0, hidden: true } })).toContain(
+      "unhide_game",
+    );
   });
 
   it("collections: their own group", () => {
@@ -58,12 +76,23 @@ describe("quick menu", () => {
       { id: "app", entries: APP },
     ]);
     expect(
-      menuGroups({ ...base, collection: { id: 2, kind: "custom", hidden: true }, collectionsTab: true, showHidden: true }).find((g) => g.id === "collection")?.entries,
+      menuGroups({
+        ...base,
+        collection: { id: 2, kind: "custom", hidden: true },
+        collectionsTab: true,
+        showHidden: true,
+      }).find((g) => g.id === "collection")?.entries,
     ).toEqual(["rename", "delete", "move_up", "move_down", "group", "unhide", "hide_hidden"]);
   });
 
   it("downloads queued: their page sits with GameUnite's entries", () => {
-    expect(menuGroups({ ...base, downloads: true }).at(-1)?.entries).toEqual(["settings", "downloads", "screensaver", "mode", "quit"]);
+    expect(menuGroups({ ...base, downloads: true }).at(-1)?.entries).toEqual([
+      "settings",
+      "downloads",
+      "screensaver",
+      "mode",
+      "quit",
+    ]);
     expect(menuEntries({ ...base, mode: "kid", downloads: true })).toContain("downloads");
     expect(menuEntries(base)).not.toContain("downloads");
   });

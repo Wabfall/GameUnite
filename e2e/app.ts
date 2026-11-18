@@ -65,10 +65,9 @@ export class Gu {
   async emit(event: string, payload: unknown): Promise<void> {
     await this.page.evaluate(
       ([event, payload]) =>
-        (window as unknown as { __TAURI_INTERNALS__: { invoke: (c: string, a: unknown) => Promise<unknown> } }).__TAURI_INTERNALS__.invoke(
-          "plugin:event|emit",
-          { event, payload },
-        ),
+        (
+          window as unknown as { __TAURI_INTERNALS__: { invoke: (c: string, a: unknown) => Promise<unknown> } }
+        ).__TAURI_INTERNALS__.invoke("plugin:event|emit", { event, payload }),
       [event, payload] as const,
     );
   }
@@ -224,7 +223,12 @@ function logTail(fx: Fixture): string {
 }
 
 /** macOS / Linux: the core with its bridge, the interface in Playwright's Chromium. */
-async function startBridge(fx: Fixture, port: number, extraEnv: Record<string, string>, browserArgs: string[]): Promise<Running> {
+async function startBridge(
+  fx: Fixture,
+  port: number,
+  extraEnv: Record<string, string>,
+  browserArgs: string[],
+): Promise<Running> {
   if (!existsSync(EXE) || !existsSync(join(UI_DIST, "index.html")))
     throw new Error(`${EXE} or ui/dist is missing: run "npm run e2e:build:bridge" first`);
   const home = join(fx.root, "home");
@@ -282,7 +286,12 @@ async function startBridge(fx: Fixture, port: number, extraEnv: Record<string, s
   return { child, browser, page };
 }
 
-export async function start(fx: Fixture, port: number, extraEnv: Record<string, string>, browserArgs: string[] = []): Promise<Running> {
+export async function start(
+  fx: Fixture,
+  port: number,
+  extraEnv: Record<string, string>,
+  browserArgs: string[] = [],
+): Promise<Running> {
   if (BRIDGE) return startBridge(fx, port, extraEnv, browserArgs);
   if (!existsSync(EXE)) throw new Error(`${EXE} is missing: run "npm run e2e:build" first`);
   const child = spawn(EXE, [], {
@@ -371,7 +380,16 @@ export const test = base.extend<{
       delete clean.esdeDataDir;
       delete clean.esdeInstallDir;
       delete clean.romDir;
-      clean.pcGames = { steam: false, epic: false, ubisoft: false, gog: false, ea: false, battlenet: false, xbox: false, showOwned: false };
+      clean.pcGames = {
+        steam: false,
+        epic: false,
+        ubisoft: false,
+        gog: false,
+        ea: false,
+        battlenet: false,
+        xbox: false,
+        showOwned: false,
+      };
       clean.library = { roots: [] };
       writeFileSync(join(fx.data, "settings.json"), JSON.stringify(clean, null, 2));
       home = join(root, "home");
@@ -414,7 +432,8 @@ export const test = base.extend<{
     if (failed || crashed) {
       // Kept for the log (`gameunite/logs`) and the library as the test left it.
       await info.attach("data folder", { body: root });
-      if (crashed) throw new Error(`gameunite.exe exited during the test (code ${running.child.exitCode}); data in ${root}`);
+      if (crashed)
+        throw new Error(`gameunite.exe exited during the test (code ${running.child.exitCode}); data in ${root}`);
       return;
     }
     // WebView2 lets go of its profile a moment after the process ends.

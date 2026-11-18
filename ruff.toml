@@ -1,0 +1,9 @@
+# Ruff: lint and format for the repo's Python (the prototype generators in docs/mockups).
+line-length = 120
+target-version = "py312"
+
+# Vendored C library (rcheevos) ships its own scripts.
+extend-exclude = ["crates/gu-cheevos/rcheevos"]
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "FURB"]

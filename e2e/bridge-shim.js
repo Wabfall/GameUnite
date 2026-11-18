@@ -30,7 +30,11 @@
   const unregisterCallback = (id) => callbacks.delete(id);
   const drop = (event, id) => {
     const list = listeners.get(event);
-    if (list) listeners.set(event, list.filter((l) => l.id !== id));
+    if (list)
+      listeners.set(
+        event,
+        list.filter((l) => l.id !== id),
+      );
   };
 
   async function poll() {
@@ -41,7 +45,8 @@
         const r = await fetch(`/__e2e/events?after=${after}`);
         for (const e of await r.json()) {
           after = Math.max(after, e.seq);
-          for (const l of listeners.get(e.event) ?? []) runCallback(l.handler, { event: e.event, id: l.id, payload: e.payload });
+          for (const l of listeners.get(e.event) ?? [])
+            runCallback(l.handler, { event: e.event, id: l.id, payload: e.payload });
         }
       } catch {
         // The core is gone (end of the test) or restarting: try again a bit later.
@@ -67,7 +72,10 @@
     }
     // The real window stays hidden: showing it or going full screen means nothing here.
     if (cmd.startsWith("plugin:window|")) return cmd.endsWith("|is_fullscreen") ? false : null;
-    const r = await post("/__e2e/invoke", { cmd, args: args instanceof ArrayBuffer || ArrayBuffer.isView(args) ? {} : args });
+    const r = await post("/__e2e/invoke", {
+      cmd,
+      args: args instanceof ArrayBuffer || ArrayBuffer.isView(args) ? {} : args,
+    });
     const type = r.headers.get("content-type") ?? "";
     if (!r.ok) throw type.includes("json") ? await r.json() : await r.text();
     return type.includes("json") ? r.json() : r.arrayBuffer();

@@ -101,14 +101,23 @@
 <div class="setup-card">
   {#if android}
     {#if ui.capabilities?.hasHomeApp}
-      <button class="fx set-item" data-startup="home" tabindex="-1" onclick={() => (startup = { ...startup, homeApp: !startup.homeApp })}>
-        <span class="setup-row"><span>{t("setup.startup.homeApp")}</span><small>{t("setup.startup.android")}</small></span>
+      <button
+        class="fx set-item"
+        data-startup="home"
+        tabindex="-1"
+        onclick={() => (startup = { ...startup, homeApp: !startup.homeApp })}
+      >
+        <span class="setup-row">
+          <span>{t("setup.startup.homeApp")}</span><small>{t("setup.startup.android")}</small>
+        </span>
         <i class="toggle" class:on={startup.homeApp}></i>
       </button>
     {/if}
     {#if ui.capabilities?.hasUsageAccess}
       <button class="fx set-item" data-startup="usage" tabindex="-1" onclick={openUsageAccess}>
-        <span class="setup-row"><span>{t("setup.startup.usage")}</span><small>{t("setup.startup.usage.hint")}</small></span>
+        <span class="setup-row">
+          <span>{t("setup.startup.usage")}</span><small>{t("setup.startup.usage.hint")}</small>
+        </span>
       </button>
     {/if}
   {:else}
@@ -123,7 +132,12 @@
         <i class="toggle" class:on={startup.startWithWindows}></i>
       </button>
     {/if}
-    <button class="fx set-item" data-startup="fullscreen" tabindex="-1" onclick={() => (startup = { ...startup, fullscreen: !startup.fullscreen })}>
+    <button
+      class="fx set-item"
+      data-startup="fullscreen"
+      tabindex="-1"
+      onclick={() => (startup = { ...startup, fullscreen: !startup.fullscreen })}
+    >
       <span>{t("set.startFullscreen")}</span>
       <i class="toggle" class:on={startup.fullscreen}></i>
     </button>

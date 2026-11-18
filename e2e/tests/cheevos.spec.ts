@@ -134,9 +134,7 @@ test.describe("succès RetroAchievements", () => {
     await gu.typeText("webapi-key");
     await typeSecret(gu, "password");
 
-    await expect
-      .poll(() => gu.invoke("cheevos_account"), { timeout: 10_000 })
-      .toBe("me");
+    await expect.poll(() => gu.invoke("cheevos_account"), { timeout: 10_000 }).toBe("me");
     await expect(gu.view.locator(".set-item.info small")).toHaveText("me");
 
     await gu.tab("systems");

@@ -20,7 +20,13 @@
   {/if}
   <nav class="tabs" aria-label={t("nav.sections")}>
     {#each TABS as tab (tab)}
-      <button class="fx tab" class:on={ui.tab === tab} data-tab={tab} tabindex="-1" onclick={() => ui.switchTab(tab, true)}>
+      <button
+        class="fx tab"
+        class:on={ui.tab === tab}
+        data-tab={tab}
+        tabindex="-1"
+        onclick={() => ui.switchTab(tab, true)}
+      >
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d={TAB_ICONS[tab]} /></svg><span>{t(`tabs.${tab}`)}</span>
       </button>
     {/each}
@@ -50,7 +56,14 @@
   <InstallProgress />
   {#if ui.touchOnly || ui.capabilities?.platform === "android" || (ui.format === "narrow" && !ui.pad)}
     <!-- Android's overflow button (⋮): the options of the screen; a long press on a game gives its own. -->
-    <button class="fx top-menu dots" class:touch={ui.touchOnly} data-act="menu" tabindex="-1" aria-label={t("hint.menu")} onclick={() => ui.sendNav?.("menu")}>
+    <button
+      class="fx top-menu dots"
+      class:touch={ui.touchOnly}
+      data-act="menu"
+      tabindex="-1"
+      aria-label={t("hint.menu")}
+      onclick={() => ui.sendNav?.("menu")}
+    >
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5v.01M12 12v.01M12 18.5v.01" /></svg>
     </button>
   {/if}

@@ -352,7 +352,6 @@
     />
   {:else}
     <div class="inner setup-shell">
-
       {#if !current}
         <p class="note">{t("setup.loading")}</p>
       {:else}
@@ -413,7 +412,13 @@
             {t("setup.hint.skip")}
           </button>
         {/if}
-        <button class="fx btn primary" data-setup-next tabindex="-1" disabled={busy || !current} onclick={() => void doIt()}>
+        <button
+          class="fx btn primary"
+          data-setup-next
+          tabindex="-1"
+          disabled={busy || !current}
+          onclick={() => void doIt()}
+        >
           {nextLabel}
         </button>
       </div>
@@ -501,16 +506,33 @@
   .wall.ready i:nth-child(2n) {
     margin-top: 26px;
   }
-  .c0 { background: linear-gradient(160deg, #3b5b8c, #1b2a44); }
-  .c1 { background: linear-gradient(160deg, #7a3f5a, #34192a); }
-  .c2 { background: linear-gradient(160deg, #3f6e55, #1a3226); }
-  .c3 { background: linear-gradient(160deg, #7a5a2e, #362713); }
-  .c4 { background: linear-gradient(160deg, #54458a, #241d40); }
-  .c5 { background: linear-gradient(160deg, #2f6f78, #14313a); }
+  .c0 {
+    background: linear-gradient(160deg, #3b5b8c, #1b2a44);
+  }
+  .c1 {
+    background: linear-gradient(160deg, #7a3f5a, #34192a);
+  }
+  .c2 {
+    background: linear-gradient(160deg, #3f6e55, #1a3226);
+  }
+  .c3 {
+    background: linear-gradient(160deg, #7a5a2e, #362713);
+  }
+  .c4 {
+    background: linear-gradient(160deg, #54458a, #241d40);
+  }
+  .c5 {
+    background: linear-gradient(160deg, #2f6f78, #14313a);
+  }
   .wall-shade {
     position: fixed;
     inset: 0;
-    background: radial-gradient(ellipse 60% 66% at 50% 48%, rgba(11, 12, 16, 0.5) 0%, rgba(11, 12, 16, 0.88) 66%, #0b0c10 100%);
+    background: radial-gradient(
+      ellipse 60% 66% at 50% 48%,
+      rgba(11, 12, 16, 0.5) 0%,
+      rgba(11, 12, 16, 0.88) 66%,
+      #0b0c10 100%
+    );
   }
   .setup-shell {
     position: relative;

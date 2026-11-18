@@ -21,7 +21,8 @@ async function leaks(gu: Gu, l: Language): Promise<string[]> {
   const d = dict(l.id);
   const own = new Set([...Object.values(d), ...Object.values(EN)]);
   // French only: a French text no other key of this language or of English has.
-  const french = l.id === "fr" ? [] : Object.values(FR).filter((v) => /\p{L}{4,}/u.test(v) && !/\{/.test(v) && !own.has(v));
+  const french =
+    l.id === "fr" ? [] : Object.values(FR).filter((v) => /\p{L}{4,}/u.test(v) && !/\{/.test(v) && !own.has(v));
   return gu.page.evaluate(
     ([keys, french]) => {
       const raw = new Set(keys);
@@ -86,7 +87,9 @@ test.describe("every language", () => {
         await gu.page.locator('.top [data-act="settings"]').click();
         await expect(gu.view.locator(".settings")).toBeVisible();
         await expect(gu.view.locator(".set-group").first()).toHaveText(d["settings.group.games"]);
-        const sections = await gu.view.locator(".set-sec").evaluateAll((els) => els.map((e) => e.getAttribute("data-sec") ?? ""));
+        const sections = await gu.view
+          .locator(".set-sec")
+          .evaluateAll((els) => els.map((e) => e.getAttribute("data-sec") ?? ""));
         expect(sections.length).toBeGreaterThan(5);
         for (const sec of sections) {
           await gu.view.locator(`.set-sec[data-sec="${sec}"]`).click();
@@ -104,7 +107,10 @@ test.describe("language setting", () => {
     await gu.page.locator('.top [data-act="settings"]').click();
     await gu.view.locator('.set-sec[data-sec="interface"]').click();
     await gu.view.locator('.set-panel .set-item[data-item="language"]').first().click();
-    await expect(gu.modal.locator("button.opt")).toContainText([FR["set.language.system"], ...LANGUAGES.map((l) => l.name)]);
+    await expect(gu.modal.locator("button.opt")).toContainText([
+      FR["set.language.system"],
+      ...LANGUAGES.map((l) => l.name),
+    ]);
 
     await gu.pick("Deutsch");
     await expect(gu.page.locator('.top [data-tab="home"]')).toHaveText(de["tabs.home"], { timeout: 15_000 });
@@ -137,7 +143,11 @@ test.describe("system language", () => {
     await expect(gu.page.locator('.top [data-tab="home"]')).toHaveText(pl["tabs.home"]);
     // A page full of counts: Polish plural forms, nothing left untranslated.
     await gu.tab("systems");
-    await expectClean(gu, LANGUAGES.find((l) => l.id === "pl")!, "systems");
+    await expectClean(
+      gu,
+      LANGUAGES.find((l) => l.id === "pl")!,
+      "systems",
+    );
   });
 });
 
@@ -196,7 +206,16 @@ test.describe("downloads in German", () => {
   test.use({
     settings: {
       language: "de",
-      pcGames: { steam: true, epic: false, ubisoft: false, gog: false, ea: false, battlenet: false, xbox: false, showOwned: true },
+      pcGames: {
+        steam: true,
+        epic: false,
+        ubisoft: false,
+        gog: false,
+        ea: false,
+        battlenet: false,
+        xbox: false,
+        showOwned: true,
+      },
     },
     files: { "cache/stores/steam-owned.json": OWNED, "steam/steamapps/common/Hades/.keep": "" },
     env: { GU_TEST_NO_OPEN: "1" },
@@ -221,6 +240,10 @@ test.describe("downloads in German", () => {
     fs.writeFileSync(manifestPath, MIDDLE);
     // 4.5 of the 7.2 GB to download, German decimal comma.
     await expect(panel).toContainText(`4,5 / 7,2 ${de["unit.gb"]}`, { timeout: 15_000 });
-    await expectClean(gu, LANGUAGES.find((l) => l.id === "de")!, "install panel");
+    await expectClean(
+      gu,
+      LANGUAGES.find((l) => l.id === "de")!,
+      "install panel",
+    );
   });
 });

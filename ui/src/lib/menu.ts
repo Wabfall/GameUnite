@@ -35,9 +35,15 @@ export type MenuAction =
 /** What the quick menu is about. */
 export type MenuCtx = {
   mode: Mode;
-  game?: { id: number; name: string; collections: number; hidden?: boolean; pc?: string;
+  game?: {
+    id: number;
+    name: string;
+    collections: number;
+    hidden?: boolean;
+    pc?: string;
     /** The game has quality settings (not a PC game). */
-    quality?: boolean };
+    quality?: boolean;
+  };
   /** System page shown. */
   system?: { id: string; name: string };
   /** Custom collection whose page is shown and holds `game`. */

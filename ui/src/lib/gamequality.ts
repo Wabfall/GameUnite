@@ -44,7 +44,12 @@ export function qualityEntries(q: GameQuality, has: GameQualityOptions, widescre
 
 /** The dialog "Quality: <game>" (quick menu and game page). It opens again on the changed line;
  * `after` runs after each saved change (the game page refreshes its chip). */
-export async function openGameQuality(id: number, name: string, after?: () => void | Promise<void>, keep?: QualityLine): Promise<void> {
+export async function openGameQuality(
+  id: number,
+  name: string,
+  after?: () => void | Promise<void>,
+  keep?: QualityLine,
+): Promise<void> {
   let q: GameQuality;
   let has: GameQualityOptions;
   try {

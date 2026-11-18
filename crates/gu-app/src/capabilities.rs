@@ -91,7 +91,8 @@ impl Capabilities {
                 // the others show the manual checklist (spec §7.5).
                 can_configure_emulators: true,
                 launches_by_intent: true,
-                can_autostart: true,
+                // Starting with the session is the home app's job on Android (`has_home_app`).
+                can_autostart: false,
                 can_add_to_steam: false,
                 has_home_app: true,
                 has_usage_access: true,
@@ -131,6 +132,10 @@ mod tests {
         assert!(a.stores.is_empty());
         assert!(a.launches_by_intent);
         assert!(a.has_home_app && a.has_usage_access);
+        assert!(
+            !a.can_autostart,
+            "the home app replaces starting with the session"
+        );
         assert!(!w.has_home_app && !w.has_usage_access);
     }
 }

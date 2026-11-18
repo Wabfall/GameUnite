@@ -14,15 +14,69 @@ const ASSETS = join(__dirname, "assets");
 
 /** The 30 systems: the first one holds a third of the games. */
 const SYSTEM_IDS = [
-  "arcade", "snes", "nes", "megadrive", "n64", "psx", "ps2", "gba", "gb", "gbc",
-  "nds", "n3ds", "gc", "wii", "switch", "psp", "segacd", "saturn", "dreamcast", "mastersystem",
-  "gamegear", "pcengine", "neogeo", "atari2600", "atari7800", "lynx", "ngpc", "wonderswan", "32x", "c64",
+  "arcade",
+  "snes",
+  "nes",
+  "megadrive",
+  "n64",
+  "psx",
+  "ps2",
+  "gba",
+  "gb",
+  "gbc",
+  "nds",
+  "n3ds",
+  "gc",
+  "wii",
+  "switch",
+  "psp",
+  "segacd",
+  "saturn",
+  "dreamcast",
+  "mastersystem",
+  "gamegear",
+  "pcengine",
+  "neogeo",
+  "atari2600",
+  "atari7800",
+  "lynx",
+  "ngpc",
+  "wonderswan",
+  "32x",
+  "c64",
 ];
 
 const WORDS = [
-  "Super", "Mega", "Dragon", "Quest", "Legend", "Star", "Fighter", "Racing", "Dungeon", "Shadow",
-  "Metal", "Soul", "Night", "Ninja", "Space", "Castle", "Hero", "World", "Tales", "Force",
-  "Battle", "Turbo", "Crystal", "Thunder", "Puzzle", "Golf", "Kart", "Rally", "Blade", "Ghost",
+  "Super",
+  "Mega",
+  "Dragon",
+  "Quest",
+  "Legend",
+  "Star",
+  "Fighter",
+  "Racing",
+  "Dungeon",
+  "Shadow",
+  "Metal",
+  "Soul",
+  "Night",
+  "Ninja",
+  "Space",
+  "Castle",
+  "Hero",
+  "World",
+  "Tales",
+  "Force",
+  "Battle",
+  "Turbo",
+  "Crystal",
+  "Thunder",
+  "Puzzle",
+  "Golf",
+  "Kart",
+  "Rally",
+  "Blade",
+  "Ghost",
 ];
 const GENRES = ["Plates-formes", "RPG", "Course", "Action", "Puzzle", "Sport", "Combat", "Shoot'em up", "Aventure"];
 const DEVS = ["Nintendo", "Capcom", "Konami", "Sega", "Square", "Namco", "SNK", "Taito", "Hudson", "Irem"];
@@ -45,7 +99,24 @@ function previewVideo(dir: string): string {
   try {
     execFileSync(
       "ffmpeg",
-      ["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=640x480:rate=30", "-t", "30", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-b:v", "1200k", out],
+      [
+        "-v",
+        "error",
+        "-y",
+        "-f",
+        "lavfi",
+        "-i",
+        "testsrc2=size=640x480:rate=30",
+        "-t",
+        "30",
+        "-c:v",
+        "libx264",
+        "-pix_fmt",
+        "yuv420p",
+        "-b:v",
+        "1200k",
+        out,
+      ],
       { stdio: "ignore" },
     );
     return out;
@@ -74,7 +145,8 @@ export function makeBigLibrary(root: string, total = 3000, settings: Record<stri
   const roms = join(root, "roms");
   const data = join(root, "gameunite");
   const sysDir = join(app, "resources", "systems", PLATFORM);
-  for (const d of [sysDir, join(esdeData, "settings"), join(esdeData, "collections"), data]) mkdirSync(d, { recursive: true });
+  for (const d of [sysDir, join(esdeData, "settings"), join(esdeData, "collections"), data])
+    mkdirSync(d, { recursive: true });
   writeFileSync(join(app, "ES-DE.exe"), "");
   const video = previewVideo(root);
 
@@ -85,7 +157,9 @@ export function makeBigLibrary(root: string, total = 3000, settings: Record<stri
     i === 0 ? first : Math.floor((total - first) / rest) + (i - 1 < (total - first) % rest ? 1 : 0),
   );
 
-  const play = WINDOWS ? "%HIDEWINDOW% %EMULATOR_OS-SHELL% /C ping -n 6 127.0.0.1 >nul" : `%EMULATOR_OS-SHELL% -c "sleep 5"`;
+  const play = WINDOWS
+    ? "%HIDEWINDOW% %EMULATOR_OS-SHELL% /C ping -n 6 127.0.0.1 >nul"
+    : `%EMULATOR_OS-SHELL% -c "sleep 5"`;
   const systems = SYSTEM_IDS.map(
     (id) => `  <system>
     <name>${id}</name>
@@ -113,7 +187,8 @@ export function makeBigLibrary(root: string, total = 3000, settings: Record<stri
     const dir = join(roms, id);
     const gl = join(esdeData, "gamelists", id);
     const media = (k: string) => join(esdeData, "downloaded_media", id, k);
-    for (const d of [dir, gl, media("covers"), media("screenshots"), media("fanart"), media("videos")]) mkdirSync(d, { recursive: true });
+    for (const d of [dir, gl, media("covers"), media("screenshots"), media("fanart"), media("videos")])
+      mkdirSync(d, { recursive: true });
     const entries: string[] = [];
     const names = new Set<string>();
     for (let gi = 0; gi < counts[si]; gi++) {
@@ -145,7 +220,12 @@ export function makeBigLibrary(root: string, total = 3000, settings: Record<stri
           f("rating", (0.3 + r() * 0.7).toFixed(2)) +
           f("favorite", r() < 0.03 ? "true" : undefined) +
           f("playcount", played ? 1 + Math.floor(r() * 20) : undefined) +
-          f("lastplayed", played ? `202611${String(1 + Math.floor(r() * 16)).padStart(2, "0")}T2${Math.floor(r() * 4)}0000` : undefined) +
+          f(
+            "lastplayed",
+            played
+              ? `202611${String(1 + Math.floor(r() * 16)).padStart(2, "0")}T2${Math.floor(r() * 4)}0000`
+              : undefined,
+          ) +
           `\t</game>\n`,
       );
     }
@@ -157,7 +237,16 @@ export function makeBigLibrary(root: string, total = 3000, settings: Record<stri
     esdeInstallDir: app,
     romDir: roms,
     language: "fr",
-    pcGames: { steam: false, epic: false, ubisoft: false, gog: false, ea: false, battlenet: false, xbox: false, showOwned: false },
+    pcGames: {
+      steam: false,
+      epic: false,
+      ubisoft: false,
+      gog: false,
+      ea: false,
+      battlenet: false,
+      xbox: false,
+      showOwned: false,
+    },
     screensaver: { delayMin: 0 },
     launch: { minimizeOnLaunch: false, returnToFront: false },
     scraper: { sources: [] },
