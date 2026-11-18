@@ -66,6 +66,7 @@
 .nfeature { margin: 0 var(--gr) 18px var(--gl); display: flex; align-items: flex-end; gap: 12px; min-height: 190px; padding: 14px; border-radius: calc(16px * var(--rk)); background: var(--glass); }
 .ncover-btn { border: 0; padding: 0; background: none; flex: none; cursor: pointer; outline: none; }
 .ncover { display: block; width: 78px; aspect-ratio: 3 / 4; object-fit: cover; border-radius: calc(8px * var(--rk)); }
+.ncover.empty { background: rgba(var(--fg-rgb), .06); }
 .ntext { display: grid; gap: 4px; min-width: 0; }
 .nsys { font: 600 calc(10px * var(--fs)) / 1 var(--text); letter-spacing: .08em; text-transform: uppercase; color: var(--fg-dim); }
 .nname { font: 800 calc(22px * var(--fs)) / 1.05 var(--display); text-wrap: balance; }
@@ -81,11 +82,20 @@
 :root[data-format="narrow"] .p-head { min-height: 0; padding-top: 12px; }
 :root[data-format="narrow"] .p-head h1 { font-size: calc(28px * var(--fs)); }
 
+/* Home: the emulator assistant stacks its text over its buttons, within the gutters. */
+:root[data-format="narrow"] .emu-assistant { left: var(--gl); right: var(--gr); width: auto; flex-direction: column; align-items: stretch; }
+:root[data-format="narrow"] .emu-assistant .actions > * { flex: 1 1 auto; justify-content: center; }
+
 /* Game page: one column, cover first, Play full width. */
 :root[data-format="narrow"] .g-top { grid-template-columns: minmax(0, 1fr); gap: 16px; min-height: 0; padding-top: calc(env(safe-area-inset-top, 0px) + 72px); }
-:root[data-format="narrow"] .g-side { display: flex; order: -1; width: 112px; }
-:root[data-format="narrow"] .g-main .actions { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; }
-:root[data-format="narrow"] .g-main .actions [data-act="play"], :root[data-format="narrow"] .g-main .actions [data-act="continue"] { grid-column: 1 / -1; justify-content: center; }
+/* Cover beside its facts, in two columns: one narrow column made the facts taller than the screen. */
+:root[data-format="narrow"] .g-side { display: flex; flex-direction: row; align-items: flex-end; gap: 14px; order: -1; width: auto; }
+:root[data-format="narrow"] .g-side .g-cover { width: 112px; flex: none; }
+:root[data-format="narrow"] .g-side .facts { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; margin: 0; }
+/* Buttons and chips wrap: a fixed grid pushed the emulator chip off a portrait phone. */
+:root[data-format="narrow"] .g-main .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+:root[data-format="narrow"] .g-main .actions > * { flex: 1 1 auto; min-width: 0; justify-content: center; }
+:root[data-format="narrow"] .g-main .actions :is([data-act="play"], [data-act="continue"], [data-act="gamenative"]) { flex-basis: 100%; }
 
 /* Settings and every other page: one column, sections as a scrolling row. */
 :root[data-format="narrow"] .set-cols { grid-template-columns: minmax(0, 1fr); }
@@ -93,3 +103,7 @@
 :root[data-format="narrow"] .set-sec { flex: none; }
 :root[data-format="narrow"] .set-panel { padding: 10px; min-height: 0; }
 :root[data-format="narrow"] .set-sec, :root[data-format="narrow"] .set-item { padding: 11px 12px; font-size: calc(14px * var(--fs)); }
+/* Game folders: path, then its details, one under the other. */
+:root[data-format="narrow"] .set-item[data-root] { flex-direction: column; align-items: flex-start; gap: 4px; }
+:root[data-format="narrow"] .set-item[data-root] > span { overflow-wrap: anywhere; }
+:root[data-format="narrow"] .set-item[data-root] small { text-align: left; }

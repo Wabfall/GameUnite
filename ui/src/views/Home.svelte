@@ -8,7 +8,7 @@
   import type { Hero } from "../layouts/types";
   import { layoutFor } from "../layouts";
   import { collectionName } from "../lib/collections";
-  import { rowState } from "../lib/emulators";
+  import { missingEmulators } from "../lib/emulators";
   import { ago, duration } from "../lib/format";
   import { t } from "../lib/i18n";
   import { art, has, mediaUrl } from "../lib/media";
@@ -58,7 +58,7 @@
         return;
       }
       const list = await api.emulators();
-      assistant = list.filter((r) => r.systems.length > 0 && rowState(r) === "absent" && r.policy === "direct");
+      assistant = missingEmulators(list);
     } catch {
       assistant = [];
     }
@@ -170,13 +170,9 @@
 
 <div bind:this={root}>
   {#if assistant.length && !assistantDismissed}
-    <div
-      class="panel"
-      role="status"
-      style="position: absolute; z-index: 5; top: calc(env(safe-area-inset-top, 0px) + 92px); left: var(--gl); width: min(560px, 80vw); max-height: none; padding: 18px 22px; flex-direction: row; align-items: center; justify-content: space-between; gap: 16px;"
-    >
-      <p style="margin: 0">{t("assistant.emu.title", { n: assistant.length })}</p>
-      <div class="actions" style="flex: none">
+    <div class="panel emu-assistant" role="status">
+      <p>{t("assistant.emu.title", { n: assistant.length })}</p>
+      <div class="actions">
         <button class="fx btn" tabindex="-1" onclick={installAll}>{t("assistant.emu.install")}</button>
         <button class="fx btn" tabindex="-1" onclick={dismissAssistant}>{t("assistant.emu.later")}</button>
       </div>

@@ -306,7 +306,9 @@ pub fn load_sources_with(
         layer_rules(&mut rules, custom_rules, true);
     }
 
-    if !rom_root.is_dir() {
+    // Only the default folder when it is the one read: once the player picked folders, a
+    // missing default (always the case on Android) says nothing.
+    if settings.library.roots.is_empty() && !rom_root.is_dir() {
         warnings.push(format!("ROM folder not found: {}", rom_root.display()));
     }
 

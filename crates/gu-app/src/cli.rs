@@ -485,7 +485,7 @@ pub fn run_console(
             let http = ReqwestHttp::new().map_err(|e| anyhow!(e))?;
             let src = load_sources(settings, home, &paths.systems_dir());
             let mut out = String::new();
-            for row in crate::emulators::rows(paths, &src, &[]) {
+            for row in crate::emulators::rows(paths, &src, &[], &gu_launcher::RealEnv) {
                 if row.update.is_some() && only.as_ref().is_none_or(|o| *o == row.id) {
                     crate::emulators::install_now(paths, &http, &row.id)?;
                     out.push_str(&format!(

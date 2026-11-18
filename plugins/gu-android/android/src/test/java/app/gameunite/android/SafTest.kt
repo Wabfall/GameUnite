@@ -6,6 +6,16 @@ import org.junit.Test
 
 class SafTest {
     @Test
+    fun theDocumentsOfAnIntentAreItsContentUris() {
+        val rom = "content://com.android.externalstorage.documents/tree/primary%3AGames/document/primary%3AGames%2Fgc%2Fa.rvz"
+        assertEquals(
+            listOf(rom),
+            Saf.contentUris(listOf(null, rom, "android.intent.action.VIEW", "/storage/emulated/0/a.iso", rom))
+        )
+        assertEquals(emptyList<String>(), Saf.contentUris(listOf("true", null)))
+    }
+
+    @Test
     fun internalStorageMapsToEmulatedZero() {
         assertEquals(
             "/storage/emulated/0/ROMs/snes",

@@ -393,63 +393,129 @@ fn emulator_names(template: &str) -> Vec<&str> {
     out
 }
 
-/// Label of the first command whose emulator is present; the missing core is installed on
-/// demand by E1, so only the executable is checked.
-/// The first command of the system that can start here: its emulator and, for a RetroArch
-/// command, its core are found (on macOS cores are downloaded one by one, so RetroArch alone
-/// says little).
-fn first_present(src: &Sources, def: &SystemDef, env: &dyn HostEnv) -> Option<String> {
-    let dir = system_dir(def, &src.rom_root);
-    let ctx = LaunchContext {
+/// Emulators are apps on Android: a command can start when each of its `%EMULATOR_…%` is an
+/// installed package. Elsewhere the whole command line must resolve (program and core).
+const ANDROID: bool = cfg!(target_os = "android");
+
+/// What a command starts here (shown next to it, and how variants of one program are told
+/// apart), or why it cannot start.
+fn ready(
+    template: &str,
+    ctx: &LaunchContext,
+    src: &Sources,
+    env: &dyn HostEnv,
+    android: bool,
+) -> Result<String, String> {
+    if !android {
+        return resolve(template, ctx, env)
+            .map(|r| r.program.display().to_string())
+            .map_err(|e| e.to_string());
+    }
+    let mut parts = Vec::new();
+    for name in emulator_names(template) {
+        let found = gu_launcher::find::find_emulator(&src.rules, name, src.espath(), env)
+            .map_err(|e| e.to_string())?;
+        parts.push(found.path.display().to_string());
+    }
+    // RetroArch's cores are in its private folder: they cannot be checked, only named, and
+    // each core stays its own choice.
+    if let Some(core) = template
+        .split_whitespace()
+        .find_map(|w| w.strip_prefix("%EXTRA_LIBRETRO%="))
+    {
+        parts.push(core.rsplit('/').next().unwrap_or(core).to_string());
+    }
+    Ok(parts.join(" · "))
+}
+
+fn probe_ctx<'a>(src: &'a Sources, dir: &'a Path) -> LaunchContext<'a> {
+    LaunchContext {
         rom_root: &src.rom_root,
-        system_dir: &dir,
+        system_dir: dir,
         game_path: "game",
         entry_dir: None,
         espath: src.espath(),
         rules: &src.rules,
-    };
+    }
+}
+
+/// The first command of the system that can start here: its emulator and, for a RetroArch
+/// command, its core are found (on macOS cores are downloaded one by one, so RetroArch alone
+/// says little).
+fn first_present(src: &Sources, def: &SystemDef, env: &dyn HostEnv) -> Option<String> {
+    first_present_on(src, def, env, ANDROID)
+}
+
+fn first_present_on(
+    src: &Sources,
+    def: &SystemDef,
+    env: &dyn HostEnv,
+    android: bool,
+) -> Option<String> {
+    let dir = system_dir(def, &src.rom_root);
+    let ctx = probe_ctx(src, &dir);
     // A shell command ("Native port", "Shortcut or script") runs a script, not a ROM: it is
     // never picked over the system's own default, only kept when it is that default.
     let shell_only = |template: &str| {
         let names = emulator_names(template);
         !names.is_empty() && names.iter().all(|n| n.eq_ignore_ascii_case("OS-SHELL"))
     };
-    def.commands
+    let present: Vec<&gu_esde::systems::CommandDef> = def
+        .commands
         .iter()
         .enumerate()
-        .find(|(i, c)| {
+        .filter(|(i, c)| {
             !emulator_names(&c.template).is_empty()
                 && (*i == 0 || !shell_only(&c.template))
-                && resolve(&c.template, &ctx, env).is_ok()
+                && ready(&c.template, &ctx, src, env, android).is_ok()
         })
-        .and_then(|(_, c)| c.label.clone())
+        .map(|(_, c)| c)
+        .collect();
+    // On Android a RetroArch core cannot be checked, while a standalone app the player
+    // installed for this system can: that app goes first.
+    let retroarch = |c: &&gu_esde::systems::CommandDef| {
+        emulator_names(&c.template)
+            .iter()
+            .any(|n| n.eq_ignore_ascii_case("RETROARCH"))
+    };
+    let pick = if android {
+        present
+            .iter()
+            .find(|c| !retroarch(c))
+            .or_else(|| present.first())
+    } else {
+        present.first()
+    };
+    pick.and_then(|c| c.label.clone())
 }
 
 fn options(src: &Sources, def: &SystemDef, env: &dyn HostEnv) -> Vec<EmulatorOption> {
+    options_on(src, def, env, ANDROID)
+}
+
+fn options_on(
+    src: &Sources,
+    def: &SystemDef,
+    env: &dyn HostEnv,
+    android: bool,
+) -> Vec<EmulatorOption> {
     let dir = system_dir(def, &src.rom_root);
-    let ctx = LaunchContext {
-        rom_root: &src.rom_root,
-        system_dir: &dir,
-        game_path: "game",
-        entry_dir: None,
-        espath: src.espath(),
-        rules: &src.rules,
-    };
+    let ctx = probe_ctx(src, &dir);
     def.commands
         .iter()
         .enumerate()
         .map(|(i, c)| {
             let label = c.label.clone().unwrap_or_else(|| format!("#{}", i + 1));
-            match resolve(&c.template, &ctx, env) {
-                Ok(r) => EmulatorOption {
+            match ready(&c.template, &ctx, src, env, android) {
+                Ok(detail) => EmulatorOption {
                     label,
                     available: true,
-                    detail: r.program.display().to_string(),
+                    detail,
                 },
-                Err(e) => EmulatorOption {
+                Err(detail) => EmulatorOption {
                     label,
                     available: false,
-                    detail: e.to_string(),
+                    detail,
                 },
             }
         })
@@ -485,9 +551,13 @@ fn label_of(def: &SystemDef, prefs: &[Option<&str>]) -> Option<String> {
 }
 
 /// PC games: store games, and ES-DE's shortcut systems (Windows, Steam, Epic), whose only
-/// "emulator" is "Shortcut or script": nothing to choose, nothing to show.
+/// "emulator" is "Shortcut or script", and native Android apps, which start themselves:
+/// nothing to choose, nothing to show.
 fn no_emulator(system: &str) -> bool {
-    matches!(system, PC_SYSTEM | "windows" | "steam" | "epic")
+    matches!(
+        system,
+        PC_SYSTEM | "windows" | "steam" | "epic" | "androidgames" | "androidapps"
+    )
 }
 
 /// Emulators for one game; `None` for a store game.
@@ -502,13 +572,22 @@ pub fn emulator_choice(
         return Ok(None);
     }
     let def = system_def(src, &p.system_id)?;
+    // The same order as `prepare`: the player's choices, then the first emulator present.
+    let present = first_present(src, def, env);
+    let mut prefs = p.emulator_prefs().to_vec();
+    prefs.push(present.as_deref());
+    let current = label_of(def, &prefs);
     Ok(Some(EmulatorChoice {
-        options: player_options(options(src, def, env), label_of(def, &p.emulator_prefs())),
-        current: label_of(def, &p.emulator_prefs()),
+        options: player_options(options(src, def, env), current.clone()),
+        current,
         chosen: p.game_override.clone(),
         fallback: label_of(
             def,
-            &[p.system_override.as_deref(), p.system_alt.as_deref()],
+            &[
+                p.system_override.as_deref(),
+                p.system_alt.as_deref(),
+                present.as_deref(),
+            ],
         ),
     }))
 }
@@ -525,14 +604,16 @@ pub fn system_emulator_choice(
     }
     let def = system_def(src, system)?;
     let (chosen, alt) = lib.system_emulator(system)?;
+    let present = first_present(src, def, env);
+    let current = label_of(
+        def,
+        &[chosen.as_deref(), alt.as_deref(), present.as_deref()],
+    );
     Ok(Some(EmulatorChoice {
-        options: player_options(
-            options(src, def, env),
-            label_of(def, &[chosen.as_deref(), alt.as_deref()]),
-        ),
-        current: label_of(def, &[chosen.as_deref(), alt.as_deref()]),
+        options: player_options(options(src, def, env), current.clone()),
+        current,
         chosen,
-        fallback: label_of(def, &[]),
+        fallback: label_of(def, &[present.as_deref()]),
     }))
 }
 
@@ -552,6 +633,32 @@ pub fn alternatives(
         .filter(|o| o.available && Some(o.label.as_str()) != used)
         .map(|o| o.label)
         .collect()
+}
+
+/// Why the game's file cannot start, from its first bytes (an empty file, an encrypted 3DS
+/// dump); `None` when it looks fine, cannot be read, or is a folder or a store game.
+pub fn rom_issue(
+    src: &Sources,
+    lib: &Library,
+    id: GameId,
+) -> anyhow::Result<Option<crate::rom_check::RomIssue>> {
+    let p = prefs_of(lib, id)?;
+    if no_emulator(&p.system_id) {
+        return Ok(None);
+    }
+    let def = system_def(src, &p.system_id)?;
+    let (dir, _) = launch_dirs(src, &p, def);
+    let (game_path, entry_dir) = launch_path(&p, &dir);
+    if entry_dir.is_some() || is_m3u(&game_path) {
+        return Ok(None);
+    }
+    let Some(head) = src
+        .storage
+        .read_head(&dir.join(&game_path), crate::rom_check::HEAD)
+    else {
+        return Ok(None);
+    };
+    Ok(crate::rom_check::issue(&head, &game_path))
 }
 
 /// Discs of a `.m3u` game, relative to the system folder; empty for other games.
@@ -637,6 +744,7 @@ mod tests {
     #[derive(Default)]
     struct FakeHost {
         files: HashSet<PathBuf>,
+        installed: Vec<String>,
     }
 
     impl HostEnv for FakeHost {
@@ -658,6 +766,124 @@ mod tests {
         fn glob(&self, _pattern: &str) -> Vec<PathBuf> {
             Vec::new()
         }
+        fn installed_packages(&self) -> Vec<String> {
+            self.installed.clone()
+        }
+    }
+
+    /// A GameCube-like system as ES-DE ships it for Android: a RetroArch core first, then
+    /// standalone apps, plus the command of native Android games.
+    fn android_gc(root: &Path, installed: &[&str]) -> (Sources, FakeHost) {
+        let mut src = source(root);
+        let cmd = |label: &str, template: &str| CommandDef {
+            label: Some(label.into()),
+            template: template.into(),
+        };
+        src.systems[0].commands = vec![
+            cmd(
+                "Dolphin",
+                "%EMULATOR_RETROARCH% %EXTRA_LIBRETRO%=%INTERNALDATA%/%ANDROIDPACKAGE%/cores/dolphin_libretro_android.so %EXTRA_ROM%=%ROM%",
+            ),
+            cmd(
+                "Dolphin (Standalone)",
+                "%EMULATOR_DOLPHIN% %ACTION%=android.intent.action.VIEW %DATA%=%ROMSAF%",
+            ),
+            cmd("Dolphin MMJR (Standalone)", "%EMULATOR_DOLPHIN-MMJR% %DATA%=%ROMSAF%"),
+        ];
+        src.rules = gu_esde::find_rules::parse_find_rules(
+            r#"<ruleList>
+                <emulator name="RETROARCH"><rule type="androidpackage">
+                    <entry>com.retroarch/com.retroarch.browser.retroactivity.RetroActivityFuture</entry>
+                </rule></emulator>
+                <emulator name="DOLPHIN"><rule type="androidpackage">
+                    <entry>org.dolphinemu.dolphinemu/.ui.main.MainActivity</entry>
+                </rule></emulator>
+                <emulator name="DOLPHIN-MMJR"><rule type="androidpackage">
+                    <entry>org.mm.jr/org.dolphinemu.dolphinemu.ui.main.MainActivity</entry>
+                </rule></emulator>
+            </ruleList>"#,
+        )
+        .unwrap();
+        let env = FakeHost {
+            installed: installed.iter().map(|p| p.to_string()).collect(),
+            ..Default::default()
+        };
+        (src, env)
+    }
+
+    #[test]
+    fn an_empty_game_file_is_reported_before_launching() {
+        let tmp = tempfile::tempdir().unwrap();
+        let src = source(tmp.path());
+        let (lib, id) = library();
+        std::fs::create_dir_all(tmp.path().join("roms/snes")).unwrap();
+        std::fs::write(tmp.path().join("roms/snes/A.zip"), b"").unwrap();
+        assert_eq!(
+            rom_issue(&src, &lib, id).unwrap(),
+            Some(crate::rom_check::RomIssue::Empty)
+        );
+        std::fs::write(tmp.path().join("roms/snes/A.zip"), b"PK\x03\x04").unwrap();
+        assert_eq!(rom_issue(&src, &lib, id).unwrap(), None);
+        // A file that cannot be read says nothing.
+        std::fs::remove_file(tmp.path().join("roms/snes/A.zip")).unwrap();
+        assert_eq!(rom_issue(&src, &lib, id).unwrap(), None);
+    }
+
+    #[test]
+    fn android_options_are_the_installed_apps() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (src, env) = android_gc(tmp.path(), &["com.retroarch", "org.dolphinemu.dolphinemu"]);
+        let got: Vec<(String, bool)> = options_on(&src, &src.systems[0], &env, true)
+            .into_iter()
+            .map(|o| (o.label, o.available))
+            .collect();
+        assert_eq!(
+            got,
+            vec![
+                ("Dolphin".into(), true),
+                ("Dolphin (Standalone)".into(), true),
+                ("Dolphin MMJR (Standalone)".into(), false),
+            ]
+        );
+        // RetroArch cores stay apart: their core is part of what they start.
+        let ra = &options_on(&src, &src.systems[0], &env, true)[0];
+        assert!(
+            ra.detail.contains("dolphin_libretro_android.so"),
+            "{}",
+            ra.detail
+        );
+    }
+
+    #[test]
+    fn android_prefers_an_installed_standalone_app_over_a_retroarch_core() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (src, env) = android_gc(tmp.path(), &["com.retroarch", "org.dolphinemu.dolphinemu"]);
+        assert_eq!(
+            first_present_on(&src, &src.systems[0], &env, true).as_deref(),
+            Some("Dolphin (Standalone)")
+        );
+        let (src, env) = android_gc(tmp.path(), &["com.retroarch"]);
+        assert_eq!(
+            first_present_on(&src, &src.systems[0], &env, true).as_deref(),
+            Some("Dolphin")
+        );
+        let (src, env) = android_gc(tmp.path(), &[]);
+        assert_eq!(first_present_on(&src, &src.systems[0], &env, true), None);
+    }
+
+    #[test]
+    fn android_app_commands_need_no_emulator() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (mut src, env) = android_gc(tmp.path(), &[]);
+        src.systems[0].commands = vec![CommandDef {
+            label: Some("Android Game".into()),
+            template: "%ANDROIDAPP%=%FILEINJECT%".into(),
+        }];
+        let o = options_on(&src, &src.systems[0], &env, true);
+        assert!(o[0].available);
+        // Their game page offers no emulator to choose.
+        assert!(no_emulator("androidgames") && no_emulator("androidapps"));
+        assert!(!no_emulator("gba"));
     }
 
     fn source(root: &Path) -> Sources {
@@ -750,6 +976,7 @@ mod tests {
     fn env() -> FakeHost {
         FakeHost {
             files: [PathBuf::from(r"C:\RA\retroarch.exe")].into(),
+            ..Default::default()
         }
     }
 

@@ -31,6 +31,7 @@ pub mod remote_client;
 pub mod remote_host;
 pub mod remote_play;
 pub mod resolve;
+pub mod rom_check;
 pub mod roots;
 pub mod save_state;
 pub mod scrape_run;

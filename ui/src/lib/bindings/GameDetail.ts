@@ -27,4 +27,8 @@ storeKey: string | null,
 /**
  * App that can run this game on this device (`GameNative`); filled by the app, Android only.
  */
-localRunner: string | null, };
+localRunner: string | null, 
+/**
+ * Why its file cannot start (`empty`, `encrypted-3ds`); filled by the app from the file.
+ */
+romIssue: string | null, };

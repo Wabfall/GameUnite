@@ -11,7 +11,7 @@
   import { t } from "../lib/i18n";
   import { HEART, PLAY } from "../lib/icons";
   import type { GameQuality } from "../lib/bindings/GameQuality";
-  import { biasLabel, openGameQuality } from "../lib/gamequality";
+  import { biasLabel, hasQuality, isNativeApp, openGameQuality } from "../lib/gamequality";
   import { discName, storeLabel } from "../lib/launch";
   import { biosLines, preflight, type Preflight } from "../lib/preflight";
   import { art, has, mediaUrl } from "../lib/media";
@@ -70,7 +70,7 @@
         api.discs(id).catch(() => []),
         api.resumeState(id).catch(() => null),
       ]);
-      gq = d && d.summary.systemId !== "pcgames" ? await api.gameQuality(id).catch(() => null) : null;
+      gq = d && hasQuality(d.summary.systemId) ? await api.gameQuality(id).catch(() => null) : null;
       warn =
         d && !d.remote && !d.localRunner && d.summary.systemId !== "pcgames"
           ? preflight(d.summary.systemId, choice, await biosLines())
@@ -279,11 +279,17 @@
               {/if}
             </div>
           {/if}
+          {#if d.romIssue}
+            <!-- Told before launching: the emulator would only show its own error. -->
+            <p class="g-note rom-issue" data-rom-issue={d.romIssue}>
+              {t(d.romIssue === "empty" ? "game.warn.rom_empty" : "game.warn.rom_encrypted")}
+            </p>
+          {/if}
           {#if d.localRunner}<p class="g-note">{t("androidApps.note")}</p>{/if}
           {#if d.description}<p class="desc">{d.description}</p>{/if}
         </div>
         <aside class="g-side">
-          {#if has(g, "cover")}
+          {#if has(g, "cover") && !isNativeApp(g.systemId)}
             <img class="g-cover" class:ld={coverLoaded} src={mediaUrl(g.id, "cover", "poster")} alt="" onload={() => (coverLoaded = true)} />
           {/if}
           <dl class="facts">

@@ -132,6 +132,8 @@ pub struct GameDetail {
     pub store_key: Option<String>,
     /// App that can run this game on this device (`GameNative`); filled by the app, Android only.
     pub local_runner: Option<String>,
+    /// Why its file cannot start (`empty`, `encrypted-3ds`); filled by the app from the file.
+    pub rom_issue: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -694,6 +696,7 @@ impl Library {
                     ),
                     store_key: r.get(18)?,
                     local_runner: None,
+                    rom_issue: None,
                 })
             },
         )?;
