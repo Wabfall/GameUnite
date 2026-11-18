@@ -154,7 +154,6 @@
   "bios.state.ok": "存在",
   "bios.state.unknown": "是否存在不确定",
   "bios.state.missing": "缺失",
-  "assistant.emu.title": "{n} 台游戏机有游戏但没有模拟器",
   "assistant.emu.install": "全部安装",
   "assistant.emu.later": "稍后",
   "assistant.emu.started": "正在安装 {n} 个模拟器",
@@ -1163,5 +1162,7 @@
   "set.licenses": "第三方许可",
   "licenses.loading": "正在加载许可…",
   "licenses.failed": "无法显示许可",
-  "set.language.beta": "{name}（测试版）"
+  "set.language.beta": "{name}（测试版）",
+  "assistant.emu.title.one": "{n} 台游戏机有游戏但没有模拟器",
+  "assistant.emu.title.other": "{n} 台游戏机有游戏但没有模拟器"
 }

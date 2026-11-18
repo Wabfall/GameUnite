@@ -68,6 +68,14 @@ describe("i18n", () => {
     expect(plural("meta.games", 1)).toBe("ゲーム 1 本");
   });
 
+  it("the home's emulator banner counts its consoles", () => {
+    setLanguage("en");
+    expect(plural("assistant.emu.title", 1)).toBe("1 console has games but no emulator");
+    expect(plural("assistant.emu.title", 3)).toBe("3 consoles have games but no emulator");
+    setLanguage("fr");
+    expect(plural("assistant.emu.title", 1)).toBe("1 console a des jeux mais pas d'émulateur");
+  });
+
   it("system codes pick the language by its first part; unknown ones fall back to English", () => {
     expect(resolveLanguage("pt-BR").id).toBe("pt");
     expect(resolveLanguage("zh_CN").id).toBe("zh");

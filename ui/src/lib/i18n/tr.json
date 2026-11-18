@@ -154,7 +154,6 @@
   "bios.state.ok": "Mevcut",
   "bios.state.unknown": "Varlığı belirsiz",
   "bios.state.missing": "Eksik",
-  "assistant.emu.title": "{n} konsolda oyun var ama emülatör yok",
   "assistant.emu.install": "Tümünü yükle",
   "assistant.emu.later": "Daha sonra",
   "assistant.emu.started": "{n} emülatör yükleniyor",
@@ -1163,5 +1162,7 @@
   "set.licenses": "Üçüncü taraf lisansları",
   "licenses.loading": "Lisanslar yükleniyor…",
   "licenses.failed": "Lisanslar gösterilemiyor",
-  "set.language.beta": "{name} (beta)"
+  "set.language.beta": "{name} (beta)",
+  "assistant.emu.title.one": "{n} konsolda oyun var ama emülatör yok",
+  "assistant.emu.title.other": "{n} konsolda oyun var ama emülatör yok"
 }

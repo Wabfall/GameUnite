@@ -154,7 +154,6 @@
   "bios.state.ok": "Presente",
   "bios.state.unknown": "Presença incerta",
   "bios.state.missing": "Ausente",
-  "assistant.emu.title": "{n} consoles têm jogos mas nenhum emulador",
   "assistant.emu.install": "Instalar todos",
   "assistant.emu.later": "Mais tarde",
   "assistant.emu.started": "Instalando {n} emulador(es)",
@@ -1163,5 +1162,7 @@
   "set.licenses": "Licenças de terceiros",
   "licenses.loading": "A carregar as licenças…",
   "licenses.failed": "Não é possível mostrar as licenças",
-  "set.language.beta": "{name} (beta)"
+  "set.language.beta": "{name} (beta)",
+  "assistant.emu.title.one": "{n} console tem jogos mas nenhum emulador",
+  "assistant.emu.title.other": "{n} consoles têm jogos mas nenhum emulador"
 }

@@ -164,7 +164,6 @@
   "bios.state.ok": "Є",
   "bios.state.unknown": "Наявність не визначено",
   "bios.state.missing": "Відсутній",
-  "assistant.emu.title": "Консолей з іграми, але без емулятора: {n}",
   "assistant.emu.install": "Встановити всі",
   "assistant.emu.later": "Пізніше",
   "assistant.emu.started": "Встановлюється емуляторів: {n}",
@@ -1195,5 +1194,9 @@
   "set.licenses": "Сторонні ліцензії",
   "licenses.loading": "Завантаження ліцензій…",
   "licenses.failed": "Не вдається показати ліцензії",
-  "set.language.beta": "{name} (бета)"
+  "set.language.beta": "{name} (бета)",
+  "assistant.emu.title.one": "Консолей з іграми, але без емулятора: {n}",
+  "assistant.emu.title.other": "Консолей з іграми, але без емулятора: {n}",
+  "assistant.emu.title.few": "Консолей з іграми, але без емулятора: {n}",
+  "assistant.emu.title.many": "Консолей з іграми, але без емулятора: {n}"
 }

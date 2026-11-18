@@ -10,7 +10,7 @@
   import { collectionName } from "../lib/collections";
   import { missingEmulators } from "../lib/emulators";
   import { ago, duration } from "../lib/format";
-  import { t } from "../lib/i18n";
+  import { plural, t } from "../lib/i18n";
   import { art, has, mediaUrl } from "../lib/media";
   import { ui } from "../lib/ui.svelte";
 
@@ -171,7 +171,7 @@
 <div bind:this={root}>
   {#if assistant.length && !assistantDismissed}
     <div class="panel emu-assistant" role="status">
-      <p>{t("assistant.emu.title", { n: assistant.length })}</p>
+      <p>{plural("assistant.emu.title", assistant.length)}</p>
       <div class="actions">
         <button class="fx btn" tabindex="-1" onclick={installAll}>{t("assistant.emu.install")}</button>
         <button class="fx btn" tabindex="-1" onclick={dismissAssistant}>{t("assistant.emu.later")}</button>

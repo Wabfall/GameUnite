@@ -164,7 +164,6 @@
   "bios.state.ok": "Obecny",
   "bios.state.unknown": "Obecność niepewna",
   "bios.state.missing": "Brak",
-  "assistant.emu.title": "Konsole z grami, ale bez emulatora: {n}",
   "assistant.emu.install": "Zainstaluj wszystkie",
   "assistant.emu.later": "Później",
   "assistant.emu.started": "Instalowanie emulatorów: {n}",
@@ -1195,5 +1194,9 @@
   "set.licenses": "Licencje stron trzecich",
   "licenses.loading": "Wczytywanie licencji…",
   "licenses.failed": "Nie można wyświetlić licencji",
-  "set.language.beta": "{name} (beta)"
+  "set.language.beta": "{name} (beta)",
+  "assistant.emu.title.one": "Konsole z grami, ale bez emulatora: {n}",
+  "assistant.emu.title.other": "Konsole z grami, ale bez emulatora: {n}",
+  "assistant.emu.title.few": "Konsole z grami, ale bez emulatora: {n}",
+  "assistant.emu.title.many": "Konsole z grami, ale bez emulatora: {n}"
 }
