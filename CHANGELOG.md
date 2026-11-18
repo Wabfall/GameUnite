@@ -1,0 +1,48 @@
+# Changelog
+
+What changes from one GameUnite release to the next. Versions follow [Semantic Versioning](https://semver.org/); a version with a suffix (`0.5.0-rc.1`) is a release candidate, published as a GitHub pre-release and never offered as an update.
+
+## 0.5.0-rc.1 (release candidate, 18 November 2026)
+
+The first release for every platform: Windows, macOS, Linux (AppImage, Steam Deck) and Android. Versions 0.2.0 to 0.4.0 were never published.
+
+### Library and launching
+
+- Standalone launcher: library folders scanned and ROMs recognised from built-in system definitions (no ES-DE needed), with optional import from ES-DE, RetroBat, LaunchBox, Pegasus and Playnite.
+- PC games from Steam, Epic, GOG and the other store clients, with store accounts and owned games; installing store games from GameUnite (Steam, Epic, GOG, the clients).
+- Launching in full screen, in a window or as the emulator decides; Continue / New game, sleep while playing, an exit combo (Select + Start twice) and closing the game from the menu.
+- Library management: scraper (box art, screenshots, descriptions), PDF manuals, cover changes, favourites and collections.
+- Checked on a 3,000-game library: one compositing layer per tile keeps scrolling smooth.
+
+### Emulation
+
+- Installs open-source emulators and RetroArch cores from a catalogue with pinned SHA-256 hashes, guided downloads where the license forbids redistribution, BIOS checked by MD5 (never downloaded), PS3 firmware before RPCS3, and update checks for installed emulators.
+- Before each launch: controllers for players 1 to 4 with the same shortcuts in every emulator, graphics quality for the GPU and screen (resolution scale, 60 fps and widescreen patches), and RetroAchievements; every key written is tracked and `--release` puts the original files back.
+
+### Platforms
+
+- macOS: universal app (Intel and Apple Silicon) in a DMG, signed ad hoc, emulators installed and configured.
+- Linux and Steam Deck: AppImage, Gaming Mode, emulators installed and configured.
+- Android: handhelds, phones and TV boxes (arm64); emulators and setup on Android, native Android games and PC games through GameNative, touch-only use without a pad, screen formats for phones, foldables, tablets and handhelds.
+- Remote play: GameUnite as a host, clients on desktop and Android through Moonlight, installing games on the host from a client.
+
+### Interface
+
+- First-run setup that asks how you play and sets up only that.
+- The Salon look: new setup, top bar, settings, drawers and theme cards; themes can be duplicated and customised (Néon example theme).
+- 14 languages: English, French, German, Spanish, Italian, Portuguese, Dutch, Polish, Russian, Ukrainian, Turkish, Japanese, Korean and Chinese. Navigation sounds.
+- Sign in to Steam and RetroAchievements from a phone (QR code).
+
+### Updates, security and privacy
+
+- Updates on by default on Windows, macOS and Linux (signed, verified before installing; Settings › About to switch off); Android checks the latest release and hands the APK to the system installer.
+- Security audit: limits on pairing attempts, private files readable by their owner only, safe names when extracting archives.
+- Crashes are written to the log file; the installers carry the license texts of every bundled library.
+
+### Fixed in this release candidate
+
+- Android: a copy installed from a release candidate is offered the final release (`0.5.0` is newer than `0.5.0-rc.1`).
+
+## 0.1.0 (13 November 2026)
+
+- First Android APK, signed with the project's release key.
