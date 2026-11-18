@@ -1,13 +1,12 @@
 <script lang="ts">
   import { locale, t } from "../lib/i18n";
-  import { HEART, SEARCH, SLIDERS } from "../lib/icons";
-  import { TABS, ui, type Tab } from "../lib/ui.svelte";
+  import { GEAR, TAB_ICONS } from "../lib/icons";
+  import { TABS, ui } from "../lib/ui.svelte";
   import { overall } from "../lib/downloads";
   import DownloadRing from "./DownloadRing.svelte";
   import InstallProgress from "./InstallProgress.svelte";
 
   let { el = $bindable(), gone }: { el?: HTMLElement; gone: boolean } = $props();
-  const icons: Partial<Record<Tab, string>> = { favorites: HEART, search: SEARCH };
   let now = $state(new Date());
   $effect(() => {
     const h = setInterval(() => (now = new Date()), 15000);
@@ -28,13 +27,22 @@
         tabindex="-1"
         onclick={() => ui.switchTab(tab, true)}
       >
-        {#if icons[tab]}
-          <svg viewBox="0 0 24 24"><path d={icons[tab]} /></svg><span>{t(`tabs.${tab}`)}</span>
-        {:else}
-          {t(`tabs.${tab}`)}
-        {/if}
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={TAB_ICONS[tab]} /></svg><span>{t(`tabs.${tab}`)}</span>
       </button>
     {/each}
+    {#if ui.mode === "full"}
+      <span class="sep" aria-hidden="true"></span>
+      <button
+        class="fx top-set"
+        data-act="settings"
+        tabindex="-1"
+        title={t("settings.title")}
+        aria-label={t("settings.title")}
+        onclick={() => (ui.top?.kind === "settings" ? undefined : ui.open({ kind: "settings" }))}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d={GEAR} /></svg>
+      </button>
+    {/if}
   </nav>
   {#if ui.scrapeStatus && (ui.scrapeStatus.running || ui.scrapeStatus.queued > 0) && !ui.scrapeStatus.paused}
     <span class="scrape-dot" title={t("scraper.title.running")}>⟳ {ui.scrapeStatus.queued}</span>
@@ -46,18 +54,6 @@
     </button>
   {/if}
   <InstallProgress />
-  {#if ui.mode === "full"}
-    <button
-      class="fx top-set"
-      data-act="settings"
-      tabindex="-1"
-      title={t("settings.title")}
-      aria-label={t("settings.title")}
-      onclick={() => (ui.top?.kind === "settings" ? undefined : ui.open({ kind: "settings" }))}
-    >
-      <svg viewBox="0 0 24 24"><path d={SLIDERS} /></svg>
-    </button>
-  {/if}
   {#if ui.touchOnly || ui.capabilities?.platform === "android" || (ui.format === "narrow" && !ui.pad)}
     <!-- Android's overflow button (⋮): the options of the screen; a long press on a game gives its own. -->
     <button

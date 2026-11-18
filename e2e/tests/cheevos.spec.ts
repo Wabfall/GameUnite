@@ -127,6 +127,8 @@ test.describe("succès RetroAchievements", () => {
     await expect(gu.view.locator(".settings")).toBeVisible();
     await gu.view.locator('.set-sec[data-sec="cheevos"]').click();
     await gu.view.locator('.set-panel .set-item[data-item="login"]').click();
+    // The sign-in opens on the phone's QR code first (49ef3e8): type on this device instead.
+    await gu.modal.getByRole("button", { name: "Taper ici plutôt" }).click();
 
     await gu.typeText("me");
     await gu.typeText("webapi-key");

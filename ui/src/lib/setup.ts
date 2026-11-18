@@ -18,7 +18,7 @@ export const STEP_ORDER: Step[] = [
 ];
 
 /** The ways of playing asked first: they decide which screens follow. */
-export type Way = "pc" | "emulation" | "remote" | "host";
+export type Way = "pc" | "emulation" | "android" | "remote" | "host";
 
 /**
  * What the user sees: one screen answers one or more steps of the core
@@ -70,7 +70,7 @@ type AnyInfo = Record<string, unknown> | null | undefined;
 export function availableWays(caps: Capabilities | null): Way[] {
   const platform = caps?.platform ?? "windows";
   const pc = (caps?.stores.length ?? 1) > 0;
-  if (platform === "android") return ["emulation", "remote"];
+  if (platform === "android") return ["emulation", "android", "remote"];
   if (platform === "macos") return ["remote", ...(pc ? (["pc"] as Way[]) : []), "emulation"];
   return [...(pc ? (["pc"] as Way[]) : []), "emulation", "remote", "host"];
 }
@@ -90,6 +90,7 @@ export function detectedWays(infos: StepInfos, caps: Capabilities | null): Way[]
   const roms = (infos.roms ?? {}) as { candidates?: { counts?: Record<string, number> }[] };
   const romsFound = (roms.candidates ?? []).some((c) => Object.values(c.counts ?? {}).some((n) => n > 0));
   if (romsFound || hasExisting(infos.existing) || caps?.platform === "android") found.add("emulation");
+  if (caps?.platform === "android") found.add("android");
   const remote = (infos.remote ?? {}) as { found?: unknown[]; paired?: unknown[] };
   if ((remote.found?.length ?? 0) > 0 || (remote.paired?.length ?? 0) > 0) found.add("remote");
   const host = (infos.host ?? {}) as { enabled?: boolean; apollo?: { installed?: boolean } };

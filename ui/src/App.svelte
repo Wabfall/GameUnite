@@ -844,6 +844,7 @@
   <div
     id="modal"
     class="modal-wrap"
+    class:drawer={m.kind === "choice"}
     onclick={(e) => {
       if (e.target === e.currentTarget && m.kind !== "capture") void ui.closeModal();
     }}

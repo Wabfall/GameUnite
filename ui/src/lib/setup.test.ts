@@ -39,7 +39,7 @@ describe("setup ways of playing", () => {
   it("offers what each platform can do, most likely first", () => {
     expect(availableWays(windows)).toEqual(["pc", "emulation", "remote", "host"]);
     expect(availableWays(caps("macos", ["steam"]))).toEqual(["remote", "pc", "emulation"]);
-    expect(availableWays(caps("android"))).toEqual(["emulation", "remote"]);
+    expect(availableWays(caps("android"))).toEqual(["emulation", "android", "remote"]);
     // No store on this platform: no PC games card.
     expect(availableWays(caps("linux"))).toEqual(["emulation", "remote", "host"]);
   });
@@ -57,7 +57,7 @@ describe("setup ways of playing", () => {
     expect(detectedWays({ roms: { candidates: [{ path: "D:\\x", counts: { snes: 0 } }] } }, windows)).toEqual([]);
     expect(detectedWays({ existing: { found: true, games: 12 } }, windows)).toEqual(["emulation"]);
     // Android always plays emulated games; it never shares.
-    expect(detectedWays({ host: { apollo: { installed: true } } }, caps("android"))).toEqual(["emulation"]);
+    expect(detectedWays({ host: { apollo: { installed: true } } }, caps("android"))).toEqual(["emulation", "android"]);
   });
 
   it("shows only the screens of the ways chosen", () => {

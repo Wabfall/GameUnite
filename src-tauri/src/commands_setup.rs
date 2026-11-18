@@ -198,7 +198,7 @@ fn summary_facts(app: &AppHandle) -> SummaryFacts {
 }
 
 /// The ways of playing the profile step accepts.
-const WAYS: [&str; 4] = ["pc", "emulation", "remote", "host"];
+const WAYS: [&str; 5] = ["pc", "emulation", "android", "remote", "host"];
 
 fn step_info(app: &AppHandle, step: Step) -> anyhow::Result<serde_json::Value> {
     let state = &*app.state::<AppState>();
@@ -374,6 +374,13 @@ fn apply_step(app: &AppHandle, step: Step, answers: &serde_json::Value) -> anyho
                 .into_iter()
                 .filter(|w| WAYS.contains(&w.as_str()))
                 .collect();
+            // Android only: "Android games" is the way that lists the installed games.
+            if cfg!(target_os = "android") {
+                state.settings_set(
+                    "androidApps.games",
+                    serde_json::json!(chosen.iter().any(|w| w == "android")),
+                )?;
+            }
             gu_app::setup::remember(
                 &state.paths.setup_path(),
                 PROFILE_KEY,

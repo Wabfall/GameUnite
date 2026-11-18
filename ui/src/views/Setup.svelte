@@ -331,6 +331,14 @@
 </script>
 
 <div class="scroller setup" class:touch={ui.touchOnly}>
+  <div class="setup-bg" aria-hidden="true"></div>
+  {#if current === "welcome" || current === "summary"}
+    <!-- Colour tiles stand for the games (no picture is shipped, none is known yet). -->
+    <div class="wall" class:ready={current === "summary"} aria-hidden="true">
+      {#each Array(current === "summary" ? 22 : 40) as _, i (i)}<i class={`c${(i * 5 + (i >> 3)) % 6}`}></i>{/each}
+    </div>
+    <div class="wall-shade" aria-hidden="true"></div>
+  {/if}
   {#if picking}
     <FolderPicker
       start={null}
@@ -344,12 +352,6 @@
     />
   {:else}
     <div class="inner setup-shell">
-      <ol class="setup-journey" aria-label={t("setup.progress", { n: pos.index, total: pos.total })}>
-        {#each screens as s, i (s)}
-          <li class:on={s === current} class:done={i < pos.index - 1}>{t(`setup.journey.${s}`)}</li>
-        {/each}
-      </ol>
-
       {#if !current}
         <p class="note">{t("setup.loading")}</p>
       {:else}
@@ -420,108 +422,231 @@
           {nextLabel}
         </button>
       </div>
+      <ol class="setup-journey" aria-label={t("setup.progress", { n: pos.index, total: pos.total })}>
+        {#each screens as s, i (s)}
+          <li class:on={s === current} class:done={i < pos.index - 1}>{t(`setup.journey.${s}`)}</li>
+        {/each}
+      </ol>
     </div>
   {/if}
 </div>
 
 <style>
-  .setup-shell {
-    padding-bottom: 0;
-    min-height: 100%;
-    box-sizing: border-box;
-    max-width: 1280px;
-    margin: 0 auto;
-    gap: clamp(18px, 3vh, 32px);
-  }
-  .setup-journey {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px 18px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    font-size: calc(12px * var(--fs));
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--fg-faint);
-  }
-  .setup-journey li {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .setup-journey li::before {
-    content: "";
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: currentColor;
-    opacity: 0.5;
-  }
-  .setup-journey li.done {
-    color: var(--fg-dim);
-  }
-  .setup-journey li.done::before {
-    opacity: 1;
-  }
-  .setup-journey li.on {
+  /* The setup keeps its own look whatever the theme (Salon, fixed): the theme only starts to
+     apply once the setup is over. Same variables as the default Salon theme, set here so that
+     they win over the ones the theme puts on <html>. */
+  .setup {
+    --ink: #0b0c10;
+    --ink-rgb: 11, 12, 16;
+    --ink-2: #15171d;
+    --glass: rgba(42, 44, 54, 0.55);
+    --glass-hi: rgba(255, 255, 255, 0.16);
+    --fg: #f4f5f7;
+    --fg-rgb: 244, 245, 247;
+    --fg-dim: rgba(244, 245, 247, 0.64);
+    --fg-faint: rgba(244, 245, 247, 0.4);
+    --accent: #f4f5f7;
+    --on-accent: #0b0c10;
+    --heart: #ff5a6e;
+    --display: "Inter Tight", "SF Pro Display", system-ui, sans-serif;
+    --text: "Inter", "SF Pro Text", system-ui, sans-serif;
+    --rk: 1;
+    --focus-scale: 1.06;
+    --focus-tilt: 0;
+    --focus-glow: transparent;
+    --focus-glow-size: 0px;
+    --focus-outline: 0px;
+    --focus-shadow: 0.55;
+    --focus-anim: none;
     color: var(--fg);
+    font-family: var(--text);
+    background: var(--ink);
+    z-index: 4;
   }
-  .setup-journey li.on::before {
-    opacity: 1;
-    box-shadow: 0 0 0 4px rgba(var(--fg-rgb), 0.18);
+  .setup-bg {
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 60% 66% at 50% 48%, rgba(42, 44, 54, 0.55) 0%, rgba(11, 12, 16, 0.9) 70%, #0b0c10 100%),
+      #0b0c10;
+  }
+  .wall {
+    position: fixed;
+    left: -12%;
+    top: -30%;
+    width: 124%;
+    display: grid;
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    gap: 22px;
+    transform: rotate(-8deg);
+    filter: blur(1px) brightness(0.8) saturate(1.1);
+    opacity: 0.55;
+  }
+  .wall.ready {
+    left: -3%;
+    top: 36px;
+    width: 106%;
+    grid-template-columns: repeat(11, minmax(0, 1fr));
+    gap: 18px;
+    transform: none;
+    filter: brightness(0.66) saturate(1.1);
+  }
+  .wall i {
+    display: block;
+    height: 250px;
+    border-radius: 18px;
+  }
+  .wall.ready i {
+    height: 180px;
+    border-radius: 16px;
+  }
+  .wall i:nth-child(3n + 1) {
+    height: 190px;
+  }
+  .wall.ready i:nth-child(2n) {
+    margin-top: 26px;
+  }
+  .c0 {
+    background: linear-gradient(160deg, #3b5b8c, #1b2a44);
+  }
+  .c1 {
+    background: linear-gradient(160deg, #7a3f5a, #34192a);
+  }
+  .c2 {
+    background: linear-gradient(160deg, #3f6e55, #1a3226);
+  }
+  .c3 {
+    background: linear-gradient(160deg, #7a5a2e, #362713);
+  }
+  .c4 {
+    background: linear-gradient(160deg, #54458a, #241d40);
+  }
+  .c5 {
+    background: linear-gradient(160deg, #2f6f78, #14313a);
+  }
+  .wall-shade {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(
+      ellipse 60% 66% at 50% 48%,
+      rgba(11, 12, 16, 0.5) 0%,
+      rgba(11, 12, 16, 0.88) 66%,
+      #0b0c10 100%
+    );
+  }
+  @media (max-width: 640px) {
+    .wall,
+    .wall.ready {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      top: -10%;
+    }
+    .wall i,
+    .wall.ready i {
+      height: 170px;
+    }
+  }
+  @media (max-height: 520px) {
+    .wall i,
+    .wall.ready i {
+      height: 120px;
+    }
+    /* Back and Skip are the hints (and the touch bar's buttons): only the main action stays. */
+    .setup-actions .btn.ghost {
+      display: none;
+    }
+  }
+  .setup-shell {
+    position: relative;
+    z-index: 1;
+    padding: 0;
+    min-height: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
   }
   .setup-body {
     flex: 1;
-    display: grid;
-    grid-template-columns: minmax(240px, 0.8fr) minmax(0, 1.3fr);
-    gap: clamp(24px, 4vw, 72px);
-    align-items: start;
-  }
-  .setup-intro {
-    position: sticky;
-    top: 0;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: none;
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    align-items: center;
+    justify-content: safe center;
+    gap: 30px;
+    padding: 56px max(72px, var(--gl)) 16px;
+  }
+  .setup-body::-webkit-scrollbar {
+    display: none;
+  }
+  .setup-intro {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    text-align: center;
   }
   .setup-intro h1 {
     margin: 0;
     font-family: var(--display);
     font-weight: 800;
-    font-size: calc(clamp(30px, 4vw, 58px) * var(--fs));
+    font-size: calc(clamp(28px, 3.1vw, 44px) * var(--fs));
     letter-spacing: -0.025em;
-    line-height: 1.02;
+    line-height: 1.04;
+    text-wrap: balance;
   }
   .lede {
     margin: 0;
-    max-width: 42ch;
+    max-width: 58ch;
     font-size: calc(16px * var(--fs));
     line-height: 1.5;
     color: var(--fg-dim);
+    text-wrap: pretty;
   }
   .setup-main {
     min-width: 0;
+    width: min(880px, 100%);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
   }
   .setup-actions {
-    position: sticky;
-    bottom: 0;
-    z-index: 3;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    /* Clear of the button hints, fixed in the bottom-right corner. */
-    padding: 18px 0 64px;
-    background: linear-gradient(to bottom, transparent, rgba(var(--ink-rgb), 0.85) 35%);
+    flex: none;
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: center;
+    justify-items: center;
+    gap: 2px 18px;
+    padding: 8px 72px 92px;
   }
   .setup.touch .setup-actions {
-    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(36px + env(safe-area-inset-bottom, 0px));
   }
   .spacer {
-    flex: 1;
+    display: none;
   }
-  .btn.ghost {
+  .setup-actions .btn {
+    min-width: 240px;
+    height: 48px;
+    padding: 0 26px;
+    justify-content: center;
+    border-radius: 999px;
+    font-size: calc(16px * var(--fs));
+    font-weight: 600;
+    background: rgba(255, 255, 255, 0.16);
+  }
+  /* Continue comes first, whatever the order in the markup. */
+  .setup-actions .btn.primary {
+    order: -1;
+    grid-column: 1 / -1;
+  }
+  .setup-actions .btn.ghost {
+    order: 0;
+    min-width: 0;
+    height: 44px;
     background: none;
     color: var(--fg-dim);
   }
@@ -529,10 +654,9 @@
     background: var(--glass-hi);
     color: var(--fg);
   }
-  .btn.primary {
-    min-width: 180px;
-    justify-content: center;
-    background: var(--glass-hi);
+  .setup.touch .btn.primary {
+    background: var(--accent);
+    color: var(--on-accent);
   }
   .btn.primary:global(.f) {
     background: var(--accent);
@@ -541,24 +665,92 @@
   .btn:disabled {
     opacity: 0.5;
   }
-  /* A phone, or a narrow window: one column, the buttons under the thumb. */
+  /* Dots for the steps: the labels stay for screen readers. */
+  .setup-journey {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 40px;
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    pointer-events: none;
+  }
+  .setup.touch .setup-journey {
+    top: calc(28px + env(safe-area-inset-top, 0px));
+    bottom: auto;
+  }
+  .setup-journey li {
+    font-size: 0;
+    width: 8px;
+    height: 8px;
+    border-radius: 4px;
+    background: rgba(var(--fg-rgb), 0.3);
+  }
+  .setup-journey li.done {
+    background: rgba(var(--fg-rgb), 0.62);
+  }
+  .setup-journey li.on {
+    width: 26px;
+    background: var(--fg);
+  }
+  /* A phone, or a narrow window: the buttons under the thumb. */
   @media (max-width: 820px) {
     .setup-body {
-      grid-template-columns: 1fr;
+      justify-content: flex-start;
+      padding: 84px 20px 12px;
+      gap: 20px;
     }
-    .setup-intro {
-      position: static;
+    .setup-actions {
+      padding: 8px 20px 54px;
+    }
+    .setup.touch .setup-actions {
+      padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+    }
+    .setup-actions .btn.primary {
+      width: 100%;
+    }
+  }
+  /* Phone held sideways: the main button goes to the corner, the title shrinks. */
+  @media (max-height: 520px) {
+    .setup-body {
+      justify-content: flex-start;
+      padding: 46px 24px 8px;
+      gap: 12px;
+      margin-bottom: 56px;
+    }
+    .setup-intro h1 {
+      font-size: calc(24px * var(--fs));
+    }
+    .lede {
+      font-size: calc(13px * var(--fs));
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .setup-actions {
+      position: absolute;
+      right: 20px;
+      bottom: 6px;
+      padding: 0;
+      flex-direction: row;
     }
     .setup-actions .btn {
-      min-height: 48px;
-    }
-    .btn.primary {
-      flex: 1;
+      height: 40px;
       min-width: 0;
+      font-size: calc(15px * var(--fs));
     }
-    /* No room to grow on a phone: the colour shows the focus. */
-    .setup-actions .btn:global(.f) {
-      transform: none;
+    .setup-actions .btn.primary {
+      width: auto;
+    }
+    .setup-journey {
+      top: 22px;
+      bottom: auto;
     }
   }
 
@@ -567,8 +759,8 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
-    padding: 16px;
-    border-radius: calc(20px * var(--rk));
+    padding: 12px;
+    border-radius: 16px;
     background: var(--glass);
     backdrop-filter: blur(30px);
     -webkit-backdrop-filter: blur(30px);
@@ -576,14 +768,15 @@
   .setup :global(.setup-label) {
     margin: 10px 4px 4px;
     font-size: calc(12px * var(--fs));
-    font-weight: 600;
-    letter-spacing: 0.06em;
+    font-weight: 700;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--fg-faint);
+    color: rgba(var(--fg-rgb), 0.52);
   }
   .setup :global(.setup-card .set-item) {
-    min-height: 48px;
+    min-height: 56px;
     box-sizing: border-box;
+    border-radius: 12px;
   }
   .setup :global(.setup-row) {
     flex: 1;
@@ -605,19 +798,19 @@
     border-radius: 999px;
     font-size: calc(12px * var(--fs));
     font-weight: 600;
-    background: rgba(var(--fg-rgb), 0.1);
-    color: var(--fg-dim);
+    background: rgba(var(--fg-rgb), 0.12);
+    color: rgba(var(--fg-rgb), 0.86);
   }
   .setup :global(.pill.ok) {
     background: rgba(52, 199, 89, 0.18);
-    color: #6fe08f;
+    color: #7fe39a;
   }
   .setup :global(.pill.warn) {
     background: rgba(255, 159, 10, 0.18);
     color: #ffc266;
   }
   .setup :global(.set-item.f .pill) {
-    background: rgba(var(--ink-rgb), 0.12);
+    background: rgba(var(--ink-rgb), 0.1);
     color: var(--on-accent);
   }
 </style>
