@@ -704,7 +704,7 @@ esrap 2.4.0 | MIT | T418
 is-reference 3.0.3 | MIT (standard MIT text: the package ships no license file) | T419
 locate-character 3.0.0 | MIT (standard MIT text: the package ships no license file) | T419
 magic-string 1.4.5 | MIT | T420
-pdfjs-dist 6.5.438 | Apache-2.0 | T119
+pdfjs-dist 4.10.38 | Apache-2.0 | T119
 svelte 5.57.3 | MIT | T421
 zimmerframe 1.1.5 | MIT | T422
 
