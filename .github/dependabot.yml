@@ -22,6 +22,12 @@ updates:
     groups:
       ui:
         patterns: ["*"]
+    ignore:
+      # pdfjs-dist 5+ needs JavaScript the WebViews of macOS 13 and of Ubuntu 22.04 / SteamOS lack
+      # (Promise.withResolvers, Map.getOrInsertComputed) and changed the API the manual viewer uses:
+      # a major version only after testing the manual viewer on every platform.
+      - dependency-name: pdfjs-dist
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
