@@ -12,21 +12,24 @@ export interface Language {
   name: string;
   /** BCP 47 tag for dates, numbers and plural rules. */
   locale: string;
+  /** Translated by agents and not yet read by a native speaker: "(beta)" in the language list.
+   * Drop it once someone who speaks the language has read the whole file. */
+  beta?: true;
 }
 
 export const LANGUAGES: readonly Language[] = [
   { id: "en", name: "English", locale: "en-GB" },
   { id: "fr", name: "Français", locale: "fr-FR" },
-  { id: "de", name: "Deutsch", locale: "de-DE" },
-  { id: "es", name: "Español", locale: "es-ES" },
-  { id: "it", name: "Italiano", locale: "it-IT" },
-  { id: "pt", name: "Português (Brasil)", locale: "pt-BR" },
-  { id: "nl", name: "Nederlands", locale: "nl-NL" },
-  { id: "pl", name: "Polski", locale: "pl-PL" },
-  { id: "ru", name: "Русский", locale: "ru-RU" },
-  { id: "uk", name: "Українська", locale: "uk-UA" },
-  { id: "tr", name: "Türkçe", locale: "tr-TR" },
-  { id: "ja", name: "日本語", locale: "ja-JP" },
-  { id: "ko", name: "한국어", locale: "ko-KR" },
-  { id: "zh", name: "简体中文", locale: "zh-CN" },
+  { id: "de", name: "Deutsch", locale: "de-DE", beta: true },
+  { id: "es", name: "Español", locale: "es-ES", beta: true },
+  { id: "it", name: "Italiano", locale: "it-IT", beta: true },
+  { id: "pt", name: "Português (Brasil)", locale: "pt-BR", beta: true },
+  { id: "nl", name: "Nederlands", locale: "nl-NL", beta: true },
+  { id: "pl", name: "Polski", locale: "pl-PL", beta: true },
+  { id: "ru", name: "Русский", locale: "ru-RU", beta: true },
+  { id: "uk", name: "Українська", locale: "uk-UA", beta: true },
+  { id: "tr", name: "Türkçe", locale: "tr-TR", beta: true },
+  { id: "ja", name: "日本語", locale: "ja-JP", beta: true },
+  { id: "ko", name: "한국어", locale: "ko-KR", beta: true },
+  { id: "zh", name: "简体中文", locale: "zh-CN", beta: true },
 ];

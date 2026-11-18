@@ -1162,5 +1162,6 @@
   "setup.way.android.help": "De games die op dit apparaat staan en je Steam- of GOG-games via GameNative.",
   "set.licenses": "Licenties van derden",
   "licenses.loading": "Licenties laden…",
-  "licenses.failed": "De licenties kunnen niet worden getoond"
+  "licenses.failed": "De licenties kunnen niet worden getoond",
+  "set.language.beta": "{name} (bèta)"
 }
