@@ -47,6 +47,7 @@ export type NewPage =
   | { kind: "emulator"; id: string }
   | { kind: "system_files" }
   | { kind: "manual"; id: number }
+  | { kind: "licenses" }
   | { kind: "settings" }
   | { kind: "settings_sub"; sub: string; title: string }
   | { kind: "home_editor" }

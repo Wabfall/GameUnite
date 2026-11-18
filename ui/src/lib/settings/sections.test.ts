@@ -217,7 +217,17 @@ describe("settings sections", () => {
       "config",
       "logs",
     ]);
-    expect(ids("about")).toEqual(["version", "updates", "check", "sep1", "run", "skipped", "sep2", "reset"]);
+    expect(ids("about")).toEqual([
+      "version",
+      "updates",
+      "check",
+      "licenses",
+      "sep1",
+      "run",
+      "skipped",
+      "sep2",
+      "reset",
+    ]);
     expect(ids("parental")).toEqual(["mode", "code", "maxAge", "kidCollections", "kidRows"]);
   });
 

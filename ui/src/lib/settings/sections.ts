@@ -837,6 +837,7 @@ function aboutItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
       value: android || ab?.updatesReady ? "" : t("error.updates_off"),
       run: a.checkUpdate,
     },
+    { kind: "action", id: "licenses", label: t("set.licenses"), run: a.openLicenses },
     { kind: "sep", id: "sep1" },
     ...setupItems(s, c, a),
     { kind: "sep", id: "sep2" },

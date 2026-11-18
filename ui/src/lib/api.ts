@@ -219,6 +219,7 @@ export const api = {
   eventScripts: () => invoke<EventScripts[]>("event_scripts"),
   testEvent: (event: string) => invoke<ScriptReport[]>("test_event", { event }),
   about: () => invoke<About>("about"),
+  thirdPartyLicenses: () => invoke<string>("third_party_licenses"),
   openFolder: (which: "config" | "logs" | "scripts" | "themes") => invoke<void>("open_folder", { which }),
   importWarnings: () => invoke<string[]>("import_warnings"),
   checkUpdate: () => invoke<UpdateInfo | null>("check_update"),

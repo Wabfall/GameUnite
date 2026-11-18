@@ -1159,5 +1159,8 @@
   "settings.desc.advanced": "Options techniques, scripts et adresse des mises à jour.",
   "settings.desc.about": "Version, assistant de démarrage et licences.",
   "setup.way.android": "Jeux Android",
-  "setup.way.android.help": "Les jeux installés sur cet appareil, et tes jeux Steam ou GOG via GameNative."
+  "setup.way.android.help": "Les jeux installés sur cet appareil, et tes jeux Steam ou GOG via GameNative.",
+  "set.licenses": "Licences tierces",
+  "licenses.loading": "Chargement des licences…",
+  "licenses.failed": "Impossible d'afficher les licences"
 }

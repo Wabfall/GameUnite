@@ -9,7 +9,7 @@
     if (!ui.touchOnly) return all;
     return touchHints(all, {
       setup: !ui.modal && ui.top?.kind === "setup",
-      special: !ui.modal && ["edit", "manual", "scraper"].includes(ui.top?.kind ?? ""),
+      special: !ui.modal && ["edit", "manual", "licenses", "scraper"].includes(ui.top?.kind ?? ""),
       own: ui.extraHints.map(([a]) => a),
     });
   });
@@ -36,6 +36,13 @@
         [g("tabs"), t("hint.page")],
         [g("letters"), t("hint.zoom")],
         [g("accept"), t("hint.fit")],
+        [g("back"), t("hint.close")],
+      ];
+      return out;
+    }
+    if (!ui.modal && top?.kind === "licenses") {
+      const out: [Action, string][] = [
+        [g("tabs"), t("hint.page")],
         [g("back"), t("hint.close")],
       ];
       return out;

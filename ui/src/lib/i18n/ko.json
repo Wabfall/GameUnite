@@ -1159,5 +1159,8 @@
   "settings.desc.advanced": "기술 옵션, 스크립트, 업데이트 주소.",
   "settings.desc.about": "버전, 설정 도우미, 라이선스.",
   "setup.way.android": "안드로이드 게임",
-  "setup.way.android.help": "이 기기에 설치된 게임과 GameNative로 즐기는 Steam, GOG 게임."
+  "setup.way.android.help": "이 기기에 설치된 게임과 GameNative로 즐기는 Steam, GOG 게임.",
+  "set.licenses": "타사 라이선스",
+  "licenses.loading": "라이선스를 불러오는 중…",
+  "licenses.failed": "라이선스를 표시할 수 없습니다"
 }

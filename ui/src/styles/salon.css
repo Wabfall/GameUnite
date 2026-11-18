@@ -1770,6 +1770,16 @@ body.ingame * {
 .line-faint {
   color: var(--fg-faint);
 }
+/* Third-party licenses (Settings › About) */
+.licenses-text {
+  margin: 2vh 0 12vh;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: calc(13px * var(--fs));
+  line-height: 1.5;
+  color: var(--fg-dim);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 /* Manual reader */
 .manual-view {
   background: #000;

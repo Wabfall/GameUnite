@@ -145,6 +145,7 @@ export const actions = {
     }
   },
   openSub: (sub: string, title: string) => ui.open({ kind: "settings_sub", sub, title }),
+  openLicenses: () => ui.open({ kind: "licenses" }),
   /** A copy of the active theme, then switched to it. */
   duplicateTheme: (from: string, name: string) =>
     ui.askText(
