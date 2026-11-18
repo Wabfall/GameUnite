@@ -43,6 +43,7 @@ Without GitHub Actions, `scripts/release-local.mjs` does the same from the maint
 ```sh
 npm run release:local -- v0.5.0                     # Windows on the PC, macOS on the Mac, the AppImage on Linux
 npm run release:local -- v0.5.0 --platform android  # the signed APK, from any of them
+scripts/docker/linux-release.sh v0.5.0               # the AppImage from Docker, on a machine without Linux
 npm run release:local -- v0.5.0 --publish           # once every platform is on the draft
 ```
 
