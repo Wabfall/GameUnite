@@ -657,3 +657,46 @@ body:has(.modal-wrap.drawer) .pad {
   width: 100%;
   box-sizing: border-box;
 }
+
+/* ---------- settings on a phone: the sections are chips above the list ---------- */
+@media (max-width: 760px) {
+  .set-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .set-nav .set-group {
+    width: 100%;
+    padding: 8px 4px 0;
+  }
+  .set-nav .set-sec {
+    min-height: 38px;
+    padding: 0 14px;
+    border-radius: calc(999px * var(--rk));
+    background: var(--glass);
+    font-size: calc(14px * var(--fs));
+  }
+  .set-nav .set-sec .ico {
+    display: none;
+  }
+  .set-nav .set-sec.on {
+    background: var(--glass-hi);
+  }
+  .set-nav .set-sec.f {
+    background: var(--accent);
+  }
+}
+.set-sec.f,
+.set-sec.on.f {
+  color: var(--on-accent);
+}
+/* Setup on a phone held sideways: the hints go left, the main button keeps the right corner. */
+@media (max-height: 520px) {
+  body:has(.setup) .hints {
+    right: auto;
+    left: var(--gl);
+  }
+  body:has(.setup) .pad {
+    display: none;
+  }
+}

@@ -1157,5 +1157,7 @@
   "settings.desc.remote": "PC의 게임을 이 기기에서 Moonlight로 플레이합니다.",
   "settings.desc.host": "이 PC의 게임을 다른 화면에서 플레이합니다.",
   "settings.desc.advanced": "기술 옵션, 스크립트, 업데이트 주소.",
-  "settings.desc.about": "버전, 설정 도우미, 라이선스."
+  "settings.desc.about": "버전, 설정 도우미, 라이선스.",
+  "setup.way.android": "안드로이드 게임",
+  "setup.way.android.help": "이 기기에 설치된 게임과 GameNative로 즐기는 Steam, GOG 게임."
 }

@@ -534,6 +534,28 @@
       #0b0c10 100%
     );
   }
+  @media (max-width: 640px) {
+    .wall,
+    .wall.ready {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      top: -10%;
+    }
+    .wall i,
+    .wall.ready i {
+      height: 170px;
+    }
+  }
+  @media (max-height: 520px) {
+    .wall i,
+    .wall.ready i {
+      height: 120px;
+    }
+    /* Back and Skip are the hints (and the touch bar's buttons): only the main action stays. */
+    .setup-actions .btn.ghost {
+      display: none;
+    }
+  }
   .setup-shell {
     position: relative;
     z-index: 1;

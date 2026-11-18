@@ -1157,5 +1157,7 @@
   "settings.desc.remote": "通过 Moonlight 在此设备上玩电脑里的游戏。",
   "settings.desc.host": "让另一块屏幕玩这台电脑的游戏。",
   "settings.desc.advanced": "技术选项、脚本和更新地址。",
-  "settings.desc.about": "版本、设置向导和许可证。"
+  "settings.desc.about": "版本、设置向导和许可证。",
+  "setup.way.android": "安卓游戏",
+  "setup.way.android.help": "此设备上已安装的游戏，以及通过 GameNative 运行的 Steam 或 GOG 游戏。"
 }

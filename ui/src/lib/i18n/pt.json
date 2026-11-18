@@ -1157,5 +1157,7 @@
   "settings.desc.remote": "Os jogos do teu PC neste dispositivo, via Moonlight.",
   "settings.desc.host": "Jogar os jogos deste PC a partir de outro ecrã.",
   "settings.desc.advanced": "Opções técnicas, scripts e endereço das atualizações.",
-  "settings.desc.about": "Versão, assistente de configuração e licenças."
+  "settings.desc.about": "Versão, assistente de configuração e licenças.",
+  "setup.way.android": "Jogos Android",
+  "setup.way.android.help": "Os jogos instalados neste dispositivo e os teus jogos Steam ou GOG através do GameNative."
 }

@@ -31,6 +31,8 @@
   const showExisting = $derived(hasExisting(infos.existing));
 
   const ICONS: Record<Way, string> = {
+    android:
+      "M5 11a7 7 0 0114 0zM9 7.6a1 1 0 100 2 1 1 0 000-2zM15 7.6a1 1 0 100 2 1 1 0 000-2zM5 12h14v6a2 2 0 01-2 2H7a2 2 0 01-2-2zM8.1 3.7l.9-.5 1.4 2.4-.9.5zM15.9 3.7l-.9-.5-1.4 2.4.9.5z",
     pc: "M3 4h18a1 1 0 011 1v11a1 1 0 01-1 1h-7v2h3v2H7v-2h3v-2H3a1 1 0 01-1-1V5a1 1 0 011-1zm1 2v9h16V6H4z",
     emulation:
       "M7 7h10a5 5 0 014.9 6l-.9 4.2A2.5 2.5 0 0116.6 18l-2.1-2.5h-5L7.4 18A2.5 2.5 0 013 17.2L2.1 13A5 5 0 017 7zm0 3v1.5H5.5v1H7V14h1v-1.5h1.5v-1H8V10H7zm9.5.5a1 1 0 100 2 1 1 0 000-2zm-2 2a1 1 0 100 2 1 1 0 000-2z",
@@ -280,6 +282,10 @@
       width: min(560px, 100%);
       gap: 14px;
       margin-top: 4px;
+    }
+    .card {
+      aspect-ratio: auto;
+      height: 96px;
     }
     .way svg {
       width: 36px;
