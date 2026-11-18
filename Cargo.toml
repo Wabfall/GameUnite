@@ -31,44 +31,44 @@ gu-link = { path = "crates/gu-link" }
 gu-pads = { path = "crates/gu-pads" }
 gu-winreg = { path = "crates/gu-winreg" }
 gu-quality = { path = "crates/gu-quality" }
-toml_edit = "0.22"
+toml_edit = "0.25"
 gu-scraper = { path = "crates/gu-scraper" }
 anyhow = "1"
-base64 = "0.22"
+base64 = "0.23"
 blake3 = "1"
 cc = "1"
-chacha20poly1305 = "0.10"
+chacha20poly1305 = "0.11"
 chd = "0.4"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 clap = { version = "4", features = ["derive"] }
 crc32fast = "1"
-dirs = "6"
-ed25519-dalek = "2"
+dirs = "7"
+ed25519-dalek = "3"
 gilrs = { version = "0.11", default-features = false }
 glob = "0.3"
 hex = "0.4"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 keyring = { version = "3" }
-notify-debouncer-full = "0.5"
+notify-debouncer-full = "0.7"
 libc = "0.2"
-libloading = "0.8"
-md-5 = "0.10"
+libloading = "0.9"
+md-5 = "0.11"
 objc2 = "0.6"
 objc2-app-kit = "0.3"
 objc2-foundation = "0.3"
 objc2-service-management = "0.3"
 quick-xml = "0.42"
-rand = "0.9"
+rand = "0.10"
 regex = "1"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
 # `fallible_uint`: u64 columns (play time…) as with rusqlite 0.32, out-of-range values are errors.
-rusqlite = { version = "0.41", features = ["bundled", "fallible_uint"] }
+rusqlite = { version = "0.43", features = ["bundled", "fallible_uint"] }
 plist = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-sevenz-rust2 = "0.13"
-sha1 = "0.10"
-sha2 = "0.10"
+sevenz-rust2 = "0.25"
+sha1 = "0.11"
+sha2 = "0.11"
 shell-words = "1"
 sysinfo = "0.40"
 tauri = { version = "2", features = [] }
@@ -78,11 +78,11 @@ tauri-plugin-notification = "2"
 tauri-plugin-updater = "2"
 tempfile = "3"
 thiserror = "2"
-toml = "0.8"
+toml = "1.2"
 tracing = "0.1"
 tracing-appender = "0.2"
 tracing-subscriber = "0.3"
-ts-rs = "10"
+ts-rs = "12"
 windows = { version = "0.62", features = [
     "Win32_Foundation",
     "Win32_Graphics_Dxgi",
@@ -103,7 +103,7 @@ windows = { version = "0.62", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 webview2-com = "0.39"
-winreg = "0.55"
+winreg = "0.56"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [profile.dev.package."*"]
