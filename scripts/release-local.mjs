@@ -8,7 +8,8 @@
 //   node scripts/release-local.mjs <tag> [--platform windows|macos|linux|android] [options]
 //   node scripts/release-local.mjs <tag> --publish
 //
-//   --platform P        what to build; default: this machine's desktop platform
+//   --platform P        what to build; default: this machine's desktop platform. Windows also
+//                       builds on macOS or Linux, cross-compiled with cargo-xwin (see windowsBuild)
 //   --dry-run           build, collect and check the signatures; publish nothing
 //   --skip-build        reuse the bundle already in target/ (after a dry run)
 //   --no-install        skip `npm ci`
@@ -57,6 +58,41 @@ export const UPDATER_KEYS = {
   linux: ["linux-x86_64"],
 };
 const PLATFORMS = ["windows", "macos", "linux", "android"];
+
+/** The Windows target when the installer is cross-compiled from macOS or Linux (cargo-xwin). */
+export const WINDOWS_CROSS = "x86_64-pc-windows-msvc";
+
+/** How Windows is built on `nodePlatform`: natively on Windows, else cross-compiled with
+ * cargo-xwin (the MSVC CRT and Windows SDK it downloads) and NSIS's makensis. */
+export function windowsBuild(nodePlatform = process.platform) {
+  return nodePlatform === "win32"
+    ? { args: ["build"], bundle: "release/bundle/nsis", cross: false }
+    : {
+        args: ["build", "--runner", "cargo-xwin", "--target", WINDOWS_CROSS],
+        bundle: `${WINDOWS_CROSS}/release/bundle/nsis`,
+        cross: true,
+      };
+}
+
+/** Homebrew's LLVM is keg-only: its clang, llvm-rc and llvm-ar are not on PATH. */
+const LLVM_BIN = ["/opt/homebrew/opt/llvm/bin", "/usr/local/opt/llvm/bin"].find((d) => existsSync(d));
+const crossEnv = () =>
+  LLVM_BIN ? { PATH: `${LLVM_BIN}${process.platform === "win32" ? ";" : ":"}${process.env.PATH}` } : {};
+
+/** What a cross-compiled Windows build lacks on this machine, each with how to get it. */
+function missingCrossTools() {
+  const has = (cmd, args) =>
+    spawnSync(cmd, args, { encoding: "utf8", env: { ...process.env, ...crossEnv() } }).status === 0;
+  const out = [];
+  if (!has("cargo", ["xwin", "--version"])) out.push("cargo-xwin: cargo install --locked cargo-xwin");
+  if (!has("makensis", ["-VERSION"])) out.push("makensis: brew install nsis (apt install nsis)");
+  // cargo-xwin makes its own clang-cl and lld-link (clang, rustup's rust-lld); LLVM brings llvm-rc.
+  if (!has("llvm-rc", ["/?"]) && !has("llvm-ar", ["--version"]))
+    out.push("LLVM (llvm-rc, llvm-ar): brew install llvm (apt install llvm clang)");
+  const targets = output("rustup", ["target", "list", "--installed"]) ?? "";
+  if (!targets.split("\n").includes(WINDOWS_CROSS)) out.push(`the Rust target: rustup target add ${WINDOWS_CROSS}`);
+  return out;
+}
 
 export function parseArgs(argv) {
   const opts = {
@@ -306,8 +342,8 @@ function preflight(opts, { version, pubkey, repo }) {
   if (opts.platform === "macos" && process.platform !== "darwin") {
     problems.push("the macOS build runs on a Mac");
   }
-  if (opts.platform === "windows" && process.platform !== "win32") {
-    problems.push("the Windows build runs on Windows");
+  if (opts.platform === "windows" && windowsBuild().cross && !opts.skipBuild) {
+    for (const m of missingCrossTools()) problems.push(`Windows from ${process.platform} needs ${m}`);
   }
   if (opts.platform === "linux" && process.platform !== "linux") {
     problems.push("the AppImage is built on Linux");
@@ -347,8 +383,11 @@ function build(opts, version) {
       else stop(msg);
     }
     step(`Build (${p})`);
-    if (p === "windows") tauri(["build"]);
-    else if (p === "linux") {
+    if (p === "windows") {
+      const w = windowsBuild();
+      if (w.cross) warn("Windows cross-compiled: install it on a Windows PC before publishing");
+      tauri(w.args, w.cross ? crossEnv() : {});
+    } else if (p === "linux") {
       npm(["--prefix", "ui", "run", "build"]);
       tauri(["build", "--bundles", "appimage"]);
     } else if (p === "macos") {
@@ -372,7 +411,7 @@ function build(opts, version) {
   };
   const need = (f, what) => fresh(f) ?? stop(`no ${what} for ${version}${opts.skipBuild ? " (build it first)" : ""}`);
   if (p === "windows") {
-    const setup = need(newest(join(t, "release/bundle/nsis"), new RegExp(`_${v}_.*-setup\\.exe$`)), "installer");
+    const setup = need(newest(join(t, windowsBuild().bundle), new RegExp(`_${v}_.*-setup\\.exe$`)), "installer");
     return { files: [setup, `${setup}.sig`], updater: setup };
   }
   if (p === "linux") {

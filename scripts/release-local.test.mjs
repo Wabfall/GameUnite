@@ -7,7 +7,15 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { checkSignature, hostPlatform, otherPlatforms, parseArgs, repoSlug, updaterPart } from "./release-local.mjs";
+import {
+  checkSignature,
+  hostPlatform,
+  otherPlatforms,
+  parseArgs,
+  repoSlug,
+  updaterPart,
+  windowsBuild,
+} from "./release-local.mjs";
 
 const fixtures = join(dirname(fileURLToPath(import.meta.url)), "fixtures/release-local");
 const payload = join(fixtures, "payload.txt");
@@ -109,4 +117,14 @@ test("platform and repository", () => {
   assert.equal(repoSlug("https://github.com/Wabfall/GameUnite.git"), "Wabfall/GameUnite");
   assert.equal(repoSlug("git@github.com:Wabfall/GameUnite.git"), "Wabfall/GameUnite");
   assert.equal(repoSlug("https://gitlab.com/a/b"), null);
+});
+
+test("Windows builds natively on Windows, cross-compiled elsewhere", () => {
+  assert.deepEqual(windowsBuild("win32"), { args: ["build"], bundle: "release/bundle/nsis", cross: false });
+  for (const os of ["darwin", "linux"]) {
+    const w = windowsBuild(os);
+    assert.equal(w.cross, true);
+    assert.deepEqual(w.args, ["build", "--runner", "cargo-xwin", "--target", "x86_64-pc-windows-msvc"]);
+    assert.equal(w.bundle, "x86_64-pc-windows-msvc/release/bundle/nsis");
+  }
 });
