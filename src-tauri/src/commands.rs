@@ -1,8 +1,10 @@
 //! Tauri commands: thin wrappers over `AppState`, run off the main thread.
 
+#[cfg(desktop)]
+use crate::events::UpdateInfo;
 use crate::events::{
     About, EventScripts, InputMap, LibraryChanged, ModeChange, ModeView, PadChanged, ScrapeStatus,
-    Screensaver, ScriptReport, SettingsChanged, UiSettings, UpdateInfo,
+    Screensaver, ScriptReport, SettingsChanged, UiSettings,
 };
 use crate::state::{AppState, InstallJob, InstallProgress};
 use gu_app::play::LaunchFailure;
