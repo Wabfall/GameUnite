@@ -154,7 +154,6 @@
   "bios.state.ok": "Aanwezig",
   "bios.state.unknown": "Aanwezigheid onzeker",
   "bios.state.missing": "Ontbreekt",
-  "assistant.emu.title": "{n} consoles hebben games maar geen emulator",
   "assistant.emu.install": "Alles installeren",
   "assistant.emu.later": "Later",
   "assistant.emu.started": "{n} emulator(s) worden geïnstalleerd",
@@ -1163,5 +1162,7 @@
   "set.licenses": "Licenties van derden",
   "licenses.loading": "Licenties laden…",
   "licenses.failed": "De licenties kunnen niet worden getoond",
-  "set.language.beta": "{name} (bèta)"
+  "set.language.beta": "{name} (bèta)",
+  "assistant.emu.title.one": "{n} console heeft games maar geen emulator",
+  "assistant.emu.title.other": "{n} consoles hebben games maar geen emulator"
 }

@@ -10,7 +10,15 @@ GameUnite is a standalone launcher designed to be used from the couch: a full-sc
 
 It has its own library database, scraper, collections, themes and launcher. Already using [ES-DE](https://es-de.org/)? GameUnite can import your library (metadata, media, collections, play statistics) and keep it in sync if you want.
 
-> **Status:** v1 is feature-complete (five milestones). Windows 10/11 x64 and macOS 13+ (Apple Silicon and Intel, one universal app); Linux/Steam Deck and Android are in progress, and the code is kept portable.
+> **Status:** beta (0.5). Windows 10/11 x64, macOS 13+ (Apple Silicon and Intel, one universal app), Linux (AppImage, Steam Deck) and Android (arm64). What changed: [CHANGELOG.md](CHANGELOG.md).
+
+![The home screen: the game in focus fills the screen, rows of covers below](docs/screenshots/home.png)
+
+| Game page | Consoles | Settings |
+| --- | --- | --- |
+| ![A game page: play, favorite, emulator and quality](docs/screenshots/game.png) | ![The consoles, grouped by maker](docs/screenshots/systems.png) | ![Settings: theme and home](docs/screenshots/settings.png) |
+
+<sub>Every game in these screenshots is made up, with art drawn for them: `npm run readme:shots` takes them again (headless, see `e2e/readme/`).</sub>
 
 ## Features
 

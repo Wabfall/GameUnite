@@ -164,7 +164,6 @@
   "bios.state.ok": "Есть",
   "bios.state.unknown": "Наличие не определено",
   "bios.state.missing": "Отсутствует",
-  "assistant.emu.title": "Консолей с играми, но без эмулятора: {n}",
   "assistant.emu.install": "Установить все",
   "assistant.emu.later": "Позже",
   "assistant.emu.started": "Устанавливается эмуляторов: {n}",
@@ -1195,5 +1194,9 @@
   "set.licenses": "Сторонние лицензии",
   "licenses.loading": "Загрузка лицензий…",
   "licenses.failed": "Не удаётся показать лицензии",
-  "set.language.beta": "{name} (бета)"
+  "set.language.beta": "{name} (бета)",
+  "assistant.emu.title.one": "Консолей с играми, но без эмулятора: {n}",
+  "assistant.emu.title.other": "Консолей с играми, но без эмулятора: {n}",
+  "assistant.emu.title.few": "Консолей с играми, но без эмулятора: {n}",
+  "assistant.emu.title.many": "Консолей с играми, но без эмулятора: {n}"
 }
