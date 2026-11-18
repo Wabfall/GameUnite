@@ -11,6 +11,7 @@
     "e2e:build": "tauri build --debug --no-bundle",
     "e2e:build:bridge": "npm --prefix ui run build && cargo build -p gameunite --features e2e-bridge",
     "perf": "playwright test -c e2e/perf/playwright.config.ts",
+    "readme:shots": "playwright test -c e2e/readme/playwright.config.ts",
     "perf:build": "tauri build --no-bundle",
     "perf:build:bridge": "npm --prefix ui run build && cargo build --release -p gameunite --features e2e-bridge",
     "lint": "npm --prefix ui run lint && npm --prefix ui run format:check && typos && taplo fmt --check && ruff check . && ruff format --check . && cargo deny check bans licenses sources && cargo machete"
