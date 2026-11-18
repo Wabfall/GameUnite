@@ -1,0 +1,89 @@
+/* Salon redesign (canvas "GameUnite Salon — propositions", 2026-11-17).
+   Loaded after salon.css and before formats.css / touch.css, so the formats keep the last word.
+
+   Everything here reads the theme variables (--ink, --fg, --glass, --accent, --rk, --display…),
+   never a fixed colour: a theme still restyles every screen but the setup, which pins the
+   Salon values itself (views/Setup.svelte). Where the canvas used #f4f5f7 for "the focused
+   thing" this file uses --accent / --on-accent, which are the same colours in Salon. */
+
+/* ---------- top bar: icons in a glass pill, the gear at its end ---------- */
+.top { height: calc(92px + env(safe-area-inset-top, 0px)); box-sizing: border-box; padding-top: calc(env(safe-area-inset-top, 0px) + 0px); align-items: center;
+  background: linear-gradient(180deg, rgba(var(--ink-rgb), .5), rgba(var(--ink-rgb), 0)); }
+.tabs { align-items: center; gap: 2px; padding: 5px; -webkit-backdrop-filter: blur(30px) saturate(1.4); backdrop-filter: blur(30px) saturate(1.4); }
+.tab { height: 38px; padding: 0 17px; gap: 6px; box-sizing: border-box; }
+.tab svg, .top-set svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.tab svg { width: 15px; height: 15px; }
+.tabs .sep { width: 1px; height: 20px; margin: 0 6px; background: rgba(var(--fg-rgb), .22); }
+.top-set { width: 38px; height: 38px; padding: 0; justify-content: center; border-radius: 50%; color: rgba(var(--fg-rgb), .8); transition: background .2s, color .2s, transform .2s; }
+.top-set svg { width: 20px; height: 20px; }
+.top-set.f { background: var(--accent); color: var(--on-accent); transform: scale(1.12); }
+.top .clock { font-size: calc(17px * var(--fs)); }
+@media (max-height: 520px) {
+  .top { height: calc(60px + env(safe-area-inset-top, 0px)); }
+  .tab { height: 34px; padding: 0 12px; }
+  .tab span { display: none; }
+}
+
+/* ---------- buttons, chips, toggles ---------- */
+.btn { min-height: 48px; box-sizing: border-box; padding: 0 26px; border-radius: calc(999px * var(--rk)); background: var(--glass-hi); font-weight: 600; font-size: calc(16px * var(--fs)); justify-content: center; }
+.btn.small { min-height: 38px; padding: 0 18px; font-size: calc(14px * var(--fs)); }
+.btn.ghost { background: transparent; box-shadow: none; color: rgba(var(--fg-rgb), .78); }
+.btn.ghost.f { background: var(--glass-hi); color: var(--fg); }
+.btn.f { background: var(--accent); color: var(--on-accent); }
+.chipb { height: 34px; padding: 0 14px; font-size: calc(14px * var(--fs)); }
+.toggle { width: 46px; height: 28px; border-radius: 14px; }
+.toggle::after { top: 3px; left: 3px; width: 22px; height: 22px; }
+.toggle.on::after { transform: translateX(18px); }
+
+/* ---------- dialogs: one pattern for every pop-up ---------- */
+.modal-wrap { background: rgba(var(--ink-rgb), .45); backdrop-filter: blur(22px) saturate(1.2); -webkit-backdrop-filter: blur(22px) saturate(1.2); }
+.panel { border-radius: calc(32px * var(--rk)); padding: 28px; gap: 14px;
+  background: color-mix(in srgb, var(--ink-2) 82%, transparent); -webkit-backdrop-filter: blur(40px) saturate(1.4); backdrop-filter: blur(40px) saturate(1.4);
+  box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), .08), 0 40px 100px rgba(0, 0, 0, .6); }
+.panel h2 { font-weight: 800; font-size: calc(32px * var(--fs)); letter-spacing: -.025em; line-height: 1.05; }
+.panel .eyebrow { font-size: calc(14px * var(--fs)); font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--fg-dim); }
+.panel .eyebrow:not(.soft) { color: #ff7a7a; }
+.opts { gap: 6px; }
+.opt { min-height: 56px; box-sizing: border-box; border-radius: calc(12px * var(--rk)); padding: 10px 16px; background: transparent; box-shadow: inset 0 0 0 1.5px rgba(var(--fg-rgb), .14); }
+.opt.on { background: var(--glass); box-shadow: none; }
+.opt.on::after { content: ""; width: 26px; height: 26px; flex: none; border-radius: 50%; background: var(--fg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='%230b0c10' stroke-width='3' stroke-linecap='round' stroke-linejoin='round' d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 14px no-repeat; }
+.opt.f { background: var(--accent); color: var(--on-accent); box-shadow: 0 12px 28px rgba(0, 0, 0, .45); }
+.opt.f::after { background-color: var(--on-accent); }
+.opt-head { font-size: calc(12px * var(--fs)); }
+
+/* ---------- lists (settings and every list page): icon, title, value, chevron ---------- */
+.set-sec, .set-item { min-height: 56px; box-sizing: border-box; padding: 10px 16px; border-radius: calc(12px * var(--rk)); gap: 14px; font-size: calc(16px * var(--fs)); }
+.set-item { background: var(--glass); backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px); }
+.set-item small { font-size: calc(15px * var(--fs)); }
+.set-item.f { box-shadow: 0 12px 28px rgba(0, 0, 0, .45); }
+.set-sec { justify-content: flex-start; background: transparent; }
+.set-sec .ico { width: 34px; height: 34px; flex: none; border-radius: calc(9px * var(--rk)); display: grid; place-items: center; background: rgba(var(--fg-rgb), .1); }
+.set-sec .ico svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.set-sec.f .ico, .set-sec.on.f .ico { background: rgba(var(--ink-rgb), .1); }
+.set-sec.on { background: var(--glass); color: var(--fg); }
+.set-sec.f { box-shadow: 0 12px 28px rgba(0, 0, 0, .45); }
+.set-group { padding: 16px 18px 6px; font-size: calc(12px * var(--fs)); color: rgba(var(--fg-rgb), .52); }
+.set-panel { padding: 12px; border-radius: calc(16px * var(--rk)); background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), .06); }
+.set-items { gap: 6px; }
+.set-cols { grid-template-columns: minmax(260px, 30%) minmax(0, 1fr); gap: 32px; }
+.settings .p-head h1 { font-size: calc(clamp(34px, 3.4vw, 54px) * var(--fs)); }
+
+/* ---------- headings ---------- */
+.p-head h1 { letter-spacing: -.03em; }
+.sect h2, .row h2 { font-weight: 700; }
+
+/* ---------- downloads ---------- */
+.downloads .dl-current { border-radius: calc(16px * var(--rk)); backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px); }
+.dl-info h2 { font-weight: 800; font-size: calc(clamp(26px, 2.6vw, 40px) * var(--fs)); letter-spacing: -.025em; line-height: 1.05; }
+.dl-line { min-height: 56px; box-sizing: border-box; border-radius: calc(12px * var(--rk)); background: var(--glass); }
+.dl-line.f { background: var(--accent); color: var(--on-accent); }
+.dl-line.f .dl-n, .dl-line.f .dl-status { color: rgba(var(--ink-rgb), .62); }
+
+/* ---------- game page ---------- */
+.g-main h1, .g-main .hero-name { letter-spacing: -.035em; }
+.actions { gap: 12px; }
+.facts dt { letter-spacing: .08em; }
+.g-cover { border-radius: calc(12px * var(--rk)); }
+
+/* ---------- focus on a picture: lift, glare and a 1 px edge, never a fill ---------- */
+.tile.f { transition: transform .28s cubic-bezier(.2, .8, .2, 1), box-shadow .28s; }

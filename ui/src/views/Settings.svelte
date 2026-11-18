@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import { t } from "../lib/i18n";
+  import { SECTION_ICONS } from "../lib/icons";
   import { actions } from "../lib/settings/actions";
   import { SECTION_GROUPS, type SectionId } from "../lib/settings/items";
   import { emptyContext, loadContext, sectionItems, type SectionCtx } from "../lib/settings/sections";
@@ -63,7 +64,9 @@
               class:on={ui.settingsSection === s}
               data-sec={s}
               tabindex="-1"
-              onclick={() => void openSection(s)}>{t(`settings.sec.${s}`)}</button
+              onclick={() => void openSection(s)}
+              ><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={SECTION_ICONS[s]} /></svg></span
+              ><span class="t">{t(`settings.sec.${s}`)}</span></button
             >
           {/each}
         {/each}
