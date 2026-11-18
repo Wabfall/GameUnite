@@ -49,13 +49,14 @@ A release is made by pushing a `v<version>` tag: `.github/workflows/release.yml`
 Without GitHub Actions, `scripts/release-local.mjs` does the same from the maintainer's machines. With the tag pushed and checked out, and the signing keys in the environment (the list is at the top of the script), each machine adds its platform to a draft release, one after the other; nothing is offered to installed copies until the draft is published:
 
 ```sh
-npm run release:local -- v0.5.0                     # Windows on the PC, macOS on the Mac, the AppImage on Linux
+npm run release:local -- v0.5.0                     # this machine's desktop platform
+npm run release:local -- v0.5.0 --platform windows  # also from a Mac or Linux, cross-compiled
 npm run release:local -- v0.5.0 --platform android  # the signed APK, from any of them
 scripts/docker/linux-release.sh v0.5.0               # the AppImage from Docker, on a machine without Linux
 npm run release:local -- v0.5.0 --publish           # once every platform is on the draft
 ```
 
-`--dry-run` builds and checks without uploading; `--publish` refuses while a platform is missing (`--allow-missing` to publish anyway). Before uploading, the script checks that the updater signature matches the public key in `tauri.conf.json`: a release signed with another key would offer every installed copy an update it refuses. A version with a suffix (`0.5.0-rc.1`) is published as a pre-release, which the updater does not offer.
+Windows builds natively on Windows, or cross-compiled from macOS / Linux with [cargo-xwin](https://github.com/rust-cross/cargo-xwin) (`cargo install --locked cargo-xwin`, `brew install nsis llvm`, `rustup target add x86_64-pc-windows-msvc`; it downloads the MSVC CRT and the Windows SDK under their license): install a cross-compiled installer on a Windows PC before publishing. `--dry-run` builds and checks without uploading; `--publish` refuses while a platform is missing (`--allow-missing` to publish anyway). Before uploading, the script checks that the updater signature matches the public key in `tauri.conf.json`: a release signed with another key would offer every installed copy an update it refuses. A version with a suffix (`0.5.0-rc.1`) is published as a pre-release, which the updater does not offer.
 
 ### Android
 
