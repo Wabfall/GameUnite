@@ -37,6 +37,7 @@ jobs:
       - run: npm ci --prefix ui
       - run: npm --prefix ui run lint
       - run: npm --prefix ui run format:check
+      - run: node --test "scripts/*.test.mjs"
       - run: typos
       - run: taplo fmt --check
       - run: pipx run ruff==0.17.5 check .

@@ -5,6 +5,8 @@
   "scripts": {
     "tauri": "tauri",
     "licenses": "node scripts/third-party-licenses.mjs",
+    "release:local": "node scripts/release-local.mjs",
+    "test:scripts": "node --test \"scripts/*.test.mjs\"",
     "e2e": "playwright test -c e2e/playwright.config.ts",
     "e2e:build": "tauri build --debug --no-bundle",
     "e2e:build:bridge": "npm --prefix ui run build && cargo build -p gameunite --features e2e-bridge",
