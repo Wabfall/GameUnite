@@ -38,6 +38,16 @@ GameUnite checks for a new version at startup and offers to install it (signed w
 
 A release is made by pushing a `v<version>` tag: `.github/workflows/release.yml` builds Windows, macOS, Linux and Android, attaches them to the release, and writes one `latest.json` for the updater of every desktop platform.
 
+Without GitHub Actions, `scripts/release-local.mjs` does the same from the maintainer's machines. With the tag pushed and checked out, and the signing keys in the environment (the list is at the top of the script), each machine adds its platform to a draft release, one after the other; nothing is offered to installed copies until the draft is published:
+
+```sh
+npm run release:local -- v0.5.0                     # Windows on the PC, macOS on the Mac, the AppImage on Linux
+npm run release:local -- v0.5.0 --platform android  # the signed APK, from any of them
+npm run release:local -- v0.5.0 --publish           # once every platform is on the draft
+```
+
+`--dry-run` builds and checks without uploading; `--publish` refuses while a platform is missing (`--allow-missing` to publish anyway). Before uploading, the script checks that the updater signature matches the public key in `tauri.conf.json`: a release signed with another key would offer every installed copy an update it refuses. A version with a suffix (`0.5.0-rc.1`) is published as a pre-release, which the updater does not offer.
+
 ### Android
 
 Every tagged release carries `GameUnite-<version>-arm64.apk` for handhelds (Retroid, AYN, Anbernic), phones and Android TV boxes; its SHA-256 is in the release notes.
