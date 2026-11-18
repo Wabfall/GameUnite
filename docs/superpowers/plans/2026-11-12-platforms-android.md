@@ -1,5 +1,7 @@
 # Platforms A0 to A3: Android, implementation plan
 
+> **Status:** done, merged into `main` in November 2026. Boxes still open are checks on real hardware or with real accounts (see `docs/manual-tests/`), not code left to write.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** GameUnite on Android handhelds (Retroid, AYN, Anbernic), phones and Android TV boxes: a full-screen launcher (optionally the home app) that browses the library with the device's controls, starts Android emulators through intents with ROMs picked through the Storage Access Framework, starts PC games through Moonlight, helps install and configure emulators where Android allows it, and ships as a signed APK on GitHub Releases (Obtainium).

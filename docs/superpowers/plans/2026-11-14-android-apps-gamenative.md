@@ -1,5 +1,7 @@
 # Android native games and PC games through GameNative
 
+> **Status:** done, merged into `main` in November 2026. Boxes still open are checks on real hardware or with real accounts (see `docs/manual-tests/`), not code left to write.
+
 Branch `android-apps`, worktree `GameUnite-android-apps`, from `origin/main` (`fb92744`).
 
 ## Goal

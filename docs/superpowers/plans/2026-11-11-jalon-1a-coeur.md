@@ -1,5 +1,7 @@
 # Jalon 1a — cœur Rust : plan d'implémentation
 
+> **Status:** done, merged into `main` in November 2026. The checkboxes below were not ticked as the work went: they are not open work.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** construire le cœur Rust de GameUnite (bibliothèque SQLite, lecture d'ES-DE, jeux PC, vignettes, résolution et lancement simple des jeux) utilisable et vérifiable en ligne de commande, sans interface.

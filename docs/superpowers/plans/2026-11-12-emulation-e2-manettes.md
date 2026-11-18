@@ -1,5 +1,7 @@
 # Émulation E2 — manettes : implementation plan
 
+> **Status:** done, merged into `main` in November 2026. The checkboxes below were not ticked as the work went: they are not open work.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** The pads plugged in work in every managed emulator without any setting: players 1 to 4, gyroscope, and the same shortcuts everywhere.

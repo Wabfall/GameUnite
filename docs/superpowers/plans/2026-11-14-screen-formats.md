@@ -1,5 +1,7 @@
 # Screen formats Implementation Plan
 
+> **Status:** done, merged into `main` in November 2026. Boxes still open are checks on real hardware or with real accounts (see `docs/manual-tests/`), not code left to write.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** GameUnite picks one of four layouts (`narrow`, `pocket`, `medium`, `salon`) from the space its window has, so phones, foldables, tablets and handhelds get readable sizes and a real portrait mode; Android follows the device rotation by default.

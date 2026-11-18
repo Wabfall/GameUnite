@@ -1,5 +1,7 @@
 # Standalone S2: emulator discovery, implementation plan
 
+> **Status:** done, merged into `main` in November 2026. Boxes still open are checks on real hardware or with real accounts (see `docs/manual-tests/`), not code left to write.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Emulators already on the PC (portable folders, installers, Scoop, Steam, other frontends' folders) are found and used, so that a user with a working setup does not get a second copy; when two installs of the same emulator exist, GameUnite recommends one and remembers the user's choice; a system's default command is the first one whose emulator is present.

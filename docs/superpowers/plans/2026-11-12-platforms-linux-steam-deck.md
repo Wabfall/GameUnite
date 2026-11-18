@@ -1,5 +1,7 @@
 # Platforms L1 to L3: Linux and Steam Deck, implementation plan
 
+> **Status:** done, merged into `main` in November 2026. Boxes still open are checks on real hardware or with real accounts (see `docs/manual-tests/`), not code left to write.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** GameUnite runs on desktop Linux like on Windows and macOS, installs emulators the way the Steam Deck expects (Flatpak `--user`, AppImages in `~/Applications`), and lives in the Deck's Gaming Mode: from a clean Deck, controls only, playing in under 10 minutes.

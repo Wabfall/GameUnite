@@ -1,5 +1,7 @@
 # Jalon 2 — lancement complet : plan d'implémentation
 
+> **Status:** done, merged into `main` in November 2026. The checkboxes below were not ticked as the work went: they are not open work.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** GameUnite lance, suit et termine les parties comme ES-DE et mieux : émulateurs alternatifs par jeu et par console, multi-disques, jeux en dossier, jeux PC suivis, temps de jeu, combo de sortie, retour au premier plan, écrans d'erreur et de retour de partie, scripts d'événements, ligne de commande (`--continue`, `--launch`, `--resolve`, `--import`, `--list`) et réécriture des gamelists ES-DE.

@@ -1,5 +1,7 @@
 # Jalon 5 — personnalisation et diffusion : plan d'implémentation
 
+> **Status:** done, merged into `main` in November 2026. The checkboxes below were not ticked as the work went: they are not open work.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** tout régler à la manette depuis GameUnite (écran Réglages, éditeur d'accueil, thèmes, densité et marges de sécurité, remappage des commandes, démarrage avec Windows) et le diffuser (installateur NSIS, mise à jour préparée mais désactivée tant que le dépôt est privé).

@@ -1,5 +1,7 @@
 # Remote play R1 to R4: playing the PC's games through Moonlight, implementation plan
 
+> **Status:** done, merged into `main` in November 2026. Boxes still open are checks on real hardware or with real accounts (see `docs/manual-tests/`), not code left to write.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** On a Mac, a Linux machine, a Steam Deck, an Android device or another Windows PC, the main PC's games appear with a Moonlight badge; one press wakes the PC, starts the game there and opens the stream; when the game ends, the stream closes and GameUnite comes back with the session card. Later, installs on the PC can be started and followed from the client.

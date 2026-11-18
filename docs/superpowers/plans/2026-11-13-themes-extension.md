@@ -1,5 +1,7 @@
 # Theme Extension Points Implementation Plan
 
+> **Status:** done, merged into `main` in November 2026. Boxes still open are checks on real hardware or with real accounts (see `docs/manual-tests/`), not code left to write.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Give themes room for rich looks (focus style, background layer and light veil, theme sounds, per-system accents, swappable home layout, preview) while Salon stays pixel-identical.

@@ -1,5 +1,7 @@
 # Standalone S4: store accounts and owned games, implementation plan
 
+> **Status:** done, merged into `main` in November 2026. Boxes still open are checks on real hardware or with real accounts (see `docs/manual-tests/`), not code left to write.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** GameUnite lists every PC game the user owns, not only the installed ones: installed games launch as today, owned but not installed games appear greyed out with "Install" (which opens the store client on that game), and GOG, EA app, Battle.net and Xbox app games are detected alongside Steam, Epic and Ubisoft.

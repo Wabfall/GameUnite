@@ -1,5 +1,7 @@
 ﻿# Standalone S3: first-run setup, implementation plan
 
+> **Status:** done, merged into `main` in November 2026. Boxes still open are checks on real hardware or with real accounts (see `docs/manual-tests/`), not code left to write.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** On a clean Windows PC, a user installs GameUnite, plugs in a controller, and is playing in under 10 minutes with a controller only: a full-screen setup detects what is there (ES-DE, stores, ROM folders, emulators, BIOS, controllers, GPU), proposes a good default at each step ("press A all the way"), asks only what it cannot guess, runs long work in the background, and can be resumed, re-run or skipped step by step.
