@@ -16,7 +16,7 @@
     "lint": "npm --prefix ui run lint && npm --prefix ui run format:check && typos && taplo fmt --check && ruff check . && ruff format --check . && cargo deny check bans licenses sources && cargo machete"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.0",
+    "@playwright/test": "^1.65.1",
     "@tauri-apps/cli": "^2.12.4",
     "lefthook": "^2.2.2"
   }
