@@ -107,7 +107,10 @@ static LOG_GUARD: std::sync::OnceLock<tracing_appender::non_blocking::WorkerGuar
 fn android_boot(app: &tauri::App) -> anyhow::Result<()> {
     use gu_android::GuAndroidExt;
     let files = app.gu_android().files_dir().map_err(anyhow::Error::msg)?;
-    let paths = AppPaths::in_dir(std::path::Path::new(&files));
+    let mut paths = AppPaths::in_dir(std::path::Path::new(&files));
+    // The app's own files dir, not a portable install next to an executable (Settings >
+    // About said "portable" on Android).
+    paths.portable = false;
     paths.ensure_dirs()?;
     if let Some(guard) = init_logging(&paths.log_dir) {
         let _ = LOG_GUARD.set(guard);
