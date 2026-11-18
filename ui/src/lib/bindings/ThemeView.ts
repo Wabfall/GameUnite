@@ -9,7 +9,7 @@ export type ThemeView = { id: string, name: string, builtin: boolean,
 /**
  * CSS variables set on `:root`.
  */
-vars: { [key in string]?: string }, fonts: Array<FontFace>, 
+vars: { [key in string]: string }, fonts: Array<FontFace>, 
 /**
  * `theme.css`, loaded after the base theme.
  */

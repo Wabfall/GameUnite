@@ -225,7 +225,7 @@ fn asset_of(src: &Source, http: &dyn Http) -> Result<Asset, String> {
     Ok(Asset {
         version,
         url,
-        sha256: format!("{:x}", Sha256::digest(&r.body)),
+        sha256: hex::encode(Sha256::digest(&r.body)),
         size: r.body.len() as u64,
         archive: src.archive.ok_or("archive missing")?,
         root,
@@ -245,7 +245,7 @@ fn macos_asset_of(src: &MacosSource, http: &dyn Http) -> Result<Asset, String> {
     Ok(Asset {
         version: version.clone(),
         url,
-        sha256: format!("{:x}", Sha256::digest(&r.body)),
+        sha256: hex::encode(Sha256::digest(&r.body)),
         size: r.body.len() as u64,
         archive: src.archive.ok_or("archive missing")?,
         root: fill(&src.root, &version),
@@ -293,7 +293,7 @@ fn linux_asset_of(src: &Source, http: &dyn Http) -> Result<Option<LinuxAsset>, S
     Ok(Some(LinuxAsset::AppImage(LinuxAppImage {
         version,
         url,
-        sha256: format!("{:x}", Sha256::digest(&r.body)),
+        sha256: hex::encode(Sha256::digest(&r.body)),
         size: r.body.len() as u64,
         archive: Archive::AppImage,
         file,

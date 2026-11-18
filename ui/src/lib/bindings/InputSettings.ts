@@ -10,11 +10,11 @@ nintendoConfirmEast: boolean, glyphs: GlyphStyle,
 /**
  * Pad kind (`xbox`…) → whole profile `button → action`; absent: the default.
  */
-profiles: { [key in string]?: { [key in string]?: string } }, 
+profiles: { [key in string]: { [key in string]: string } }, 
 /**
  * Action → keys (`Enter`, `Shift+Tab`, `f`…); absent: the default keys.
  */
-keyboard: { [key in string]?: Array<string> }, 
+keyboard: { [key in string]: Array<string> }, 
 /**
  * Pressed together twice within 3 s: leave the game.
  */

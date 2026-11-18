@@ -21,4 +21,4 @@ selfExitEmulators: Array<string>,
 /**
  * Added to the built-in emulator log table (key: start of the executable name).
  */
-emulatorLogs: { [key in string]?: Array<string> }, };
+emulatorLogs: { [key in string]: Array<string> }, };

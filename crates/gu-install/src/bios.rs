@@ -44,7 +44,7 @@ pub fn table_embedded() -> BiosTable {
 
 pub fn md5_file(p: &Path) -> Option<String> {
     let bytes = std::fs::read(p).ok()?;
-    Some(format!("{:x}", Md5::digest(&bytes)))
+    Some(hex::encode(Md5::digest(&bytes)))
 }
 
 /// State of each file of a system in `folder`.

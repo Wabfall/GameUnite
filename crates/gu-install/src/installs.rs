@@ -464,7 +464,7 @@ mod tests {
             windows_x64: Some(Asset {
                 version: version.into(),
                 url: format!("https://s/xemu-{version}.zip"),
-                sha256: format!("{:x}", Sha256::digest(body)),
+                sha256: hex::encode(Sha256::digest(body)),
                 size: body.len() as u64,
                 archive: Archive::Zip,
                 root: "xemu".into(),
@@ -601,7 +601,7 @@ mod tests {
         e.windows_x64 = Some(Asset {
             version: "0.21.1".into(),
             url: "https://s/legendary-0.21.1.exe".into(),
-            sha256: format!("{:x}", Sha256::digest(&body)),
+            sha256: hex::encode(Sha256::digest(&body)),
             size: body.len() as u64,
             archive: Archive::Exe,
             root: String::new(),

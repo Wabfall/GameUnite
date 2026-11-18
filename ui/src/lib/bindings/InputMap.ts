@@ -3,7 +3,7 @@
 /**
  * Pad kind → action → button, for the glyphs and the Controls section.
  */
-export type InputMap = { profiles: { [key in string]?: { [key in string]?: string } }, 
+export type InputMap = { profiles: { [key in string]: { [key in string]: string } }, 
 /**
  * Kinds with a profile of their own.
  */

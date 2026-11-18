@@ -277,7 +277,7 @@ mod tests {
         let asset = LinuxAppImage {
             version: "1".into(),
             url: "https://x/RetroArch.AppImage".into(),
-            sha256: format!("{:x}", Sha256::digest(&body)),
+            sha256: hex::encode(Sha256::digest(&body)),
             size: body.len() as u64,
             archive: crate::catalog::Archive::AppImage,
             file: "RetroArch.AppImage".into(),

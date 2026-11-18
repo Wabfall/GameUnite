@@ -70,16 +70,16 @@ fn extract_7z(archive: &Path, dest: &Path) -> Result<Vec<String>, String> {
     // sevenz-rust2 0.13 joins entry names without checking them: validate every path here.
     sevenz_rust2::decompress_file_with_extract_fn(archive, dest, |entry, reader, _path| {
         let out = safe_join(dest, entry.name()).ok_or_else(|| {
-            sevenz_rust2::Error::other(format!("unsafe path in archive: {}", entry.name()))
+            sevenz_rust2::Error::Other(format!("unsafe path in archive: {}", entry.name()).into())
         })?;
         if entry.is_directory() {
-            std::fs::create_dir_all(&out).map_err(sevenz_rust2::Error::io)?;
+            std::fs::create_dir_all(&out).map_err(sevenz_rust2::Error::from)?;
         } else {
             if let Some(p) = out.parent() {
-                std::fs::create_dir_all(p).map_err(sevenz_rust2::Error::io)?;
+                std::fs::create_dir_all(p).map_err(sevenz_rust2::Error::from)?;
             }
-            let mut w = std::fs::File::create(&out).map_err(sevenz_rust2::Error::io)?;
-            std::io::copy(reader, &mut w).map_err(sevenz_rust2::Error::io)?;
+            let mut w = std::fs::File::create(&out).map_err(sevenz_rust2::Error::from)?;
+            std::io::copy(reader, &mut w).map_err(sevenz_rust2::Error::from)?;
         }
         Ok(true)
     })

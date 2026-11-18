@@ -2428,6 +2428,7 @@ dependencies = [
  "gu-core",
  "gu-emu",
  "gu-http",
+ "hex",
  "libc",
  "md-5",
  "regex",

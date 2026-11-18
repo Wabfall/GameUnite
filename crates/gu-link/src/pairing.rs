@@ -7,7 +7,7 @@
 //! guesses: a new code waits [`START_INTERVAL_S`], and pairing pauses once [`MAX_FAILURES`]
 //! wrong codes were typed within [`FAILURE_WINDOW_S`], whatever the code they were for.
 
-use rand::RngCore;
+use rand::Rng;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::path::Path;
@@ -101,7 +101,7 @@ fn constant_eq(a: &[u8], b: &[u8]) -> bool {
     diff == 0
 }
 
-fn random_hex(rng: &mut impl RngCore, bytes: usize) -> String {
+fn random_hex(rng: &mut impl Rng, bytes: usize) -> String {
     let mut out = vec![0u8; bytes];
     rng.fill_bytes(&mut out);
     hex::encode(out)
@@ -120,7 +120,7 @@ impl Pairing {
         &mut self,
         name: &str,
         now: i64,
-        rng: &mut impl RngCore,
+        rng: &mut impl Rng,
     ) -> Result<String, PairingError> {
         if self.paused(now) {
             self.pending = None;
@@ -148,7 +148,7 @@ impl Pairing {
         &mut self,
         code: &str,
         now: i64,
-        rng: &mut impl RngCore,
+        rng: &mut impl Rng,
     ) -> Result<String, PairingError> {
         if self.paused(now) {
             self.pending = None;

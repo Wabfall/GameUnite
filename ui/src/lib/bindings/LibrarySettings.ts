@@ -27,7 +27,7 @@ roots: Array<LibraryRoot>,
  * Folder name (folded, see `gu_systems::recognise::folder_key`) → system, written by the
  * "Not recognised" screen.
  */
-folderSystems: { [key in string]?: string }, 
+folderSystems: { [key in string]: string }, 
 /**
  * Network roots are rescanned this often (minutes); 0 = only on demand.
  */

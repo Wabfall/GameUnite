@@ -12,7 +12,7 @@ export type Theme = { name: string, version: string, author: string, colors: The
 /**
  * Row type → default shape of its tiles.
  */
-shapes: { [key in string]?: Shape }, 
+shapes: { [key in string]: Shape }, 
 /**
  * Percent of the default corner radius.
  */
@@ -28,11 +28,11 @@ layout: string, focus: ThemeFocus, textOnImage: TextOnImage,
 /**
  * System id → accent color on that system's pages.
  */
-accents: { [key in string]?: string }, 
+accents: { [key in string]: string }, 
 /**
  * Sound key (`SOUND_KEYS`) -> file of the theme.
  */
-sounds: { [key in string]?: string }, 
+sounds: { [key in string]: string }, 
 /**
  * Preview image, a file of the theme.
  */
