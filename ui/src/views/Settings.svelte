@@ -2,6 +2,7 @@
   import { tick } from "svelte";
   import { t } from "../lib/i18n";
   import { SECTION_ICONS } from "../lib/icons";
+  import { MEDIA_BASE } from "../lib/media";
   import { actions } from "../lib/settings/actions";
   import { SECTION_GROUPS, type SectionId } from "../lib/settings/items";
   import { emptyContext, loadContext, sectionItems, type SectionCtx } from "../lib/settings/sections";
@@ -54,7 +55,24 @@
 <div class="scroller" bind:this={root}>
   <div class="inner settings">
     <div class="p-head"><h1>{t("settings.title")}</h1></div>
-    <div class="set-cols">
+    <div class="set-cols withhero">
+      <aside class="set-hero" aria-hidden="true">
+        {#if ui.settingsSection === "theme"}
+          <div class="st-preview">
+            <div class="mini"><span><i></i><i></i><i></i><i></i><i></i></span></div>
+            <b class="pv-title">{ui.theme?.name ?? "Salon"}</b>
+            <div class="pv-row"><i></i><i></i><i></i><i></i></div>
+          </div>
+          <h2>{ui.theme?.name ?? "Salon"}</h2>
+          <p>{t("settings.desc.theme")}</p>
+        {:else}
+          <div class="tile-ico">
+            <svg viewBox="0 0 24 24"><path d={SECTION_ICONS[ui.settingsSection]} /></svg>
+          </div>
+          <h2>{t(`settings.sec.${ui.settingsSection}`)}</h2>
+          <p>{t(`settings.desc.${ui.settingsSection}`)}</p>
+        {/if}
+      </aside>
       <nav class="set-nav">
         {#each SECTION_GROUPS as g (g.id)}
           <div class="set-group">{t(`settings.group.${g.id}`)}</div>
@@ -72,6 +90,27 @@
         {/each}
       </nav>
       <div class="set-panel">
+        {#if ui.settingsSection === "theme" && ctx.themes.length}
+          <div class="st-themes" role="group" aria-label={t("set.theme")}>
+            {#each ctx.themes as th (th.id)}
+              <button
+                class="fx st-theme"
+                class:on={ui.settings?.display.theme === th.id}
+                data-theme-card={th.id}
+                tabindex="-1"
+                onclick={() => void ui.setSetting("display.theme", th.id)}
+              >
+                <span class="card" style={th.preview ? `background-image:url(${MEDIA_BASE}theme-preview/${th.id})` : ""}>
+                  {#if ui.settings?.display.theme === th.id}
+                    <span class="gu-check on"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></span>
+                  {/if}
+                </span>
+                <b>{th.name}</b>
+                <small>{th.builtin ? t("set.theme.builtin") : ""}</small>
+              </button>
+            {/each}
+          </div>
+        {/if}
         {#if items.length}<SettingItems {items} />{/if}
       </div>
     </div>

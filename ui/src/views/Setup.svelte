@@ -332,6 +332,13 @@
 
 <div class="scroller setup" class:touch={ui.touchOnly}>
   <div class="setup-bg" aria-hidden="true"></div>
+  {#if current === "welcome" || current === "summary"}
+    <!-- Colour tiles stand for the games (no picture is shipped, none is known yet). -->
+    <div class="wall" class:ready={current === "summary"} aria-hidden="true">
+      {#each Array(current === "summary" ? 22 : 40) as _, i (i)}<i class={`c${(i * 5 + (i >> 3)) % 6}`}></i>{/each}
+    </div>
+    <div class="wall-shade" aria-hidden="true"></div>
+  {/if}
   {#if picking}
     <FolderPicker
       start={null}
@@ -458,8 +465,56 @@
       radial-gradient(ellipse 60% 66% at 50% 48%, rgba(42, 44, 54, 0.55) 0%, rgba(11, 12, 16, 0.9) 70%, #0b0c10 100%),
       #0b0c10;
   }
+  .wall {
+    position: fixed;
+    left: -12%;
+    top: -30%;
+    width: 124%;
+    display: grid;
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    gap: 22px;
+    transform: rotate(-8deg);
+    filter: blur(1px) brightness(0.8) saturate(1.1);
+    opacity: 0.55;
+  }
+  .wall.ready {
+    left: -3%;
+    top: 36px;
+    width: 106%;
+    grid-template-columns: repeat(11, minmax(0, 1fr));
+    gap: 18px;
+    transform: none;
+    filter: brightness(0.66) saturate(1.1);
+  }
+  .wall i {
+    display: block;
+    height: 250px;
+    border-radius: 18px;
+  }
+  .wall.ready i {
+    height: 180px;
+    border-radius: 16px;
+  }
+  .wall i:nth-child(3n + 1) {
+    height: 190px;
+  }
+  .wall.ready i:nth-child(2n) {
+    margin-top: 26px;
+  }
+  .c0 { background: linear-gradient(160deg, #3b5b8c, #1b2a44); }
+  .c1 { background: linear-gradient(160deg, #7a3f5a, #34192a); }
+  .c2 { background: linear-gradient(160deg, #3f6e55, #1a3226); }
+  .c3 { background: linear-gradient(160deg, #7a5a2e, #362713); }
+  .c4 { background: linear-gradient(160deg, #54458a, #241d40); }
+  .c5 { background: linear-gradient(160deg, #2f6f78, #14313a); }
+  .wall-shade {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(ellipse 60% 66% at 50% 48%, rgba(11, 12, 16, 0.5) 0%, rgba(11, 12, 16, 0.88) 66%, #0b0c10 100%);
+  }
   .setup-shell {
     position: relative;
+    z-index: 1;
     padding: 0;
     min-height: 100%;
     height: 100%;

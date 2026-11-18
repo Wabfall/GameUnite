@@ -841,7 +841,7 @@
   {@const m = ui.modal}
   <!-- A tap beside the panel closes it (a menu, a choice), like Android's sheets and dialogs. -->
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-  <div id="modal" class="modal-wrap" onclick={(e) => { if (e.target === e.currentTarget && m.kind !== "capture") void ui.closeModal(); }}>
+  <div id="modal" class="modal-wrap" class:drawer={m.kind === "choice"} onclick={(e) => { if (e.target === e.currentTarget && m.kind !== "capture") void ui.closeModal(); }}>
     {#if m.kind === "choice"}<ChoiceModal {m} />{:else if m.kind === "text"}<TextModal {m} />{:else if m.kind === "code"}<CodeModal {m} />{:else if m.kind === "filter"}<FilterModal {m} />{:else if m.kind === "capture"}<CaptureModal {m} />{:else if m.kind === "report"}<ReportModal {m} />{:else if m.kind === "launch_error"}<LaunchError view={m.view} />{:else if m.kind === "phone"}<PhoneModal {m} />{/if}
   </div>
 {/if}
