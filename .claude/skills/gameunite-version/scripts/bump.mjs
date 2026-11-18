@@ -28,20 +28,23 @@ function replaceVersionJson(text, oldVersion, newVersion, limit) {
 }
 
 const cargoText = read('Cargo.toml');
-const currentMatch = cargoText.match(/^version = "(\d+\.\d+\.\d+)"$/m);
+// Semver, with an optional pre-release suffix (0.5.0-rc.1).
+const SEMVER = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
+const currentMatch = cargoText.match(/^version = "(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)"$/m);
 if (!currentMatch) {
   console.error('Could not find the workspace version in Cargo.toml ([workspace.package] version = "X.Y.Z").');
   process.exit(1);
 }
 const current = currentMatch[1];
-const [major, minor, patch] = current.split('.').map(Number);
+// minor / patch / major count from the numbers: 0.5.0-rc.1 + patch = 0.5.1 (pass 0.5.0 for the final release).
+const [major, minor, patch] = current.split('-')[0].split('.').map(Number);
 
 let next;
 if (!requested) {
   console.error(`Current version: ${current}`);
-  console.error('Pass "minor", "patch", "major" or an explicit version such as 0.4.0.');
+  console.error('Pass "minor", "patch", "major" or an explicit version such as 0.4.0 or 0.5.0-rc.1.');
   process.exit(2);
-} else if (/^\d+\.\d+\.\d+$/.test(requested)) {
+} else if (SEMVER.test(requested)) {
   next = requested;
 } else if (requested === 'minor') {
   next = `${major}.${minor + 1}.0`;

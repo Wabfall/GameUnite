@@ -14,6 +14,7 @@ Reply to Wabfall in French, short; the files and commits stay in English (`AGENT
 - **Minor** (`0.x+1`, e.g. 0.3.0 → 0.4.0): a big change - a new feature, a finished milestone or plan, anything worth a release note.
 - **Patch** (`0.x.y+1`, e.g. 0.3.0 → 0.3.1): a small change - a fix, a polish, docs, a small UI tweak.
 - **Explicit**: if he gives a number ("0.4.2"), use it as is, whatever the size of the change.
+- **Release candidate**: a version to test before a public release takes a pre-release suffix (`0.5.0-rc.1`, then `rc.2`…); the final release is the explicit number without it (`0.5.0`). `scripts/release-local.mjs` publishes a suffixed version as a GitHub pre-release, which installed copies are not offered.
 
 If the prompt does not make the size obvious ("bump la version" with no context), ask one short French question: "grosse évolution (0.4.0) ou petit changement (0.3.1) ?" Do not guess.
 

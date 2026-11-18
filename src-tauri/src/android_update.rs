@@ -44,22 +44,43 @@ pub fn version_of(tag: &str) -> &str {
     tag.trim().trim_start_matches('v')
 }
 
-fn numbers(version: &str) -> Vec<u64> {
-    version
-        .split('.')
-        .map(|part| {
-            part.split(['-', '+'])
-                .next()
-                .unwrap_or("0")
-                .parse()
-                .unwrap_or(0)
-        })
-        .collect()
+/// The numbers before the pre-release suffix and the suffix's identifiers: `0.5.0-rc.1` is
+/// `([0, 5, 0], ["rc", "1"])`. Build metadata (`+…`) is dropped.
+fn parts(version: &str) -> (Vec<u64>, Vec<&str>) {
+    let version = version_of(version).split('+').next().unwrap_or("");
+    let (core, pre) = version.split_once('-').unwrap_or((version, ""));
+    let numbers = core.split('.').map(|n| n.parse().unwrap_or(0)).collect();
+    let pre = pre.split('.').filter(|p| !p.is_empty()).collect();
+    (numbers, pre)
 }
 
-/// Strictly newer, compared number by number (`0.10.0` is newer than `0.9.0`).
+/// Semver precedence of two pre-release suffixes; no suffix (a release) comes after any suffix.
+fn cmp_pre(a: &[&str], b: &[&str]) -> std::cmp::Ordering {
+    use std::cmp::Ordering;
+    match (a.is_empty(), b.is_empty()) {
+        (true, true) => return Ordering::Equal,
+        (true, false) => return Ordering::Greater,
+        (false, true) => return Ordering::Less,
+        _ => {}
+    }
+    for (x, y) in a.iter().zip(b) {
+        let o = match (x.parse::<u64>(), y.parse::<u64>()) {
+            (Ok(x), Ok(y)) => x.cmp(&y),
+            (Ok(_), Err(_)) => Ordering::Less,
+            (Err(_), Ok(_)) => Ordering::Greater,
+            (Err(_), Err(_)) => x.cmp(y),
+        };
+        if o != Ordering::Equal {
+            return o;
+        }
+    }
+    a.len().cmp(&b.len())
+}
+
+/// Strictly newer, semver order: number by number (`0.10.0` is newer than `0.9.0`), and a
+/// release is newer than its release candidates (`0.5.0` after `0.5.0-rc.2` after `0.5.0-rc.1`).
 pub fn is_newer(latest: &str, current: &str) -> bool {
-    let (a, b) = (numbers(latest), numbers(current));
+    let ((a, a_pre), (b, b_pre)) = (parts(latest), parts(current));
     for i in 0..a.len().max(b.len()) {
         match a
             .get(i)
@@ -72,7 +93,7 @@ pub fn is_newer(latest: &str, current: &str) -> bool {
             std::cmp::Ordering::Equal => {}
         }
     }
-    false
+    cmp_pre(&a_pre, &b_pre) == std::cmp::Ordering::Greater
 }
 
 /// The arm64 APK among the release's assets, if the release has one.
@@ -190,6 +211,20 @@ mod tests {
         assert!(!is_newer("0.9.0", "0.10.0"));
         assert!(!is_newer("0.1.0", "0.1.0"));
         assert!(is_newer("v0.2.0", "0.1.0"));
+    }
+
+    #[test]
+    fn a_release_candidate_is_older_than_its_release() {
+        // A copy installed from 0.5.0-rc.1 must be offered 0.5.0.
+        assert!(is_newer("0.5.0", "0.5.0-rc.1"));
+        assert!(!is_newer("0.5.0-rc.1", "0.5.0"));
+        assert!(is_newer("v0.5.0-rc.2", "0.5.0-rc.1"));
+        assert!(is_newer("0.5.0-rc.10", "0.5.0-rc.2"));
+        assert!(!is_newer("0.5.0-rc.1", "0.5.0-rc.1"));
+        assert!(is_newer("0.5.1", "0.5.0-rc.3"));
+        assert!(is_newer("0.5.0-rc.1", "0.4.0"));
+        // Build metadata does not count.
+        assert!(!is_newer("0.5.0+build.7", "0.5.0"));
     }
 
     #[test]
