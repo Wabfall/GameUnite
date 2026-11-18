@@ -3,11 +3,12 @@
 
 [files]
 extend-exclude = [
-    # French documents and translations: typos only knows English.
+    # French documents and translations: typos only knows English (en.json stays checked).
     "docs/superpowers/",
     "docs/manual-tests/",
     "docs/mockups/",
-    "ui/src/lib/i18n/fr.json",
+    "ui/src/lib/i18n/*.json",
+    "!ui/src/lib/i18n/en.json",
     # Data written by others: system and emulator names, ROM names.
     "catalog/systems.json",
     "**/fixtures/**",
@@ -22,6 +23,7 @@ extend-exclude = [
 
 [default.extend-words]
 # French words in test strings and French UI labels.
+avance = "avance"
 complet = "complet"
 confirme = "confirme"
 copie = "copie"
@@ -44,4 +46,7 @@ noo = "noo"
 ue = "ue"
 ded = "ded"
 sav = "sav"
+# PS3UPDAT.PUP, the PlayStation 3 firmware file; "caf" of the café entity test.
+updat = "updat"
+caf = "caf"
 fo = "fo"
