@@ -352,6 +352,88 @@ pub fn prism_installs() -> Vec<(PathBuf, PathBuf, Vec<String>)> {
     out
 }
 
+/// Amazon Games' install database (Windows).
+pub fn amazon_db() -> Option<PathBuf> {
+    let db = local_app_data()?.join(r"Amazon Games\Data\Games\Sql\GameInstallInfo.sqlite");
+    (cfg!(windows) && db.is_file()).then_some(db)
+}
+
+/// butler databases of the itch.io app (and of its Flatpak on Linux).
+pub fn itch_dbs() -> Vec<PathBuf> {
+    let mut v = Vec::new();
+    if cfg!(windows) {
+        if let Some(a) = std::env::var_os("APPDATA") {
+            v.push(PathBuf::from(a).join(r"itch\db\butler.db"));
+        }
+    } else if let Some(h) = dirs::home_dir() {
+        if cfg!(target_os = "macos") {
+            v.push(h.join("Library/Application Support/itch/db/butler.db"));
+        } else {
+            v.push(h.join(".config/itch/db/butler.db"));
+            v.push(h.join(".var/app/io.itch.itch/config/itch/db/butler.db"));
+        }
+    }
+    v.retain(|p| p.is_file());
+    v
+}
+
+/// The Rockstar Games Launcher (Windows), opened for a game without its own `Play*.exe`.
+pub fn rockstar_launcher() -> Option<PathBuf> {
+    program_files()
+        .into_iter()
+        .map(|p| p.join(r"Rockstar Games\Launcher\Launcher.exe"))
+        .find(|p| p.is_file())
+}
+
+/// HoYoPlay (Genshin Impact, Honkai: Star Rail, Zenless Zone Zero), Windows.
+pub fn hoyoplay_candidates() -> Vec<PathBuf> {
+    if !cfg!(windows) {
+        return Vec::new();
+    }
+    program_files()
+        .into_iter()
+        .map(|p| p.join(r"HoYoPlay\launcher.exe"))
+        .collect()
+}
+
+/// Wargaming Game Center (World of Tanks, World of Warships), Windows.
+pub fn wargaming_candidates() -> Vec<PathBuf> {
+    if !cfg!(windows) {
+        return Vec::new();
+    }
+    let mut v: Vec<PathBuf> = std::env::var_os("ProgramData")
+        .map(|d| vec![PathBuf::from(d).join(r"Wargaming.net\GameCenter\wgc.exe")])
+        .unwrap_or_default();
+    v.extend(
+        program_files()
+            .into_iter()
+            .map(|p| p.join(r"Wargaming.net\GameCenter\wgc.exe")),
+    );
+    v
+}
+
+/// Roblox: the newest `Versions\<v>\RobloxPlayerBeta.exe` on Windows, the app on macOS.
+pub fn roblox_candidates() -> Vec<PathBuf> {
+    if cfg!(target_os = "macos") {
+        return vec![PathBuf::from("/Applications/Roblox.app")];
+    }
+    if !cfg!(windows) {
+        return Vec::new();
+    }
+    let Some(versions) = local_app_data().map(|l| l.join(r"Roblox\Versions")) else {
+        return Vec::new();
+    };
+    let mut found: Vec<(std::time::SystemTime, PathBuf)> = std::fs::read_dir(versions)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path().join("RobloxPlayerBeta.exe"))
+        .filter_map(|p| Some((p.metadata().ok()?.modified().ok()?, p)))
+        .collect();
+    found.sort();
+    found.pop().map(|(_, p)| vec![p]).unwrap_or_default()
+}
+
 #[cfg(all(test, target_os = "macos"))]
 mod tests {
     use super::*;

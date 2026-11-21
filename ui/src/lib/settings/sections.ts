@@ -530,6 +530,12 @@ function storesItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
     toggle("riot", "Riot Games", "pcGames.riot"),
     toggle("ankama", "Ankama Launcher", "pcGames.ankama"),
     toggle("minecraft", "Minecraft", "pcGames.minecraft"),
+    toggle("amazon", "Amazon Games", "pcGames.amazon"),
+    toggle("itch", "itch.io", "pcGames.itch"),
+    toggle("rockstar", "Rockstar Games", "pcGames.rockstar"),
+    toggle("hoyoverse", "HoYoPlay", "pcGames.hoyoverse"),
+    toggle("wargaming", "Wargaming Game Center", "pcGames.wargaming"),
+    toggle("roblox", "Roblox", "pcGames.roblox"),
     { kind: "sep", id: "sepCustom" },
     { kind: "action", id: "addGame", label: t("addgame.title"), run: () => ui.open({ kind: "add_game" }) },
     ...s.pcGames.customGames.map((g) => ({

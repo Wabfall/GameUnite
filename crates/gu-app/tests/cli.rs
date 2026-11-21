@@ -25,6 +25,12 @@ fn import_list_and_resolve_on_the_console() {
             riot: false,
             ankama: false,
             minecraft: false,
+            amazon: false,
+            itch: false,
+            rockstar: false,
+            hoyoverse: false,
+            wargaming: false,
+            roblox: false,
             show_owned: false,
             ..PcGamesSettings::default()
         },

@@ -2,7 +2,7 @@
 import type { CustomGame } from "./CustomGame";
 import type { PcGameDirs } from "./PcGameDirs";
 
-export type PcGamesSettings = { steam: boolean, epic: boolean, ubisoft: boolean, gog: boolean, ea: boolean, battlenet: boolean, xbox: boolean, riot: boolean, ankama: boolean, minecraft: boolean, 
+export type PcGamesSettings = { steam: boolean, epic: boolean, ubisoft: boolean, gog: boolean, ea: boolean, battlenet: boolean, xbox: boolean, riot: boolean, ankama: boolean, minecraft: boolean, amazon: boolean, itch: boolean, rockstar: boolean, hoyoverse: boolean, wargaming: boolean, roblox: boolean, 
 /**
  * Games added by hand (Réglages › Magasins › Ajouter un jeu).
  */

@@ -748,6 +748,12 @@ pub fn run_console(
                 gu_pcgames::Store::Riot,
                 gu_pcgames::Store::Ankama,
                 gu_pcgames::Store::Minecraft,
+                gu_pcgames::Store::Amazon,
+                gu_pcgames::Store::Itch,
+                gu_pcgames::Store::Rockstar,
+                gu_pcgames::Store::Hoyoverse,
+                gu_pcgames::Store::Wargaming,
+                gu_pcgames::Store::Roblox,
             ] {
                 let n = games.iter().filter(|g| g.store == store).count();
                 out.push_str(&format!("{}: {n}\n", store.label()));

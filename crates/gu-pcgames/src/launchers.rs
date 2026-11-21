@@ -27,6 +27,17 @@ fn first_existing(candidates: &[PathBuf]) -> Option<PathBuf> {
     candidates.iter().find(|p| p.exists()).cloned()
 }
 
+/// One entry opening a launcher, when one of `candidates` exists (HoYoPlay, Wargaming Game
+/// Center, Roblox…: their games are picked inside them).
+pub fn launcher_entry(store: Store, name: &str, candidates: &[PathBuf]) -> Vec<PcGame> {
+    first_existing(candidates)
+        .map(|exe| {
+            let dir = exe.parent().map(Path::to_path_buf);
+            vec![entry(store, "launcher", name, exec_uri(&exe, &[]), dir)]
+        })
+        .unwrap_or_default()
+}
+
 /// One entry opening the Ankama Launcher, when one of `candidates` exists.
 pub fn ankama(candidates: &[PathBuf]) -> Vec<PcGame> {
     first_existing(candidates)

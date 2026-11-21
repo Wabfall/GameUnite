@@ -32,7 +32,7 @@ pub struct Capabilities {
     pub stores: Vec<&'static str>,
 }
 
-const WINDOWS_STORES: [&str; 10] = [
+const WINDOWS_STORES: [&str; 16] = [
     "steam",
     "epic",
     "gog",
@@ -43,9 +43,24 @@ const WINDOWS_STORES: [&str; 10] = [
     "riot",
     "ankama",
     "minecraft",
+    "amazon",
+    "itch",
+    "rockstar",
+    "hoyoverse",
+    "wargaming",
+    "roblox",
 ];
-const MACOS_STORES: [&str; 6] = ["steam", "epic", "gog", "riot", "ankama", "minecraft"];
-const LINUX_STORES: [&str; 4] = ["steam", "heroic", "ankama", "minecraft"];
+const MACOS_STORES: [&str; 8] = [
+    "steam",
+    "epic",
+    "gog",
+    "riot",
+    "ankama",
+    "minecraft",
+    "itch",
+    "roblox",
+];
+const LINUX_STORES: [&str; 5] = ["steam", "heroic", "ankama", "minecraft", "itch"];
 
 impl Capabilities {
     pub fn of(platform: Platform) -> Self {
@@ -138,7 +153,13 @@ mod tests {
                 "xbox",
                 "riot",
                 "ankama",
-                "minecraft"
+                "minecraft",
+                "amazon",
+                "itch",
+                "rockstar",
+                "hoyoverse",
+                "wargaming",
+                "roblox"
             ]
         );
         let a = Capabilities::of(Platform::Android);

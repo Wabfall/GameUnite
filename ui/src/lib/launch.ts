@@ -144,6 +144,12 @@ export const STORE_LABELS: Record<string, string> = {
   riot: "Riot Games",
   ankama: "Ankama",
   minecraft: "Minecraft",
+  amazon: "Amazon Games",
+  itch: "itch.io",
+  rockstar: "Rockstar Games",
+  hoyoverse: "HoYoPlay",
+  wargaming: "Wargaming Game Center",
+  roblox: "Roblox",
   custom: "GameUnite",
 };
 

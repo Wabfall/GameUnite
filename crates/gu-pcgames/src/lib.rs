@@ -1,16 +1,19 @@
 //! Installed and owned PC games: Steam, Epic Games, Ubisoft Connect, GOG, EA app,
 //! Battle.net, the Xbox app, Riot Games, the Ankama Launcher and Minecraft.
 
+pub mod amazon;
 pub mod battlenet;
 pub mod custom;
 pub mod ea;
 pub mod epic;
 pub mod gog;
 pub mod heroic;
+pub mod itch;
 pub mod launchers;
 pub mod legendary_games;
 pub mod platform;
 pub mod riot;
+pub mod rockstar;
 pub mod steam;
 pub mod ubisoft;
 pub mod uninstall;
@@ -33,6 +36,12 @@ pub enum Store {
     Riot,
     Ankama,
     Minecraft,
+    Amazon,
+    Itch,
+    Rockstar,
+    Hoyoverse,
+    Wargaming,
+    Roblox,
     Custom,
 }
 
@@ -49,6 +58,12 @@ impl Store {
             Store::Riot => "riot",
             Store::Ankama => "ankama",
             Store::Minecraft => "minecraft",
+            Store::Amazon => "amazon",
+            Store::Itch => "itch",
+            Store::Rockstar => "rockstar",
+            Store::Hoyoverse => "hoyoverse",
+            Store::Wargaming => "wargaming",
+            Store::Roblox => "roblox",
             Store::Custom => "custom",
         }
     }
@@ -66,6 +81,12 @@ impl Store {
             Store::Riot => "Riot Games",
             Store::Ankama => "Ankama",
             Store::Minecraft => "Minecraft",
+            Store::Amazon => "Amazon Games",
+            Store::Itch => "itch.io",
+            Store::Rockstar => "Rockstar Games",
+            Store::Hoyoverse => "HoYoPlay",
+            Store::Wargaming => "Wargaming Game Center",
+            Store::Roblox => "Roblox",
             Store::Custom => "Added by hand",
         }
     }
@@ -200,6 +221,12 @@ pub struct PcSources {
     pub riot: bool,
     pub ankama: bool,
     pub minecraft: bool,
+    pub amazon: bool,
+    pub itch: bool,
+    pub rockstar: bool,
+    pub hoyoverse: bool,
+    pub wargaming: bool,
+    pub roblox: bool,
 }
 
 /// JSON answers of Legendary and gogdl, cached on disk by `gu-app` (the network and processes
@@ -253,8 +280,12 @@ pub fn detect_all_tools(sources: PcSources, owned: &[PcGame], tools: &ToolOutput
             local_owned.extend(heroic::heroic_owned(&dir));
         }
     }
-    if sources.ea || sources.battlenet {
+    if sources.ea || sources.battlenet || sources.rockstar {
         let entries = platform::uninstall_entries();
+        if sources.rockstar {
+            let launcher = platform::rockstar_launcher();
+            installed.extend(rockstar::rockstar_games(&entries, launcher.as_deref()));
+        }
         if sources.ea {
             installed.extend(ea::ea_games(&entries));
         }
@@ -283,6 +314,37 @@ pub fn detect_all_tools(sources: PcSources, owned: &[PcGame], tools: &ToolOutput
         for (data, program, args) in platform::prism_installs() {
             installed.extend(launchers::prism_instances(&data, &program, &args));
         }
+    }
+    if sources.amazon {
+        if let Some(db) = platform::amazon_db() {
+            installed.extend(amazon::amazon_games(&db));
+        }
+    }
+    if sources.itch {
+        for db in platform::itch_dbs() {
+            installed.extend(itch::itch_games(&db));
+        }
+    }
+    if sources.hoyoverse {
+        installed.extend(launchers::launcher_entry(
+            Store::Hoyoverse,
+            "HoYoPlay",
+            &platform::hoyoplay_candidates(),
+        ));
+    }
+    if sources.wargaming {
+        installed.extend(launchers::launcher_entry(
+            Store::Wargaming,
+            "Wargaming Game Center",
+            &platform::wargaming_candidates(),
+        ));
+    }
+    if sources.roblox {
+        installed.extend(launchers::launcher_entry(
+            Store::Roblox,
+            "Roblox",
+            &platform::roblox_candidates(),
+        ));
     }
     // An Epic game the launcher shows installed keeps the launcher's entry: Legendary only
     // adds the ones the launcher does not know.

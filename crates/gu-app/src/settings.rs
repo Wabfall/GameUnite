@@ -182,6 +182,12 @@ pub struct PcGamesSettings {
     pub riot: bool,
     pub ankama: bool,
     pub minecraft: bool,
+    pub amazon: bool,
+    pub itch: bool,
+    pub rockstar: bool,
+    pub hoyoverse: bool,
+    pub wargaming: bool,
+    pub roblox: bool,
     /// Games added by hand (Réglages › Magasins › Ajouter un jeu).
     pub custom_games: Vec<CustomGame>,
     /// List owned games that are not installed (Steam account, GOG Galaxy, Heroic).
@@ -211,6 +217,12 @@ impl Default for PcGamesSettings {
             riot: true,
             ankama: true,
             minecraft: true,
+            amazon: true,
+            itch: true,
+            rockstar: true,
+            hoyoverse: true,
+            wargaming: true,
+            roblox: true,
             show_owned: true,
             custom_games: Vec::new(),
             steam_id: None,
@@ -235,6 +247,12 @@ impl PcGamesSettings {
             riot: self.riot,
             ankama: self.ankama,
             minecraft: self.minecraft,
+            amazon: self.amazon,
+            itch: self.itch,
+            rockstar: self.rockstar,
+            hoyoverse: self.hoyoverse,
+            wargaming: self.wargaming,
+            roblox: self.roblox,
         }
     }
 }
