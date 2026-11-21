@@ -27,6 +27,8 @@
     hoyoverse: "HoYoPlay",
     wargaming: "Wargaming Game Center",
     roblox: "Roblox",
+    lutris: "Lutris",
+    launchers: t("store.launchers"),
   };
   const ALL = [
     "steam",
@@ -45,6 +47,8 @@
     "hoyoverse",
     "wargaming",
     "roblox",
+    "lutris",
+    "launchers",
   ];
   const keys = $derived(ui.capabilities?.stores.length ? ui.capabilities.stores : ALL);
   const detected = $derived(keys.filter((k) => found.detected?.[k] || answers.stores?.[k]));

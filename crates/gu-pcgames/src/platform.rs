@@ -434,6 +434,30 @@ pub fn roblox_candidates() -> Vec<PathBuf> {
     found.pop().map(|(_, p)| vec![p]).unwrap_or_default()
 }
 
+/// Lutris databases (native and Flatpak): (pga.db, program, arguments before the game URI).
+pub fn lutris_installs() -> Vec<(PathBuf, PathBuf, Vec<String>)> {
+    let mut out = Vec::new();
+    if cfg!(windows) || cfg!(target_os = "macos") {
+        return out;
+    }
+    let Some(home) = dirs::home_dir() else {
+        return out;
+    };
+    let native = home.join(".local/share/lutris/pga.db");
+    if native.is_file() {
+        out.push((native, PathBuf::from("lutris"), Vec::new()));
+    }
+    let flatpak = home.join(".var/app/net.lutris.Lutris/data/lutris/pga.db");
+    if flatpak.is_file() {
+        out.push((
+            flatpak,
+            PathBuf::from("flatpak"),
+            vec!["run".into(), "net.lutris.Lutris".into()],
+        ));
+    }
+    out
+}
+
 #[cfg(all(test, target_os = "macos"))]
 mod tests {
     use super::*;

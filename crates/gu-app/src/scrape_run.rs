@@ -373,6 +373,8 @@ mod tests {
                 hoyoverse: false,
                 wargaming: false,
                 roblox: false,
+                lutris: false,
+                launchers: false,
                 show_owned: false,
                 ..PcGamesSettings::default()
             },

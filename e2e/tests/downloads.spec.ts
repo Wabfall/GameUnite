@@ -53,6 +53,8 @@ test.use({
       hoyoverse: false,
       wargaming: false,
       roblox: false,
+      lutris: false,
+      launchers: false,
       showOwned: true,
     },
   },

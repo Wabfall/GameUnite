@@ -188,6 +188,9 @@ pub struct PcGamesSettings {
     pub hoyoverse: bool,
     pub wargaming: bool,
     pub roblox: bool,
+    pub lutris: bool,
+    /// Launchers of single games and publishers (Jagex, RSI, Warframe…).
+    pub launchers: bool,
     /// Games added by hand (Réglages › Magasins › Ajouter un jeu).
     pub custom_games: Vec<CustomGame>,
     /// List owned games that are not installed (Steam account, GOG Galaxy, Heroic).
@@ -223,6 +226,8 @@ impl Default for PcGamesSettings {
             hoyoverse: true,
             wargaming: true,
             roblox: true,
+            lutris: true,
+            launchers: true,
             show_owned: true,
             custom_games: Vec::new(),
             steam_id: None,
@@ -253,6 +258,8 @@ impl PcGamesSettings {
             hoyoverse: self.hoyoverse,
             wargaming: self.wargaming,
             roblox: self.roblox,
+            lutris: self.lutris,
+            launchers: self.launchers,
         }
     }
 }

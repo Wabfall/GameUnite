@@ -1229,5 +1229,6 @@
   "addgame.remove.confirm": "Прибрати {name} з бібліотеки? Гру не буде видалено.",
   "addgame.missing": "Спершу виберіть програму або посилання",
   "addgame.added": "{name} додано до бібліотеки",
-  "addgame.saved": "{name} збережено"
+  "addgame.saved": "{name} збережено",
+  "store.launchers": "Інші лаунчери (Jagex, Star Citizen, Warframe…)"
 }

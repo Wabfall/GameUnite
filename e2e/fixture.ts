@@ -360,6 +360,8 @@ ${s.commands.map(([l, c]) => `    <command label="${esc(l)}">${esc(c)}</command>
       hoyoverse: false,
       wargaming: false,
       roblox: false,
+      lutris: false,
+      launchers: false,
       showOwned: false,
     },
     screensaver: { delayMin: 0 },

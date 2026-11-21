@@ -410,6 +410,8 @@ export const test = base.extend<{
         hoyoverse: false,
         wargaming: false,
         roblox: false,
+        lutris: false,
+        launchers: false,
         showOwned: false,
       };
       clean.library = { roots: [] };

@@ -1195,5 +1195,6 @@
   "addgame.remove.confirm": "Remove {name} from the library? The game is not uninstalled.",
   "addgame.missing": "Choose a program or a link first",
   "addgame.added": "{name} added to the library",
-  "addgame.saved": "{name} saved"
+  "addgame.saved": "{name} saved",
+  "store.launchers": "Other launchers (Jagex, Star Citizen, Warframe…)"
 }

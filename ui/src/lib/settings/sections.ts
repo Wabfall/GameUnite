@@ -536,6 +536,8 @@ function storesItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
     toggle("hoyoverse", "HoYoPlay", "pcGames.hoyoverse"),
     toggle("wargaming", "Wargaming Game Center", "pcGames.wargaming"),
     toggle("roblox", "Roblox", "pcGames.roblox"),
+    toggle("lutris", "Lutris", "pcGames.lutris"),
+    toggle("launchers", t("store.launchers"), "pcGames.launchers"),
     { kind: "sep", id: "sepCustom" },
     { kind: "action", id: "addGame", label: t("addgame.title"), run: () => ui.open({ kind: "add_game" }) },
     ...s.pcGames.customGames.map((g) => ({

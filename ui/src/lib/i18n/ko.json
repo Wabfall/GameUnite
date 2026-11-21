@@ -1195,5 +1195,6 @@
   "addgame.remove.confirm": "{name}을(를) 라이브러리에서 제거할까요? 게임은 제거되지 않습니다.",
   "addgame.missing": "먼저 프로그램이나 링크를 선택하세요",
   "addgame.added": "{name}을(를) 라이브러리에 추가했습니다",
-  "addgame.saved": "{name} 저장됨"
+  "addgame.saved": "{name} 저장됨",
+  "store.launchers": "기타 런처 (Jagex, Star Citizen, Warframe…)"
 }

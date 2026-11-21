@@ -31,6 +31,8 @@ fn import_list_and_resolve_on_the_console() {
             hoyoverse: false,
             wargaming: false,
             roblox: false,
+            lutris: false,
+            launchers: false,
             show_owned: false,
             ..PcGamesSettings::default()
         },

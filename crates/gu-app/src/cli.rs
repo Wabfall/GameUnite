@@ -754,6 +754,8 @@ pub fn run_console(
                 gu_pcgames::Store::Hoyoverse,
                 gu_pcgames::Store::Wargaming,
                 gu_pcgames::Store::Roblox,
+                gu_pcgames::Store::Lutris,
+                gu_pcgames::Store::Launcher,
             ] {
                 let n = games.iter().filter(|g| g.store == store).count();
                 out.push_str(&format!("{}: {n}\n", store.label()));

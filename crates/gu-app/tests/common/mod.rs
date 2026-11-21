@@ -88,6 +88,8 @@ pub fn fake_esde(command: &str) -> Fake {
             hoyoverse: false,
             wargaming: false,
             roblox: false,
+            lutris: false,
+            launchers: false,
             show_owned: false,
             ..PcGamesSettings::default()
         },

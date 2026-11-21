@@ -20,7 +20,7 @@ fn the_built_executable_imports_lists_and_resolves() {
             "gog": false, "ea": false, "battlenet": false, "xbox": false,
             "riot": false, "ankama": false, "minecraft": false,
             "amazon": false, "itch": false, "rockstar": false, "hoyoverse": false,
-            "wargaming": false, "roblox": false,
+            "wargaming": false, "roblox": false, "lutris": false, "launchers": false,
         },
     });
     std::fs::write(

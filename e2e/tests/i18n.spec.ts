@@ -223,6 +223,8 @@ test.describe("downloads in German", () => {
         hoyoverse: false,
         wargaming: false,
         roblox: false,
+        lutris: false,
+        launchers: false,
         showOwned: true,
       },
     },

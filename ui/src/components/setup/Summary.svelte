@@ -28,6 +28,8 @@
     hoyoverse: "HoYoPlay",
     wargaming: "Wargaming Game Center",
     roblox: "Roblox",
+    lutris: "Lutris",
+    launchers: t("store.launchers"),
   };
 
   async function openUsageAccess() {

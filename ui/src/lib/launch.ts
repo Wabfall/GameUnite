@@ -150,6 +150,7 @@ export const STORE_LABELS: Record<string, string> = {
   hoyoverse: "HoYoPlay",
   wargaming: "Wargaming Game Center",
   roblox: "Roblox",
+  lutris: "Lutris",
   custom: "GameUnite",
 };
 

@@ -259,6 +259,8 @@ fn the_import_reads_a_saf_root_through_the_given_storage() {
             hoyoverse: false,
             wargaming: false,
             roblox: false,
+            lutris: false,
+            launchers: false,
             show_owned: false,
             ..PcGamesSettings::default()
         },

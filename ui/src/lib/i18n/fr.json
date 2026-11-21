@@ -1195,5 +1195,6 @@
   "addgame.remove.confirm": "Retirer {name} de la bibliothèque ? Le jeu n'est pas désinstallé.",
   "addgame.missing": "Choisis d'abord un programme ou un lien",
   "addgame.added": "{name} ajouté à la bibliothèque",
-  "addgame.saved": "{name} enregistré"
+  "addgame.saved": "{name} enregistré",
+  "store.launchers": "Autres lanceurs (Jagex, Star Citizen, Warframe…)"
 }

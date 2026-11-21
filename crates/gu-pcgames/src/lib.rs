@@ -11,9 +11,11 @@ pub mod heroic;
 pub mod itch;
 pub mod launchers;
 pub mod legendary_games;
+pub mod lutris;
 pub mod platform;
 pub mod riot;
 pub mod rockstar;
+pub mod standalone;
 pub mod steam;
 pub mod ubisoft;
 pub mod uninstall;
@@ -42,6 +44,8 @@ pub enum Store {
     Hoyoverse,
     Wargaming,
     Roblox,
+    Lutris,
+    Launcher,
     Custom,
 }
 
@@ -64,6 +68,8 @@ impl Store {
             Store::Hoyoverse => "hoyoverse",
             Store::Wargaming => "wargaming",
             Store::Roblox => "roblox",
+            Store::Lutris => "lutris",
+            Store::Launcher => "launcher",
             Store::Custom => "custom",
         }
     }
@@ -87,6 +93,8 @@ impl Store {
             Store::Hoyoverse => "HoYoPlay",
             Store::Wargaming => "Wargaming Game Center",
             Store::Roblox => "Roblox",
+            Store::Lutris => "Lutris",
+            Store::Launcher => "Other launchers",
             Store::Custom => "Added by hand",
         }
     }
@@ -227,6 +235,9 @@ pub struct PcSources {
     pub hoyoverse: bool,
     pub wargaming: bool,
     pub roblox: bool,
+    pub lutris: bool,
+    /// Launchers of single games and publishers (`standalone::KNOWN`).
+    pub launchers: bool,
 }
 
 /// JSON answers of Legendary and gogdl, cached on disk by `gu-app` (the network and processes
@@ -280,8 +291,12 @@ pub fn detect_all_tools(sources: PcSources, owned: &[PcGame], tools: &ToolOutput
             local_owned.extend(heroic::heroic_owned(&dir));
         }
     }
-    if sources.ea || sources.battlenet || sources.rockstar {
+    if sources.ea || sources.battlenet || sources.rockstar || sources.launchers {
         let entries = platform::uninstall_entries();
+        if sources.launchers {
+            let env = |v: &str| std::env::var(v).ok();
+            installed.extend(standalone::standalone_launchers(&entries, &env));
+        }
         if sources.rockstar {
             let launcher = platform::rockstar_launcher();
             installed.extend(rockstar::rockstar_games(&entries, launcher.as_deref()));
@@ -338,6 +353,11 @@ pub fn detect_all_tools(sources: PcSources, owned: &[PcGame], tools: &ToolOutput
             "Wargaming Game Center",
             &platform::wargaming_candidates(),
         ));
+    }
+    if sources.lutris {
+        for (db, program, args) in platform::lutris_installs() {
+            installed.extend(lutris::lutris_games(&db, &program, &args));
+        }
     }
     if sources.roblox {
         installed.extend(launchers::launcher_entry(

@@ -1195,5 +1195,6 @@
   "addgame.remove.confirm": "¿Quitar {name} de la biblioteca? El juego no se desinstala.",
   "addgame.missing": "Elige primero un programa o un enlace",
   "addgame.added": "{name} añadido a la biblioteca",
-  "addgame.saved": "{name} guardado"
+  "addgame.saved": "{name} guardado",
+  "store.launchers": "Otros lanzadores (Jagex, Star Citizen, Warframe…)"
 }

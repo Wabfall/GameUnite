@@ -1195,5 +1195,6 @@
   "addgame.remove.confirm": "{name} uit de bibliotheek verwijderen? De game wordt niet verwijderd.",
   "addgame.missing": "Kies eerst een programma of een link",
   "addgame.added": "{name} aan de bibliotheek toegevoegd",
-  "addgame.saved": "{name} opgeslagen"
+  "addgame.saved": "{name} opgeslagen",
+  "store.launchers": "Andere launchers (Jagex, Star Citizen, Warframe…)"
 }

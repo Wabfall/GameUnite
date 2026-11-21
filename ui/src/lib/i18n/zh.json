@@ -1195,5 +1195,6 @@
   "addgame.remove.confirm": "要从游戏库移除 {name} 吗？游戏不会被卸载。",
   "addgame.missing": "请先选择程序或链接",
   "addgame.added": "已将 {name} 添加到游戏库",
-  "addgame.saved": "已保存 {name}"
+  "addgame.saved": "已保存 {name}",
+  "store.launchers": "其他启动器（Jagex、Star Citizen、Warframe…）"
 }

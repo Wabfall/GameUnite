@@ -1195,5 +1195,6 @@
   "addgame.remove.confirm": "{name} kütüphaneden kaldırılsın mı? Oyun kaldırılmaz.",
   "addgame.missing": "Önce bir program veya bağlantı seç",
   "addgame.added": "{name} kütüphaneye eklendi",
-  "addgame.saved": "{name} kaydedildi"
+  "addgame.saved": "{name} kaydedildi",
+  "store.launchers": "Diğer başlatıcılar (Jagex, Star Citizen, Warframe…)"
 }
