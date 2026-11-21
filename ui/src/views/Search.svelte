@@ -65,10 +65,25 @@
 
 <div class="scroller">
   <div class="inner">
-    <div class="query">
-      {#if ui.query}{ui.query}{:else}<span class="ph">{t("search.placeholder")}</span>{/if}<span class="caret"></span>
-    </div>
-    <OnScreenKeyboard value={ui.query} onchange={(v) => (ui.query = v)} />
+    {#if ui.pad}
+      <div class="query">
+        {#if ui.query}{ui.query}{:else}<span class="ph">{t("search.placeholder")}</span>{/if}<span class="caret"></span>
+      </div>
+      <OnScreenKeyboard value={ui.query} onchange={(v) => (ui.query = v)} />
+    {:else}
+      <!-- No pad: the system's keyboard (Android's, a PC's physical or touch keyboard) types here. -->
+      <input
+        class="query native"
+        type="search"
+        enterkeyhint="search"
+        autocomplete="off"
+        spellcheck="false"
+        maxlength="40"
+        placeholder={t("search.placeholder")}
+        aria-label={t("search.placeholder")}
+        bind:value={ui.query}
+      />
+    {/if}
     {#if !ui.query.trim()}
       <section class="sect">
         <h2>{t("search.suggestions")}</h2>

@@ -156,15 +156,28 @@ export class Gu {
     await cdp.detach();
   }
 
-  /** Types in the open text dialog (physical keyboard), then OK. */
+  /** A pad plugged in: the on-screen keyboard and the pad's hints replace the system keyboard. */
+  async plugPad(): Promise<void> {
+    await this.emit("pad_changed", { kind: "xbox", name: "Xbox Controller", connected: true });
+  }
+
+  /** Types in the open text dialog (physical keyboard), then OK: in its text field without a
+   * pad, through the on-screen keyboard's keys with one. */
   async typeText(text: string): Promise<void> {
     await expect(this.page.locator(".text-modal")).toBeVisible();
+    const field = this.page.locator(".text-modal input.query");
     // Exactly this text: what the dialog proposed goes first.
-    await this.page.locator(".text-modal .key[data-key='clear']").click();
+    if (await field.count()) await field.fill("");
+    else await this.page.locator(".text-modal .key[data-key='clear']").click();
     // One key event per character, as a physical keyboard sends them (é included).
     for (const ch of text) await this.char(ch);
-    await expect(this.page.locator(".text-modal .query")).toContainText(text);
-    await this.page.locator(".text-modal .key.ok").click();
+    if (await field.count()) {
+      await expect(field).toHaveValue(text);
+      await field.press("Enter");
+    } else {
+      await expect(this.page.locator(".text-modal .query")).toContainText(text);
+      await this.page.locator(".text-modal .key.ok").click();
+    }
   }
 
   /** Closes the dialogs still open (B). */

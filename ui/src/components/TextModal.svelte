@@ -21,10 +21,34 @@
 <div class="panel text-modal" class:long={m.multiline} role="dialog" aria-label={m.title}>
   <h2>{m.title}</h2>
   {#if m.hint}<p class="hint">{m.hint}</p>{/if}
-  <div class="query">
-    {#if ui.text}{m.secret ? "•".repeat(ui.text.length) : ui.text}{:else}<span class="ph">
-        {t("text.placeholder")}
-      </span>{/if}<span class="caret"></span>
-  </div>
-  <OnScreenKeyboard value={ui.text} onchange={(v) => (ui.text = v)} max={m.max ?? 60} shift {ok} />
+  {#if ui.pad}
+    <div class="query">
+      {#if ui.text}{m.secret ? "•".repeat(ui.text.length) : ui.text}{:else}<span class="ph">
+          {t("text.placeholder")}
+        </span>{/if}<span class="caret"></span>
+    </div>
+    <OnScreenKeyboard value={ui.text} onchange={(v) => (ui.text = v)} max={m.max ?? 60} shift {ok} />
+  {:else}
+    <!-- No pad: the system's keyboard types here, Enter confirms. -->
+    <!-- svelte-ignore a11y_autofocus -->
+    <input
+      class="query native"
+      type={m.secret ? "password" : "text"}
+      enterkeyhint="done"
+      autocomplete="off"
+      spellcheck="false"
+      autofocus
+      maxlength={m.max ?? 60}
+      placeholder={t("text.placeholder")}
+      aria-label={m.title}
+      bind:value={ui.text}
+      onkeydown={(e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          void ok();
+        }
+      }}
+    />
+    <button class="fx btn" tabindex="-1" onclick={ok}>{t("kbd.ok")}</button>
+  {/if}
 </div>

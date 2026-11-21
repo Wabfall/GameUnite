@@ -255,6 +255,11 @@
 .set-sec.f {
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
 }
+/* The open section with the focus: the focus fill wins (its dark text on the glass was unreadable). */
+.set-sec.on.f {
+  background: var(--accent);
+  color: var(--on-accent);
+}
 .set-group {
   padding: 16px 18px 6px;
   font-size: calc(12px * var(--fs));
@@ -386,6 +391,16 @@
   font-size: calc(16px * var(--fs));
   line-height: 1.5;
   color: var(--fg-dim);
+}
+/* The section's details stay in view while the list of sections scrolls down to its end. */
+@media (min-width: 761px) {
+  .set-cols .set-panel {
+    position: sticky;
+    top: 24px;
+    max-height: calc(100vh - 140px);
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
 }
 @media (max-width: 1260px) {
   .set-cols.withhero {

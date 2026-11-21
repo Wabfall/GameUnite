@@ -4,8 +4,62 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>GameUnite</title>
+    <style>
+      /* Shown from the first frame until the interface is up (a phone takes a few seconds). */
+      html,
+      body {
+        margin: 0;
+        background: #0b0c10;
+      }
+      #splash {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 28px;
+        background: #0b0c10;
+        transition: opacity 0.25s;
+      }
+      #splash.out {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #splash img {
+        width: 96px;
+        height: 96px;
+        border-radius: 22px;
+      }
+      #splash i {
+        width: 120px;
+        height: 3px;
+        border-radius: 2px;
+        background: rgba(255, 255, 255, 0.12);
+        overflow: hidden;
+        position: relative;
+      }
+      #splash i::after {
+        content: "";
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: 40%;
+        border-radius: 2px;
+        background: rgba(255, 255, 255, 0.7);
+        animation: gu-splash 1.1s ease-in-out infinite;
+      }
+      @keyframes gu-splash {
+        from {
+          transform: translateX(-100%);
+        }
+        to {
+          transform: translateX(250%);
+        }
+      }
+    </style>
   </head>
   <body>
+    <div id="splash" aria-busy="true" aria-label="GameUnite"><img src="/splash.png" alt="" /><i></i></div>
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

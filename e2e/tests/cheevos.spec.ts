@@ -114,10 +114,7 @@ test.afterAll(async () => {
 });
 
 async function typeSecret(gu: Gu, text: string): Promise<void> {
-  await expect(gu.page.locator(".text-modal")).toBeVisible();
-  await gu.page.locator(".text-modal .key[data-key='clear']").click();
-  for (const ch of text) await gu.char(ch);
-  await gu.page.locator(".text-modal .key.ok").click();
+  await gu.typeText(text);
 }
 
 test.describe("succès RetroAchievements", () => {
