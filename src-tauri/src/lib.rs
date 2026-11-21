@@ -290,6 +290,7 @@ pub fn run() {
             commands_roots::unrecognised_fix,
             commands_roots::unrecognised_ignore,
             commands_roots::list_dirs,
+            commands_roots::list_files,
             commands_roots::organise_plan,
             commands_roots::organise_apply,
             commands_roots::organise_undo,

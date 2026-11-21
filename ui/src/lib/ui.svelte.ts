@@ -58,6 +58,7 @@ export type NewPage =
   | { kind: "import_frontend" }
   | { kind: "players" }
   | { kind: "downloads" }
+  | { kind: "add_game"; id?: string | null }
   | { kind: "setup"; only?: Step };
 export type Page = NewPage & { key: number };
 

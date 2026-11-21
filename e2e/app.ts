@@ -401,6 +401,9 @@ export const test = base.extend<{
         ea: false,
         battlenet: false,
         xbox: false,
+        riot: false,
+        ankama: false,
+        minecraft: false,
         showOwned: false,
       };
       clean.library = { roots: [] };

@@ -144,6 +144,7 @@ export const STORE_LABELS: Record<string, string> = {
   riot: "Riot Games",
   ankama: "Ankama",
   minecraft: "Minecraft",
+  custom: "GameUnite",
 };
 
 /** `steam:1145360` → `Steam`; unknown prefixes are returned as they are. */

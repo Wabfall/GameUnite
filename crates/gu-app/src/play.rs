@@ -403,11 +403,11 @@ pub fn start(
                         format!("starting Legendary: {e}"),
                     ))
                 })?;
-            } else if let Some((program, args)) = gu_pcgames::parse_exec_uri(uri) {
-                start_program(&program, &args).map_err(|e| {
+            } else if let Some(spec) = gu_pcgames::parse_exec_uri(uri) {
+                start_program(&spec).map_err(|e| {
                     undo(fail(
                         FailureKind::Failed,
-                        format!("starting {}: {e}", program.display()),
+                        format!("starting {}: {e}", spec.program.display()),
                     ))
                 })?;
             } else {
@@ -673,8 +673,9 @@ mod prepare_tests {
 
 /// Starts a program of an `exec:` launch URI (Riot Client, Prism Launcher, a game added by
 /// hand). A macOS `.app` bundle opens through `open`, its arguments after `--args`. The working
-/// folder is the program's own (many games load their files from there).
-fn start_program(program: &std::path::Path, args: &[String]) -> std::io::Result<()> {
+/// folder is the chosen one, else the program's own (many games load their files from there).
+fn start_program(spec: &gu_pcgames::ExecSpec) -> std::io::Result<()> {
+    let (program, args) = (spec.program.as_path(), spec.args.as_slice());
     let mut c = if cfg!(target_os = "macos") && program.extension().is_some_and(|e| e == "app") {
         let mut c = std::process::Command::new("open");
         c.arg("-a").arg(program);
@@ -686,7 +687,12 @@ fn start_program(program: &std::path::Path, args: &[String]) -> std::io::Result<
         std::process::Command::new(program)
     };
     c.args(args);
-    if let Some(dir) = program.parent().filter(|d| d.is_dir()) {
+    if let Some(dir) = spec
+        .dir
+        .as_deref()
+        .or_else(|| program.parent())
+        .filter(|d| d.is_dir())
+    {
         c.current_dir(dir);
     }
     c.spawn().map(|_| ())

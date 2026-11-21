@@ -2,6 +2,7 @@
 //! Battle.net, the Xbox app, Riot Games, the Ankama Launcher and Minecraft.
 
 pub mod battlenet;
+pub mod custom;
 pub mod ea;
 pub mod epic;
 pub mod gog;
@@ -32,6 +33,7 @@ pub enum Store {
     Riot,
     Ankama,
     Minecraft,
+    Custom,
 }
 
 impl Store {
@@ -47,6 +49,7 @@ impl Store {
             Store::Riot => "riot",
             Store::Ankama => "ankama",
             Store::Minecraft => "minecraft",
+            Store::Custom => "custom",
         }
     }
 
@@ -63,6 +66,7 @@ impl Store {
             Store::Riot => "Riot Games",
             Store::Ankama => "Ankama",
             Store::Minecraft => "Minecraft",
+            Store::Custom => "Added by hand",
         }
     }
 }
@@ -130,16 +134,57 @@ pub(crate) fn same_dir(a: &Path, b: &Path) -> bool {
 /// Launch URI of a program started directly: `exec:` + a JSON array `[program, args…]`. No
 /// shell reads it, so spaces and quotes in paths need no escaping.
 pub fn exec_uri(program: &Path, args: &[String]) -> String {
-    let mut v = vec![program.to_string_lossy().into_owned()];
-    v.extend(args.iter().cloned());
-    format!("exec:{}", serde_json::to_string(&v).unwrap_or_default())
+    exec_uri_in(program, args, None)
 }
 
-/// Program and arguments of an `exec:` launch URI.
-pub fn parse_exec_uri(uri: &str) -> Option<(PathBuf, Vec<String>)> {
-    let v: Vec<String> = serde_json::from_str(uri.strip_prefix("exec:")?).ok()?;
-    let (program, args) = v.split_first()?;
-    Some((PathBuf::from(program), args.to_vec()))
+/// Same, started in `dir` (`exec:{"program","args","dir"}`); without it, the array form.
+pub fn exec_uri_in(program: &Path, args: &[String], dir: Option<&Path>) -> String {
+    let json = match dir {
+        Some(d) => serde_json::json!({
+            "program": program.to_string_lossy(),
+            "args": args,
+            "dir": d.to_string_lossy(),
+        }),
+        None => {
+            let mut v = vec![program.to_string_lossy().into_owned()];
+            v.extend(args.iter().cloned());
+            serde_json::json!(v)
+        }
+    };
+    format!("exec:{json}")
+}
+
+/// What an `exec:` launch URI starts.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ExecSpec {
+    pub program: PathBuf,
+    pub args: Vec<String>,
+    /// Working folder chosen by the user; `None`: the program's own.
+    pub dir: Option<PathBuf>,
+}
+
+pub fn parse_exec_uri(uri: &str) -> Option<ExecSpec> {
+    let v: serde_json::Value = serde_json::from_str(uri.strip_prefix("exec:")?).ok()?;
+    let strings = |v: &serde_json::Value| -> Option<Vec<String>> {
+        v.as_array()?
+            .iter()
+            .map(|x| x.as_str().map(String::from))
+            .collect()
+    };
+    if v.is_array() {
+        let all = strings(&v)?;
+        let (program, args) = all.split_first()?;
+        return Some(ExecSpec {
+            program: program.into(),
+            args: args.to_vec(),
+            dir: None,
+        });
+    }
+    Some(ExecSpec {
+        program: v.get("program")?.as_str()?.into(),
+        args: v.get("args").map(strings).unwrap_or(Some(Vec::new()))?,
+        dir: v.get("dir").and_then(|d| d.as_str()).map(PathBuf::from),
+    })
 }
 
 /// Which stores to read.

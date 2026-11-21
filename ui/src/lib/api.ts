@@ -204,6 +204,7 @@ export const api = {
     invoke<void>("unrecognised_fix", { path, system, scope }),
   unrecognisedIgnore: (path: string) => invoke<void>("unrecognised_ignore", { path }),
   listDirs: (path: string | null) => invoke<DirRow[]>("list_dirs", { path }),
+  listFiles: (path: string) => invoke<DirRow[]>("list_files", { path }),
   organisePlan: (rootId: string) => invoke<OrganisePlanView>("organise_plan", { rootId }),
   organiseApply: (rootId: string) => invoke<void>("organise_apply", { rootId }),
   organiseUndo: (rootId: string) => invoke<boolean>("organise_undo", { rootId }),

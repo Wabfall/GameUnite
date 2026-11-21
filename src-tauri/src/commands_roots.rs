@@ -195,6 +195,47 @@ pub fn list_dirs(path: Option<String>) -> Vec<DirRow> {
     rows
 }
 
+/// Files of a folder that can start a game: programs, shortcuts, scripts, and macOS `.app`
+/// bundles (folders that are programs). For "Add a game" › Browse.
+#[tauri::command(async)]
+pub fn list_files(path: String) -> Vec<DirRow> {
+    const KINDS: &[&str] = &[
+        "exe", "bat", "cmd", "lnk", "url", "app", "sh", "desktop", "appimage", "x86_64", "jar",
+    ];
+    let Ok(read) = std::fs::read_dir(Path::new(&path)) else {
+        return Vec::new();
+    };
+    let mut rows: Vec<DirRow> = read
+        .flatten()
+        .filter(|e| {
+            let p = e.path();
+            let ext = p
+                .extension()
+                .and_then(|x| x.to_str())
+                .map(str::to_ascii_lowercase);
+            let known = ext.as_deref().is_some_and(|x| KINDS.contains(&x));
+            // A Unix program without an extension: a file with an execute bit.
+            #[cfg(unix)]
+            let exec = {
+                use std::os::unix::fs::PermissionsExt;
+                ext.is_none()
+                    && p.is_file()
+                    && e.metadata()
+                        .is_ok_and(|m| m.permissions().mode() & 0o111 != 0)
+            };
+            #[cfg(not(unix))]
+            let exec = false;
+            (known && (p.is_file() || ext.as_deref() == Some("app"))) || exec
+        })
+        .map(|e| DirRow {
+            name: e.file_name().to_string_lossy().into_owned(),
+            path: e.path().to_string_lossy().into_owned(),
+        })
+        .collect();
+    rows.sort_by_key(|a| a.name.to_lowercase());
+    rows
+}
+
 #[cfg(windows)]
 fn drives() -> Vec<DirRow> {
     ('A'..='Z')

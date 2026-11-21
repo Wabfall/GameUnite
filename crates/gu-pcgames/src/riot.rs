@@ -144,15 +144,17 @@ mod tests {
         let g = &games[0];
         assert_eq!(g.key(), "riot:league_of_legends.live");
         assert!(g.installed && g.install_dir.as_deref() == Some(lol.as_path()));
+        let e = crate::parse_exec_uri(&g.launch_uri).unwrap();
         assert_eq!(
-            crate::parse_exec_uri(&g.launch_uri).unwrap(),
-            (
-                PathBuf::from("C:/Riot Games/Riot Client/RiotClientServices.exe"),
-                vec![
-                    "--launch-product=league_of_legends".to_string(),
-                    "--launch-patchline=live".to_string()
-                ]
-            )
+            e.program,
+            PathBuf::from("C:/Riot Games/Riot Client/RiotClientServices.exe")
+        );
+        assert_eq!(
+            e.args,
+            [
+                "--launch-product=league_of_legends",
+                "--launch-patchline=live"
+            ]
         );
         assert!(
             !games[2].installed,

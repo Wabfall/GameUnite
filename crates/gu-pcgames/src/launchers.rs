@@ -107,7 +107,7 @@ mod tests {
         std::fs::write(&exe, "").unwrap();
         let g = &ankama(&[tmp.path().join("missing"), exe.clone()])[0];
         assert_eq!(g.key(), "ankama:launcher");
-        assert_eq!(parse_exec_uri(&g.launch_uri).unwrap(), (exe, vec![]));
+        assert_eq!(parse_exec_uri(&g.launch_uri).unwrap().program, exe);
         let app = tmp.path().join("Minecraft.app");
         std::fs::create_dir(&app).unwrap();
         assert_eq!(minecraft_launcher(&[app])[0].name, "Minecraft");
@@ -136,7 +136,8 @@ mod tests {
             ["Minecraft — Survie entre amis", "Minecraft — Vanilla"]
         );
         assert_eq!(games[0].key(), "minecraft:prism/1.21 Fabric");
-        let (prog, args) = parse_exec_uri(&games[0].launch_uri).unwrap();
+        let e = parse_exec_uri(&games[0].launch_uri).unwrap();
+        let (prog, args) = (e.program, e.args);
         assert_eq!(prog, PathBuf::from("flatpak"));
         assert_eq!(
             args,
