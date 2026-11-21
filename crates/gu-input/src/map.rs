@@ -182,31 +182,55 @@ impl Btn {
     }
 }
 
-pub fn pad_kind(vendor: Option<u16>, name: &str) -> PadKind {
+/// Keep in sync with `PadEvents.kt` (Android).
+const XBOX_NAMES: &[&str] = &[
+    "xbox",
+    "xinput",
+    // The Deck's pads, and the virtual Xbox pad Steam Input presents for them.
+    "steam deck",
+    "steam controller",
+    "steam virtual gamepad",
+    // Built-in pads of handhelds and third-party pads printed A/B/X/Y in the Xbox positions.
+    "ayn",
+    "odin",
+    "thor",
+    "retroid",
+    "anbernic",
+    "ayaneo",
+    "gpd",
+    "legion",
+    "rog ally",
+    "claw",
+    "onexplayer",
+    "logitech g cloud",
+    "razer kishi",
+    "backbone",
+    "gamesir",
+    "flydigi",
+    "powera",
+];
+const PLAYSTATION_NAMES: &[&str] = &["ps3", "ps4", "ps5", "dualsense", "dualshock", "playstation"];
+const NINTENDO_NAMES: &[&str] = &["nintendo", "pro controller", "joy-con", "8bitdo", "switch"];
+
+pub fn pad_kind(vendor: Option<u16>, product: Option<u16>, name: &str) -> PadKind {
+    let n = name.to_lowercase();
+    // GameCube pads (Nintendo's WUP-028 adapter and its clones): A is the big south button, so
+    // neither the Nintendo glyphs nor the Nintendo confirm swap fit.
+    if (vendor == Some(0x057e) && product == Some(0x0337)) || n.contains("gamecube") {
+        return PadKind::Generic;
+    }
     match vendor {
         Some(0x045e) => return PadKind::Xbox,
         Some(0x054c) => return PadKind::PlayStation,
         Some(0x057e) => return PadKind::Nintendo,
         _ => {}
     }
-    let n = name.to_lowercase();
-    if n.contains("xbox")
-        || n.contains("xinput")
-        // The Deck's pads, and the virtual Xbox pad Steam Input presents for them.
-        || n.contains("steam deck")
-        || n.contains("steam controller")
-        || n.contains("steam virtual gamepad")
-    {
+    let has = |list: &[&str]| list.iter().any(|w| n.contains(w));
+    if has(XBOX_NAMES) {
         PadKind::Xbox
-    } else if n.contains("ps3")
-        || n.contains("ps4")
-        || n.contains("ps5")
-        || n.contains("dualsense")
-        || n.contains("dualshock")
-        || n.contains("playstation")
-    {
+    } else if has(PLAYSTATION_NAMES) {
         PadKind::PlayStation
-    } else if n.contains("nintendo") || n.contains("pro controller") || n.contains("joy-con") {
+    } else if has(NINTENDO_NAMES) {
         PadKind::Nintendo
     } else {
         PadKind::Generic
@@ -244,28 +268,54 @@ mod tests {
     #[test]
     fn pad_kinds() {
         assert_eq!(
-            pad_kind(Some(0x045e), "Xbox Wireless Controller"),
+            pad_kind(Some(0x045e), None, "Xbox Wireless Controller"),
             PadKind::Xbox
         );
         assert_eq!(
-            pad_kind(Some(0x054c), "Wireless Controller"),
+            pad_kind(Some(0x054c), None, "Wireless Controller"),
             PadKind::PlayStation
         );
-        assert_eq!(pad_kind(Some(0x057e), "Pro Controller"), PadKind::Nintendo);
-        assert_eq!(pad_kind(None, "Xbox 360 Controller"), PadKind::Xbox);
-        assert_eq!(pad_kind(None, "PS4 Controller"), PadKind::PlayStation);
         assert_eq!(
-            pad_kind(None, "DualSense Wireless Controller"),
+            pad_kind(Some(0x057e), None, "Pro Controller"),
+            PadKind::Nintendo
+        );
+        assert_eq!(pad_kind(None, None, "Xbox 360 Controller"), PadKind::Xbox);
+        assert_eq!(pad_kind(None, None, "PS4 Controller"), PadKind::PlayStation);
+        assert_eq!(
+            pad_kind(None, None, "DualSense Wireless Controller"),
             PadKind::PlayStation
         );
-        assert_eq!(pad_kind(Some(0x1234), "Generic USB"), PadKind::Generic);
         assert_eq!(
-            pad_kind(None, "Steam Deck Controller"),
+            pad_kind(Some(0x1234), None, "Generic USB"),
+            PadKind::Generic
+        );
+        assert_eq!(
+            pad_kind(None, None, "Steam Deck Controller"),
             PadKind::Xbox,
             "the Deck's built-in pad has ABXY positions"
         );
-        assert_eq!(pad_kind(None, "Steam Virtual Gamepad"), PadKind::Xbox);
-        assert_eq!(pad_kind(None, "Steam Controller"), PadKind::Xbox);
+        assert_eq!(pad_kind(None, None, "Steam Virtual Gamepad"), PadKind::Xbox);
+        assert_eq!(pad_kind(None, None, "Steam Controller"), PadKind::Xbox);
+        assert_eq!(
+            pad_kind(Some(0x057e), Some(0x0337), "WUP-028"),
+            PadKind::Generic,
+            "GameCube: A is south, no Nintendo swap"
+        );
+        assert_eq!(
+            pad_kind(
+                Some(0x0079),
+                Some(0x1846),
+                "Mayflash GameCube Controller Adapter"
+            ),
+            PadKind::Generic
+        );
+        assert_eq!(pad_kind(None, None, "8BitDo Pro 2"), PadKind::Nintendo);
+        assert_eq!(pad_kind(None, None, "AYN Thor Controller"), PadKind::Xbox);
+        assert_eq!(pad_kind(None, None, "GameSir G7 SE"), PadKind::Xbox);
+        assert_eq!(
+            pad_kind(Some(0x0f0d), None, "HORI Wireless Switch Pad"),
+            PadKind::Nintendo
+        );
     }
 
     #[test]

@@ -5,7 +5,7 @@ use crate::{
     pad_kind, Btn, ExitCombo, InputConfig, Nav, PadKind, Profile, Repeater, SoloButtons,
     REMAP_BUTTONS,
 };
-use gilrs::{Axis, Button, EventType, Gilrs};
+use gilrs::{Axis, Button, EventType, GilrsBuilder};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, RwLock};
@@ -103,10 +103,32 @@ pub(crate) fn frame(held: &[Btn], stick: &[Nav], profile: &Profile) -> Frame {
     f
 }
 
+/// Directions held by sticks or hats (gilrs: Y positive upwards), each direction once.
+pub(crate) fn stick_navs(axes: &[(f32, f32)]) -> Vec<Nav> {
+    let mut out = Vec::new();
+    for &(x, y) in axes {
+        for (on, n) in [
+            (x < -STICK, Nav::Left),
+            (x > STICK, Nav::Right),
+            (y > STICK, Nav::Up),
+            (y < -STICK, Nav::Down),
+        ] {
+            if on && !out.contains(&n) {
+                out.push(n);
+            }
+        }
+    }
+    out
+}
+
 /// Starts the thread. Without gamepad support (gilrs fails to start), the thread ends at once
 /// and the handle changes nothing.
+///
+/// `extra_mappings`: lines of an SDL `gamecontrollerdb.txt` added to the ones built into gilrs
+/// (and to `SDL_GAMECONTROLLERCONFIG`), for pads no database knows yet.
 pub fn spawn(
     config: InputConfig,
+    extra_mappings: Option<String>,
     on_event: impl Fn(InputEvent) + Send + 'static,
 ) -> std::io::Result<InputHandle> {
     let handle = InputHandle {
@@ -117,17 +139,21 @@ pub fn spawn(
     let h = handle.clone();
     std::thread::Builder::new()
         .name("gamepads".into())
-        .spawn(move || run(h, on_event))?;
+        .spawn(move || run(h, extra_mappings, on_event))?;
     Ok(handle)
 }
 
-fn run(h: InputHandle, on_event: impl Fn(InputEvent)) {
-    let Ok(mut gilrs) = Gilrs::new() else {
+fn run(h: InputHandle, extra_mappings: Option<String>, on_event: impl Fn(InputEvent)) {
+    let mut builder = GilrsBuilder::new();
+    if let Some(m) = extra_mappings.as_deref() {
+        builder = builder.add_mappings(m);
+    }
+    let Ok(mut gilrs) = builder.build() else {
         return;
     };
     for (_, gp) in gilrs.gamepads() {
         on_event(InputEvent::PadChanged {
-            kind: pad_kind(gp.vendor_id(), gp.name()),
+            kind: pad_kind(gp.vendor_id(), gp.product_id(), gp.name()),
             name: gp.name().to_string(),
             connected: true,
         });
@@ -175,7 +201,7 @@ fn run(h: InputHandle, on_event: impl Fn(InputEvent)) {
             }
             let gp = gilrs.gamepad(ev.id);
             on_event(InputEvent::PadChanged {
-                kind: pad_kind(gp.vendor_id(), gp.name()),
+                kind: pad_kind(gp.vendor_id(), gp.product_id(), gp.name()),
                 name: gp.name().to_string(),
                 connected,
             });
@@ -183,7 +209,7 @@ fn run(h: InputHandle, on_event: impl Fn(InputEvent)) {
             if !connected {
                 if let Some((_, other)) = gilrs.gamepads().find(|(gid, _)| *gid != ev.id) {
                     on_event(InputEvent::PadChanged {
-                        kind: pad_kind(other.vendor_id(), other.name()),
+                        kind: pad_kind(other.vendor_id(), other.product_id(), other.name()),
                         name: other.name().to_string(),
                         connected: true,
                     });
@@ -195,7 +221,7 @@ fn run(h: InputHandle, on_event: impl Fn(InputEvent)) {
         let now = Instant::now();
         for (gid, gp) in gilrs.gamepads() {
             let id = usize::from(gid);
-            let kind = pad_kind(gp.vendor_id(), gp.name());
+            let kind = pad_kind(gp.vendor_id(), gp.product_id(), gp.name());
             let held: Vec<Btn> = BUTTONS
                 .iter()
                 .filter(|(b, _)| gp.is_pressed(*b))
@@ -213,18 +239,11 @@ fn run(h: InputHandle, on_event: impl Fn(InputEvent)) {
                 solos.remove(&id);
                 continue;
             }
-            let x = gp.value(Axis::LeftStickX);
-            let y = gp.value(Axis::LeftStickY);
-            let stick: Vec<Nav> = [
-                (x < -STICK, Nav::Left),
-                (x > STICK, Nav::Right),
-                (y > STICK, Nav::Up),
-                (y < -STICK, Nav::Down),
-            ]
-            .into_iter()
-            .filter(|(on, _)| *on)
-            .map(|(_, n)| n)
-            .collect();
+            // The left stick, and the D-pad of pads that report it as a hat (axes, no DPad
+            // buttons: many DirectInput and cheap USB pads, some GameCube adapters).
+            let (x, y) = (gp.value(Axis::LeftStickX), gp.value(Axis::LeftStickY));
+            let (hx, hy) = (gp.value(Axis::DPadX), gp.value(Axis::DPadY));
+            let stick = stick_navs(&[(x, y), (hx, hy)]);
             let f = frame(&held, &stick, cfg.profile(kind));
             let solo = solos.entry(id).or_default();
             if let Some(nav) = solo.update(f.select, f.menu, !f.navs.is_empty()) {
@@ -243,6 +262,13 @@ fn run(h: InputHandle, on_event: impl Fn(InputEvent)) {
 mod tests {
     use super::*;
     use crate::Profile;
+
+    #[test]
+    fn a_hat_d_pad_navigates_like_the_stick() {
+        assert_eq!(stick_navs(&[(0.0, 0.0), (1.0, 1.0)]), [Nav::Right, Nav::Up]);
+        assert_eq!(stick_navs(&[(-0.9, 0.0), (-1.0, 0.0)]), [Nav::Left]);
+        assert!(stick_navs(&[(0.3, -0.5), (0.0, 0.0)]).is_empty());
+    }
 
     #[test]
     fn a_frame_maps_buttons_through_the_profile() {

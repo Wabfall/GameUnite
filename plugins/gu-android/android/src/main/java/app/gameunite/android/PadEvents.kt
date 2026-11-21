@@ -94,22 +94,53 @@ object PadEvents {
         if (y > DEAD_ZONE) add(DOWN)
     }
 
+    /** Analog triggers past this pull count as pressed (half way: no accidental page turn). */
+    const val TRIGGER_PULL = 0.5f
+
+    /**
+     * Pages held by the analog triggers. Many handhelds (AYN Thor and Odin, Retroid Pocket) and
+     * some third-party pads send L2/R2 only as `AXIS_LTRIGGER`/`AXIS_RTRIGGER` (or
+     * `AXIS_BRAKE`/`AXIS_GAS`) without `KEYCODE_BUTTON_L2/R2`: the caller passes the larger of
+     * each pair.
+     */
+    fun triggerNav(left: Float, right: Float): List<String> = buildList {
+        if (left > TRIGGER_PULL) add(PAGE_PREV)
+        if (right > TRIGGER_PULL) add(PAGE_NEXT)
+    }
+
     /** Kind of pad for the glyphs, as `gu_input::pad_kind` decides it on desktop. */
-    fun padKind(vendorId: Int, name: String): String = when (vendorId) {
-        0x045e -> "xbox"
-        0x054c -> "playstation"
-        0x057e -> "nintendo"
-        else -> {
-            val n = name.lowercase()
-            when {
-                n.contains("xbox") || n.contains("xinput") -> "xbox"
-                n.contains("ps3") || n.contains("ps4") || n.contains("ps5") ||
-                    n.contains("dualsense") || n.contains("dualshock") ||
-                    n.contains("playstation") -> "playstation"
-                n.contains("nintendo") || n.contains("pro controller") ||
-                    n.contains("joy-con") -> "nintendo"
+    fun padKind(vendorId: Int, productId: Int, name: String): String {
+        val n = name.lowercase()
+        // GameCube pads (Nintendo's adapter and its clones): A is the big south button, so
+        // neither the Nintendo glyphs nor the Nintendo confirm swap fit.
+        if ((vendorId == 0x057e && productId == 0x0337) || n.contains("gamecube")) {
+            return "generic"
+        }
+        return when (vendorId) {
+            0x045e -> "xbox"
+            0x054c -> "playstation"
+            0x057e -> "nintendo"
+            else -> when {
+                XBOX_NAMES.any { n.contains(it) } -> "xbox"
+                PLAYSTATION_NAMES.any { n.contains(it) } -> "playstation"
+                NINTENDO_NAMES.any { n.contains(it) } -> "nintendo"
                 else -> "generic"
             }
         }
     }
+
+    /** Keep in sync with `crates/gu-input/src/map.rs`. */
+    private val XBOX_NAMES = listOf(
+        "xbox", "xinput", "steam deck", "steam controller", "steam virtual gamepad",
+        // Built-in pads of handhelds, printed A/B/X/Y in the Xbox positions.
+        "ayn", "odin", "thor", "retroid", "anbernic", "ayaneo", "gpd", "legion",
+        "rog ally", "claw", "onexplayer", "logitech g cloud", "razer kishi", "backbone",
+        "gamesir", "flydigi", "powera"
+    )
+    private val PLAYSTATION_NAMES = listOf(
+        "ps3", "ps4", "ps5", "dualsense", "dualshock", "playstation"
+    )
+    private val NINTENDO_NAMES = listOf(
+        "nintendo", "pro controller", "joy-con", "8bitdo", "switch"
+    )
 }
