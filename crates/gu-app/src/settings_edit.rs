@@ -106,6 +106,24 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    fn a_game_added_by_hand_reimports_and_lists_as_a_pc_game() {
+        let value = serde_json::json!([{
+            "id": "g1",
+            "name": "Dofus 3",
+            "target": "zaap://app/dofus",
+            "args": [],
+            "startDir": null
+        }]);
+        let (next, effects) =
+            apply_setting(&Settings::default(), "pcGames.customGames", value).unwrap();
+        assert_eq!(effects, vec![Effect::Reimport]);
+        let games = next.pc_games.custom();
+        assert_eq!(games.len(), 1);
+        assert_eq!(games[0].key(), "custom:g1");
+        assert_eq!(games[0].launch_uri, "zaap://app/dofus");
+    }
+
+    #[test]
     fn sets_a_value_by_path_with_its_effects() {
         let cur = Settings::default();
         let (s, fx) = apply_setting(&cur, "launch.killAfterS", json!(10)).unwrap();

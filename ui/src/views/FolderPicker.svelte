@@ -10,20 +10,33 @@
     choose,
     cancel,
     eyebrow = null,
+    files = false,
+    title = null,
   }: {
     start?: string | null;
     choose: (path: string) => void;
     cancel: () => void;
     /** Where the browser was opened from (Settings › Game folders by default). */
     eyebrow?: string | null;
+    /** Pick a program (files and `.app` bundles) instead of a folder. */
+    files?: boolean;
+    title?: string | null;
   } = $props();
 
   let path = $state<string | null>(null);
   let dirs = $state<DirRow[]>([]);
+  let programs = $state<DirRow[]>([]);
+
+  async function list(p: string | null) {
+    const all = await api.listDirs(p);
+    programs = files && p ? await api.listFiles(p) : [];
+    // An `.app` bundle is a program, not a folder to enter.
+    dirs = files ? all.filter((d) => !programs.some((f) => f.path === d.path)) : all;
+  }
 
   async function load() {
     try {
-      dirs = await api.listDirs(path);
+      await list(path);
     } catch (e) {
       ui.notify(ui.errorText(e));
     }
@@ -44,7 +57,7 @@
     const p = path.replace(/[\\/]+$/, "");
     const cut = Math.max(p.lastIndexOf("\\"), p.lastIndexOf("/"));
     path = cut > 0 ? p.slice(0, cut) : null;
-    void api.listDirs(path).then((d) => (dirs = d));
+    void load();
   }
 
   function type() {
@@ -53,7 +66,7 @@
       path ?? "",
       (v) => {
         path = v;
-        void api.listDirs(v).then((d) => (dirs = d));
+        void load();
         void ui.closeModal();
       },
       { hint: t("roots.type.hint") },
@@ -65,15 +78,17 @@
   <div class="inner settings">
     <div class="p-head">
       <div class="eyebrow soft">{eyebrow ?? `${t("settings.title")} › ${t("roots.title")}`}</div>
-      <h1>{t("roots.pick.title")}</h1>
+      <h1>{title ?? t("roots.pick.title")}</h1>
       <div class="meta"><span>{path ?? ""}</span></div>
     </div>
     <div class="set-panel wide">
       <div class="set-items">
         <button class="fx set-item" tabindex="-1" onclick={up}>{t("roots.pick.up")}</button>
-        <button class="fx set-item" tabindex="-1" onclick={() => path && choose(path)}>
-          {t("roots.pick.here")}
-        </button>
+        {#if !files}
+          <button class="fx set-item" tabindex="-1" onclick={() => path && choose(path)}>
+            {t("roots.pick.here")}
+          </button>
+        {/if}
         <button class="fx set-item" tabindex="-1" onclick={type}>{t("roots.type")}</button>
         <div class="set-sep"></div>
         {#each dirs as d (d.path)}
@@ -81,6 +96,14 @@
             <span>{d.name}</span>
           </button>
         {/each}
+        {#if programs.length}
+          <div class="set-sep"></div>
+          {#each programs as f (f.path)}
+            <button class="fx set-item" data-file={f.path} tabindex="-1" onclick={() => choose(f.path)}>
+              <span>{f.name}</span>
+            </button>
+          {/each}
+        {/if}
         <div class="set-sep"></div>
         <button class="fx set-item" tabindex="-1" onclick={cancel}>{t("common.cancel")}</button>
       </div>

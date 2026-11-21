@@ -38,6 +38,7 @@
   import CollectionPage from "./views/CollectionPage.svelte";
   import Collections from "./views/Collections.svelte";
   import Downloads from "./views/Downloads.svelte";
+  import AddGame from "./views/AddGame.svelte";
   import Editor from "./views/Editor.svelte";
   import Emulators from "./views/Emulators.svelte";
   import Favorites from "./views/Favorites.svelte";
@@ -836,6 +837,8 @@
         <Unrecognised />
       {:else if p.kind === "organise"}
         <Organise rootId={p.rootId} />
+      {:else if p.kind === "add_game"}
+        <AddGame id={p.id ?? null} />
       {:else if p.kind === "import_frontend"}
         <ImportFrontend />
       {:else if p.kind === "players"}

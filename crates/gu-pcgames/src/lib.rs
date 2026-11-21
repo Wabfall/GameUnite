@@ -1,13 +1,21 @@
 //! Installed and owned PC games: Steam, Epic Games, Ubisoft Connect, GOG, EA app,
-//! Battle.net and the Xbox app.
+//! Battle.net, the Xbox app, Riot Games, the Ankama Launcher and Minecraft.
 
+pub mod amazon;
 pub mod battlenet;
+pub mod custom;
 pub mod ea;
 pub mod epic;
 pub mod gog;
 pub mod heroic;
+pub mod itch;
+pub mod launchers;
 pub mod legendary_games;
+pub mod lutris;
 pub mod platform;
+pub mod riot;
+pub mod rockstar;
+pub mod standalone;
 pub mod steam;
 pub mod ubisoft;
 pub mod uninstall;
@@ -27,6 +35,18 @@ pub enum Store {
     Ea,
     Battlenet,
     Xbox,
+    Riot,
+    Ankama,
+    Minecraft,
+    Amazon,
+    Itch,
+    Rockstar,
+    Hoyoverse,
+    Wargaming,
+    Roblox,
+    Lutris,
+    Launcher,
+    Custom,
 }
 
 impl Store {
@@ -39,6 +59,18 @@ impl Store {
             Store::Ea => "ea",
             Store::Battlenet => "battlenet",
             Store::Xbox => "xbox",
+            Store::Riot => "riot",
+            Store::Ankama => "ankama",
+            Store::Minecraft => "minecraft",
+            Store::Amazon => "amazon",
+            Store::Itch => "itch",
+            Store::Rockstar => "rockstar",
+            Store::Hoyoverse => "hoyoverse",
+            Store::Wargaming => "wargaming",
+            Store::Roblox => "roblox",
+            Store::Lutris => "lutris",
+            Store::Launcher => "launcher",
+            Store::Custom => "custom",
         }
     }
 
@@ -52,6 +84,18 @@ impl Store {
             Store::Ea => "EA app",
             Store::Battlenet => "Battle.net",
             Store::Xbox => "Xbox",
+            Store::Riot => "Riot Games",
+            Store::Ankama => "Ankama",
+            Store::Minecraft => "Minecraft",
+            Store::Amazon => "Amazon Games",
+            Store::Itch => "itch.io",
+            Store::Rockstar => "Rockstar Games",
+            Store::Hoyoverse => "HoYoPlay",
+            Store::Wargaming => "Wargaming Game Center",
+            Store::Roblox => "Roblox",
+            Store::Lutris => "Lutris",
+            Store::Launcher => "Other launchers",
+            Store::Custom => "Added by hand",
         }
     }
 }
@@ -116,6 +160,62 @@ pub(crate) fn same_dir(a: &Path, b: &Path) -> bool {
     norm(a) == norm(b)
 }
 
+/// Launch URI of a program started directly: `exec:` + a JSON array `[program, args…]`. No
+/// shell reads it, so spaces and quotes in paths need no escaping.
+pub fn exec_uri(program: &Path, args: &[String]) -> String {
+    exec_uri_in(program, args, None)
+}
+
+/// Same, started in `dir` (`exec:{"program","args","dir"}`); without it, the array form.
+pub fn exec_uri_in(program: &Path, args: &[String], dir: Option<&Path>) -> String {
+    let json = match dir {
+        Some(d) => serde_json::json!({
+            "program": program.to_string_lossy(),
+            "args": args,
+            "dir": d.to_string_lossy(),
+        }),
+        None => {
+            let mut v = vec![program.to_string_lossy().into_owned()];
+            v.extend(args.iter().cloned());
+            serde_json::json!(v)
+        }
+    };
+    format!("exec:{json}")
+}
+
+/// What an `exec:` launch URI starts.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ExecSpec {
+    pub program: PathBuf,
+    pub args: Vec<String>,
+    /// Working folder chosen by the user; `None`: the program's own.
+    pub dir: Option<PathBuf>,
+}
+
+pub fn parse_exec_uri(uri: &str) -> Option<ExecSpec> {
+    let v: serde_json::Value = serde_json::from_str(uri.strip_prefix("exec:")?).ok()?;
+    let strings = |v: &serde_json::Value| -> Option<Vec<String>> {
+        v.as_array()?
+            .iter()
+            .map(|x| x.as_str().map(String::from))
+            .collect()
+    };
+    if v.is_array() {
+        let all = strings(&v)?;
+        let (program, args) = all.split_first()?;
+        return Some(ExecSpec {
+            program: program.into(),
+            args: args.to_vec(),
+            dir: None,
+        });
+    }
+    Some(ExecSpec {
+        program: v.get("program")?.as_str()?.into(),
+        args: v.get("args").map(strings).unwrap_or(Some(Vec::new()))?,
+        dir: v.get("dir").and_then(|d| d.as_str()).map(PathBuf::from),
+    })
+}
+
 /// Which stores to read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct PcSources {
@@ -126,6 +226,18 @@ pub struct PcSources {
     pub ea: bool,
     pub battlenet: bool,
     pub xbox: bool,
+    pub riot: bool,
+    pub ankama: bool,
+    pub minecraft: bool,
+    pub amazon: bool,
+    pub itch: bool,
+    pub rockstar: bool,
+    pub hoyoverse: bool,
+    pub wargaming: bool,
+    pub roblox: bool,
+    pub lutris: bool,
+    /// Launchers of single games and publishers (`standalone::KNOWN`).
+    pub launchers: bool,
 }
 
 /// JSON answers of Legendary and gogdl, cached on disk by `gu-app` (the network and processes
@@ -179,8 +291,16 @@ pub fn detect_all_tools(sources: PcSources, owned: &[PcGame], tools: &ToolOutput
             local_owned.extend(heroic::heroic_owned(&dir));
         }
     }
-    if sources.ea || sources.battlenet {
+    if sources.ea || sources.battlenet || sources.rockstar || sources.launchers {
         let entries = platform::uninstall_entries();
+        if sources.launchers {
+            let env = |v: &str| std::env::var(v).ok();
+            installed.extend(standalone::standalone_launchers(&entries, &env));
+        }
+        if sources.rockstar {
+            let launcher = platform::rockstar_launcher();
+            installed.extend(rockstar::rockstar_games(&entries, launcher.as_deref()));
+        }
         if sources.ea {
             installed.extend(ea::ea_games(&entries));
         }
@@ -192,6 +312,58 @@ pub fn detect_all_tools(sources: PcSources, owned: &[PcGame], tools: &ToolOutput
         installed.extend(xbox::xbox_games(
             &platform::xbox_roots(),
             &platform::appx_packages(),
+        ));
+    }
+    if sources.riot {
+        if let Some(dir) = platform::riot_data_dir() {
+            installed.extend(riot::riot_games(&dir));
+        }
+    }
+    if sources.ankama {
+        installed.extend(launchers::ankama(&platform::ankama_candidates()));
+    }
+    if sources.minecraft {
+        installed.extend(launchers::minecraft_launcher(
+            &platform::minecraft_candidates(),
+        ));
+        for (data, program, args) in platform::prism_installs() {
+            installed.extend(launchers::prism_instances(&data, &program, &args));
+        }
+    }
+    if sources.amazon {
+        if let Some(db) = platform::amazon_db() {
+            installed.extend(amazon::amazon_games(&db));
+        }
+    }
+    if sources.itch {
+        for db in platform::itch_dbs() {
+            installed.extend(itch::itch_games(&db));
+        }
+    }
+    if sources.hoyoverse {
+        installed.extend(launchers::launcher_entry(
+            Store::Hoyoverse,
+            "HoYoPlay",
+            &platform::hoyoplay_candidates(),
+        ));
+    }
+    if sources.wargaming {
+        installed.extend(launchers::launcher_entry(
+            Store::Wargaming,
+            "Wargaming Game Center",
+            &platform::wargaming_candidates(),
+        ));
+    }
+    if sources.lutris {
+        for (db, program, args) in platform::lutris_installs() {
+            installed.extend(lutris::lutris_games(&db, &program, &args));
+        }
+    }
+    if sources.roblox {
+        installed.extend(launchers::launcher_entry(
+            Store::Roblox,
+            "Roblox",
+            &platform::roblox_candidates(),
         ));
     }
     // An Epic game the launcher shows installed keeps the launcher's entry: Legendary only

@@ -249,6 +249,215 @@ pub fn appx_packages() -> Vec<(String, PathBuf)> {
     Vec::new()
 }
 
+/// Riot Client data folder (`RiotClientInstalls.json`, `Metadata/`).
+pub fn riot_data_dir() -> Option<PathBuf> {
+    let dir = if cfg!(windows) {
+        PathBuf::from(std::env::var_os("ProgramData").unwrap_or_else(|| r"C:\ProgramData".into()))
+            .join("Riot Games")
+    } else if cfg!(target_os = "macos") {
+        PathBuf::from("/Users/Shared/Riot Games")
+    } else {
+        return None;
+    };
+    dir.is_dir().then_some(dir)
+}
+
+fn local_app_data() -> Option<PathBuf> {
+    std::env::var_os("LOCALAPPDATA").map(PathBuf::from)
+}
+
+fn program_files() -> Vec<PathBuf> {
+    ["ProgramFiles", "ProgramFiles(x86)"]
+        .iter()
+        .filter_map(|k| std::env::var_os(k).map(PathBuf::from))
+        .collect()
+}
+
+/// Where the Ankama Launcher may be installed.
+pub fn ankama_candidates() -> Vec<PathBuf> {
+    let mut v = Vec::new();
+    if cfg!(windows) {
+        if let Some(l) = local_app_data() {
+            v.push(l.join(r"Programs\zaap\Ankama Launcher.exe"));
+        }
+        for p in program_files() {
+            v.push(p.join(r"Ankama\Ankama Launcher\Ankama Launcher.exe"));
+        }
+    } else if cfg!(target_os = "macos") {
+        v.push(PathBuf::from("/Applications/Ankama Launcher.app"));
+        if let Some(h) = dirs::home_dir() {
+            v.push(h.join("Applications/Ankama Launcher.app"));
+        }
+    } else if let Some(h) = dirs::home_dir() {
+        v.push(h.join("Applications/Ankama-Launcher-x86_64.AppImage"));
+        v.push(PathBuf::from("/opt/ankama-launcher/ankama-launcher"));
+        v.push(PathBuf::from("/usr/bin/ankama-launcher"));
+    }
+    v
+}
+
+/// Where the official Minecraft Launcher may be installed.
+pub fn minecraft_candidates() -> Vec<PathBuf> {
+    let mut v = Vec::new();
+    if cfg!(windows) {
+        for p in program_files() {
+            v.push(p.join(r"Minecraft Launcher\MinecraftLauncher.exe"));
+        }
+        for root in xbox_roots() {
+            v.push(root.join(r"Minecraft Launcher\Content\Minecraft.exe"));
+        }
+    } else if cfg!(target_os = "macos") {
+        v.push(PathBuf::from("/Applications/Minecraft.app"));
+    } else {
+        v.push(PathBuf::from("/usr/bin/minecraft-launcher"));
+        v.push(PathBuf::from("/opt/minecraft-launcher/minecraft-launcher"));
+    }
+    v
+}
+
+/// Prism Launcher installs: (data folder, program, arguments before `--launch`).
+pub fn prism_installs() -> Vec<(PathBuf, PathBuf, Vec<String>)> {
+    let mut out = Vec::new();
+    let Some(home) = dirs::home_dir() else {
+        return out;
+    };
+    if cfg!(windows) {
+        let data = std::env::var_os("APPDATA").map(|a| PathBuf::from(a).join("PrismLauncher"));
+        let exe = local_app_data().map(|l| l.join(r"Programs\PrismLauncher\prismlauncher.exe"));
+        if let (Some(d), Some(e)) = (data, exe) {
+            if d.is_dir() && e.exists() {
+                out.push((d, e, Vec::new()));
+            }
+        }
+    } else if cfg!(target_os = "macos") {
+        let d = home.join("Library/Application Support/PrismLauncher");
+        let e = PathBuf::from("/Applications/Prism Launcher.app/Contents/MacOS/prismlauncher");
+        if d.is_dir() && e.exists() {
+            out.push((d, e, Vec::new()));
+        }
+    } else {
+        let native = home.join(".local/share/PrismLauncher");
+        if native.is_dir() {
+            out.push((native, PathBuf::from("prismlauncher"), Vec::new()));
+        }
+        let flatpak = home.join(".var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher");
+        if flatpak.is_dir() {
+            out.push((
+                flatpak,
+                PathBuf::from("flatpak"),
+                vec!["run".into(), "org.prismlauncher.PrismLauncher".into()],
+            ));
+        }
+    }
+    out
+}
+
+/// Amazon Games' install database (Windows).
+pub fn amazon_db() -> Option<PathBuf> {
+    let db = local_app_data()?.join(r"Amazon Games\Data\Games\Sql\GameInstallInfo.sqlite");
+    (cfg!(windows) && db.is_file()).then_some(db)
+}
+
+/// butler databases of the itch.io app (and of its Flatpak on Linux).
+pub fn itch_dbs() -> Vec<PathBuf> {
+    let mut v = Vec::new();
+    if cfg!(windows) {
+        if let Some(a) = std::env::var_os("APPDATA") {
+            v.push(PathBuf::from(a).join(r"itch\db\butler.db"));
+        }
+    } else if let Some(h) = dirs::home_dir() {
+        if cfg!(target_os = "macos") {
+            v.push(h.join("Library/Application Support/itch/db/butler.db"));
+        } else {
+            v.push(h.join(".config/itch/db/butler.db"));
+            v.push(h.join(".var/app/io.itch.itch/config/itch/db/butler.db"));
+        }
+    }
+    v.retain(|p| p.is_file());
+    v
+}
+
+/// The Rockstar Games Launcher (Windows), opened for a game without its own `Play*.exe`.
+pub fn rockstar_launcher() -> Option<PathBuf> {
+    program_files()
+        .into_iter()
+        .map(|p| p.join(r"Rockstar Games\Launcher\Launcher.exe"))
+        .find(|p| p.is_file())
+}
+
+/// HoYoPlay (Genshin Impact, Honkai: Star Rail, Zenless Zone Zero), Windows.
+pub fn hoyoplay_candidates() -> Vec<PathBuf> {
+    if !cfg!(windows) {
+        return Vec::new();
+    }
+    program_files()
+        .into_iter()
+        .map(|p| p.join(r"HoYoPlay\launcher.exe"))
+        .collect()
+}
+
+/// Wargaming Game Center (World of Tanks, World of Warships), Windows.
+pub fn wargaming_candidates() -> Vec<PathBuf> {
+    if !cfg!(windows) {
+        return Vec::new();
+    }
+    let mut v: Vec<PathBuf> = std::env::var_os("ProgramData")
+        .map(|d| vec![PathBuf::from(d).join(r"Wargaming.net\GameCenter\wgc.exe")])
+        .unwrap_or_default();
+    v.extend(
+        program_files()
+            .into_iter()
+            .map(|p| p.join(r"Wargaming.net\GameCenter\wgc.exe")),
+    );
+    v
+}
+
+/// Roblox: the newest `Versions\<v>\RobloxPlayerBeta.exe` on Windows, the app on macOS.
+pub fn roblox_candidates() -> Vec<PathBuf> {
+    if cfg!(target_os = "macos") {
+        return vec![PathBuf::from("/Applications/Roblox.app")];
+    }
+    if !cfg!(windows) {
+        return Vec::new();
+    }
+    let Some(versions) = local_app_data().map(|l| l.join(r"Roblox\Versions")) else {
+        return Vec::new();
+    };
+    let mut found: Vec<(std::time::SystemTime, PathBuf)> = std::fs::read_dir(versions)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path().join("RobloxPlayerBeta.exe"))
+        .filter_map(|p| Some((p.metadata().ok()?.modified().ok()?, p)))
+        .collect();
+    found.sort();
+    found.pop().map(|(_, p)| vec![p]).unwrap_or_default()
+}
+
+/// Lutris databases (native and Flatpak): (pga.db, program, arguments before the game URI).
+pub fn lutris_installs() -> Vec<(PathBuf, PathBuf, Vec<String>)> {
+    let mut out = Vec::new();
+    if cfg!(windows) || cfg!(target_os = "macos") {
+        return out;
+    }
+    let Some(home) = dirs::home_dir() else {
+        return out;
+    };
+    let native = home.join(".local/share/lutris/pga.db");
+    if native.is_file() {
+        out.push((native, PathBuf::from("lutris"), Vec::new()));
+    }
+    let flatpak = home.join(".var/app/net.lutris.Lutris/data/lutris/pga.db");
+    if flatpak.is_file() {
+        out.push((
+            flatpak,
+            PathBuf::from("flatpak"),
+            vec!["run".into(), "net.lutris.Lutris".into()],
+        ));
+    }
+    out
+}
+
 #[cfg(all(test, target_os = "macos"))]
 mod tests {
     use super::*;

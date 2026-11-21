@@ -42,8 +42,11 @@ fn beep() {}
 pub fn start(app: AppHandle) {
     let state = app.state::<AppState>();
     let config = gu_app::settings::input_config(&state.settings());
+    // Mappings the user adds for pads no database knows (SDL `gamecontrollerdb.txt` format).
+    let mappings =
+        std::fs::read_to_string(state.paths.config_dir.join("gamecontrollerdb.txt")).ok();
     let handle = app.clone();
-    let started = gu_input::spawn(config, move |ev| match ev {
+    let started = gu_input::spawn(config, mappings, move |ev| match ev {
         InputEvent::Nav(nav) => {
             if focused(&handle) {
                 let _ = handle.emit("nav", nav);

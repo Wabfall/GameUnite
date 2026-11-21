@@ -179,6 +179,20 @@ pub struct PcGamesSettings {
     pub ea: bool,
     pub battlenet: bool,
     pub xbox: bool,
+    pub riot: bool,
+    pub ankama: bool,
+    pub minecraft: bool,
+    pub amazon: bool,
+    pub itch: bool,
+    pub rockstar: bool,
+    pub hoyoverse: bool,
+    pub wargaming: bool,
+    pub roblox: bool,
+    pub lutris: bool,
+    /// Launchers of single games and publishers (Jagex, RSI, Warframe…).
+    pub launchers: bool,
+    /// Games added by hand (Réglages › Magasins › Ajouter un jeu).
+    pub custom_games: Vec<CustomGame>,
     /// List owned games that are not installed (Steam account, GOG Galaxy, Heroic).
     pub show_owned: bool,
     /// SteamID64 to use instead of the one read from the Steam client.
@@ -203,7 +217,19 @@ impl Default for PcGamesSettings {
             ea: true,
             battlenet: true,
             xbox: true,
+            riot: true,
+            ankama: true,
+            minecraft: true,
+            amazon: true,
+            itch: true,
+            rockstar: true,
+            hoyoverse: true,
+            wargaming: true,
+            roblox: true,
+            lutris: true,
+            launchers: true,
             show_owned: true,
+            custom_games: Vec::new(),
             steam_id: None,
             exclude: Vec::new(),
             hide_esde_duplicates: true,
@@ -223,7 +249,48 @@ impl PcGamesSettings {
             ea: self.ea,
             battlenet: self.battlenet,
             xbox: self.xbox,
+            riot: self.riot,
+            ankama: self.ankama,
+            minecraft: self.minecraft,
+            amazon: self.amazon,
+            itch: self.itch,
+            rockstar: self.rockstar,
+            hoyoverse: self.hoyoverse,
+            wargaming: self.wargaming,
+            roblox: self.roblox,
+            lutris: self.lutris,
+            launchers: self.launchers,
         }
+    }
+}
+
+/// A game added by hand: a program, an app, a shortcut or a link.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[serde(default, rename_all = "camelCase")]
+#[ts(export)]
+pub struct CustomGame {
+    pub id: String,
+    pub name: String,
+    pub target: String,
+    pub args: Vec<String>,
+    pub start_dir: Option<String>,
+}
+
+impl PcGamesSettings {
+    /// The games added by hand, as the import lists them.
+    pub fn custom(&self) -> Vec<gu_pcgames::PcGame> {
+        let list: Vec<gu_pcgames::custom::CustomGame> = self
+            .custom_games
+            .iter()
+            .map(|c| gu_pcgames::custom::CustomGame {
+                id: c.id.clone(),
+                name: c.name.clone(),
+                target: c.target.clone(),
+                args: c.args.clone(),
+                start_dir: c.start_dir.clone(),
+            })
+            .collect();
+        gu_pcgames::custom::custom_games(&list)
     }
 }
 

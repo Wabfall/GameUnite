@@ -32,9 +32,37 @@ pub struct Capabilities {
     pub stores: Vec<&'static str>,
 }
 
-const WINDOWS_STORES: [&str; 7] = ["steam", "epic", "gog", "ubisoft", "ea", "battlenet", "xbox"];
-const MACOS_STORES: [&str; 3] = ["steam", "epic", "gog"];
-const LINUX_STORES: [&str; 2] = ["steam", "heroic"];
+const WINDOWS_STORES: [&str; 17] = [
+    "steam",
+    "epic",
+    "gog",
+    "ubisoft",
+    "ea",
+    "battlenet",
+    "xbox",
+    "riot",
+    "ankama",
+    "minecraft",
+    "amazon",
+    "itch",
+    "rockstar",
+    "hoyoverse",
+    "wargaming",
+    "roblox",
+    "launchers",
+];
+const MACOS_STORES: [&str; 9] = [
+    "steam",
+    "epic",
+    "gog",
+    "riot",
+    "ankama",
+    "minecraft",
+    "itch",
+    "roblox",
+    "launchers",
+];
+const LINUX_STORES: [&str; 6] = ["steam", "heroic", "ankama", "minecraft", "itch", "lutris"];
 
 impl Capabilities {
     pub fn of(platform: Platform) -> Self {
@@ -117,7 +145,25 @@ mod tests {
         );
         assert_eq!(
             w.stores,
-            vec!["steam", "epic", "gog", "ubisoft", "ea", "battlenet", "xbox"]
+            vec![
+                "steam",
+                "epic",
+                "gog",
+                "ubisoft",
+                "ea",
+                "battlenet",
+                "xbox",
+                "riot",
+                "ankama",
+                "minecraft",
+                "amazon",
+                "itch",
+                "rockstar",
+                "hoyoverse",
+                "wargaming",
+                "roblox",
+                "launchers"
+            ]
         );
         let a = Capabilities::of(Platform::Android);
         assert!(!a.can_kill_game && !a.has_exit_combo && !a.can_watch_process);

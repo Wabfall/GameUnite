@@ -19,6 +19,17 @@
     ea: "EA app",
     battlenet: "Battle.net",
     xbox: "Xbox",
+    riot: "Riot Games",
+    ankama: "Ankama",
+    minecraft: "Minecraft",
+    amazon: "Amazon Games",
+    itch: "itch.io",
+    rockstar: "Rockstar Games",
+    hoyoverse: "HoYoPlay",
+    wargaming: "Wargaming Game Center",
+    roblox: "Roblox",
+    lutris: "Lutris",
+    launchers: t("store.launchers"),
   };
 
   async function openUsageAccess() {

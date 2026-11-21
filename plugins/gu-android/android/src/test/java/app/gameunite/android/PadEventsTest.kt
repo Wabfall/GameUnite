@@ -118,13 +118,25 @@ class PadEventsTest {
 
     @Test
     fun padKindMatchesTheDesktopRules() {
-        assertEquals("xbox", PadEvents.padKind(0x045e, "Wireless Controller"))
-        assertEquals("playstation", PadEvents.padKind(0x054c, "Wireless Controller"))
-        assertEquals("nintendo", PadEvents.padKind(0x057e, "Pro Controller"))
-        assertEquals("xbox", PadEvents.padKind(0, "Xbox Wireless Controller"))
-        assertEquals("playstation", PadEvents.padKind(0, "DualSense Wireless Controller"))
-        assertEquals("nintendo", PadEvents.padKind(0, "Joy-Con (L)"))
-        assertEquals("generic", PadEvents.padKind(0, "USB Gamepad"))
+        assertEquals("xbox", PadEvents.padKind(0x045e, 0, "Wireless Controller"))
+        assertEquals("playstation", PadEvents.padKind(0x054c, 0, "Wireless Controller"))
+        assertEquals("nintendo", PadEvents.padKind(0x057e, 0, "Pro Controller"))
+        assertEquals("xbox", PadEvents.padKind(0, 0, "Xbox Wireless Controller"))
+        assertEquals("playstation", PadEvents.padKind(0, 0, "DualSense Wireless Controller"))
+        assertEquals("nintendo", PadEvents.padKind(0, 0, "Joy-Con (L)"))
+        assertEquals("generic", PadEvents.padKind(0, 0, "USB Gamepad"))
+        assertEquals("generic", PadEvents.padKind(0x057e, 0x0337, "WUP-028"))
+        assertEquals("generic", PadEvents.padKind(0x0079, 0x1846, "Mayflash GameCube Adapter"))
+        assertEquals("xbox", PadEvents.padKind(0x2020, 0x0001, "AYN Thor Gamepad"))
+        assertEquals("xbox", PadEvents.padKind(0, 0, "Retroid Pocket Controller"))
+        assertEquals("nintendo", PadEvents.padKind(0x2dc8, 0x6012, "8BitDo Ultimate 2C"))
+    }
+
+    @Test
+    fun analogTriggersTurnPages() {
+        assertEquals(listOf<String>(), PadEvents.triggerNav(0.2f, 0.4f))
+        assertEquals(listOf("page_prev"), PadEvents.triggerNav(0.9f, 0f))
+        assertEquals(listOf("page_prev", "page_next"), PadEvents.triggerNav(1f, 1f))
     }
 
     @Test

@@ -141,6 +141,17 @@ export const STORE_LABELS: Record<string, string> = {
   ea: "EA app",
   battlenet: "Battle.net",
   xbox: "Xbox",
+  riot: "Riot Games",
+  ankama: "Ankama",
+  minecraft: "Minecraft",
+  amazon: "Amazon Games",
+  itch: "itch.io",
+  rockstar: "Rockstar Games",
+  hoyoverse: "HoYoPlay",
+  wargaming: "Wargaming Game Center",
+  roblox: "Roblox",
+  lutris: "Lutris",
+  custom: "GameUnite",
 };
 
 /** `steam:1145360` → `Steam`; unknown prefixes are returned as they are. */

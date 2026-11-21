@@ -18,8 +18,38 @@
     ea: "EA app",
     battlenet: "Battle.net",
     xbox: "Xbox",
+    riot: "Riot Games",
+    ankama: "Ankama",
+    minecraft: "Minecraft",
+    amazon: "Amazon Games",
+    itch: "itch.io",
+    rockstar: "Rockstar Games",
+    hoyoverse: "HoYoPlay",
+    wargaming: "Wargaming Game Center",
+    roblox: "Roblox",
+    lutris: "Lutris",
+    launchers: t("store.launchers"),
   };
-  const ALL = ["steam", "epic", "ubisoft", "gog", "ea", "battlenet", "xbox"];
+  const ALL = [
+    "steam",
+    "epic",
+    "ubisoft",
+    "gog",
+    "ea",
+    "battlenet",
+    "xbox",
+    "riot",
+    "ankama",
+    "minecraft",
+    "amazon",
+    "itch",
+    "rockstar",
+    "hoyoverse",
+    "wargaming",
+    "roblox",
+    "lutris",
+    "launchers",
+  ];
   const keys = $derived(ui.capabilities?.stores.length ? ui.capabilities.stores : ALL);
   const detected = $derived(keys.filter((k) => found.detected?.[k] || answers.stores?.[k]));
   const others = $derived(keys.filter((k) => !detected.includes(k)));

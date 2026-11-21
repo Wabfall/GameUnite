@@ -641,6 +641,18 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
                     event.getAxisValue(MotionEvent.AXIS_HAT_Y)
                 )
             )
+            addAll(
+                PadEvents.triggerNav(
+                    maxOf(
+                        event.getAxisValue(MotionEvent.AXIS_LTRIGGER),
+                        event.getAxisValue(MotionEvent.AXIS_BRAKE)
+                    ),
+                    maxOf(
+                        event.getAxisValue(MotionEvent.AXIS_RTRIGGER),
+                        event.getAxisValue(MotionEvent.AXIS_GAS)
+                    )
+                )
+            )
         }
         for (nav in heldByStick - directions) release(nav, heldByStick)
         for (nav in directions - heldByStick) press(nav, heldByStick)
@@ -684,7 +696,7 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
     private fun padChanged(device: InputDevice?, connected: Boolean) {
         if (device != null) lastPadId = device.id
         val payload = mapOf(
-            "kind" to (device?.let { PadEvents.padKind(it.vendorId, it.name ?: "") } ?: "generic"),
+            "kind" to (device?.let { PadEvents.padKind(it.vendorId, it.productId, it.name ?: "") } ?: "generic"),
             "name" to (device?.name ?: ""),
             "connected" to connected
         )

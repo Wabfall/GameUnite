@@ -731,6 +731,7 @@ pub fn run_import_with_steam(
     let mut pc: Vec<PcGame> =
         gu_pcgames::detect_all_tools(pc_settings.pc_sources(), &owned, &tools.outputs())
             .into_iter()
+            .chain(pc_settings.custom())
             .filter(|g| pc_settings.show_owned || g.installed)
             .filter(|g| !pc_settings.exclude.contains(&g.key()))
             .collect();
