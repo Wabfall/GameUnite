@@ -69,7 +69,7 @@ impl Library {
 
     fn next_order(&self) -> Result<i64> {
         Ok(self.conn.query_row(
-            "SELECT COALESCE(MAX(sort_order), -1) + 1 FROM collections",
+            "SELECT COALESCE(MAX(sort_order), -1) + 1 FROM collections WHERE name NOT LIKE 'smart:%'",
             [],
             |r| r.get(0),
         )?)
@@ -230,7 +230,8 @@ impl Library {
         Ok(self
             .conn
             .prepare(
-                "SELECT DISTINCT group_name FROM collections WHERE group_name IS NOT NULL ORDER BY 1",
+                "SELECT DISTINCT group_name FROM collections WHERE group_name IS NOT NULL \
+                 AND group_name NOT LIKE 'smart:%' ORDER BY 1",
             )?
             .query_map([], |r| r.get(0))?
             .collect::<rusqlite::Result<_>>()?)

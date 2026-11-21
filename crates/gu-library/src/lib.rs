@@ -10,6 +10,7 @@ pub mod query;
 pub mod remote;
 pub mod scrape;
 pub mod search;
+pub mod smart;
 pub mod systems;
 pub mod user;
 

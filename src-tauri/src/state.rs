@@ -1243,7 +1243,12 @@ impl AppState {
 
     pub fn collections(&self, include_hidden: bool) -> anyhow::Result<Vec<CollectionRow>> {
         let s = self.settings();
-        let mut rows = locked(&self.lib).collections(include_hidden)?;
+        let mut rows = {
+            let mut lib = locked(&self.lib);
+            // Genres, themes, decades… follow the metadata as it is now.
+            lib.refresh_smart_collections()?;
+            lib.collections(include_hidden)?
+        };
         if s.interface.mode == UiMode::Kid && !s.kid.collections.is_empty() {
             rows.retain(|c| s.kid.collections.contains(&c.name));
         }

@@ -47,7 +47,9 @@ export async function openQuickMenu(target: MenuTarget): Promise<void> {
       target.game && pageCol?.kind === "custom" && gameCols.includes(pageCol.id)
         ? { id: pageCol.id, name: pageCol.name }
         : undefined,
-    collection: collection ? { id: collection.id, kind: collection.kind, hidden: collection.hidden } : undefined,
+    collection: collection
+      ? { id: collection.id, kind: collection.kind, hidden: collection.hidden, name: collection.name }
+      : undefined,
     list: ctl ? { sort: ctl.sort } : undefined,
     collectionsTab: ui.pages.length === 0 && ui.tab === "collections",
     showHidden: ui.showHiddenCollections,
