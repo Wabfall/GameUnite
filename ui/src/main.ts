@@ -49,6 +49,7 @@ async function start(): Promise<void> {
     }, 1000);
   ui.format = applyFormat();
   mount(App, { target: document.getElementById("app")! });
+  hideSplash();
   if (theme?.warning) ui.notify(t("theme.broken"));
   window.addEventListener("resize", () => {
     ui.format = applyFormat();
@@ -56,4 +57,12 @@ async function start(): Promise<void> {
   });
 }
 
-void start();
+/** The loading screen of index.html, once the interface is drawn. */
+function hideSplash(): void {
+  const s = document.getElementById("splash");
+  if (!s) return;
+  requestAnimationFrame(() => s.classList.add("out"));
+  setTimeout(() => s.remove(), 400);
+}
+
+void start().catch(hideSplash);

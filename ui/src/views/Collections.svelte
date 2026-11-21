@@ -2,6 +2,7 @@
   import { tick } from "svelte";
   import { api } from "../lib/api";
   import type { CollectionRow } from "../lib/bindings/CollectionRow";
+  import { groupLabel } from "../lib/collections";
   import { plural, t } from "../lib/i18n";
   import { mediaUrl } from "../lib/media";
   import { ui } from "../lib/ui.svelte";
@@ -31,7 +32,7 @@
   const groups = $derived.by(() => {
     const m = new Map<string, CollectionRow[]>();
     for (const c of cols) {
-      const k = c.groupName ?? t("collections.group.default");
+      const k = groupLabel(c.groupName);
       m.set(k, [...(m.get(k) ?? []), c]);
     }
     return [...m];

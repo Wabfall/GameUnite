@@ -48,7 +48,7 @@ export type MenuCtx = {
   system?: { id: string; name: string };
   /** Custom collection whose page is shown and holds `game`. */
   inCollection?: { id: number; name: string };
-  collection?: { id: number; kind: string; hidden: boolean };
+  collection?: { id: number; kind: string; hidden: boolean; name?: string };
   /** A filterable list is shown. */
   list?: { sort: SortBy };
   collectionsTab: boolean;
@@ -85,7 +85,9 @@ export function menuGroups(c: MenuCtx): MenuGroup[] {
     const col: MenuAction[] = [];
     if (c.collection) {
       if (c.collection.kind !== "auto") col.push("rename", "delete", "move_up", "move_down");
-      col.push("group", c.collection.hidden ? "unhide" : "hide");
+      // A smart collection's group comes from its kind (genres, decades…).
+      if (!c.collection.name?.startsWith("smart:")) col.push("group");
+      col.push(c.collection.hidden ? "unhide" : "hide");
     }
     if (c.collectionsTab) col.push(c.showHidden ? "hide_hidden" : "show_hidden");
     groups.push({ id: "collection", entries: col });

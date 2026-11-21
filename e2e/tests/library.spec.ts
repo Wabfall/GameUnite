@@ -137,7 +137,15 @@ test.describe("search", () => {
     await expect(gu.view).toContainText("Aucun jeu ne correspond à « metrzzz »");
   });
 
+  test("without a pad, the system keyboard types in a search field", async ({ gu }) => {
+    await gu.tab("search");
+    await expect(gu.view.locator(".kbd")).toHaveCount(0);
+    await gu.view.locator("input.query").fill("act");
+    await expect(gu.view.locator('.fx[data-name="ActRaiser"]')).toBeVisible();
+  });
+
   test("on-screen keyboard usable with a controller", async ({ gu }) => {
+    await gu.plugPad();
     await gu.tab("search");
     await gu.view.locator('.key[data-key="a"]').click();
     await gu.view.locator('.key[data-key="c"]').click();
@@ -181,7 +189,7 @@ test.describe("collections", () => {
     await gu.char("a");
     await gu.altGr("@");
     await gu.char("b");
-    await expect(gu.page.locator(".text-modal .query")).toContainText("a@b");
+    await expect(gu.page.locator(".text-modal input.query")).toHaveValue("a@b");
   });
 
   test("rename then delete a collection from the quick menu", async ({ gu }) => {

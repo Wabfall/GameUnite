@@ -367,6 +367,14 @@
     // AltGr (Ctrl + Alt under Windows) types @ # { [ | on a French keyboard: a character, not a shortcut.
     const altGr = e.ctrlKey && e.altKey && !e.metaKey && e.key.length === 1;
     if (!altGr && (e.ctrlKey || e.metaKey || e.altKey)) return;
+    // A text field (search or a name without a pad) gets its keys from the system keyboard:
+    // only Escape, Enter and up / down still move between the field and the page.
+    const field = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
+    if (field && !["Escape", "ArrowUp", "ArrowDown"].includes(e.key) && !(e.key === "Enter" && !ui.modal)) return;
+    if (field && e.key === "Enter") {
+      (e.target as HTMLElement).blur();
+      return;
+    }
     if (ui.modal?.kind === "capture") {
       e.preventDefault();
       if (ui.captureKey) ui.captureKey(e);
@@ -764,6 +772,12 @@
 <Stage />
 <div class="veil" class:on={veilOn}></div>
 <TopBar bind:el={topEl} gone={ui.pages.length > 0} />
+{#if ui.pages.length && !ui.pad && ui.top?.kind !== "manual"}
+  <!-- Without a pad there is no B button: a Back button, like Android's toolbars (the same as B). -->
+  <button class="page-back" aria-label={t("hint.back")} title={t("hint.back")} onclick={() => ui.sendNav?.("back")}>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+  </button>
+{/if}
 {#if bnavOn}
   <BottomNav bind:el={bottomEl} />
 {/if}

@@ -75,6 +75,10 @@ describe("quick menu", () => {
       { id: "collection", entries: ["group", "hide", "show_hidden"] },
       { id: "app", entries: APP },
     ]);
+    // A smart collection's group is its kind: hide only.
+    expect(
+      menuGroups({ ...base, collection: { id: 3, kind: "auto", hidden: false, name: "smart:genre:RPG" } }),
+    ).toContainEqual({ id: "collection", entries: ["hide"] });
     expect(
       menuGroups({
         ...base,

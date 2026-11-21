@@ -260,6 +260,10 @@ impl GameFilter {
 #[serde(default)]
 struct Rules {
     auto: Option<String>,
+    /// `auto: decade`: the first year of the decade (1990).
+    decade: Option<i64>,
+    /// `auto: studio`: the developer, exactly.
+    studio: Option<String>,
     filter: Option<GameFilter>,
     sort: Option<SortBy>,
 }
@@ -543,6 +547,19 @@ impl Library {
                 }
                 Some("multiplayer") => {
                     out.min_players = Some(out.min_players.unwrap_or(0).max(MULTIPLAYER_MIN))
+                }
+                Some("decade") => {
+                    let d = rules.decade.unwrap_or(0);
+                    own_sort = SortBy::ReleaseDesc;
+                    extra = Some(format!(
+                        "CAST(substr(g.release_date, 1, 4) AS INTEGER) BETWEEN {d} AND {}",
+                        d + 9
+                    ));
+                }
+                Some("studio") => {
+                    // A literal (quotes doubled): the extra condition takes no parameter.
+                    let s = rules.studio.as_deref().unwrap_or("").replace('\'', "''");
+                    extra = Some(format!("trim(g.developer) = '{s}' COLLATE NOCASE"));
                 }
                 _ => {}
             }

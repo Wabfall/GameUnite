@@ -43,6 +43,8 @@ body {
   font-family: var(--text);
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
+  /* Android paints a grey box on every tapped element: the focus already shows the tap. */
+  -webkit-tap-highlight-color: transparent;
 }
 button {
   font: inherit;
