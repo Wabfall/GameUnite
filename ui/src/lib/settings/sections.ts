@@ -527,6 +527,9 @@ function storesItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
     toggle("ea", "EA app", "pcGames.ea"),
     toggle("battlenet", "Battle.net", "pcGames.battlenet"),
     toggle("xbox", "Xbox", "pcGames.xbox"),
+    toggle("riot", "Riot Games", "pcGames.riot"),
+    toggle("ankama", "Ankama Launcher", "pcGames.ankama"),
+    toggle("minecraft", "Minecraft", "pcGames.minecraft"),
     { kind: "sep", id: "sep1" },
     {
       kind: "info",

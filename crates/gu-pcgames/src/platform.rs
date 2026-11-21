@@ -249,6 +249,109 @@ pub fn appx_packages() -> Vec<(String, PathBuf)> {
     Vec::new()
 }
 
+/// Riot Client data folder (`RiotClientInstalls.json`, `Metadata/`).
+pub fn riot_data_dir() -> Option<PathBuf> {
+    let dir = if cfg!(windows) {
+        PathBuf::from(std::env::var_os("ProgramData").unwrap_or_else(|| r"C:\ProgramData".into()))
+            .join("Riot Games")
+    } else if cfg!(target_os = "macos") {
+        PathBuf::from("/Users/Shared/Riot Games")
+    } else {
+        return None;
+    };
+    dir.is_dir().then_some(dir)
+}
+
+fn local_app_data() -> Option<PathBuf> {
+    std::env::var_os("LOCALAPPDATA").map(PathBuf::from)
+}
+
+fn program_files() -> Vec<PathBuf> {
+    ["ProgramFiles", "ProgramFiles(x86)"]
+        .iter()
+        .filter_map(|k| std::env::var_os(k).map(PathBuf::from))
+        .collect()
+}
+
+/// Where the Ankama Launcher may be installed.
+pub fn ankama_candidates() -> Vec<PathBuf> {
+    let mut v = Vec::new();
+    if cfg!(windows) {
+        if let Some(l) = local_app_data() {
+            v.push(l.join(r"Programs\zaap\Ankama Launcher.exe"));
+        }
+        for p in program_files() {
+            v.push(p.join(r"Ankama\Ankama Launcher\Ankama Launcher.exe"));
+        }
+    } else if cfg!(target_os = "macos") {
+        v.push(PathBuf::from("/Applications/Ankama Launcher.app"));
+        if let Some(h) = dirs::home_dir() {
+            v.push(h.join("Applications/Ankama Launcher.app"));
+        }
+    } else if let Some(h) = dirs::home_dir() {
+        v.push(h.join("Applications/Ankama-Launcher-x86_64.AppImage"));
+        v.push(PathBuf::from("/opt/ankama-launcher/ankama-launcher"));
+        v.push(PathBuf::from("/usr/bin/ankama-launcher"));
+    }
+    v
+}
+
+/// Where the official Minecraft Launcher may be installed.
+pub fn minecraft_candidates() -> Vec<PathBuf> {
+    let mut v = Vec::new();
+    if cfg!(windows) {
+        for p in program_files() {
+            v.push(p.join(r"Minecraft Launcher\MinecraftLauncher.exe"));
+        }
+        for root in xbox_roots() {
+            v.push(root.join(r"Minecraft Launcher\Content\Minecraft.exe"));
+        }
+    } else if cfg!(target_os = "macos") {
+        v.push(PathBuf::from("/Applications/Minecraft.app"));
+    } else {
+        v.push(PathBuf::from("/usr/bin/minecraft-launcher"));
+        v.push(PathBuf::from("/opt/minecraft-launcher/minecraft-launcher"));
+    }
+    v
+}
+
+/// Prism Launcher installs: (data folder, program, arguments before `--launch`).
+pub fn prism_installs() -> Vec<(PathBuf, PathBuf, Vec<String>)> {
+    let mut out = Vec::new();
+    let Some(home) = dirs::home_dir() else {
+        return out;
+    };
+    if cfg!(windows) {
+        let data = std::env::var_os("APPDATA").map(|a| PathBuf::from(a).join("PrismLauncher"));
+        let exe = local_app_data().map(|l| l.join(r"Programs\PrismLauncher\prismlauncher.exe"));
+        if let (Some(d), Some(e)) = (data, exe) {
+            if d.is_dir() && e.exists() {
+                out.push((d, e, Vec::new()));
+            }
+        }
+    } else if cfg!(target_os = "macos") {
+        let d = home.join("Library/Application Support/PrismLauncher");
+        let e = PathBuf::from("/Applications/Prism Launcher.app/Contents/MacOS/prismlauncher");
+        if d.is_dir() && e.exists() {
+            out.push((d, e, Vec::new()));
+        }
+    } else {
+        let native = home.join(".local/share/PrismLauncher");
+        if native.is_dir() {
+            out.push((native, PathBuf::from("prismlauncher"), Vec::new()));
+        }
+        let flatpak = home.join(".var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher");
+        if flatpak.is_dir() {
+            out.push((
+                flatpak,
+                PathBuf::from("flatpak"),
+                vec!["run".into(), "org.prismlauncher.PrismLauncher".into()],
+            ));
+        }
+    }
+    out
+}
+
 #[cfg(all(test, target_os = "macos"))]
 mod tests {
     use super::*;

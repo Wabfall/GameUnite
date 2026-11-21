@@ -364,6 +364,9 @@ mod tests {
                 ea: false,
                 battlenet: false,
                 xbox: false,
+                riot: false,
+                ankama: false,
+                minecraft: false,
                 show_owned: false,
                 ..PcGamesSettings::default()
             },

@@ -179,6 +179,9 @@ pub struct PcGamesSettings {
     pub ea: bool,
     pub battlenet: bool,
     pub xbox: bool,
+    pub riot: bool,
+    pub ankama: bool,
+    pub minecraft: bool,
     /// List owned games that are not installed (Steam account, GOG Galaxy, Heroic).
     pub show_owned: bool,
     /// SteamID64 to use instead of the one read from the Steam client.
@@ -203,6 +206,9 @@ impl Default for PcGamesSettings {
             ea: true,
             battlenet: true,
             xbox: true,
+            riot: true,
+            ankama: true,
+            minecraft: true,
             show_owned: true,
             steam_id: None,
             exclude: Vec::new(),
@@ -223,6 +229,9 @@ impl PcGamesSettings {
             ea: self.ea,
             battlenet: self.battlenet,
             xbox: self.xbox,
+            riot: self.riot,
+            ankama: self.ankama,
+            minecraft: self.minecraft,
         }
     }
 }

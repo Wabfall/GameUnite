@@ -18,8 +18,11 @@
     ea: "EA app",
     battlenet: "Battle.net",
     xbox: "Xbox",
+    riot: "Riot Games",
+    ankama: "Ankama",
+    minecraft: "Minecraft",
   };
-  const ALL = ["steam", "epic", "ubisoft", "gog", "ea", "battlenet", "xbox"];
+  const ALL = ["steam", "epic", "ubisoft", "gog", "ea", "battlenet", "xbox", "riot", "ankama", "minecraft"];
   const keys = $derived(ui.capabilities?.stores.length ? ui.capabilities.stores : ALL);
   const detected = $derived(keys.filter((k) => found.detected?.[k] || answers.stores?.[k]));
   const others = $derived(keys.filter((k) => !detected.includes(k)));

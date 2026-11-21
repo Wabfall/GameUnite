@@ -19,6 +19,9 @@
     ea: "EA app",
     battlenet: "Battle.net",
     xbox: "Xbox",
+    riot: "Riot Games",
+    ankama: "Ankama",
+    minecraft: "Minecraft",
   };
 
   async function openUsageAccess() {

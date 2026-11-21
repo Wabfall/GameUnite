@@ -1,13 +1,15 @@
 //! Installed and owned PC games: Steam, Epic Games, Ubisoft Connect, GOG, EA app,
-//! Battle.net and the Xbox app.
+//! Battle.net, the Xbox app, Riot Games, the Ankama Launcher and Minecraft.
 
 pub mod battlenet;
 pub mod ea;
 pub mod epic;
 pub mod gog;
 pub mod heroic;
+pub mod launchers;
 pub mod legendary_games;
 pub mod platform;
+pub mod riot;
 pub mod steam;
 pub mod ubisoft;
 pub mod uninstall;
@@ -27,6 +29,9 @@ pub enum Store {
     Ea,
     Battlenet,
     Xbox,
+    Riot,
+    Ankama,
+    Minecraft,
 }
 
 impl Store {
@@ -39,6 +44,9 @@ impl Store {
             Store::Ea => "ea",
             Store::Battlenet => "battlenet",
             Store::Xbox => "xbox",
+            Store::Riot => "riot",
+            Store::Ankama => "ankama",
+            Store::Minecraft => "minecraft",
         }
     }
 
@@ -52,6 +60,9 @@ impl Store {
             Store::Ea => "EA app",
             Store::Battlenet => "Battle.net",
             Store::Xbox => "Xbox",
+            Store::Riot => "Riot Games",
+            Store::Ankama => "Ankama",
+            Store::Minecraft => "Minecraft",
         }
     }
 }
@@ -116,6 +127,21 @@ pub(crate) fn same_dir(a: &Path, b: &Path) -> bool {
     norm(a) == norm(b)
 }
 
+/// Launch URI of a program started directly: `exec:` + a JSON array `[program, args…]`. No
+/// shell reads it, so spaces and quotes in paths need no escaping.
+pub fn exec_uri(program: &Path, args: &[String]) -> String {
+    let mut v = vec![program.to_string_lossy().into_owned()];
+    v.extend(args.iter().cloned());
+    format!("exec:{}", serde_json::to_string(&v).unwrap_or_default())
+}
+
+/// Program and arguments of an `exec:` launch URI.
+pub fn parse_exec_uri(uri: &str) -> Option<(PathBuf, Vec<String>)> {
+    let v: Vec<String> = serde_json::from_str(uri.strip_prefix("exec:")?).ok()?;
+    let (program, args) = v.split_first()?;
+    Some((PathBuf::from(program), args.to_vec()))
+}
+
 /// Which stores to read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct PcSources {
@@ -126,6 +152,9 @@ pub struct PcSources {
     pub ea: bool,
     pub battlenet: bool,
     pub xbox: bool,
+    pub riot: bool,
+    pub ankama: bool,
+    pub minecraft: bool,
 }
 
 /// JSON answers of Legendary and gogdl, cached on disk by `gu-app` (the network and processes
@@ -193,6 +222,22 @@ pub fn detect_all_tools(sources: PcSources, owned: &[PcGame], tools: &ToolOutput
             &platform::xbox_roots(),
             &platform::appx_packages(),
         ));
+    }
+    if sources.riot {
+        if let Some(dir) = platform::riot_data_dir() {
+            installed.extend(riot::riot_games(&dir));
+        }
+    }
+    if sources.ankama {
+        installed.extend(launchers::ankama(&platform::ankama_candidates()));
+    }
+    if sources.minecraft {
+        installed.extend(launchers::minecraft_launcher(
+            &platform::minecraft_candidates(),
+        ));
+        for (data, program, args) in platform::prism_installs() {
+            installed.extend(launchers::prism_instances(&data, &program, &args));
+        }
     }
     // An Epic game the launcher shows installed keeps the launcher's entry: Legendary only
     // adds the ones the launcher does not know.

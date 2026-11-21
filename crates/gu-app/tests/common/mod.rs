@@ -79,6 +79,9 @@ pub fn fake_esde(command: &str) -> Fake {
             ea: false,
             battlenet: false,
             xbox: false,
+            riot: false,
+            ankama: false,
+            minecraft: false,
             show_owned: false,
             ..PcGamesSettings::default()
         },
