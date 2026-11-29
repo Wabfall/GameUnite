@@ -83,7 +83,8 @@ test.describe("home and navigation", () => {
   });
 
   test("typing a letter on the home screen opens search", async ({ gu }) => {
-    await gu.key("s", "u", "p");
+    // Typed at once: the letters after the first must reach the search while it opens.
+    await gu.page.keyboard.type("sup");
     await expect(gu.page.locator(".top .tab.on")).toHaveAttribute("data-tab", "search");
     await expect(gu.view).toContainText("sup");
     await expect(gu.view.locator('.fx[data-name="Super Metroid"]')).toBeVisible();

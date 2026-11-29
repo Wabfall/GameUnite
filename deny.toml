@@ -20,6 +20,8 @@ allow = [
     "BSD-2-Clause",
     "BSD-3-Clause",
     "BSL-1.0",
+    # libbz2-rs-sys (bzip2 in Rust, through sevenz-rust2): the BSD-style bzip2 licence.
+    "bzip2-1.0.6",
     "CC0-1.0",
     "CDLA-Permissive-2.0",
     "GPL-3.0-or-later",

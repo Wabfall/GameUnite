@@ -52,22 +52,30 @@ fn is_change(kind: &EventKind) -> bool {
     }
 }
 
-/// The folders as the system reports changes in them: links resolved (macOS reports
-/// `/private/var/…` for `/var/…`, and a ROM folder may be a symbolic link).
+/// The folders as the system may report changes in them: as configured, and with links
+/// resolved (macOS reports `/private/var/…` for `/var/…`, and a ROM folder may be a symbolic
+/// link). Both are kept: Windows reports the configured path, and `std::fs::canonicalize` gives
+/// it as `\\?\C:\…` there, which no reported path starts with (`dunce` avoids that prefix
+/// when the path allows it).
 fn resolved(dirs: &[SystemDir]) -> Vec<SystemDir> {
     let real = |loc: &gu_core::Loc| match loc {
         gu_core::Loc::Path(p) => {
-            gu_core::Loc::Path(std::fs::canonicalize(p).unwrap_or_else(|_| p.clone()))
+            gu_core::Loc::Path(dunce::canonicalize(p).unwrap_or_else(|_| p.clone()))
         }
         other => other.clone(),
     };
-    dirs.iter()
-        .map(|d| SystemDir {
+    let mut out = dirs.to_vec();
+    for d in dirs {
+        let r = SystemDir {
             root: real(&d.root),
             dir: real(&d.dir),
             ..d.clone()
-        })
-        .collect()
+        };
+        if r.root != d.root || r.dir != d.dir {
+            out.push(r);
+        }
+    }
+    out
 }
 
 /// The systems touched by a set of changed paths.
@@ -245,6 +253,32 @@ mod tests {
 
     /// Linux's inotify also reports files opened for reading: the import reads the games
     /// (headers, sizes), so a read must not start another import, or it never stops.
+    #[test]
+    fn the_configured_folders_stay_beside_the_resolved_ones() {
+        let tmp = tempfile::tempdir().unwrap();
+        let snes = tmp.path().join("snes");
+        std::fs::create_dir_all(&snes).unwrap();
+        let dirs = vec![SystemDir {
+            root_id: "main".into(),
+            root: gu_core::Loc::Path(tmp.path().to_path_buf()),
+            system: "snes".into(),
+            dir: gu_core::Loc::Path(snes.clone()),
+            only: None,
+        }];
+        let watched = resolved(&dirs);
+        assert_eq!(
+            watched[0].dir, dirs[0].dir,
+            "the path as configured comes first"
+        );
+        for d in &watched {
+            let p = d.dir.as_path().unwrap().to_string_lossy().into_owned();
+            assert!(!p.starts_with(r"\\?\"), "no verbatim prefix: {p}");
+        }
+        // A change reported under the configured path is found, whatever the resolution.
+        let hit = affected(&watched, &[snes.join("b.sfc")]);
+        assert_eq!(hit.systems, vec!["snes".to_string()]);
+    }
+
     #[test]
     fn reading_a_game_starts_no_import_writing_one_does() {
         let tmp = tempfile::tempdir().unwrap();
