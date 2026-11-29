@@ -2489,6 +2489,7 @@ dependencies = [
  "base64 0.23.1",
  "gu-downloads",
  "hex",
+ "if-addrs",
  "mdns-sd",
  "rand 0.10.3",
  "rcgen",

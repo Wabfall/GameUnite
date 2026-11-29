@@ -12,6 +12,8 @@ axum-server = { version = "0.9", features = ["tls-rustls-ring"] }
 base64.workspace = true
 gu-downloads.workspace = true
 hex.workspace = true
+# Already in the tree through mdns-sd: the LAN address among the interfaces (a VPN is not the LAN).
+if-addrs = "0.15"
 mdns-sd = "0.21"
 rand.workspace = true
 rcgen = "0.14"
