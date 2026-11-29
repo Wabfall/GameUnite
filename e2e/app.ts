@@ -122,13 +122,17 @@ export class Gu {
 
   /** Puts the focus on `el` with the mouse, as a hand moving it would. The interface ignores the
    * first pointer event (a still cursor under a window that opens), and a plain `hover()` may send
-   * only one: two moves, then the focus is awaited. */
+   * only one: two moves, then the focus is awaited. The list may still render (or replace that
+   * tile) when the test starts: the gesture is tried again until the focus is there. */
   async point(el: Locator): Promise<void> {
-    const b = await el.boundingBox();
-    if (!b) throw new Error("point: the element is not visible");
-    await this.page.mouse.move(b.x + 4, b.y + 4);
-    await this.page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 2 });
-    await expect(el).toHaveClass(/\bf\b/);
+    await expect(el).toBeVisible();
+    await expect(async () => {
+      const b = await el.boundingBox();
+      if (!b) throw new Error("point: the element is not visible");
+      await this.page.mouse.move(b.x + 4, b.y + 4);
+      await this.page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 2 });
+      await expect(el).toHaveClass(/\bf\b/, { timeout: 1_000 });
+    }).toPass({ timeout: 8_000 });
   }
 
   /** Moves until the focus is on the game called `name` (same row or below), at most `max` steps. */

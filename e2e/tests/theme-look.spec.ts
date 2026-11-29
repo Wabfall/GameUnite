@@ -27,6 +27,8 @@ test.describe("salon look", () => {
 
   test("system page", async ({ gu }) => {
     await gu.tab("systems");
+    // "down" goes from the tab into the consoles: they must be there first.
+    await expect(gu.view.locator(".fx[data-sys]").first()).toBeVisible();
     await gu.nav("down", "accept");
     await expect(gu.view).toHaveClass(/\bsub\b/);
     await gu.page.waitForTimeout(1500);
