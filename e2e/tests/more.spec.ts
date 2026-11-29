@@ -8,7 +8,7 @@ async function menu(gu: Gu, entry: string | RegExp): Promise<void> {
 async function systemPage(gu: Gu, id: string): Promise<void> {
   await gu.tab("systems");
   await gu.view.locator(`.fx[data-sys="${id}"]`).click();
-  await gu.view.locator(".grid .fx").first().hover();
+  await gu.point(gu.view.locator(".grid .fx").first());
 }
 
 test.describe("multi-disc", () => {

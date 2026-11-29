@@ -76,7 +76,7 @@ test.describe("systems and lists", () => {
   }) => {
     await gu.tab("systems");
     await gu.view.locator('.fx[data-sys="snes"]').click();
-    await gu.view.locator(".grid .fx").first().hover();
+    await gu.point(gu.view.locator(".grid .fx").first());
     await gu.nav("down", "right");
     const name = await gu.focused.getAttribute("data-name");
     expect(name).toBeTruthy();
@@ -89,7 +89,7 @@ test.describe("systems and lists", () => {
   test("LT / RT jump from letter to letter in a list sorted by name", async ({ gu }) => {
     await gu.tab("systems");
     await gu.view.locator('.fx[data-sys="snes"]').click();
-    await gu.view.locator(".grid .fx").first().hover();
+    await gu.point(gu.view.locator(".grid .fx").first());
     const firstLetter = (await gu.focused.getAttribute("data-name"))![0];
     await gu.nav("page_next");
     const next = (await gu.focused.getAttribute("data-name"))![0];
@@ -102,7 +102,7 @@ test.describe("systems and lists", () => {
   test("Select (Surprise me) opens the page of a game from the displayed list", async ({ gu }) => {
     await gu.tab("systems");
     await gu.view.locator('.fx[data-sys="megadrive"]').click();
-    await gu.view.locator(".grid .fx").first().hover();
+    await gu.point(gu.view.locator(".grid .fx").first());
     await gu.nav("select");
     await expect(gu.page.locator("[data-gpage]")).toHaveAttribute("data-name", /Mega/);
   });

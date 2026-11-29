@@ -3,7 +3,7 @@
 use crate::Info;
 use mdns_sd::{ServiceDaemon, ServiceEvent, ServiceInfo};
 use std::collections::HashMap;
-use std::net::{IpAddr, UdpSocket};
+use std::net::{IpAddr, Ipv4Addr, UdpSocket};
 use std::time::{Duration, Instant};
 
 pub const SERVICE: &str = "_gameunite._tcp.local.";
@@ -25,11 +25,79 @@ pub struct Mdns {
     daemon: ServiceDaemon,
 }
 
-/// The address other machines can reach first (no packet is sent).
+/// The address a phone or another machine on the same network can reach.
+///
+/// The default route alone is not enough: with a VPN on, it goes through the tunnel and gives the
+/// tunnel's address (`10.2.0.2` on a `utun` interface), which nothing on the home network can
+/// reach. So the LAN interfaces are listed and the route's address is kept only when it is one of
+/// them (several network cards: the one the system prefers).
 pub fn local_ip() -> Option<IpAddr> {
+    let route = route_ip();
+    let ifaces: Vec<Iface> = if_addrs::get_if_addrs()
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|i| match &i.addr {
+            if_addrs::IfAddr::V4(a) => Some(Iface {
+                name: i.name.clone(),
+                ip: a.ip,
+                prefix: a.prefixlen,
+                p2p: i.is_p2p(),
+                up: i.is_oper_up(),
+            }),
+            if_addrs::IfAddr::V6(_) => None,
+        })
+        .collect();
+    pick_lan_ip(route, &ifaces).or(route)
+}
+
+/// The source address of the default route (no packet is sent).
+fn route_ip() -> Option<IpAddr> {
     let socket = UdpSocket::bind("0.0.0.0:0").ok()?;
     socket.connect("8.8.8.8:80").ok()?;
     Some(socket.local_addr().ok()?.ip())
+}
+
+/// One IPv4 address of a network interface.
+#[derive(Debug, Clone)]
+struct Iface {
+    name: String,
+    ip: Ipv4Addr,
+    prefix: u8,
+    p2p: bool,
+    up: bool,
+}
+
+/// Interfaces that are never the home network: VPN tunnels, containers, virtual machines.
+const VIRTUAL: [&str; 12] = [
+    "utun", "tun", "tap", "wg", "ppp", "ipsec", "docker", "br-", "veth", "vmnet", "vboxnet",
+    "virbr",
+];
+
+fn is_lan(i: &Iface) -> bool {
+    let name = i.name.to_ascii_lowercase();
+    i.up
+        && !i.p2p
+        // A /32 (or /31) is a tunnel end, not a network others are on.
+        && i.prefix < 31
+        && i.ip.is_private()
+        && !VIRTUAL.iter().any(|v| name.starts_with(v))
+}
+
+/// The home network's address among `ifaces`: the route's own when it is on the LAN, else the
+/// most likely home network (192.168/16, then 10/8, then 172.16/12, where Docker lives).
+fn pick_lan_ip(route: Option<IpAddr>, ifaces: &[Iface]) -> Option<IpAddr> {
+    let lan: Vec<&Iface> = ifaces.iter().filter(|i| is_lan(i)).collect();
+    if let Some(r) = route.filter(|r| lan.iter().any(|i| IpAddr::V4(i.ip) == *r)) {
+        return Some(r);
+    }
+    let rank = |ip: &Ipv4Addr| match ip.octets() {
+        [192, 168, ..] => 0,
+        [10, ..] => 1,
+        _ => 2,
+    };
+    lan.into_iter()
+        .min_by_key(|i| rank(&i.ip))
+        .map(|i| IpAddr::V4(i.ip))
 }
 
 impl Mdns {
@@ -101,6 +169,65 @@ impl Mdns {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn iface(name: &str, ip: [u8; 4], prefix: u8, p2p: bool) -> Iface {
+        Iface {
+            name: name.into(),
+            ip: Ipv4Addr::from(ip),
+            prefix,
+            p2p,
+            up: true,
+        }
+    }
+
+    fn mac_with_vpn() -> Vec<Iface> {
+        vec![
+            iface("lo0", [127, 0, 0, 1], 8, false),
+            iface("en0", [192, 168, 1, 91], 24, false),
+            iface("utun5", [10, 8, 0, 4], 32, true),
+            iface("utun4", [10, 2, 0, 2], 32, true),
+        ]
+    }
+
+    #[test]
+    fn a_vpn_route_gives_the_wifi_address() {
+        let route = Some(IpAddr::V4(Ipv4Addr::new(10, 2, 0, 2)));
+        assert_eq!(
+            pick_lan_ip(route, &mac_with_vpn()),
+            Some(IpAddr::V4(Ipv4Addr::new(192, 168, 1, 91)))
+        );
+    }
+
+    #[test]
+    fn without_a_vpn_the_route_address_is_kept() {
+        let mut ifaces = mac_with_vpn();
+        ifaces.push(iface("en7", [10, 0, 0, 12], 24, false));
+        let route = Some(IpAddr::V4(Ipv4Addr::new(10, 0, 0, 12)));
+        assert_eq!(pick_lan_ip(route, &ifaces), route);
+    }
+
+    #[test]
+    fn tunnels_containers_and_machines_are_not_the_home_network() {
+        let ifaces = vec![
+            iface("wg0", [10, 66, 0, 2], 24, false),
+            iface("docker0", [172, 17, 0, 1], 16, false),
+            iface("vboxnet0", [192, 168, 56, 1], 24, false),
+            iface("ProtonVPN", [10, 2, 0, 2], 32, false),
+            iface("Ethernet", [172, 20, 1, 5], 16, false),
+        ];
+        assert_eq!(
+            pick_lan_ip(None, &ifaces),
+            Some(IpAddr::V4(Ipv4Addr::new(172, 20, 1, 5)))
+        );
+    }
+
+    #[test]
+    fn a_down_interface_or_a_public_address_is_skipped() {
+        let mut down = iface("en0", [192, 168, 1, 91], 24, false);
+        down.up = false;
+        let public = iface("en1", [84, 12, 3, 4], 24, false);
+        assert_eq!(pick_lan_ip(None, &[down, public]), None);
+    }
 
     /// Multicast is not available on every CI runner: run by hand.
     #[test]
