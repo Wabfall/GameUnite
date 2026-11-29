@@ -91,10 +91,21 @@ test.describe("systems and lists", () => {
     await gu.view.locator('.fx[data-sys="snes"]').click();
     await gu.point(gu.view.locator(".grid .fx").first());
     const firstLetter = (await gu.focused.getAttribute("data-name"))![0];
+    // The big letter shows for 800 ms only: the page notes each one it shows, so a slow runner
+    // that looks after it is gone still sees it was there.
+    await gu.page.evaluate(() => {
+      const seen: string[] = ((window as unknown as { __bigLetters: string[] }).__bigLetters = []);
+      new MutationObserver(() => {
+        const t = document.querySelector(".bigletter")?.textContent;
+        if (t && seen.at(-1) !== t) seen.push(t);
+      }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
     await gu.nav("page_next");
     const next = (await gu.focused.getAttribute("data-name"))![0];
     expect(next > firstLetter).toBe(true);
-    await expect(gu.view.locator(".bigletter")).toHaveText(next);
+    await expect
+      .poll(() => gu.page.evaluate(() => (window as unknown as { __bigLetters: string[] }).__bigLetters))
+      .toContain(next);
     await gu.nav("page_prev");
     expect((await gu.focused.getAttribute("data-name"))![0]).toBe(firstLetter);
   });

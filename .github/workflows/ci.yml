@@ -96,7 +96,8 @@ jobs:
           $v = $keys | ForEach-Object { (Get-ItemProperty $_ -ErrorAction SilentlyContinue).pv } | Select-Object -First 1
           if ($v) { "WebView2 Runtime $v" } else { "::warning::no WebView2 Runtime on this runner" }
       - name: End-to-end tests (the built gameunite.exe on a generated library)
-        timeout-minutes: 15
+        id: e2e
+        timeout-minutes: 18
         run: npm run e2e
         env:
           # The test libraries (and the core's logs) in a folder the artifact below can reach.
@@ -106,8 +107,10 @@ jobs:
         if: always()
         shell: pwsh
         run: Get-Process gameunite, msedgewebview2 -ErrorAction SilentlyContinue | Stop-Process -Force
+      # Also when the suite passed: a test that only passed on its retry ("flaky") keeps the
+      # trace of its failed attempt (trace: retain-on-failure), the only way to see why.
       - uses: actions/upload-artifact@v7
-        if: failure()
+        if: always() && steps.e2e.outcome != 'skipped'
         with:
           name: e2e-report
           retention-days: 7
