@@ -8,10 +8,14 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
+  builtBinaries,
   checkSignature,
   hostPlatform,
+  leaksIn,
   otherPlatforms,
   parseArgs,
+  pathRemapEnv,
+  privateNeedles,
   repoSlug,
   updaterPart,
   windowsBuild,
@@ -127,4 +131,55 @@ test("Windows builds natively on Windows, cross-compiled elsewhere", () => {
     assert.deepEqual(w.args, ["build", "--runner", "cargo-xwin", "--target", "x86_64-pc-windows-msvc"]);
     assert.equal(w.bundle, "x86_64-pc-windows-msvc/release/bundle/nsis");
   }
+});
+
+test("the home folder and the checkout are remapped for every release target, C flags off MSVC", () => {
+  const env = pathRemapEnv({ home: "/Users/someone", checkout: "/Users/someone/src/GameUnite", env: {} });
+  const mac = env.CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS;
+  // rustc takes the last matching prefix: the checkout must come after the home that holds it.
+  assert.equal(mac, "--remap-path-prefix=/Users/someone=~ --remap-path-prefix=/Users/someone/src/GameUnite=.");
+  for (const t of ["X86_64_APPLE_DARWIN", "X86_64_UNKNOWN_LINUX_GNU", "AARCH64_LINUX_ANDROID", "X86_64_PC_WINDOWS_MSVC"]) {
+    assert.equal(env[`CARGO_TARGET_${t}_RUSTFLAGS`], mac);
+  }
+  assert.match(env.CFLAGS_aarch64_linux_android, /^-ffile-prefix-map=\/Users\/someone=~ /);
+  assert.equal(env.CFLAGS_x86_64_pc_windows_msvc, undefined);
+  assert.equal(env.RUSTFLAGS, undefined, "RUSTFLAGS would replace cargo-xwin's linker flags");
+});
+
+test("flags already set for a target are kept", () => {
+  const env = pathRemapEnv({
+    home: "/h",
+    checkout: "/h/c",
+    env: { CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: "-C target-feature=+crt-static", CFLAGS_x86_64_apple_darwin: "-O2" },
+  });
+  assert.equal(
+    env.CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS,
+    "-C target-feature=+crt-static --remap-path-prefix=/h=~ --remap-path-prefix=/h/c=.",
+  );
+  assert.equal(env.CFLAGS_x86_64_apple_darwin, "-O2 -ffile-prefix-map=/h=~ -ffile-prefix-map=/h/c=.");
+});
+
+test("a home folder or user name left in a binary is found, in UTF-8 and UTF-16", () => {
+  const dir = mkdtempSync(join(tmpdir(), "gu-leak-"));
+  const clean = join(dir, "clean.bin");
+  const utf8 = join(dir, "utf8.bin");
+  const utf16 = join(dir, "utf16.bin");
+  writeFileSync(clean, Buffer.from("panicked at ~/.cargo/registry/src/x.rs:1"));
+  writeFileSync(utf8, Buffer.concat([Buffer.from([0, 1]), Buffer.from("/Users/someone/.cargo/registry/x.rs")]));
+  writeFileSync(utf16, Buffer.from("C:\\Users\\someone\\x.rs", "utf16le"));
+  const needles = privateNeedles("/Users/someone", "someone");
+  assert.deepEqual(leaksIn(clean, needles), []);
+  assert.deepEqual(leaksIn(utf8, needles), ["/Users/someone", "someone"]);
+  assert.deepEqual(leaksIn(utf16, needles), ["someone"]);
+});
+
+test("a short user name is not searched (it would match by chance)", () => {
+  assert.deepEqual(privateNeedles("/root", "root"), ["/root"]);
+});
+
+test("the binary checked is the one each platform bundles", () => {
+  assert.equal(builtBinaries("macos", "/t")[0], "/t/universal-apple-darwin/release/gameunite");
+  assert.equal(builtBinaries("android", "/t")[0], "/t/aarch64-linux-android/release/libgameunite_lib.so");
+  assert.equal(builtBinaries("windows", "/t", "darwin")[0], "/t/x86_64-pc-windows-msvc/release/gameunite.exe");
+  assert.equal(builtBinaries("windows", "/t", "win32")[0], "/t/release/gameunite.exe");
 });

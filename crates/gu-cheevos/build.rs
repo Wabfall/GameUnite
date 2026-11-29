@@ -3,6 +3,13 @@
 fn main() {
     let root = std::path::Path::new("rcheevos");
     let src = root.join("src");
+    // An empty submodule compiles nothing here and fails much later, at the link, on undefined
+    // `rc_hash_*` symbols that do not say why.
+    assert!(
+        src.join("rhash/hash.c").exists(),
+        "crates/gu-cheevos/rcheevos is empty: run `git submodule update --init` (a new worktree \
+         or clone does not fetch submodules)"
+    );
     let mut b = cc::Build::new();
     b.include(root.join("include"))
         .include(&src)

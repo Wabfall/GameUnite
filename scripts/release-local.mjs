@@ -44,7 +44,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir, userInfo } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -61,6 +61,54 @@ const PLATFORMS = ["windows", "macos", "linux", "android"];
 
 /** The Windows target when the installer is cross-compiled from macOS or Linux (cargo-xwin). */
 export const WINDOWS_CROSS = "x86_64-pc-windows-msvc";
+
+/** Every target a release builds: the per-target variables below are set for all of them. */
+const RELEASE_TARGETS = [
+  "aarch64-apple-darwin",
+  "x86_64-apple-darwin",
+  "x86_64-unknown-linux-gnu",
+  "aarch64-linux-android",
+  "x86_64-pc-windows-msvc",
+];
+
+/** Environment that keeps the builder's folders out of the binaries. rustc and C compilers write
+ * source paths into them (panic messages, `file!()`, `__FILE__`): the dependencies' sources live
+ * under ~/.cargo, so without this a release carries the home folder and its user name. The home
+ * folder becomes `~` and the checkout `.` (rustc uses the last matching prefix, so the checkout
+ * comes after the home folder that holds it; either way no user name is left).
+ * Per-target variables (`CARGO_TARGET_<T>_RUSTFLAGS`, `CFLAGS_<t>`), never RUSTFLAGS: cargo-xwin
+ * merges a target's flags into its own linker flags, where RUSTFLAGS would replace them. The C
+ * flags skip the MSVC target, whose compiler is clang-cl. */
+export function pathRemapEnv({ home, checkout, env = process.env }) {
+  const pairs = [
+    [home, "~"],
+    [checkout, "."],
+  ].filter(([from]) => from);
+  const rust = pairs.map(([from, to]) => `--remap-path-prefix=${from}=${to}`).join(" ");
+  const c = pairs.map(([from, to]) => `-ffile-prefix-map=${from}=${to}`).join(" ");
+  const out = {};
+  const add = (name, flags) => (out[name] = [env[name], flags].filter(Boolean).join(" "));
+  for (const t of RELEASE_TARGETS) {
+    add(`CARGO_TARGET_${t.toUpperCase().replaceAll("-", "_")}_RUSTFLAGS`, rust);
+    if (!t.endsWith("-msvc")) add(`CFLAGS_${t.replaceAll("-", "_")}`, c);
+  }
+  return out;
+}
+
+/** The words of `needles` found in `file` (bytes, any encoding of a path written as UTF-8 or as
+ * UTF-16 by Windows tools). */
+export function leaksIn(file, needles) {
+  const data = readFileSync(file);
+  return needles.filter(
+    (n) => n && (data.includes(Buffer.from(n, "utf8")) || data.includes(Buffer.from(n, "utf16le"))),
+  );
+}
+
+/** What must not appear in a release binary: the home folder and the user name (when it is long
+ * enough not to match by chance). */
+export function privateNeedles(home = homedir(), user = userInfo().username) {
+  return [home, user && user.length >= 5 ? user : null].filter(Boolean);
+}
 
 /** How Windows is built on `nodePlatform`: natively on Windows, else cross-compiled with
  * cargo-xwin (the MSVC CRT and Windows SDK it downloads) and NSIS's makensis. */
@@ -383,22 +431,24 @@ function build(opts, version) {
       else stop(msg);
     }
     step(`Build (${p})`);
+    const remap = pathRemapEnv({ home: homedir(), checkout: root });
     if (p === "windows") {
       const w = windowsBuild();
       if (w.cross) warn("Windows cross-compiled: install it on a Windows PC before publishing");
-      tauri(w.args, w.cross ? crossEnv() : {});
+      tauri(w.args, { ...remap, ...(w.cross ? crossEnv() : {}) });
     } else if (p === "linux") {
       npm(["--prefix", "ui", "run", "build"]);
-      tauri(["build", "--bundles", "appimage"]);
+      tauri(["build", "--bundles", "appimage"], remap);
     } else if (p === "macos") {
       run("rustup", ["target", "add", "x86_64-apple-darwin", "aarch64-apple-darwin"]);
       const conf = join(mkdtempSync(join(tmpdir(), "gu-release-")), "macos.json");
       writeFileSync(conf, JSON.stringify({ bundle: { createUpdaterArtifacts: true } }));
       // With CI set the DMG is made like on GitHub's runners: no Finder window, no AppleScript.
       const env = opts.prettyDmg ? { TAURI_BUNDLER_DMG_IGNORE_CI: "true" } : { CI: "true" };
-      tauri(["build", "--target", "universal-apple-darwin", "--config", conf], env);
-    } else buildAndroid();
+      tauri(["build", "--target", "universal-apple-darwin", "--config", conf], { ...remap, ...env });
+    } else buildAndroid(remap);
   }
+  checkNoPrivatePaths(p, opts);
 
   const v = escape(version);
   const t = targetDir();
@@ -428,6 +478,30 @@ function build(opts, version) {
   return { files: [apk], updater: null };
 }
 
+/** The program a platform's bundles wrap, before it is compressed into an installer. */
+export function builtBinaries(p, t, nodePlatform = process.platform) {
+  if (p === "macos") return [join(t, "universal-apple-darwin/release/gameunite")];
+  if (p === "linux") return [join(t, "release/gameunite")];
+  if (p === "android") return [join(t, "aarch64-linux-android/release/libgameunite_lib.so")];
+  return [nodePlatform === "win32" ? join(t, "release/gameunite.exe") : join(t, WINDOWS_CROSS, "release/gameunite.exe")];
+}
+
+/** Stops when a built program still holds this machine's home folder or user name. */
+function checkNoPrivatePaths(p, opts) {
+  const needles = privateNeedles();
+  for (const bin of builtBinaries(p, targetDir())) {
+    if (!existsSync(bin)) {
+      warn(`${bin} not found: its paths were not checked`);
+      continue;
+    }
+    const found = leaksIn(bin, needles);
+    if (found.length === 0) continue;
+    const msg = `${bin} holds ${found.join(", ")}: rebuild without --skip-build (pathRemapEnv)`;
+    if (opts.dryRun) warn(msg);
+    else stop(msg);
+  }
+}
+
 const androidDir = () => join(root, "src-tauri/gen/android");
 
 /** The APKs under the Gradle outputs (their folder depends on the target and flavour). */
@@ -439,7 +513,7 @@ function apks(dir = join(androidDir(), "app/build/outputs/apk")) {
 }
 
 /** The signed arm64 APK, with keystore.properties written for this build only (as on CI). */
-function buildAndroid() {
+function buildAndroid(env) {
   const e = process.env;
   const tmp = mkdtempSync(join(tmpdir(), "gu-release-"));
   let store = e.ANDROID_KEYSTORE_FILE;
@@ -463,7 +537,7 @@ function buildAndroid() {
     ].join("\n"),
   );
   try {
-    tauri(["android", "build", "--apk", "--target", "aarch64", "--ci"]);
+    tauri(["android", "build", "--apk", "--target", "aarch64", "--ci"], env);
   } finally {
     rmSync(props, { force: true });
     if (saved) copyFileSync(saved, props);
