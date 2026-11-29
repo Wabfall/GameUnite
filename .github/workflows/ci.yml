@@ -3,9 +3,10 @@ on:
   push:
     branches: [main]
     paths-ignore: ["**.md", "docs/**", "LICENSE"]
+  # Every PR runs, docs included: the checks are required on main, and a PR whose checks never
+  # report could not be merged.
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-    paths-ignore: ["**.md", "docs/**", "LICENSE"]
   workflow_dispatch:
 
 # A new push on the same branch or PR cancels the run still going: only the last one counts.
