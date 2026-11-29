@@ -630,6 +630,33 @@ impl Running {
     }
 }
 
+/// Starts a program of an `exec:` launch URI (Riot Client, Prism Launcher, a game added by
+/// hand). A macOS `.app` bundle opens through `open`, its arguments after `--args`. The working
+/// folder is the chosen one, else the program's own (many games load their files from there).
+fn start_program(spec: &gu_pcgames::ExecSpec) -> std::io::Result<()> {
+    let (program, args) = (spec.program.as_path(), spec.args.as_slice());
+    let mut c = if cfg!(target_os = "macos") && program.extension().is_some_and(|e| e == "app") {
+        let mut c = std::process::Command::new("open");
+        c.arg("-a").arg(program);
+        if !args.is_empty() {
+            c.arg("--args");
+        }
+        c
+    } else {
+        std::process::Command::new(program)
+    };
+    c.args(args);
+    if let Some(dir) = spec
+        .dir
+        .as_deref()
+        .or_else(|| program.parent())
+        .filter(|d| d.is_dir())
+    {
+        c.current_dir(dir);
+    }
+    c.spawn().map(|_| ())
+}
+
 #[cfg(test)]
 mod prepare_tests {
     use super::*;
@@ -669,31 +696,4 @@ mod prepare_tests {
         });
         assert!(msgs.is_empty(), "hand changes are normal: no toast");
     }
-}
-
-/// Starts a program of an `exec:` launch URI (Riot Client, Prism Launcher, a game added by
-/// hand). A macOS `.app` bundle opens through `open`, its arguments after `--args`. The working
-/// folder is the chosen one, else the program's own (many games load their files from there).
-fn start_program(spec: &gu_pcgames::ExecSpec) -> std::io::Result<()> {
-    let (program, args) = (spec.program.as_path(), spec.args.as_slice());
-    let mut c = if cfg!(target_os = "macos") && program.extension().is_some_and(|e| e == "app") {
-        let mut c = std::process::Command::new("open");
-        c.arg("-a").arg(program);
-        if !args.is_empty() {
-            c.arg("--args");
-        }
-        c
-    } else {
-        std::process::Command::new(program)
-    };
-    c.args(args);
-    if let Some(dir) = spec
-        .dir
-        .as_deref()
-        .or_else(|| program.parent())
-        .filter(|d| d.is_dir())
-    {
-        c.current_dir(dir);
-    }
-    c.spawn().map(|_| ())
 }
