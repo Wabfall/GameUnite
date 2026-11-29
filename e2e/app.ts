@@ -120,6 +120,17 @@ export class Gu {
     await expect(this.focused).toHaveAttribute("data-name", name);
   }
 
+  /** Puts the focus on `el` with the mouse, as a hand moving it would. The interface ignores the
+   * first pointer event (a still cursor under a window that opens), and a plain `hover()` may send
+   * only one: two moves, then the focus is awaited. */
+  async point(el: Locator): Promise<void> {
+    const b = await el.boundingBox();
+    if (!b) throw new Error("point: the element is not visible");
+    await this.page.mouse.move(b.x + 4, b.y + 4);
+    await this.page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 2 });
+    await expect(el).toHaveClass(/\bf\b/);
+  }
+
   /** Moves until the focus is on the game called `name` (same row or below), at most `max` steps. */
   async focusGame(name: string, dir: Nav = "right", max = 40): Promise<void> {
     for (let i = 0; i < max; i++) {
