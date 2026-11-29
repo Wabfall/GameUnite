@@ -461,7 +461,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .build(tauri::generate_context!())
+        .build(with_env_browser_args(tauri::generate_context!()))
         .expect("error while building GameUnite");
     app.run(|handle, event| {
         if let tauri::RunEvent::WindowEvent {
@@ -488,4 +488,51 @@ pub fn run() {
             std::process::exit(0);
         }
     });
+}
+
+/// WebView2's own `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`, added to the window's
+/// `additionalBrowserArgs`. Tauri passes those explicitly and WebView2 then ignores the
+/// variable: the end-to-end tests' `--remote-debugging-port` never reached the browser on
+/// Windows (seen on GitHub's runners with WebView2 157, the browser's command line held only the
+/// configured arguments).
+fn with_env_browser_args<R: tauri::Runtime>(mut ctx: tauri::Context<R>) -> tauri::Context<R> {
+    let extra = std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").unwrap_or_default();
+    for w in &mut ctx.config_mut().app.windows {
+        w.additional_browser_args =
+            merge_browser_args(w.additional_browser_args.as_deref(), &extra);
+    }
+    ctx
+}
+
+/// The configured arguments followed by the extra ones, or the configured ones alone.
+fn merge_browser_args(configured: Option<&str>, extra: &str) -> Option<String> {
+    let extra = extra.trim();
+    match (
+        configured.map(str::trim).filter(|c| !c.is_empty()),
+        extra.is_empty(),
+    ) {
+        (c, true) => c.map(str::to_string),
+        (Some(c), false) => Some(format!("{c} {extra}")),
+        (None, false) => Some(extra.to_string()),
+    }
+}
+
+#[cfg(test)]
+mod browser_args_tests {
+    use super::merge_browser_args;
+
+    #[test]
+    fn the_variable_comes_after_the_configured_arguments() {
+        let cfg = Some("--disable-features=msWebOOUI --autoplay-policy=no-user-gesture-required");
+        assert_eq!(
+            merge_browser_args(cfg, " --remote-debugging-port=9333 ").as_deref(),
+            Some("--disable-features=msWebOOUI --autoplay-policy=no-user-gesture-required --remote-debugging-port=9333")
+        );
+        assert_eq!(merge_browser_args(cfg, "").as_deref(), cfg);
+        assert_eq!(
+            merge_browser_args(None, "--remote-debugging-port=1").as_deref(),
+            Some("--remote-debugging-port=1")
+        );
+        assert_eq!(merge_browser_args(Some(" "), ""), None);
+    }
 }
