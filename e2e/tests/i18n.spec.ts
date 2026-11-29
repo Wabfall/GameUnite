@@ -104,6 +104,9 @@ test.describe("every language", () => {
 test.describe("language setting", () => {
   test("Settings list the system language and the 14 languages; Deutsch reloads in German", async ({ gu }) => {
     const de = dict("de");
+    // The machine's language (French on Wabfall's PC, English on CI), English when unknown. Read
+    // now: later the page reloads with each language change, and an evaluate during a reload fails.
+    const system = await gu.page.evaluate(() => navigator.language.toLowerCase());
     await gu.page.locator('.top [data-act="settings"]').click();
     await gu.view.locator('.set-sec[data-sec="interface"]').click();
     await gu.view.locator('.set-panel .set-item[data-item="language"]').first().click();
@@ -123,8 +126,6 @@ test.describe("language setting", () => {
     await gu.view.locator('.set-panel .set-item[data-item="language"]').first().click();
     await gu.pick(de["set.language.system"]);
     await expect.poll(() => gu.settings().language ?? null, { timeout: 15_000 }).toBeNull();
-    // The machine's language (French on Wabfall's PC, English on CI), English when unknown.
-    const system = await gu.page.evaluate(() => navigator.language.toLowerCase());
     const expected =
       LANGUAGES.find((l) => l.id === system) ?? LANGUAGES.find((l) => l.id === system.split(/[-_]/)[0]) ?? LANGUAGES[0];
     await expect(gu.page.locator("html")).toHaveAttribute("lang", expected.locale, { timeout: 15_000 });
