@@ -433,7 +433,9 @@
       e.preventDefault();
       return;
     }
-    const inSearch = ui.tab === "search" && ui.pages.length === 0;
+    // Search counts as open as soon as a letter asked for it: switchTab is asynchronous, and the
+    // next letters (typed fast, or slower WebView2 on Windows) must not become shortcuts meanwhile.
+    const inSearch = (ui.tab === "search" || openingSearch) && ui.pages.length === 0;
     if (inSearch && e.key === "Backspace") {
       e.preventDefault();
       ui.query = ui.query.slice(0, -1);
@@ -453,9 +455,11 @@
       // A letter typed anywhere opens the search (spec Â§7.1).
       e.preventDefault();
       ui.query = e.key.toLowerCase();
-      void ui.switchTab("search", true);
+      openingSearch = true;
+      void ui.switchTab("search", true).finally(() => (openingSearch = false));
     }
   }
+  let openingSearch = false;
 
   let lastPointer: { x: number; y: number } | null = null;
   function onPointerMove(e: PointerEvent) {
