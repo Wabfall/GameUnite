@@ -117,14 +117,52 @@ async function typeSecret(gu: Gu, text: string): Promise<void> {
   await gu.typeText(text);
 }
 
+/** Settings › RetroAchievements › sign in: the phone's QR code opens first (49ef3e8). */
+async function openSignIn(gu: Gu): Promise<void> {
+  await gu.nav("menu");
+  await gu.pick("Réglages…");
+  await expect(gu.view.locator(".settings")).toBeVisible();
+  await gu.view.locator('.set-sec[data-sec="cheevos"]').click();
+  await gu.view.locator('.set-panel .set-item[data-item="login"]').click();
+}
+
 test.describe("succès RetroAchievements", () => {
+  // One fake Web API on a fixed port: the tests share the worker that started it.
+  test.describe.configure({ mode: "serial" });
+
+  test("connexion depuis le téléphone", async ({ gu }) => {
+    await openSignIn(gu);
+    const modal = gu.page.locator(".phone-modal");
+    await expect(modal.locator(".qr svg")).toBeVisible();
+    // The address under the QR code, what the phone opens: the core's one-time form on the LAN.
+    const url = (await modal.locator(".url").textContent())?.trim() ?? "";
+    expect(url).toMatch(/^http:\/\/[\d.]+:\d+\/p\/[0-9a-f]{32}$/);
+
+    // The test plays the phone: open the page, then send the form as its browser would.
+    const page = await fetch(url);
+    expect(page.status).toBe(200);
+    const form = await page.text();
+    for (const name of ["user", "key", "password"]) expect(form).toContain(`name="${name}"`);
+    const sent = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ user: " me ", key: "webapi-key", password: "password" }).toString(),
+    });
+    // The phone's "done" page (HTML-escaped text).
+    expect(await sent.text()).toContain('<p class="ok">C&#39;est fait !');
+
+    // The screen follows by itself: the dialog closes and the account shows (user trimmed).
+    await expect(modal).toBeHidden({ timeout: 10_000 });
+    await expect.poll(() => gu.invoke("cheevos_account"), { timeout: 10_000 }).toBe("me");
+    await expect(gu.view.locator(".set-item.info small")).toHaveText("me");
+    // One answer only: the form is closed now.
+    const again = await fetch(url).catch(() => null);
+    expect(again === null || !(await again.text()).includes('<form method="post"')).toBe(true);
+  });
+
   test("connexion, fiche et badges", async ({ gu }) => {
-    await gu.nav("menu");
-    await gu.pick("Réglages…");
-    await expect(gu.view.locator(".settings")).toBeVisible();
-    await gu.view.locator('.set-sec[data-sec="cheevos"]').click();
-    await gu.view.locator('.set-panel .set-item[data-item="login"]').click();
-    // The sign-in opens on the phone's QR code first (49ef3e8): type on this device instead.
+    await openSignIn(gu);
+    // The other way, without a phone: type on this device.
     await gu.modal.getByRole("button", { name: "Taper ici plutôt" }).click();
 
     await gu.typeText("me");
