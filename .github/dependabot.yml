@@ -28,6 +28,10 @@ updates:
       # a major version only after testing the manual viewer on every platform.
       - dependency-name: pdfjs-dist
         update-types: ["version-update:semver-major"]
+      # TypeScript 7 (the Go compiler): svelte-check 4.7 accepts ^5 || ^6 and typescript-eslint
+      # 8.74 <6.1; a major version once both support it.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
