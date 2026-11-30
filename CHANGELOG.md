@@ -2,6 +2,27 @@
 
 What changes from one GameUnite release to the next. Versions follow [Semantic Versioning](https://semver.org/); a version with a suffix (`0.5.0-rc.1`) is a release candidate, published as a GitHub pre-release and never offered as an update.
 
+## 0.5.0-rc.2 (release candidate, 30 November 2026)
+
+### New
+
+- Add a game by hand: a program, an app, a shortcut or a link, from Settings › Stores.
+- More stores and launchers: Amazon Games, itch.io, Rockstar, HoYoPlay, Wargaming, Roblox, Riot Games, Ankama, Minecraft and Prism instances, Lutris and 15 more launchers of popular games.
+- Smart collections built from the games' metadata.
+- Controllers: GameCube, handhelds, 8BitDo, hat D-pads, analog triggers and your own mappings.
+- The new GameUnite icon on every platform.
+- The 12 languages no native speaker has read yet say "(beta)" in the language list.
+
+### Fixed
+
+- Windows: a game added to a watched folder is imported again.
+- Themes: a theme's own stylesheet and fonts apply again (the Néon theme showed only its colours).
+- Search: the letters typed right after the first one go to the search instead of acting as shortcuts.
+- Sign-in from a phone: the QR code points to the home network, not to a VPN tunnel.
+- Settings: contrast and scrolling, the back button, the splash screen, the system keyboard without a pad.
+- The release builds no longer carry the builder's folder paths.
+- Security updates of two libraries (url, cookie).
+
 ## 0.5.0-rc.1 (release candidate, 18 November 2026)
 
 The first release for every platform: Windows, macOS, Linux (AppImage, Steam Deck) and Android. Versions 0.2.0 to 0.4.0 were never published.
