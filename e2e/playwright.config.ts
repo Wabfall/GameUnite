@@ -6,7 +6,8 @@ export default defineConfig({
   outputDir: "../target/e2e-results",
   timeout: 60_000,
   // The whole run, so that a hung test cannot hold a Windows runner for hours.
-  globalTimeout: process.env.CI ? 12 * 60_000 : undefined,
+  // The Windows suite takes about 11 minutes on a GitHub runner (2 workers).
+  globalTimeout: process.env.CI ? 16 * 60_000 : undefined,
   // When the app does not start at all, every test fails the same way: stop early.
   maxFailures: process.env.CI ? 6 : 0,
   expect: { timeout: 8_000 },

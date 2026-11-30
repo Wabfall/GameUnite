@@ -135,7 +135,9 @@ test.describe("screensaver", () => {
 
   test("A launches the game shown", async ({ gu }) => {
     await menu(gu, "Écran de veille");
-    const name = await gu.page.locator(".saver .saver-name").textContent();
+    const shown = gu.page.locator(".saver .saver-name");
+    await expect(shown).toBeVisible();
+    const name = await shown.textContent();
     await gu.nav("accept");
     await expect(gu.toast).toContainText(`Lancement de ${name}`);
   });
