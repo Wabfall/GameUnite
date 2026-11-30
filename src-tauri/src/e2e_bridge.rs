@@ -33,6 +33,8 @@ struct Bridge {
     /// The main webview's own URL: requests carry it, so the core sees a local origin.
     url: tauri::Url,
     ui: PathBuf,
+    /// The app's Content-Security-Policy, as the bridge serves it with `index.html`.
+    csp: Option<String>,
     events: Mutex<Events>,
     notify: tokio::sync::Notify,
 }
@@ -94,6 +96,14 @@ pub fn start_if_asked(app: &mut tauri::App) {
         app: app.clone(),
         url,
         ui,
+        csp: {
+            let security = &app.config().app.security;
+            let modify = &security.dangerous_disable_asset_csp_modification;
+            security
+                .csp
+                .as_ref()
+                .map(|c| bridge_csp(&c.to_string(), |d| modify.can_modify(d)))
+        },
         events: Mutex::default(),
         notify: tokio::sync::Notify::new(),
     });
@@ -288,5 +298,63 @@ async fn file(State(b): State<Arc<Bridge>>, uri: Uri) -> Response {
         "mp4" => "video/mp4",
         _ => "application/octet-stream",
     };
-    ([(header::CONTENT_TYPE, mime)], Bytes::from(bytes)).into_response()
+    let mut resp = ([(header::CONTENT_TYPE, mime)], Bytes::from(bytes)).into_response();
+    if mime.starts_with("text/html") {
+        if let Some(csp) = b.csp.as_deref().and_then(|c| c.parse().ok()) {
+            resp.headers_mut()
+                .insert(header::CONTENT_SECURITY_POLICY, csp);
+        }
+    }
+    resp
+}
+
+/// The app's policy for the test browser, as the WebView applies it: the same directives, with
+/// `'self'` wherever the app names its own schemes (`ipc:`, `gu:`, `http://*.localhost`), which
+/// the bridge serves from its own origin, and the nonce Tauri adds to `script-src` and
+/// `style-src` unless the config turns that off (`can_modify`). With a nonce the browser ignores
+/// `'unsafe-inline'`: a run-time `<style>` the app refuses is refused here too. Without it the
+/// macOS and Linux suites missed the blocked theme stylesheets that only Windows showed.
+fn bridge_csp(csp: &str, can_modify: impl Fn(&str) -> bool) -> String {
+    csp.split(';')
+        .map(str::trim)
+        .filter(|d| !d.is_empty())
+        .map(|d| {
+            let name = d.split_whitespace().next().unwrap_or("");
+            let mut out = d.to_string();
+            let own = d.split_whitespace().skip(1).any(|s| {
+                s.starts_with("ipc:") || s.starts_with("gu:") || s.ends_with(".localhost")
+            });
+            if own && !d.split_whitespace().any(|s| s == "'self'") {
+                out.push_str(" 'self'");
+            }
+            if matches!(name, "script-src" | "style-src") && can_modify(name) {
+                out.push_str(" 'nonce-gu-e2e'");
+            }
+            out
+        })
+        .collect::<Vec<_>>()
+        .join("; ")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::bridge_csp;
+
+    const APP: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src http://gu.localhost gu:; connect-src ipc: http://ipc.localhost";
+
+    #[test]
+    fn the_app_policy_with_self_where_it_names_its_own_schemes() {
+        assert_eq!(
+            bridge_csp(APP, |d| d != "style-src"),
+            "default-src 'self'; script-src 'self' 'nonce-gu-e2e'; style-src 'self' 'unsafe-inline'; media-src http://gu.localhost gu: 'self'; connect-src ipc: http://ipc.localhost 'self'"
+        );
+    }
+
+    #[test]
+    fn the_nonce_tauri_adds_is_added_unless_turned_off() {
+        assert!(
+            bridge_csp(APP, |_| true).contains("style-src 'self' 'unsafe-inline' 'nonce-gu-e2e'")
+        );
+        assert!(!bridge_csp(APP, |_| false).contains("nonce"));
+    }
 }
