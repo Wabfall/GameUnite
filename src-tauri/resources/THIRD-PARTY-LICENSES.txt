@@ -21,7 +21,7 @@ anstyle 1.0.14 | MIT OR Apache-2.0 | T15, T16
 anstyle-parse 1.0.0 | MIT OR Apache-2.0 | T15, T16
 anstyle-query 1.1.5 | MIT OR Apache-2.0 | T15, T16
 anstyle-wincon 3.0.11 | MIT OR Apache-2.0 | T15, T16
-anyhow 1.0.104 | MIT OR Apache-2.0 | T17, T3
+anyhow 1.0.105 | MIT OR Apache-2.0 | T17, T3
 arc-swap 1.9.5 | MIT OR Apache-2.0 | T18, T19
 array-init 2.1.0 | MIT OR Apache-2.0 | T20, T21
 arrayvec 0.7.8 | MIT OR Apache-2.0 | T18, T22
@@ -88,8 +88,8 @@ chd 0.4.0 | BSD-3-Clause (standard BSD-3-Clause text: the package ships no licen
 chrono 0.4.45 | MIT OR Apache-2.0 | T61
 cipher 0.4.4 | MIT OR Apache-2.0 | T4, T62
 cipher 0.5.2 | MIT OR Apache-2.0 | T4, T63
-clap 4.6.7 | MIT OR Apache-2.0 | T64, T16
-clap_builder 4.6.7 | MIT OR Apache-2.0 | T64, T16
+clap 4.6.10 | MIT OR Apache-2.0 | T64, T16
+clap_builder 4.6.10 | MIT OR Apache-2.0 | T64, T16
 clap_lex 1.1.1 | MIT OR Apache-2.0 | T64, T16
 claxon 0.4.3 | Apache-2.0 | T39
 cmov 0.5.4 | Apache-2.0 OR MIT | T39, T65
@@ -99,7 +99,7 @@ concurrent-queue 2.5.0 | Apache-2.0 OR MIT | T18, T3
 const-oid 0.10.3 | Apache-2.0 OR MIT | T4, T67
 constant_time_eq 0.4.2 | CC0-1.0 OR MIT-0 OR Apache-2.0 | T17, T43, T68
 constant_time_eq 0.6.1 | CC0-1.0 OR MIT-0 OR Apache-2.0 | T17, T43, T68
-cookie 0.18.2 | MIT OR Apache-2.0 | T69, T70
+cookie 0.18.3 | MIT OR Apache-2.0 | T69, T70
 core_detect 1.0.0 | MIT/Apache-2.0 | T18, T71
 core-foundation 0.10.1 | MIT OR Apache-2.0 | T18, T72
 core-foundation 0.9.4 | MIT OR Apache-2.0 | T18, T72
@@ -111,7 +111,7 @@ cpufeatures 0.2.17 | MIT OR Apache-2.0 | T4, T75
 cpufeatures 0.3.1 | MIT OR Apache-2.0 | T4, T67
 crc 3.4.0 | MIT OR Apache-2.0 | T76, T77
 crc-catalog 2.5.0 | MIT OR Apache-2.0 (standard MIT text: the package ships no license file) | T78
-crc32fast 1.5.5 | MIT OR Apache-2.0 | T15, T79
+crc32fast 1.5.6 | MIT OR Apache-2.0 | T15, T79
 crossbeam-channel 0.5.17 | MIT OR Apache-2.0 | T18, T80, T81
 crossbeam-utils 0.8.23 | MIT OR Apache-2.0 | T18, T80
 crypto-common 0.1.7 | MIT OR Apache-2.0 | T4, T82
@@ -171,7 +171,7 @@ fnv 1.0.7 | Apache-2.0 / MIT | T18, T130
 foldhash 0.2.0 | Zlib | T131
 foreign-types 0.5.0 | MIT/Apache-2.0 | T15, T132
 foreign-types-shared 0.3.1 | MIT/Apache-2.0 | T15, T132
-form_urlencoded 1.2.2 | MIT OR Apache-2.0 | T18, T133
+form_urlencoded 1.2.3 | MIT OR Apache-2.0 | T18, T133
 fs-err 3.3.2 | MIT OR Apache-2.0 | T18, T3
 futures-channel 0.3.34 | MIT OR Apache-2.0 | T134, T135
 futures-core 0.3.34 | MIT OR Apache-2.0 | T134, T135
@@ -287,13 +287,13 @@ lock_api 0.4.14 | MIT OR Apache-2.0 | T18, T201
 log 0.4.35 | MIT OR Apache-2.0 | T18, T38
 lru-slab 0.1.3 | MIT OR Apache-2.0 OR Zlib | T39, T202, T203
 lzma-rust2 0.22.0 | Apache-2.0 | T39
-lzma-rust2 0.25.0 | Apache-2.0 | T39
+lzma-rust2 0.26.0 | Apache-2.0 | T39
 mac-notification-sys 0.6.15 | MIT/Apache-2.0 (standard MIT text: the package ships no license file) | T204
 markup5ever 0.39.0 | MIT OR Apache-2.0 | T18, T150
 markup5ever 0.40.0 | MIT OR Apache-2.0 | T18, T150
 matchit 0.8.4 | MIT AND BSD-3-Clause | T205, T206
 md-5 0.11.0 | MIT OR Apache-2.0 | T4, T207
-mdns-sd 0.21.7 | Apache-2.0 OR MIT | T208, T209
+mdns-sd 0.22.0 | Apache-2.0 OR MIT | T208, T209
 memchr 2.8.3 | Unlicense OR MIT | T8, T9, T10
 memoffset 0.9.1 | MIT | T210
 mime 0.3.18 | MIT OR Apache-2.0 | T18, T211
@@ -311,10 +311,10 @@ new_debug_unreachable 1.0.6 | MIT | T224
 nix 0.29.0 | MIT | T225
 nix 0.31.3 | MIT | T225
 nom 7.1.3 | MIT | T226
-notify 8.2.2 | CC0-1.0 | T227
-notify-debouncer-full 0.7.0 | MIT OR Apache-2.0 | T127, T128
+notify 9.0.0 | CC0-1.0 | T227
+notify-debouncer-full 0.8.0 | MIT OR Apache-2.0 | T127, T128
 notify-rust 4.19.0 | MIT OR Apache-2.0 | T15, T228
-notify-types 2.3.0 | MIT OR Apache-2.0 | T127, T128
+notify-types 2.3.1 | MIT OR Apache-2.0 | T127, T128
 ntapi 0.4.3 | Apache-2.0 OR MIT | T39, T229
 nu-ansi-term 0.50.3 | MIT | T230
 num 0.4.3 | MIT OR Apache-2.0 | T18, T38
@@ -375,7 +375,7 @@ phf_shared 0.13.1 | MIT | T259
 phf_shared 0.14.0 | MIT | T259
 pin-project-lite 0.2.17 | Apache-2.0 OR MIT | T119, T3
 piper 0.2.5 | MIT OR Apache-2.0 | T18, T3
-plist 1.10.3 | MIT | T260
+plist 1.10.5 | MIT | T260
 png 0.18.1 | MIT OR Apache-2.0 | T18, T261
 polling 3.11.0 | Apache-2.0 OR MIT | T18, T3
 poly1305 0.9.1 | Apache-2.0 OR MIT | T4, T262
@@ -393,7 +393,7 @@ proc-macro-error 1.0.4 | MIT OR Apache-2.0 | T270, T271
 proc-macro-error-attr 1.0.4 | MIT OR Apache-2.0 | T270, T271
 proc-macro2 1.0.107 | MIT OR Apache-2.0 | T17, T3
 pxfm 0.1.30 | BSD-3-Clause OR Apache-2.0 | T218, T219
-qrcode 0.14.1 | MIT OR Apache-2.0 | T39, T272
+qrcode 0.15.0 | MIT OR Apache-2.0 | T39, T272
 quick-error 2.0.1 | MIT/Apache-2.0 | T15, T273
 quick-xml 0.42.0 | MIT | T274
 quinn 0.11.12 | MIT OR Apache-2.0 | T39, T275
@@ -402,7 +402,7 @@ quinn-udp 0.5.16 | MIT OR Apache-2.0 | T39, T275
 quote 1.0.47 | MIT OR Apache-2.0 | T17, T3
 r-efi 5.3.0 | MIT OR Apache-2.0 OR LGPL-2.1-or-later (standard MIT text: the package ships no license file) | T276
 r-efi 6.0.0 | MIT OR Apache-2.0 OR LGPL-2.1-or-later (standard MIT text: the package ships no license file) | T276
-rand 0.10.3 | MIT OR Apache-2.0 | T277, T278, T279
+rand 0.10.4 | MIT OR Apache-2.0 | T277, T278, T279
 rand 0.8.8 | MIT OR Apache-2.0 | T277, T278, T279
 rand_chacha 0.3.1 | MIT OR Apache-2.0 | T277, T137, T279
 rand_core 0.10.1 | MIT OR Apache-2.0 | T280, T281, T282
@@ -413,9 +413,9 @@ rcgen 0.14.10 | MIT OR Apache-2.0 | T286
 redox_syscall 0.5.18 | MIT | T287
 redox_users 0.5.3 | MIT | T288
 ref-cast 1.0.27 | MIT OR Apache-2.0 | T17, T3
-regex 1.13.1 | MIT OR Apache-2.0 | T18, T38
-regex-automata 0.4.18 | MIT OR Apache-2.0 | T18, T38
-regex-syntax 0.8.11 | MIT OR Apache-2.0 | T18, T38
+regex 1.13.2 | MIT OR Apache-2.0 | T18, T38
+regex-automata 0.4.19 | MIT OR Apache-2.0 | T18, T38
+regex-syntax 0.8.12 | MIT OR Apache-2.0 | T18, T38
 reqwest 0.12.28 | MIT OR Apache-2.0 | T289, T290
 reqwest 0.13.5 | MIT OR Apache-2.0 | T289, T291
 ring 0.17.14 | Apache-2.0 AND ISC | T292, T293, T294
@@ -460,7 +460,7 @@ serde-untagged 0.1.9 | MIT OR Apache-2.0 | T17, T3
 serialize-to-javascript 0.1.2 | MIT OR Apache-2.0 | T39, T310
 servo_arc 0.4.3 | MIT OR Apache-2.0 | T18, T3
 servo_arc 0.5.0 | MIT OR Apache-2.0 | T18, T3
-sevenz-rust2 0.25.0 | Apache-2.0 | T39
+sevenz-rust2 0.27.0 | Apache-2.0 | T39
 sha1 0.10.7 | MIT OR Apache-2.0 | T4, T311
 sha1 0.11.0 | MIT OR Apache-2.0 | T4, T207
 sha2 0.10.9 | MIT OR Apache-2.0 | T4, T311
@@ -497,20 +497,20 @@ syn 3.0.10 | MIT OR Apache-2.0 | T17, T3
 sync_wrapper 1.0.2 | Apache-2.0 | T119
 synstructure 0.13.2 | MIT | T334
 synstructure 0.14.0 | MIT | T334
-sysinfo 0.40.3 | MIT | T335
+sysinfo 0.40.5 | MIT | T335
 system-configuration 0.7.0 | MIT OR Apache-2.0 | T18, T336
 system-configuration-sys 0.6.0 | MIT OR Apache-2.0 | T18, T336
 tao 0.37.2 | Apache-2.0 | T15, T337
 tao-macros 0.1.4 | MIT OR Apache-2.0 | T18, T338, T339
 tar 0.4.46 | MIT OR Apache-2.0 | T18, T340
-tauri 2.12.5 | Apache-2.0 OR MIT | T119, T341
-tauri-codegen 2.7.4 | Apache-2.0 OR MIT | T119, T341
+tauri 2.12.7 | Apache-2.0 OR MIT | T119, T341
+tauri-codegen 2.7.6 | Apache-2.0 OR MIT | T119, T341
 tauri-plugin-notification 2.8.1 | Apache-2.0 OR MIT | T342, T119, T341
 tauri-plugin-single-instance 2.5.5 | Apache-2.0 OR MIT | T342, T119, T343
 tauri-plugin-updater 2.14.1 | Apache-2.0 OR MIT | T342, T119, T341
-tauri-runtime 2.12.2 | Apache-2.0 OR MIT | T119, T341
-tauri-runtime-wry 2.12.3 | Apache-2.0 OR MIT | T119, T341
-tauri-utils 2.10.2 | Apache-2.0 OR MIT | T119, T341
+tauri-runtime 2.12.4 | Apache-2.0 OR MIT | T119, T341
+tauri-runtime-wry 2.12.5 | Apache-2.0 OR MIT | T119, T341
+tauri-utils 2.10.4 | Apache-2.0 OR MIT | T119, T341
 tauri-winrt-notification 0.8.1 | MIT OR Apache-2.0 | T344, T119, T341
 tempfile 3.27.0 | MIT OR Apache-2.0 | T18, T345
 tendril 0.5.1 | MIT OR Apache-2.0 | T18, T346
@@ -526,13 +526,13 @@ tinyvec 1.13.3 | Zlib OR Apache-2.0 OR MIT | T39, T85, T52
 tokio 1.54.1 | MIT | T350
 tokio-rustls 0.26.6 | MIT OR Apache-2.0 | T351, T352
 tokio-util 0.7.20 | MIT | T350
-toml 1.2.1+spec-1.1.0 | MIT OR Apache-2.0 | T64, T16
+toml 1.2.3+spec-1.1.0 | MIT OR Apache-2.0 | T64, T16
 toml_datetime 0.6.11 | MIT OR Apache-2.0 | T15, T16
 toml_datetime 1.1.3+spec-1.1.0 | MIT OR Apache-2.0 | T64, T16
 toml_edit 0.19.15 | MIT OR Apache-2.0 | T15, T16
 toml_edit 0.20.2 | MIT OR Apache-2.0 | T15, T16
-toml_edit 0.25.19+spec-1.1.0 | MIT OR Apache-2.0 | T64, T16
-toml_parser 1.1.5+spec-1.1.0 | MIT OR Apache-2.0 | T64, T16
+toml_edit 0.25.21+spec-1.1.0 | MIT OR Apache-2.0 | T64, T16
+toml_parser 1.1.7+spec-1.1.0 | MIT OR Apache-2.0 | T64, T16
 toml_writer 1.2.0+spec-1.1.0 | MIT OR Apache-2.0 | T64, T16
 tower 0.5.3 | MIT | T353
 tower-http 0.6.11 | MIT | T354
@@ -555,7 +555,7 @@ unicode-ident 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 | T17, T3, T363
 unicode-segmentation 1.13.3 | MIT OR Apache-2.0 | T364, T18, T147
 universal-hash 0.6.1 | MIT OR Apache-2.0 | T4, T365
 untrusted 0.9.0 | ISC | T366
-url 2.5.8 | MIT OR Apache-2.0 | T18, T166
+url 2.5.9 | MIT OR Apache-2.0 | T18, T166
 urlpattern 0.6.0 | MIT | T367
 utf_types 1.0.0 | Apache-2.0 OR MIT | T368, T39, T111
 utf8_iter 1.1.0 | Apache-2.0 OR MIT | T369, T39, T111
@@ -641,6 +641,7 @@ x11-dl 2.21.0 | MIT | T3
 x509-parser 0.18.1 | MIT OR Apache-2.0 | T18, T23
 xattr 1.7.0 | MIT OR Apache-2.0 | T18, T345
 xdg-home 1.3.0 | MIT | T3
+xxhash-rust 0.8.21 | BSL-1.0 | T303
 yasna 0.6.0 | MIT OR Apache-2.0 | T18, T391
 yoke 0.8.4 | Unicode-3.0 | T164
 yoke-derive 0.8.4 | Unicode-3.0 | T164
@@ -662,7 +663,7 @@ zeroize 1.9.1 | Apache-2.0 OR MIT | T39, T397
 zerotrie 0.2.5 | Unicode-3.0 | T164
 zerovec 0.11.9 | Unicode-3.0 | T164
 zerovec-derive 0.11.7 | Unicode-3.0 | T164
-zip 9.7.0 | MIT | T323
+zip 9.9.0 | MIT | T323
 zlib-rs 0.6.8 | Zlib | T398
 zmij 1.0.23 | MIT | T3
 zopfli 0.8.4 | Apache-2.0 | T399
@@ -692,30 +693,30 @@ Interface (npm packages)
 @jridgewell/sourcemap-codec 1.6.0 | MIT | T409
 @jridgewell/trace-mapping 0.3.31 | MIT | T409
 @sveltejs/acorn-typescript 1.0.13 | MIT | T411
-@tauri-apps/api 2.12.4 | Apache-2.0 OR MIT | T119, T341, T412
+@tauri-apps/api 2.12.5 | Apache-2.0 OR MIT | T119, T341
 @types/estree 1.0.10 | MIT | T386
-acorn 8.19.0 | MIT | T413
-aria-query 5.3.1 | Apache-2.0 | T414
-axobject-query 4.1.0 | Apache-2.0 | T414
-clsx 2.1.1 | MIT | T415
-devalue 5.9.4 | MIT | T416
-esm-env 1.2.2 | MIT | T417
-esrap 2.4.0 | MIT | T418
-is-reference 3.0.3 | MIT (standard MIT text: the package ships no license file) | T419
-locate-character 3.0.0 | MIT (standard MIT text: the package ships no license file) | T419
-magic-string 1.4.5 | MIT | T420
+acorn 8.19.0 | MIT | T412
+aria-query 5.3.1 | Apache-2.0 | T413
+axobject-query 4.1.0 | Apache-2.0 | T413
+clsx 2.1.1 | MIT | T414
+devalue 6.0.4 | MIT | T415
+esm-env 1.2.2 | MIT | T416
+esrap 2.4.2 | MIT | T417
+is-reference 3.0.3 | MIT (standard MIT text: the package ships no license file) | T418
+locate-character 3.0.0 | MIT (standard MIT text: the package ships no license file) | T418
+magic-string 1.4.5 | MIT | T419
 pdfjs-dist 4.10.38 | Apache-2.0 | T119
-svelte 5.57.3 | MIT | T421
-zimmerframe 1.1.5 | MIT | T422
+svelte 5.59.2 | MIT | T420
+zimmerframe 1.1.5 | MIT | T421
 
 ==============================================================================
 Other components
 ==============================================================================
 
-Barlow Condensed font (Néon theme) | OFL-1.1 | T423
-ES-DE system definitions and find rules (catalog/) 3.5.0 | MIT | T424
-rcheevos submodule | MIT | T425
-SDL 3 bundled library | Zlib | T426
+Barlow Condensed font (Néon theme) | OFL-1.1 | T422
+ES-DE system definitions and find rules (catalog/) 3.5.0 | MIT | T423
+rcheevos submodule | MIT | T424
+SDL 3 bundled library | Zlib | T425
 
 ==============================================================================
 License texts
@@ -22320,29 +22321,6 @@ SOFTWARE.
 
 ----- T412 ----------------------------------------------------------------------
 
-SPDXVersion: SPDX-2.1
-DataLicense: CC0-1.0
-PackageName: tauri
-DataFormat: SPDXRef-1
-PackageSupplier: Organization: The Tauri Programme in the Commons Conservancy
-PackageHomePage: https://tauri.app
-PackageLicenseDeclared: Apache-2.0
-PackageLicenseDeclared: MIT
-PackageCopyrightText: 2019-2025, The Tauri Programme in the Commons Conservancy
-PackageSummary: <text>Tauri is a rust project that enables developers to make secure
-and small desktop applications using a web frontend.
-                </text>
-PackageComment: <text>The package includes the following libraries; see
-Relationship information.
-                </text>
-Created: 2019-05-20T09:00:00Z
-PackageDownloadLocation: git://github.com/tauri-apps/tauri
-PackageDownloadLocation: git+https://github.com/tauri-apps/tauri.git
-PackageDownloadLocation: git+ssh://github.com/tauri-apps/tauri.git
-Creator: Person: Daniel Thompson-Yvetot
-
------ T413 ----------------------------------------------------------------------
-
 MIT License
 
 Copyright (C) 2012-2022 by various contributors (see AUTHORS)
@@ -22365,7 +22343,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
------ T414 ----------------------------------------------------------------------
+----- T413 ----------------------------------------------------------------------
 
 Apache License
 Version 2.0, January 2004
@@ -22569,7 +22547,7 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 
------ T415 ----------------------------------------------------------------------
+----- T414 ----------------------------------------------------------------------
 
 MIT License
 
@@ -22581,7 +22559,7 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
------ T416 ----------------------------------------------------------------------
+----- T415 ----------------------------------------------------------------------
 
 Copyright (c) 2018-19 [these people](https://github.com/rich-harris/devalue/graphs/contributors)
 
@@ -22591,7 +22569,7 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
------ T417 ----------------------------------------------------------------------
+----- T416 ----------------------------------------------------------------------
 
 Copyright 2022 Benjamin McCann
 
@@ -22601,7 +22579,7 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
------ T418 ----------------------------------------------------------------------
+----- T417 ----------------------------------------------------------------------
 
 Copyright (c) 2023-2025 [these people](https://github.com/sveltejs/esrap/graphs/contributors)
 
@@ -22611,7 +22589,7 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
------ T419 ----------------------------------------------------------------------
+----- T418 ----------------------------------------------------------------------
 
 MIT License
 
@@ -22635,7 +22613,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ T420 ----------------------------------------------------------------------
+----- T419 ----------------------------------------------------------------------
 
 Copyright 2018 Rich Harris
 
@@ -22645,9 +22623,9 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
------ T421 ----------------------------------------------------------------------
+----- T420 ----------------------------------------------------------------------
 
-Copyright (c) 2016-2025 [Svelte Contributors](https://github.com/sveltejs/svelte/graphs/contributors)
+Copyright (c) 2016-2026 [Svelte Contributors](https://github.com/sveltejs/svelte/graphs/contributors)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 
@@ -22655,7 +22633,7 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
------ T422 ----------------------------------------------------------------------
+----- T421 ----------------------------------------------------------------------
 
 MIT License
 
@@ -22679,7 +22657,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ T423 ----------------------------------------------------------------------
+----- T422 ----------------------------------------------------------------------
 
 Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
 
@@ -22775,7 +22753,7 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
------ T424 ----------------------------------------------------------------------
+----- T423 ----------------------------------------------------------------------
 
 `catalog/systems.json` (the launch commands, labels and extensions) and
 `catalog/find_rules/{windows,macos,linux,android}.xml` are derived from ES-DE 3.5.0's system
@@ -22803,7 +22781,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
------ T425 ----------------------------------------------------------------------
+----- T424 ----------------------------------------------------------------------
 
 MIT License
 
@@ -22827,7 +22805,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ T426 ----------------------------------------------------------------------
+----- T425 ----------------------------------------------------------------------
 
 Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
   
