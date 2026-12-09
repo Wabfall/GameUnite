@@ -40,7 +40,7 @@ It has its own library database, scraper, collections, themes and launcher. Alre
 
 ### Install
 
-Download `GameUnite_<version>_x64-setup.exe` from the latest [release](https://github.com/Wabfall/GameUnite/releases/latest). It is a per-user NSIS installer and needs no administrator rights. The installer is not code-signed yet: Windows SmartScreen may say "Windows protected your PC"; choose "More info", then "Run anyway".
+Download `GameUnite_<version>_x64-setup.exe` from the latest [release](https://github.com/Wabfall/GameUnite/releases/latest). It is a per-user NSIS installer and needs no administrator rights. The installer is not code-signed yet: Windows SmartScreen may say "Windows protected your PC"; choose "More info", then "Run anyway". Releases after `0.5.0` will be signed: see the [code signing policy](CODE-SIGNING.md).
 
 GameUnite checks for a new version at startup and offers to install it (signed with the project's updater key, verified before installing). Switch it off in Settings › About (`updates.enabled`).
 
@@ -273,6 +273,7 @@ Passwords and keys are kept in the system's credential store (Windows Credential
 
 - [Design](docs/design.md): goals, architecture, data model, launching, UI, scraper and the decision log.
 - [Manual test checklists](docs/manual-tests/): what to check by hand for each milestone.
+- [Code signing policy](CODE-SIGNING.md): what is signed, by whom, and the SignPath Foundation program.
 - [Mockups](docs/mockups/): v1 screens and the interactive prototype.
 
 ## Contributing
