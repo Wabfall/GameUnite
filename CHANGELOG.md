@@ -2,6 +2,19 @@
 
 What changes from one GameUnite release to the next. Versions follow [Semantic Versioning](https://semver.org/); a version with a suffix (`0.5.0-rc.1`) is a release candidate, published as a GitHub pre-release and never offered as an update.
 
+## 0.5.0-rc.3 (release candidate, 10 December 2026)
+
+The candidate for testing the update from one release to the next before 0.5.0.
+
+### Fixed
+
+- A release candidate is published as a pre-release, so installed copies are never offered it as an update (rc.2 was briefly marked as the latest release).
+- Updated libraries, Tauri 2.12.7 among them, and the list of third-party licenses shipped with the app.
+
+### Documentation
+
+- The code signing policy for Windows builds, ahead of signing with the SignPath Foundation after 0.5.0.
+
 ## 0.5.0-rc.2 (release candidate, 30 November 2026)
 
 ### New
