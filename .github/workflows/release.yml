@@ -306,6 +306,12 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+          # Gradle's own downloads (the distribution, the Kotlin plugins) from Maven Central, which
+          # answers 429 Too Many Requests to busy runners: kept between runs instead.
+          cache: gradle
+          cache-dependency-path: |
+            src-tauri/gen/android/**/*.gradle*
+            src-tauri/gen/android/gradle/wrapper/gradle-wrapper.properties
       - uses: android-actions/setup-android@v4
         with:
           packages: "platform-tools platforms;android-37.0 build-tools;37.0.0"
