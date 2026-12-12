@@ -71,12 +71,15 @@
       limit: MAX,
     };
     const mine = ++seq;
-    status = "loading";
+    // A list already shown stays while the new one loads: blanking it would drop the focused game
+    // (and send the focus to the top) whenever the library changes, e.g. a scan that finishes.
+    const refresh = status === "ready";
+    if (!refresh) status = "loading";
     try {
       const r = await api.listGames(q);
       if (mine !== seq) return;
       list = r;
-      shown = CHUNK;
+      shown = refresh ? Math.max(shown, CHUNK) : CHUNK;
       status = "ready";
     } catch {
       if (mine === seq) status = "failed";
