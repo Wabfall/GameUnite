@@ -59,11 +59,11 @@ test.describe("narrow (phone upright)", () => {
     await resize(gu, 384, 832, "narrow");
     await gu.page.locator('.bnav [data-tab="systems"]').click();
     await gu.view.locator('.fx[data-sys="snes"]').click();
-    const cols = await gu.page
-      .locator(".grid.posters")
-      .first()
-      .evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
-    expect(cols).toBe(3);
+    // The open view's grid, polled: read once from the whole page, it could be another view's
+    // grid, or this one before its layout settled (CI saw 1 column, the screenshot 3).
+    const grid = gu.view.locator(".grid.posters");
+    await expect(grid).toBeVisible();
+    await expect.poll(() => grid.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length)).toBe(3);
   });
 
   test("the game page stacks: cover, then a full-width Play", async ({ gu }) => {

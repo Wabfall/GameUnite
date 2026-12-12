@@ -86,6 +86,18 @@ test.describe("systems and lists", () => {
     await gu.expectFocusName(name!);
   });
 
+  test("a library change (a scan that ends) keeps the focused game on a list", async ({ gu }) => {
+    await gu.tab("systems");
+    await gu.view.locator('.fx[data-sys="snes"]').click();
+    const tile = gu.view.locator(".grid .fx").nth(4);
+    await gu.point(tile);
+    const name = await tile.getAttribute("data-name");
+    await gu.emit("library_changed", { ok: true, added: 0, updated: 0, removed: 0, error: null });
+    // Long enough for the list to be fetched again and shown.
+    await gu.page.waitForTimeout(1_000);
+    await gu.expectFocusName(name!);
+  });
+
   test("LT / RT jump from letter to letter in a list sorted by name", async ({ gu }) => {
     await gu.tab("systems");
     await gu.view.locator('.fx[data-sys="snes"]').click();
