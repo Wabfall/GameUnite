@@ -119,9 +119,15 @@ jobs:
             target/e2e-results
             ${{ runner.temp }}/gu-e2e-*/**/logs/**
 
-      # The installer: on main and by hand only.
+      # The installer: on main and by hand only. Without the updater artifacts: those need the
+      # updater private key, which only release.yml gets; this installer is a test build.
       - if: github.event_name != 'pull_request'
-        run: npm run tauri build
+        shell: pwsh
+        run: |
+          # A file, not inline JSON: npm is a .cmd, through which pwsh drops the quotes.
+          $cfg = Join-Path $env:RUNNER_TEMP 'no-updater.json'
+          '{"bundle":{"createUpdaterArtifacts":false}}' | Set-Content -Encoding utf8NoBOM $cfg
+          npm run tauri build -- --config $cfg
       - uses: actions/upload-artifact@v7
         if: github.event_name != 'pull_request'
         with:
