@@ -1,10 +1,11 @@
 // The library of the README screenshots: made-up games (no real title, cover or logo) with art
-// drawn here by Chromium, in the same ES-DE layout as the end-to-end fixture, so the core imports
+// drawn here by Chromium (art.ts: a poster scene, a logo and a pixel-art screen per game), in the same ES-DE layout as the end-to-end fixture, so the core imports
 // it the same way. `npm run readme:shots` uses it (readme.spec.ts).
 import type { Browser } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Fixture } from "../fixture";
+import { coverHtml, fanartHtml, logoHtml, screenshotHtml, type Genre, type Look } from "./art";
 
 const WINDOWS = process.platform === "win32";
 const PLATFORM = WINDOWS ? "windows" : process.platform === "darwin" ? "macos" : "linux";
@@ -23,7 +24,6 @@ interface Game {
 }
 
 const DEVS = ["Lumen Works", "Small Moon", "Northwind", "Kite & Key", "Atelier Ondes", "Bright Hollow"];
-const GENRES = ["Platform", "Racing", "Puzzle", "Adventure", "Action RPG", "Shoot'em up", "Sports", "Fighting"];
 
 /** Every title is made up for these screenshots. */
 const TITLES: Record<string, string[]> = {
@@ -88,6 +88,71 @@ const TITLES: Record<string, string[]> = {
     "Iron Hare",
   ],
 };
+/** Each title's poster theme and genre, so the art tells what the game is. */
+const LOOKS: Record<string, Look> = {
+  "Lantern Valley": { theme: "valley", genre: "Adventure", prop: "lanterns" },
+  "Copper Comet": { theme: "space", genre: "Shoot'em up", prop: "comet" },
+  "Moss & Mortar": { theme: "castle", genre: "Action RPG" },
+  "Sky Orchard": { theme: "sky", genre: "Platform" },
+  "Rune Sprint": { theme: "castle", genre: "Platform" },
+  "Hollow Bell": { theme: "castle", genre: "Adventure", prop: "bell" },
+  "Velvet Circuit": { theme: "neon", genre: "Racing", prop: "car" },
+  "Paper Planets": { theme: "space", genre: "Puzzle", prop: "planes" },
+  "Neon Harbor": { theme: "neon", genre: "Platform" },
+  "Dust Riders": { theme: "desert", genre: "Action RPG" },
+  Tidebreaker: { theme: "sea", genre: "Adventure", prop: "ship" },
+  "Crimson Kite": { theme: "sky", genre: "Shoot'em up", prop: "kites" },
+  "Ironwood Keep": { theme: "castle", genre: "Strategy" },
+  "Quiet Thunder": { theme: "peaks", genre: "Fighting", prop: "storm" },
+  "Orbit Café": { theme: "space", genre: "Puzzle", prop: "bubbles" },
+  "Mirage Market": { theme: "desert", genre: "Adventure", prop: "domes" },
+  "Echo Forge": { theme: "ember", genre: "Action RPG" },
+  "Glass Meridian": { theme: "peaks", genre: "Adventure" },
+  "Ember Coast": { theme: "ember", genre: "Fighting", prop: "ship" },
+  "Clockwork Garden": { theme: "town", genre: "Puzzle", prop: "clock" },
+  "Starfall Rally": { theme: "road", genre: "Racing" },
+  "Nova Brigade": { theme: "space", genre: "Shoot'em up", prop: "rocket" },
+  "Little Lighthouse": { theme: "sea", genre: "Adventure", prop: "lighthouse" },
+  "Polar Signal": { theme: "peaks", genre: "Adventure", prop: "aurora" },
+  "Pixel Pilgrims": { theme: "town", genre: "Action RPG" },
+  "Sunset Drift": { theme: "road", genre: "Racing" },
+  "Pocket Comets": { theme: "space", genre: "Puzzle", prop: "comet" },
+  "Maple Wizards": { theme: "valley", genre: "Action RPG" },
+  "Tin Soldiers": { theme: "town", genre: "Strategy", prop: "balloons" },
+  "Bramble Run": { theme: "valley", genre: "Platform" },
+  "Lucky Lagoon": { theme: "sea", genre: "Platform" },
+  Foxglove: { theme: "valley", genre: "Adventure" },
+  "Cloud Courier": { theme: "sky", genre: "Platform", prop: "planes" },
+  "Granite Cup": { theme: "road", genre: "Racing" },
+  "Wild Static": { theme: "neon", genre: "Fighting", prop: "storm" },
+  "Marble Kings": { theme: "castle", genre: "Puzzle" },
+  "Harbor Lights": { theme: "sea", genre: "Adventure" },
+  "Sprout Squad": { theme: "valley", genre: "Platform" },
+  "Tumble Town": { theme: "town", genre: "Sports", prop: "bubbles" },
+  "Violet Peak": { theme: "peaks", genre: "Sports" },
+  "Meteor Lane": { theme: "space", genre: "Shoot'em up", prop: "comet" },
+  "Brass Fury": { theme: "ember", genre: "Fighting" },
+  "Chrome Dragon": { theme: "castle", genre: "Fighting", prop: "dragon" },
+  "Night Patrol": { theme: "neon", genre: "Racing", prop: "car" },
+  "Bubble Siege": { theme: "town", genre: "Puzzle", prop: "bubbles" },
+  "Turbo Owl": { theme: "neon", genre: "Platform", prop: "owl" },
+  "Laser Lotus": { theme: "neon", genre: "Shoot'em up" },
+  "Iron Hare": { theme: "desert", genre: "Platform" },
+};
+
+/** A back-of-the-box line per genre. */
+const PITCH: Record<Genre, string> = {
+  Platform: "Run, jump and glide through hand-drawn worlds full of secrets, alone or with a friend on the couch.",
+  Racing: "Twelve tracks, split screen and a rival who never brakes: hold the line until the last corner.",
+  Puzzle: "Match, stack and clear the board before it fills up, then challenge a friend head to head.",
+  Adventure: "Explore a quiet world, talk to the people who live there and uncover what happened, one clue at a time.",
+  "Action RPG": "Forge your gear, learn new spells and fight your way through dungeons in real time.",
+  "Shoot'em up": "Weave through bullet storms, power up your ship and take down giant bosses, one credit at a time.",
+  Sports: "Pick a team, learn the tricks and play quick matches against friends on the same screen.",
+  Fighting: "Eight fighters, their own moves and combos: best of three rounds, winner keeps the controller.",
+  Strategy: "Move your troops turn by turn, hold the bridges and outsmart a rival army.",
+};
+
 /** The label of each system's command, as ES-DE names its emulators (the command only waits). */
 const EMULATORS: Record<string, string> = {
   snes: "Snes9x",
@@ -119,42 +184,22 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 function games(system: string, r: () => number): Game[] {
   return TITLES[system].map((name, i) => ({
     name,
-    genre: GENRES[Math.floor(r() * GENRES.length)],
+    genre: LOOKS[name].genre,
     year: 1990 + Math.floor(r() * 12),
     developer: DEVS[Math.floor(r() * DEVS.length)],
     players: 1 + Math.floor(r() * 4),
     rating: 0.6 + r() * 0.4,
-    desc:
-      `${name} is a made-up game for GameUnite's screenshots. ` +
-      `Explore hand-drawn worlds, find every secret and race your friends to the end, ` +
-      `on the couch, with a controller in hand.`,
+    desc: `${PITCH[LOOKS[name].genre]} (${name} is a made-up game for GameUnite's screenshots.)`,
     favorite: i === 2 || (system === "psx" && i === 0),
     playedDaysAgo: i === 0 ? Math.floor(r() * 6) : undefined,
   }));
 }
 
-/** An HTML page of `w`×`h` for one picture: cover (title on it), fanart or screenshot. */
-function artHtml(kind: "cover" | "fanart" | "screenshot", title: string, system: string, r: () => number): string {
-  const h1 = Math.floor(r() * 360);
-  const h2 = (h1 + 40 + Math.floor(r() * 80)) % 360;
-  const shapes = Array.from({ length: 7 }, () => {
-    const s = 20 + r() * 60;
-    return `<div style="position:absolute;left:${r() * 100}%;top:${r() * 100}%;width:${s}%;aspect-ratio:1;border-radius:${r() < 0.5 ? "50%" : "18%"};background:hsla(${(h1 + r() * 120) % 360},90%,${55 + r() * 25}%,${0.18 + r() * 0.3});transform:translate(-50%,-50%) rotate(${r() * 90}deg)"></div>`;
-  }).join("");
-  const text =
-    kind === "cover"
-      ? `<div style="position:absolute;inset:auto 8% 9% 8%;font:800 76px/0.95 'Avenir Next','Segoe UI',Helvetica,sans-serif;color:#fff;letter-spacing:-1px;text-shadow:0 4px 24px rgba(0,0,0,.35)">${esc(title)}</div>
-         <div style="position:absolute;top:6%;left:8%;font:700 24px 'Avenir Next','Segoe UI',Helvetica,sans-serif;color:rgba(255,255,255,.85);letter-spacing:4px;text-transform:uppercase">${esc(FULLNAMES[system])}</div>`
-      : kind === "screenshot"
-        ? `<div style="position:absolute;left:0;right:0;bottom:0;height:22%;background:repeating-linear-gradient(90deg,hsl(${h2},60%,30%) 0 32px,hsl(${h2},60%,24%) 32px 64px)"></div>`
-        : "";
-  return `<!doctype html><html><body style="margin:0"><div id="art" style="position:relative;overflow:hidden;width:100vw;height:100vh;background:linear-gradient(${Math.floor(r() * 360)}deg,hsl(${h1},70%,${kind === "fanart" ? 22 : 38}%),hsl(${h2},80%,${kind === "fanart" ? 12 : 22}%))">${shapes}${text}</div></body></html>`;
-}
-
 async function draw(browser: Browser, file: string, w: number, h: number, html: string): Promise<void> {
   const page = await browser.newPage({ viewport: { width: w, height: h } });
   await page.setContent(html);
-  await page.screenshot({ path: file, type: "jpeg", quality: 88 });
+  const png = file.endsWith(".png");
+  await page.screenshot({ path: file, type: png ? "png" : "jpeg", quality: png ? undefined : 90, omitBackground: png });
   await page.close();
 }
 
@@ -201,15 +246,23 @@ export async function makeReadmeLibrary(root: string, browser: Browser): Promise
   for (const id of ids) {
     const media = (k: string) => join(esdeData, "downloaded_media", id, k);
     const gl = join(esdeData, "gamelists", id);
-    for (const d of [join(roms, id), gl, media("covers"), media("screenshots"), media("fanart")])
+    for (const d of [join(roms, id), gl, media("covers"), media("screenshots"), media("fanart"), media("marquees")])
       mkdirSync(d, { recursive: true });
     const entries: string[] = [];
     for (const g of games(id, r)) {
       const stem = `${g.name} (Europe)`;
       writeFileSync(join(roms, id, `${stem}.zip`), g.name);
-      await draw(browser, join(media("covers"), `${stem}.jpg`), 640, 900, artHtml("cover", g.name, id, r));
-      await draw(browser, join(media("fanart"), `${stem}.jpg`), 1920, 1080, artHtml("fanart", g.name, id, r));
-      await draw(browser, join(media("screenshots"), `${stem}.jpg`), 640, 480, artHtml("screenshot", g.name, id, r));
+      const look = LOOKS[g.name];
+      await draw(
+        browser,
+        join(media("covers"), `${stem}.jpg`),
+        640,
+        900,
+        coverHtml(g.name, look, id, FULLNAMES[id], 640, 900),
+      );
+      await draw(browser, join(media("fanart"), `${stem}.jpg`), 1920, 1080, fanartHtml(g.name, look, 1920, 1080));
+      await draw(browser, join(media("screenshots"), `${stem}.jpg`), 640, 480, screenshotHtml(g.name, look, 640, 480));
+      await draw(browser, join(media("marquees"), `${stem}.png`), 1000, 400, logoHtml(g.name, look, 1000, 400));
       const played =
         g.playedDaysAgo === undefined ? undefined : new Date(now - g.playedDaysAgo * 86_400_000 - 3_600_000);
       const es = (d: Date) => d.toISOString().replace(/[-:]/g, "").slice(0, 15);
