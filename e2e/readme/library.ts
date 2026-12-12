@@ -5,7 +5,8 @@ import type { Browser } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Fixture } from "../fixture";
-import { coverHtml, fanartHtml, logoHtml, screenshotHtml, type Genre, type Look } from "./art";
+import { coverHtml, fanartHtml, logoHtml, screenshotHtml } from "./art";
+import { LOOKS, PITCH } from "./games";
 
 const WINDOWS = process.platform === "win32";
 const PLATFORM = WINDOWS ? "windows" : process.platform === "darwin" ? "macos" : "linux";
@@ -88,71 +89,6 @@ const TITLES: Record<string, string[]> = {
     "Iron Hare",
   ],
 };
-/** Each title's poster theme and genre, so the art tells what the game is. */
-const LOOKS: Record<string, Look> = {
-  "Lantern Valley": { theme: "valley", genre: "Adventure", prop: "lanterns" },
-  "Copper Comet": { theme: "space", genre: "Shoot'em up", prop: "comet" },
-  "Moss & Mortar": { theme: "castle", genre: "Action RPG" },
-  "Sky Orchard": { theme: "sky", genre: "Platform" },
-  "Rune Sprint": { theme: "castle", genre: "Platform" },
-  "Hollow Bell": { theme: "castle", genre: "Adventure", prop: "bell" },
-  "Velvet Circuit": { theme: "neon", genre: "Racing", prop: "car" },
-  "Paper Planets": { theme: "space", genre: "Puzzle", prop: "planes" },
-  "Neon Harbor": { theme: "neon", genre: "Platform" },
-  "Dust Riders": { theme: "desert", genre: "Action RPG" },
-  Tidebreaker: { theme: "sea", genre: "Adventure", prop: "ship" },
-  "Crimson Kite": { theme: "sky", genre: "Shoot'em up", prop: "kites" },
-  "Ironwood Keep": { theme: "castle", genre: "Strategy" },
-  "Quiet Thunder": { theme: "peaks", genre: "Fighting", prop: "storm" },
-  "Orbit Café": { theme: "space", genre: "Puzzle", prop: "bubbles" },
-  "Mirage Market": { theme: "desert", genre: "Adventure", prop: "domes" },
-  "Echo Forge": { theme: "ember", genre: "Action RPG" },
-  "Glass Meridian": { theme: "peaks", genre: "Adventure" },
-  "Ember Coast": { theme: "ember", genre: "Fighting", prop: "ship" },
-  "Clockwork Garden": { theme: "town", genre: "Puzzle", prop: "clock" },
-  "Starfall Rally": { theme: "road", genre: "Racing" },
-  "Nova Brigade": { theme: "space", genre: "Shoot'em up", prop: "rocket" },
-  "Little Lighthouse": { theme: "sea", genre: "Adventure", prop: "lighthouse" },
-  "Polar Signal": { theme: "peaks", genre: "Adventure", prop: "aurora" },
-  "Pixel Pilgrims": { theme: "town", genre: "Action RPG" },
-  "Sunset Drift": { theme: "road", genre: "Racing" },
-  "Pocket Comets": { theme: "space", genre: "Puzzle", prop: "comet" },
-  "Maple Wizards": { theme: "valley", genre: "Action RPG" },
-  "Tin Soldiers": { theme: "town", genre: "Strategy", prop: "balloons" },
-  "Bramble Run": { theme: "valley", genre: "Platform" },
-  "Lucky Lagoon": { theme: "sea", genre: "Platform" },
-  Foxglove: { theme: "valley", genre: "Adventure" },
-  "Cloud Courier": { theme: "sky", genre: "Platform", prop: "planes" },
-  "Granite Cup": { theme: "road", genre: "Racing" },
-  "Wild Static": { theme: "neon", genre: "Fighting", prop: "storm" },
-  "Marble Kings": { theme: "castle", genre: "Puzzle" },
-  "Harbor Lights": { theme: "sea", genre: "Adventure" },
-  "Sprout Squad": { theme: "valley", genre: "Platform" },
-  "Tumble Town": { theme: "town", genre: "Sports", prop: "bubbles" },
-  "Violet Peak": { theme: "peaks", genre: "Sports" },
-  "Meteor Lane": { theme: "space", genre: "Shoot'em up", prop: "comet" },
-  "Brass Fury": { theme: "ember", genre: "Fighting" },
-  "Chrome Dragon": { theme: "castle", genre: "Fighting", prop: "dragon" },
-  "Night Patrol": { theme: "neon", genre: "Racing", prop: "car" },
-  "Bubble Siege": { theme: "town", genre: "Puzzle", prop: "bubbles" },
-  "Turbo Owl": { theme: "neon", genre: "Platform", prop: "owl" },
-  "Laser Lotus": { theme: "neon", genre: "Shoot'em up" },
-  "Iron Hare": { theme: "desert", genre: "Platform" },
-};
-
-/** A back-of-the-box line per genre. */
-const PITCH: Record<Genre, string> = {
-  Platform: "Run, jump and glide through hand-drawn worlds full of secrets, alone or with a friend on the couch.",
-  Racing: "Twelve tracks, split screen and a rival who never brakes: hold the line until the last corner.",
-  Puzzle: "Match, stack and clear the board before it fills up, then challenge a friend head to head.",
-  Adventure: "Explore a quiet world, talk to the people who live there and uncover what happened, one clue at a time.",
-  "Action RPG": "Forge your gear, learn new spells and fight your way through dungeons in real time.",
-  "Shoot'em up": "Weave through bullet storms, power up your ship and take down giant bosses, one credit at a time.",
-  Sports: "Pick a team, learn the tricks and play quick matches against friends on the same screen.",
-  Fighting: "Eight fighters, their own moves and combos: best of three rounds, winner keeps the controller.",
-  Strategy: "Move your troops turn by turn, hold the bridges and outsmart a rival army.",
-};
-
 /** The label of each system's command, as ES-DE names its emulators (the command only waits). */
 const EMULATORS: Record<string, string> = {
   snes: "Snes9x",

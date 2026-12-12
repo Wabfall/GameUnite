@@ -1015,13 +1015,18 @@ export function logoHtml(title: string, look: Look, w: number, h: number): strin
 }
 
 /** Each system's box: a band with its name, in its own place, like the boxes of the time. */
-const BANDS: Record<string, { at: "top" | "bottom" | "left" | "frame"; bg: string; fg: string }> = {
+const BANDS: Record<string, { at: "top" | "bottom" | "left" | "frame" | "none"; bg: string; fg: string }> = {
   snes: { at: "bottom", bg: "#d9d6d0", fg: "#3a3a46" },
   megadrive: { at: "top", bg: "#111111", fg: "#f2f2f2" },
   psx: { at: "left", bg: "#0c0c0f", fg: "#f2f2f2" },
   gba: { at: "top", bg: "#4b3d8f", fg: "#ffffff" },
   n64: { at: "frame", bg: "#161616", fg: "#f2f2f2" },
   arcade: { at: "bottom", bg: "#e8b91c", fg: "#1a1200" },
+  ps2: { at: "left", bg: "#10163a", fg: "#e8ecff" },
+  gc: { at: "top", bg: "#4a3f8f", fg: "#ffffff" },
+  dreamcast: { at: "top", bg: "#f2f2f2", fg: "#e2501e" },
+  /** PC games (stores): no band, the scene fills the box. */
+  pc: { at: "none", bg: "#000000", fg: "#ffffff" },
 };
 
 /** The cover: the scene, the logo and the system band, as a page of `w`×`h`. */
