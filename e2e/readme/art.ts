@@ -90,6 +90,8 @@ const PALETTES: Record<Theme, Palette[]> = {
   neon: [
     { top: "#0d0221", bottom: "#ff3c9a", far: "#2a0f4a", near: "#140630", accent: "#ffd23f", deep: "#07010f" },
     { top: "#020b24", bottom: "#00c2d1", far: "#0f2a4a", near: "#081530", accent: "#ff4fd8", deep: "#01040c" },
+    { top: "#1a0630", bottom: "#ff8a3d", far: "#4a1a4a", near: "#1f0a2a", accent: "#fff36a", deep: "#0a0212" },
+    { top: "#04120f", bottom: "#3dff9a", far: "#0f3a2a", near: "#06201a", accent: "#e0ff6a", deep: "#010806" },
   ],
   space: [
     { top: "#050816", bottom: "#2a1250", far: "#3a1a6a", near: "#1a0f33", accent: "#ff9f43", deep: "#05030c" },
@@ -149,6 +151,8 @@ interface Ctx {
   /** Where the hero props go (x, as a fraction): the right on a backdrop, centred on a cover. */
   fx: number;
   wide: boolean;
+  /** The little caped figure: on about half of the posters only, so they don't all look alike. */
+  hero: boolean;
 }
 
 const uid = (c: Ctx, p: string) => `${p}${c.id++}`;
@@ -331,6 +335,7 @@ function roundTrees(c: Ctx, base: number, n: number, size: number, col: string, 
 
 /** A small caped figure looking at the scene: the player. */
 function hero(c: Ctx, x: number, base: number, s: number, col: string, flip = false): string {
+  if (!c.hero) return "";
   const t = flip ? `translate(${x * 2} 0) scale(-1 1)` : "";
   return `<g transform="${t}" fill="${col}"><path d="M${x - s * 0.12} ${base} L${x - s * 0.1} ${base - s * 0.45} L${x - s * 0.22} ${base - s * 0.5} L${x - s * 0.34} ${base - s * 0.02} Q${x - s * 0.15} ${base - s * 0.12} ${x - s * 0.02} ${base} Z"/><rect x="${x - s * 0.12}" y="${base - s * 0.75}" width="${s * 0.24}" height="${s * 0.45}" rx="${s * 0.08}"/><rect x="${x - s * 0.1}" y="${base - s * 0.34}" width="${s * 0.08}" height="${s * 0.34}"/><rect x="${x + s * 0.02}" y="${base - s * 0.34}" width="${s * 0.08}" height="${s * 0.34}"/><circle cx="${x}" cy="${base - s * 0.86}" r="${s * 0.12}"/><path d="M${x + s * 0.1} ${base - s * 0.62} L${x + s * 0.42} ${base - s * 0.98} L${x + s * 0.45} ${base - s * 0.95} L${x + s * 0.13} ${base - s * 0.56} Z"/></g>`;
 }
@@ -627,7 +632,7 @@ function volcano(c: Ctx, x: number, base: number, s: number): string {
   return (
     smoke +
     glow(c, x, base - s, s * 0.8, "#ff7a2a", 0.6) +
-    `<path d="M${x - s * 1.2} ${base} L${x - s * 0.16} ${base - s} L${x + s * 0.16} ${base - s} L${x + s * 1.2} ${base} Z" fill="${c.p.near}"/>` +
+    `<path d="M${x - s * (0.9 + c.r() * 0.6)} ${base} Q${x - s * 0.5} ${base - s * (0.35 + c.r() * 0.2)} ${x - s * 0.16} ${base - s} L${x + s * 0.16} ${base - s} Q${x + s * 0.55} ${base - s * (0.3 + c.r() * 0.3)} ${x + s * (0.9 + c.r() * 0.7)} ${base} Z" fill="${c.p.near}"/>` +
     `<path d="M${x - s * 0.14} ${base - s} L${x + s * 0.14} ${base - s} L${x + s * 0.05} ${base - s * 0.5} L${x + s * 0.2} ${base - s * 0.1} L${x - s * 0.02} ${base - s * 0.45} L${x - s * 0.1} ${base} L${x - s * 0.06} ${base - s * 0.6} Z" fill="url(#${lava})"/>`
   );
 }
@@ -724,6 +729,7 @@ export function sceneSvg(title: string, look: Look, w: number, h: number): strin
     u: Math.min(w, h),
     fx: wide ? 0.66 : 0.5,
     wide,
+    hero: (seedOf(title) >>> 5) % 9 < 4,
   };
   const { p, u } = c;
   const X = c.fx * w;
@@ -778,9 +784,14 @@ export function sceneSvg(title: string, look: Look, w: number, h: number): strin
       break;
     }
     case "neon": {
-      s += sky(c) + stars(c, 120, c.hz * 0.7) + synthSun(c, X, c.hz - u * 0.02, u * (wide ? 0.2 : 0.26));
-      s += ridge(c, c.hz, u * 0.07, 0.55, p.far, true);
-      s += skyline(c, c.hz + 1, u * 0.28, p.near, mix(p.bottom, "#ffffff", 0.3));
+      const sx = X + (c.r() - 0.5) * u * 0.35;
+      s +=
+        sky(c) +
+        stars(c, 120, c.hz * 0.7) +
+        synthSun(c, sx, c.hz - u * (0.02 + c.r() * 0.12), u * (0.14 + c.r() * 0.14));
+      s += ridge(c, c.hz, u * (0.05 + c.r() * 0.12), 0.55, p.far, true);
+      if (c.r() < 0.7)
+        s += skyline(c, c.hz + 1, u * (0.14 + c.r() * 0.2), p.near, mix(p.bottom, "#ffffff", 0.3), 0.5 + c.r());
       s += grid(c, c.hz, p.bottom);
       if (hp === "car") s += car(c, X, h * 0.88, u * 0.3, "#e83f6f");
       if (hp === "owl") s += owl(c, X + u * 0.05, h * 0.3, u * 0.18);
