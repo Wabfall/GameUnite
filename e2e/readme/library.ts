@@ -6,7 +6,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Fixture } from "../fixture";
 import { coverHtml, fanartHtml, logoHtml, screenshotHtml } from "./art";
-import { LOOKS, PITCH } from "./games";
+import { LOOKS } from "./games";
+import { gameTexts } from "./i18n";
 
 const WINDOWS = process.platform === "win32";
 const PLATFORM = WINDOWS ? "windows" : process.platform === "darwin" ? "macos" : "linux";
@@ -117,15 +118,14 @@ function rng(seed: number): () => number {
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-function games(system: string, r: () => number): Game[] {
+function games(system: string, r: () => number, lang: string): Game[] {
   return TITLES[system].map((name, i) => ({
     name,
-    genre: LOOKS[name].genre,
+    ...gameTexts(lang, name, LOOKS[name].genre),
     year: 1990 + Math.floor(r() * 12),
     developer: DEVS[Math.floor(r() * DEVS.length)],
     players: 1 + Math.floor(r() * 4),
     rating: 0.6 + r() * 0.4,
-    desc: `${PITCH[LOOKS[name].genre]} (${name} is a made-up game for GameUnite's screenshots.)`,
     favorite: i === 2 || (system === "psx" && i === 0),
     playedDaysAgo: i === 0 ? Math.floor(r() * 6) : undefined,
   }));
@@ -139,8 +139,9 @@ async function draw(browser: Browser, file: string, w: number, h: number, html: 
   await page.close();
 }
 
-/** Writes the library under `root` and returns it as a fixture for `start()`. */
-export async function makeReadmeLibrary(root: string, browser: Browser): Promise<Fixture> {
+/** Writes the library under `root` and returns it as a fixture for `start()`. The games' genres and
+ *  descriptions are in `lang` (i18n.ts; English for the README). */
+export async function makeReadmeLibrary(root: string, browser: Browser, lang = "en"): Promise<Fixture> {
   const app = join(root, "esde-app");
   const esdeData = join(root, "ES-DE");
   const roms = join(root, "roms");
@@ -185,7 +186,7 @@ export async function makeReadmeLibrary(root: string, browser: Browser): Promise
     for (const d of [join(roms, id), gl, media("covers"), media("screenshots"), media("fanart"), media("marquees")])
       mkdirSync(d, { recursive: true });
     const entries: string[] = [];
-    for (const g of games(id, r)) {
+    for (const g of games(id, r, lang)) {
       const stem = `${g.name} (Europe)`;
       writeFileSync(join(roms, id, `${stem}.zip`), g.name);
       const look = LOOKS[g.name];

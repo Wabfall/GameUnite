@@ -9,6 +9,7 @@ extend-exclude = [
     "docs/mockups/",
     "ui/src/lib/i18n/*.json",
     "!ui/src/lib/i18n/en.json",
+    "e2e/readme/i18n.ts",
     # Data written by others: system and emulator names, ROM names.
     "catalog/systems.json",
     "**/fixtures/**",
