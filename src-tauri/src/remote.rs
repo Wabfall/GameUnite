@@ -6,7 +6,7 @@ use gu_link::cert::{self, CertPaths};
 use gu_link::mdns::Mdns;
 use gu_link::pairing::{Device, Pairing};
 use gu_link::server::{self, ApiError, HostApi, ServerHandle};
-use gu_link::{DownloadsView, Info, LibraryItem, PlayRequest, RemoteDownload, Status};
+use gu_link::{DownloadsView, Info, LibraryItem, PinAnswer, PlayRequest, RemoteDownload, Status};
 use serde::Serialize;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
@@ -21,6 +21,18 @@ use ts_rs::TS;
 pub struct PairingCode {
     pub code: String,
     pub client: String,
+}
+
+/// Sent when a device's Moonlight waits for a PIN and this PC has no login for its streamer
+/// (one the player installed): the host asks the player once (RemoteSunshinePin).
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MoonlightPinAsk {
+    pub pin: String,
+    pub client: String,
+    /// `Sunshine` or `Apollo`.
+    pub streamer: String,
 }
 
 /// The host server, its announcement and what makes it restart.
@@ -304,6 +316,39 @@ impl HostApi for RemoteHost {
                 .title("GameUnite")
                 .body(format!("Pairing code for {client}: {code}"))
                 .show();
+        }
+    }
+
+    fn moonlight_pin(&self, pin: &str, client: &str) -> Result<PinAnswer, ApiError> {
+        use gu_app::streamer_web::{self, PinResult};
+        let ask = || {
+            let streamer = gu_app::apollo::locate()
+                .map(|l| l.name)
+                .unwrap_or_else(|| "Sunshine".into());
+            let _ = self.app.emit(
+                "remote_moonlight_pin",
+                MoonlightPinAsk {
+                    pin: pin.to_string(),
+                    client: client.to_string(),
+                    streamer,
+                },
+            );
+            Ok(PinAnswer::AskedOnHost)
+        };
+        let state = self.app.state::<AppState>();
+        let Some(login) = streamer_web::load(state.secrets()) else {
+            return ask();
+        };
+        match streamer_web::send_pin(streamer_web::LOCAL_URL, &login, pin, client) {
+            Ok(PinResult::Accepted) => Ok(PinAnswer::Accepted),
+            Ok(PinResult::NotWaiting) => Ok(PinAnswer::NotWaiting),
+            Ok(PinResult::LoginRefused) => ask(),
+            Err(e) => {
+                tracing::warn!("sending a Moonlight PIN to the streamer: {e:#}");
+                Err(ApiError::unavailable(format!(
+                    "the streamer on this PC did not answer: {e:#}"
+                )))
+            }
         }
     }
 

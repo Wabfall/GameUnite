@@ -156,6 +156,29 @@ pub struct DownloadsView {
     pub completed: Vec<RemoteDownload>,
 }
 
+/// A paired device's Moonlight waits for this PIN (`moonlight pair <host> --pin`); the host
+/// gives it to its streamer, so nobody types it (R1).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MoonlightPinRequest {
+    pub pin: String,
+}
+
+/// What the host did with a Moonlight PIN.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum PinAnswer {
+    /// The streamer took it: Moonlight's pairing completes.
+    Accepted,
+    /// The streamer has no Moonlight waiting yet: send it again shortly.
+    NotWaiting,
+    /// The host has no login for its streamer (one the player installed): the host now asks
+    /// the player, who gives the login once or types the PIN in the streamer's page.
+    AskedOnHost,
+}
+
 /// A client asking the host to install a game.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]

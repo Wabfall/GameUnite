@@ -309,6 +309,27 @@ impl LinkClient {
         response.json().context("reading the host downloads")
     }
 
+    /// Gives the host the PIN this device's Moonlight waits for.
+    pub fn moonlight_pin(&self, pin: &str) -> anyhow::Result<crate::PinAnswer> {
+        let response = self
+            .request(reqwest::Method::POST, "/v1/moonlight/pin")
+            .json(&crate::MoonlightPinRequest {
+                pin: pin.to_string(),
+            })
+            .send()?;
+        let status = response.status();
+        if !status.is_success() {
+            let error = response
+                .json::<serde_json::Value>()
+                .ok()
+                .and_then(|v| v["error"].as_str().map(str::to_string))
+                .unwrap_or_else(|| status.to_string());
+            return Err(anyhow!("the host refused the PIN: {error}"));
+        }
+        let v: serde_json::Value = response.json().context("reading the PIN answer")?;
+        serde_json::from_value(v["answer"].clone()).context("reading the PIN answer")
+    }
+
     pub fn install(&self, game: &str) -> anyhow::Result<()> {
         let response = self
             .request(reqwest::Method::POST, "/v1/install")

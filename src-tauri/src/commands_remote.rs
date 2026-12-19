@@ -90,3 +90,26 @@ pub fn remote_add_apollo(app: AppHandle) -> CmdResult<gu_app::apollo::ApolloStat
         format!("{e:#}")
     })
 }
+
+/// The player gave the login of their own streamer (RemoteSunshinePin, option 1): it is
+/// checked by sending the waiting PIN, then kept so the next devices pair by themselves.
+#[tauri::command(async)]
+pub fn remote_streamer_login(
+    app: AppHandle,
+    user: String,
+    password: String,
+    pin: String,
+    client: String,
+) -> CmdResult<()> {
+    use gu_app::streamer_web::{self, PinResult, WebLogin};
+    let state = app.state::<AppState>();
+    let login = WebLogin { user, password };
+    match streamer_web::send_pin(streamer_web::LOCAL_URL, &login, &pin, &client)
+        .map_err(|e| format!("{e:#}"))?
+    {
+        PinResult::LoginRefused => Err("login refused".into()),
+        PinResult::Accepted | PinResult::NotWaiting => {
+            streamer_web::save(state.secrets(), &login).map_err(|e| format!("{e:#}"))
+        }
+    }
+}

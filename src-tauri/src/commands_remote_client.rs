@@ -203,3 +203,96 @@ pub fn remote_resync(app: AppHandle) -> CmdResult<()> {
     );
     Ok(())
 }
+
+/// The client step's last checks (RemoteClient): Moonlight found or installed, then paired
+/// with the host's streamer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MoonlightSetupView {
+    /// GameUnite installed Moonlight just now (else it was already here).
+    pub installed_now: bool,
+    pub paired: bool,
+    pub error: Option<String>,
+}
+
+/// Sent while pairing Moonlight when the host asks its player (a streamer GameUnite did not
+/// install): the client says to answer on the host.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MoonlightWaiting {
+    pub host: String,
+}
+
+/// Finds or installs Moonlight, then pairs it with the host `id`: `moonlight pair --pin`
+/// here, the PIN handed to the host's streamer over the paired link.
+#[tauri::command(async)]
+pub fn remote_moonlight_setup(app: AppHandle, id: String) -> CmdResult<MoonlightSetupView> {
+    #[cfg(target_os = "android")]
+    {
+        let _ = (app, id);
+        Err("on Android, Moonlight pairs from its own app".into())
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        use gu_app::moonlight::{self, Origin};
+        use gu_app::remote_client::MoonlightPairing;
+        let state = app.state::<AppState>();
+        let host = remote_client::load_hosts(&remote_dir(&app))
+            .into_iter()
+            .find(|h| h.id == id)
+            .ok_or_else(|| format!("unknown host {id}"))?;
+        let http = state.http().map_err(|e| format!("{e:#}"))?;
+        let (moon, origin) = moonlight::ensure(&state.paths, http.as_ref()).map_err(|e| {
+            tracing::warn!("installing Moonlight: {e:#}");
+            format!("{e:#}")
+        })?;
+        let installed_now = origin == Origin::Installed;
+        let client =
+            remote_client::client_for(&host, state.secrets()).map_err(|e| format!("{e:#}"))?;
+        let ip = host
+            .socket_addr()
+            .map(|a| a.ip().to_string())
+            .unwrap_or_else(|_| host.addr.clone());
+        let pin = moonlight::new_pin();
+        let (program, args) = moon.pair_command(&ip, &pin);
+        let mut child = std::process::Command::new(&program)
+            .args(&args)
+            .spawn()
+            .map_err(|e| format!("starting Moonlight: {e}"))?;
+        let result = remote_client::pair_moonlight(
+            || child.try_wait().ok().flatten().map(|s| s.success()),
+            || client.moonlight_pin(&pin),
+            || {
+                let _ = app.emit(
+                    "remote_moonlight_waiting",
+                    MoonlightWaiting {
+                        host: host.name.clone(),
+                    },
+                );
+            },
+            Duration::from_millis(1500),
+            Duration::from_secs(180),
+        );
+        if child.try_wait().ok().flatten().is_none() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+        Ok(match result {
+            MoonlightPairing::Paired => MoonlightSetupView {
+                installed_now,
+                paired: true,
+                error: None,
+            },
+            MoonlightPairing::Failed(reason) => {
+                tracing::warn!("pairing Moonlight with {}: {reason}", host.name);
+                MoonlightSetupView {
+                    installed_now,
+                    paired: false,
+                    error: Some(reason),
+                }
+            }
+        })
+    }
+}
