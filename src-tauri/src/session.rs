@@ -172,7 +172,7 @@ impl Waker for WakeAdapter {
         if self.macs.is_empty() {
             return Err("the host has no MAC address: Wake-on-LAN is impossible".into());
         }
-        let targets = [self.ip, std::net::IpAddr::V4(std::net::Ipv4Addr::BROADCAST)];
+        let targets = gu_link::wake::targets(self.ip);
         for mac in &self.macs {
             gu_link::wake::send(mac, &targets).map_err(|e| e.to_string())?;
         }

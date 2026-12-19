@@ -71,17 +71,15 @@ pub fn remote_apollo_status() -> gu_app::apollo::ApolloStatus {
     gu_app::apollo::status()
 }
 
-/// Adds the "GameUnite" app to Apollo/Sunshine (one administrator prompt).
+/// Prepares this PC for remote play: firewall, the "GameUnite" app in Apollo/Sunshine and
+/// Wake-on-LAN, with one administrator prompt on Windows.
 #[tauri::command(async)]
 pub fn remote_add_apollo(app: AppHandle) -> CmdResult<gu_app::apollo::ApolloStatus> {
     let state = app.state::<AppState>();
-    let dir = state.paths.config_dir.join("remote");
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let icon = dir.join("gameunite.png");
-    std::fs::write(&icon, gu_app::apollo::GAMEUNITE_ICON).map_err(|e| e.to_string())?;
+    let icon = gu_app::host_prep::icon_in(&state.paths.config_dir);
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    gu_app::apollo::add_gameunite(&exe, Some(&icon)).map_err(|e| {
-        tracing::warn!("adding GameUnite to Apollo: {e:#}");
+    gu_app::host_prep::prepare(&exe, icon.as_deref(), true).map_err(|e| {
+        tracing::warn!("preparing this PC for remote play: {e:#}");
         format!("{e:#}")
     })
 }

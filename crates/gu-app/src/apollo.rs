@@ -1,6 +1,5 @@
 //! The "GameUnite" application in Apollo/Sunshine's `apps.json`.
 
-use anyhow::{anyhow, bail, Context};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -13,24 +12,36 @@ pub const STREAM_SESSION_FLAG: &str = "--stream-session";
 /// Tauri's 32x32 icon, copied next to the config when the app is added.
 pub const GAMEUNITE_ICON: &[u8] = include_bytes!("../../../src-tauri/icons/32x32.png");
 
-/// What Settings › Remote play shows about Apollo/Sunshine.
+/// What Settings › Remote play shows about Apollo/Sunshine and this PC's readiness.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct ApolloStatus {
     pub installed: bool,
+    /// "Apollo" or "Sunshine".
+    pub name: Option<String>,
     pub service: Option<String>,
     pub service_running: bool,
     pub apps_path: Option<String>,
+    /// The "GameUnite" app is there and starts this executable.
     pub app_present: bool,
+    /// The firewall lets other devices reach GameUnite; `None` where it is not checked.
+    pub firewall_open: Option<bool>,
+    /// Nothing is left for "Prepare this PC" to do.
+    pub ready: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Located {
+    /// "Apollo" or "Sunshine".
+    pub name: String,
     pub apps: PathBuf,
     pub service: Option<String>,
+    /// Writing `apps` needs an administrator (a folder under Program Files).
+    pub admin: bool,
 }
 
+#[cfg(windows)]
 fn program_files() -> PathBuf {
     std::env::var_os("ProgramFiles")
         .map(PathBuf::from)
@@ -62,33 +73,105 @@ fn apps_from_conf(conf: &Path, default: &Path) -> PathBuf {
     default.to_path_buf()
 }
 
+/// The install folder of a service's `ImagePath`: `"C:\X\tools\sunshinesvc.exe" args` → `C:\X`.
+pub fn install_dir_from_image(image: &str) -> Option<PathBuf> {
+    let image = image.trim();
+    let exe = if let Some(rest) = image.strip_prefix('"') {
+        &rest[..rest.find('"')?]
+    } else {
+        let lower = image.to_ascii_lowercase();
+        &image[..lower.find(".exe").map(|i| i + 4).unwrap_or(image.len())]
+    };
+    // Windows paths, split by hand so that the tests run everywhere.
+    let mut parts: Vec<&str> = exe.trim().split(['\\', '/']).collect();
+    parts.pop()?;
+    if parts
+        .last()
+        .is_some_and(|p| p.eq_ignore_ascii_case("tools"))
+    {
+        parts.pop();
+    }
+    (!parts.is_empty() && parts.iter().any(|p| !p.is_empty()))
+        .then(|| PathBuf::from(parts.join("\\")))
+}
+
+/// The streamer whose configuration lives in `config` (`apps.json` or `sunshine.conf` there).
+fn located_in(name: &str, config: &Path, service: Option<&str>, admin: bool) -> Option<Located> {
+    let default = config.join("apps.json");
+    let conf = config.join("sunshine.conf");
+    if !default.is_file() && !conf.is_file() {
+        return None;
+    }
+    Some(Located {
+        name: name.to_string(),
+        apps: apps_from_conf(&conf, &default),
+        service: service.map(str::to_string),
+        admin,
+    })
+}
+
+/// The folders where Apollo then Sunshine may be: where their service points, then Program Files.
+#[cfg(windows)]
+fn candidates() -> Vec<(&'static str, PathBuf, Option<&'static str>, bool)> {
+    use winreg::enums::{HKEY_LOCAL_MACHINE, KEY_READ};
+    let mut out = Vec::new();
+    for (name, service) in [("Apollo", "ApolloService"), ("Sunshine", "SunshineService")] {
+        let image = winreg::RegKey::predef(HKEY_LOCAL_MACHINE)
+            .open_subkey_with_flags(
+                format!(r"SYSTEM\CurrentControlSet\Services\{service}"),
+                KEY_READ,
+            )
+            .and_then(|k| k.get_value::<String, _>("ImagePath"))
+            .ok();
+        if let Some(dir) = image.as_deref().and_then(install_dir_from_image) {
+            out.push((name, dir.join("config"), Some(service), true));
+        }
+        out.push((
+            name,
+            program_files().join(name).join("config"),
+            Some(service),
+            true,
+        ));
+    }
+    out
+}
+
+/// Sunshine's per-user folders on Linux and macOS (the Flatpak one included).
+#[cfg(not(windows))]
+fn candidates() -> Vec<(&'static str, PathBuf, Option<&'static str>, bool)> {
+    let home = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_default();
+    let config = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .unwrap_or_else(|| home.join(".config"));
+    vec![
+        ("Sunshine", config.join("sunshine"), None, false),
+        (
+            "Sunshine",
+            home.join(".var/app/dev.lizardbyte.app.Sunshine/config/sunshine"),
+            None,
+            false,
+        ),
+    ]
+}
+
 /// Apollo first, then Sunshine; `sunshine.conf`'s `file_apps` wins for both.
 pub fn locate() -> Option<Located> {
-    let candidates = [
-        (program_files().join("Apollo"), "ApolloService"),
-        (program_files().join("Sunshine"), "SunshineService"),
-    ];
-    for (dir, service) in candidates {
-        let config = dir.join("config");
-        let default = config.join("apps.json");
-        if !default.is_file() && !config.join("sunshine.conf").is_file() {
-            continue;
-        }
-        let apps = apps_from_conf(&config.join("sunshine.conf"), &default);
-        if apps.is_file() || config.is_dir() {
-            return Some(Located {
-                apps,
-                service: Some(service.to_string()),
-            });
-        }
-    }
-    None
+    candidates()
+        .into_iter()
+        .find_map(|(name, config, service, admin)| located_in(name, &config, service, admin))
 }
 
 fn service_running(service: &str) -> bool {
     #[cfg(windows)]
     {
-        let Ok(out) = Command::new("sc").args(["query", service]).output() else {
+        use std::os::windows::process::CommandExt;
+        let mut c = Command::new("sc");
+        c.args(["query", service]);
+        c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        let Ok(out) = c.output() else {
             return false;
         };
         String::from_utf8_lossy(&out.stdout).contains("RUNNING")
@@ -100,18 +183,35 @@ fn service_running(service: &str) -> bool {
     }
 }
 
-pub fn status() -> ApolloStatus {
+/// The streamer, its "GameUnite" app for `exe` and the firewall, as Settings shows them.
+pub fn status_for(exe: &Path) -> ApolloStatus {
+    let firewall_open =
+        crate::firewall::state(exe).map(|s| s == crate::firewall::FirewallState::Open);
     let Some(loc) = locate() else {
-        return ApolloStatus::default();
+        return ApolloStatus {
+            firewall_open,
+            ..ApolloStatus::default()
+        };
     };
     let text = std::fs::read_to_string(&loc.apps).unwrap_or_default();
-    let app_present = app_index(&text).is_some();
+    let app_present = app_index(&text).is_some() && ensure_app(&text, exe).is_none();
     ApolloStatus {
         installed: true,
+        name: Some(loc.name.clone()),
         service_running: loc.service.as_deref().is_some_and(service_running),
         service: loc.service,
         apps_path: Some(loc.apps.to_string_lossy().into_owned()),
         app_present,
+        firewall_open,
+        ready: app_present && firewall_open != Some(false),
+    }
+}
+
+/// [`status_for`] this executable.
+pub fn status() -> ApolloStatus {
+    match std::env::current_exe() {
+        Ok(exe) => status_for(&exe),
+        Err(_) => ApolloStatus::default(),
     }
 }
 
@@ -155,69 +255,6 @@ pub fn ensure_app_with_icon(apps_json: &str, exe: &Path, icon: Option<&Path>) ->
         apps.push(Value::Object(app));
     }
     serde_json::to_string_pretty(&root).ok()
-}
-
-/// Writes the app into the real `apps.json` (one UAC prompt) and restarts the service.
-pub fn add_gameunite(exe: &Path, icon: Option<&Path>) -> anyhow::Result<ApolloStatus> {
-    let loc = locate().ok_or_else(|| anyhow!("Apollo or Sunshine is not installed"))?;
-    let text = std::fs::read_to_string(&loc.apps)
-        .with_context(|| format!("reading {}", loc.apps.display()))?;
-    let Some(next) = ensure_app_with_icon(&text, exe, icon) else {
-        return Ok(status());
-    };
-    let tmp = std::env::temp_dir().join(format!("gameunite-apps-{}.json", std::process::id()));
-    std::fs::write(&tmp, next)?;
-    let result = elevated_write(&tmp, &loc.apps, loc.service.as_deref());
-    let _ = std::fs::remove_file(&tmp);
-    result?;
-    Ok(status())
-}
-
-#[cfg(windows)]
-fn ps_quote(text: &str) -> String {
-    text.replace('\'', "''")
-}
-
-#[cfg(windows)]
-fn elevated_write(tmp: &Path, dest: &Path, service: Option<&str>) -> anyhow::Result<()> {
-    use base64::Engine;
-    let stop = match service {
-        Some(s) => format!(
-            "Stop-Service -Name '{}' -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 500; ",
-            ps_quote(s)
-        ),
-        None => String::new(),
-    };
-    let start = match service {
-        Some(s) => format!(
-            "; Start-Service -Name '{}' -ErrorAction SilentlyContinue",
-            ps_quote(s)
-        ),
-        None => String::new(),
-    };
-    let script = format!(
-        "$ErrorActionPreference='Stop'; try {{ {stop}Copy-Item -LiteralPath '{}' -Destination '{}' -Force }} finally {{ {start} }}",
-        ps_quote(&tmp.to_string_lossy()),
-        ps_quote(&dest.to_string_lossy()),
-    );
-    let utf16: Vec<u8> = script
-        .encode_utf16()
-        .flat_map(|c| c.to_le_bytes())
-        .collect();
-    let encoded = base64::engine::general_purpose::STANDARD.encode(utf16);
-    let status = Command::new("powershell")
-        .args(["-NoProfile", "-NonInteractive", "-EncodedCommand", &encoded])
-        .status()
-        .context("starting PowerShell for the administrator prompt")?;
-    if !status.success() {
-        bail!("the change was not allowed (administrator prompt refused)");
-    }
-    Ok(())
-}
-
-#[cfg(not(windows))]
-fn elevated_write(_tmp: &Path, _dest: &Path, _service: Option<&str>) -> anyhow::Result<()> {
-    bail!("adding the GameUnite app is only implemented on Windows")
 }
 
 #[cfg(test)]
@@ -303,5 +340,34 @@ mod tests {
             apps_from_conf(&conf, &dir.path().join("apps.json")),
             dir.path().join("mes-apps.json")
         );
+    }
+
+    #[test]
+    fn the_service_path_gives_the_install_folder() {
+        assert_eq!(
+            install_dir_from_image(r"C:\Program Files\Apollo\tools\sunshinesvc.exe"),
+            Some(PathBuf::from(r"C:\Program Files\Apollo"))
+        );
+        assert_eq!(
+            install_dir_from_image(r#""D:\Apps\Sunshine\tools\sunshinesvc.exe" --flag"#),
+            Some(PathBuf::from(r"D:\Apps\Sunshine"))
+        );
+        assert_eq!(
+            install_dir_from_image(r"C:\scoop\apps\sunshine\current\sunshine.exe -x"),
+            Some(PathBuf::from(r"C:\scoop\apps\sunshine\current"))
+        );
+        assert_eq!(install_dir_from_image("sunshinesvc.exe"), None);
+        assert_eq!(install_dir_from_image(r#""unterminated"#), None);
+    }
+
+    #[test]
+    fn a_folder_counts_only_with_apps_json_or_sunshine_conf() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(located_in("Sunshine", dir.path(), None, false).is_none());
+        std::fs::write(dir.path().join("sunshine.conf"), "file_apps = jeux.json\n").unwrap();
+        let loc = located_in("Sunshine", dir.path(), None, false).unwrap();
+        assert_eq!(loc.apps, dir.path().join("jeux.json"));
+        assert_eq!(loc.name, "Sunshine");
+        assert!(!loc.admin);
     }
 }

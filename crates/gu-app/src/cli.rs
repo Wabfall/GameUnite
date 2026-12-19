@@ -80,6 +80,9 @@ pub enum CliCommand {
     RemotePair(String),
     /// Prints the library a paired host shares, as JSON.
     RemoteLibrary(String),
+    /// Firewall, the streamer's "GameUnite" app and Wake-on-LAN, when one is missing (the
+    /// installer runs it; at most one administrator prompt).
+    PrepareHost,
     /// Forgets the setup progress and opens the first-run setup.
     Setup,
 }
@@ -181,6 +184,7 @@ pub fn parse_flags(args: &[String]) -> anyhow::Result<Option<CliCommand>> {
             "--remote-hosts" => cmd = Some(CliCommand::RemoteHosts),
             "--remote-pair" => cmd = Some(CliCommand::RemotePair(value(&mut it, a)?)),
             "--remote-library" => cmd = Some(CliCommand::RemoteLibrary(value(&mut it, a)?)),
+            "--prepare-host" => cmd = Some(CliCommand::PrepareHost),
             "--setup" => cmd = Some(CliCommand::Setup),
             "--limit" => limit = value(&mut it, a)?.parse().context("--limit")?,
             "--json" => {}
@@ -811,14 +815,15 @@ pub fn run_console(
                     .parse()?;
                 (addr, found.fingerprint, found.name)
             };
-            eprint!("code shown on {name}: ");
-            let mut code = String::new();
-            std::io::stdin().read_line(&mut code)?;
             let client = crate::remote_client::pairing_client(addr, &fingerprint)?;
             let local = std::env::var("COMPUTERNAME")
                 .or_else(|_| std::env::var("HOSTNAME"))
                 .unwrap_or_else(|_| "GameUnite".into());
+            // The host shows its code only once asked, so ask before reading it.
             client.start_pairing(&local)?;
+            eprint!("code shown on {name}: ");
+            let mut code = String::new();
+            std::io::stdin().read_line(&mut code)?;
             let paired = crate::remote_client::finish_pairing(
                 &paths.config_dir.join("remote"),
                 &KeyringSecrets,
@@ -828,6 +833,21 @@ pub fn run_console(
                 code.trim(),
             )?;
             Ok(format!("paired with {}\n", paired.name))
+        }
+        CliCommand::PrepareHost => {
+            let exe = std::env::current_exe()?;
+            let icon = crate::host_prep::icon_in(&paths.config_dir);
+            let st = crate::host_prep::prepare(&exe, icon.as_deref(), false)?;
+            Ok(format!(
+                "streamer: {}\nGameUnite app: {}\nfirewall: {}\n",
+                st.name.as_deref().unwrap_or("none"),
+                if st.app_present { "ready" } else { "missing" },
+                match st.firewall_open {
+                    Some(true) => "open",
+                    Some(false) => "closed",
+                    None => "not checked",
+                }
+            ))
         }
         CliCommand::RemoteLibrary(host) => {
             let dir = paths.config_dir.join("remote");
@@ -929,6 +949,11 @@ mod tests {
             Some(CliCommand::RemoteLibrary("Wabfall-PC".into()))
         );
         assert!(CliCommand::RemoteHosts.is_console());
+        assert_eq!(
+            parse(&["--prepare-host"]).unwrap(),
+            Some(CliCommand::PrepareHost)
+        );
+        assert!(CliCommand::PrepareHost.is_console());
     }
 
     #[test]

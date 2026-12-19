@@ -48,7 +48,8 @@
         "installMode": "currentUser",
         "languages": ["French", "English"],
         "displayLanguageSelector": false,
-        "startMenuFolder": "GameUnite"
+        "startMenuFolder": "GameUnite",
+        "installerHooks": "./windows/hooks.nsh"
       }
     }
   },

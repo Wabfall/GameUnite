@@ -319,13 +319,13 @@ export const actions = {
       ui.notify(ui.errorText(e));
     }
   },
-  /** Adds the "GameUnite" app to Apollo/Sunshine: one Windows administrator prompt. */
+  /** Prepares this PC (firewall, the app in Apollo/Sunshine, Wake-on-LAN): one Windows administrator prompt. */
   addToApollo: async () => {
     if (!(await ui.confirm(t("set.remote.apollo.confirm"), t("set.remote.apollo.add")))) return;
     try {
       const st = await api.remoteAddApollo();
       ui.settingsVersion++;
-      ui.notify(t(st.appPresent ? "set.remote.apollo.done" : "set.remote.apollo.notdone"));
+      ui.notify(t(st.ready ? "set.remote.apollo.done" : "set.remote.apollo.notdone"));
     } catch (e) {
       ui.notify(ui.errorText(e));
     }
