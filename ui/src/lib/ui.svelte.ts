@@ -1,6 +1,5 @@
 import type { PhoneFormInfo } from "./bindings/PhoneFormInfo";
 import { tick } from "svelte";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { sfx, themeSoundUrls } from "./sfx";
 import { api } from "./api";
 import type { Capabilities } from "./bindings/Capabilities";
@@ -383,7 +382,7 @@ class Ui {
       return;
     }
     if (!(await this.confirm(t("quit.confirm"), t("quit.yes")))) return;
-    await getCurrentWindow().close();
+    await api.quitApp();
   }
 
   confirm(title: string, yes: string): Promise<boolean> {

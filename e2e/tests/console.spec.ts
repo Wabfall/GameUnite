@@ -96,6 +96,16 @@ test.describe("quitting and closing the game", () => {
     await expect(gu.modal).toHaveCount(0);
   });
 
+  test("Quit in that dialog ends GameUnite", async ({ gu }) => {
+    gu.quitting = true;
+    const exited = new Promise<number | null>((r) =>
+      gu.child.exitCode !== null ? r(gu.child.exitCode) : gu.child.once("exit", r),
+    );
+    await gu.nav("back", "back");
+    await gu.pick("Quitter");
+    expect(await Promise.race([exited, new Promise((r) => setTimeout(() => r("still running"), 8_000))])).toBe(0);
+  });
+
   test.use({ settings: { launch: { killAfterS: 1 } } });
 
   test("closing the game (like the combo): forced kill after the delay, end of session", async ({ gu }) => {

@@ -51,6 +51,14 @@ pub fn pad_state(app: AppHandle) -> Option<PadChanged> {
     app.state::<AppState>().pad_state()
 }
 
+/// Menu › Quit and B on the home tabs: ends GameUnite through `RunEvent::Exit`, which closes
+/// the running session and the remote server. Closing the window from the interface needed a
+/// window permission the main window never had, and the button did nothing on every desktop.
+#[tauri::command]
+pub fn quit_app(app: AppHandle) {
+    app.exit(0);
+}
+
 #[tauri::command]
 pub async fn home_rows(app: AppHandle) -> CmdResult<Vec<HomeRow>> {
     blocking(move || app.state::<AppState>().home_rows().map_err(err)).await
