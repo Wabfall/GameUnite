@@ -30,6 +30,10 @@ pub trait HostApi: Send + Sync + 'static {
     fn install(&self, _game: &str) -> Result<(), ApiError> {
         Err(ApiError::unavailable("installs are not available"))
     }
+    /// A paired device's Moonlight waits for `pin`; `client` is the device's name.
+    fn moonlight_pin(&self, _pin: &str, _client: &str) -> Result<crate::PinAnswer, ApiError> {
+        Err(ApiError::unavailable("this host cannot pair Moonlight"))
+    }
     /// Shows the code on the host's screen (default: nothing, for tests and headless hosts).
     fn show_code(&self, _code: &str, _client: &str) {}
     /// The paired devices changed (default: nothing).
@@ -321,6 +325,37 @@ async fn install(
     }
 }
 
+async fn moonlight_pin(
+    State(state): State<Arc<ServerState>>,
+    headers: HeaderMap,
+    Json(body): Json<crate::MoonlightPinRequest>,
+) -> Response {
+    let device = match device_for(&state, &headers) {
+        Ok(d) => d,
+        Err(code) => return code.into_response(),
+    };
+    if body.pin.len() != 4 || !body.pin.chars().all(|c| c.is_ascii_digit()) {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"error": "the PIN has 4 digits"})),
+        )
+            .into_response();
+    }
+    // The host calls its streamer over HTTP: off the async workers.
+    let api = state.api.clone();
+    let answer = tokio::task::spawn_blocking(move || api.moonlight_pin(&body.pin, &device.name))
+        .await
+        .unwrap_or_else(|e| Err(ApiError::unavailable(e.to_string())));
+    match answer {
+        Ok(answer) => Json(json!({ "answer": answer })).into_response(),
+        Err(e) => (
+            StatusCode::from_u16(e.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
+            Json(json!({"error": e.message})),
+        )
+            .into_response(),
+    }
+}
+
 fn router(state: Arc<ServerState>) -> Router {
     Router::new()
         .route("/v1/info", get(info))
@@ -333,6 +368,7 @@ fn router(state: Arc<ServerState>) -> Router {
         .route("/v1/status", get(status))
         .route("/v1/downloads", get(downloads))
         .route("/v1/install", post(install))
+        .route("/v1/moonlight/pin", post(moonlight_pin))
         .layer(DefaultBodyLimit::max(64 * 1024))
         .with_state(state)
 }
@@ -420,6 +456,7 @@ mod tests {
         quit: AtomicBool,
         downloads: Mutex<DownloadsView>,
         installed: Mutex<Vec<String>>,
+        pins: Mutex<Vec<(String, String)>>,
     }
 
     impl HostApi for FakeHost {
@@ -468,6 +505,14 @@ mod tests {
             Ok(())
         }
 
+        fn moonlight_pin(&self, pin: &str, client: &str) -> Result<crate::PinAnswer, ApiError> {
+            self.pins
+                .lock()
+                .unwrap()
+                .push((pin.to_string(), client.to_string()));
+            Ok(crate::PinAnswer::Accepted)
+        }
+
         fn show_code(&self, code: &str, _client: &str) {
             *self.code.lock().unwrap() = Some(code.to_string());
         }
@@ -512,6 +557,7 @@ mod tests {
             quit: AtomicBool::new(false),
             downloads: Mutex::new(downloads),
             installed: Mutex::new(Vec::new()),
+            pins: Mutex::new(Vec::new()),
         });
         (host, dir)
     }
@@ -741,6 +787,71 @@ mod tests {
         assert_eq!(refused.status(), reqwest::StatusCode::BAD_REQUEST);
         let body: serde_json::Value = refused.json().await.unwrap();
         assert_eq!(body["error"], "unknown game");
+    }
+
+    #[tokio::test]
+    async fn a_paired_device_hands_its_moonlight_pin_to_the_host() {
+        let (host, dir) = fake();
+        let cert = cert::ensure(&dir.path().join("remote"), "test").unwrap();
+        let pairing = Arc::new(Mutex::new(Pairing::default()));
+        let server = start(
+            "127.0.0.1:0".parse().unwrap(),
+            &cert,
+            pairing,
+            None,
+            host.clone(),
+        )
+        .unwrap();
+        let base = format!("https://{}", server.addr);
+        let client = reqwest::Client::builder()
+            .danger_accept_invalid_certs(true)
+            .build()
+            .unwrap();
+        let pin = |token: Option<String>, pin: &'static str| {
+            let mut r = client
+                .post(format!("{base}/v1/moonlight/pin"))
+                .json(&json!({ "pin": pin }));
+            if let Some(t) = token {
+                r = r.bearer_auth(t);
+            }
+            r.send()
+        };
+        assert_eq!(
+            pin(None, "1234").await.unwrap().status(),
+            reqwest::StatusCode::UNAUTHORIZED
+        );
+        client
+            .post(format!("{base}/v1/pair/start"))
+            .json(&json!({"name": "Mac"}))
+            .send()
+            .await
+            .unwrap();
+        let code = host.code.lock().unwrap().clone().expect("a code was shown");
+        let paired: serde_json::Value = client
+            .post(format!("{base}/v1/pair/finish"))
+            .json(&json!({"code": code}))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        let token = paired["token"].as_str().unwrap().to_string();
+        assert_eq!(
+            pin(Some(token.clone()), "12a4").await.unwrap().status(),
+            reqwest::StatusCode::BAD_REQUEST
+        );
+        let ok: serde_json::Value = pin(Some(token), "0420")
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(ok["answer"], "accepted");
+        assert_eq!(
+            host.pins.lock().unwrap().as_slice(),
+            [("0420".to_string(), "Mac".to_string())]
+        );
     }
 
     #[tokio::test]

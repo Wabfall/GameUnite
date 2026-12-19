@@ -1,5 +1,5 @@
 {
-  "catalogVersion": 7,
+  "catalogVersion": 8,
   "emulators": [
     {
       "id": "azahar",
@@ -858,6 +858,91 @@
             "touch": "portable.txt"
           }
         ]
+      },
+      "macos-arm64": null,
+      "macos-x64": null,
+      "linux-x64": null,
+      "android-arm64": null
+    },
+    {
+      "id": "moonlight",
+      "name": "Moonlight",
+      "kind": "tool",
+      "systems": [],
+      "license": "GPL-3.0-only",
+      "licenseUrl": "https://github.com/moonlight-stream/moonlight-qt/blob/master/LICENSE",
+      "homepage": "https://moonlight-stream.org",
+      "donateUrl": null,
+      "policy": "direct",
+      "policyNote": "GPL-3.0; official portable Windows zip and macOS DMG on GitHub releases; Flathub on Linux",
+      "downloadPage": null,
+      "assetPattern": null,
+      "windows-x64": {
+        "version": "6.2.0",
+        "url": "https://github.com/moonlight-stream/moonlight-qt/releases/download/v6.2.0/MoonlightPortable-x64-6.2.0.zip",
+        "sha256": "6f91d268b41ed5ca8066d9d7578dc403b8db190991ff48f00b1700465f8f7ebf",
+        "size": 37242232,
+        "archive": "zip",
+        "root": "",
+        "exe": "Moonlight.exe",
+        "app": null,
+        "portable": []
+      },
+      "macos-arm64": {
+        "version": "6.2.0",
+        "url": "https://github.com/moonlight-stream/moonlight-qt/releases/download/v6.2.0/Moonlight-6.2.0.dmg",
+        "sha256": "43617e5210d53968fcfb4a46526d1625a9056c6fe97e731673c31193dae776fc",
+        "size": 78299984,
+        "archive": "dmg",
+        "root": "",
+        "exe": "",
+        "app": "Moonlight.app",
+        "portable": []
+      },
+      "macos-x64": {
+        "version": "6.2.0",
+        "url": "https://github.com/moonlight-stream/moonlight-qt/releases/download/v6.2.0/Moonlight-6.2.0.dmg",
+        "sha256": "43617e5210d53968fcfb4a46526d1625a9056c6fe97e731673c31193dae776fc",
+        "size": 78299984,
+        "archive": "dmg",
+        "root": "",
+        "exe": "",
+        "app": "Moonlight.app",
+        "portable": []
+      },
+      "linux-x64": {
+        "flatpak": "com.moonlight_stream.Moonlight"
+      },
+      "android-arm64": {
+        "package": "com.limelight",
+        "playStore": true,
+        "fdroid": "com.limelight",
+        "apk": null
+      }
+    },
+    {
+      "id": "apollo",
+      "name": "Apollo",
+      "kind": "tool",
+      "systems": [],
+      "license": "GPL-3.0-only",
+      "licenseUrl": "https://github.com/ClassicOldSong/Apollo/blob/master/LICENSE",
+      "homepage": "https://github.com/ClassicOldSong/Apollo",
+      "donateUrl": null,
+      "policy": "direct",
+      "policyNote": "GPL-3.0; official NSIS installer on GitHub releases, run silently with /S",
+      "downloadPage": null,
+      "assetPattern": null,
+      "windows-x64": {
+        "version": "0.4.6",
+        "url": "https://github.com/ClassicOldSong/Apollo/releases/download/v0.4.6/Apollo-0.4.6.exe",
+        "sha256": "42b2aefaacb3474511517a56b96ee9f0517f30ac38b5dd2fda9fd5b478f5021a",
+        "size": 17529901,
+        "archive": "exe",
+        "root": "",
+        "exe": "apollo-setup.exe",
+        "app": null,
+        "portable": []
       },
       "macos-arm64": null,
       "macos-x64": null,

@@ -201,8 +201,7 @@ fn android_channels(entry: &gu_install::Entry) -> Vec<AndroidChannelInfo> {
 /// a variant of it (`com.retroarch.aarch64` and `com.retroarch.ra32` are RetroArch).
 pub fn android_present(catalog: &gu_install::Catalog, installed: &[String]) -> BTreeSet<String> {
     catalog
-        .emulators
-        .iter()
+        .emulators()
         .filter(|e| {
             e.android_arm64.as_ref().is_some_and(|a| {
                 installed

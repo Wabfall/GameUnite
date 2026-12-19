@@ -44,5 +44,6 @@ pub mod steam;
 pub mod steam_shortcut;
 pub mod store_auth;
 pub mod stores;
+pub mod streamer_web;
 pub mod themes;
 pub mod watch;

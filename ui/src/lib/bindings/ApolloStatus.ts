@@ -19,4 +19,9 @@ firewallOpen: boolean | null,
 /**
  * Nothing is left for "Prepare this PC" to do.
  */
-ready: boolean, };
+ready: boolean, 
+/**
+ * GameUnite installs a streamer here when none is found (Windows: Apollo); elsewhere the
+ * player installs Sunshine.
+ */
+canInstall: boolean, };
