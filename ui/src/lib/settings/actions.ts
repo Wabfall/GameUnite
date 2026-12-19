@@ -3,6 +3,7 @@ import type { Btn } from "../bindings/Btn";
 import type { ClientHostView } from "../bindings/ClientHostView";
 import type { DeviceView } from "../bindings/DeviceView";
 import type { FoundHostView } from "../bindings/FoundHostView";
+import type { MoonlightPinAsk } from "../bindings/MoonlightPinAsk";
 import type { PadKind } from "../bindings/PadKind";
 import type { Step } from "../bindings/Step";
 import type { SystemEntry } from "../bindings/SystemEntry";
@@ -24,12 +25,80 @@ async function askRemoteCode(name: string, addr: string, fingerprint: string): P
         await ui.closeModal();
         ui.settingsVersion++;
         ui.notify(t("set.remote.client.paired.toast", { name: host.name }));
+        await setupMoonlight(host);
       } catch (e) {
         ui.notify(ui.errorText(e));
       }
     },
     { max: 6, hint: t("set.remote.client.code.hint") },
   );
+}
+
+/** After pairing (maquette RemoteClient, "C'est prêt"): Moonlight found or installed, then
+ *  paired with the host's streamer by GameUnite, nobody types its PIN. Desktop only. */
+async function setupMoonlight(host: ClientHostView): Promise<void> {
+  if (ui.capabilities?.platform === "android") return;
+  ui.notify(t("setup.remote.moonlight.busy"));
+  let lines: string[];
+  try {
+    const r = await api.remoteMoonlightSetup(host.id);
+    lines = [
+      `✓ ${t("setup.remote.done.paired", { host: host.name })} · ${t("setup.remote.done.paired.help")}`,
+      r.installedNow
+        ? `✓ ${t("setup.remote.done.ml_installed")} · ${t("setup.remote.done.ml_installed.help")}`
+        : `✓ ${t("setup.remote.done.ml_found")} · ${t("setup.remote.done.ml_found.help")}`,
+      r.paired
+        ? `✓ ${t("setup.remote.done.ml_paired", { host: host.name })} · ${t("setup.remote.done.ml_paired.help")}`
+        : `✗ ${t("setup.remote.done.ml_failed")} · ${r.error ?? ""}`,
+    ];
+  } catch (e) {
+    lines = [
+      `✓ ${t("setup.remote.done.paired", { host: host.name })} · ${t("setup.remote.done.paired.help")}`,
+      `✗ ${t("setup.remote.done.ml_failed")} · ${ui.errorText(e)}`,
+    ];
+  }
+  await ui.openModal({ kind: "report", title: t("setup.remote.done.title"), text: "", lines });
+}
+
+/** On the host: a device's Moonlight waits and this PC has no login for the streamer the
+ *  player installed (maquette RemoteSunshinePin): give it once, or type the PIN in its page. */
+export async function askMoonlightPin(ask: MoonlightPinAsk): Promise<void> {
+  const s = ask.streamer;
+  await ui.openModal({
+    kind: "choice",
+    title: t("set.remote.pin.title", { streamer: s, client: ask.client }),
+    options: [
+      { id: "login", label: t("set.remote.pin.login"), detail: t("set.remote.pin.login.help") },
+      {
+        id: "page",
+        label: t("set.remote.pin.page", { pin: ask.pin, streamer: s }),
+        detail: t("set.remote.pin.page.help", { streamer: s, client: ask.client }),
+      },
+    ],
+    pick: async (id) => {
+      if (id === "page") {
+        await ui.closeModal();
+        await api.remoteOpenStreamerPage().catch((e) => ui.notify(ui.errorText(e)));
+        return;
+      }
+      await ui.askText(t("set.remote.pin.user", { streamer: s }), "", async (user) => {
+        await ui.askText(
+          t("set.remote.pin.password", { streamer: s }),
+          "",
+          async (password) => {
+            try {
+              await api.remoteStreamerLogin(user.trim(), password, ask.pin, ask.client);
+              await ui.closeModal();
+              ui.notify(t("set.remote.pin.saved", { client: ask.client }));
+            } catch (e) {
+              ui.notify(t("set.remote.pin.refused", { streamer: s }) + " " + ui.errorText(e));
+            }
+          },
+          { secret: true, max: 128 },
+        );
+      });
+    },
+  });
 }
 
 /** What the lines of the settings screen do besides changing a value. */
@@ -321,7 +390,12 @@ export const actions = {
   },
   /** Prepares this PC (firewall, the app in Apollo/Sunshine, Wake-on-LAN): one Windows administrator prompt. */
   addToApollo: async () => {
-    if (!(await ui.confirm(t("set.remote.apollo.confirm"), t("set.remote.apollo.add")))) return;
+    const before = await api.remoteApolloStatus().catch(() => null);
+    const confirm =
+      before && !before.installed && before.canInstall
+        ? "set.remote.apollo.confirm_install"
+        : "set.remote.apollo.confirm";
+    if (!(await ui.confirm(t(confirm), t("set.remote.apollo.add")))) return;
     try {
       const st = await api.remoteAddApollo();
       ui.settingsVersion++;

@@ -393,6 +393,7 @@ pub fn run() {
             commands_remote::remote_apollo_status,
             commands_remote::remote_add_apollo,
             commands_remote::remote_streamer_login,
+            commands_remote::remote_open_streamer_page,
             commands_remote_client::remote_discovered,
             commands_remote_client::remote_hosts,
             commands_remote_client::remote_fingerprint,

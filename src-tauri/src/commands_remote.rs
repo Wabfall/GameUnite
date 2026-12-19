@@ -113,3 +113,9 @@ pub fn remote_streamer_login(
         }
     }
 }
+
+/// Opens the streamer's own page on this PC (RemoteSunshinePin, option 2: type the PIN there).
+#[tauri::command(async)]
+pub fn remote_open_streamer_page() -> CmdResult<()> {
+    gu_launcher::open_uri(gu_app::streamer_web::LOCAL_URL).map_err(|e| format!("{e:#}"))
+}
