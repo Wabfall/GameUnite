@@ -104,6 +104,12 @@ pub struct Status {
     /// Last finished session: `(game id, played seconds)`.
     #[ts(type = "[string, number] | null")]
     pub last_session: Option<(String, u64)>,
+    /// The host's streamer, "Apollo" or "Sunshine" (`None`: none found, or an older host).
+    #[serde(default)]
+    pub streamer: Option<String>,
+    /// Whether the streamer has the "GameUnite" app Moonlight opens (`None`: unknown).
+    #[serde(default)]
+    pub stream_app: Option<bool>,
 }
 
 /// One download of the host, without its file paths.

@@ -680,7 +680,7 @@ function hostItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
     kind: "action",
     id: "remoteApolloAdd",
     label: t("set.remote.apollo.add"),
-    value: apollo?.appPresent ? t("set.remote.apollo.present") : "",
+    value: apollo?.ready ? t("set.remote.apollo.present") : "",
     run: () => a.addToApollo(),
   });
   items.push({

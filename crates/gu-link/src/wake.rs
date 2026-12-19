@@ -1,9 +1,11 @@
 //! Wake-on-LAN packets for a sleeping host (R1 data, used by clients in R2).
 
-use std::net::{IpAddr, SocketAddr, UdpSocket};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
 
 /// Port Wake-on-LAN listens on.
 pub const WOL_PORT: u16 = 9;
+/// The other usual port: some adapters and routers only pass this one.
+pub const WOL_PORT_ALT: u16 = 7;
 /// 6 × `FF`, then the MAC 16 times.
 pub const PACKET_LEN: usize = 102;
 
@@ -42,19 +44,45 @@ pub fn magic_packet(mac: &str) -> Result<[u8; PACKET_LEN], WakeError> {
     Ok(packet)
 }
 
-/// Sends the packet to every target on UDP 9 (broadcast and the host's last address).
+/// Where to send the packet for a host last seen at `host`: the host itself (its address may
+/// still be known to the router), every device of this network, and every device of the host's
+/// network (`192.168.1.255` for `192.168.1.4`), which a VPN or a router may pass on.
+pub fn targets(host: IpAddr) -> Vec<IpAddr> {
+    let mut out = vec![host, IpAddr::V4(Ipv4Addr::BROADCAST)];
+    if let IpAddr::V4(v4) = host {
+        if v4.is_private() {
+            let [a, b, c, _] = v4.octets();
+            let subnet = IpAddr::V4(Ipv4Addr::new(a, b, c, 255));
+            if subnet != host {
+                out.push(subnet);
+            }
+        }
+    }
+    out
+}
+
+/// Sends the packet to every target on UDP 9 and 7. One target failing (a network that is not
+/// there) does not stop the others; it is an error only when nothing could be sent.
 pub fn send(mac: &str, targets: &[IpAddr]) -> Result<(), WakeError> {
     let packet = magic_packet(mac)?;
     let socket = UdpSocket::bind("0.0.0.0:0").map_err(|e| WakeError::Send(e.to_string()))?;
     socket
         .set_broadcast(true)
         .map_err(|e| WakeError::Send(e.to_string()))?;
+    let mut sent = false;
+    let mut last_error = None;
     for target in targets {
-        socket
-            .send_to(&packet, SocketAddr::new(*target, WOL_PORT))
-            .map_err(|e| WakeError::Send(e.to_string()))?;
+        for port in [WOL_PORT, WOL_PORT_ALT] {
+            match socket.send_to(&packet, SocketAddr::new(*target, port)) {
+                Ok(_) => sent = true,
+                Err(e) => last_error = Some(e.to_string()),
+            }
+        }
     }
-    Ok(())
+    match (sent, last_error) {
+        (false, Some(e)) => Err(WakeError::Send(e)),
+        _ => Ok(()),
+    }
 }
 
 #[cfg(test)]
@@ -83,5 +111,23 @@ mod tests {
             assert_eq!(parse_mac(bad), Err(WakeError::BadMac), "{bad}");
         }
         assert_eq!(magic_packet("nope"), Err(WakeError::BadMac));
+    }
+
+    #[test]
+    fn the_host_this_network_and_the_host_network_are_targets() {
+        let host: IpAddr = "192.168.1.4".parse().unwrap();
+        assert_eq!(
+            targets(host),
+            vec![
+                host,
+                IpAddr::V4(Ipv4Addr::BROADCAST),
+                "192.168.1.255".parse::<IpAddr>().unwrap()
+            ]
+        );
+        let public: IpAddr = "203.0.113.7".parse().unwrap();
+        assert_eq!(
+            targets(public),
+            vec![public, IpAddr::V4(Ipv4Addr::BROADCAST)]
+        );
     }
 }

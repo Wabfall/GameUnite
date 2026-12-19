@@ -7,4 +7,12 @@ export type Status = { running: string | null, sessionStarted: number | null,
 /**
  * Last finished session: `(game id, played seconds)`.
  */
-lastSession: [string, number] | null, };
+lastSession: [string, number] | null, 
+/**
+ * The host's streamer, "Apollo" or "Sunshine" (`None`: none found, or an older host).
+ */
+streamer: string | null, 
+/**
+ * Whether the streamer has the "GameUnite" app Moonlight opens (`None`: unknown).
+ */
+streamApp: boolean | null, };

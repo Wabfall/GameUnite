@@ -119,8 +119,10 @@ pub fn run(run: RemoteRun<'_>, on_step: &mut dyn FnMut(&Step)) -> Outcome {
                     if waited >= WAKE_TIMEOUT_S {
                         break Some(RemoteFailure {
                             reason: format!("{host_name} did not wake up"),
-                            fix: "Check Wake-on-LAN in the BIOS and the network adapter settings; \
-                                  the PC must be asleep, not shut down."
+                            fix: "Check Wake-on-LAN in the BIOS (GameUnite turns it on for the \
+                                  Ethernet adapter); the PC must be asleep, not shut down, and on \
+                                  Ethernet. Away from home the packet does not reach it: see \
+                                  gameunite.app/remote."
                                 .into(),
                         });
                     }
@@ -138,6 +140,23 @@ pub fn run(run: RemoteRun<'_>, on_step: &mut dyn FnMut(&Step)) -> Outcome {
     }
     if cancel.load(Ordering::SeqCst) {
         return cancelled(on_step);
+    }
+    // Moonlight opens the streamer's "GameUnite" app: without it the stream would fail after
+    // the game started, with nothing to tell why.
+    let before = link.status();
+    if before.stream_app == Some(false) {
+        let streamer = before.streamer.as_deref().unwrap_or("Apollo/Sunshine");
+        let f = RemoteFailure {
+            reason: format!("{host_name} is not ready to stream: {streamer} has no GameUnite app"),
+            fix: format!(
+                "On {host_name}, open GameUnite › Settings › Share this PC › Prepare this PC for remote play."
+            ),
+        };
+        on_step(&Step::Failed {
+            reason: f.reason.clone(),
+            fix: f.fix.clone(),
+        });
+        return Outcome::Failed(f);
     }
     on_step(&Step::Starting);
     if let Err(e) = link.play(game) {
@@ -299,6 +318,7 @@ mod tests {
                 running: Some("7".into()),
                 session_started: Some(1),
                 last_session: Some(("7".into(), 42)),
+                ..Status::default()
             },
         );
         let waker = FakeWaker(Cell::new(0));
@@ -340,6 +360,7 @@ mod tests {
                 running: Some("7".into()),
                 session_started: Some(1),
                 last_session: Some(("7".into(), 10)),
+                ..Status::default()
             },
         );
         let waker = FakeWaker(Cell::new(0));
@@ -468,5 +489,52 @@ mod tests {
             Step::Cancelled => "cancelled",
             Step::Failed { .. } => "failed",
         }
+    }
+
+    #[test]
+    fn a_host_without_the_streamer_app_fails_before_starting_the_game() {
+        let link = FakeLink::new(
+            0,
+            Status {
+                streamer: Some("Sunshine".into()),
+                stream_app: Some(false),
+                ..Status::default()
+            },
+        );
+        let waker = FakeWaker(Cell::new(0));
+        let stopped = std::rc::Rc::new(Cell::new(false));
+        let streamer = FakeStreamer {
+            exits: true,
+            stopped,
+        };
+        let clock = FakeClock(Cell::new(0));
+        let log = RefCell::new(Vec::new());
+        let mut on_step = |s: &Step| log.borrow_mut().push(s.clone());
+        let out = run(
+            RemoteRun {
+                link: &link,
+                waker: &waker,
+                streamer: &streamer,
+                clock: &clock,
+                host_name: "PC",
+                game: "7",
+                cancel: &AtomicBool::new(false),
+            },
+            &mut on_step,
+        );
+        let Outcome::Failed(f) = out else {
+            panic!("expected a failure, got {out:?}");
+        };
+        assert!(
+            f.reason.contains("Sunshine has no GameUnite app"),
+            "{}",
+            f.reason
+        );
+        assert!(f.fix.contains("Prepare this PC for remote play"));
+        assert!(link.played.borrow().is_empty(), "the game is not started");
+        assert_eq!(
+            log.into_inner().iter().map(step_name).collect::<Vec<_>>(),
+            vec!["connecting", "failed"]
+        );
     }
 }

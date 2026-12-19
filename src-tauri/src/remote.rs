@@ -225,10 +225,13 @@ impl HostApi for RemoteHost {
     fn status(&self) -> Status {
         let state = self.app.state::<AppState>();
         let (running, session_started) = state.running_info();
+        let streamer = gu_app::apollo::status();
         Status {
             running,
             session_started,
             last_session: state.last_session(),
+            stream_app: streamer.installed.then_some(streamer.app_present),
+            streamer: streamer.name,
         }
     }
 

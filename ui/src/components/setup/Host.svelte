@@ -44,16 +44,16 @@
       <span class="pill warn">{t("set.remote.apollo.missing")}</span>
     {/if}
   </div>
-  {#if apollo?.installed}
+  {#if apollo?.installed || apollo?.firewallOpen === false}
     <button
       class="fx set-item"
       data-host="apollo"
       tabindex="-1"
-      disabled={apollo.appPresent}
+      disabled={apollo.ready}
       onclick={() => void addToApollo()}
     >
       <span>{t("set.remote.apollo.add")}</span>
-      {#if apollo.appPresent}<span class="pill ok">{t("set.remote.apollo.present")}</span>{/if}
+      {#if apollo.ready}<span class="pill ok">{t("set.remote.apollo.present")}</span>{/if}
     </button>
   {/if}
 </div>
