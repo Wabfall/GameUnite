@@ -248,6 +248,8 @@ export const api = {
   androidInstall: (id: string, channel: AndroidInstallChannel) => invoke<void>("android_install", { id, channel }),
   /** Android: opens the "install unknown apps" screen for GameUnite. */
   androidOpenUnknownSources: () => invoke<void>("android_open_unknown_sources"),
+  /** Desktop: ends GameUnite (Menu › Quit). */
+  quitApp: () => invoke<void>("quit_app"),
   /** Android: sends the app to the background (Back at the root). */
   moveToBack: () => invoke<void>("android_move_to_back"),
   /** Android: opens the usage-access screen, optional and used for exact play time. */

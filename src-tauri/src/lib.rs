@@ -377,6 +377,7 @@ pub fn run() {
             commands::set_game_quality,
             commands::game_quality_options,
             commands::release_emulator,
+            commands::quit_app,
             commands::system_files,
             commands::import_system_files,
             commands::open_path,
