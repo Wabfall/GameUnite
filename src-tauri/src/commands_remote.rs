@@ -71,14 +71,21 @@ pub fn remote_apollo_status() -> gu_app::apollo::ApolloStatus {
     gu_app::apollo::status()
 }
 
-/// Prepares this PC for remote play: firewall, the "GameUnite" app in Apollo/Sunshine and
-/// Wake-on-LAN, with one administrator prompt on Windows.
+/// Prepares this PC for remote play: Apollo when no streamer is found (Windows), firewall, the
+/// "GameUnite" app in Apollo/Sunshine and Wake-on-LAN, with one administrator prompt on Windows.
 #[tauri::command(async)]
 pub fn remote_add_apollo(app: AppHandle) -> CmdResult<gu_app::apollo::ApolloStatus> {
     let state = app.state::<AppState>();
     let icon = gu_app::host_prep::icon_in(&state.paths.config_dir);
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    gu_app::host_prep::prepare(&exe, icon.as_deref(), true).map_err(|e| {
+    let http = state.http().map_err(|e| format!("{e:#}"))?;
+    let host = gu_app::host_prep::Host {
+        paths: &state.paths,
+        http: http.as_ref(),
+        secrets: state.secrets(),
+        install_streamer: true,
+    };
+    gu_app::host_prep::prepare(&host, &exe, icon.as_deref(), true).map_err(|e| {
         tracing::warn!("preparing this PC for remote play: {e:#}");
         format!("{e:#}")
     })

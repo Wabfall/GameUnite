@@ -83,6 +83,11 @@ pub enum CliCommand {
     /// Firewall, the streamer's "GameUnite" app and Wake-on-LAN, when one is missing (the
     /// installer runs it; at most one administrator prompt).
     PrepareHost,
+    /// Writes the "GameUnite" app into the streamer's `apps.json` (run as administrator by
+    /// "Prepare this PC", once the streamer is installed); `--icon` gives its tile image.
+    WriteStreamApp {
+        icon: Option<std::path::PathBuf>,
+    },
     /// Forgets the setup progress and opens the first-run setup.
     Setup,
 }
@@ -108,6 +113,7 @@ pub fn parse_flags(args: &[String]) -> anyhow::Result<Option<CliCommand>> {
     let mut cmd = None;
     let mut limit = 50;
     let mut overwrite = false;
+    let mut icon: Option<std::path::PathBuf> = None;
     let mut dev = false;
     let mut dry_run = false;
     let mut domain = None;
@@ -185,6 +191,8 @@ pub fn parse_flags(args: &[String]) -> anyhow::Result<Option<CliCommand>> {
             "--remote-pair" => cmd = Some(CliCommand::RemotePair(value(&mut it, a)?)),
             "--remote-library" => cmd = Some(CliCommand::RemoteLibrary(value(&mut it, a)?)),
             "--prepare-host" => cmd = Some(CliCommand::PrepareHost),
+            "--write-stream-app" => cmd = Some(CliCommand::WriteStreamApp { icon: None }),
+            "--icon" => icon = Some(value(&mut it, a)?.into()),
             "--setup" => cmd = Some(CliCommand::Setup),
             "--limit" => limit = value(&mut it, a)?.parse().context("--limit")?,
             "--json" => {}
@@ -202,6 +210,7 @@ pub fn parse_flags(args: &[String]) -> anyhow::Result<Option<CliCommand>> {
         Some(CliCommand::Prepare { dry_run: d, .. }) => *d = dry_run,
         Some(CliCommand::Release { domain: d, .. }) => *d = domain.clone(),
         Some(CliCommand::Uninstall { keep_data: k, .. }) => *k = keep_data,
+        Some(CliCommand::WriteStreamApp { icon: i }) => *i = icon,
         _ => {}
     }
     Ok(cmd)
@@ -837,7 +846,15 @@ pub fn run_console(
         CliCommand::PrepareHost => {
             let exe = std::env::current_exe()?;
             let icon = crate::host_prep::icon_in(&paths.config_dir);
-            let st = crate::host_prep::prepare(&exe, icon.as_deref(), false)?;
+            let http = ReqwestHttp::new().map_err(|e| anyhow!(e))?;
+            let host = crate::host_prep::Host {
+                paths,
+                http: &http,
+                secrets: &KeyringSecrets,
+                // The installer never installs a streamer: the player asks for it in Settings.
+                install_streamer: false,
+            };
+            let st = crate::host_prep::prepare(&host, &exe, icon.as_deref(), false)?;
             Ok(format!(
                 "streamer: {}\nGameUnite app: {}\nfirewall: {}\n",
                 st.name.as_deref().unwrap_or("none"),
@@ -848,6 +865,15 @@ pub fn run_console(
                     None => "not checked",
                 }
             ))
+        }
+        CliCommand::WriteStreamApp { icon } => {
+            let exe = std::env::current_exe()?;
+            let written = crate::host_prep::write_stream_app(&exe, icon.as_deref())?;
+            Ok(if written {
+                "GameUnite app written\n".into()
+            } else {
+                "GameUnite app already there\n".into()
+            })
         }
         CliCommand::RemoteLibrary(host) => {
             let dir = paths.config_dir.join("remote");
@@ -954,6 +980,13 @@ mod tests {
             Some(CliCommand::PrepareHost)
         );
         assert!(CliCommand::PrepareHost.is_console());
+        assert_eq!(
+            parse(&["--write-stream-app", "--icon", "C:/gu/remote/gameunite.png"]).unwrap(),
+            Some(CliCommand::WriteStreamApp {
+                icon: Some("C:/gu/remote/gameunite.png".into())
+            })
+        );
+        assert!(CliCommand::WriteStreamApp { icon: None }.is_console());
     }
 
     #[test]
