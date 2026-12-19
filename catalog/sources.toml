@@ -389,3 +389,49 @@ github = "Heroic-Games-Launcher/heroic-gogdl"
 asset = '^gogdl_windows_x86_64\.exe$'
 archive = "exe"
 exe = "gogdl.exe"
+
+# Remote play (R1/R2): installed only when nothing equivalent is found on the machine (an
+# existing Sunshine, Apollo or Moonlight is used as is).
+# Moonlight: the portable build keeps its settings and pairings next to Moonlight.exe
+# (portable.dat), so GameUnite's copy never touches a Moonlight the user installed.
+[moonlight]
+name = "Moonlight"
+kind = "tool"
+flatpak = "com.moonlight_stream.Moonlight"
+license = "GPL-3.0-only"
+license_url = "https://github.com/moonlight-stream/moonlight-qt/blob/master/LICENSE"
+homepage = "https://moonlight-stream.org"
+policy = "direct"
+policy_note = "GPL-3.0; official portable Windows zip and macOS DMG on GitHub releases; Flathub on Linux"
+github = "moonlight-stream/moonlight-qt"
+asset = '^MoonlightPortable-x64-[\d.]+\.zip$'
+archive = "zip"
+exe = "Moonlight.exe"
+
+[moonlight.macos]
+github = "moonlight-stream/moonlight-qt"
+asset = '^Moonlight-[\d.]+\.dmg$'
+archive = "dmg"
+app = "Moonlight.app"
+
+# Official app on Google Play and F-Droid (github.com/moonlight-stream/moonlight-android).
+[moonlight.android]
+package = "com.limelight"
+play_store = true
+fdroid = "com.limelight"
+
+# Apollo (a Sunshine fork with virtual displays), the host GameUnite sets up on Windows when
+# no Sunshine or Apollo is there. Its NSIS installer runs silently (/S) in the one elevation
+# that also opens the firewall and adds the GameUnite app.
+[apollo]
+name = "Apollo"
+kind = "tool"
+license = "GPL-3.0-only"
+license_url = "https://github.com/ClassicOldSong/Apollo/blob/master/LICENSE"
+homepage = "https://github.com/ClassicOldSong/Apollo"
+policy = "direct"
+policy_note = "GPL-3.0; official NSIS installer on GitHub releases, run silently with /S"
+github = "ClassicOldSong/Apollo"
+asset = '^Apollo-[\d.]+\.exe$'
+archive = "exe"
+exe = "apollo-setup.exe"
