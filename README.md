@@ -133,7 +133,7 @@ Stack: Tauri 2 (Rust core, WebView2), Svelte 5 + TypeScript (Vite), SQLite.
 | `gu-launcher` | Command resolution, launching, process monitoring, forced quit |
 | `gu-media` | Thumbnails, disk cache, image and video path resolution |
 | `gu-scraper` | ScreenScraper, LaunchBox, libretro thumbnails; work queue and quota |
-| `gu-input` | Controllers (`gilrs`), key repeat, combos, remapping, glyphs |
+| `gu-input` | Controllers (`gilrs`; on macOS Apple's GameController for the pads it decodes), key repeat, combos, remapping, glyphs |
 | `gu-events` | Event scripts |
 | `gu-app` | Application services shared by the app and the CLI |
 | `gameunite` (`src-tauri`) | The Tauri application: commands, events, window, command line |

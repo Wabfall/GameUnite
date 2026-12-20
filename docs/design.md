@@ -35,7 +35,7 @@ v1 non-goals:
 |---|---|
 | Foundation | Tauri 2: Rust core, UI in Windows' WebView2 (no embedded Chromium) |
 | UI | Svelte 5 + TypeScript + Vite, CSS without a framework, CSS variables for themes |
-| Controllers | Read in the Rust core (`gilrs`), also in the background; the UI does not use the Gamepad API |
+| Controllers | Read in the Rust core, also in the background; the UI does not use the Gamepad API. `gilrs` everywhere; on macOS Apple's GameController framework reads the pads it decodes (Xbox, PlayStation, Switch, MFi: its Xbox driver hides their buttons from plain HID) and `gilrs` the others, each pad read once (`GCController.supportsHIDDevice`) |
 | Database | Local SQLite (`rusqlite`, bundled), source of truth for GameUnite's data |
 | ES-DE | Optional import (gamelists, media, collections, systems, emulator rules); write-back to gamelists, on by default when an ES-DE library is found |
 | Language | Code, identifiers, commits and docs in English; UI in French and English from v1 |
@@ -77,7 +77,7 @@ One Cargo workspace; each crate has a single responsibility and its own tests. T
 | `gu-launcher` | Command resolution, launching, process monitoring, forced quit | `gu-core`, `gu-esde` |
 | `gu-media` | Thumbnails, disk cache, image and video path resolution | `gu-core` |
 | `gu-scraper` | ScreenScraper, LaunchBox, libretro thumbnails; work queue and quota | `gu-core`, `gu-library` |
-| `gu-input` | Controllers (`gilrs`), key repeat, combos, mapping, glyphs | `gu-core` |
+| `gu-input` | Controllers (`gilrs`, GameController on macOS), key repeat, combos, mapping, glyphs | `gu-core` |
 | `gu-events` | Event scripts | `gu-core` |
 | `gameunite` (src-tauri) | The application: assembles the crates, Tauri commands and events, window, command line | all |
 
