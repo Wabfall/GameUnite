@@ -63,6 +63,7 @@ mod tests {
             sensors: false,
             index,
             xinput_slot: None,
+            apple: false,
         }
     }
 
