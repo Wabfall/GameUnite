@@ -17,3 +17,13 @@ gilrs = { workspace = true, features = ["wgi"] }
 
 [dev-dependencies]
 serde_json.workspace = true
+
+# macOS: Apple's GameController framework reads the pads it knows (Xbox, PlayStation, Switch,
+# MFi); gilrs keeps the others. See `apple.rs`.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2.workspace = true
+block2.workspace = true
+objc2-foundation = { workspace = true, features = ["NSArray", "NSString", "NSEnumerator"] }
+objc2-io-kit = { workspace = true, features = ["hid", "libc"] }
+objc2-core-foundation = { version = "0.3", features = ["CFSet", "CFDictionary", "CFNumber", "CFString", "CFRunLoop"] }
+objc2-game-controller = { workspace = true, features = ["GCController", "GCExtendedGamepad", "GCPhysicalInputProfile", "GCControllerButtonInput", "GCControllerElement", "GCControllerDirectionPad", "GCControllerAxisInput", "GCDevice", "GCProductCategories", "block2"] }

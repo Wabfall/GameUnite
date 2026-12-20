@@ -6,7 +6,11 @@ pub mod map;
 pub mod profile;
 pub mod repeat;
 pub mod solo;
+mod source;
 pub mod thread;
+
+#[cfg(target_os = "macos")]
+mod apple;
 
 pub use combo::ExitCombo;
 pub use map::{nav_for, pad_kind, Btn, Nav, PadKind};
