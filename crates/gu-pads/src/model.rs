@@ -30,6 +30,12 @@ pub struct Pad {
     pub index: u32,
     /// XInput user slot, for XInput pads (Dolphin's `XInput/<n>/Gamepad`).
     pub xinput_slot: Option<u32>,
+    /// macOS decodes this pad itself (Apple's GameController framework): RetroArch reads it
+    /// with `mfi`, the others with `hid`. Set by the app (`gu_input::apple_decodes`); false
+    /// elsewhere than macOS.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub apple: bool,
 }
 
 /// A player and the pad they hold. `n` is 1 to 4.

@@ -156,6 +156,7 @@ pub(crate) mod test_util {
             sensors: false,
             index,
             xinput_slot: Some(index),
+            apple: true,
         }
     }
 
@@ -170,6 +171,7 @@ pub(crate) mod test_util {
             sensors: true,
             index,
             xinput_slot: None,
+            apple: true,
         }
     }
 

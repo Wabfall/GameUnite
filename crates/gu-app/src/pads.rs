@@ -20,7 +20,11 @@ impl IntentSource for PadsSource {
     }
 
     fn intents(&self, ctx: &PrepareCtx) -> anyhow::Result<Vec<Intent>> {
-        let players = assign(&self.pads.pads(), &load(&self.players_file));
+        let mut pads = self.pads.pads();
+        for p in &mut pads {
+            p.apple = gu_input::apple_decodes(p.vendor, p.product);
+        }
+        let players = assign(&pads, &load(&self.players_file));
         Ok(intents(&PadCtx {
             players: &players,
             hotkeys: &self.hotkeys,

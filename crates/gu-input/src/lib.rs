@@ -18,3 +18,19 @@ pub use profile::{check_exit_buttons, InputConfig, Profile, REMAP_ACTIONS, REMAP
 pub use repeat::Repeater;
 pub use solo::SoloButtons;
 pub use thread::{spawn, InputEvent, InputHandle};
+
+/// True when macOS decodes the pad with these USB ids itself (Apple's GameController framework:
+/// Xbox, PlayStation, Switch, MFi). Its Xbox driver hides such a pad's buttons from plain HID,
+/// so HID readers (gilrs, RetroArch's `hid` driver) must leave it to the framework. Always
+/// false elsewhere than macOS.
+pub fn apple_decodes(vendor: u16, product: u16) -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        apple::handles(Some(vendor), Some(product))
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (vendor, product);
+        false
+    }
+}
