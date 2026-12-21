@@ -457,6 +457,53 @@ mod tests {
     }
 
     #[test]
+    fn an_import_leaves_the_games_and_systems_of_a_host_alone() {
+        let mut lib = lib_with(&[("snes", "a.zip", "A")]);
+        let games = [
+            remote("host-a", "1", "snes", "On the host"),
+            remote("host-a", "2", "ps3", "Demon's Souls"),
+        ];
+        lib.sync_remote("host-a", &games, 2).unwrap();
+        // As left by an import that hid the systems without local games.
+        lib.conn
+            .execute("UPDATE systems SET hidden = 1 WHERE id = 'ps3'", [])
+            .unwrap();
+        // The host is asleep: the import runs and no sync follows.
+        let batch = ImportBatch {
+            systems: vec![ImportSystem {
+                info: info("snes"),
+                alt_emulator: None,
+                games: vec![ImportGame::new("a.zip", "A", "esde")],
+            }],
+            collections: Vec::new(),
+        };
+        let report = lib.apply_import(&batch, 3).unwrap();
+        assert_eq!(report.removed, 0);
+        let mut shown: Vec<(String, i64, bool)> = lib
+            .all_systems()
+            .unwrap()
+            .into_iter()
+            .map(|s| (s.id, s.game_count, s.hidden))
+            .collect();
+        shown.sort();
+        assert_eq!(
+            shown,
+            [
+                ("ps3".to_string(), 1, false),
+                ("snes".to_string(), 2, false)
+            ]
+        );
+        // A console hidden in the settings stays so after a sync.
+        lib.apply_system_prefs(&["ps3".into()], &[]).unwrap();
+        lib.sync_remote("host-a", &games, 4).unwrap();
+        assert!(lib
+            .all_systems()
+            .unwrap()
+            .iter()
+            .any(|s| s.id == "ps3" && s.hidden));
+    }
+
+    #[test]
     fn a_local_pc_row_uses_its_path_as_store_key() {
         let lib = lib_with(&[("pcgames", "steam:7", "Portal"), ("ps3", "a.iso", "A")]);
         let id = lib.game_id("pcgames", "steam:7").unwrap().unwrap();

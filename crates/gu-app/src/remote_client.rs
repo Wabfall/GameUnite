@@ -297,11 +297,15 @@ fn sync_one(
     let mut failures = 0;
     for (index, name, kind) in wanted {
         let game = &mut games[index];
-        let saved = client
-            .image(&game.game_id, &name)
-            .and_then(|bytes| save_image(&dir, &image_stem(&game.game_id, &name), &bytes));
+        let saved = client.image(&game.game_id, &name).and_then(|bytes| {
+            bytes
+                .map(|b| save_image(&dir, &image_stem(&game.game_id, &name), &b))
+                .transpose()
+        });
         match saved {
-            Ok(path) => {
+            // The host answers, it just lacks this one: no reason to give up on the others.
+            Ok(None) => failures = 0,
+            Ok(Some(path)) => {
                 failures = 0;
                 downloaded = true;
                 game.media.retain(|(k, _)| *k != kind);
@@ -394,7 +398,7 @@ mod tests {
     struct FakeHost {
         code: Mutex<Option<String>>,
         image: PathBuf,
-        /// Images asked for.
+        /// Times the cover was asked for.
         images: Mutex<u32>,
         downloads: Mutex<DownloadsView>,
         installed: Mutex<Vec<String>>,
@@ -419,7 +423,18 @@ mod tests {
                 name: "Demon's Souls".into(),
                 key: None,
                 installed: true,
-                images: vec![("cover".into(), "/v1/image/1/cover".into())],
+                // More images the host lacks than `IMAGE_FAILURES`, then one it has.
+                images: [
+                    "fanart",
+                    "screenshot",
+                    "titlescreen",
+                    "marquee",
+                    "3dbox",
+                    "video",
+                    "cover",
+                ]
+                .map(|k| (k.to_string(), format!("/v1/image/1/{k}")))
+                .to_vec(),
                 playtime_s: 42,
                 last_played: Some(7),
                 players_max: Some(1),
@@ -430,7 +445,9 @@ mod tests {
         }
 
         fn image(&self, game: &str, kind: &str) -> Option<PathBuf> {
-            *self.images.lock().unwrap() += 1;
+            if kind == "cover" {
+                *self.images.lock().unwrap() += 1;
+            }
             (game == "1" && kind == "cover").then(|| self.image.clone())
         }
 

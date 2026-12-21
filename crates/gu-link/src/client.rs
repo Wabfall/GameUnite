@@ -264,14 +264,18 @@ impl LinkClient {
     }
 
     /// The bytes of a shared image; the path comes from the host's library, never from here.
-    pub fn image(&self, game: &str, kind: &str) -> anyhow::Result<Vec<u8>> {
+    /// `None` when the host answers that it does not have this image.
+    pub fn image(&self, game: &str, kind: &str) -> anyhow::Result<Option<Vec<u8>>> {
         let response = self
             .request(reqwest::Method::GET, &format!("/v1/image/{game}/{kind}"))
             .send()?;
+        if response.status() == reqwest::StatusCode::NOT_FOUND {
+            return Ok(None);
+        }
         if !response.status().is_success() {
             return Err(anyhow!("host answered {}", response.status()));
         }
-        Ok(response.bytes()?.to_vec())
+        Ok(Some(response.bytes()?.to_vec()))
     }
 
     pub fn play(&self, game: &str) -> anyhow::Result<()> {
