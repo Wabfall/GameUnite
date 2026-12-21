@@ -45,7 +45,7 @@ impl Candidate {
 }
 
 /// Folders never walked: program and system folders, stores and developer trees.
-const SKIPPED: [&str; 14] = [
+const SKIPPED: [&str; 15] = [
     "windows",
     "program files",
     "program files (x86)",
@@ -58,6 +58,7 @@ const SKIPPED: [&str; 14] = [
     ".git",
     "steamapps",
     "cache",
+    "savedata",
     "temp",
     "tmp",
 ];
@@ -66,6 +67,13 @@ fn skipped(path: &Path) -> bool {
     path.file_name()
         .map(|n| n.to_string_lossy().to_lowercase())
         .is_some_and(|n| n.starts_with('.') || SKIPPED.contains(&n.as_str()))
+        || is_project(path)
+}
+
+/// A developer's project: a Git clone (`.git` folder) or worktree (`.git` file). Its scripts and
+/// test files are no games.
+fn is_project(path: &Path) -> bool {
+    path.join(".git").exists()
 }
 
 /// Candidate folders under `starts`, newest first by number of games.
@@ -419,6 +427,29 @@ mod tests {
         assert_eq!(roms.counts.get("snes"), Some(&2));
         assert_eq!(roms.counts.get("gba"), Some(&1));
         assert!(found.iter().all(|c| !c.path.ends_with("Downloads")));
+    }
+
+    #[test]
+    fn code_and_saves_are_not_taken_for_games() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path();
+        // A clone and a worktree, with what would pass for games in them.
+        touch(&home.join("Documents/clone/.git/HEAD"));
+        touch(&home.join("Documents/clone/tests/roms/snes/a.sfc"));
+        touch(&home.join("Documents/worktree/.git"));
+        touch(&home.join("Documents/worktree/fixtures/b.gba"));
+        // Scripts outside any project, and an emulator's saves.
+        touch(&home.join("Documents/scripts/backup.sh"));
+        touch(&home.join("Games/rpcs3/savedata/BLUS30464/SKATER.P"));
+        touch(&home.join("Games/saves/SKATER.P"));
+        touch(&home.join("Games/roms/zxspectrum/Manic Miner.z80"));
+        let found = probe(
+            &[home.to_path_buf()],
+            gu_systems::catalog(),
+            Duration::from_secs(5),
+        );
+        let paths: Vec<_> = found.iter().map(|c| c.path.clone()).collect();
+        assert_eq!(paths, [home.join("Games/roms")]);
     }
 
     #[test]
