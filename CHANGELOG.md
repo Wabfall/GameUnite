@@ -2,6 +2,14 @@
 
 What changes from one GameUnite release to the next. Versions follow [Semantic Versioning](https://semver.org/); a version with a suffix (`0.5.0-rc.1`) is a release candidate, published as a GitHub pre-release and never offered as an update.
 
+## Unreleased
+
+### Fixed
+
+- Remote play: the stream no longer stops after 45 seconds while the game goes on running on the PC.
+- Remote play: starting the game that already runs on the PC goes back to it instead of being refused.
+- Remote play: the bitrate chosen in Moonlight is kept when GameUnite passes the resolution.
+
 ## 0.5.0-rc.3 (release candidate, 10 December 2026)
 
 The candidate for testing the update from one release to the next before 0.5.0.
