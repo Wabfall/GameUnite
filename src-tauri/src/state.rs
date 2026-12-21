@@ -509,13 +509,16 @@ impl AppState {
             return;
         }
         let now = chrono::Utc::now().timestamp();
-        let mut lib = locked(&self.lib);
+        // The library is locked for each write only: held during the downloads, it left the
+        // interface without a single game until every image of the host had arrived.
+        let mut store = |id: &str, games: &[gu_library::RemoteGame]| {
+            Ok(locked(&self.lib).sync_remote(id, games, now)?)
+        };
         for out in gu_app::remote_client::sync_hosts(
-            &mut lib,
+            &mut store,
             &self.paths.media_dir(),
             &hosts,
             self.secrets.as_ref(),
-            now,
         ) {
             match out.error {
                 Some(e) => tracing::warn!("remote host {}: {e}", out.host),

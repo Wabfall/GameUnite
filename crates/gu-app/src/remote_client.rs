@@ -4,6 +4,7 @@ use crate::credentials::Secrets;
 use gu_link::client::LinkClient;
 use gu_link::mdns::FoundHost;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -166,17 +167,26 @@ pub struct HostSync {
     pub error: Option<String>,
 }
 
+/// A downloaded image is asked for again after this long: the host may have a better one.
+const IMAGE_MAX_AGE: Duration = Duration::from_secs(30 * 24 * 3600);
+/// Images refused in a row before giving up until the next sync (the host went to sleep).
+const IMAGE_FAILURES: u32 = 5;
+
+/// Writes one host's games in the library. The caller takes its lock in there and nowhere else:
+/// everything slow (the network, hundreds of images) happens outside.
+pub type StoreGames<'a> =
+    dyn FnMut(&str, &[gu_library::RemoteGame]) -> anyhow::Result<gu_library::RemoteReport> + 'a;
+
 /// Imports the games of every reachable host. An unreachable host changes nothing.
 pub fn sync_hosts(
-    lib: &mut gu_library::Library,
+    store: &mut StoreGames,
     media_dir: &Path,
     hosts: &[PairedHost],
     secrets: &dyn Secrets,
-    now: i64,
 ) -> Vec<HostSync> {
     hosts
         .iter()
-        .map(|host| match sync_one(lib, media_dir, host, secrets, now) {
+        .map(|host| match sync_one(store, media_dir, host, secrets) {
             Ok(report) => HostSync {
                 host: host.name.clone(),
                 report,
@@ -236,33 +246,33 @@ pub fn install(host: &PairedHost, secrets: &dyn Secrets, game: &str) -> anyhow::
     client_for(host, secrets)?.install(game)
 }
 
+/// The games first, with the images already here, then the missing images.
 fn sync_one(
-    lib: &mut gu_library::Library,
+    store: &mut StoreGames,
     media_dir: &Path,
     host: &PairedHost,
     secrets: &dyn Secrets,
-    now: i64,
 ) -> anyhow::Result<gu_library::RemoteReport> {
     let client = client_for_timeout(host, secrets, Duration::from_secs(2))?;
     let items = client.library()?;
     let dir = media_dir.join("remote").join(safe_id(&host.id));
     std::fs::create_dir_all(&dir)?;
+    let mut cached = cached_images(&dir);
     let mut games = Vec::with_capacity(items.len());
+    // (index in `games`, kind) of each image to download.
+    let mut wanted = Vec::new();
     for item in items {
         let mut media = Vec::new();
-        for (kind, _) in &item.images {
-            if let Ok(bytes) = client.image(&item.id, kind) {
-                let path = dir.join(format!(
-                    "{}-{}.{}",
-                    safe_id(&item.id),
-                    safe_id(kind),
-                    image_extension(&bytes)
-                ));
-                if std::fs::write(&path, &bytes).is_ok() {
-                    if let Some(k) = gu_core::MediaKind::parse(kind) {
-                        media.push((k, path));
-                    }
-                }
+        for (name, _) in &item.images {
+            let Some(kind) = gu_core::MediaKind::parse(name) else {
+                continue;
+            };
+            let known = cached.remove(&image_stem(&item.id, name));
+            if known.as_ref().is_none_or(|(_, fresh)| !fresh) {
+                wanted.push((games.len(), name.clone(), kind));
+            }
+            if let Some((path, _)) = known {
+                media.push((kind, path));
             }
         }
         games.push(gu_library::RemoteGame {
@@ -282,7 +292,69 @@ fn sync_one(
             media,
         });
     }
-    Ok(lib.sync_remote(&host.id, &games, now)?)
+    let report = store(&host.id, &games)?;
+    let mut downloaded = false;
+    let mut failures = 0;
+    for (index, name, kind) in wanted {
+        let game = &mut games[index];
+        let saved = client
+            .image(&game.game_id, &name)
+            .and_then(|bytes| save_image(&dir, &image_stem(&game.game_id, &name), &bytes));
+        match saved {
+            Ok(path) => {
+                failures = 0;
+                downloaded = true;
+                game.media.retain(|(k, _)| *k != kind);
+                game.media.push((kind, path));
+            }
+            Err(e) => {
+                failures += 1;
+                if failures == IMAGE_FAILURES {
+                    tracing::warn!("images of {}: {e:#}; the rest next time", host.name);
+                    break;
+                }
+            }
+        }
+    }
+    if downloaded {
+        store(&host.id, &games)?;
+    }
+    Ok(report)
+}
+
+fn image_stem(game: &str, kind: &str) -> String {
+    format!("{}-{}", safe_id(game), safe_id(kind))
+}
+
+/// The images already downloaded, by stem, and whether each is recent enough to keep as it is.
+fn cached_images(dir: &Path) -> HashMap<String, (PathBuf, bool)> {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return HashMap::new();
+    };
+    entries
+        .flatten()
+        .filter_map(|e| {
+            let path = e.path();
+            if path.extension()? == "part" {
+                return None;
+            }
+            let stem = path.file_stem()?.to_str()?.to_string();
+            let fresh = e
+                .metadata()
+                .and_then(|m| m.modified())
+                .is_ok_and(|t| t.elapsed().map_or(true, |age| age < IMAGE_MAX_AGE));
+            Some((stem, (path, fresh)))
+        })
+        .collect()
+}
+
+/// Written aside then renamed: an interrupted download never passes for an image.
+fn save_image(dir: &Path, stem: &str, bytes: &[u8]) -> anyhow::Result<PathBuf> {
+    let part = dir.join(format!("{stem}.part"));
+    let path = dir.join(format!("{stem}.{}", image_extension(bytes)));
+    std::fs::write(&part, bytes)?;
+    std::fs::rename(&part, &path)?;
+    Ok(path)
 }
 
 fn safe_id(id: &str) -> String {
@@ -322,6 +394,8 @@ mod tests {
     struct FakeHost {
         code: Mutex<Option<String>>,
         image: PathBuf,
+        /// Images asked for.
+        images: Mutex<u32>,
         downloads: Mutex<DownloadsView>,
         installed: Mutex<Vec<String>>,
     }
@@ -356,6 +430,7 @@ mod tests {
         }
 
         fn image(&self, game: &str, kind: &str) -> Option<PathBuf> {
+            *self.images.lock().unwrap() += 1;
             (game == "1" && kind == "cover").then(|| self.image.clone())
         }
 
@@ -403,6 +478,7 @@ mod tests {
         let host = Arc::new(FakeHost {
             code: Mutex::new(None),
             image,
+            images: Mutex::new(0),
             downloads: Mutex::new(DownloadsView {
                 items: vec![RemoteDownload::new(&download, Some("1".into()))],
                 completed: Vec::new(),
@@ -490,7 +566,24 @@ mod tests {
         let (host, _, secrets) = paired(&tmp, &server);
         let mut lib = gu_library::Library::open_in_memory().unwrap();
         let media = tmp.path().join("media");
-        let out = sync_hosts(&mut lib, &media, std::slice::from_ref(&host), &secrets, 10);
+        let covers = Mutex::new(Vec::new());
+        let sync = |lib: &mut gu_library::Library| {
+            sync_hosts(
+                &mut |id, games| {
+                    covers.lock().unwrap().push(games[0].media.len());
+                    Ok(lib.sync_remote(id, games, 10)?)
+                },
+                &media,
+                std::slice::from_ref(&host),
+                &secrets,
+            )
+        };
+        let out = sync(&mut lib);
+        assert_eq!(
+            *covers.lock().unwrap(),
+            [0, 1],
+            "the games are stored before their images are downloaded"
+        );
         assert_eq!(out[0].error, None);
         assert_eq!(out[0].report.added, 1);
         let games = lib.list_games(&gu_library::GameQuery::default()).unwrap();
@@ -501,8 +594,15 @@ mod tests {
             .unwrap()
             .count();
         assert_eq!(files, 1, "the cover was downloaded");
+        assert_eq!(sync(&mut lib)[0].report.updated, 1);
+        assert_eq!(
+            *server.host.images.lock().unwrap(),
+            1,
+            "an image already here is not downloaded again"
+        );
+        assert_eq!(*covers.lock().unwrap(), [0, 1, 1], "and is kept");
         server.handle.stop();
-        let again = sync_hosts(&mut lib, &media, &[host], &secrets, 20);
+        let again = sync(&mut lib);
         assert!(
             again[0].error.is_some(),
             "an unreachable host changes nothing"
