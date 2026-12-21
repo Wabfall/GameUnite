@@ -76,6 +76,25 @@ pub fn devices(app: &AppHandle) -> Vec<Device> {
         .unwrap_or_default()
 }
 
+/// The pairing code still waiting, for an interface that was not listening when it was made.
+pub fn pending_code(app: &AppHandle) -> Option<PairingCode> {
+    let state = app.state::<AppState>();
+    let running = state.remote.lock().unwrap_or_else(|e| e.into_inner());
+    let pairing = running
+        .as_ref()?
+        .pairing
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or_default();
+    pairing.pending(now).map(|(code, client)| PairingCode {
+        code: code.to_string(),
+        client: client.to_string(),
+    })
+}
+
 pub fn revoke(app: &AppHandle, id: &str) -> anyhow::Result<()> {
     let state = app.state::<AppState>();
     let running = state.remote.lock().unwrap_or_else(|e| e.into_inner());
@@ -288,14 +307,19 @@ impl HostApi for RemoteHost {
                 client: client.to_string(),
             },
         );
-        let hidden = self
+        // Hidden, minimised or behind another window (a game in full screen): the code would be
+        // shown where nobody sees it, so a system notification carries it too.
+        let unseen = self
             .app
             .get_webview_window("main")
-            .and_then(|w| w.is_visible().ok())
-            .map(|visible| !visible)
+            .map(|w| {
+                !w.is_visible().unwrap_or(true)
+                    || w.is_minimized().unwrap_or(false)
+                    || !w.is_focused().unwrap_or(true)
+            })
             .unwrap_or(false);
         // Under the end-to-end bridge the window is hidden on purpose: no system notification.
-        if hidden && !crate::foreground::hidden() {
+        if unseen && !crate::foreground::hidden() {
             use tauri_plugin_notification::NotificationExt;
             let _ = self
                 .app

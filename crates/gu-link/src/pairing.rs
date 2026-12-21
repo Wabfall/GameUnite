@@ -190,6 +190,15 @@ impl Pairing {
         &self.devices
     }
 
+    /// The code still waiting at `now` and the device it is for: the host shows it again when its
+    /// interface was not listening yet (the request came while it started) or was reloaded.
+    pub fn pending(&self, now: i64) -> Option<(&str, &str)> {
+        self.pending
+            .as_ref()
+            .filter(|p| now.saturating_sub(p.started) <= CODE_TTL_S && p.attempts < MAX_ATTEMPTS)
+            .map(|p| (p.code.as_str(), p.name.as_str()))
+    }
+
     /// The device holding this token, if any.
     pub fn check(&self, token: &str) -> Option<&Device> {
         let hash = sha256_hex(token);
@@ -269,6 +278,18 @@ mod tests {
             p.finish(&code, 202, &mut fixed_rng(12)).is_err(),
             "locked after 5 wrong attempts"
         );
+    }
+
+    #[test]
+    fn the_pending_code_is_readable_until_it_is_spent() {
+        let mut p = Pairing::default();
+        assert_eq!(p.pending(0), None);
+        let code = p.start("Mac", 0, &mut fixed_rng(1)).unwrap();
+        assert_eq!(p.pending(CODE_TTL_S), Some((code.as_str(), "Mac")));
+        assert_eq!(p.pending(CODE_TTL_S + 1), None, "expired");
+        let code = p.start("Mac", 200, &mut fixed_rng(2)).unwrap();
+        p.finish(&code, 201, &mut fixed_rng(3)).unwrap();
+        assert_eq!(p.pending(201), None, "used");
     }
 
     #[test]

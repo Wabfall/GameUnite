@@ -390,6 +390,7 @@ pub fn run() {
             commands_setup::setup_reset,
             commands_remote::remote_status,
             commands_remote::remote_devices,
+            commands_remote::remote_pairing_pending,
             commands_remote::remote_revoke,
             commands_remote::remote_apollo_status,
             commands_remote::remote_add_apollo,
