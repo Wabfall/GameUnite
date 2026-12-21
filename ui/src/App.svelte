@@ -576,6 +576,19 @@
       else if (e.pointerType === "mouse" && e.type === "pointerdown") ui.lastInput = "mouse";
     };
     document.addEventListener("pointerdown", lastPointer, true);
+    const showPairing = (p: PairingCode) => {
+      pairing = p;
+      clearTimeout(pairingTimer);
+      pairingTimer = setTimeout(() => (pairing = null), 125_000);
+    };
+    const pairingListener = events.remotePairingCode(showPairing);
+    // A request that came before this page listened (GameUnite was starting) still has its code.
+    void pairingListener
+      .then(() => api.remotePairingPending())
+      .then((p) => {
+        if (p && !pairing) showPairing(p);
+      })
+      .catch(() => {});
     const unlisten = [
       events.nav(handleNav),
       events.padChanged((p) => (ui.pad = p.connected ? { kind: p.kind, name: p.name } : null)),
@@ -619,11 +632,7 @@
         ui.notify(t("emu.updates.toast", { names: list.map((u) => u.name).join(", ") })),
       ),
       events.scrapeProgress((x) => (ui.scrapeStatus = x)),
-      events.remotePairingCode((p) => {
-        pairing = p;
-        clearTimeout(pairingTimer);
-        pairingTimer = setTimeout(() => (pairing = null), 125_000);
-      }),
+      pairingListener,
       events.remoteDevicesChanged(() => ui.settingsVersion++),
       events.remoteHostsChanged(() => ui.settingsVersion++),
       events.remoteLaunchStep((e) => {

@@ -266,6 +266,8 @@ export const api = {
   openPath: (path: string) => invoke<void>("open_path", { path }),
   remoteStatus: () => invoke<RemoteStatus>("remote_status"),
   remoteDevices: () => invoke<DeviceView[]>("remote_devices"),
+  /** The pairing code waiting on this host, if any. */
+  remotePairingPending: () => invoke<PairingCode | null>("remote_pairing_pending"),
   remoteRevoke: (id: string) => invoke<void>("remote_revoke", { id }),
   remoteApolloStatus: () => invoke<ApolloStatus>("remote_apollo_status"),
   remoteAddApollo: () => invoke<ApolloStatus>("remote_add_apollo"),
