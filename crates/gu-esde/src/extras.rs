@@ -276,7 +276,7 @@ fn is_disc_image(head: &[u8]) -> bool {
 }
 
 /// Files a sheet names, relative to the system folder.
-fn sheet_files(text: &str, sheet: &str, gdi: bool) -> Vec<String> {
+pub fn sheet_files(text: &str, sheet: &str, gdi: bool) -> Vec<String> {
     let dir = sheet.rsplit_once('/').map(|(d, _)| d);
     text.lines()
         .filter_map(|l| {

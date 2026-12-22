@@ -275,7 +275,7 @@ impl Library {
                     let games: Vec<(String, String)> = self
                         .conn
                         .prepare(
-                            "SELECT g.system_id, g.path FROM collection_games cg JOIN games g ON g.id = cg.game_id \
+                            "SELECT COALESCE(g.kept_in, g.system_id), g.path FROM collection_games cg JOIN games g ON g.id = cg.game_id \
                              WHERE cg.collection_id = ?1 AND g.source = 'esde' ORDER BY cg.position, g.sort_name",
                         )?
                         .query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))?

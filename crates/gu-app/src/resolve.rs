@@ -2,6 +2,7 @@
 //! disc of a playlist, or store URI.
 
 use crate::pipeline::{system_dir, Sources, PC_SYSTEM};
+use crate::roots::SystemDir;
 use anyhow::{anyhow, bail, Context};
 use gu_core::{GameId, Loc};
 use gu_esde::m3u::{is_m3u, m3u_discs};
@@ -94,16 +95,20 @@ fn prefs_of(lib: &Library, id: GameId) -> anyhow::Result<LaunchPrefs> {
 
 /// The system folder and the root of a game, from the library roots.
 fn launch_dirs(src: &Sources, p: &LaunchPrefs, def: &SystemDef) -> (Loc, Loc) {
-    if let Some(d) = src
-        .dirs
-        .iter()
-        .find(|d| d.root_id == p.root_id && d.system == p.system_id)
-    {
+    let folder = p.kept_in.as_deref().unwrap_or(&p.system_id);
+    let of_system = || src.dirs.iter().filter(|d| d.system == folder);
+    // Loose files and mixed folders name their games; a console's own folder does not.
+    let named = |d: &&SystemDir| d.only.as_ref().is_some_and(|o| o.contains(&p.path));
+    let found = of_system()
+        .filter(|d| d.root_id == p.root_id)
+        .find(named)
+        .or_else(|| of_system().find(|d| d.root_id == p.root_id && d.only.is_none()))
+        .or_else(|| of_system().find(|d| d.root_id == p.root_id))
+        .or_else(|| of_system().next());
+    if let Some(d) = found {
         return (d.dir.clone(), d.root.clone());
     }
-    if let Some(d) = src.dirs.iter().find(|d| d.system == p.system_id) {
-        return (d.dir.clone(), d.root.clone());
-    }
+    let def = src.systems.iter().find(|s| s.name == folder).unwrap_or(def);
     (
         Loc::Path(system_dir(def, &src.rom_root)),
         Loc::Path(src.rom_root.clone()),
@@ -1019,6 +1024,30 @@ mod tests {
         .unwrap();
         let id = lib.game_id("snes", "A.zip").unwrap().unwrap();
         (lib, id)
+    }
+
+    #[test]
+    fn a_game_starts_from_the_folder_that_holds_it() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut src = source(tmp.path());
+        let (lib, id) = library();
+        let dir = |system: &str, folder: &str, only: Option<&str>| SystemDir {
+            root_id: "main".into(),
+            root: Loc::Path(tmp.path().join("roms")),
+            system: system.into(),
+            dir: Loc::Path(tmp.path().join("roms").join(folder)),
+            only: only.map(|f| vec![f.to_string()]),
+        };
+        src.dirs.push(dir("psx", "PlayStation", None));
+        src.dirs.push(dir("snes", "Downloads", Some("Loose.zip")));
+        let mut p = lib.launch_prefs(id).unwrap().unwrap();
+        let at = |p: &LaunchPrefs| launch_dirs(&src, p, &src.systems[0]).0;
+        let roms = |f: &str| Loc::Path(tmp.path().join("roms").join(f));
+        assert_eq!(at(&p), roms("snes"));
+        p.path = "Loose.zip".into();
+        assert_eq!(at(&p), roms("Downloads"), "a mixed folder names its games");
+        p.kept_in = Some("psx".into());
+        assert_eq!(at(&p), roms("PlayStation"), "a corrected console");
     }
 
     fn rules_with_retroarch_only() -> FindRules {

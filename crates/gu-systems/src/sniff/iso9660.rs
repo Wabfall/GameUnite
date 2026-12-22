@@ -1,19 +1,24 @@
 //! Minimal ISO 9660 reader: the root directory and one small file, on a few kilobytes.
 
 use std::fs::File;
-use std::io::{BufReader, Cursor, Read, Seek, SeekFrom};
+use std::io::{BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
 
 /// Read + Seek without naming the concrete reader (a file, a decompressed CHD…).
 pub trait ReadSeek: Read + Seek {}
 impl<T: Read + Seek> ReadSeek for T {}
 
-/// A disc image read sector by sector: `sector` bytes per sector, user data at `offset`.
+/// A disc image read sector by sector: one every `stride` bytes, 2048 bytes of user data at
+/// `offset` in each (raw CD sectors carry a header, those of a CHD their subcode too).
 pub struct Image {
     reader: Box<dyn ReadSeek>,
-    sector: u64,
+    stride: u64,
     offset: u64,
 }
+
+const DATA: usize = 2048;
+/// More than any root directory of a console disc.
+const MAX_DIR: usize = 64 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Entry {
@@ -32,52 +37,44 @@ impl Image {
         )
     }
 
-    /// An image already decompressed in memory (CHD).
-    pub fn from_bytes(data: Vec<u8>, layouts: &[(u64, u64)]) -> Option<Image> {
-        Self::detect(Box::new(Cursor::new(data)), layouts)
-    }
-
-    fn detect(mut reader: Box<dyn ReadSeek>, layouts: &[(u64, u64)]) -> Option<Image> {
-        for &(sector, offset) in layouts {
-            if reader
-                .seek(SeekFrom::Start(sector * 16 + 1))
-                .and_then(|_| {
-                    let mut magic = [0u8; 5];
-                    reader.read_exact(&mut magic)?;
-                    Ok(magic == *b"CD001")
-                })
-                .unwrap_or(false)
-            {
-                return Some(Image {
-                    reader,
-                    sector,
-                    offset,
-                });
+    /// The first `(stride, offset)` where the volume descriptor is.
+    pub fn detect(reader: Box<dyn ReadSeek>, layouts: &[(u64, u64)]) -> Option<Image> {
+        let mut img = Image {
+            reader,
+            stride: 0,
+            offset: 0,
+        };
+        for &(stride, offset) in layouts {
+            (img.stride, img.offset) = (stride, offset);
+            if img.read(16, 6).is_some_and(|d| &d[1..] == b"CD001") {
+                return Some(img);
             }
         }
         None
     }
 
-    fn read_at(&mut self, pos: u64, len: usize) -> Option<Vec<u8>> {
-        let mut buf = vec![0u8; len];
-        self.reader.seek(SeekFrom::Start(pos)).ok()?;
-        self.reader.read_exact(&mut buf).ok()?;
-        Some(buf)
+    /// `len` bytes of user data from sector `lba` on.
+    fn read(&mut self, lba: u32, len: usize) -> Option<Vec<u8>> {
+        let mut out = vec![0u8; len];
+        for (i, part) in out.chunks_mut(DATA).enumerate() {
+            let at = (u64::from(lba) + i as u64) * self.stride + self.offset;
+            self.reader.seek(SeekFrom::Start(at)).ok()?;
+            self.reader.read_exact(part).ok()?;
+        }
+        Some(out)
     }
 
     /// A name in the root directory, without its `;1` version.
     pub fn root_entry(&mut self, name: &str) -> Option<Entry> {
-        let pvd = self.read_at(16 * self.sector, 2048)?;
+        let pvd = self.read(16, DATA)?;
         let root = record(pvd.get(156..)?)?;
-        let size = (root.0.size as usize).min(4096);
-        let dir = self.read_at(u64::from(root.0.lba) * self.sector, size)?;
+        let dir = self.read(root.0.lba, (root.0.size as usize).min(MAX_DIR))?;
         entries(&dir, name)
     }
 
     /// Reads at most `max` bytes of a file entry.
     pub fn read_file(&mut self, e: &Entry, max: usize) -> Option<Vec<u8>> {
-        let len = (e.size as usize).min(max);
-        self.read_at(u64::from(e.lba) * self.sector + self.offset, len)
+        self.read(e.lba, (e.size as usize).min(max))
     }
 }
 
@@ -150,6 +147,19 @@ pub mod tests {
         buf[start..start + dir.len()].copy_from_slice(&dir);
         let mut f = tempfile::Builder::new().suffix(".iso").tempfile().unwrap();
         f.write_all(&buf).unwrap();
+        f
+    }
+
+    /// The same disc as raw 2352-byte sectors, their data at `offset`.
+    pub fn raw_image(files: &[(&str, &[u8])], offset: usize) -> tempfile::NamedTempFile {
+        use std::io::Write;
+        let iso = std::fs::read(image(files).path()).unwrap();
+        let mut f = tempfile::Builder::new().suffix(".bin").tempfile().unwrap();
+        for data in iso.chunks(2048) {
+            let mut sector = vec![0u8; 2352];
+            sector[offset..offset + data.len()].copy_from_slice(data);
+            f.write_all(&sector).unwrap();
+        }
         f
     }
 

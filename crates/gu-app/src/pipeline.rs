@@ -1,6 +1,7 @@
 //! From ES-DE and PC stores to an import batch.
 
 use crate::android_apps::{self, AppEntry};
+use crate::misplaced::{self, DiscCache};
 use crate::roots::{self, SystemDir};
 use crate::settings::Settings;
 use gu_core::{AppPaths, FsStorage, GameMeta, Loc, MediaKind, Storage, SystemInfo};
@@ -561,7 +562,76 @@ pub fn build_batch(
     hide_store_duplicates: bool,
     gu_media_root: &Path,
 ) -> (ImportBatch, Vec<String>) {
-    build_batch_with_android(src, pc_games, &[], hide_store_duplicates, gu_media_root)
+    let mut discs = DiscCache::default();
+    build_batch_with_android(
+        src,
+        pc_games,
+        &[],
+        hide_store_duplicates,
+        gu_media_root,
+        &mut discs,
+    )
+}
+
+/// The games found in one system's folders.
+struct Scanned {
+    system: ImportSystem,
+    /// Games named after their file (no gamelist name).
+    unnamed: HashSet<String>,
+}
+
+/// The system a disc of `family` is listed in: the one the player has a folder for, else the
+/// first this device can start.
+fn home_of<'s>(src: &'s Sources, family: &[&str]) -> Option<&'s SystemDef> {
+    let known = |id: &&&str| src.systems.iter().find(|s| s.name == **id);
+    family
+        .iter()
+        .find(|id| src.dirs.iter().any(|d| d.system == **id) && known(id).is_some())
+        .or_else(|| family.iter().find(|id| known(id).is_some()))
+        .and_then(|id| known(&id))
+}
+
+/// Lists each misplaced game under its own console. One whose path is already taken there stays
+/// where its file is: two games never become one.
+fn rehome(src: &Sources, scanned: &mut Vec<Scanned>, moved: Vec<(&SystemDef, ImportGame, bool)>) {
+    for (def, mut game, unnamed) in moved {
+        let at = scanned.iter().position(|s| s.system.info.id == def.name);
+        let taken = at.is_some_and(|i| {
+            let there = &scanned[i].system.games;
+            there
+                .iter()
+                .any(|g| g.path.eq_ignore_ascii_case(&game.path))
+        });
+        let to = if taken {
+            let folder = game.kept_in.take();
+            scanned
+                .iter()
+                .position(|s| Some(&s.system.info.id) == folder.as_ref())
+        } else if at.is_some() {
+            at
+        } else {
+            let order = src.systems.iter().position(|s| s.name == def.name);
+            let order = order.unwrap_or(src.systems.len());
+            let dir = system_dir(def, &src.rom_root);
+            scanned.push(Scanned {
+                system: ImportSystem {
+                    info: catalog_system_info(src, def, dir, order as i64),
+                    alt_emulator: None,
+                    games: Vec::new(),
+                },
+                unnamed: HashSet::new(),
+            });
+            Some(scanned.len() - 1)
+        };
+        let Some(to) = to else {
+            continue;
+        };
+        if unnamed {
+            scanned[to].unnamed.insert(game.path.clone());
+        }
+        scanned[to].system.games.push(game);
+    }
+    scanned.sort_by_key(|s| s.system.info.sort_order);
 }
 
 /// [`build_batch`] plus the installed Android apps (already selected): appended to the
@@ -572,9 +642,11 @@ pub fn build_batch_with_android(
     android: &[AppEntry],
     hide_store_duplicates: bool,
     gu_media_root: &Path,
+    discs_read: &mut DiscCache,
 ) -> (ImportBatch, Vec<String>) {
     let mut warnings = Vec::new();
-    let mut systems = Vec::new();
+    let mut scanned: Vec<Scanned> = Vec::new();
+    let mut moved: Vec<(&SystemDef, ImportGame, bool)> = Vec::new();
     for (order, def) in src.systems.iter().enumerate() {
         if def.name == PC_SYSTEM {
             warnings.push(format!(
@@ -654,6 +726,12 @@ pub fn build_batch_with_android(
             // Discs without a playlist: the first one is the game.
             let sets = disc_sets(&roms);
             let later: HashSet<&String> = sets.values().flat_map(|s| &s[1..]).collect();
+            let storage = src.storage.as_ref();
+            // Loose files and mixed folders were already told apart by their content.
+            let elsewhere = match d.only {
+                None => misplaced::find(storage, discs_read, &def.name, &d.dir, &roms),
+                Some(_) => HashMap::new(),
+            };
             for rom in &roms {
                 if later.contains(&rom.rel_path) {
                     continue;
@@ -676,31 +754,55 @@ pub fn build_batch_with_android(
                 if sets.contains_key(&rom.rel_path) {
                     g.meta.name = gu_core::title::without_disc(&g.meta.name);
                 }
-                if by_path
+                let no_name = by_path
                     .get(&rom.rel_path.to_lowercase())
-                    .is_none_or(|e| e.name.is_none())
-                {
+                    .is_none_or(|e| e.name.is_none());
+                g.root_id = d.root_id.clone();
+                let home = elsewhere.get(&rom.rel_path);
+                if let Some(home) = home.and_then(|family| home_of(src, family)) {
+                    g.kept_in = Some(def.name.clone());
+                    // Media fetched since then are in the right console's folder.
+                    let own = [gu_media_root, src.media_root.as_path()]
+                        .map(|root| MediaIndex::build(root, &home.name));
+                    let own = merged_media(&[&own[0], &own[1]], &rom.rel_path, rom.is_dir);
+                    g.media.retain(|(k, _)| !own.iter().any(|(o, _)| o == k));
+                    g.media.extend(own);
+                    // An emulator of the other console cannot start it.
+                    let label =
+                        |l: &String| home.commands.iter().any(|c| c.label.as_ref() == Some(l));
+                    g.alt_emulator = g.alt_emulator.filter(label);
+                    moved.push((home, g, no_name));
+                    continue;
+                }
+                if no_name {
                     unnamed.insert(g.path.clone());
                 }
-                g.root_id = d.root_id.clone();
                 games.push(g);
             }
         }
-        if games.is_empty() {
-            continue;
-        }
-        tell_copies_apart(&mut games, &unnamed);
-        systems.push(ImportSystem {
-            info: catalog_system_info(
-                src,
-                def,
-                PathBuf::from(src.storage.display_path(&dirs[0].dir)),
-                order as i64,
-            ),
-            alt_emulator: gamelist.alternative_emulator.clone(),
-            games,
+        scanned.push(Scanned {
+            system: ImportSystem {
+                info: catalog_system_info(
+                    src,
+                    def,
+                    PathBuf::from(src.storage.display_path(&dirs[0].dir)),
+                    order as i64,
+                ),
+                alt_emulator: gamelist.alternative_emulator.clone(),
+                games,
+            },
+            unnamed,
         });
     }
+    rehome(src, &mut scanned, moved);
+    let mut systems: Vec<ImportSystem> = scanned
+        .into_iter()
+        .map(|mut s| {
+            tell_copies_apart(&mut s.system.games, &s.unnamed);
+            s.system
+        })
+        .filter(|s| !s.games.is_empty())
+        .collect();
     if !android.is_empty() {
         match systems
             .iter_mut()
@@ -814,13 +916,18 @@ pub fn run_import_with_steam(
         &paths.steam_cache_dir(),
         settings.language.as_deref(),
     );
+    let mut discs = DiscCache::load(&paths.cache_dir.join("discs.json"));
     let (batch, more) = build_batch_with_android(
         &src,
         &pc,
         android,
         pc_settings.hide_esde_duplicates,
         &paths.media_dir(),
+        &mut discs,
     );
+    if let Err(e) = discs.save() {
+        tracing::warn!("disc cache: {e}");
+    }
     let mut warnings = src.warnings.clone();
     warnings.extend(more);
     paths.ensure_dirs()?;
@@ -1139,6 +1246,79 @@ start \"\" \"steam://rungameid/812140\"
         );
     }
 
+    /// The first bytes of an `EBOOT.PBP` of that kind: a small file with a sure console.
+    fn pbp(kind: &[u8; 8]) -> Vec<u8> {
+        let mut b = vec![0u8; 0x28];
+        b[..4].copy_from_slice(b"\0PBP");
+        b[0x24..].copy_from_slice(&0x28u32.to_le_bytes());
+        b.extend_from_slice(kind);
+        b
+    }
+
+    fn saturn_disc() -> Vec<u8> {
+        let mut b = b"SEGA SEGASATURN ".to_vec();
+        b.resize(4096, 0);
+        b
+    }
+
+    #[test]
+    fn a_disc_in_the_wrong_folder_is_listed_under_its_console() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (psp, psx, saturn) = (pbp(b"NPUMDIMG"), pbp(b"PSISOIMG"), saturn_disc());
+        let list = tmp.path().join("data/gamelists/psx");
+        std::fs::create_dir_all(&list).unwrap();
+        std::fs::write(
+            list.join("gamelist.xml"),
+            "<gameList><game><path>./Crisis Core.pbp</path><name>Crisis Core</name>\
+             <desc>Zack.</desc><altemulator>Old</altemulator></game></gameList>",
+        )
+        .unwrap();
+        let mut src = sources_with(
+            tmp.path(),
+            &[
+                ("psx", &[".pbp", ".iso"]),
+                ("psp", &[".pbp"]),
+                ("saturn", &[".iso"]),
+                ("mysaturn", &[".pbp"]),
+            ],
+            &[
+                ("psx/Crisis Core.pbp", &psp),
+                ("psx/Ridge Racer.pbp", &psx),
+                ("psx/Same.pbp", &psp),
+                ("psx/Nights.iso", &saturn),
+                ("psx/Homebrew.iso", b"unknown"),
+                ("psp/Same.pbp", &psp),
+                ("mysaturn/Custom.pbp", &psp),
+            ],
+        );
+        // No Saturn folder: the console appears for its only game.
+        src.dirs.retain(|d| d.system != "saturn");
+        let mut cache = DiscCache::load(&tmp.path().join("cache/discs.json"));
+        let read = |cache: &mut DiscCache| {
+            build_batch_with_android(&src, &[], &[], true, &tmp.path().join("gu"), cache).0
+        };
+        let batch = read(&mut cache);
+        assert_eq!(names(&batch, "psx"), ["Homebrew", "Ridge Racer", "Same"]);
+        assert_eq!(names(&batch, "psp"), ["Same", "Crisis Core"]);
+        assert_eq!(names(&batch, "saturn"), ["Nights"]);
+        assert_eq!(names(&batch, "mysaturn"), ["Custom"], "the player's own");
+        let order: Vec<_> = batch.systems.iter().map(|s| s.info.id.as_str()).collect();
+        assert_eq!(order, ["psx", "psp", "saturn", "mysaturn"]);
+        let core = &batch.systems[1].games[1];
+        assert_eq!(core.kept_in.as_deref(), Some("psx"));
+        assert_eq!(core.meta.description.as_deref(), Some("Zack."));
+        assert_eq!(core.alt_emulator, None, "a PlayStation emulator");
+        assert_eq!(batch.systems[0].games[2].kept_in, None);
+        // The answers are kept: the same without opening the files again.
+        cache.save().unwrap();
+        let f = tmp.path().join("roms/psx/Crisis Core.pbp");
+        std::fs::write(&f, vec![0u8; psp.len()]).unwrap();
+        let mut again = DiscCache::load(&tmp.path().join("cache/discs.json"));
+        assert_eq!(read(&mut again), batch);
+        std::fs::write(&f, b"another file").unwrap();
+        assert_eq!(names(&read(&mut again), "psp"), ["Same"]);
+    }
+
     #[test]
     fn a_rom_hack_keeps_its_name() {
         let tmp = tempfile::tempdir().unwrap();
@@ -1280,6 +1460,7 @@ start \"\" \"steam://rungameid/812140\"
             &apps,
             true,
             &tmp.path().join("gu"),
+            &mut DiscCache::default(),
         );
         let ids: Vec<_> = batch.systems.iter().map(|s| s.info.id.as_str()).collect();
         assert_eq!(ids, vec!["androidgames", PC_SYSTEM]);
@@ -1309,7 +1490,14 @@ start \"\" \"steam://rungameid/812140\"
             platforms: vec!["androidgames".into()],
         }];
         let apps = [android_app("a.pkg", "Apple")];
-        let (batch, _) = build_batch_with_android(&src, &[], &apps, true, &tmp.path().join("gu"));
+        let (batch, _) = build_batch_with_android(
+            &src,
+            &[],
+            &apps,
+            true,
+            &tmp.path().join("gu"),
+            &mut DiscCache::default(),
+        );
         assert_eq!(batch.systems.len(), 1);
         let paths: Vec<_> = batch.systems[0]
             .games

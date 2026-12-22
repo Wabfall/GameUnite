@@ -43,8 +43,11 @@ pub fn by_signature(head: &[u8]) -> Option<&'static str> {
     None
 }
 
-/// PlayStation and PSP discs, by the files in their ISO 9660 root directory.
+/// PlayStation 1 to 3 and PSP discs, by the files in their ISO 9660 root directory.
 pub fn by_iso(img: &mut Image) -> Option<&'static str> {
+    if img.root_entry("PS3_DISC.SFB").is_some() || img.root_entry("PS3_GAME").is_some() {
+        return Some("ps3");
+    }
     if let Some(e) = img.root_entry("SYSTEM.CNF") {
         let boot = img.read_file(&e, 4096).unwrap_or_default();
         let boot = String::from_utf8_lossy(&boot).to_uppercase();
@@ -59,4 +62,20 @@ pub fn by_iso(img: &mut Image) -> Option<&'static str> {
         return Some("psp");
     }
     None
+}
+
+/// An `EBOOT.PBP`: a PlayStation game converted for the PSP, or a PSP one. What is neither
+/// (homebrew) stays unknown.
+pub fn by_pbp(read: impl Fn(u64, usize) -> Option<Vec<u8>>) -> Option<&'static str> {
+    let head = read(0, 0x28)?;
+    if !head.starts_with(b"\0PBP") {
+        return None;
+    }
+    let psar = u32::from_le_bytes(head.get(0x24..0x28)?.try_into().ok()?);
+    let kind = read(u64::from(psar), 8)?;
+    match kind.as_slice() {
+        b"PSISOIMG" | b"PSTITLEI" => Some("psx"),
+        b"NPUMDIMG" => Some("psp"),
+        _ => None,
+    }
 }

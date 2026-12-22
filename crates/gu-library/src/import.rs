@@ -1,5 +1,6 @@
 //! Import into the library. Never touches `game_user` rows that exist, nor locked fields.
 
+use crate::scrape::is_default_name;
 use crate::{sort_name, Library, Result};
 use gu_core::{GameMeta, MediaKind, SystemInfo};
 use rusqlite::{params, OptionalExtension, Transaction};
@@ -47,6 +48,9 @@ pub struct ImportGame {
     /// A local game also playable on this host.
     pub remote_alt_host: Option<String>,
     pub remote_alt_game: Option<String>,
+    /// The system whose folder holds the file, when it is not the game's own: `path` is
+    /// relative to that folder.
+    pub kept_in: Option<String>,
     pub media: Vec<(MediaKind, PathBuf)>,
     pub seed_user: Option<SeedUser>,
 }
@@ -69,6 +73,7 @@ impl ImportGame {
             remote_game: None,
             remote_alt_host: None,
             remote_alt_game: None,
+            kept_in: None,
             media: Vec::new(),
             seed_user: None,
         }
@@ -135,14 +140,21 @@ fn update_sql() -> String {
     let sets: Vec<String> = META_FIELDS
         .iter()
         .enumerate()
-        .map(|(i, f)| format!("{f} = CASE WHEN {} THEN {f} ELSE ?{} END", locked(f), i + 2))
+        .map(|(i, f)| {
+            // What a source does not know is not erased: the scraper may have found it.
+            let new = match *f {
+                "name" | "kid_friendly" | "hidden" => format!("?{}", i + 2),
+                _ => format!("COALESCE(?{}, {f})", i + 2),
+            };
+            format!("{f} = CASE WHEN {} THEN {f} ELSE {new} END", locked(f))
+        })
         .collect();
     format!(
         "UPDATE games SET {}, sort_name = CASE WHEN {} THEN sort_name ELSE ?13 END, \
          is_dir = ?14, source = ?15, launch_uri = ?16, alt_emulator = ?17, folderlink = ?18, install_dir = ?20, \
          installed = ?21, install_uri = ?22, root_id = ?23, remote_host = COALESCE(?24, remote_host), \
          remote_game = COALESCE(?25, remote_game), remote_alt_host = COALESCE(?26, remote_alt_host), \
-         remote_alt_game = COALESCE(?27, remote_alt_game), missing_since = NULL, updated_at = ?19 \
+         remote_alt_game = COALESCE(?27, remote_alt_game), kept_in = ?28, missing_since = NULL, updated_at = ?19 \
          WHERE id = ?1",
         sets.join(", "),
         locked("name")
@@ -152,8 +164,8 @@ fn update_sql() -> String {
 const INSERT_SQL: &str = "INSERT INTO games (system_id, path, name, description, release_date, developer, publisher, \
     genre, players_min, players_max, rating, kid_friendly, hidden, sort_name, is_dir, source, launch_uri, \
     alt_emulator, folderlink, install_dir, installed, install_uri, root_id, remote_host, remote_game, \
-    remote_alt_host, remote_alt_game, added_at, updated_at) \
-    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?20, ?20)";
+    remote_alt_host, remote_alt_game, kept_in, added_at, updated_at) \
+    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?20, ?20)";
 
 impl Library {
     /// Marks the store games whose tools report an update (D2). Other games keep `0`.
@@ -186,6 +198,9 @@ impl Library {
         hide_absent_systems(&tx, &ids, now)?;
         for (order, sys) in batch.systems.iter().enumerate() {
             upsert_system(&tx, &sys.info, sys.alt_emulator.as_deref(), order as i64)?;
+        }
+        change_systems(&tx, &batch.systems)?;
+        for sys in &batch.systems {
             let existing = existing_games(&tx, &sys.info.id)?;
             let mut seen = HashSet::new();
             let mut paths = HashSet::new();
@@ -196,8 +211,9 @@ impl Library {
                     continue;
                 }
                 let id = match existing.get(&g.path) {
-                    Some(&id) => {
-                        update_game(&tx, &update, id, g, now)?;
+                    Some((id, name)) => {
+                        let id = *id;
+                        update_game(&tx, &update, id, g, name, now)?;
                         report.updated += 1;
                         id
                     }
@@ -220,7 +236,8 @@ impl Library {
                 }
                 replace_media(&tx, id, &g.media)?;
             }
-            for (path, &old_id) in &existing {
+            for (path, (old_id, _)) in &existing {
+                let old_id = *old_id;
                 if seen.contains(&old_id) {
                     continue;
                 }
@@ -353,10 +370,10 @@ fn upsert_system(tx: &Transaction, s: &SystemInfo, alt: Option<&str>, order: i64
 
 /// The local games of a system. Those of a paired host are not the import's: only
 /// `sync_remote` says when they are gone, so a host asleep loses nothing.
-fn existing_games(tx: &Transaction, system: &str) -> Result<HashMap<String, i64>> {
-    let mut stmt =
-        tx.prepare("SELECT path, id FROM games WHERE system_id = ?1 AND remote_host IS NULL")?;
-    let rows = stmt.query_map([system], |r| Ok((r.get(0)?, r.get(1)?)))?;
+fn existing_games(tx: &Transaction, system: &str) -> Result<HashMap<String, (i64, String)>> {
+    let mut stmt = tx
+        .prepare("SELECT path, id, name FROM games WHERE system_id = ?1 AND remote_host IS NULL")?;
+    let rows = stmt.query_map([system], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?))))?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
@@ -390,16 +407,93 @@ fn insert_game(tx: &Transaction, system: &str, g: &ImportGame, now: i64) -> Resu
         g.remote_host,
         g.remote_game,
         g.remote_alt_host,
-        g.remote_alt_game
+        g.remote_alt_game,
+        g.kept_in
     ])?;
     Ok(tx.last_insert_rowid())
 }
 
-fn update_game(tx: &Transaction, sql: &str, id: i64, g: &ImportGame, now: i64) -> Result<()> {
+/// The name after an import: a name made from the file gives way to the one the scraper found,
+/// except on a ROM hack (sites only know the original game) and on a copy told apart by a tag.
+fn kept_name<'a>(g: &'a ImportGame, known: &'a str) -> &'a str {
+    let new = g.meta.name.as_str();
+    let found = is_default_name(new, &g.path)
+        && !is_default_name(known, &g.path)
+        && gu_core::title::hack_name(gu_core::title::stem(&g.path), known).is_none();
+    let tagged = new
+        .strip_prefix(known)
+        .is_some_and(|rest| rest.starts_with(" ("));
+    if found && !tagged {
+        known
+    } else {
+        new
+    }
+}
+
+/// A file whose console was corrected since the last import keeps its game: play time,
+/// favourite, collections. What the scraper asked for the wrong console is asked again.
+fn change_systems(tx: &Transaction, systems: &[ImportSystem]) -> Result<()> {
+    let mut corrected: HashMap<(String, String), String> = HashMap::new();
+    for sys in systems {
+        for g in &sys.games {
+            if let Some(folder) = &g.kept_in {
+                corrected.insert((folder.clone(), g.path.clone()), sys.info.id.clone());
+            }
+        }
+    }
+    let known: Vec<(i64, String, String, Option<String>)> = tx
+        .prepare(
+            "SELECT id, system_id, path, kept_in FROM games WHERE remote_host IS NULL \
+             AND (kept_in IS NOT NULL OR ?1)",
+        )?
+        .query_map([!corrected.is_empty()], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    let listed: HashSet<(&str, &str)> = systems
+        .iter()
+        .flat_map(|s| {
+            s.games
+                .iter()
+                .filter(|g| g.kept_in.is_none())
+                .map(|g| (s.info.id.as_str(), g.path.as_str()))
+        })
+        .collect();
+    for (id, system, path, kept_in) in known {
+        let folder = kept_in.as_deref().unwrap_or(&system);
+        let to = match corrected.get(&(folder.to_string(), path.clone())) {
+            Some(to) => to.as_str(),
+            // Back in its folder's console.
+            None if kept_in.is_some() && listed.contains(&(folder, path.as_str())) => folder,
+            None => continue,
+        };
+        if to == system {
+            continue;
+        }
+        let moved = tx.execute(
+            "UPDATE OR IGNORE games SET system_id = ?2, kept_in = ?3 WHERE id = ?1",
+            params![id, to, (to != folder).then_some(folder)],
+        )?;
+        if moved > 0 {
+            tx.execute("DELETE FROM scrape_state WHERE game_id = ?1", [id])?;
+        }
+    }
+    Ok(())
+}
+
+fn update_game(
+    tx: &Transaction,
+    sql: &str,
+    id: i64,
+    g: &ImportGame,
+    known: &str,
+    now: i64,
+) -> Result<()> {
     let m = &g.meta;
+    let name = kept_name(g, known);
     tx.prepare_cached(sql)?.execute(params![
         id,
-        m.name,
+        name,
         m.description,
         m.release_date,
         m.developer,
@@ -410,7 +504,7 @@ fn update_game(tx: &Transaction, sql: &str, id: i64, g: &ImportGame, now: i64) -
         m.rating,
         m.kid_friendly,
         m.hidden,
-        sort_name(&m.name),
+        sort_name(name),
         g.is_dir,
         g.source,
         g.launch_uri,
@@ -424,7 +518,8 @@ fn update_game(tx: &Transaction, sql: &str, id: i64, g: &ImportGame, now: i64) -
         g.remote_host,
         g.remote_game,
         g.remote_alt_host,
-        g.remote_alt_game
+        g.remote_alt_game,
+        g.kept_in
     ])?;
     Ok(())
 }
@@ -470,6 +565,16 @@ fn reattach(tx: &Transaction, old: i64, new: i64) -> Result<()> {
             )?;
         }
     }
+    // So does what the scraper found, which it will not be asked again.
+    let found: Vec<String> = META_FIELDS
+        .iter()
+        .filter(|f| !matches!(**f, "name" | "kid_friendly" | "hidden"))
+        .map(|f| format!("{f} = COALESCE({f}, (SELECT {f} FROM games WHERE id = ?1))"))
+        .collect();
+    tx.execute(
+        &format!("UPDATE games SET {} WHERE id = ?2", found.join(", ")),
+        [old, new],
+    )?;
     tx.execute(
         "UPDATE games SET added_at = (SELECT added_at FROM games WHERE id = ?1) WHERE id = ?2",
         [old, new],
@@ -532,7 +637,10 @@ fn sync_collections(tx: &Transaction, cols: &[ImportCollection]) -> Result<()> {
         [],
         |r| r.get(0),
     )?;
-    let mut find = tx.prepare_cached("SELECT id FROM games WHERE system_id = ?1 AND path = ?2")?;
+    let mut find = tx.prepare_cached(
+        "SELECT id FROM games WHERE path = ?2 AND (system_id = ?1 OR kept_in = ?1) \
+         ORDER BY system_id = ?1 DESC",
+    )?;
     let mut renamed = Renamed::default();
     let mut add = tx.prepare_cached(
         "INSERT OR IGNORE INTO collection_games (collection_id, game_id, position) VALUES (?1, ?2, ?3)",
@@ -774,6 +882,117 @@ mod tests {
 
     fn count(lib: &Library, sql: &str) -> i64 {
         lib.conn.query_row(sql, [], |r| r.get(0)).unwrap()
+    }
+
+    #[test]
+    fn an_import_keeps_what_the_scraper_found() {
+        use crate::{ScrapeField, ScrapedFields};
+        let mut lib = Library::open_in_memory().unwrap();
+        let hack = "Pokemon - Renegade Platinum (USA) (Hack).nds";
+        let batch = |epic: ImportGame| ImportBatch {
+            systems: vec![
+                system("pcgames", vec![epic]),
+                system(
+                    "nds",
+                    vec![
+                        game("mkds (Europe).nds", "mkds"),
+                        game(hack, "Pokémon Renegade Platinum"),
+                        game("Tetris (USA).nds", "Tetris (USA)"),
+                    ],
+                ),
+            ],
+            collections: vec![],
+        };
+        let epic = ImportGame::new("epic:Min", "Hades", "epic");
+        lib.apply_import(&batch(epic.clone()), 1).unwrap();
+        let ids: Vec<i64> = ["mkds (Europe).nds", hack, "Tetris (USA).nds"]
+            .iter()
+            .map(|p| lib.game_id("nds", p).unwrap().unwrap())
+            .chain(lib.game_id("pcgames", "epic:Min").unwrap())
+            .collect();
+        let found = |name: &str| ScrapedFields {
+            name: Some(name.into()),
+            description: Some("Found.".into()),
+            developer: Some("Studio".into()),
+            players: Some((1, 4)),
+            ..ScrapedFields::default()
+        };
+        for (id, name) in ids
+            .iter()
+            .zip(["Mario Kart DS", "Pokémon Platinum", "Tetris", "Hades"])
+        {
+            lib.apply_scrape(*id, &found(name), false, &ScrapeField::ALL)
+                .unwrap();
+        }
+        lib.apply_import(&batch(epic.clone()), 2).unwrap();
+        let now = |lib: &Library, id: i64| lib.game_fields(id).unwrap().unwrap();
+        for (id, name) in ids.iter().zip([
+            "Mario Kart DS",
+            "Pokémon Renegade Platinum",
+            // The tag that tells two copies apart stays.
+            "Tetris (USA)",
+            "Hades",
+        ]) {
+            let f = now(&lib, *id);
+            assert_eq!(f.name, name);
+            assert_eq!(f.description.as_deref(), Some("Found."), "{name}");
+            assert_eq!(f.developer.as_deref(), Some("Studio"));
+            assert_eq!(f.players.map(|p| p.max), Some(4));
+        }
+        // What a source does know wins.
+        let mut told = epic;
+        told.meta.description = Some("From the store.".into());
+        lib.apply_import(&batch(told), 3).unwrap();
+        assert_eq!(
+            now(&lib, ids[3]).description.as_deref(),
+            Some("From the store.")
+        );
+    }
+
+    #[test]
+    fn a_game_whose_console_is_corrected_keeps_its_data() {
+        let mut lib = Library::open_in_memory().unwrap();
+        let file = "Crisis Core.iso";
+        let wrong = ImportBatch {
+            systems: vec![system("psx", vec![game(file, "Crisis Core")])],
+            collections: vec![ImportCollection {
+                name: "FF".into(),
+                games: vec![("psx".into(), file.into())],
+            }],
+        };
+        lib.apply_import(&wrong, 1).unwrap();
+        let id = lib.game_id("psx", file).unwrap().unwrap();
+        lib.toggle_favorite(id).unwrap();
+        lib.record_source(id, "launchbox", "not_found", None, None, 1, None)
+            .unwrap();
+        let mut moved = game(file, "Crisis Core");
+        moved.kept_in = Some("psx".into());
+        let right = ImportBatch {
+            systems: vec![system("psx", vec![]), system("psp", vec![moved])],
+            collections: wrong.collections.clone(),
+        };
+        for now in [2, 3] {
+            lib.apply_import(&right, now).unwrap();
+            assert_eq!(count(&lib, "SELECT count(*) FROM games"), 1);
+            let p = lib.launch_prefs(id).unwrap().unwrap();
+            assert_eq!(
+                (p.system_id.as_str(), p.kept_in.as_deref()),
+                ("psp", Some("psx"))
+            );
+            assert_eq!(count(&lib, "SELECT favorite FROM game_user"), 1);
+            assert_eq!(count(&lib, "SELECT count(*) FROM collection_games"), 1);
+        }
+        assert!(lib.source_states(id).unwrap().is_empty(), "asked again");
+        assert_eq!(lib.game_id("psx", file).unwrap(), Some(id));
+        let t = lib.scrape_target(id).unwrap().unwrap();
+        assert_eq!(t.rom_dir, PathBuf::from("D:/roms/psx"), "where the file is");
+        // ES-DE only knows the folder it is in.
+        lib.toggle_favorite(id).unwrap();
+        assert_eq!(lib.esde_dirty().unwrap().games[0].system_id, "psx");
+        // The player moved the file, then put another disc under the old name.
+        lib.apply_import(&wrong, 4).unwrap();
+        let p = lib.launch_prefs(id).unwrap().unwrap();
+        assert_eq!((p.system_id.as_str(), p.kept_in), ("psx", None));
     }
 
     #[test]
