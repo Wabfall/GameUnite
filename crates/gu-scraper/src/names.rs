@@ -34,6 +34,52 @@ pub fn title_key(name: &str) -> String {
         .join(" ")
 }
 
+/// Words a store adds after a title: they name an offer, not another game.
+const OFFER: &[&str] = &[
+    "edition",
+    "deluxe",
+    "gold",
+    "ultimate",
+    "standard",
+    "complete",
+    "definitive",
+    "premium",
+    "goty",
+    "beta",
+    "starter",
+    "access",
+];
+
+/// The key without the words of an offer at its end (`styx shards of darkness deluxe edition`)
+/// and with run-together words cut (`KillingFloor2Beta`); `None` when nothing changes.
+pub fn plain_key(name: &str) -> Option<String> {
+    let mut spaced = String::with_capacity(name.len() + 4);
+    let mut last: Option<char> = None;
+    for c in name.chars() {
+        let cut = last.is_some_and(|l| {
+            (l.is_lowercase() && c.is_uppercase())
+                || (l.is_alphabetic() != c.is_alphabetic()
+                    && l.is_alphanumeric()
+                    && c.is_alphanumeric())
+        });
+        if cut && !name.contains(' ') {
+            spaced.push(' ');
+        }
+        spaced.push(c);
+        last = Some(c);
+    }
+    let key = title_key(&spaced);
+    let mut words: Vec<&str> = key.split(' ').collect();
+    while words.len() > 1 && words.last().is_some_and(|w| OFFER.contains(w)) {
+        words.pop();
+    }
+    if words.len() > 4 && words.ends_with(&["game", "of", "the", "year"]) {
+        words.truncate(words.len() - 4);
+    }
+    let plain = words.join(" ");
+    (plain != title_key(name)).then_some(plain)
+}
+
 fn move_article(t: &str) -> String {
     for art in ["the", "a", "an", "le", "la", "les", "l'"] {
         let pat = format!(", {art}");
@@ -123,6 +169,25 @@ mod tests {
         );
         assert_eq!(title_key("Mario & Luigi [!]"), "mario and luigi");
         assert_eq!(title_key("Final_Fantasy"), "final fantasy");
+    }
+
+    #[test]
+    fn names_of_an_offer() {
+        for (name, plain) in [
+            (
+                "Styx: Shards of Darkness - Deluxe Edition",
+                Some("styx shards of darkness"),
+            ),
+            ("KillingFloor2Beta", Some("killing floor 2")),
+            (
+                "The Witcher 3 Game of the Year Edition",
+                Some("the witcher 3"),
+            ),
+            ("Hades", None),
+            ("Premium", None),
+        ] {
+            assert_eq!(plain_key(name).as_deref(), plain, "{name}");
+        }
     }
 
     #[test]

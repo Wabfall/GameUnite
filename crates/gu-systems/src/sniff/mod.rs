@@ -4,10 +4,13 @@ mod headers;
 mod iso9660;
 
 use crate::recognise::Recogniser;
+use chd::read::ChdReader;
 use gu_core::{Loc, Storage};
+use gu_esde::extras::sheet_files;
+use gu_esde::m3u::m3u_discs;
 use std::fs::File;
-use std::io::{BufReader, Read};
-use std::path::Path;
+use std::io::{BufReader, Read, Seek, SeekFrom};
+use std::path::{Path, PathBuf};
 
 /// The system id a file's content gives away, or `None`.
 pub fn sniff(path: &Path) -> Option<&'static str> {
@@ -25,6 +28,8 @@ pub fn sniff(path: &Path) -> Option<&'static str> {
     {
         Some("zip") => sniff_zip(path),
         Some("chd") => sniff_chd(path),
+        Some("cue" | "ccd" | "mds" | "m3u") => sniff(&first_part(path)?),
+        Some("pbp") => headers::by_pbp(|at, len| read_at(path, at, len)),
         Some("rvz" | "wia") => read_head(path, 64 * 1024).and_then(|h| headers::by_signature(&h)),
         _ => {
             let head = read_head(path, 64 * 1024)?;
@@ -74,60 +79,71 @@ fn sniff_zip(path: &Path) -> Option<&'static str> {
     None
 }
 
-/// The disc inside a CHD, after decompressing its first hunks only.
+/// The image a sheet describes, or the first disc of a playlist: never another sheet of the
+/// same kind, so a file that names itself ends here.
+fn first_part(sheet: &Path) -> Option<PathBuf> {
+    let ext = sheet.extension()?.to_string_lossy().to_lowercase();
+    let part = match ext.as_str() {
+        "ccd" => return existing(sheet, &["img", "IMG"]),
+        "mds" => return existing(sheet, &["mdf", "MDF"]),
+        "cue" => {
+            let text = read_head(sheet, 64 * 1024)?;
+            sheet_files(&String::from_utf8_lossy(&text), "", false)
+        }
+        _ => {
+            let text = read_head(sheet, 64 * 1024)?;
+            m3u_discs(&String::from_utf8_lossy(&text), "")
+        }
+    };
+    let file = sheet.with_file_name("").join(part.first()?);
+    let same = file
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case(ext.as_str()));
+    (!same && file.is_file()).then_some(file)
+}
+
+fn existing(sheet: &Path, exts: &[&str]) -> Option<PathBuf> {
+    exts.iter()
+        .map(|e| sheet.with_extension(e))
+        .find(|p| p.is_file())
+}
+
+fn read_at(path: &Path, at: u64, len: usize) -> Option<Vec<u8>> {
+    let mut file = File::open(path).ok()?;
+    file.seek(SeekFrom::Start(at)).ok()?;
+    let mut buf = vec![0u8; len];
+    file.read_exact(&mut buf).ok()?;
+    Some(buf)
+}
+
+/// The disc inside a CHD, decompressing only the hunks read.
 fn sniff_chd(path: &Path) -> Option<&'static str> {
-    let file = BufReader::new(File::open(path).ok()?);
-    let mut chd = chd::Chd::open(file, None).ok()?;
-    let unit = chd.header().unit_bytes() as usize;
-    let hunk_count = chd.header().hunk_count();
-    let mut cmp = Vec::new();
-    let mut hunk = chd.get_hunksized_buffer();
-
-    if unit >= 2352 {
-        // A CD: each unit is a 2352-byte sector plus 96 bytes of subcode.
-        let mut raw = Vec::new();
-        for h in 0..hunk_count {
-            chd.hunk(h).ok()?.read_hunk_in(&mut cmp, &mut hunk).ok()?;
-            for frame in hunk.chunks_exact(unit) {
-                raw.extend_from_slice(&frame[..2352]);
-                if raw.len() >= 2352 * 17 {
-                    break;
-                }
-            }
-            if raw.len() >= 2352 * 17 {
-                break;
-            }
-        }
-        if let Some(id) = headers::by_signature(&raw) {
-            return Some(id);
-        }
-        return iso9660::Image::from_bytes(raw, &[(2352, 16), (2352, 24)])
-            .and_then(|mut img| headers::by_iso(&mut img));
-    }
-
-    // A DVD or a hard disk: hunks are plain logical sectors.
-    let mut data = Vec::new();
-    for h in 0..hunk_count {
-        chd.hunk(h).ok()?.read_hunk_in(&mut cmp, &mut hunk).ok()?;
-        data.extend_from_slice(&hunk);
-        if data.len() >= 64 * 1024 {
-            break;
-        }
-    }
-    if let Some(id) = headers::by_signature(&data) {
+    let chd = chd::Chd::open(BufReader::new(File::open(path).ok()?), None).ok()?;
+    let unit = u64::from(chd.header().unit_bytes());
+    let mut reader = ChdReader::new(chd);
+    let mut head = vec![0u8; 64 * 1024];
+    let read = read_up_to(&mut reader, &mut head);
+    if let Some(id) = headers::by_signature(&head[..read]) {
         return Some(id);
     }
-    let sector = if unit == 2048 || unit == 2352 {
-        unit as u64
+    // A CD keeps its raw sectors (2352 bytes, then the subcode), a DVD plain ones.
+    let layouts: &[(u64, u64)] = if unit >= 2352 {
+        &[(unit, 16), (unit, 24), (unit, 0)]
     } else {
-        2048
+        &[(2048, 0)]
     };
-    let layouts: &[(u64, u64)] = if sector == 2352 {
-        &[(2352, 16), (2352, 24)]
-    } else {
-        &[(sector, 0)]
-    };
-    iso9660::Image::from_bytes(data, layouts).and_then(|mut img| headers::by_iso(&mut img))
+    headers::by_iso(&mut iso9660::Image::detect(Box::new(reader), layouts)?)
+}
+
+fn read_up_to(reader: &mut impl Read, buf: &mut [u8]) -> usize {
+    let mut n = 0;
+    while n < buf.len() {
+        match reader.read(&mut buf[n..]) {
+            Ok(0) | Err(_) => break,
+            Ok(k) => n += k,
+        }
+    }
+    n
 }
 
 #[cfg(test)]
@@ -169,6 +185,55 @@ mod tests {
         assert_eq!(sniff(ps2.path()), Some("ps2"));
         assert_eq!(sniff(ps1.path()), Some("psx"));
         assert_eq!(sniff(psp.path()), Some("psp"));
+    }
+
+    #[test]
+    fn raw_sectors_and_the_sheets_that_name_them() {
+        let boot: &[(&str, &[u8])] = &[("SYSTEM.CNF;1", b"BOOT = cdrom:\\SLUS_000.01;1\r\n")];
+        for offset in [16, 24] {
+            let bin = iso9660::tests::raw_image(boot, offset);
+            assert_eq!(sniff(bin.path()), Some("psx"), "data at {offset}");
+        }
+        let tmp = tempfile::tempdir().unwrap();
+        let bin = iso9660::tests::raw_image(boot, 24);
+        std::fs::copy(bin.path(), tmp.path().join("Game.bin")).unwrap();
+        std::fs::copy(bin.path(), tmp.path().join("Clone.img")).unwrap();
+        let write = |f: &str, text: &str| std::fs::write(tmp.path().join(f), text).unwrap();
+        write(
+            "Game.cue",
+            "FILE \"Game.bin\" BINARY\r\n  TRACK 01 MODE2/2352\r\n",
+        );
+        write("Clone.ccd", "[CloneCD]");
+        write("Game.m3u", "Game.cue\n");
+        write("Loop.m3u", "Loop.m3u\n");
+        write("Lost.cue", "FILE \"gone.bin\" BINARY\n");
+        for (f, system) in [
+            ("Game.cue", Some("psx")),
+            ("Clone.ccd", Some("psx")),
+            ("Game.m3u", Some("psx")),
+            ("Loop.m3u", None),
+            ("Lost.cue", None),
+        ] {
+            assert_eq!(sniff(&tmp.path().join(f)), system, "{f}");
+        }
+    }
+
+    #[test]
+    fn ps3_discs_and_psp_packages() {
+        let ps3 = iso9660::tests::image(&[("PS3_DISC.SFB;1", b".SFB")]);
+        assert_eq!(sniff(ps3.path()), Some("ps3"));
+        let pbp = |kind: &[u8]| {
+            let mut b = vec![0u8; 0x28];
+            b[..4].copy_from_slice(b"\0PBP");
+            b[0x24..].copy_from_slice(&0x28u32.to_le_bytes());
+            b.extend_from_slice(kind);
+            let mut f = tempfile::Builder::new().suffix(".PBP").tempfile().unwrap();
+            f.write_all(&b).unwrap();
+            f
+        };
+        assert_eq!(sniff(pbp(b"PSISOIMG").path()), Some("psx"));
+        assert_eq!(sniff(pbp(b"NPUMDIMG").path()), Some("psp"));
+        assert_eq!(sniff(pbp(b"homebrew").path()), None);
     }
 
     #[test]

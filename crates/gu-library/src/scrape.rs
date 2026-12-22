@@ -296,11 +296,12 @@ impl Library {
         let row: Option<Row> = self
             .conn
             .query_row(
-                "SELECT g.system_id, s.platform_ids, s.rom_dir, g.path, g.is_dir, g.name, \
+                "SELECT g.system_id, s.platform_ids, COALESCE(h.rom_dir, s.rom_dir), g.path, g.is_dir, g.name, \
                  g.description IS NULL, g.release_date IS NULL, g.developer IS NULL, \
                  g.publisher IS NULL, g.genre IS NULL, g.players_max IS NULL, g.rating IS NULL, \
                  g.age_rating IS NULL \
-                 FROM games g JOIN systems s ON s.id = g.system_id WHERE g.id = ?1",
+                 FROM games g JOIN systems s ON s.id = g.system_id \
+                 LEFT JOIN systems h ON h.id = g.kept_in WHERE g.id = ?1",
                 [id],
                 |r| {
                     let mut nulls = [false; 8];

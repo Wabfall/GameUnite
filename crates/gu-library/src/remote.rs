@@ -124,8 +124,9 @@ fn ensure_system(tx: &Transaction, g: &RemoteGame) -> Result<()> {
 
 fn update_remote(tx: &Transaction, id: i64, host_id: &str, g: &RemoteGame) -> Result<()> {
     tx.execute(
-        "UPDATE games SET name = ?2, sort_name = ?3, description = ?4, genre = ?5, players_max = ?6, \
-         release_date = ?7, installed = ?8, source = 'remote', remote_host = ?9, remote_game = ?10, \
+        "UPDATE games SET name = ?2, sort_name = ?3, description = COALESCE(?4, description), \
+         genre = COALESCE(?5, genre), players_max = COALESCE(?6, players_max), \
+         release_date = COALESCE(?7, release_date), installed = ?8, source = 'remote', remote_host = ?9, remote_game = ?10, \
          store_key = ?11, missing_since = NULL WHERE id = ?1",
         params![
             id,

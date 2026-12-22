@@ -70,6 +70,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0011_remote.sql"),
     include_str!("../migrations/0012_store_key.sql"),
     include_str!("../migrations/0013_collection_follow.sql"),
+    include_str!("../migrations/0014_kept_info.sql"),
 ];
 
 pub struct Library {
@@ -363,5 +364,40 @@ mod tests {
             .unwrap()
             .flatten();
         assert_eq!(detail, None);
+    }
+
+    #[test]
+    fn migration_14_asks_again_for_what_imports_erased() {
+        let conn = Connection::open_in_memory().unwrap();
+        for sql in &MIGRATIONS[..13] {
+            conn.execute_batch(sql).unwrap();
+        }
+        conn.pragma_update(None, "user_version", 13).unwrap();
+        conn.execute_batch(
+            "INSERT INTO systems (id, name, full_name, rom_dir, extensions, platform_ids)
+               VALUES ('pcgames', 's', 's', '', '', ''), ('snes', 's', 's', '', '', '');
+             INSERT INTO games (id, system_id, path, name, sort_name, source, added_at, updated_at, description)
+               VALUES (1, 'pcgames', 'epic:a', 'Erased', 'a', 'epic', 0, 0, NULL),
+                      (2, 'pcgames', 'epic:b', 'Unknown', 'b', 'epic', 0, 0, NULL),
+                      (3, 'pcgames', 'steam:1', 'Kept', 'c', 'steam', 0, 0, 'text'),
+                      (4, 'snes', 'D.zip', 'Unknown rom', 'd', 'esde', 0, 0, NULL),
+                      (5, 'snes', 'E.zip', 'Images only', 'e', 'esde', 0, 0, NULL);
+             INSERT INTO scrape_state (game_id, source, status, detail)
+               VALUES (1, 'launchbox', 'found', 'fields, cover'), (2, 'launchbox', 'not_found', NULL),
+                      (3, 'launchbox', 'found', 'fields'), (4, 'launchbox', 'not_found', NULL),
+                      (5, 'libretro', 'found', 'cover');",
+        )
+        .unwrap();
+        let lib = Library::init(conn, None).unwrap();
+        let ids = |sql: &str| -> Vec<i64> {
+            let mut stmt = lib.conn.prepare(sql).unwrap();
+            let rows = stmt.query_map([], |r| r.get(0)).unwrap();
+            rows.collect::<rusqlite::Result<_>>().unwrap()
+        };
+        assert_eq!(ids("SELECT game_id FROM scrape_jobs ORDER BY seq"), [1, 2]);
+        assert_eq!(
+            ids("SELECT game_id FROM scrape_state ORDER BY game_id"),
+            [3, 4, 5]
+        );
     }
 }
