@@ -109,6 +109,32 @@ impl SetupState {
         s
     }
 
+    /// The setup file to write at start-up when nothing usable is there. `saved` is the file as
+    /// it was read, `None` when it does not exist. A first start gets an empty setup at once: an
+    /// interrupted one then opens again, instead of passing for an existing install because it
+    /// had already written the settings. Android had such installs: with no folder and no ROM
+    /// game (`empty`), they are asked again.
+    pub fn at_start(
+        saved: Option<&SetupState>,
+        had_settings: bool,
+        empty: bool,
+        android: bool,
+    ) -> Option<Self> {
+        match saved {
+            None if had_settings || !empty => Some(Self::for_existing_install()),
+            None => Some(Self::default()),
+            Some(s) if android && empty && s.is_existing_install() => Some(Self::default()),
+            Some(_) => None,
+        }
+    }
+
+    pub fn is_existing_install(&self) -> bool {
+        self.answers
+            .get("existingInstall")
+            .and_then(|v| v.as_bool())
+            == Some(true)
+    }
+
     pub fn mark(&mut self, step: Step, status: StepStatus, at: i64) {
         self.steps
             .insert(step.as_str().to_string(), StepRecord { status, at });
@@ -279,6 +305,28 @@ mod tests {
         s.mark(Step::Emulators, StepStatus::Failed, 2);
         assert!(!s.needs_setup(), "the setup does not open again by itself");
         assert_eq!(s.incomplete(), vec![Step::Emulators]);
+    }
+
+    #[test]
+    fn an_interrupted_first_setup_opens_again() {
+        let first = SetupState::at_start(None, false, true, true).unwrap();
+        assert!(first.needs_setup());
+        // Next start: settings exist by then (language, theme), the file says it is not over.
+        assert_eq!(SetupState::at_start(Some(&first), true, true, true), None);
+        // Used before the setup existed: nothing to ask.
+        assert!(!SetupState::at_start(None, true, true, false)
+            .unwrap()
+            .needs_setup());
+        assert!(!SetupState::at_start(None, false, false, false)
+            .unwrap()
+            .needs_setup());
+        // An Android install that passed for an existing one, with nothing in it.
+        let stuck = SetupState::for_existing_install();
+        assert!(SetupState::at_start(Some(&stuck), true, true, true)
+            .unwrap()
+            .needs_setup());
+        assert_eq!(SetupState::at_start(Some(&stuck), true, false, true), None);
+        assert_eq!(SetupState::at_start(Some(&stuck), true, true, false), None);
     }
 
     #[test]

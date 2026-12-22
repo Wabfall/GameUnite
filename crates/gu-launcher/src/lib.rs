@@ -12,7 +12,7 @@ pub mod watch;
 pub mod window;
 
 pub use command::{choose_command, resolve, LaunchContext, Resolved};
-pub use env::{HostEnv, RealEnv};
+pub use env::{AppAccess, HostEnv, RealEnv};
 pub use find::{find_core, find_emulator, Found};
 pub use intent::{parse_intent, Extra, Flag, IntentCtx, IntentError, IntentSpec};
 #[cfg(all(unix, not(target_os = "macos")))]

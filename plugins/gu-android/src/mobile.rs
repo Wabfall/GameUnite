@@ -51,6 +51,33 @@ struct UsageMs {
     ms: Option<i64>,
 }
 
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstallState {
+    pub can_install: bool,
+    pub in_front: bool,
+    pub result: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppAccessView {
+    pub reads_files: bool,
+    pub cores: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct DisplaySize {
+    pub width: u32,
+    pub height: u32,
+    pub hz: u32,
+}
+
+#[derive(Serialize)]
+struct AskArgs {
+    ask: bool,
+}
+
 #[derive(Serialize)]
 struct TreeArgs<'a> {
     tree: &'a str,
@@ -71,6 +98,11 @@ struct DocumentArgs<'a> {
 #[derive(Deserialize)]
 struct HeadBytes {
     data: Option<Vec<u8>>,
+}
+
+#[derive(Deserialize)]
+struct OpenedDocument {
+    fd: Option<i32>,
 }
 
 #[derive(Deserialize)]
@@ -206,6 +238,24 @@ impl<R: Runtime> GuAndroid<R> {
         Ok(head.data)
     }
 
+    /// The document opened for reading, or `None` when its provider gives no real file.
+    #[cfg(target_os = "android")]
+    pub fn open_document(&self, document: &str) -> Result<Option<std::fs::File>, String> {
+        use std::io::Seek;
+        use std::os::fd::FromRawFd;
+        let opened: OpenedDocument = self
+            .0
+            .run_mobile_plugin("openDocument", DocumentArgs { document })
+            .map_err(|e| e.to_string())?;
+        // SAFETY: Kotlin detached the descriptor: this `File` is its only owner.
+        let file = opened
+            .fd
+            .filter(|fd| *fd >= 0)
+            .map(|fd| unsafe { std::fs::File::from_raw_fd(fd) });
+        // A cloud provider streams through a pipe, which cannot be read anywhere.
+        Ok(file.filter(|mut f| f.stream_position().is_ok()))
+    }
+
     /// The local path behind a document, or `None` for a non-local provider.
     pub fn file_path(&self, document: &str) -> Result<Option<String>, String> {
         let found: LocalPath = self
@@ -219,6 +269,41 @@ impl<R: Runtime> GuAndroid<R> {
     pub fn install_apk(&self, path: &str) -> Result<(), String> {
         self.0
             .run_mobile_plugin("installApk", InstallArgs { path })
+            .map_err(|e| e.to_string())
+    }
+
+    /// GameUnite may install apps, and is the app on screen; how the last install of `package`
+    /// ended (`installed`, `declined`, `failed: …`), if it did.
+    pub fn install_state(&self, package: &str) -> Result<InstallState, String> {
+        self.0
+            .run_mobile_plugin("installState", PackageArgs { package })
+            .map_err(|e| e.to_string())
+    }
+
+    /// Whether the local network is open to GameUnite; `ask` shows Android's question.
+    pub fn local_network(&self, ask: bool) -> Result<bool, String> {
+        self.0
+            .run_mobile_plugin("localNetwork", AskArgs { ask })
+            .map_err(|e| e.to_string())
+    }
+
+    /// The device's screen: width, height (landscape) and refresh rate.
+    pub fn display(&self) -> Result<DisplaySize, String> {
+        self.0
+            .run_mobile_plugin("display", ())
+            .map_err(|e| e.to_string())
+    }
+
+    pub fn open_app_settings(&self) -> Result<(), String> {
+        self.0
+            .run_mobile_plugin("openAppSettings", ())
+            .map_err(|e| e.to_string())
+    }
+
+    /// What `package` can open, and its RetroArch cores when Android lists them.
+    pub fn app_access(&self, package: &str) -> Result<AppAccessView, String> {
+        self.0
+            .run_mobile_plugin("appAccess", PackageArgs { package })
             .map_err(|e| e.to_string())
     }
 

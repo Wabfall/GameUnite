@@ -28,6 +28,14 @@ pub enum FailureKind {
     EmptyFile,
     /// The emulator and its core are built for different processors (`arch`).
     Architecture,
+    /// Android: RetroArch does not have the core (`tried`; `message` is its name there).
+    CoreMissing,
+    /// The same, but GameUnite cannot see RetroArch's cores: the player says.
+    CoreUnknown,
+    /// Android: the emulator came back at once.
+    ClosedRightAway,
+    /// Android: the emulator opens files by path only, and the game has none.
+    NeedsPath,
     /// A game-start script exited with code 2.
     Blocked,
     /// Another game is running; `message` is its name.
@@ -54,7 +62,8 @@ pub struct LaunchFailure {
     pub name: String,
     pub kind: FailureKind,
     pub message: Box<str>,
-    /// Paths tried for a missing emulator or core.
+    /// Paths tried for a missing emulator or core; the core alone, as its file is named, when
+    /// RetroArch keeps its folder to itself.
     pub tried: Vec<String>,
     /// Other emulators found for this system.
     pub alternatives: Vec<String>,
@@ -123,25 +132,22 @@ impl LaunchFailure {
             }
             _ => {}
         }
+        if let Some(m) = e.downcast_ref::<crate::retroarch_android::CoreMissing>() {
+            f.kind = if m.known {
+                FailureKind::CoreMissing
+            } else {
+                FailureKind::CoreUnknown
+            };
+            f.message = m.label.clone().into();
+            f.tried = vec![m.core.clone()];
+        }
         if e.is::<crate::rom_check::EmptyFile>() {
             f.kind = FailureKind::EmptyFile;
         }
         if let Some(gu_launcher::IntentError::NeedsFilePath) =
             e.downcast_ref::<gu_launcher::IntentError>()
         {
-            f.kind = FailureKind::Failed;
-            f.message = "This emulator only accepts a file path, but Android gave GameUnite a \
-                         document URI. Choose another emulator, or use a ROM folder Android \
-                         exposes as a file path."
-                .into();
-        }
-        #[cfg(target_os = "android")]
-        if f.kind == FailureKind::EmulatorNotFound {
-            // A2 adds the Play Store, F-Droid and APK offers; until then the install screen
-            // only explains what is missing.
-            f.message = "This emulator is not installed on this device. Install it, then try \
-                         again."
-                .into();
+            f.kind = FailureKind::NeedsPath;
         }
         f
     }
@@ -513,6 +519,18 @@ impl Running {
         self.intent.as_ref().map(IntentSession::signal)
     }
 
+    /// Android: the RetroArch core this game was sent to.
+    pub fn retroarch_core(&self) -> Option<String> {
+        let Plan::Intent(spec) = &self.target.plan else {
+            return None;
+        };
+        let gu_launcher::Extra::Str(path) = spec.extras.get("LIBRETRO")? else {
+            return None;
+        };
+        let file = path.rsplit('/').next()?;
+        Some(file.trim_end_matches("_libretro_android.so").to_string())
+    }
+
     fn exits_by_itself(&self, cfg: &PlayConfig) -> bool {
         let Some(exe) = &self.emulator else {
             return false;
@@ -706,12 +724,7 @@ mod prepare_tests {
         let error = anyhow::anyhow!(gu_launcher::IntentError::NeedsFilePath)
             .context("snes/A.zip with \"ePSXe\"");
         let failure = LaunchFailure::from_error(1, "A", &error);
-        assert_eq!(failure.kind, FailureKind::Failed);
-        assert!(
-            failure.message.contains("only accepts a file path"),
-            "{}",
-            failure.message
-        );
+        assert_eq!(failure.kind, FailureKind::NeedsPath);
     }
 
     #[test]

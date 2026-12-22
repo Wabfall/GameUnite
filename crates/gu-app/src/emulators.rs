@@ -777,6 +777,33 @@ pub fn bios_lines(
     out
 }
 
+/// Android: GameUnite sees no emulator's own folder. The files of the consoles the player has,
+/// neither present nor missing: what to copy by hand, as the setup lists them.
+pub fn bios_lines_android(systems: &[String]) -> Vec<BiosLine> {
+    let mut out = Vec::new();
+    for (sys, def) in gu_install::bios::table_embedded() {
+        if !systems.contains(&sys) {
+            continue;
+        }
+        let system_name = gu_systems::catalog()
+            .get(&sys)
+            .map_or_else(|| sys.clone(), |s| s.full_name.clone());
+        for file in &def.files {
+            out.push(BiosLine {
+                system: sys.clone(),
+                system_name: system_name.clone(),
+                name: file.name.clone(),
+                state: "unknown".into(),
+                folder: None,
+                purpose_fr: file.purpose.fr.clone(),
+                purpose_en: file.purpose.en.clone(),
+                required: file.required,
+            });
+        }
+    }
+    out
+}
+
 pub fn bios_report(
     paths: &AppPaths,
     settings: &crate::settings::Settings,

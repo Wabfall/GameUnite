@@ -13,6 +13,14 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 
+/// An install that did not work, whatever screen asked for it.
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
+#[ts(export)]
+pub struct InstallFailure {
+    pub name: String,
+    pub message: String,
+}
+
 pub fn start(app: AppHandle) {
     let (tx, rx) = mpsc::channel::<()>();
     app.state::<AppState>().set_install_waker(tx);
@@ -21,6 +29,9 @@ pub fn start(app: AppHandle) {
         .spawn(move || loop {
             let state = app.state::<AppState>();
             let Some(job) = state.next_install_job() else {
+                if let Some(names) = state.installs_to_allow() {
+                    let _ = app.emit("install-permission", names);
+                }
                 let _ = app.emit("install_progress", state.install_progress());
                 if let Err(RecvTimeoutError::Disconnected) =
                     rx.recv_timeout(Duration::from_secs(60))
@@ -36,6 +47,11 @@ pub fn start(app: AppHandle) {
             ticker.stop();
             if let Err(e) = &result {
                 tracing::warn!("install: {e:#}");
+                let failure = InstallFailure {
+                    name: job.name(),
+                    message: format!("{e:#}"),
+                };
+                let _ = app.emit("install-failed", failure);
             }
             state.finish_install(result.err().map(|e| format!("{e:#}")));
             let _ = app.emit("install_progress", state.install_progress());

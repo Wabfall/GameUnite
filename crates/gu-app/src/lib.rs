@@ -33,6 +33,7 @@ pub mod remote_client;
 pub mod remote_host;
 pub mod remote_play;
 pub mod resolve;
+pub mod retroarch_android;
 pub mod rom_check;
 pub mod roots;
 pub mod save_state;

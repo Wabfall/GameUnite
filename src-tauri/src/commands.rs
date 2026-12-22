@@ -694,9 +694,8 @@ pub fn add_emulator_dir(app: AppHandle, path: String) -> CmdResult<usize> {
 }
 
 #[tauri::command(async)]
-pub fn install_emulator(app: AppHandle, id: String) {
-    app.state::<AppState>()
-        .queue_install(InstallJob::Install { id });
+pub fn install_emulator(app: AppHandle, id: String) -> CmdResult<()> {
+    app.state::<AppState>().install_emulator(id).map_err(err)
 }
 
 /// Asks the emulators' authors for newer releases now.
@@ -744,6 +743,9 @@ pub fn uninstall_emulator(app: AppHandle, id: String, keep_data: bool) {
 /// Opens the official page and waits for the user's download.
 #[tauri::command(async)]
 pub fn guided_install(app: AppHandle, id: String) -> CmdResult<()> {
+    if cfg!(target_os = "android") {
+        return install_emulator(app, id);
+    }
     let page = gu_app::emulators::catalog()
         .entry(&id)
         .and_then(|e| e.download_page.clone())
@@ -827,6 +829,25 @@ pub fn start_discovery(app: AppHandle) {
 
 /// Imports in a background thread, then tells the interface.
 pub fn start_import(app: AppHandle) {
+    import_in_background(app, false);
+}
+
+/// Android, back in front: the ROM folders may have changed. The interface only hears of it
+/// when they did.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+pub fn rescan(app: AppHandle) {
+    if app.state::<AppState>().rescan_due() {
+        import_in_background(app, true);
+    }
+}
+
+/// For a page that opened after the end of the first import, whose event it missed.
+#[tauri::command]
+pub fn import_running(app: AppHandle) -> bool {
+    app.state::<AppState>().import_running()
+}
+
+fn import_in_background(app: AppHandle, quiet: bool) {
     std::thread::spawn(move || {
         let started = std::time::Instant::now();
         let payload = match app.state::<AppState>().import_now() {
@@ -874,6 +895,8 @@ pub fn start_import(app: AppHandle) {
                 let _ = app.emit("toast", t);
             }
         }
-        let _ = app.emit("library_changed", payload);
+        if !quiet || !payload.ok || payload.added + payload.removed > 0 {
+            let _ = app.emit("library_changed", payload);
+        }
     });
 }

@@ -75,6 +75,13 @@ pub enum InstallJob {
     },
 }
 
+/// Android: APKs that wait for "install unknown apps", asked once for all of them.
+#[derive(Debug, Default)]
+struct WaitingInstalls {
+    jobs: Vec<InstallJob>,
+    told: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, serde::Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -85,6 +92,22 @@ pub struct InstallProgress {
     pub queued: u32,
     /// Last finished job: `None` ok, else the error text.
     pub last_error: Option<String>,
+}
+
+impl InstallJob {
+    /// The emulator's name, for a message.
+    pub fn name(&self) -> String {
+        let id = match self {
+            Self::Install { id }
+            | Self::Uninstall { id, .. }
+            | Self::Guided { id, .. }
+            | Self::Android { id, .. } => id,
+            Self::Core { core } => return core.clone(),
+        };
+        gu_app::emulators::catalog()
+            .entry(id)
+            .map_or_else(|| id.clone(), |e| e.name.clone())
+    }
 }
 
 impl InstallProgress {
@@ -163,6 +186,9 @@ pub struct AppState {
     pub thumbs: ThumbCache,
     sources: Mutex<Option<Arc<Sources>>>,
     pub(crate) importing: AtomicBool,
+    /// Asked while an import was running: it runs once more, the folders may have changed.
+    import_again: AtomicBool,
+    last_import: Mutex<Option<std::time::Instant>>,
     active: Mutex<Option<Active>>,
     last_log: Mutex<Option<PathBuf>>,
     esde_waker: Mutex<Option<mpsc::Sender<()>>>,
@@ -181,6 +207,7 @@ pub struct AppState {
     scrape_engine_stale: AtomicBool,
     scrape_waker: Mutex<Option<mpsc::Sender<()>>>,
     install_jobs: Mutex<VecDeque<InstallJob>>,
+    waiting_installs: Mutex<WaitingInstalls>,
     install_waker: Mutex<Option<mpsc::Sender<()>>>,
     install_status: Mutex<InstallProgress>,
     downloads: Mutex<crate::downloads::Manager>,
@@ -262,6 +289,8 @@ impl AppState {
             media_lib: Mutex::new(media_lib),
             sources: Mutex::new(None),
             importing: AtomicBool::new(false),
+            import_again: AtomicBool::new(false),
+            last_import: Mutex::new(None),
             active: Mutex::new(None),
             last_log: Mutex::new(None),
             esde_waker: Mutex::new(None),
@@ -276,6 +305,7 @@ impl AppState {
             scrape_engine_stale: AtomicBool::new(false),
             scrape_waker: Mutex::new(None),
             install_jobs: Mutex::new(VecDeque::new()),
+            waiting_installs: Mutex::default(),
             install_waker: Mutex::new(None),
             install_status: Mutex::new(InstallProgress {
                 job: None,
@@ -439,11 +469,48 @@ impl AppState {
             .clone()
     }
 
-    /// Full import (ES-DE + PC stores). `None` when another import is running.
+    /// Full import (ES-DE + PC stores). `None` when another import is running: that one starts
+    /// over when it ends.
     pub fn import_now(&self) -> anyhow::Result<Option<ImportReport>> {
         if self.importing.swap(true, Ordering::SeqCst) {
+            self.import_again.store(true, Ordering::SeqCst);
             return Ok(None);
         }
+        let mut total: Option<ImportReport> = None;
+        loop {
+            self.import_again.store(false, Ordering::SeqCst);
+            let result = self.import_once();
+            *locked(&self.last_import) = Some(std::time::Instant::now());
+            self.importing.store(false, Ordering::SeqCst);
+            let mut report = result?;
+            if let Some(before) = total {
+                report.added += before.added;
+                report.updated += before.updated;
+                report.removed += before.removed;
+            }
+            if !self.import_again.load(Ordering::SeqCst)
+                || self.importing.swap(true, Ordering::SeqCst)
+            {
+                return Ok(Some(report));
+            }
+            total = Some(report);
+        }
+    }
+
+    pub fn import_running(&self) -> bool {
+        self.importing.load(Ordering::SeqCst)
+    }
+
+    /// Android stops the folder watcher with the app: back in front, the ROM folders are read
+    /// again, unless that was just done.
+    pub fn rescan_due(&self) -> bool {
+        const EVERY: std::time::Duration = std::time::Duration::from_secs(60);
+        !self.import_running()
+            && !self.is_playing()
+            && locked(&self.last_import).is_some_and(|at| at.elapsed() >= EVERY)
+    }
+
+    fn import_once(&self) -> anyhow::Result<ImportReport> {
         self.refresh_tool_lists();
         let pc = self.settings().pc_games;
         if pc.steam && pc.show_owned && creds::steam_key(self.secrets.as_ref()).is_some() {
@@ -476,7 +543,6 @@ impl AppState {
             self.storage(),
             &apps,
         );
-        self.importing.store(false, Ordering::SeqCst);
         let (report, warnings) = result?;
         for w in &warnings {
             tracing::warn!("import: {w}");
@@ -484,7 +550,7 @@ impl AppState {
         *locked(&self.warnings) = warnings;
         *locked(&self.sources) = None;
         self.sync_remote_hosts();
-        Ok(Some(report))
+        Ok(report)
     }
 
     /// Android: the installed apps the import lists (empty elsewhere or when the setting is off).
@@ -1294,7 +1360,7 @@ impl AppState {
         Ok(None)
     }
 
-    fn sources(&self) -> Arc<Sources> {
+    pub fn sources(&self) -> Arc<Sources> {
         let mut cached = locked(&self.sources);
         cached
             .get_or_insert_with(|| {
@@ -1451,7 +1517,11 @@ impl AppState {
             let lib = locked(&self.lib);
             resolve::prepare(&src, &lib, id, emulator, env.as_ref()).map_err(|e| {
                 let mut f = LaunchFailure::from_error(id, &name, &e);
-                f.alternatives = resolve::alternatives(&src, &lib, id, None, env.as_ref());
+                // A missing core: `message` is the emulator that was tried.
+                let tried = matches!(f.kind, FailureKind::CoreMissing | FailureKind::CoreUnknown)
+                    .then(|| f.message.clone());
+                f.alternatives =
+                    resolve::alternatives(&src, &lib, id, tried.as_deref(), env.as_ref());
                 f
             })?
         };
@@ -1554,6 +1624,7 @@ impl AppState {
         let env = self.host_env();
         let cfg = self.play_config();
         let id = running.id();
+        let core = running.retroarch_core();
         let ended = running.wait(&self.lib, &cfg, |used| {
             let lib = locked(&self.lib);
             resolve::alternatives(&src, &lib, id, used, env.as_ref())
@@ -1562,6 +1633,14 @@ impl AppState {
         *locked(&self.last_session) = Some((ended.name.clone(), ended.duration_s.max(0) as u64));
         *locked(&self.active) = None;
         self.wake_esde_writer();
+        // Back within seconds: the core may not have been there after all, asked again.
+        const TOO_SHORT_S: i64 = 20;
+        let asked = &self.settings().emulators.retroarch_cores;
+        if let Some(core) = core.filter(|c| ended.duration_s < TOO_SHORT_S && asked.contains(c)) {
+            if let Err(e) = self.set_retroarch_core(&core, false) {
+                tracing::warn!("forgetting the core {core}: {e:#}");
+            }
+        }
         ended
     }
 
@@ -1862,6 +1941,62 @@ impl AppState {
         }
     }
 
+    /// Names of the emulators waiting for the permission, once per new request.
+    pub fn installs_to_allow(&self) -> Option<Vec<String>> {
+        let mut waiting = locked(&self.waiting_installs);
+        if waiting.told || waiting.jobs.is_empty() {
+            return None;
+        }
+        waiting.told = true;
+        Some(waiting.jobs.iter().map(InstallJob::name).collect())
+    }
+
+    /// Back in GameUnite: the installs that waited for the permission start if it was given.
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    pub fn resume_waiting_installs(&self) {
+        if !self.android_install_host().is_some_and(|h| h.can_install()) {
+            return;
+        }
+        let jobs = std::mem::take(&mut locked(&self.waiting_installs).jobs);
+        for job in jobs {
+            self.queue_install(job);
+        }
+    }
+
+    /// Android: remembers (or forgets) that RetroArch has this core.
+    pub fn set_retroarch_core(&self, core: &str, there: bool) -> anyhow::Result<()> {
+        self.update_settings(|s| {
+            let list = &mut s.emulators.retroarch_cores;
+            list.retain(|c| c != core);
+            if there {
+                list.push(core.to_string());
+            }
+        })?;
+        *locked(&self.sources) = None;
+        Ok(())
+    }
+
+    pub fn drop_waiting_installs(&self) {
+        *locked(&self.waiting_installs) = WaitingInstalls::default();
+    }
+
+    /// Installs an emulator the way of this system. Android: its best official channel.
+    pub fn install_emulator(&self, id: String) -> anyhow::Result<()> {
+        if !cfg!(target_os = "android") {
+            self.queue_install(InstallJob::Install { id });
+            return Ok(());
+        }
+        let channel = gu_app::emulators::catalog()
+            .entry(&id)
+            .and_then(gu_install::android::best_channel)
+            .ok_or_else(|| anyhow!("{id} has no official Android app"))?;
+        self.queue_install(InstallJob::Android {
+            id,
+            channel: channel.to_string(),
+        });
+        Ok(())
+    }
+
     pub fn install_progress(&self) -> InstallProgress {
         locked(&self.install_status)
             .clone()
@@ -1946,18 +2081,18 @@ impl AppState {
         let host = self
             .android_install_host()
             .ok_or_else(|| anyhow!("Android installs are not available on this platform"))?;
-        match channel {
-            "apk" => {
-                let downloads = self.paths.emulators_dir().join("_telechargements");
-                let start =
-                    gu_install::android::install_apk(http, host.as_ref(), &entry, &downloads)?;
-                if start == gu_install::android::AndroidInstallStart::NeedsPermission {
-                    bail!(gu_install::android::NEEDS_PERMISSION);
-                }
+        let downloads = self.paths.emulators_dir().join("_telechargements");
+        let start = gu_install::android::run(http, host.as_ref(), &entry, channel, &downloads)?;
+        if start == gu_install::android::AndroidInstallStart::NeedsPermission {
+            let mut waiting = locked(&self.waiting_installs);
+            let job = InstallJob::Android {
+                id: id.to_string(),
+                channel: channel.to_string(),
+            };
+            if !waiting.jobs.contains(&job) {
+                waiting.jobs.push(job);
+                waiting.told = false;
             }
-            "playStore" => gu_install::android::open_play_store(host.as_ref(), &entry)?,
-            "fdroid" => gu_install::android::open_fdroid(host.as_ref(), &entry)?,
-            _ => bail!("unknown Android install channel {channel}"),
         }
         Ok(())
     }
@@ -2096,6 +2231,10 @@ impl AppState {
                     drop(st);
                     self.wake_esde_writer();
                 }
+            }
+            Ok(JobResult::Later { line, .. }) if !line.fields.is_empty() => {
+                drop(st);
+                self.wake_esde_writer();
             }
             Ok(JobResult::Empty) => st.done = 0,
             _ => {}
@@ -2571,6 +2710,16 @@ impl AppState {
     }
 
     pub fn system_files(&self) -> anyhow::Result<Vec<gu_app::emulators::BiosLine>> {
+        if cfg!(target_os = "android") {
+            let local = self.local_systems().unwrap_or_default();
+            let systems: Vec<String> = self
+                .systems()?
+                .into_iter()
+                .filter(|s| s.game_count > 0 && local.contains(&s.id))
+                .map(|s| s.id)
+                .collect();
+            return Ok(gu_app::emulators::bios_lines_android(&systems));
+        }
         let s = self.settings();
         Ok(gu_app::emulators::bios_lines(
             &self.paths,
@@ -2974,6 +3123,12 @@ mod tests {
         let (_tmp, s) = state();
         s.importing.store(true, Ordering::SeqCst);
         assert!(s.import_now().unwrap().is_none());
+        assert!(s.import_again.load(Ordering::SeqCst), "it runs once more");
+        s.importing.store(false, Ordering::SeqCst);
+        assert!(s.import_now().unwrap().is_some());
+        assert!(!s.import_running());
+        assert!(!s.import_again.load(Ordering::SeqCst));
+        assert!(!s.rescan_due(), "just read");
     }
 
     #[test]

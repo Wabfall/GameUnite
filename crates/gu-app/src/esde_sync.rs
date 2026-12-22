@@ -293,6 +293,7 @@ mod tests {
             catalog: vec![],
             system_sources: Default::default(),
             rules: FindRules::default(),
+            retroarch_cores: Vec::new(),
             warnings: vec![],
         };
         let mut a = ImportGame::new("A.zip", "Alpha", "esde");

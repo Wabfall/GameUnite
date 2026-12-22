@@ -7,10 +7,6 @@ use crate::download::{fetch, DownloadError};
 use gu_http::Http;
 use std::path::Path;
 
-/// The exact error text the install thread reports when Android forbids unknown sources; the
-/// interface opens its settings screen and explains before the user retries.
-pub const NEEDS_PERMISSION: &str = "needsPermission";
-
 /// What `install_apk` did: the system installer is showing its confirmation, or GameUnite may
 /// not install unknown apps yet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -19,8 +15,19 @@ pub enum AndroidInstallStart {
     NeedsPermission,
 }
 
+/// What the user or Android answered to an install.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum InstallEnd {
+    Installed,
+    /// The user closed the confirmation: not an error.
+    Declined,
+    Failed(String),
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum AndroidInstallError {
+    #[error("{0} has no install channel called {1}")]
+    UnknownChannel(String, String),
     #[error("{0} has no Android build in the catalogue")]
     NotAndroid(String),
     #[error("{0} has no official APK in the catalogue")]
@@ -37,9 +44,24 @@ pub enum AndroidInstallError {
 
 /// What only Android can do for an install. The Tauri plugin implements it; tests use a fake.
 pub trait AndroidInstallHost: Send + Sync {
+    /// Android lets GameUnite install apps ("install unknown apps").
+    fn can_install(&self) -> bool;
+
+    /// GameUnite is the app on screen. Behind another one, Android cuts its network and does
+    /// not show the installer's confirmation.
+    fn in_front(&self) -> bool;
+
     /// Hands the checked APK to the system installer. Android asks the user to confirm; the
-    /// final result arrives later as an `android-install-result` event.
+    /// answer is in `install_result`.
     fn install_apk(&self, path: &Path) -> Result<AndroidInstallStart, String>;
+
+    /// How the last `install_apk` of this package ended; `None` while Android asks.
+    fn install_result(&self, package: &str) -> Option<InstallEnd>;
+
+    /// Between two looks at the state above.
+    fn pause(&self) {
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
 
     /// Opens `market://details?id=<package>`, falling back to its https Play page.
     fn open_play_store(&self, package: &str) -> Result<(), String>;
@@ -79,6 +101,98 @@ pub fn apk_file_name(id: &str, version: &str) -> String {
     format!("{id}-{version}.apk")
 }
 
+/// The channel used when nobody chose one: the Play Store keeps the app up to date and needs
+/// no permission, then the author's APK, then F-Droid. The interface ranks them the same way.
+pub fn best_channel(entry: &Entry) -> Option<&'static str> {
+    let android = entry.android_arm64.as_ref()?;
+    if android.play_store {
+        Some("playStore")
+    } else if android.apk.is_some() {
+        Some("apk")
+    } else {
+        android.fdroid.is_some().then_some("fdroid")
+    }
+}
+
+/// Looks (one per `pause`) before giving up on the user: about ten minutes.
+const PATIENCE: u32 = 1200;
+/// Downloads cut by Android because GameUnite was not on screen.
+const DOWNLOAD_TRIES: u32 = 5;
+
+fn wait_until(host: &dyn AndroidInstallHost, looks: u32, done: impl Fn() -> bool) -> bool {
+    for _ in 0..looks {
+        if done() {
+            return true;
+        }
+        host.pause();
+    }
+    done()
+}
+
+/// One install from start to end, so that several follow each other instead of piling up their
+/// store pages and confirmations: the page opened and GameUnite back in front, or the APK
+/// downloaded (again when Android cut it), handed over and answered.
+pub fn run(
+    http: &dyn Http,
+    host: &dyn AndroidInstallHost,
+    entry: &Entry,
+    channel: &str,
+    dir: &Path,
+) -> Result<AndroidInstallStart, AndroidInstallError> {
+    let back = || {
+        // The page takes a moment to cover GameUnite; an install without a store never does.
+        if wait_until(host, 10, || !host.in_front()) {
+            wait_until(host, PATIENCE, || host.in_front());
+        }
+    };
+    match channel {
+        "playStore" => {
+            open_play_store(host, entry)?;
+            back();
+        }
+        "fdroid" => {
+            open_fdroid(host, entry)?;
+            back();
+        }
+        "apk" => {
+            // Asked before a download of several hundred MB, not after.
+            if !host.can_install() {
+                return Ok(AndroidInstallStart::NeedsPermission);
+            }
+            let mut tries = 0;
+            let start = loop {
+                tries += 1;
+                match install_apk(http, host, entry, dir) {
+                    Err(AndroidInstallError::Download(e))
+                        if tries < DOWNLOAD_TRIES && e != DownloadError::Hash =>
+                    {
+                        tracing::info!("{}: {e}, again", entry.id);
+                        host.pause();
+                        wait_until(host, PATIENCE, || host.in_front());
+                    }
+                    other => break other?,
+                }
+            };
+            if start == AndroidInstallStart::NeedsPermission {
+                return Ok(start);
+            }
+            let package = entry.android_arm64.as_ref().map_or("", |a| &a.package);
+            let answered = || host.install_result(package).is_some();
+            wait_until(host, PATIENCE, answered);
+            if let Some(InstallEnd::Failed(e)) = host.install_result(package) {
+                return Err(AndroidInstallError::Host(e));
+            }
+        }
+        other => {
+            return Err(AndroidInstallError::UnknownChannel(
+                entry.name.clone(),
+                other.to_string(),
+            ))
+        }
+    }
+    Ok(AndroidInstallStart::Started)
+}
+
 /// Downloads the entry's APK with its SHA-256 checked, then hands it to the system installer.
 /// A wrong hash is deleted by `fetch` and the host is never called.
 pub fn install_apk(
@@ -102,6 +216,7 @@ pub fn install_apk(
         dir,
         &apk_file_name(&entry.id, &apk.version),
     )?;
+    wait_until(host, PATIENCE, || host.in_front());
     host.install_apk(&path).map_err(AndroidInstallError::Host)
 }
 
@@ -200,9 +315,29 @@ mod tests {
         stores: Mutex<Vec<String>>,
         fdroid: Mutex<Vec<String>>,
         permission: bool,
+        end: Option<InstallEnd>,
+        /// Looks left before GameUnite is back in front.
+        away: Mutex<u32>,
     }
 
     impl AndroidInstallHost for FakeHost {
+        fn can_install(&self) -> bool {
+            self.permission
+        }
+
+        fn in_front(&self) -> bool {
+            *self.away.lock().unwrap() == 0
+        }
+
+        fn install_result(&self, _package: &str) -> Option<InstallEnd> {
+            self.end.clone()
+        }
+
+        fn pause(&self) {
+            let mut away = self.away.lock().unwrap();
+            *away = away.saturating_sub(1);
+        }
+
         fn install_apk(&self, path: &Path) -> Result<AndroidInstallStart, String> {
             self.installed
                 .lock()
@@ -235,6 +370,7 @@ mod tests {
     fn with_permission() -> FakeHost {
         FakeHost {
             permission: true,
+            end: Some(InstallEnd::Installed),
             ..FakeHost::default()
         }
     }
@@ -252,6 +388,63 @@ mod tests {
         let path = &installed[0];
         assert_eq!(path.file_name().unwrap(), "flycast-2.7.apk");
         assert_eq!(std::fs::read(path).unwrap(), BODY);
+    }
+
+    #[test]
+    fn an_install_asks_the_permission_before_it_downloads() {
+        let d = tempfile::tempdir().unwrap();
+        let http = FakeHttp::new();
+        http.on("flycast-2.7.apk", 200, BODY.to_vec());
+        let host = FakeHost::default();
+        let start = run(&http, &host, &good_entry(), "apk", d.path()).unwrap();
+        assert_eq!(start, AndroidInstallStart::NeedsPermission);
+        assert_eq!(std::fs::read_dir(d.path()).unwrap().count(), 0);
+        assert!(host.installed.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn an_install_reports_what_android_answered() {
+        let d = tempfile::tempdir().unwrap();
+        let http = FakeHttp::new();
+        http.on("flycast-2.7.apk", 200, BODY.to_vec());
+        let ends = |end: InstallEnd| {
+            let host = FakeHost {
+                permission: true,
+                end: Some(end),
+                // Away when the download ends: the confirmation waits for the user.
+                away: Mutex::new(3),
+                ..FakeHost::default()
+            };
+            run(&http, &host, &good_entry(), "apk", d.path())
+        };
+        assert!(ends(InstallEnd::Installed).is_ok());
+        assert!(ends(InstallEnd::Declined).is_ok(), "closing it is a choice");
+        let error = ends(InstallEnd::Failed("another signature".into())).unwrap_err();
+        assert_eq!(error.to_string(), "another signature");
+    }
+
+    #[test]
+    fn a_download_that_cannot_finish_says_so() {
+        let d = tempfile::tempdir().unwrap();
+        let http = FakeHttp::new();
+        http.on("flycast-2.7.apk", 503, Vec::new());
+        let error = run(&http, &with_permission(), &good_entry(), "apk", d.path()).unwrap_err();
+        assert!(matches!(
+            error,
+            AndroidInstallError::Download(DownloadError::Status(503))
+        ));
+    }
+
+    #[test]
+    fn without_a_choice_the_play_store_comes_first() {
+        let mut e = good_entry();
+        assert_eq!(best_channel(&e), Some("playStore"));
+        e.android_arm64.as_mut().unwrap().play_store = false;
+        assert_eq!(best_channel(&e), Some("apk"));
+        e.android_arm64.as_mut().unwrap().apk = None;
+        assert_eq!(best_channel(&e), Some("fdroid"));
+        e.android_arm64 = None;
+        assert_eq!(best_channel(&e), None);
     }
 
     #[test]

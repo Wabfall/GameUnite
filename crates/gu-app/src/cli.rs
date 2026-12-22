@@ -387,6 +387,12 @@ pub fn run_console(
             loop {
                 match run_next(&ctx, &mut engine, &lib, now())? {
                     JobResult::Done(l) => println!("{}", line_text(&l)),
+                    JobResult::Later { line, wait } => {
+                        println!("{}", line_text(&line));
+                        if wait > 0 {
+                            return Ok("no answer from the network: the queue is kept\n".into());
+                        }
+                    }
                     JobResult::Quota { until } => {
                         let at = chrono::DateTime::from_timestamp(until, 0)
                             .map(|d| {

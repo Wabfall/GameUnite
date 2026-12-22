@@ -78,25 +78,29 @@ fn present_emulators(state: &AppState) -> BTreeSet<String> {
 /// it may not exist here (Xenia on a Mac), and the setup would open at every start.
 pub fn ensure_state(state: &AppState, had_settings: bool) {
     let path = state.paths.setup_path();
-    if !path.is_file() {
-        let games = state
+    let saved = path.is_file().then(|| load(&path));
+    // Android apps are games too, but they say nothing about the setup having been done.
+    let empty = state.library_roots().is_empty()
+        && !state
             .systems()
-            .map(|rows| rows.iter().any(|s| s.game_count > 0))
+            .map(|rows| {
+                rows.iter()
+                    .any(|s| s.game_count > 0 && s.id != gu_app::android_apps::SYSTEM)
+            })
             .unwrap_or(false);
-        if had_settings || games {
-            if let Err(e) = save(&path, &SetupState::for_existing_install()) {
-                tracing::warn!("setup.json: {e}");
-            }
+    if let Some(start) = SetupState::at_start(
+        saved.as_ref(),
+        had_settings,
+        empty,
+        cfg!(target_os = "android"),
+    ) {
+        if let Err(e) = save(&path, &start) {
+            tracing::warn!("setup.json: {e}");
         }
         return;
     }
-    let mut setup = load(&path);
-    if setup
-        .answers
-        .get("existingInstall")
-        .and_then(|v| v.as_bool())
-        == Some(true)
-    {
+    let mut setup = saved.unwrap_or_default();
+    if setup.is_existing_install() {
         return;
     }
     if setup.status(Step::Roms).is_some()
@@ -265,6 +269,14 @@ fn step_info(app: &AppHandle, step: Step) -> anyhow::Result<serde_json::Value> {
         }
         Step::Emulators => {
             let systems = systems_with_games(state);
+            if cfg!(target_os = "android") {
+                let (src, env) = (state.sources(), state.host_env());
+                return Ok(serde_json::to_value(steps::android_emulators_info(
+                    &systems,
+                    &|system| gu_app::resolve::android_emulators(&src, system, env.as_ref()),
+                    &gu_app::emulators::catalog(),
+                ))?);
+            }
             serde_json::to_value(steps::emulators_info(
                 &systems,
                 &present_emulators(state),

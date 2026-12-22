@@ -278,7 +278,10 @@ fn sync_one(
         games.push(gu_library::RemoteGame {
             host_id: host.id.clone(),
             game_id: item.id,
-            system_name: item.system.to_uppercase(),
+            // The console's name, the same as for the games of this device.
+            system_name: gu_systems::catalog()
+                .get(&item.system)
+                .map_or_else(|| item.system.to_uppercase(), |s| s.name.clone()),
             system: item.system,
             name: item.name,
             key: item.key,
