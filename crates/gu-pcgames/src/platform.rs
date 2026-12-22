@@ -278,6 +278,7 @@ pub fn ankama_candidates() -> Vec<PathBuf> {
     let mut v = Vec::new();
     if cfg!(windows) {
         if let Some(l) = local_app_data() {
+            v.push(l.join(r"Programs\Ankama Launcher\Ankama Launcher.exe"));
             v.push(l.join(r"Programs\zaap\Ankama Launcher.exe"));
         }
         for p in program_files() {

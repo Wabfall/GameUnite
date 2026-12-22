@@ -533,7 +533,8 @@ fn read_folder(dir: &Path, depth: usize, max: usize) -> Folder {
                 }
                 let name = file_name(&p);
                 let low = name.to_lowercase();
-                if d == 0 && OWNED.contains(&low.as_str()) {
+                // The game may be one folder down (`Dofus/Dofus-dofus3`).
+                if d <= 1 && OWNED.contains(&low.as_str()) {
                     out.owned = true;
                     return out;
                 }
@@ -820,7 +821,12 @@ fn from_shortcuts(places: &Places, known: &Known) -> Vec<Found> {
         if beside.owned || !(in_dir || in_games || beside.engine) {
             continue;
         }
-        let product = pe::read(target).and_then(|p| p.product);
+        // A starter often has no name: the game beside it does.
+        let product = pe::read(target).and_then(|p| p.product).or_else(|| {
+            let folder = read_folder(&dir, MAX_DEPTH, MAX_ENTRIES);
+            let main = main_program(&folder, &title, known)?;
+            in_dir.then_some(main.name)
+        });
         let shown = {
             let n = plain(&name);
             let p = product.map(|p| plain(&p)).filter(|p| key(p) == key(&n));
@@ -863,6 +869,12 @@ fn from_shortcuts(places: &Places, known: &Known) -> Vec<Found> {
     out
 }
 
+/// `REDlauncher`, `Rockstar Games Launcher`: a store's or a publisher's own program.
+fn names_launcher(name: &str) -> bool {
+    let k = key(name);
+    k.ends_with("launcher") || LAUNCHERS.contains(&k.as_str())
+}
+
 /// Installed programs with a sign of being a game.
 fn from_installs(places: &Places, known: &Known) -> Vec<Found> {
     places
@@ -872,11 +884,17 @@ fn from_installs(places: &Places, known: &Known) -> Vec<Found> {
             !is_side(name, &file_name(dir)) && dir.is_dir() && !skipped(dir, known)
         })
         .filter_map(|(name, dir)| {
+            if names_launcher(name) || names_launcher(&file_name(dir)) {
+                return None;
+            }
             let folder = read_folder(dir, 2, 600);
             if folder.owned || !folder.engine {
                 return None;
             }
             let main = main_program(&folder, name, known)?;
+            if names_launcher(&stem(&main.path)) {
+                return None;
+            }
             Some(Found {
                 dir: dir.clone(),
                 slug: slug(name),

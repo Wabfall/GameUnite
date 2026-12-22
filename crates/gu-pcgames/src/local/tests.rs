@@ -137,6 +137,13 @@ fn a_games_folder_gives_its_games_and_nothing_else() {
     std::fs::create_dir_all(d.join("Epic")).unwrap();
     exe(&d.join("console/game_master.exe"), true, None, 0);
     file(&d.join("console/gameos.xvd"));
+    exe(
+        &d.join("Copy/GTA/game_master.exe"),
+        true,
+        None,
+        21 * 1024 * 1024,
+    );
+    file(&d.join("Copy/GTA/gameos.xvd"));
     exe(&d.join("roms/windows/Thing/Thing.exe"), true, None, 0);
 
     let places = Places {
@@ -273,6 +280,17 @@ fn a_shortcut_knows_how_to_start_its_game() {
         "",
         &tlou,
     );
+    // The starter has no name of its own: the game beside it writes its title best.
+    let yakuza = d.join("Yakuza 0 Directors Cut");
+    let title = Some("Yakuza 0 Director's Cut");
+    exe(&yakuza.join("media/yakuza0_dc.exe"), true, title, 0);
+    exe(&yakuza.join("media/startup.exe"), true, None, 0);
+    link(
+        &desktop.join("Yakuza 0 Directors Cut.lnk"),
+        &yakuza.join("media/startup.exe"),
+        "",
+        &yakuza.join("media"),
+    );
     // A script that starts a game with its options, beside a launcher that is not one.
     let vodka = d.join("VODKA");
     file(&vodka.join("play-gta6.bat"));
@@ -339,7 +357,8 @@ fn a_shortcut_knows_how_to_start_its_game() {
             "GTA 6 (VODKA)",
             "Old Game",
             "The Last of Us Part I",
-            "Unity"
+            "Unity",
+            "Yakuza 0 Director's Cut"
         ]
     );
     let get = |id: &str| games.iter().find(|g| g.id == id).unwrap();
@@ -391,12 +410,32 @@ fn shelves_are_opened_and_other_folders_need_a_sign() {
     exe(&installs.join("App/App.exe"), true, None, 0);
     exe(&installs.join("Celeste/Celeste.exe"), true, None, 0);
     file(&installs.join("Celeste/steam_api.dll"));
+    // Stores and their launchers ship the same libraries as games.
+    for (dir, program) in [
+        ("REDlauncher", "REDlauncher"),
+        ("Ubisoft Game Launcher", "UbisoftExtension"),
+        ("Rockstar", "Launcher"),
+    ] {
+        exe(
+            &installs.join(format!("{dir}/{program}.exe")),
+            true,
+            None,
+            0,
+        );
+        file(&installs.join(format!("{dir}/steam_api64.dll")));
+    }
     let places = Places {
         games: vec![d],
         shared: vec![shared],
         installs: vec![
             ("App 1.0".into(), installs.join("App")),
             ("Celeste".into(), installs.join("Celeste")),
+            ("REDlauncher".into(), installs.join("REDlauncher")),
+            (
+                "Ubisoft Connect".into(),
+                installs.join("Ubisoft Game Launcher"),
+            ),
+            ("Rockstar Games Launcher".into(), installs.join("Rockstar")),
         ],
         ..Places::default()
     };

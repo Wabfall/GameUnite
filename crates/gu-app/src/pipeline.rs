@@ -536,6 +536,34 @@ pub fn is_store_duplicate(file: &Path, name: &str, pc: &[PcGame]) -> bool {
             .any(|g| g.installed && g.store != gu_pcgames::Store::Local && name_key(&g.name) == key)
 }
 
+/// What a shortcut or a script of the `windows` folder says it starts, lower case.
+fn started_by(file: &Path) -> Option<String> {
+    let text = match gu_pcgames::shortcut::read(file) {
+        Some(link) => link.target.to_string_lossy().into_owned(),
+        None => {
+            let meta = std::fs::metadata(file).ok()?;
+            if !meta.is_file() || meta.len() > 64 * 1024 {
+                return None;
+            }
+            String::from_utf8_lossy(&std::fs::read(file).ok()?).into_owned()
+        }
+    };
+    Some(text.replace('/', "\\").to_lowercase())
+}
+
+/// The text names this folder, or something in it: `D:\Games\A` but not `D:\Games\A 2`.
+fn names_folder(text: &str, dir: &Path) -> bool {
+    let dir = dir.to_string_lossy().replace('/', "\\").to_lowercase();
+    let dir = dir.trim_end_matches('\\');
+    !dir.is_empty()
+        && text.match_indices(dir).any(|(at, _)| {
+            text[at + dir.len()..]
+                .chars()
+                .next()
+                .is_none_or(|c| matches!(c, '\\' | '"' | '\'' | '\r' | '\n'))
+        })
+}
+
 fn read_prefix(storage: &dyn Storage, loc: &Loc, max: usize) -> Option<Vec<u8>> {
     match loc.as_path() {
         Some(path) => {
@@ -650,6 +678,9 @@ pub fn build_batch_with_android(
     let mut warnings = Vec::new();
     let mut scanned: Vec<Scanned> = Vec::new();
     let mut moved: Vec<(&SystemDef, ImportGame, bool)> = Vec::new();
+    // What the `windows` shortcuts start: the same game may have another title there.
+    let any_local = pc_games.iter().any(|g| g.store == gu_pcgames::Store::Local);
+    let mut starters: Vec<String> = Vec::new();
     for (order, def) in src.systems.iter().enumerate() {
         if def.name == PC_SYSTEM {
             warnings.push(format!(
@@ -754,6 +785,10 @@ pub fn build_batch_with_android(
                 {
                     continue;
                 }
+                if def.name == ESDE_WINDOWS_SYSTEM && any_local {
+                    let file = loc_path(src.storage.as_ref(), &d.dir.join(&g.path));
+                    starters.extend(started_by(&file));
+                }
                 if sets.contains_key(&rom.rel_path) {
                     g.meta.name = gu_core::title::without_disc(&g.meta.name);
                 }
@@ -839,7 +874,12 @@ pub fn build_batch_with_android(
         .iter()
         .filter(|g| {
             let key = name_key(&g.name);
-            if g.store == gu_pcgames::Store::Local && shortcuts.contains(&key) {
+            if g.store == gu_pcgames::Store::Local
+                && (shortcuts.contains(&key)
+                    || g.install_dir
+                        .as_deref()
+                        .is_some_and(|d| starters.iter().any(|s| names_folder(s, d))))
+            {
                 return false;
             }
             g.installed || !hide_store_duplicates || key.is_empty() || !here.contains(&key)
@@ -1183,7 +1223,14 @@ mod tests {
         };
         let src = load_sources(&settings, tmp.path(), &tmp.path().join("systems"));
         let program = gu_pcgames::pe::sample(true, None, 0);
-        for game in ["Sekiro", "Tunic"] {
+        // Another title, the same folder.
+        let gta = tmp.path().join("Games/GTA6/play.exe");
+        let script = format!("start \"\" \"{}\" run", gta.display());
+        write(
+            roms.join("windows/Grand Theft Auto VI.bat"),
+            script.as_bytes(),
+        );
+        for game in ["Sekiro", "Tunic", "Tunic 2", "GTA6"] {
             write(
                 tmp.path().join(format!("Games/{game}/{game}.exe")),
                 &program,
@@ -1197,7 +1244,7 @@ mod tests {
         let found = local_games(&src, &places, &[], gu_pcgames::local::Host::Windows);
         let mut names: Vec<_> = found.iter().map(|g| g.name.as_str()).collect();
         names.sort_unstable();
-        assert_eq!(names, ["Sekiro", "Tunic"]);
+        assert_eq!(names, ["GTA6", "Sekiro", "Tunic", "Tunic 2"]);
         let (batch, _) = build_batch(&src, &found, true, &tmp.path().join("media"));
         let listed = |system: &str| -> Vec<String> {
             batch
@@ -1207,8 +1254,14 @@ mod tests {
                 .flat_map(|s| s.games.iter().map(|g| g.meta.name.clone()))
                 .collect()
         };
-        assert_eq!(listed(ESDE_WINDOWS_SYSTEM), ["Sekiro"]);
-        assert_eq!(listed(PC_SYSTEM), ["Tunic"]);
+        assert_eq!(
+            listed(ESDE_WINDOWS_SYSTEM),
+            ["Grand Theft Auto VI", "Sekiro"]
+        );
+        assert_eq!(listed(PC_SYSTEM), ["Tunic", "Tunic 2"]);
+        let dir = Path::new(r"D:\Games\Tunic");
+        assert!(names_folder(r#"set "g=d:\games\tunic""#, dir));
+        assert!(!names_folder(r"d:\games\tunic 2\a.exe", dir));
     }
 
     #[test]
