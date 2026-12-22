@@ -3,7 +3,11 @@
 /**
  * One system file, as Réglages › Fichiers système shows it.
  */
-export type BiosLine = { system: string, name: string, 
+export type BiosLine = { system: string, 
+/**
+ * The console's full name; its id when the catalogue does not know it.
+ */
+systemName: string, name: string, 
 /**
  * `ok`, `unknown` or `missing`.
  */

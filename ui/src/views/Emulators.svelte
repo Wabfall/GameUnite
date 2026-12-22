@@ -3,6 +3,7 @@
   import { invoke } from "@tauri-apps/api/core";
   import { api, events } from "../lib/api";
   import type { EmulatorRow } from "../lib/bindings/EmulatorRow";
+  import type { SystemEntry } from "../lib/bindings/SystemEntry";
   import {
     androidChannels,
     candidateOption,
@@ -19,6 +20,7 @@
 
   let { id = null }: { id?: string | null } = $props();
   let rows = $state<EmulatorRow[]>([]);
+  let systems = $state<SystemEntry[]>([]);
   let failed = $state(false);
   let searching = $state(false);
   let checking = $state(false);
@@ -27,6 +29,9 @@
   type Gatekeeper = { id: string; name: string; bundle: string; status: string };
   let gatekeeper = $state<Gatekeeper | null>(null);
 
+  /** The consoles by name, never by the id of their folder. */
+  const names = $derived(new Map(systems.map((s) => [s.id, s.fullName] as const)));
+
   const DOMAINS = ["pads", "quality", "cheevos"] as const;
   const row = $derived(id ? (rows.find((r) => r.id === id) ?? null) : null);
   const pending = $derived(withUpdates(rows));
@@ -34,7 +39,9 @@
 
   async function load() {
     try {
-      rows = sortRows(await api.emulators());
+      const [list, known] = await Promise.all([api.emulators(), api.systemList().catch(() => systems)]);
+      rows = sortRows(list);
+      systems = known;
       failed = false;
     } catch {
       failed = true;
@@ -401,7 +408,9 @@
                 <span>{r.name}</span>
                 <small>
                   <span>{statusLine(r)}</span>
-                  {#if r.systems.length}<span class="dot">· {r.systems.join(", ")}</span>{/if}
+                  {#if r.systems.length}<span class="dot">
+                      · {r.systems.map((s) => names.get(s) ?? s).join(", ")}
+                    </span>{/if}
                 </small>
               </button>
             {/each}

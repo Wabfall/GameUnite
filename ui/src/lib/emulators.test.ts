@@ -34,6 +34,8 @@ const row = (p: Partial<EmulatorRow>): EmulatorRow => ({
   installed: null,
   update: null,
   found: null,
+  translated: null,
+  broken: false,
   candidates: [],
   userChoice: null,
   systems: [],
@@ -51,6 +53,7 @@ describe("emulators view model", () => {
     expect(rowState(row({ installed: "1.0", update: "1.1" }))).toBe("update");
     expect(rowState(row({ found: "C:\\x.exe" }))).toBe("found");
     expect(rowState(row({}))).toBe("absent");
+    expect(rowState(row({ found: "/x.app", broken: true }))).toBe("broken");
     expect(rowState(row({ policy: "configure-only" }))).toBe("configure_only");
   });
 
@@ -69,6 +72,12 @@ describe("emulators view model", () => {
     expect(sheetActions(row({ policy: "configure-only" }))).toEqual([]);
     expect(sheetActions(row({ installed: "1", update: "2" }))).toEqual(["update", "uninstall", "uninstall_all"]);
     expect(sheetActions(row({ found: "C:\\x.exe" }))).toEqual(["install"]);
+  });
+
+  it("says when a program is built for another processor", () => {
+    const intel = row({ found: "/x.app", candidates: [cand({ exe: "/x.app", chosen: true })], translated: "Intel" });
+    expect(statusLine(intel)).toContain("Intel version (slower)");
+    expect(statusLine(row({ found: "/x.app", broken: true }))).toContain("install the version for this processor");
   });
 
   it("status lines", () => {

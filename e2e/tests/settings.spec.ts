@@ -42,6 +42,21 @@ test.describe("settings", () => {
     expect((gu.settings().launch as { killAfterS: number }).killAfterS).toBe(10);
   });
 
+  test("the shared consoles and an empty list open and close", async ({ gu }) => {
+    await openSettings(gu, "host");
+    await item(gu, "remoteSystems").click();
+    await expect(gu.modal).toContainText("Jeux PC");
+    await expect(gu.modal.locator(".opt").filter({ hasText: "Jeux PC" })).toHaveCount(1);
+    await gu.nav("back");
+    await expect(gu.modal).toHaveCount(0);
+    await gu.view.locator('.set-sec[data-sec="stores"]').click();
+    await item(gu, "exclude").click();
+    await expect(gu.modal).toContainText("Aucun");
+    await expect(gu.focused).toHaveText("Fermer");
+    await gu.nav("accept");
+    await expect(gu.modal).toHaveCount(0);
+  });
+
   test("English: the UI reloads in English", async ({ gu }) => {
     await openSettings(gu, "interface");
     await item(gu, "language").click();
@@ -66,6 +81,7 @@ test.describe("composable home screen", () => {
     await item(gu, "rows").click();
     await expect(gu.view.locator(".home-editor")).toBeVisible();
     const rows = gu.view.locator(".home-editor [data-row]");
+    await expect(rows).not.toHaveCount(0); // they are read when the editor opens
     const before = await rows.count();
     await gu.view.locator('.home-editor [data-item="add"]').click();
     await gu.pick("Une console");

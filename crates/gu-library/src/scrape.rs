@@ -186,7 +186,12 @@ pub(crate) fn is_default_name(name: &str, path: &str) -> bool {
         Some(i) if i > 0 => &file[..i],
         _ => file,
     };
-    name == file || name == stem
+    let clean = gu_core::title::clean(gu_core::title::stem(file));
+    // The importer adds a tag to tell two copies apart: `God of War II (USA)`.
+    let copy = name
+        .strip_prefix(clean.as_str())
+        .is_some_and(|rest| rest.starts_with(" (") && rest.ends_with(')'));
+    name == file || name == stem || name == clean || copy
 }
 
 impl Library {
@@ -427,6 +432,9 @@ impl Library {
             match field {
                 ScrapeField::Name => {
                     let n = f.name.as_deref().unwrap_or_default();
+                    // The sites only know the game a ROM hack is made from.
+                    let own = gu_core::title::hack_name(gu_core::title::stem(&t.path), n);
+                    let n = own.as_deref().unwrap_or(n);
                     tx.execute(
                         "UPDATE games SET name = ?2, sort_name = ?3 WHERE id = ?1",
                         params![id, n, crate::sort_name(n)],

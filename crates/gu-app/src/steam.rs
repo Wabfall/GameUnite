@@ -95,9 +95,11 @@ pub fn images(
     out
 }
 
-/// Fills `images` and `meta` of the Steam games; other stores are left alone.
-pub fn enrich(games: &mut [PcGame], http: Option<&dyn Http>, cache: &Path, code: Option<&str>) {
+/// Fills `images` and `meta` of the Steam games, and drops the programs sold on Steam that are
+/// not games (Lossless Scaling…); other stores are left alone.
+pub fn enrich(games: &mut Vec<PcGame>, http: Option<&dyn Http>, cache: &Path, code: Option<&str>) {
     let mut network = http.is_some();
+    let mut software: Vec<String> = Vec::new();
     for game in games.iter_mut().filter(|g| g.store == Store::Steam) {
         let local = std::mem::take(&mut game.images);
         game.images = images(network.then_some(http).flatten(), cache, &game.id, local);
@@ -106,6 +108,9 @@ pub fn enrich(games: &mut [PcGame], http: Option<&dyn Http>, cache: &Path, code:
         }
         // The cached answer first: an offline start must not lose the description.
         if let Some(d) = details(None, cache, &game.id, code) {
+            if d.software {
+                software.push(game.id.clone());
+            }
             game.meta = Some(d.into_meta(&game.name));
             continue;
         }
@@ -113,10 +118,16 @@ pub fn enrich(games: &mut [PcGame], http: Option<&dyn Http>, cache: &Path, code:
             continue;
         }
         match details(http, cache, &game.id, code) {
-            Some(d) => game.meta = Some(d.into_meta(&game.name)),
+            Some(d) => {
+                if d.software {
+                    software.push(game.id.clone());
+                }
+                game.meta = Some(d.into_meta(&game.name));
+            }
             None => network = false,
         }
     }
+    games.retain(|g| g.store != Store::Steam || !software.contains(&g.id));
 }
 
 #[cfg(test)]
@@ -162,6 +173,44 @@ pub(crate) mod tests {
                 "{id}: map it in steam::language"
             );
         }
+    }
+
+    #[test]
+    fn a_program_sold_on_steam_is_not_a_game() {
+        let tmp = tempfile::tempdir().unwrap();
+        let http = FakeHttp::new();
+        let body = |id: &str, name: &str, genres: &str| {
+            format!(
+                r#"{{"{id}":{{"success":true,"data":{{"type":"game","name":"{name}","genres":[{genres}]}}}}}}"#
+            )
+        };
+        let utility = r#"{"id":"57","description":"Utilitaires"}"#;
+        let casual = r#"{"id":"4","description":"Occasionnel"}"#;
+        http.on("appids=1&", 200, body("1", "Lossless Scaling", utility));
+        // Both a pastime and a tool, by its maker's own choice: it stays.
+        let both = format!("{casual},{utility}");
+        http.on("appids=2&", 200, body("2", "Wallpaper Engine", &both));
+        http.on("appids=3&", 200, body("3", "No genre", ""));
+        let steam_game = |id: &str| PcGame {
+            store: Store::Steam,
+            id: id.into(),
+            name: id.into(),
+            install_dir: None,
+            launch_uri: String::new(),
+            install_uri: None,
+            installed: true,
+            playtime_s: None,
+            last_played: None,
+            images: Vec::new(),
+            meta: None,
+        };
+        let ids = |http: Option<&dyn Http>| {
+            let mut games: Vec<PcGame> = ["1", "2", "3"].map(steam_game).into();
+            enrich(&mut games, http, tmp.path(), Some("fr"));
+            games.into_iter().map(|g| g.id).collect::<Vec<_>>()
+        };
+        assert_eq!(ids(Some(&http)), ["2", "3"]);
+        assert_eq!(ids(None), ["2", "3"], "from the cache, offline");
     }
 
     #[test]

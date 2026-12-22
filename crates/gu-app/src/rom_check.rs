@@ -22,17 +22,32 @@ impl RomIssue {
     }
 }
 
+/// The game file has no content: every emulator would refuse it with its own obscure error.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EmptyFile;
+
+impl std::fmt::Display for EmptyFile {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("the game file is empty")
+    }
+}
+
+impl std::error::Error for EmptyFile {}
+
+/// Files whose name alone says what to start: empty ones are fine.
+const NAME_ONLY: [&str; 2] = ["scummvm", "svm"];
+
 /// The issue of a file from its first bytes (`head`, up to [`HEAD`]) and its file name.
 /// Unknown formats, and headers too short to tell, have none.
 pub fn issue(head: &[u8], file_name: &str) -> Option<RomIssue> {
-    if head.is_empty() {
-        return Some(RomIssue::Empty);
-    }
     let ext = file_name
         .rsplit('.')
         .next()
         .unwrap_or("")
         .to_ascii_lowercase();
+    if head.is_empty() {
+        return (!NAME_ONLY.contains(&ext.as_str())).then_some(RomIssue::Empty);
+    }
     if matches!(ext.as_str(), "3ds" | "cci") && encrypted_ncsd(head)? {
         return Some(RomIssue::Encrypted3ds);
     }
@@ -71,6 +86,7 @@ mod tests {
     fn an_empty_file_cannot_start() {
         assert_eq!(issue(&[], "Mario Kart 7.3ds"), Some(RomIssue::Empty));
         assert_eq!(issue(&[], "Tetris.gb"), Some(RomIssue::Empty));
+        assert_eq!(issue(&[], "tentacle.scummvm"), None);
     }
 
     #[test]

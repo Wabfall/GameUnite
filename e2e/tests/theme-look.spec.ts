@@ -2,7 +2,8 @@ import { expect, test, type Gu } from "../app";
 import { png } from "../fixture";
 
 // Salon must look exactly as it did before the theme extension work (spec 2026-11-13 §5).
-// The reference images were taken on unchanged code; never update them to make a test pass.
+// The reference images change only with a look changed on purpose; never update them to make a
+// test pass.
 const SHOT = { animations: "disabled" as const, maxDiffPixelRatio: 0.002 };
 
 // Text that depends on today's date: the top bar clock and "Joué il y a 5 jours" style lines.
@@ -12,6 +13,9 @@ test.describe("salon look", () => {
   test.use({ settings: { interface: { previews: false, uiSounds: false } } });
 
   test("home", async ({ gu }) => {
+    // The banner of the missing emulators depends on the programs of the machine.
+    await gu.page.evaluate(() => localStorage.setItem("gu.emu.assistant", "1"));
+    await gu.page.reload();
     await gu.expectFocusName(/.+/);
     await gu.page.waitForTimeout(1500);
     await expect(gu.page).toHaveScreenshot("salon-home.png", { ...SHOT, mask: dated(gu) });

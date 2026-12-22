@@ -2357,6 +2357,7 @@ name = "gu-emu"
 version = "0.5.0-rc.4"
 dependencies = [
  "dirs",
+ "gu-core",
  "gu-pcgames",
  "gu-winreg",
  "lnk",
@@ -2456,6 +2457,7 @@ version = "0.5.0-rc.4"
 dependencies = [
  "dirs",
  "glob",
+ "gu-core",
  "gu-esde",
  "libc",
  "objc2",

@@ -477,11 +477,9 @@ pub fn run_console(
                 &crate::emulators::installed(paths),
                 &paths.emulators_dir(),
             );
-            let exe = crate::resolve::default_programs(&src, &RealEnv)
-                .into_iter()
-                .map(|(_, exe)| exe)
-                .find(|exe| gu_emu::identify(exe).is_some_and(|d| d.id == id))
-                .ok_or_else(|| anyhow!("no system uses {id}"))?;
+            let exe = crate::emulators::present(&src, &RealEnv)
+                .remove(id.as_str())
+                .ok_or_else(|| anyhow!("{id} was not found"))?;
             let p = crate::prepare::Preparer::from_paths(paths, Vec::new());
             let report = p.release(id, domain.as_deref().and_then(gu_emu::Domain::parse), &exe)?;
             Ok(crate::prepare::report_text(&report))

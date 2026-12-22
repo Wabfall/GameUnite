@@ -183,7 +183,7 @@ impl Library {
             .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let mut report = ImportReport::default();
         let ids: HashSet<&str> = batch.systems.iter().map(|s| s.info.id.as_str()).collect();
-        hide_absent_systems(&tx, &ids)?;
+        hide_absent_systems(&tx, &ids, now)?;
         for (order, sys) in batch.systems.iter().enumerate() {
             upsert_system(&tx, &sys.info, sys.alt_emulator.as_deref(), order as i64)?;
             let existing = existing_games(&tx, &sys.info.id)?;
@@ -243,6 +243,7 @@ impl Library {
             }
         }
         sync_collections(&tx, &batch.collections)?;
+        follow_names(&tx)?;
         rebuild_fts(&tx)?;
         tx.commit()?;
         Ok(report)
@@ -303,7 +304,7 @@ impl Library {
 
 /// Hides the systems without games any more. One a paired host still fills is shown; the
 /// consoles hidden in the settings are hidden again after the import (`apply_system_prefs`).
-fn hide_absent_systems(tx: &Transaction, keep: &HashSet<&str>) -> Result<()> {
+fn hide_absent_systems(tx: &Transaction, keep: &HashSet<&str>, now: i64) -> Result<()> {
     let all: Vec<(String, bool)> = tx
         .prepare(
             "SELECT s.id, EXISTS (SELECT 1 FROM games g WHERE g.system_id = s.id \
@@ -315,6 +316,12 @@ fn hide_absent_systems(tx: &Transaction, keep: &HashSet<&str>) -> Result<()> {
         tx.execute(
             "UPDATE systems SET hidden = ?2 WHERE id = ?1",
             params![id, !on_a_host],
+        )?;
+        // Its folder is gone: so are its games, kept with their data like any missing file.
+        tx.execute(
+            "UPDATE games SET missing_since = ?2 WHERE system_id = ?1 \
+             AND remote_host IS NULL AND missing_since IS NULL",
+            params![id, now],
         )?;
     }
     Ok(())
@@ -526,6 +533,7 @@ fn sync_collections(tx: &Transaction, cols: &[ImportCollection]) -> Result<()> {
         |r| r.get(0),
     )?;
     let mut find = tx.prepare_cached("SELECT id FROM games WHERE system_id = ?1 AND path = ?2")?;
+    let mut renamed = Renamed::default();
     let mut add = tx.prepare_cached(
         "INSERT OR IGNORE INTO collection_games (collection_id, game_id, position) VALUES (?1, ?2, ?3)",
     )?;
@@ -561,12 +569,125 @@ fn sync_collections(tx: &Transaction, cols: &[ImportCollection]) -> Result<()> {
             [id],
         )?;
         for (pos, (system, path)) in c.games.iter().enumerate() {
-            if let Some(game) = find
+            let there = find
                 .query_row(params![system, path], |r| r.get::<_, i64>(0))
-                .optional()?
-            {
+                .optional()?;
+            let game = match there {
+                Some(game) => Some(game),
+                None => renamed.find(tx, system, path)?,
+            };
+            if let Some(game) = game {
                 add.execute(params![id, game, pos as i64])?;
             }
+        }
+    }
+    Ok(())
+}
+
+/// Games of the systems asked for, by title: a collection line whose file has another name now
+/// (another region, dump or extension) still finds its game.
+#[derive(Default)]
+struct Renamed {
+    systems: HashMap<String, HashMap<String, i64>>,
+}
+
+impl Renamed {
+    fn find(&mut self, tx: &Transaction, system: &str, path: &str) -> Result<Option<i64>> {
+        use gu_core::title::{key, stem};
+        if !self.systems.contains_key(system) {
+            let rows: Vec<(i64, String)> = tx
+                .prepare_cached(
+                    "SELECT id, path FROM games WHERE system_id = ?1 AND source = 'esde' \
+                     AND missing_since IS NULL ORDER BY id DESC",
+                )?
+                .query_map([system], |r| Ok((r.get(0)?, r.get(1)?)))?
+                .collect::<rusqlite::Result<_>>()?;
+            let titles = rows
+                .into_iter()
+                .map(|(id, path)| (key(stem(&path)), id))
+                .collect();
+            self.systems.insert(system.to_string(), titles);
+        }
+        let key = key(stem(path));
+        Ok(self.systems[system]
+            .get(&key)
+            .filter(|_| !key.is_empty())
+            .copied())
+    }
+}
+
+/// Collections read from ES-DE and named after what they hold (at least half of the games of
+/// `Mario` have Mario in their title) take the other games of that name: those added since the
+/// file was written, and those of the paired hosts. Never one the player took out.
+pub(crate) fn follow_names(tx: &Transaction) -> Result<()> {
+    use gu_core::title::{clean, stem, words};
+    let cols: Vec<(i64, String)> = tx
+        .prepare(
+            "SELECT id, name FROM collections WHERE kind = 'custom' AND source = 'esde' \
+             AND follows_name = 1",
+        )?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    if cols.is_empty() {
+        return Ok(());
+    }
+    struct Named {
+        id: i64,
+        /// The title shown and the one of the file.
+        titles: [Vec<String>; 2],
+    }
+    let games: Vec<Named> = tx
+        .prepare(
+            "SELECT id, name, path FROM games WHERE missing_since IS NULL AND hidden = 0 \
+             ORDER BY sort_name, id",
+        )?
+        .query_map([], |r| {
+            let (name, path): (String, String) = (r.get(1)?, r.get(2)?);
+            // Store keys and remote paths are not titles.
+            let file = if path.contains(':') || path.starts_with("remote/") {
+                Vec::new()
+            } else {
+                words(&clean(stem(&path)))
+            };
+            Ok(Named {
+                id: r.get(0)?,
+                titles: [words(&name), file],
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    let mut add = tx.prepare_cached(
+        "INSERT OR IGNORE INTO collection_games (collection_id, game_id, position) \
+         SELECT ?1, ?2, (SELECT COALESCE(MAX(position), -1) + 1 FROM collection_games \
+         WHERE collection_id = ?1) WHERE NOT EXISTS (SELECT 1 FROM collection_removed \
+         WHERE collection_id = ?1 AND game_id = ?2)",
+    )?;
+    for (id, name) in cols {
+        let wanted = words(&name);
+        if wanted.concat().chars().count() < 3 {
+            continue;
+        }
+        let named = |g: &Named| {
+            g.titles
+                .iter()
+                .any(|t| t.windows(wanted.len()).any(|w| w == wanted.as_slice()))
+        };
+        let members: HashSet<i64> = tx
+            .prepare_cached("SELECT game_id FROM collection_games WHERE collection_id = ?1")?
+            .query_map([id], |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        let (mut of_name, mut present) = (0, 0);
+        for g in games.iter().filter(|g| members.contains(&g.id)) {
+            present += 1;
+            of_name += usize::from(named(g));
+        }
+        if of_name == 0 || of_name * 2 < present {
+            continue;
+        }
+        for g in games
+            .iter()
+            .filter(|g| !members.contains(&g.id) && named(g))
+        {
+            add.execute(params![id, g.id])?;
         }
     }
     Ok(())
@@ -653,6 +774,118 @@ mod tests {
 
     fn count(lib: &Library, sql: &str) -> i64 {
         lib.conn.query_row(sql, [], |r| r.get(0)).unwrap()
+    }
+
+    #[test]
+    fn a_collection_line_finds_its_renamed_file() {
+        let mut lib = Library::open_in_memory().unwrap();
+        let games = vec![
+            game("Tetris (World) (Rev 1).gb", "Tetris"),
+            game("Kwirk (USA).gb", "Kwirk"),
+        ];
+        let batch = ImportBatch {
+            systems: vec![system("gb", games)],
+            collections: vec![ImportCollection {
+                name: "Réflexion".into(),
+                games: vec![("gb".into(), "Tetris (JUE) [!].zip".into())],
+            }],
+        };
+        lib.apply_import(&batch, 1).unwrap();
+        assert_eq!(count(&lib, "SELECT COUNT(*) FROM collection_games"), 1);
+    }
+
+    #[test]
+    fn a_collection_named_after_a_series_takes_its_new_games() {
+        let mut lib = Library::open_in_memory().unwrap();
+        let batch = ImportBatch {
+            systems: vec![system(
+                "snes",
+                vec![
+                    game("Super Mario World.zip", "Super Mario World"),
+                    game("Mario Paint.zip", "Mario Paint"),
+                    game("Yoshi's Island.zip", "Yoshi's Island"),
+                    game("Marionette.zip", "Marionette"),
+                    game("SMRPG.zip", "Super Mario RPG"),
+                    game("F-Zero.zip", "F-Zero"),
+                ],
+            )],
+            collections: vec![
+                ImportCollection {
+                    name: "Mario".into(),
+                    games: vec![
+                        ("snes".into(), "Super Mario World.zip".into()),
+                        ("snes".into(), "Yoshi's Island.zip".into()),
+                    ],
+                },
+                ImportCollection {
+                    name: "Super".into(),
+                    games: vec![("snes".into(), "F-Zero.zip".into())],
+                },
+            ],
+        };
+        let names = |lib: &Library| -> Vec<String> {
+            lib.conn
+                .prepare(
+                    "SELECT g.name FROM collection_games cg JOIN games g ON g.id = cg.game_id \
+                     JOIN collections c ON c.id = cg.collection_id WHERE c.name = 'Mario' \
+                     ORDER BY g.name",
+                )
+                .unwrap()
+                .query_map([], |r| r.get(0))
+                .unwrap()
+                .collect::<rusqlite::Result<_>>()
+                .unwrap()
+        };
+        lib.apply_import(&batch, 1).unwrap();
+        let all = [
+            "Mario Paint",
+            "Super Mario RPG",
+            "Super Mario World",
+            "Yoshi's Island",
+        ];
+        assert_eq!(names(&lib), all);
+        // `Super` holds nothing of that name: only what its file lists.
+        assert_eq!(count(&lib, "SELECT COUNT(*) FROM collection_games"), 5);
+        // Taken out by the player: the next import leaves it out.
+        let paint = lib.game_id("snes", "Mario Paint.zip").unwrap().unwrap();
+        let id = count(&lib, "SELECT id FROM collections WHERE name = 'Mario'");
+        lib.set_in_collection(id, paint, false).unwrap();
+        lib.clear_esde_dirty_collections(&["Mario".into()]).unwrap();
+        lib.apply_import(&batch, 2).unwrap();
+        assert_eq!(names(&lib), [all[1], all[2], all[3]]);
+        // One made in GameUnite is left as the player filled it, even once written to ES-DE.
+        let mine = lib.create_collection("Paint").unwrap();
+        lib.set_in_collection(mine, paint, true).unwrap();
+        lib.clear_esde_dirty_collections(&["Paint".into()]).unwrap();
+        let before = count(
+            &lib,
+            "SELECT follows_name FROM collections WHERE name = 'Paint'",
+        );
+        assert_eq!(before, 0);
+    }
+
+    #[test]
+    fn games_of_a_removed_system_are_missing() {
+        let mut lib = Library::open_in_memory().unwrap();
+        let batch = |ids: &[&str]| ImportBatch {
+            systems: ids
+                .iter()
+                .map(|id| system(id, vec![game("A.zip", "A")]))
+                .collect(),
+            collections: vec![],
+        };
+        lib.apply_import(&batch(&["snes", "zx81"]), 1).unwrap();
+        lib.apply_import(&batch(&["snes"]), 5).unwrap();
+        let missing = "SELECT missing_since FROM games WHERE system_id = 'zx81'";
+        assert_eq!(count(&lib, missing), 5);
+        lib.apply_import(&batch(&["snes", "zx81"]), 6).unwrap();
+        assert_eq!(
+            count(
+                &lib,
+                "SELECT COUNT(*) FROM games WHERE missing_since IS NULL"
+            ),
+            2
+        );
     }
 
     #[test]

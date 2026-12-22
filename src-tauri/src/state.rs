@@ -1899,6 +1899,14 @@ impl AppState {
 
     pub fn run_install_job(&self, job: &InstallJob) -> anyhow::Result<()> {
         let http = gu_http::ReqwestHttp::new().map_err(anyhow::Error::msg)?;
+        // Read before: an update keeps the player's choice, a new install becomes it.
+        let new = match job {
+            InstallJob::Install { id } | InstallJob::Guided { id, .. } => {
+                let had = gu_app::emulators::installed(&self.paths);
+                (!had.emulators.contains_key(id)).then_some(id.as_str())
+            }
+            _ => None,
+        };
         match job {
             InstallJob::Install { id } => gu_app::emulators::install_now(&self.paths, &http, id),
             InstallJob::Uninstall { id, keep_data } => {
@@ -1908,14 +1916,25 @@ impl AppState {
                 gu_app::emulators::guided_now(&self.paths, id, *since)
             }
             InstallJob::Core { core } => {
-                let cores =
-                    gu_install::cores::cores_dir(&self.paths.emulators_dir().join("retroarch"));
-                gu_install::cores::install_core(&http, core, &cores)
-                    .map(|_| ())
-                    .map_err(|e| anyhow::anyhow!(e))
+                gu_app::emulators::install_core_now(&self.sources(), &http, core)
             }
             InstallJob::Android { id, channel } => self.run_android_install(&http, id, channel),
+        }?;
+        self.after_install(job, new)
+    }
+
+    /// The new install (or its absence) is what the next launch uses, without a restart.
+    fn after_install(&self, job: &InstallJob, new: Option<&str>) -> anyhow::Result<()> {
+        if matches!(job, InstallJob::Android { .. } | InstallJob::Core { .. }) {
+            return Ok(());
         }
+        if let Some(id) = new.filter(|id| self.settings().emulators.paths.contains_key(*id)) {
+            self.update_settings(|s| {
+                s.emulators.paths.remove(id);
+            })?;
+        }
+        *locked(&self.sources) = None;
+        self.run_discovery().map(|_| ())
     }
 
     /// Android: downloads and checks the official APK, or opens the Play Store or F-Droid page.
@@ -2543,11 +2562,9 @@ impl AppState {
     pub fn release_emulator(&self, id: &str) -> anyhow::Result<String> {
         self.require_full()?;
         let src = self.sources();
-        let exe = gu_app::resolve::default_programs(&src, self.host_env().as_ref())
-            .into_iter()
-            .map(|(_, exe)| exe)
-            .find(|exe| gu_emu::identify(exe).is_some_and(|d| d.id == id))
-            .ok_or_else(|| anyhow!("no system uses {id}"))?;
+        let exe = gu_app::emulators::present(&src, self.host_env().as_ref())
+            .remove(id)
+            .ok_or_else(|| anyhow!("{id} was not found"))?;
         let p = gu_app::prepare::Preparer::from_paths(&self.paths, Vec::new());
         let report = p.release(id, None, &exe)?;
         Ok(gu_app::prepare::report_text(&report))

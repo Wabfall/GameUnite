@@ -150,6 +150,27 @@ pub struct SteamDetails {
     pub genre: Option<String>,
     /// 0.0 to 1.0 (Metacritic score / 100).
     pub rating: Option<f32>,
+    /// Sold as a program, not a game (`SOFTWARE_GENRES` only).
+    pub software: bool,
+}
+
+/// Ids of the store's software genres: Animation & Modeling, Audio Production, Design &
+/// Illustration, Education, Photo Editing, Software Training, Utilities, Video Production, Web
+/// Publishing, Game Development. The ids are the same in every language; the answer's own `type`
+/// says `game` for a program too.
+const SOFTWARE_GENRES: std::ops::RangeInclusive<u32> = 51..=60;
+
+fn only_software(details: &serde_json::Value) -> bool {
+    let Some(genres) = details.get("genres").and_then(|v| v.as_array()) else {
+        return false;
+    };
+    !genres.is_empty()
+        && genres.iter().all(|g| {
+            g.get("id")
+                .and_then(|v| v.as_str())
+                .and_then(|id| id.parse().ok())
+                .is_some_and(|id: u32| SOFTWARE_GENRES.contains(&id))
+        })
 }
 
 impl SteamDetails {
@@ -219,6 +240,7 @@ pub fn parse_appdetails(body: &[u8], appid: &str) -> Option<SteamDetails> {
             .and_then(|m| m.get("score"))
             .and_then(|v| v.as_f64())
             .map(|s| (s / 100.0).clamp(0.0, 1.0) as f32),
+        software: only_software(d),
     })
 }
 

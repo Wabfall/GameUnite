@@ -122,7 +122,7 @@
   }
 
   function surprise(): void {
-    if (!list.length) return;
+    if (!list.length) return void ui.surprise(null);
     const g = list[Math.floor(Math.random() * list.length)];
     void ui.open({ kind: "game", id: g.id });
   }

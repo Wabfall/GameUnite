@@ -88,7 +88,7 @@ pub fn install(
     now: i64,
 ) -> Result<(), InstallError> {
     #[cfg(target_os = "linux")]
-    if let Some(linux) = &entry.linux_x64 {
+    if let Some(linux) = entry.linux_x64.as_ref().filter(|l| l.runs_here()) {
         use crate::catalog::LinuxAsset;
         match linux {
             LinuxAsset::Flatpak { flatpak } => {

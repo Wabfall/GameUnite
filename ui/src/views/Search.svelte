@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import { api } from "../lib/api";
   import type { CollectionRow } from "../lib/bindings/CollectionRow";
   import type { GameSummary } from "../lib/bindings/GameSummary";
@@ -16,6 +17,22 @@
   let systems = $state<SystemRow[]>([]);
   let cols = $state<CollectionRow[]>([]);
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let root = $state<HTMLElement>();
+  /** A suggestion was chosen: its button goes away, the focus goes to the first answer. */
+  let toResults = false;
+
+  function choose(s: string): void {
+    toResults = true;
+    ui.query = s;
+  }
+
+  async function focusResults(): Promise<void> {
+    if (!toResults) return;
+    toResults = false;
+    await tick();
+    const first = root?.querySelector<HTMLElement>(".grid .fx");
+    if (first) ui.focusEl(first);
+  }
 
   $effect(() => {
     void ui.libraryVersion;
@@ -38,6 +55,7 @@
       } catch {
         results = [];
       }
+      void focusResults();
     }, 120);
   });
 
@@ -63,7 +81,7 @@
   ]);
 </script>
 
-<div class="scroller">
+<div class="scroller" bind:this={root}>
   <div class="inner">
     {#if ui.pad}
       <div class="query">
@@ -89,7 +107,7 @@
         <h2>{t("search.suggestions")}</h2>
         <div class="chips">
           {#each suggestions as s (s)}
-            <button class="fx chipb" tabindex="-1" onclick={() => (ui.query = s)}>{s}</button>
+            <button class="fx chipb" tabindex="-1" onclick={() => choose(s)}>{s}</button>
           {/each}
         </div>
       </section>

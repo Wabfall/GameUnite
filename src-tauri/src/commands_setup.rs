@@ -69,11 +69,7 @@ fn present_emulators(state: &AppState) -> BTreeSet<String> {
         &gu_app::emulators::catalog(),
         &env.installed_packages(),
     ));
-    for (_, exe) in gu_app::resolve::default_programs(&src, env.as_ref()) {
-        if let Some(d) = gu_emu::identify(&exe) {
-            out.insert(d.id.to_string());
-        }
-    }
+    out.extend(gu_app::emulators::present(&src, env.as_ref()).into_keys());
     out
 }
 
@@ -293,18 +289,10 @@ fn step_info(app: &AppHandle, step: Step) -> anyhow::Result<serde_json::Value> {
                     &mut src.rules,
                     &gu_app::discover::chosen(&state.paths, &settings),
                 );
+                let present = gu_app::emulators::present(&src, state.host_env().as_ref());
                 let folder = |system: &str| {
-                    let def = table.get(system)?;
-                    let exe = gu_app::resolve::default_programs(&src, state.host_env().as_ref())
-                        .into_iter()
-                        .map(|(_, exe)| exe)
-                        .find(|exe| gu_emu::identify(exe).is_some_and(|d| d.id == def.emulator));
-                    gu_app::emulators::bios_folder(def, &|id| {
-                        if id == def.emulator {
-                            exe.clone()
-                        } else {
-                            None
-                        }
+                    gu_app::emulators::bios_folder(table.get(system)?, &|id| {
+                        present.get(id).cloned()
                     })
                 };
                 steps::bios_info(&systems, &table, &folder)

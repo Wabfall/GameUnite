@@ -47,14 +47,15 @@
 </script>
 
 <ListPage base={{ system: id }} sorts={SORTS} defaultSort="name">
-  {#snippet head(_list, total)}
+  {#snippet head(list, total)}
     <h1>{sys?.name ?? id}</h1>
     <div class="meta">
       {#if sys?.manufacturer}<span>{sys.manufacturer}</span>{/if}
       {#if sys?.year}<span class="dot">{sys.year}</span>{/if}
       <span class="dot">{gamesCount(total)}</span>
     </div>
-    {#if choice}
+    <!-- Games of another device run there: no emulator to choose here. -->
+    {#if choice && !(list.length && list.every((g) => g.remoteHost !== null))}
       <div class="chips">
         <button class="fx chipb" data-act="emu" tabindex="-1" onclick={pickEmulator}>
           {t("game.emulator", { name: choice.current ?? "?" })}

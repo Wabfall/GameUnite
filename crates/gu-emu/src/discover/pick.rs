@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 /// The candidate to use: the user's choice, else the one with their saves, else GameUnite's
-/// own install, else the newest, else the first.
+/// own install, else the newest one built for this processor, else the newest, else the first.
 pub fn pick<'a>(
     list: &'a [Candidate],
     chosen: Option<&Path>,
@@ -36,8 +36,9 @@ pub fn pick<'a>(
         return Some(c);
     }
 
-    let mut newest = first;
-    for c in list {
+    let any_native = list.iter().any(|c| c.native);
+    let mut newest = list.iter().find(|c| c.native).unwrap_or(first);
+    for c in list.iter().filter(|c| c.native || !any_native) {
         if newer(
             c.version.as_deref().unwrap_or(""),
             newest.version.as_deref().unwrap_or(""),
@@ -94,7 +95,20 @@ mod tests {
             portable: true,
             data_root: PathBuf::from(exe).parent().unwrap().into(),
             source,
+            native: true,
         }
+    }
+
+    #[test]
+    fn a_native_build_beats_a_newer_translated_one() {
+        let mut list = vec![
+            c("A/pcsx2.exe", Some("2.4.0"), Source::Folder),
+            c("B/pcsx2.exe", Some("2.2.0"), Source::Folder),
+        ];
+        list[0].native = false;
+        assert_eq!(pick(&list, None, &|_| 0).unwrap().exe, list[1].exe);
+        list[1].native = false;
+        assert_eq!(pick(&list, None, &|_| 0).unwrap().exe, list[0].exe);
     }
 
     #[test]

@@ -73,6 +73,17 @@ pub enum LinuxAsset {
     AppImage(LinuxAppImage),
 }
 
+impl LinuxAsset {
+    /// Flatpak brings the build of the machine's architecture; the AppImages of the catalogue
+    /// are x86_64.
+    pub fn runs_here(&self) -> bool {
+        match self {
+            LinuxAsset::Flatpak { .. } => true,
+            LinuxAsset::AppImage(_) => gu_core::arch::Arch::X86_64.runs_here(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LinuxAppImage {

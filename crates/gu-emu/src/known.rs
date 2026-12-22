@@ -506,6 +506,44 @@ pub fn identify(exe: &Path) -> Option<&'static EmulatorDef> {
     (last != stem).then(|| by_start(&last)).flatten()
 }
 
+/// Programs shipped next to an emulator that do not play games: its command line, network
+/// room, disc converter, updater… (`eden-cli.exe`, `azahar-room.exe`, `DolphinTool.exe`).
+pub fn is_tool(exe: &Path) -> bool {
+    const TOOLS: [&str; 17] = [
+        "cli",
+        "cmd",
+        "room",
+        "tool",
+        "tools",
+        "updater",
+        "update",
+        "uninstall",
+        "uninstaller",
+        "installer",
+        "setup",
+        "nogui",
+        "headless",
+        "server",
+        "regtest",
+        "salamander",
+        "crashhandler",
+    ];
+    let Some(stem) = exe.file_stem() else {
+        return false;
+    };
+    let stem = stem.to_string_lossy().to_lowercase();
+    let start = KNOWN
+        .iter()
+        .flat_map(|e| e.exe_starts)
+        .filter(|s| stem.starts_with(**s))
+        .map(|s| s.len())
+        .max()
+        .unwrap_or(0);
+    stem[start..]
+        .split(|c: char| !c.is_alphanumeric())
+        .any(|w| TOOLS.contains(&w))
+}
+
 pub fn by_id(id: &str) -> Option<&'static EmulatorDef> {
     KNOWN.iter().find(|e| e.id == id)
 }

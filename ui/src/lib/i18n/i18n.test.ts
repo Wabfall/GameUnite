@@ -1,11 +1,16 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import en from "./en.json";
-import { LANGUAGES, lang, locale, plural, resolveLanguage, setLanguage, t } from "./index";
+import { LANGUAGES, lang, locale, plural, resolveLanguage, setLanguage, setPlatform, t } from "./index";
 
 type Dict = Record<string, string>;
 const files = import.meta.glob<Dict>("./*.json", { eager: true, import: "default" });
 const dict = (id: string): Dict => files[`./${id}.json`];
-const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+/** `{device}` ("Mac" or "PC") is filled by `t` itself: a language may just say "computer". */
+const placeholders = (s: string) =>
+  [...s.matchAll(/\{(\w+)\}/g)]
+    .map((m) => m[1])
+    .filter((p) => p !== "device")
+    .sort();
 /** `meta.games.one` → `meta.games`: the keys `plural()` reads. */
 const pluralBase = (k: string) => k.match(/^(.*)\.(zero|one|two|few|many|other)$/)?.[1];
 
@@ -48,6 +53,14 @@ describe("i18n", () => {
     setLanguage("en-GB");
     expect(t("toast.launching", { name: "Zelda" })).toBe("Launching Zelda");
     expect(t("no.such.key")).toBe("no.such.key");
+  });
+
+  it("names this computer for what it is", () => {
+    expect(t("settings.sec.host")).toBe("Partager ce PC");
+    setPlatform("macos");
+    expect(t("settings.sec.host")).toBe("Partager ce Mac");
+    setPlatform("windows");
+    expect(t("settings.sec.host")).toBe("Partager ce PC");
   });
 
   it("plurals: French singular up to 1, English only for 1", () => {

@@ -2,7 +2,7 @@
 //! rated, the never played), refreshed each time the collections are listed. A smart collection
 //! with too few games is removed; one the user hid stays hidden while it exists.
 
-use crate::{Library, Result};
+use crate::{genre, Library, Result};
 use rusqlite::params;
 use std::collections::{BTreeMap, HashMap};
 
@@ -27,25 +27,15 @@ struct Smart {
     rules: serde_json::Value,
 }
 
-/// The parts of a genre text: `Sports / Football` → `Sports`, `Football`.
-pub fn genre_parts(genre: &str) -> Vec<String> {
-    genre
-        .split(['/', ',', ';'])
-        .map(|p| p.trim())
-        .filter(|p| p.chars().count() >= 2)
-        .map(String::from)
-        .collect()
-}
-
-/// Counts spellings by their lower-case key; keeps the most used spelling.
+/// Counts spellings by a key they share; keeps the most used spelling.
 #[derive(Default)]
 struct Tally {
     by_key: HashMap<String, (usize, HashMap<String, usize>)>,
 }
 
 impl Tally {
-    fn add(&mut self, s: &str) {
-        let e = self.by_key.entry(s.to_lowercase()).or_default();
+    fn add(&mut self, key: String, s: &str) {
+        let e = self.by_key.entry(key).or_default();
         e.0 += 1;
         *e.1.entry(s.to_string()).or_default() += 1;
     }
@@ -96,25 +86,19 @@ impl Library {
             let (genre, year, dev, rating, plays) = row?;
             total += 1;
             if let Some(g) = genre.as_deref() {
-                let parts = genre_parts(g);
+                let parts = genre::parts(g);
                 if let Some(first) = parts.first() {
-                    firsts.add(first);
+                    firsts.add(genre::key(first), first);
                 }
-                // A part counted once per game.
-                let mut seen = Vec::new();
                 for p in &parts {
-                    let k = p.to_lowercase();
-                    if !seen.contains(&k) {
-                        all_parts.add(p);
-                        seen.push(k);
-                    }
+                    all_parts.add(genre::key(p), p);
                 }
             }
             if let Some(y) = year.filter(|y| (1950..=2100).contains(y)) {
                 *decades.entry(y / 10 * 10).or_default() += 1;
             }
             if let Some(d) = dev.as_deref().map(str::trim).filter(|d| !d.is_empty()) {
-                studios.add(d);
+                studios.add(d.to_lowercase(), d);
             }
             if rating.is_some_and(|r| r >= TOP_RATING as f64) {
                 top += 1;
@@ -266,13 +250,21 @@ mod tests {
     }
 
     #[test]
-    fn genre_parts_split_and_trim() {
-        assert_eq!(genre_parts("Sports / Football"), vec!["Sports", "Football"]);
-        assert_eq!(
-            genre_parts("Action, RPG;Puzzle"),
-            vec!["Action", "RPG", "Puzzle"]
-        );
-        assert!(genre_parts(" / ").is_empty());
+    fn spellings_of_a_genre_make_one_collection() {
+        let g = |n: &str, genre: &str| game(n, genre, "1994-01-01", n, 0.1);
+        let mut lib = lib(vec![
+            g("a", "Plates-formes"),
+            g("b", "Plates-formes / Run & Jump"),
+            g("c", "Plateforme"),
+            g("d", "Platform"),
+            g("e", "Course"),
+        ]);
+        lib.refresh_smart_collections().unwrap();
+        let genres: Vec<_> = smart(&lib)
+            .into_iter()
+            .filter(|(n, _)| n.starts_with("smart:genre:") || n.starts_with("smart:theme:"))
+            .collect();
+        assert_eq!(genres, [("smart:genre:Plates-formes".to_string(), 4)]);
     }
 
     #[test]

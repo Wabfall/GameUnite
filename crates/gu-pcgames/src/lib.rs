@@ -145,8 +145,45 @@ pub fn merge_owned(installed: Vec<PcGame>, owned: Vec<PcGame>) -> Vec<PcGame> {
             }),
         }
     }
+    drop_companions(&mut out);
     out.sort_by_key(|g| g.name.to_lowercase());
     out
+}
+
+/// What stores sell or install beside a game, named after it, and that is not one.
+const COMPANIONS: &[&str] = &[
+    "pre-game editor",
+    "pregame editor",
+    "level editor",
+    "map editor",
+    "resource archiver",
+    "mod tools",
+    "modding tools",
+    "mod kit",
+    "sdk",
+    "authoring tools",
+    "dedicated server",
+    "soundtrack",
+    "original soundtrack",
+    "ost",
+    "artbook",
+    "digital artbook",
+];
+
+/// Removes "Football Manager 2024 Pre-game editor" when Football Manager 2024 is there: only a
+/// name made of another entry's name and of one of `COMPANIONS`, whatever the store.
+fn drop_companions(games: &mut Vec<PcGame>) {
+    let names: std::collections::HashSet<String> =
+        games.iter().map(|g| g.name.trim().to_lowercase()).collect();
+    games.retain(|g| {
+        let name = g.name.trim().to_lowercase();
+        !COMPANIONS.iter().any(|c| {
+            name.strip_suffix(c)
+                .filter(|base| base.ends_with([' ', '-', ':']))
+                .map(|base| base.trim_end_matches([' ', '-', ':', '\u{2013}']))
+                .is_some_and(|base| names.contains(base))
+        })
+    });
 }
 
 /// Same folder, whatever the case and the separators.
@@ -404,6 +441,38 @@ mod tests {
             images: Vec::new(),
             meta: None,
         }
+    }
+
+    #[test]
+    fn what_comes_beside_a_game_is_not_a_game() {
+        let named = |id: &str, name: &str| PcGame {
+            name: name.into(),
+            ..game(Store::Epic, id, false)
+        };
+        let all = merge_owned(
+            Vec::new(),
+            vec![
+                named("1", "Football Manager 2024"),
+                named("2", "Football Manager 2024 Pre-game editor"),
+                named("3", "Football Manager 2024 Resource archiver"),
+                named("4", "Hades - Soundtrack"),
+                named("5", "Lost"),
+                named("6", "The Lost"),
+                named("7", "Level Editor"),
+            ],
+        );
+        let names: Vec<&str> = all.iter().map(|g| g.name.as_str()).collect();
+        // A name of its own stays: nothing says it goes with a game of the library.
+        assert_eq!(
+            names,
+            [
+                "Football Manager 2024",
+                "Hades - Soundtrack",
+                "Level Editor",
+                "Lost",
+                "The Lost"
+            ]
+        );
     }
 
     #[test]

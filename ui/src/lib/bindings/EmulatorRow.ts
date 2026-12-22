@@ -20,6 +20,15 @@ update: string | null,
  */
 found: string | null, 
 /**
+ * The one found is built for another processor and runs translated (`Intel` on Apple
+ * Silicon), while a build for this one can be installed.
+ */
+translated: string | null, 
+/**
+ * Its cores have another architecture than itself: no game can start.
+ */
+broken: boolean, 
+/**
  * Every install found on the machine; the recommended one first.
  */
 candidates: Array<CandidateRow>, 

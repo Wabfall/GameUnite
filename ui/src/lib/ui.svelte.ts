@@ -440,12 +440,13 @@ class Ui {
   /** In a list: a game shown at random; elsewhere: any game of the catalogue. */
   async surprise(view: Element | null): Promise<void> {
     const ctl = listOf(view);
-    if (ctl) return ctl.surprise();
+    if (ctl?.count) return ctl.surprise();
     try {
       const [g] = await api.listGames({ sort: "random", limit: 1 });
       if (g) await this.open({ kind: "game", id: g.id });
+      else this.notify(t("surprise.none"));
     } catch (e) {
-      this.notify(String(e));
+      this.notify(this.errorText(e));
     }
   }
 

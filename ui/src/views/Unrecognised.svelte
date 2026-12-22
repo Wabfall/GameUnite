@@ -5,11 +5,13 @@
   import type { UnrecognisedRow } from "../lib/bindings/UnrecognisedRow";
   import { t } from "../lib/i18n";
   import { sortUnrecognised, systemsForGuess } from "../lib/roots";
+  import { actions } from "../lib/settings/actions";
   import { ui } from "../lib/ui.svelte";
 
   let rows = $state<UnrecognisedRow[]>([]);
   let systems = $state<SystemEntry[]>([]);
   let failed = $state(false);
+  let ready = $state(false);
 
   const nameOf = (id: string) => systems.find((s) => s.id === id)?.fullName ?? id;
 
@@ -21,6 +23,7 @@
     } catch {
       failed = true;
     }
+    ready = true;
     await tick();
     ui.focusFirstIfNone();
   }
@@ -83,7 +86,12 @@
             </small>
           </button>
         {:else}
-          <p class="note">{t("roots.unrecognised.none")}</p>
+          {#if ready && !failed}
+            <p class="empty">{t("roots.unrecognised.none")}</p>
+            <button class="fx set-item" data-act="reimport" tabindex="-1" onclick={() => void actions.reimport()}>
+              <span>{t("set.reimport")}</span>
+            </button>
+          {/if}
         {/each}
       </div>
     </div>

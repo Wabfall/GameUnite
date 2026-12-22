@@ -1,11 +1,13 @@
 //! Emulators installed by GameUnite, as seen by the rest of the application (spec emulation
 //! §5.6): find rules in front of ES-DE's, install offers for launch errors.
 
+use gu_core::arch::Arch;
 use gu_core::AppPaths;
 use gu_esde::find_rules::{FindRules, Rule, RuleKind};
 use gu_install::installs::{Installs, LinuxInstall};
 use gu_install::Catalog;
 use serde::Serialize;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use ts_rs::TS;
 
@@ -39,6 +41,11 @@ pub struct EmulatorRow {
     pub update: Option<String>,
     /// Found elsewhere (ES-DE rules): its executable.
     pub found: Option<String>,
+    /// The one found is built for another processor and runs translated (`Intel` on Apple
+    /// Silicon), while a build for this one can be installed.
+    pub translated: Option<String>,
+    /// Its cores have another architecture than itself: no game can start.
+    pub broken: bool,
     /// Every install found on the machine; the recommended one first.
     pub candidates: Vec<CandidateRow>,
     /// The user's choice when several installs were found.
@@ -159,7 +166,9 @@ pub fn add_installed(rules: &mut FindRules, installs: &Installs, root: &Path) {
                 Some(LinuxInstall::Flatpak { id }) => {
                     vec![format!("~/.var/app/{id}/config/retroarch/cores")]
                 }
-                _ => vec![root.join(id).join("cores").to_string_lossy().into_owned()],
+                _ => vec![gu_install::cores::cores_dir(&root.join(id))
+                    .to_string_lossy()
+                    .into_owned()],
             };
             rules.cores.entry("RETROARCH".into()).or_default().insert(
                 0,
@@ -266,34 +275,148 @@ pub fn updates(paths: &AppPaths) -> Vec<EmulatorUpdate> {
         .collect()
 }
 
-/// The install offer for a missing emulator (ES-DE rule name) or core.
-pub fn offer_for(
-    cat: &Catalog,
-    ins: &Installs,
-    rule: &str,
-    core: Option<&str>,
-) -> Option<InstallOffer> {
+/// The install offer for a missing emulator (ES-DE rule name), or for a missing core of the
+/// RetroArch already here (the player's own or GameUnite's).
+pub fn offer_for(cat: &Catalog, rule: &str, core: Option<&str>) -> Option<InstallOffer> {
     let e = cat.for_rule(rule)?;
     let guided = match e.policy {
         gu_install::Policy::Direct => false,
         gu_install::Policy::Guided => true,
         gu_install::Policy::ConfigureOnly => return None,
     };
-    let core = core
-        .filter(|_| e.id == "retroarch" && ins.emulators.contains_key("retroarch"))
-        .map(String::from);
     Some(InstallOffer {
         id: e.id.clone(),
         name: e.name.clone(),
         guided,
-        core,
+        core: core.filter(|_| e.id == "retroarch").map(String::from),
     })
 }
 
-/// `offer_for` with the real catalogue and installs (paths from the default location).
+/// `offer_for` with the embedded and downloaded catalogue.
 pub fn offer(rule: &str, core: Option<&str>) -> Option<InstallOffer> {
-    let paths = AppPaths::detect();
-    offer_for(&catalog(), &installed(&paths), rule, core)
+    offer_for(&catalog(), rule, core)
+}
+
+/// Whether GameUnite can install a build of this emulator made for this processor.
+fn has_native_build(e: &gu_install::catalog::Entry) -> bool {
+    matches!(e.policy, gu_install::Policy::Direct)
+        && if cfg!(target_os = "linux") {
+            e.linux_x64.as_ref().is_some_and(|l| l.runs_here())
+        } else {
+            e.download_for(gu_install::catalog::Target::current())
+                .is_some()
+        }
+}
+
+/// What to install when a core and RetroArch have different architectures: the RetroArch made
+/// for this processor when the one here is not and GameUnite has it, else the core made for
+/// that RetroArch.
+pub fn arch_offer(
+    cat: &Catalog,
+    ins: &Installs,
+    runs: Arch,
+    host: Arch,
+    core: &str,
+) -> Option<InstallOffer> {
+    let retroarch = cat.for_rule("RETROARCH")?;
+    let replace =
+        runs != host && !ins.emulators.contains_key(&retroarch.id) && has_native_build(retroarch);
+    offer_for(cat, "RETROARCH", (!replace).then_some(core))
+}
+
+/// Every known emulator the find rules see on this machine: `gu-emu` id → executable.
+pub fn present(
+    src: &crate::pipeline::Sources,
+    env: &dyn gu_launcher::HostEnv,
+) -> BTreeMap<String, PathBuf> {
+    gu_emu::KNOWN
+        .iter()
+        .filter_map(|def| {
+            let found = def.esde_rules.iter().find_map(|rule| {
+                gu_launcher::find_emulator(&src.rules, rule, src.espath(), env).ok()
+            })?;
+            Some((def.id.to_string(), found.path))
+        })
+        .collect()
+}
+
+/// The folder where a new core goes and the architecture it needs, for the RetroArch the
+/// rules find.
+fn core_target(
+    src: &crate::pipeline::Sources,
+    env: &dyn gu_launcher::HostEnv,
+) -> anyhow::Result<(PathBuf, Arch)> {
+    let exe = gu_launcher::find_emulator(&src.rules, "RETROARCH", src.espath(), env)?.path;
+    let dirs = gu_launcher::find::core_dirs(&src.rules, "RETROARCH", &exe, src.espath(), env)?;
+    let arch = gu_launcher::find::program_arch(&exe).unwrap_or_else(Arch::host);
+    let dir = pick_core_dir(&exe, dirs, env.home().as_deref(), &|p| p.is_dir())
+        .ok_or_else(|| anyhow::anyhow!("no folder for RetroArch's cores"))?;
+    Ok((dir, arch))
+}
+
+/// The first folder that already exists among those the player owns, else the first of them.
+/// The Flatpak only sees its own folder, and the other builds do not read it.
+fn pick_core_dir(
+    exe: &Path,
+    dirs: Vec<PathBuf>,
+    home: Option<&Path>,
+    is_dir: &dyn Fn(&Path) -> bool,
+) -> Option<PathBuf> {
+    let has = |p: &Path, name: &str| p.components().any(|c| c.as_os_str() == name);
+    let flatpak = has(exe, "flatpak");
+    let own: Vec<PathBuf> = dirs
+        .into_iter()
+        .filter(|d| {
+            has(d, ".var") == flatpak
+                && (home.is_some_and(|h| d.starts_with(h))
+                    || exe.parent().is_some_and(|e| d.starts_with(e)))
+        })
+        .collect();
+    own.iter()
+        .find(|d| is_dir(d))
+        .or_else(|| own.first())
+        .cloned()
+}
+
+/// Installs a core built for the RetroArch that will load it, where that RetroArch reads it.
+pub fn install_core_now(
+    src: &crate::pipeline::Sources,
+    http: &dyn gu_http::Http,
+    core: &str,
+) -> anyhow::Result<()> {
+    let (dir, arch) = core_target(src, &gu_launcher::RealEnv)?;
+    gu_install::cores::install_core(http, core, arch, &dir).map_err(anyhow::Error::msg)?;
+    Ok(())
+}
+
+/// A RetroArch that loads none of its cores: all of those present have another architecture.
+fn cores_unusable(
+    src: &crate::pipeline::Sources,
+    exe: &Path,
+    env: &dyn gu_launcher::HostEnv,
+) -> bool {
+    let Some(runs) = gu_launcher::find::program_arch(exe) else {
+        return false;
+    };
+    let mut other = false;
+    for dir in gu_launcher::find::core_dirs(&src.rules, "RETROARCH", exe, src.espath(), env)
+        .unwrap_or_default()
+    {
+        for f in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let path = f.path();
+            let is_core = path
+                .file_name()
+                .is_some_and(|n| n.to_string_lossy().ends_with(gu_install::cores::CORE_EXT));
+            if !is_core {
+                continue;
+            }
+            if gu_core::arch::loads_in(&path, runs) {
+                return false;
+            }
+            other = true;
+        }
+    }
+    other
 }
 
 /// Rows of every emulator of the catalogue plus every known emulator found by ES-DE's rules.
@@ -344,14 +467,9 @@ fn rows_on(
             .filter_map(|e| Some((e.id.clone(), android_found(e, &packages)?)))
             .collect()
     } else {
-        crate::resolve::default_programs(src, &gu_launcher::RealEnv)
+        present(src, &gu_launcher::RealEnv)
             .into_iter()
-            .filter_map(|(_, exe)| {
-                Some((
-                    gu_emu::identify(&exe)?.id.to_string(),
-                    exe.to_string_lossy().into_owned(),
-                ))
-            })
+            .map(|(id, exe)| (id, exe.to_string_lossy().into_owned()))
             .collect()
     };
     cat.emulators()
@@ -359,6 +477,10 @@ fn rows_on(
         .filter(|e| !android || e.android_arm64.is_some())
         .map(|e| {
             let m = state.emulators.get(&e.id).cloned().unwrap_or_default();
+            let here = found
+                .get(&e.id)
+                .filter(|_| !android)
+                .and_then(|exe| gu_launcher::find::program_arch(Path::new(exe)));
             let installed = ins.emulators.get(&e.id).map(|i| i.version.clone());
             let latest = e
                 .download_for(gu_install::catalog::Target::current())
@@ -426,6 +548,14 @@ fn rows_on(
                     _ => None,
                 },
                 installed,
+                translated: here
+                    .filter(|a| *a != Arch::host() && has_native_build(e))
+                    .map(Arch::name),
+                broken: e.id == "retroarch"
+                    && !android
+                    && found
+                        .get(&e.id)
+                        .is_some_and(|exe| cores_unusable(src, Path::new(exe), env)),
                 found: found.get(&e.id).cloned(),
                 candidates,
                 user_choice: settings
@@ -567,13 +697,9 @@ pub fn bios_folder(
     ))
 }
 
-fn exe_of(src: &crate::pipeline::Sources) -> impl Fn(&str) -> Option<PathBuf> + '_ {
-    move |id: &str| {
-        crate::resolve::default_programs(src, &gu_launcher::RealEnv)
-            .into_iter()
-            .map(|(_, exe)| exe)
-            .find(|exe| gu_emu::identify(exe).is_some_and(|d| d.id == id))
-    }
+fn exe_of(src: &crate::pipeline::Sources) -> impl Fn(&str) -> Option<PathBuf> {
+    let present = present(src, &gu_launcher::RealEnv);
+    move |id: &str| present.get(id).cloned()
 }
 
 /// One system file, as Réglages › Fichiers système shows it.
@@ -582,6 +708,8 @@ fn exe_of(src: &crate::pipeline::Sources) -> impl Fn(&str) -> Option<PathBuf> + 
 #[ts(export)]
 pub struct BiosLine {
     pub system: String,
+    /// The console's full name; its id when the catalogue does not know it.
+    pub system_name: String,
     pub name: String,
     /// `ok`, `unknown` or `missing`.
     pub state: String,
@@ -615,10 +743,15 @@ pub fn bios_lines(
         if only.is_some_and(|o| o != sys) {
             continue;
         }
+        let system_name = gu_systems::catalog()
+            .get(&sys)
+            .map_or_else(|| sys.clone(), |s| s.full_name.clone());
         let Some(folder) = bios_folder(&def, &exe) else {
             out.push(BiosLine {
                 system: sys.clone(),
-                name: def.emulator.clone(),
+                system_name: system_name.clone(),
+                name: gu_emu::by_id(&def.emulator)
+                    .map_or_else(|| def.emulator.clone(), |e| e.name.to_string()),
                 state: "missing".into(),
                 folder: None,
                 purpose_fr: String::new(),
@@ -631,6 +764,7 @@ pub fn bios_lines(
             let file = def.files.iter().find(|f| f.name == name);
             out.push(BiosLine {
                 system: sys.clone(),
+                system_name: system_name.clone(),
                 name,
                 state: state_name(state).into(),
                 folder: Some(folder.display().to_string()),
@@ -708,28 +842,38 @@ mod offer_tests {
     #[test]
     fn offers_follow_the_policy() {
         let cat = gu_install::Catalog::embedded();
-        let ins = Installs::default();
-        let pcsx2 = offer_for(&cat, &ins, "PCSX2", None).unwrap();
+        let pcsx2 = offer_for(&cat, "PCSX2", None).unwrap();
         assert_eq!((pcsx2.id.as_str(), pcsx2.guided), ("pcsx2", false));
-        assert!(
-            offer_for(&cat, &ins, "EDEN", None).is_none(),
-            "configure-only"
-        );
-        let duck = offer_for(&cat, &ins, "DUCKSTATION", None).unwrap();
+        assert!(offer_for(&cat, "EDEN", None).is_none(), "configure-only");
+        let duck = offer_for(&cat, "DUCKSTATION", None).unwrap();
         assert!(duck.guided);
-        assert!(offer_for(&cat, &ins, "NOTHING", None).is_none());
+        assert!(offer_for(&cat, "NOTHING", None).is_none());
     }
 
     #[test]
-    fn a_missing_core_is_offered_only_with_retroarch_installed() {
+    fn a_missing_core_is_offered_for_any_retroarch() {
+        let cat = gu_install::Catalog::embedded();
+        let core = |rule| {
+            offer_for(&cat, rule, Some("snes9x_libretro.dll"))
+                .unwrap()
+                .core
+        };
+        assert_eq!(core("RETROARCH").as_deref(), Some("snes9x_libretro.dll"));
+        assert_eq!(core("PCSX2"), None);
+    }
+
+    #[test]
+    fn mismatched_architectures_offer_the_native_retroarch_then_the_core() {
         let cat = gu_install::Catalog::embedded();
         let mut ins = Installs::default();
-        assert_eq!(
-            offer_for(&cat, &ins, "RETROARCH", Some("snes9x_libretro.dll"))
-                .unwrap()
-                .core,
-            None
-        );
+        let core = "snes9x_libretro.dylib";
+        let (host, other) = match Arch::host() {
+            Arch::Arm64 => (Arch::Arm64, Arch::X86_64),
+            h => (h, Arch::X86),
+        };
+        let offer = |ins: &Installs, runs| arch_offer(&cat, ins, runs, host, core).unwrap();
+        assert_eq!(offer(&ins, other).core, None, "RetroArch itself");
+        assert_eq!(offer(&ins, host).core.as_deref(), Some(core));
         ins.emulators.insert(
             "retroarch".into(),
             gu_install::installs::Installed {
@@ -740,12 +884,39 @@ mod offer_tests {
                 linux: None,
             },
         );
+        assert_eq!(offer(&ins, other).core.as_deref(), Some(core));
+    }
+
+    #[test]
+    fn a_core_goes_where_that_retroarch_reads_it() {
+        let home = Path::new("/home/u");
+        let dirs = || {
+            [
+                "/home/u/.config/retroarch/cores",
+                "/home/u/.var/app/org.libretro.RetroArch/config/retroarch/cores",
+                "/usr/lib/libretro",
+            ]
+            .map(PathBuf::from)
+            .to_vec()
+        };
+        let pick = |exe: &str, there: &str| {
+            pick_core_dir(Path::new(exe), dirs(), Some(home), &|p| {
+                p == Path::new(there)
+            })
+        };
         assert_eq!(
-            offer_for(&cat, &ins, "RETROARCH", Some("snes9x_libretro.dll"))
-                .unwrap()
-                .core
-                .as_deref(),
-            Some("snes9x_libretro.dll")
+            pick("/usr/bin/retroarch", "/usr/lib/libretro"),
+            Some(dirs()[0].clone())
+        );
+        assert_eq!(
+            pick("/var/lib/flatpak/exports/bin/org.libretro.RetroArch", ""),
+            Some(dirs()[1].clone())
+        );
+        let portable = Path::new("/games/RetroArch/retroarch");
+        let beside = PathBuf::from("/games/RetroArch/cores");
+        assert_eq!(
+            pick_core_dir(portable, vec![beside.clone()], Some(home), &|_| false),
+            Some(beside)
         );
     }
 }
@@ -833,9 +1004,7 @@ mod tests {
         );
         assert_eq!(
             Path::new(&rules.cores["RETROARCH"][0].entries[0]),
-            Path::new(r"C:\GU\emulators")
-                .join("retroarch")
-                .join("cores")
+            gu_install::cores::cores_dir(&Path::new(r"C:\GU\emulators").join("retroarch"))
         );
     }
 

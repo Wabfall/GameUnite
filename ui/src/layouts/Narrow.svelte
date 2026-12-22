@@ -9,7 +9,7 @@
   import Wide from "../components/Wide.svelte";
   import type { LayoutProps } from "./types";
 
-  let { rows, track = $bindable(), rowTitle, continueSub }: LayoutProps = $props();
+  let { rows, track = $bindable(), rowTitle, continueSub, notice }: LayoutProps = $props();
   // The card is pinned to the first game of the Continue row, else of the first game row: it does
   // not change while a lane scrolls.
   const first = $derived(
@@ -19,6 +19,7 @@
 </script>
 
 <div class="scroller narrow-home" bind:this={track}>
+  {@render notice?.()}
   {#if g}
     <section class="nfeature">
       <button

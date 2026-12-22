@@ -170,7 +170,7 @@ fn imports_the_fixture_and_resolves_commands() {
     let names: Vec<_> = snes.iter().map(|g| g.name.as_str()).collect();
     assert_eq!(
         names,
-        vec!["ActRaiser", "Super Metroid (Europe)"],
+        vec!["ActRaiser", "Super Metroid"],
         "txt and _hidden skipped"
     );
     assert!(snes[0].favorite);

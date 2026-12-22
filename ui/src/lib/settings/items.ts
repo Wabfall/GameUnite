@@ -30,6 +30,8 @@ export type Item =
       label: string;
       value?: string;
       danger?: boolean;
+      /** Shows data still being read: pressing it does nothing yet. */
+      busy?: boolean;
       run: () => void | Promise<void>;
       needs?: Need;
     }

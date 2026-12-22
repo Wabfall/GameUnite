@@ -1,10 +1,11 @@
 //! Library queries.
 
-use crate::{Library, Result};
+use crate::{genre, Library, Result};
 use gu_core::{GameId, MediaKind};
 use rusqlite::types::Value;
 use rusqlite::{params, params_from_iter, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use ts_rs::TS;
 
@@ -326,6 +327,16 @@ pub struct GenreCount {
     pub count: i64,
 }
 
+/// Any of these genres, under any of their spellings.
+fn genre_cond(genres: &[String], conds: &mut Vec<String>, params: &mut Vec<Value>) {
+    let texts: Vec<String> = genres.iter().flat_map(|g| genre::spellings(g)).collect();
+    conds.push(format!(
+        "({})",
+        vec!["g.genre LIKE ?"; texts.len()].join(" OR ")
+    ));
+    params.extend(texts.iter().map(|g| Value::Text(format!("%{g}%"))));
+}
+
 pub(crate) const SUMMARY_SELECT: &str = "SELECT g.id, g.system_id, s.name, g.name, \
     CAST(substr(g.release_date, 1, 4) AS INTEGER), g.genre, g.rating, g.players_max, \
     COALESCE(u.favorite, 0), u.last_played, COALESCE(u.playtime_s, 0), COALESCE(u.play_count, 0), \
@@ -468,15 +479,10 @@ impl GameQuery {
             params.push(Value::Integer(p as i64));
         }
         if let Some(g) = &self.genre {
-            conds.push("g.genre LIKE ?".into());
-            params.push(Value::Text(format!("%{g}%")));
+            genre_cond(std::slice::from_ref(g), &mut conds, &mut params);
         }
         if !self.genres.is_empty() {
-            conds.push(format!(
-                "({})",
-                vec!["g.genre LIKE ?"; self.genres.len()].join(" OR ")
-            ));
-            params.extend(self.genres.iter().map(|g| Value::Text(format!("%{g}%"))));
+            genre_cond(&self.genres, &mut conds, &mut params);
         }
         if let Some(t) = self.added_since {
             conds.push("g.added_at >= ?".into());
@@ -623,23 +629,29 @@ impl Library {
         let texts: Vec<String> = stmt
             .query_map(params_from_iter(params), |r| r.get(0))?
             .collect::<rusqlite::Result<_>>()?;
-        let mut counts: std::collections::HashMap<String, GenreCount> = Default::default();
+        // One line per genre, under its most used spelling.
+        let mut counts: std::collections::HashMap<String, BTreeMap<String, i64>> =
+            Default::default();
         for text in texts {
-            for part in text.split(['/', ',', ';']) {
-                let p = part.trim();
-                if p.is_empty() {
-                    continue;
-                }
-                counts
-                    .entry(p.to_lowercase())
-                    .or_insert_with(|| GenreCount {
-                        name: p.to_string(),
-                        count: 0,
-                    })
-                    .count += 1;
+            for part in genre::parts(&text) {
+                *counts
+                    .entry(genre::key(&part))
+                    .or_default()
+                    .entry(part)
+                    .or_default() += 1;
             }
         }
-        let mut out: Vec<GenreCount> = counts.into_values().collect();
+        let mut out: Vec<GenreCount> = counts
+            .into_values()
+            .map(|spellings| GenreCount {
+                count: spellings.values().sum(),
+                name: spellings
+                    .into_iter()
+                    .max_by_key(|(_, n)| *n)
+                    .map(|(s, _)| s)
+                    .unwrap_or_default(),
+            })
+            .collect();
         out.sort_by(|a, b| {
             b.count
                 .cmp(&a.count)

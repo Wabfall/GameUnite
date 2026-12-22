@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { api } from "../lib/api";
   import type { DirRow } from "../lib/bindings/DirRow";
   import { t } from "../lib/i18n";
@@ -40,6 +40,8 @@
     } catch (e) {
       ui.notify(ui.errorText(e));
     }
+    await tick();
+    ui.focusFirstIfNone();
   }
 
   onMount(() => {

@@ -324,7 +324,7 @@ mod tests {
         assert_eq!(end, IntentEnd::ClosedRightAway);
         let failure = end.failure(7, "Mario").unwrap();
         assert_eq!(failure.kind, FailureKind::Failed);
-        assert_eq!(failure.message, CLOSED_RIGHT_AWAY);
+        assert_eq!(&*failure.message, CLOSED_RIGHT_AWAY);
     }
 
     #[test]

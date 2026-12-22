@@ -3,7 +3,7 @@ import { LANGUAGES, setLanguage, t } from "../i18n";
 import { ui } from "../ui.svelte";
 import type { Actions } from "./actions";
 import { SECTIONS, SECTION_GROUPS } from "./items";
-import { emptyContext, sectionItems, subItems } from "./sections";
+import { emptyContext, pendingItems, sectionItems, subItems } from "./sections";
 import type { SectionCtx } from "./sections";
 import type { Settings } from "../bindings/Settings";
 
@@ -556,5 +556,46 @@ describe("settings sections", () => {
       "remoteDev:d1",
     ]);
     expect(host.find((i) => i.id === "remoteDev:d1")).toMatchObject({ value: expect.stringMatching(/· Retirer$/) });
+  });
+
+  it("the PC games are offered once among the shared consoles", async () => {
+    let offered: { value: string }[] = [];
+    const actions = new Proxy(
+      {},
+      {
+        get: (_, k) =>
+          k === "toggleList" ? (_p: string, _t: string, o: { value: string }[]) => (offered = o) : () => undefined,
+      },
+    ) as Actions;
+    const system = (id: string) => ({ id, fullName: id, manufacturer: null, gameCount: 1, hidden: false });
+    const ctx = { ...emptyContext(), systems: ["pcgames", "snes"].map(system) as SectionCtx["systems"] };
+    const item = sectionItems("host", every, ctx, actions).find((i) => i.id === "remoteSystems");
+    if (item?.kind === "action") await item.run();
+    expect(offered.map((o) => o.value)).toEqual(["pcgames", "snes"]);
+  });
+
+  it("offers to prepare the streamer only where GameUnite can", () => {
+    const ids = (platform: string) => {
+      ui.capabilities = { platform } as unknown as NonNullable<typeof ui.capabilities>;
+      try {
+        return sectionItems("host", every, emptyContext(), noActions).map((i) => i.id);
+      } finally {
+        ui.capabilities = null;
+      }
+    };
+    expect(ids("windows")).toEqual(expect.arrayContaining(["remoteApolloAdd", "remoteWol"]));
+    expect(ids("linux")).toContain("remoteApolloAdd");
+    expect(ids("linux")).not.toContain("remoteWol");
+    expect(ids("macos").filter((i) => /Apollo|Wol/.test(i))).toEqual([]);
+  });
+
+  it("a value not read yet shows as pending, never as zero", () => {
+    const items = sectionItems("library", every, emptyContext(), noActions);
+    const before = pendingItems("library", items, new Set(["roots"]));
+    expect(before.find((i) => i.id === "systems")).toMatchObject({ value: "…", busy: false });
+    expect(before.find((i) => i.id === "warnings")).toMatchObject({ value: "…", busy: true });
+    expect(before.find((i) => i.id === "roots")).not.toHaveProperty("busy");
+    const after = pendingItems("library", items, new Set(["roots", "systems", "unrecognised", "warnings"]));
+    expect(after).toEqual(items);
   });
 });

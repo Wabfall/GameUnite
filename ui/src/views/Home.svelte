@@ -27,6 +27,8 @@
   let assistant = $state<EmulatorRow[]>([]);
   let assistantDismissed = $state(false);
 
+  const banner = $derived(assistant.length > 0 && !assistantDismissed);
+
   const games = $derived(new Map(rows.flatMap((r) => r.games.map((g) => [g.id, g] as const))));
   const systems = $derived(new Map(rows.flatMap((r) => r.systems.map((s) => [s.id, s] as const))));
   const cols = $derived(new Map(rows.flatMap((r) => r.collections.map((c) => [c.id, c] as const))));
@@ -169,7 +171,7 @@
 </script>
 
 <div bind:this={root}>
-  {#if assistant.length && !assistantDismissed}
+  {#snippet notice()}
     <div class="panel emu-assistant" role="status">
       <p>{plural("assistant.emu.title", assistant.length)}</p>
       <div class="actions">
@@ -177,8 +179,9 @@
         <button class="fx btn" tabindex="-1" onclick={dismissAssistant}>{t("assistant.emu.later")}</button>
       </div>
     </div>
-  {/if}
-  <Layout {rows} {hero} {rowIndex} {offset} bind:track {rowTitle} {continueSub} />
+  {/snippet}
+  {#if banner && ui.format !== "narrow"}{@render notice()}{/if}
+  <Layout {rows} {hero} {rowIndex} {offset} bind:track {rowTitle} {continueSub} notice={banner ? notice : undefined} />
 
   {#if !rows.length}
     <div class="home-empty">

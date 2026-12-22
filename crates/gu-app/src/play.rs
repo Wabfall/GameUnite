@@ -24,11 +24,25 @@ use ts_rs::TS;
 #[ts(export)]
 pub enum FailureKind {
     EmulatorNotFound,
+    /// The game file has no content (an unfinished copy).
+    EmptyFile,
+    /// The emulator and its core are built for different processors (`arch`).
+    Architecture,
     /// A game-start script exited with code 2.
     Blocked,
     /// Another game is running; `message` is its name.
     AlreadyRunning,
     Failed,
+}
+
+/// An emulator and a core built for different processors; names players know (`Intel`).
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ArchMismatch {
+    pub emulator: String,
+    pub runs: String,
+    pub core: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -39,7 +53,7 @@ pub struct LaunchFailure {
     pub id: GameId,
     pub name: String,
     pub kind: FailureKind,
-    pub message: String,
+    pub message: Box<str>,
     /// Paths tried for a missing emulator or core.
     pub tried: Vec<String>,
     /// Other emulators found for this system.
@@ -47,6 +61,8 @@ pub struct LaunchFailure {
     /// GameUnite can install what is missing.
     #[ts(as = "Option<crate::emulators::InstallOffer>")]
     pub install: Option<Box<crate::emulators::InstallOffer>>,
+    #[ts(as = "Option<ArchMismatch>")]
+    pub arch: Option<Box<ArchMismatch>>,
 }
 
 impl LaunchFailure {
@@ -55,10 +71,11 @@ impl LaunchFailure {
             id,
             name: name.to_string(),
             kind,
-            message: message.into(),
+            message: message.into().into_boxed_str(),
             tried: Vec::new(),
             alternatives: Vec::new(),
             install: None,
+            arch: None,
         }
     }
 
@@ -77,14 +94,37 @@ impl LaunchFailure {
                 let core = gu_install::cores::core_file(file);
                 f.install = crate::emulators::offer("RETROARCH", Some(&core)).map(Box::new);
             }
-            // An Intel RetroArch with Apple Silicon cores (macOS): the message says which; the
-            // screen offers the other emulators of the system.
-            Some(LaunchError::NoRuleForEmulator(_))
-            | Some(LaunchError::NoRuleForCore(_))
-            | Some(LaunchError::CoreArchitecture { .. }) => {
+            // An Intel RetroArch with Apple Silicon cores, a 32-bit one with 64-bit cores: the
+            // screen says which, and offers the right build.
+            Some(LaunchError::CoreArchitecture {
+                file,
+                core,
+                emulator,
+                runs,
+            }) => {
+                f.kind = FailureKind::Architecture;
+                f.arch = Some(Box::new(ArchMismatch {
+                    emulator: emulator.clone(),
+                    runs: runs.name(),
+                    core: core.clone(),
+                }));
+                let file = gu_install::cores::core_file(file);
+                f.install = crate::emulators::arch_offer(
+                    &crate::emulators::catalog(),
+                    &crate::emulators::installed(&AppPaths::detect()),
+                    *runs,
+                    gu_core::arch::Arch::host(),
+                    &file,
+                )
+                .map(Box::new);
+            }
+            Some(LaunchError::NoRuleForEmulator(_)) | Some(LaunchError::NoRuleForCore(_)) => {
                 f.kind = FailureKind::EmulatorNotFound;
             }
             _ => {}
+        }
+        if e.is::<crate::rom_check::EmptyFile>() {
+            f.kind = FailureKind::EmptyFile;
         }
         if let Some(gu_launcher::IntentError::NeedsFilePath) =
             e.downcast_ref::<gu_launcher::IntentError>()

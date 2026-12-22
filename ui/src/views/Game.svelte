@@ -155,12 +155,14 @@
   async function pickDisc() {
     if (!d) return;
     const gid = d.summary.id;
-    const current = d.discChoice;
+    // Without a playlist there is no "all discs": the game starts with its own file.
+    const playlist = d.path.toLowerCase().endsWith(".m3u");
+    const current = d.discChoice ?? (playlist ? null : discs[0]);
     await ui.openModal({
       kind: "choice",
       title: t("choice.disc.title"),
       options: [
-        { id: "", label: discName(null), on: !current },
+        ...(playlist ? [{ id: "", label: discName(null), on: !current }] : []),
         ...discs.map((x) => ({ id: x, label: discName(x), on: x === current })),
       ],
       pick: async (disc) => {
@@ -296,7 +298,9 @@
             {/if}
             {#if discs.length}
               <button class="fx chipb" data-act="disc" tabindex="-1" onclick={pickDisc}>
-                {t("game.disc", { name: discName(d.discChoice) })}
+                {t("game.disc", {
+                  name: discName(d.discChoice ?? (d.path.toLowerCase().endsWith(".m3u") ? null : discs[0])),
+                })}
               </button>
             {/if}
             {#if gq && ui.mode === "full"}

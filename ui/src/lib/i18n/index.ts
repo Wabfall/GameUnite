@@ -31,9 +31,19 @@ export function setLanguage(setting?: string | null): void {
 export const lang = (): Lang => current.id;
 export const locale = (): string => current.locale;
 
+let mac = false;
+
+/** The platform `{device}` names in the texts about this computer: a Mac is not called a PC. */
+export function setPlatform(platform: string | null | undefined): void {
+  mac = platform === "macos";
+}
+
 export function t(key: string, params: Record<string, string | number> = {}): string {
   const s = dicts[current.id]?.[key] ?? dicts.en[key] ?? key;
-  return s.replace(/\{(\w+)\}/g, (whole, k: string) => (k in params ? String(params[k]) : whole));
+  return s.replace(/\{(\w+)\}/g, (whole, k: string) => {
+    if (k in params) return String(params[k]);
+    return k === "device" ? (mac ? "Mac" : t("device.pc")) : whole;
+  });
 }
 
 /**

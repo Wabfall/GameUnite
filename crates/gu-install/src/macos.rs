@@ -204,7 +204,6 @@ pub fn install_any(
     dest_dirs: &[PathBuf],
     replace: bool,
 ) -> Result<InstalledApp, MacError> {
-    let dest = choose_destination(dest_dirs)?;
     if is_dmg(archive) {
         let mount = tempfile::Builder::new()
             .prefix("gameunite-dmg-")
@@ -216,6 +215,7 @@ pub fn install_any(
             _temp: mount,
         };
         let source = find_bundle(_guard.point.as_path(), app)?;
+        let dest = choose_destination(dest_dirs, source.file_name(), replace)?;
         let bundle = copy_bundle(&source, &dest, replace)?;
         let exe = find_executable(&bundle)?;
         Ok(InstalledApp { bundle, exe })
@@ -226,6 +226,7 @@ pub fn install_any(
             .map_err(other)?;
         extract_archive(archive, staging.path())?;
         let source = find_bundle(staging.path(), app)?;
+        let dest = choose_destination(dest_dirs, source.file_name(), replace)?;
         let bundle = copy_bundle(&source, &dest, replace)?;
         let exe = find_executable(&bundle)?;
         Ok(InstalledApp { bundle, exe })
@@ -245,8 +246,23 @@ fn is_tar_xz(path: &Path) -> bool {
     name.ends_with(".tar.xz") || name.ends_with(".txz")
 }
 
-fn choose_destination(dest_dirs: &[PathBuf]) -> Result<PathBuf, MacError> {
+/// The first writable folder. The user's own copy is never replaced: when it is built for
+/// another processor (an Intel app on Apple Silicon), the next folder takes the native one.
+fn choose_destination(
+    dest_dirs: &[PathBuf],
+    bundle: Option<&std::ffi::OsStr>,
+    replace: bool,
+) -> Result<PathBuf, MacError> {
+    let foreign = |dir: &Path| {
+        !replace
+            && bundle
+                .and_then(|name| gu_core::arch::program_arch(&dir.join(name)))
+                .is_some_and(|a| a != gu_core::arch::Arch::host())
+    };
     for dir in dest_dirs {
+        if foreign(dir) {
+            continue;
+        }
         if !dir.exists() && std::fs::create_dir_all(dir).is_err() {
             continue;
         }
@@ -637,5 +653,38 @@ mod tests {
         let second = install_app_replacing(&zip, "Test.app", std::slice::from_ref(&apps)).unwrap();
         assert_eq!(first.bundle, second.bundle);
         assert!(second.exe.is_file());
+    }
+
+    /// A bundle whose program is a 64-bit Mach-O for `cputype`.
+    #[cfg(target_os = "macos")]
+    fn bundle(dir: &Path, cputype: u32) {
+        let bin = dir.join("RetroArch.app/Contents/MacOS");
+        std::fs::create_dir_all(&bin).unwrap();
+        let mut program = 0xfeed_facfu32.to_le_bytes().to_vec();
+        program.extend(cputype.to_le_bytes());
+        program.extend([0u8; 24]);
+        std::fs::write(bin.join("RetroArch"), program).unwrap();
+    }
+
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn the_users_app_for_another_processor_is_left_alone() {
+        const INTEL: u32 = 0x0100_0007;
+        const APPLE: u32 = 0x0100_000c;
+        let (own, foreign) = match gu_core::arch::Arch::host() {
+            gu_core::arch::Arch::Arm64 => (APPLE, INTEL),
+            _ => (INTEL, APPLE),
+        };
+        let d = tempfile::tempdir().unwrap();
+        let (system, home) = (d.path().join("system"), d.path().join("home"));
+        let dirs = [system.clone(), home.clone()];
+        let name = Some(std::ffi::OsStr::new("RetroArch.app"));
+
+        bundle(&system, foreign);
+        assert_eq!(choose_destination(&dirs, name, false).unwrap(), home);
+        assert_eq!(choose_destination(&dirs, name, true).unwrap(), system);
+        bundle(&system, own);
+        assert_eq!(choose_destination(&dirs, name, false).unwrap(), system);
+        assert_eq!(choose_destination(&dirs, None, false).unwrap(), system);
     }
 }

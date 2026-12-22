@@ -19,7 +19,7 @@ fn a_game_from_a_second_root_launches_from_that_root() {
     let mut f = fake_esde("%HIDEWINDOW% %EMULATOR_OS-SHELL% /C echo %ROMPATH% %ROM%");
     let r1 = f.tmp.path().join("r1");
     std::fs::create_dir_all(&r1).unwrap();
-    std::fs::write(r1.join("b.txt"), "").unwrap();
+    std::fs::write(r1.join("b.txt"), "game").unwrap();
     f.settings.library.roots = vec![
         LibraryRoot {
             id: "main".into(),
@@ -167,4 +167,27 @@ fn an_uninstalled_store_game_is_not_launched() {
             .as_deref(),
         Some("steam://install/2")
     );
+}
+
+#[test]
+fn discs_without_a_playlist_are_offered_too() {
+    let f = fake_esde("%HIDEWINDOW% %EMULATOR_OS-SHELL% /C type %ROM%");
+    let dir = f.tmp.path().join("roms/test");
+    for n in 1..=2 {
+        std::fs::write(dir.join(format!("Saga (Disc {n}).txt")), "x").unwrap();
+    }
+    let (batch, _) = build_batch(&f.src, &[], true, &f.tmp.path().join("gu-media"));
+    let mut lib = f.lib.lock().unwrap();
+    lib.apply_import(&batch, 2).unwrap();
+    let id = lib.game_id("test", "Saga (Disc 1).txt").unwrap().unwrap();
+    assert!(lib.game_id("test", "Saga (Disc 2).txt").unwrap().is_none());
+    assert_eq!(
+        discs(&f.src, &lib, id).unwrap(),
+        vec!["Saga (Disc 1).txt", "Saga (Disc 2).txt"]
+    );
+    lib.set_disc_choice(id, Some("Saga (Disc 2).txt")).unwrap();
+    let Plan::Command(r) = prepare(&f.src, &lib, id, None, &RealEnv).unwrap().plan else {
+        panic!("not a command");
+    };
+    assert!(r.args.ends_with(r#"Saga (Disc 2).txt""#), "{}", r.args);
 }

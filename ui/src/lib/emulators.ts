@@ -2,22 +2,25 @@ import type { CandidateRow } from "./bindings/CandidateRow";
 import type { EmulatorRow } from "./bindings/EmulatorRow";
 import { t } from "./i18n";
 
-export type RowState = "installed" | "update" | "found" | "absent" | "configure_only";
+export type RowState = "installed" | "update" | "found" | "broken" | "absent" | "configure_only";
 export type SheetAction = "install" | "guided" | "update" | "uninstall" | "uninstall_all";
 
 export function rowState(r: EmulatorRow): RowState {
   if (r.installed) return r.update ? "update" : "installed";
+  if (r.broken) return "broken";
   if (r.found) return "found";
   return r.policy === "configure-only" ? "configure_only" : "absent";
 }
 
-/** Emulators Home offers to install: absent, installable directly, and needed by a system with
- * games that no emulator already here covers (RetroArch often covers them all). */
+/** Emulators Home offers to install: absent (or unable to start anything), installable directly,
+ * and needed by a system with games that no emulator already here covers (RetroArch often covers
+ * them all). */
 export function missingEmulators(rows: EmulatorRow[]): EmulatorRow[] {
   const here = (r: EmulatorRow) => ["installed", "update", "found"].includes(rowState(r));
   const covered = new Set(rows.filter(here).flatMap((r) => r.systems));
   return rows.filter(
-    (r) => r.policy === "direct" && rowState(r) === "absent" && r.systems.some((s) => !covered.has(s)),
+    (r) =>
+      r.policy === "direct" && ["absent", "broken"].includes(rowState(r)) && r.systems.some((s) => !covered.has(s)),
   );
 }
 
@@ -75,6 +78,7 @@ export function statusLine(r: EmulatorRow): string {
     const line = t("emu.found.installed", { version: r.installed });
     return r.update ? `${line} · ${t("emu.updates.available", { version: r.update })}` : line;
   }
+  if (r.broken) return t("emu.state.broken");
   if (r.found) {
     if (r.candidates.length > 1 && !r.userChoice) return t("emu.found.choose");
     const ordered = candidateOrder(r.candidates);
@@ -82,6 +86,7 @@ export function statusLine(r: EmulatorRow): string {
     const parts = [t("emu.found.found", { exe: current?.exe ?? r.found })];
     if (current?.version) parts.push(current.version);
     if (current?.portable) parts.push(t("emu.found.portable"));
+    if (r.translated) parts.push(t("emu.found.translated", { arch: r.translated }));
     return parts.join(" · ");
   }
   return t(`emu.state.${rowState(r)}`, { version: "" });
