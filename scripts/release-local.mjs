@@ -666,7 +666,7 @@ export function publishRelease(opts, { repo }) {
     warn(`publishing without ${missing.join(", ")}: those copies get no update from this release`);
   }
   gh(["release", "edit", opts.tag, "-R", repo, "--draft=false"]);
-  console.log(`${opts.tag} is public${rel.isPrerelease ? " (pre-release: not offered as an update)" : ""}.`);
+  console.log(`${opts.tag} is public${rel.isPrerelease ? " (pre-release: offered to pre-release copies only)" : ""}.`);
 }
 
 async function main() {

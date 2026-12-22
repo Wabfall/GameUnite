@@ -86,7 +86,11 @@ test.describe("home and navigation", () => {
     // Typed at once: the letters after the first must reach the search while it opens.
     await gu.page.keyboard.type("sup");
     await expect(gu.page.locator(".top .tab.on")).toHaveAttribute("data-tab", "search");
-    await expect(gu.view).toContainText("sup");
+    // The text of the on-screen keyboard's line with a pad, the value of the search field without.
+    const query = gu.view.locator(".query");
+    await expect
+      .poll(() => query.evaluate((e) => (e instanceof HTMLInputElement ? e.value : e.textContent)))
+      .toBe("sup");
     await expect(gu.view.locator('.fx[data-name="Super Metroid"]')).toBeVisible();
   });
 

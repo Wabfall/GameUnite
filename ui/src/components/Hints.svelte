@@ -58,6 +58,7 @@
       [g("accept"), t(ui.focus.key ? "hint.type" : "hint.open")],
       [g("back"), t("hint.back")],
     ];
+    if (ui.pad && (ui.focus.key || ui.modal?.kind === "text")) out.push([g("sound"), t("search.delete")]);
     const onGamePage = ui.top?.kind === "game";
     if (ui.mode === "full" && (ui.focus.game !== undefined || onGamePage))
       out.push([g("favorite"), t("hint.favorite")]);

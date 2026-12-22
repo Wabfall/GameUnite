@@ -1863,7 +1863,7 @@ dependencies = [
 
 [[package]]
 name = "gameunite"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "anyhow",
  "axum",
@@ -2258,7 +2258,7 @@ dependencies = [
 
 [[package]]
 name = "gu-android"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "gu-launcher",
  "serde",
@@ -2269,7 +2269,7 @@ dependencies = [
 
 [[package]]
 name = "gu-app"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -2315,7 +2315,7 @@ dependencies = [
 
 [[package]]
 name = "gu-cheevos"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "cc",
  "chd",
@@ -2331,7 +2331,7 @@ dependencies = [
 
 [[package]]
 name = "gu-core"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "dirs",
  "serde",
@@ -2342,7 +2342,7 @@ dependencies = [
 
 [[package]]
 name = "gu-downloads"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "gu-pcgames",
  "serde",
@@ -2353,7 +2353,7 @@ dependencies = [
 
 [[package]]
 name = "gu-emu"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "dirs",
  "gu-pcgames",
@@ -2370,7 +2370,7 @@ dependencies = [
 
 [[package]]
 name = "gu-esde"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "chrono",
  "gu-core",
@@ -2381,14 +2381,14 @@ dependencies = [
 
 [[package]]
 name = "gu-events"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "tempfile",
 ]
 
 [[package]]
 name = "gu-frontends"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "chrono",
  "gu-core",
@@ -2402,7 +2402,7 @@ dependencies = [
 
 [[package]]
 name = "gu-http"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "reqwest 0.12.28",
  "tempfile",
@@ -2410,7 +2410,7 @@ dependencies = [
 
 [[package]]
 name = "gu-input"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "block2",
  "gilrs",
@@ -2426,7 +2426,7 @@ dependencies = [
 
 [[package]]
 name = "gu-install"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "base64 0.23.1",
  "crc32fast",
@@ -2451,7 +2451,7 @@ dependencies = [
 
 [[package]]
 name = "gu-launcher"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "dirs",
  "glob",
@@ -2473,7 +2473,7 @@ dependencies = [
 
 [[package]]
 name = "gu-library"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "chrono",
  "gu-core",
@@ -2487,7 +2487,7 @@ dependencies = [
 
 [[package]]
 name = "gu-link"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "anyhow",
  "axum",
@@ -2513,7 +2513,7 @@ dependencies = [
 
 [[package]]
 name = "gu-media"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "blake3",
  "image",
@@ -2523,7 +2523,7 @@ dependencies = [
 
 [[package]]
 name = "gu-pads"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "gu-emu",
  "libloading 0.9.1",
@@ -2535,7 +2535,7 @@ dependencies = [
 
 [[package]]
 name = "gu-pcgames"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "crc32fast",
  "dirs",
@@ -2551,7 +2551,7 @@ dependencies = [
 
 [[package]]
 name = "gu-quality"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "gu-emu",
  "gu-http",
@@ -2566,7 +2566,7 @@ dependencies = [
 
 [[package]]
 name = "gu-scraper"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "crc32fast",
  "gu-core",
@@ -2585,7 +2585,7 @@ dependencies = [
 
 [[package]]
 name = "gu-systems"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "chd",
  "gu-core",
@@ -2600,7 +2600,7 @@ dependencies = [
 
 [[package]]
 name = "gu-winreg"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "winreg",
 ]

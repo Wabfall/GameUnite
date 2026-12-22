@@ -38,7 +38,8 @@ pub async fn check_update() -> CmdResult<Option<UpdateInfo>> {
 pub async fn install_update(app: AppHandle) -> CmdResult<()> {
     blocking(move || {
         let http = ReqwestHttp::new()?;
-        let (_, asset) = android_update::fetch(&http)?.ok_or("update_none_apk")?;
+        let (_, asset) =
+            android_update::fetch(&http, env!("CARGO_PKG_VERSION"))?.ok_or("update_none_apk")?;
         let dir = app.state::<AppState>().paths.cache_dir.join("updates");
         let apk = android_update::download(&http, &asset, &dir)?;
         tracing::info!("installing Android update {}", apk.display());

@@ -38,6 +38,7 @@ mod install;
 mod logcat;
 mod panic_log;
 mod protocol;
+mod releases;
 mod remote;
 mod remote_wake;
 mod rom_watch;
