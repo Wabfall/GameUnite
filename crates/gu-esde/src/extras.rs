@@ -275,8 +275,21 @@ fn is_disc_image(head: &[u8]) -> bool {
             .any(|i| at(*i, b"CD001") || at(*i, b"BEA01"))
 }
 
+/// The title id of a 3DS installer (`.cia`), from the metadata that follows its certificates
+/// and its ticket.
+fn cia_title(head: &[u8]) -> Option<u64> {
+    let size = |at: usize| -> Option<usize> {
+        let n = u32::from_le_bytes(head.get(at..at + 4)?.try_into().ok()?) as usize;
+        n.checked_next_multiple_of(64)
+    };
+    let metadata = size(0)?.checked_add(size(8)?)?.checked_add(size(12)?)?;
+    let at = metadata.checked_add(0x18C)?;
+    let id = head.get(at..at.checked_add(8)?)?;
+    Some(u64::from_be_bytes(id.try_into().ok()?))
+}
+
 /// Files a sheet names, relative to the system folder.
-fn sheet_files(text: &str, sheet: &str, gdi: bool) -> Vec<String> {
+pub fn sheet_files(text: &str, sheet: &str, gdi: bool) -> Vec<String> {
     let dir = sheet.rsplit_once('/').map(|(d, _)| d);
     text.lines()
         .filter_map(|l| {
@@ -343,6 +356,13 @@ pub fn retain_games(storage: &dyn Storage, dir: &Loc, system: &str, roms: &mut V
             return true;
         }
         let lower = r.rel_path.to_lowercase();
+        if lower.ends_with(".cia") {
+            // An installer holds a game, or an update or DLC of one.
+            return storage
+                .read_head(&dir.join(&r.rel_path), 0x4000)
+                .and_then(|head| cia_title(&head))
+                .is_none_or(|id| matches!(id >> 32, 0x0004_0000 | 0x0004_0002));
+        }
         if parts.contains(&lower) || is_system_file(system, &r.rel_path, r.size) {
             return false;
         }
@@ -395,6 +415,33 @@ mod tests {
     use super::*;
     use gu_core::FsStorage;
     use std::fs;
+
+    #[test]
+    fn a_3ds_installer_is_a_game_unless_it_holds_an_update() {
+        let tmp = tempfile::tempdir().unwrap();
+        let cia = |name: &str, id: u64| {
+            let mut b = vec![0u8; 0x4000];
+            b[0..4].copy_from_slice(&0x2020u32.to_le_bytes());
+            b[8..12].copy_from_slice(&0xA00u32.to_le_bytes());
+            b[12..16].copy_from_slice(&0x350u32.to_le_bytes());
+            let at = 0x2040 + 0xA00 + 0x380 + 0x18C;
+            b[at..at + 8].copy_from_slice(&id.to_be_bytes());
+            fs::write(tmp.path().join(name), &b).unwrap();
+            RomFile {
+                rel_path: name.into(),
+                is_dir: false,
+                size: b.len() as u64,
+            }
+        };
+        let mut roms = vec![
+            cia("Mario Kart 7.cia", 0x0004_0000_0003_0800),
+            cia("MK7 1.2.cia", 0x0004_000E_0003_0800),
+            cia("MK7 extra.cia", 0x0004_008C_0003_0800),
+        ];
+        retain_games(&FsStorage, &Loc::from(tmp.path()), "n3ds", &mut roms);
+        let left: Vec<&str> = roms.iter().map(|r| r.rel_path.as_str()).collect();
+        assert_eq!(left, ["Mario Kart 7.cia"]);
+    }
 
     #[test]
     fn switch_updates_and_dlc_by_title_id() {

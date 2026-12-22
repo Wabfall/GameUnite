@@ -47,6 +47,8 @@ pub struct Sources {
     /// Which layer last touched each overridden or ES-DE system.
     pub system_sources: HashMap<String, gu_systems::Source>,
     pub rules: FindRules,
+    /// Android: RetroArch cores the player said are installed.
+    pub retroarch_cores: Vec<String>,
     pub warnings: Vec<String>,
 }
 
@@ -325,6 +327,7 @@ pub fn load_sources_with(
         catalog,
         system_sources,
         rules,
+        retroarch_cores: settings.emulators.retroarch_cores.clone(),
         warnings,
     }
 }
@@ -883,6 +886,7 @@ mod tests {
             catalog: Vec::new(),
             system_sources: HashMap::new(),
             rules: FindRules::default(),
+            retroarch_cores: Vec::new(),
             warnings: vec![],
         };
         let (batch, _) = build_batch(&src, &[], true, &tmp.path().join("gu"));
@@ -937,6 +941,7 @@ mod tests {
             catalog: Vec::new(),
             system_sources: HashMap::new(),
             rules: FindRules::default(),
+            retroarch_cores: Vec::new(),
             warnings: Vec::new(),
         };
         let (batch, w) = build_batch(&src, &[], true, &tmp.path().join("gu-media"));
@@ -990,6 +995,7 @@ mod tests {
             catalog: Vec::new(),
             system_sources: HashMap::new(),
             rules: FindRules::default(),
+            retroarch_cores: Vec::new(),
             warnings: Vec::new(),
         };
         let (batch, _) = build_batch(&src, &[], true, &tmp.path().join("gu-media"));
@@ -1220,6 +1226,7 @@ start \"\" \"steam://rungameid/812140\"
             catalog: Vec::new(),
             system_sources: HashMap::new(),
             rules: FindRules::default(),
+            retroarch_cores: Vec::new(),
             warnings: Vec::new(),
         };
         let mut owned = pc(Store::Steam, "2", "Owned");
@@ -1265,6 +1272,7 @@ start \"\" \"steam://rungameid/812140\"
             catalog: Vec::new(),
             system_sources: HashMap::new(),
             rules: FindRules::default(),
+            retroarch_cores: Vec::new(),
             warnings: Vec::new(),
         }
     }

@@ -2,7 +2,6 @@
 
 use std::fs::File;
 use std::io::{BufReader, Cursor, Read, Seek, SeekFrom};
-use std::path::Path;
 
 /// Read + Seek without naming the concrete reader (a file, a decompressed CHD…).
 pub trait ReadSeek: Read + Seek {}
@@ -24,8 +23,7 @@ pub struct Entry {
 
 impl Image {
     /// Detect 2048-byte ISO and 2352-byte raw (Mode 1 and Mode 2) layouts.
-    pub fn open(path: &Path) -> Option<Image> {
-        let file = File::open(path).ok()?;
+    pub fn open(file: File) -> Option<Image> {
         Self::detect(
             Box::new(BufReader::new(file)),
             &[(2048, 0), (2352, 16), (2352, 24)],

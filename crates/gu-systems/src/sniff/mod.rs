@@ -6,7 +6,7 @@ mod iso9660;
 use crate::recognise::Recogniser;
 use gu_core::{Loc, Storage};
 use std::fs::File;
-use std::io::{BufReader, Read};
+use std::io::{BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
 
 /// The system id a file's content gives away, or `None`.
@@ -18,49 +18,44 @@ pub fn sniff(path: &Path) -> Option<&'static str> {
             .is_file()
             .then_some("ps3");
     }
-    match path
-        .extension()
-        .map(|e| e.to_string_lossy().to_lowercase())
-        .as_deref()
-    {
-        Some("zip") => sniff_zip(path),
-        Some("chd") => sniff_chd(path),
-        Some("rvz" | "wia") => read_head(path, 64 * 1024).and_then(|h| headers::by_signature(&h)),
-        _ => {
-            let head = read_head(path, 64 * 1024)?;
+    sniff_file(File::open(path).ok()?, &path.file_name()?.to_string_lossy())
+}
+
+fn sniff_file(mut file: File, name: &str) -> Option<&'static str> {
+    match name.to_lowercase().rsplit_once('.').map(|(_, e)| e) {
+        Some("zip") => sniff_zip(file),
+        Some("chd") => sniff_chd(file),
+        ext => {
+            let mut head = Vec::new();
+            file.by_ref().take(64 * 1024).read_to_end(&mut head).ok()?;
             if let Some(id) = headers::by_signature(&head) {
                 return Some(id);
             }
-            let mut img = iso9660::Image::open(path)?;
-            headers::by_iso(&mut img)
+            if matches!(ext, Some("rvz" | "wia")) {
+                return None;
+            }
+            file.seek(SeekFrom::Start(0)).ok()?;
+            headers::by_iso(&mut iso9660::Image::open(file)?)
         }
     }
 }
 
-fn read_head(path: &Path, max: usize) -> Option<Vec<u8>> {
-    let mut buf = Vec::new();
-    File::open(path)
-        .ok()?
-        .take(max as u64)
-        .read_to_end(&mut buf)
-        .ok()?;
-    Some(buf)
-}
-
-/// A SAF file, by its first kilobytes: zip, CHD and ISO need random access, so a document
-/// provider that is not local only gives the console signatures (spec §7.3).
+/// Same through a `Storage`. Android refuses the path of a picked folder but opens its
+/// documents; a provider that cannot open one still gives the first kilobytes (spec §7.3).
 pub fn sniff_loc(storage: &dyn Storage, loc: &Loc) -> Option<&'static str> {
-    if let Some(path) = storage.file_path(loc) {
-        return sniff(&path);
+    if let Some(path) = loc.as_path() {
+        return sniff(path);
     }
-    loc.file_name()?;
-    let head = storage.read_head(loc, 64 * 1024)?;
-    headers::by_signature(&head)
+    let name = loc.file_name()?;
+    if let Some(file) = storage.open(loc) {
+        return sniff_file(file, &name);
+    }
+    headers::by_signature(&storage.read_head(loc, 64 * 1024)?)
 }
 
 /// A zip is its first entry whose extension only one system uses.
-fn sniff_zip(path: &Path) -> Option<&'static str> {
-    let mut archive = zip::ZipArchive::new(File::open(path).ok()?).ok()?;
+fn sniff_zip(file: File) -> Option<&'static str> {
+    let mut archive = zip::ZipArchive::new(BufReader::new(file)).ok()?;
     let recogniser = Recogniser::new(crate::catalog());
     for i in 0..archive.len() {
         let name = archive.by_index(i).ok()?.name().ok()?.into_owned();
@@ -75,9 +70,8 @@ fn sniff_zip(path: &Path) -> Option<&'static str> {
 }
 
 /// The disc inside a CHD, after decompressing its first hunks only.
-fn sniff_chd(path: &Path) -> Option<&'static str> {
-    let file = BufReader::new(File::open(path).ok()?);
-    let mut chd = chd::Chd::open(file, None).ok()?;
+fn sniff_chd(file: File) -> Option<&'static str> {
+    let mut chd = chd::Chd::open(BufReader::new(file), None).ok()?;
     let unit = chd.header().unit_bytes() as usize;
     let hunk_count = chd.header().hunk_count();
     let mut cmp = Vec::new();

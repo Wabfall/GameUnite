@@ -109,11 +109,29 @@ pub fn clean(stem: &str) -> String {
             text = rest.to_string();
         }
     }
-    let text = text.trim_matches([' ', '-', '_']).to_string();
+    let text = article_first(text.trim_matches([' ', '-', '_']));
     if text.is_empty() {
         stem.to_string()
     } else {
         text
+    }
+}
+
+/// `Legend of Zelda, The - A Link to the Past` → `The Legend of Zelda - A Link to the Past`.
+fn article_first(title: &str) -> String {
+    const ARTICLES: [&str; 13] = [
+        "The", "A", "An", "Le", "La", "Les", "L'", "El", "Los", "Las", "Der", "Die", "Das",
+    ];
+    let (main, rest) = match title.find(" - ") {
+        Some(i) => title.split_at(i),
+        None => (title, ""),
+    };
+    match main.rsplit_once(", ") {
+        Some((name, article)) if ARTICLES.contains(&article) => {
+            let space = if article.ends_with('\'') { "" } else { " " };
+            format!("{article}{space}{name}{rest}")
+        }
+        _ => title.to_string(),
     }
 }
 
@@ -206,6 +224,21 @@ pub fn without_disc(name: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_trailing_article_goes_back_in_front() {
+        assert_eq!(
+            clean("Legend of Zelda, The (Europe)"),
+            "The Legend of Zelda"
+        );
+        assert_eq!(
+            clean("Legend of Zelda, The - A Link to the Past (USA)"),
+            "The Legend of Zelda - A Link to the Past"
+        );
+        assert_eq!(clean("Aventure, L' (France)"), "L'Aventure");
+        assert_eq!(clean("Ico, Shadow"), "Ico, Shadow");
+        assert_eq!(key("Legend of Zelda, The"), key("The Legend of Zelda"));
+    }
 
     #[test]
     fn decomposed_accents_are_the_same_word() {

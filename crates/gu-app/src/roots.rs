@@ -232,9 +232,13 @@ pub fn resolve(
                     // Mixed content (downloads in bulk): each game goes to its own system;
                     // a folder where nothing is recognised is reported as unknown.
                     None => {
-                        let mixed = mixed_folder(&recogniser, storage, &entry.loc);
+                        let (mixed, unknown) =
+                            mixed_folder(&recogniser, storage, fixes, &entry.loc);
                         if mixed.is_empty() {
                             out.unknown_folders.push(shown_path(storage, &entry.loc));
+                        } else {
+                            out.unrecognised
+                                .extend(unknown.iter().map(|loc| shown_path(storage, loc)));
                         }
                         for (system, files) in mixed {
                             out.dirs.push(SystemDir {
@@ -249,13 +253,9 @@ pub fn resolve(
                 }
             } else if gu_systems::debris::is_debris(&name) {
                 continue;
-            } else if let Some((system, _)) = recogniser.file_in(storage, &entry.loc) {
-                loose
-                    .entry(system.to_string())
-                    .or_default()
-                    .push(name.clone());
-                out.loose
-                    .push((shown_path(storage, &entry.loc), system.to_string()));
+            } else if let Some(system) = file_system(&recogniser, storage, fixes, &entry.loc) {
+                loose.entry(system.clone()).or_default().push(name.clone());
+                out.loose.push((shown_path(storage, &entry.loc), system));
             } else {
                 out.unrecognised.push(shown_path(storage, &entry.loc));
             }
@@ -282,27 +282,87 @@ pub fn resolve_fs(
     resolve(&FsStorage, roots, catalog, fixes)
 }
 
+/// The console of one file: the player's own choice for it, else what the file says.
+fn file_system(
+    recogniser: &gu_systems::recognise::Recogniser<'_>,
+    storage: &dyn Storage,
+    fixes: &std::collections::BTreeMap<String, String>,
+    loc: &Loc,
+) -> Option<String> {
+    let name = loc.file_name()?;
+    fixes
+        .get(&gu_systems::recognise::folder_key(&name))
+        .cloned()
+        .or_else(|| {
+            recogniser
+                .file_in(storage, loc)
+                .map(|(system, _)| system.to_string())
+        })
+}
+
+/// Files that are games for sure, whatever the console: reported when it cannot be told.
+const DISC_IMAGES: [&str; 6] = ["chd", "iso", "cso", "pbp", "cdi", "cue"];
+
 /// Games of a folder whose files belong to several systems, per system (relative paths with
-/// `/`, as the ROM scan writes them). Files nobody recognises are left out: they are not games
-/// (or not ones GameUnite can place), and fixing a single file would set the whole root.
+/// `/`, as the ROM scan writes them), and the disc images nobody recognises. Other unknown
+/// files are left out: they are not games, or not ones GameUnite can place.
 fn mixed_folder(
     recogniser: &gu_systems::recognise::Recogniser<'_>,
     storage: &dyn Storage,
+    fixes: &std::collections::BTreeMap<String, String>,
     folder: &Loc,
-) -> std::collections::BTreeMap<String, Vec<String>> {
+) -> (std::collections::BTreeMap<String, Vec<String>>, Vec<Loc>) {
+    let ext = |rel: &str| rel.rsplit('.').next().unwrap_or("").to_lowercase();
     let mut files = Vec::new();
     walk_files(storage, folder, "", 0, &mut files);
-    let mut by_system: std::collections::BTreeMap<String, Vec<String>> = Default::default();
-    for (rel, loc) in files {
-        let name = rel.rsplit('/').next().unwrap_or(&rel);
-        if gu_systems::debris::is_debris(name) {
+    files.retain(|(rel, _)| !gu_systems::debris::is_debris(rel.rsplit('/').next().unwrap_or(rel)));
+    // A sheet (`.cue`, `.gdi`) or a playlist is the game; the tracks and discs it lists are not.
+    // Its console is theirs.
+    let mut parts: std::collections::HashMap<String, usize> = Default::default();
+    for (i, (rel, loc)) in files.iter().enumerate() {
+        let lower = rel.to_lowercase();
+        let sheet = ext(rel);
+        if !matches!(sheet.as_str(), "cue" | "gdi" | "m3u") {
             continue;
         }
-        if let Some((system, _)) = recogniser.file_in(storage, &loc) {
-            by_system.entry(system.to_string()).or_default().push(rel);
+        let head = storage.read_head(loc, 64 * 1024).unwrap_or_default();
+        let text = String::from_utf8_lossy(&head);
+        let named = if sheet == "m3u" {
+            gu_esde::m3u::m3u_discs(&text, rel)
+        } else {
+            gu_esde::extras::sheet_files(&text, &lower, sheet == "gdi")
+        };
+        for part in named {
+            parts.insert(part.to_lowercase(), i);
         }
     }
-    by_system
+    let mut systems: Vec<Option<String>> = files
+        .iter()
+        .map(|(_, loc)| file_system(recogniser, storage, fixes, loc))
+        .collect();
+    // Twice: a playlist lists sheets, which list tracks.
+    for _ in 0..2 {
+        for (i, (rel, _)) in files.iter().enumerate() {
+            if let Some(&sheet) = parts.get(&rel.to_lowercase()) {
+                if systems[sheet].is_none() {
+                    systems[sheet] = systems[i].clone();
+                }
+            }
+        }
+    }
+    let mut by_system: std::collections::BTreeMap<String, Vec<String>> = Default::default();
+    let mut unknown = Vec::new();
+    for ((rel, loc), system) in files.into_iter().zip(systems) {
+        if parts.contains_key(&rel.to_lowercase()) {
+            continue;
+        }
+        match system {
+            Some(system) => by_system.entry(system).or_default().push(rel),
+            None if DISC_IMAGES.contains(&ext(&rel).as_str()) => unknown.push(loc),
+            None => {}
+        }
+    }
+    (by_system, unknown)
 }
 
 /// Every file under `dir` (hidden ones skipped), at most `MIXED_MAX_FILES` and
@@ -494,6 +554,49 @@ mod tests {
             "the folder is not unrecognised: {:?}",
             r.unknown_folders
         );
+    }
+
+    #[test]
+    fn a_mixed_folder_lists_sheets_not_tracks_and_reports_unknown_discs() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("Divers");
+        touch(&dir.join("a.gba"));
+        touch(&dir.join("Kirby.gb"));
+        std::fs::write(
+            dir.join("Crash.cue"),
+            "FILE \"Crash.bin\" BINARY\r\n  TRACK 01 MODE2/2352\r\n",
+        )
+        .unwrap();
+        // A PlayStation-less track: only the player can tell.
+        std::fs::write(dir.join("Crash.bin"), [1u8; 4096]).unwrap();
+        std::fs::write(dir.join("Mystery.chd"), [1u8; 64]).unwrap();
+        let root = LibraryRoot {
+            id: MAIN.into(),
+            path: tmp.path().into(),
+            tree: None,
+            system: None,
+            watch: true,
+        };
+        let r = resolve(
+            std::slice::from_ref(&root),
+            gu_systems::catalog(),
+            &Default::default(),
+        );
+        assert_eq!(
+            r.unrecognised,
+            vec![dir.join("Crash.cue"), dir.join("Mystery.chd")]
+        );
+        // The player's choice for that file alone.
+        let mut fixes = std::collections::BTreeMap::new();
+        fixes.insert(
+            gu_systems::recognise::folder_key("Crash.cue"),
+            "psx".to_string(),
+        );
+        let r = resolve(&[root], gu_systems::catalog(), &fixes);
+        assert_eq!(r.unrecognised, vec![dir.join("Mystery.chd")]);
+        let psx = r.dirs.iter().find(|d| d.system == "psx").unwrap();
+        assert_eq!(psx.only, Some(vec!["Crash.cue".to_string()]));
+        assert!(r.dirs.iter().any(|d| d.system == "gb"));
     }
 
     #[test]

@@ -40,6 +40,12 @@ pub fn by_signature(head: &[u8]) -> Option<&'static str> {
     if at(head, 0x100, b"HEAD") {
         return Some("switch");
     }
+    if at(head, 0x100, b"SEGA 32X") {
+        return Some("sega32x");
+    }
+    if at(head, 0x100, b"SEGA") || at(head, 0x101, b"SEGA") {
+        return Some("megadrive");
+    }
     None
 }
 
