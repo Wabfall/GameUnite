@@ -175,12 +175,12 @@ export function defaultAnswers(step: Step, info: unknown, caps: Capabilities | n
         frontends: tickedFrontend(i.frontends),
       };
     case "stores": {
-      const detected = (i.detected ?? {}) as Record<string, boolean>;
       const stores: Record<string, boolean> = {};
       const offered = caps?.stores.length
         ? caps.stores
         : ["steam", "epic", "ubisoft", "gog", "ea", "battlenet", "xbox"];
-      for (const key of offered) stores[key] = detected[key] ?? key === "steam";
+      // A store that is not here yet stays on: its games come the day it is installed.
+      for (const key of offered) stores[key] = true;
       return { stores };
     }
     case "roms": {

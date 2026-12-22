@@ -55,6 +55,7 @@ test.use({
       roblox: false,
       lutris: false,
       launchers: false,
+      local: false,
       showOwned: true,
     },
   },

@@ -110,6 +110,10 @@ pub struct Status {
     /// Whether the streamer has the "GameUnite" app Moonlight opens (`None`: unknown).
     #[serde(default)]
     pub stream_app: Option<bool>,
+    /// The number the streamer gives that app; Moonlight must ask with the same one.
+    #[serde(default)]
+    #[ts(type = "number | null")]
+    pub stream_app_id: Option<i64>,
 }
 
 /// One download of the host, without its file paths.

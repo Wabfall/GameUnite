@@ -430,6 +430,7 @@ export const test = base.extend<{
         roblox: false,
         lutris: false,
         launchers: false,
+        local: false,
         showOwned: false,
       };
       clean.library = { roots: [] };

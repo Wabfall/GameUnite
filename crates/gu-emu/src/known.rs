@@ -506,6 +506,32 @@ pub fn identify(exe: &Path) -> Option<&'static EmulatorDef> {
     (last != stem).then(|| by_start(&last)).flatten()
 }
 
+/// The program is an emulator, by its whole name: `eden.exe`, `eden-cli.exe` and
+/// `PPSSPPWindows64.exe` are, `EDENS ZERO.exe` is a game.
+pub fn is_program(exe: &Path) -> bool {
+    let Some(stem) = exe.file_stem().map(|s| s.to_string_lossy().to_lowercase()) else {
+        return false;
+    };
+    // Menu entries and Flatpaks name them by an id: `org.DolphinEmu.dolphin-emu`.
+    let last = exe
+        .file_name()
+        .and_then(|n| n.to_str()?.rsplit('.').next().map(str::to_lowercase));
+    let names = [Some(stem), last];
+    let named = |start: &str| {
+        // Short or common words only count alone.
+        let alone = start.len() < 6 || start == "dolphin";
+        names.iter().flatten().any(|n| {
+            n.strip_prefix(start)
+                .is_some_and(|rest| !alone || !rest.starts_with(char::is_alphabetic))
+        })
+    };
+    identify(exe).is_some_and(|e| {
+        e.exe_starts.iter().any(|s| named(s))
+            || e.flatpak_id
+                .is_some_and(|id| exe.as_os_str().eq_ignore_ascii_case(id))
+    })
+}
+
 /// Programs shipped next to an emulator that do not play games: its command line, network
 /// room, disc converter, updater… (`eden-cli.exe`, `azahar-room.exe`, `DolphinTool.exe`).
 pub fn is_tool(exe: &Path) -> bool {
@@ -552,6 +578,30 @@ pub fn by_id(id: &str) -> Option<&'static EmulatorDef> {
 mod tests {
     use super::*;
     use std::collections::HashSet;
+
+    #[test]
+    fn a_game_named_like_an_emulator_is_not_one() {
+        for exe in [
+            "C:/e/Dolphin.exe",
+            "/Applications/PPSSPPSDL.app",
+            "pcsx2-qt.exe",
+            "eden.exe",
+            "eden-cli.exe",
+            "org.DolphinEmu.dolphin-emu",
+            "retroarch",
+            "shadPS4QtLauncher.exe",
+        ] {
+            assert!(is_program(Path::new(exe)), "{exe}");
+        }
+        for exe in [
+            "EDENS ZERO.exe",
+            "DolphinTrainer.exe",
+            "Hades.exe",
+            "mameshiba.exe",
+        ] {
+            assert!(!is_program(Path::new(exe)), "{exe}");
+        }
+    }
 
     #[test]
     fn ids_are_unique_and_lower_case() {

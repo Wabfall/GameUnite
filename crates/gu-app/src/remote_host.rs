@@ -9,8 +9,9 @@ use std::sync::{Mutex, MutexGuard};
 
 /// Apollo/Sunshine application clients start with Moonlight.
 pub const MOONLIGHT_APP: &str = "GameUnite";
-/// A play request not consumed by a stream session after this long is dropped.
-pub const PENDING_TTL_S: i64 = 60;
+/// A play request not consumed by a stream session after this long is dropped. Moonlight may
+/// first ask the player whether to close another session, then wait for the streamer.
+pub const PENDING_TTL_S: i64 = 120;
 pub const PORT_CLASH_NOTE: &str = "Sunshine/Apollo use ports 47984-48010; 47800 is free";
 
 /// Games the host shares: its PC games (installed or merely owned), then the games of the
@@ -109,7 +110,7 @@ impl PendingPlays {
         });
     }
 
-    /// Takes the request if it is fresh (60 s); an older one is dropped.
+    /// Takes the request if it is fresh ([`PENDING_TTL_S`]); an older one is dropped.
     pub fn take_pending(&self, now: i64) -> Option<PendingPlay> {
         let pending = lock(&self.slot).take()?;
         (now.saturating_sub(pending.at) <= PENDING_TTL_S).then_some(pending)
@@ -233,7 +234,7 @@ mod tests {
     }
 
     #[test]
-    fn a_pending_play_is_consumed_once_and_expires_after_a_minute() {
+    fn a_pending_play_is_consumed_once_and_expires_after_two_minutes() {
         let pending = PendingPlays::default();
         assert_eq!(pending.take_pending(0), None);
         pending.request("7", 100);
@@ -244,10 +245,10 @@ mod tests {
                 at: 100
             })
         );
-        assert_eq!(pending.take_pending(160).map(|p| p.game), Some("7".into()));
-        assert_eq!(pending.take_pending(161), None);
+        assert_eq!(pending.take_pending(220).map(|p| p.game), Some("7".into()));
+        assert_eq!(pending.take_pending(221), None);
 
         pending.request("8", 200);
-        assert_eq!(pending.take_pending(261), None, "older than 60 s");
+        assert_eq!(pending.take_pending(321), None, "older than 120 s");
     }
 }

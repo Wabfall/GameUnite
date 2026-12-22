@@ -10,6 +10,8 @@ use ts_rs::TS;
 pub const WAKE_TIMEOUT_S: u64 = 90;
 /// A stream that ends sooner, with no game running on the host, did not connect.
 pub const QUICK_EXIT_S: u64 = 5;
+/// Pause between two questions to the host until its game runs; nothing is asked afterwards.
+const RUNNING_POLL_MS: u64 = 2_000;
 
 /// What the connecting card shows.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -22,6 +24,8 @@ pub enum Step {
     Starting,
     /// Moonlight is open.
     Streaming,
+    /// The game runs on the host.
+    Playing,
     Ended {
         #[ts(type = "number")]
         played_s: u64,
@@ -51,7 +55,10 @@ pub enum Outcome {
 pub trait RemoteLink {
     fn is_up(&self) -> bool;
     fn play(&self, game: &str) -> Result<(), String>;
-    fn status(&self) -> Status;
+    /// `None`: the host did not answer.
+    fn status(&self) -> Option<Status>;
+    /// Closes the game on the host, if it runs.
+    fn quit(&self);
 }
 
 /// Wake-on-LAN for the host's MAC addresses.
@@ -62,6 +69,14 @@ pub trait Waker {
 /// Starts Moonlight for the host's "GameUnite" app.
 pub trait Streamer {
     fn start(&self) -> Result<Box<dyn MoonlightStream>, String>;
+
+    /// Makes Moonlight use the number the host's streamer gives the "GameUnite" app now;
+    /// `true` when it had another. `expected`: the number the host announced, which saves
+    /// asking when Moonlight has it already.
+    fn refresh_app(&self, expected: Option<i64>) -> bool {
+        let _ = expected;
+        false
+    }
 }
 
 pub trait MoonlightStream {
@@ -82,7 +97,9 @@ pub struct RemoteRun<'a> {
     pub streamer: &'a dyn Streamer,
     pub clock: &'a dyn Clock,
     pub host_name: &'a str,
+    /// The host's id of the game.
     pub game: &'a str,
+    pub game_name: &'a str,
     pub cancel: &'a AtomicBool,
 }
 
@@ -95,6 +112,7 @@ pub fn run(run: RemoteRun<'_>, on_step: &mut dyn FnMut(&Step)) -> Outcome {
         clock,
         host_name,
         game,
+        game_name,
         cancel,
     } = run;
     on_step(&Step::Connecting);
@@ -131,11 +149,7 @@ pub fn run(run: RemoteRun<'_>, on_step: &mut dyn FnMut(&Step)) -> Outcome {
             Err(e) => Some(e),
         };
         if let Some(f) = failure {
-            on_step(&Step::Failed {
-                reason: f.reason.clone(),
-                fix: f.fix.clone(),
-            });
-            return Outcome::Failed(f);
+            return failed(f, on_step);
         }
     }
     if cancel.load(Ordering::SeqCst) {
@@ -143,7 +157,7 @@ pub fn run(run: RemoteRun<'_>, on_step: &mut dyn FnMut(&Step)) -> Outcome {
     }
     // Moonlight opens the streamer's "GameUnite" app: without it the stream would fail after
     // the game started, with nothing to tell why.
-    let before = link.status();
+    let before = link.status().unwrap_or_default();
     if before.stream_app == Some(false) {
         let streamer = before.streamer.as_deref().unwrap_or("Apollo/Sunshine");
         let f = RemoteFailure {
@@ -152,66 +166,108 @@ pub fn run(run: RemoteRun<'_>, on_step: &mut dyn FnMut(&Step)) -> Outcome {
                 "On {host_name}, open GameUnite › Settings › Share this PC › Prepare this PC for remote play."
             ),
         };
-        on_step(&Step::Failed {
-            reason: f.reason.clone(),
-            fix: f.fix.clone(),
-        });
-        return Outcome::Failed(f);
+        return failed(f, on_step);
     }
-    on_step(&Step::Starting);
-    if let Err(e) = link.play(game) {
-        let f = RemoteFailure {
-            reason: format!("The host refused to start {game}"),
-            fix: e,
-        };
-        on_step(&Step::Failed {
-            reason: f.reason.clone(),
-            fix: f.fix.clone(),
-        });
-        return Outcome::Failed(f);
+    if before.stream_app_id.is_some() {
+        streamer.refresh_app(before.stream_app_id);
     }
-    let started = clock.now_ms();
-    let mut stream = match streamer.start() {
-        Ok(s) => s,
-        Err(e) => {
+    let mut retried = false;
+    loop {
+        on_step(&Step::Starting);
+        if let Err(e) = link.play(game) {
             let f = RemoteFailure {
-                reason: "Moonlight could not start".into(),
+                reason: format!("{host_name} refused to start {game_name}"),
                 fix: e,
             };
-            on_step(&Step::Failed {
-                reason: f.reason.clone(),
-                fix: f.fix.clone(),
-            });
-            return Outcome::Failed(f);
+            return failed(f, on_step);
         }
-    };
-    on_step(&Step::Streaming);
-    while !stream.exited() {
-        if cancel.load(Ordering::SeqCst) {
-            stream.stop();
+        let started = clock.now_ms();
+        let mut stream = match streamer.start() {
+            Ok(s) => s,
+            Err(e) => {
+                let f = RemoteFailure {
+                    reason: "Moonlight could not start".into(),
+                    fix: e,
+                };
+                return failed(f, on_step);
+            }
+        };
+        on_step(&Step::Streaming);
+        // Moonlight stays open on its own error message: only the host knows whether the game
+        // began.
+        let mut ran = false;
+        let mut asked = started;
+        while !stream.exited() {
+            if cancel.load(Ordering::SeqCst) {
+                stream.stop();
+                // Left running, it would refuse the next launch.
+                link.quit();
+                break;
+            }
+            clock.sleep(Duration::from_millis(200));
+            if !ran && clock.now_ms().saturating_sub(asked) >= RUNNING_POLL_MS {
+                ran = link.status().is_some_and(|s| s.running.is_some());
+                asked = clock.now_ms();
+                if ran {
+                    on_step(&Step::Playing);
+                }
+            }
+        }
+        // Closed during the game, the time played counts all the same.
+        if !ran && cancel.load(Ordering::SeqCst) {
             return cancelled(on_step);
         }
-        clock.sleep(Duration::from_millis(200));
-    }
-    if cancel.load(Ordering::SeqCst) {
-        return cancelled(on_step);
-    }
-    let elapsed_s = clock.now_ms().saturating_sub(started) / 1000;
-    let status = link.status();
-    if elapsed_s < QUICK_EXIT_S && status.running.is_none() {
-        let f = RemoteFailure {
-            reason: "Moonlight could not connect".into(),
-            fix: "Pair this device in Moonlight first.".into(),
+        let elapsed_s = clock.now_ms().saturating_sub(started) / 1000;
+        let quick = elapsed_s < QUICK_EXIT_S;
+        let after = link.status();
+        let last = after
+            .as_ref()
+            .and_then(|s| s.last_session.clone())
+            .filter(|last| before.last_session.as_ref() != Some(last));
+        ran = ran
+            || last.is_some()
+            || match &after {
+                Some(s) => s.running.is_some(),
+                None => !quick,
+            };
+        if ran {
+            // Still running on the host: only the time spent here is known.
+            let played_s = last
+                .filter(|_| after.is_some_and(|s| s.running.is_none()))
+                .map_or(elapsed_s, |(_, s)| s);
+            on_step(&Step::Ended { played_s });
+            return Outcome::Played(played_s);
+        }
+        // Closing another session makes the streamer read its apps again: the number may have
+        // changed since the first look.
+        if !retried && streamer.refresh_app(None) {
+            retried = true;
+            continue;
+        }
+        let f = if quick {
+            RemoteFailure {
+                reason: "Moonlight could not connect".into(),
+                fix: "Pair this device in Moonlight first.".into(),
+            }
+        } else {
+            RemoteFailure {
+                reason: format!("{game_name} did not start on {host_name}"),
+                fix: format!(
+                    "Moonlight closed before the game began. If a session is still open on \
+                     {host_name}, close it in Moonlight, then start the game again."
+                ),
+            }
         };
-        on_step(&Step::Failed {
-            reason: f.reason.clone(),
-            fix: f.fix.clone(),
-        });
-        return Outcome::Failed(f);
+        return failed(f, on_step);
     }
-    let played_s = status.last_session.map(|(_, s)| s).unwrap_or(elapsed_s);
-    on_step(&Step::Ended { played_s });
-    Outcome::Played(played_s)
+}
+
+fn failed(f: RemoteFailure, on_step: &mut dyn FnMut(&Step)) -> Outcome {
+    on_step(&Step::Failed {
+        reason: f.reason.clone(),
+        fix: f.fix.clone(),
+    });
+    Outcome::Failed(f)
 }
 
 fn cancelled(on_step: &mut dyn FnMut(&Step)) -> Outcome {
@@ -230,6 +286,9 @@ mod tests {
         calls: Mutex<u32>,
         played: RefCell<Vec<String>>,
         status: Status,
+        /// The host's last session before this launch.
+        earlier: Option<(String, u64)>,
+        quits: Cell<u32>,
     }
 
     impl FakeLink {
@@ -239,6 +298,8 @@ mod tests {
                 calls: Mutex::new(0),
                 played: RefCell::new(Vec::new()),
                 status,
+                earlier: None,
+                quits: Cell::new(0),
             }
         }
     }
@@ -255,8 +316,18 @@ mod tests {
             Ok(())
         }
 
-        fn status(&self) -> Status {
-            self.status.clone()
+        /// The host's state before the game was asked for, then the one given to the test.
+        fn status(&self) -> Option<Status> {
+            let mut s = self.status.clone();
+            if self.played.borrow().is_empty() {
+                s.running = None;
+                s.last_session = self.earlier.clone();
+            }
+            Some(s)
+        }
+
+        fn quit(&self) {
+            self.quits.set(self.quits.get() + 1);
         }
     }
 
@@ -315,8 +386,8 @@ mod tests {
         let link = FakeLink::new(
             0,
             Status {
-                running: Some("7".into()),
-                session_started: Some(1),
+                running: None,
+                session_started: None,
                 last_session: Some(("7".into(), 42)),
                 ..Status::default()
             },
@@ -337,6 +408,7 @@ mod tests {
                 clock: &clock,
                 host_name: "PC",
                 game: "7",
+                game_name: "Mario",
                 cancel: &AtomicBool::new(false),
             },
             &mut on_step,
@@ -357,8 +429,8 @@ mod tests {
         let link = FakeLink::new(
             2,
             Status {
-                running: Some("7".into()),
-                session_started: Some(1),
+                running: None,
+                session_started: None,
                 last_session: Some(("7".into(), 10)),
                 ..Status::default()
             },
@@ -379,6 +451,7 @@ mod tests {
                 clock: &clock,
                 host_name: "PC",
                 game: "7",
+                game_name: "Mario",
                 cancel: &AtomicBool::new(false),
             },
             &mut on_step,
@@ -408,6 +481,7 @@ mod tests {
                 clock: &clock,
                 host_name: "Wabfall-PC",
                 game: "7",
+                game_name: "Mario",
                 cancel: &AtomicBool::new(false),
             },
             &mut none,
@@ -437,6 +511,7 @@ mod tests {
                 clock: &clock,
                 host_name: "PC",
                 game: "7",
+                game_name: "Mario",
                 cancel: &AtomicBool::new(false),
             },
             &mut none,
@@ -446,6 +521,193 @@ mod tests {
         };
         assert_eq!(f.reason, "Moonlight could not connect");
         assert!(f.fix.contains("Pair this device in Moonlight"));
+    }
+
+    /// A stream of `closes_after` fake milliseconds; Moonlight remembers a wrong number for the
+    /// app until `corrections` have been made.
+    struct StaleStreamer<'a> {
+        clock: &'a FakeClock,
+        closes_after: u64,
+        stale: Cell<bool>,
+        asked: RefCell<Vec<Option<i64>>>,
+        starts: Cell<u32>,
+    }
+
+    impl<'a> StaleStreamer<'a> {
+        fn new(clock: &'a FakeClock, closes_after: u64, stale: bool) -> Self {
+            Self {
+                clock,
+                closes_after,
+                stale: Cell::new(stale),
+                asked: RefCell::new(Vec::new()),
+                starts: Cell::new(0),
+            }
+        }
+    }
+
+    impl Streamer for StaleStreamer<'_> {
+        fn start(&self) -> Result<Box<dyn MoonlightStream>, String> {
+            self.starts.set(self.starts.get() + 1);
+            self.clock.0.set(self.clock.0.get() + self.closes_after);
+            Ok(Box::new(FakeStream {
+                exited: true,
+                stopped: std::rc::Rc::new(Cell::new(false)),
+            }))
+        }
+
+        fn refresh_app(&self, expected: Option<i64>) -> bool {
+            self.asked.borrow_mut().push(expected);
+            // The number seen before the launch is right: it changes when Moonlight closes the
+            // other session.
+            expected.is_none() && self.stale.replace(false)
+        }
+    }
+
+    fn play_with(link: &FakeLink, streamer: &dyn Streamer, clock: &FakeClock) -> Outcome {
+        run(
+            RemoteRun {
+                link,
+                waker: &FakeWaker(Cell::new(0)),
+                streamer,
+                clock,
+                host_name: "PC",
+                game: "7",
+                game_name: "Mario",
+                cancel: &AtomicBool::new(false),
+            },
+            &mut |_: &Step| {},
+        )
+    }
+
+    /// Moonlight's error message stayed open a minute: that is not a minute of play.
+    #[test]
+    fn a_game_that_never_began_is_not_counted_as_played() {
+        let mut link = FakeLink::new(
+            0,
+            Status {
+                last_session: Some(("Zelda".into(), 900)),
+                ..Status::default()
+            },
+        );
+        link.earlier = Some(("Zelda".into(), 900));
+        let clock = FakeClock(Cell::new(0));
+        let out = play_with(&link, &StaleStreamer::new(&clock, 60_000, false), &clock);
+        let Outcome::Failed(f) = out else {
+            panic!("expected a failure, got {out:?}");
+        };
+        assert_eq!(f.reason, "Mario did not start on PC");
+        assert_eq!(link.played.borrow().len(), 1);
+    }
+
+    #[test]
+    fn a_number_corrected_after_a_failure_starts_the_game_once_more() {
+        let link = FakeLink::new(
+            0,
+            Status {
+                stream_app_id: Some(5),
+                ..Status::default()
+            },
+        );
+        let clock = FakeClock(Cell::new(0));
+        let streamer = StaleStreamer::new(&clock, 60_000, true);
+        assert!(matches!(
+            play_with(&link, &streamer, &clock),
+            Outcome::Failed(_)
+        ));
+        assert_eq!(streamer.starts.get(), 2, "once more, not forever");
+        assert_eq!(link.played.borrow().len(), 2, "the host is asked again");
+        assert_eq!(*streamer.asked.borrow(), [Some(5), None]);
+    }
+
+    /// Asked to close `after` fake milliseconds.
+    struct ClosingClock<'a> {
+        now: Cell<u64>,
+        after: u64,
+        cancel: &'a AtomicBool,
+    }
+
+    impl Clock for ClosingClock<'_> {
+        fn sleep(&self, d: Duration) {
+            self.now.set(self.now.get() + d.as_millis() as u64);
+            if self.now.get() >= self.after {
+                self.cancel.store(true, Ordering::SeqCst);
+            }
+        }
+
+        fn now_ms(&self) -> u64 {
+            self.now.get()
+        }
+    }
+
+    fn close_after(ms: u64) -> (Outcome, Vec<&'static str>, u32, bool) {
+        let link = FakeLink::new(
+            0,
+            Status {
+                running: Some("Mario".into()),
+                ..Status::default()
+            },
+        );
+        let stopped = std::rc::Rc::new(Cell::new(false));
+        let streamer = FakeStreamer {
+            exits: false,
+            stopped: stopped.clone(),
+        };
+        let cancel = AtomicBool::new(false);
+        let clock = ClosingClock {
+            now: Cell::new(0),
+            after: ms,
+            cancel: &cancel,
+        };
+        let mut steps = Vec::new();
+        let out = run(
+            RemoteRun {
+                link: &link,
+                waker: &FakeWaker(Cell::new(0)),
+                streamer: &streamer,
+                clock: &clock,
+                host_name: "PC",
+                game: "7",
+                game_name: "Mario",
+                cancel: &cancel,
+            },
+            &mut |s: &Step| steps.push(step_name(s)),
+        );
+        (out, steps, link.quits.get(), stopped.get())
+    }
+
+    #[test]
+    fn closing_the_game_here_closes_it_on_the_host_and_keeps_its_time() {
+        let (out, steps, quits, stopped) = close_after(60_000);
+        assert_eq!(out, Outcome::Played(60));
+        assert_eq!(
+            steps,
+            ["connecting", "starting", "streaming", "playing", "ended"]
+        );
+        assert_eq!((quits, stopped), (1, true));
+    }
+
+    #[test]
+    fn cancelling_before_the_game_runs_is_not_a_session() {
+        let (out, steps, quits, stopped) = close_after(1_000);
+        assert_eq!(out, Outcome::Cancelled);
+        assert_eq!(steps, ["connecting", "starting", "streaming", "cancelled"]);
+        assert_eq!((quits, stopped), (1, true));
+    }
+
+    #[test]
+    fn a_game_left_running_counts_the_time_of_the_stream() {
+        let mut link = FakeLink::new(
+            0,
+            Status {
+                running: Some("Mario".into()),
+                last_session: Some(("Zelda".into(), 900)),
+                ..Status::default()
+            },
+        );
+        link.earlier = Some(("Zelda".into(), 900));
+        let clock = FakeClock(Cell::new(0));
+        let out = play_with(&link, &StaleStreamer::new(&clock, 30_000, false), &clock);
+        assert_eq!(out, Outcome::Played(30));
     }
 
     #[test]
@@ -469,6 +731,7 @@ mod tests {
                 clock: &clock,
                 host_name: "PC",
                 game: "7",
+                game_name: "Mario",
                 cancel: &cancel,
             },
             &mut on_step,
@@ -485,6 +748,7 @@ mod tests {
             Step::Waking => "waking",
             Step::Starting => "starting",
             Step::Streaming => "streaming",
+            Step::Playing => "playing",
             Step::Ended { .. } => "ended",
             Step::Cancelled => "cancelled",
             Step::Failed { .. } => "failed",
@@ -518,6 +782,7 @@ mod tests {
                 clock: &clock,
                 host_name: "PC",
                 game: "7",
+                game_name: "Mario",
                 cancel: &AtomicBool::new(false),
             },
             &mut on_step,

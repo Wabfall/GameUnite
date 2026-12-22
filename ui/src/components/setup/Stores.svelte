@@ -51,7 +51,7 @@
     "launchers",
   ];
   const keys = $derived(ui.capabilities?.stores.length ? ui.capabilities.stores : ALL);
-  const detected = $derived(keys.filter((k) => found.detected?.[k] || answers.stores?.[k]));
+  const detected = $derived(keys.filter((k) => found.detected?.[k] || k === "steam"));
   const others = $derived(keys.filter((k) => !detected.includes(k)));
   /** The stores not found here stay folded until asked for. */
   let showOthers = $state(false);

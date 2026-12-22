@@ -104,6 +104,16 @@ export type Modal =
 let nextKey = 1;
 
 /** Interface state shared by every view. */
+/** What the game screen shows. */
+export interface GameOnScreen {
+  id: number;
+  name: string;
+  /** Name of the host the game runs on. */
+  host: string | null;
+  emulator: string | null;
+  step: RemoteLaunchEvent["state"]["step"];
+}
+
 class Ui {
   tab = $state<Tab>("home");
   /** Root views already built (kept alive, hidden, to keep their scroll and focus). */
@@ -141,11 +151,13 @@ class Ui {
   focus = $state<{ game?: number; key?: boolean; hasVideo?: boolean }>({});
   modal = $state<Modal | null>(null);
   /** Game being played. */
-  session = $state<{ id: number; name: string } | null>(null);
+  session = $state<{ id: number; name: string; emulator?: string | null } | null>(null);
   /** Last game ended normally (session panel). */
   ended = $state<Ended | null>(null);
-  /** Remote launch in progress (connecting card). */
+  /** Game started on a host: from the connection to the end of the stream. */
   remoteLaunch = $state<RemoteLaunchEvent | null>(null);
+  /** That host was asleep. */
+  woken = $state(false);
   pauseInterface = true;
   startHidden = false;
   mode = $state<Mode>("full");
@@ -656,8 +668,44 @@ class Ui {
   }
 
   /** B on the connecting card: the host is not asked, Moonlight is stopped. */
-  async cancelRemote(): Promise<void> {
-    await api.stopGame();
+  /** The game that has the whole screen, starting or running; null: the menus have it.
+   * Not for a game that leaves the interface active (`%RUNINBACKGROUND%`, or the setting). */
+  get playing(): GameOnScreen | null {
+    const r = this.remoteLaunch;
+    if (r) return { id: r.id, name: r.name, host: r.host, emulator: null, step: r.state.step };
+    const s = this.session;
+    if (s && this.inGame) return { id: s.id, name: s.name, host: null, emulator: s.emulator ?? null, step: "playing" };
+    return null;
+  }
+
+  /** No game any more: the menus come back. */
+  gameOver(): void {
+    this.session = null;
+    this.inGame = false;
+    this.remoteLaunch = null;
+    this.woken = false;
+  }
+
+  remoteStep(e: RemoteLaunchEvent): void {
+    const step = e.state.step;
+    if (step === "ended" || step === "cancelled" || step === "failed") {
+      this.gameOver();
+      return;
+    }
+    if (step === "waking") this.woken = true;
+    this.remoteLaunch = e;
+  }
+
+  /** The button of the game screen: cancels a launch, closes a running game after a question. */
+  async leaveGame(): Promise<void> {
+    const game = this.playing;
+    if (!game || this.modal) return;
+    if (game.step === "playing") {
+      const yes = await this.confirm(t("menu.stop_game", { name: game.name }), t("playing.close"));
+      if (!yes || this.playing?.id !== game.id) return;
+    }
+    // Nothing runs in the core: never keep the player on this screen.
+    if (!(await api.stopGame().catch(() => false))) this.gameOver();
   }
 
   async launch(

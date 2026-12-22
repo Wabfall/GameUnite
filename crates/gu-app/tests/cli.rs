@@ -33,6 +33,7 @@ fn import_list_and_resolve_on_the_console() {
             roblox: false,
             lutris: false,
             launchers: false,
+            local: false,
             show_owned: false,
             ..PcGamesSettings::default()
         },

@@ -1418,7 +1418,8 @@ body {
   font-size: calc(13px * var(--fs));
   color: var(--fg-faint);
 }
-body.ingame * {
+/* The game screen is the one thing alive: its spinner says GameUnite is not stuck. */
+body.ingame :not(.game-screen *) {
   animation-play-state: paused !important;
 }
 

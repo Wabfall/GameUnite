@@ -119,6 +119,69 @@ pub fn spawn_suspended(r: &Resolved) -> io::Result<Child> {
     cmd.spawn()
 }
 
+/// One argument of a Windows command line, quoted like the C runtime reads it.
+#[cfg(any(windows, test))]
+fn quoted(arg: &str) -> String {
+    if !arg.is_empty() && !arg.contains([' ', '\t', '"']) {
+        return arg.to_string();
+    }
+    let mut out = String::from("\"");
+    let mut slashes = 0;
+    for c in arg.chars() {
+        match c {
+            '\\' => slashes += 1,
+            // Backslashes count double before a quote, the closing one too.
+            '"' => {
+                out.push_str(&"\\".repeat(slashes * 2 + 1));
+                slashes = 0;
+            }
+            _ => {
+                out.push_str(&"\\".repeat(slashes));
+                slashes = 0;
+            }
+        }
+        if c != '\\' {
+            out.push(c);
+        }
+    }
+    out.push_str(&"\\".repeat(slashes * 2));
+    out.push('"');
+    out
+}
+
+/// Starts a program that needs administrator rights: only the shell may ask for them.
+#[cfg(windows)]
+pub fn open_elevated(
+    program: &std::path::Path,
+    args: &[String],
+    dir: Option<&std::path::Path>,
+) -> io::Result<()> {
+    use windows::core::{w, PCWSTR};
+    use windows::Win32::UI::Shell::ShellExecuteW;
+    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+    let wide = |s: &str| -> Vec<u16> { s.encode_utf16().chain(std::iter::once(0)).collect() };
+    let file = wide(&program.to_string_lossy());
+    let line: Vec<String> = args.iter().map(|a| quoted(a)).collect();
+    let line = wide(&line.join(" "));
+    let dir = dir.map(|d| wide(&d.to_string_lossy()));
+    let r = unsafe {
+        ShellExecuteW(
+            None,
+            w!("open"),
+            PCWSTR(file.as_ptr()),
+            PCWSTR(line.as_ptr()),
+            dir.as_ref().map_or(PCWSTR::null(), |d| PCWSTR(d.as_ptr())),
+            SW_SHOWNORMAL,
+        )
+    };
+    let code = r.0 as isize;
+    if code <= 32 {
+        Err(io::Error::from_raw_os_error(code as i32))
+    } else {
+        Ok(())
+    }
+}
+
 /// Opens `steam://…`, `com.epicgames.launcher://…`, `uplay://…` with the registered handler.
 pub fn open_uri(uri: &str) -> io::Result<()> {
     #[cfg(windows)]
@@ -163,6 +226,15 @@ pub fn open_uri(uri: &str) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn arguments_are_quoted_like_windows_reads_them() {
+        assert_eq!(quoted("steam"), "steam");
+        assert_eq!(quoted(""), "\"\"");
+        assert_eq!(quoted(r"C:\My Games\"), "\"C:\\My Games\\\\\"");
+        assert_eq!(quoted("a\"b"), "\"a\\\"b\"");
+    }
+
     #[cfg(windows)]
     use std::path::PathBuf;
 

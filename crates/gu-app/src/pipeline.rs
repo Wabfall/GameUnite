@@ -530,7 +530,38 @@ pub fn is_store_duplicate(file: &Path, name: &str, pc: &[PcGame]) -> bool {
         }
     }
     let key = name_key(name);
-    !key.is_empty() && pc.iter().any(|g| g.installed && name_key(&g.name) == key)
+    !key.is_empty()
+        && pc
+            .iter()
+            .any(|g| g.installed && g.store != gu_pcgames::Store::Local && name_key(&g.name) == key)
+}
+
+/// What a shortcut or a script of the `windows` folder says it starts, lower case.
+fn started_by(file: &Path) -> Option<String> {
+    let text = match gu_pcgames::shortcut::read(file) {
+        Some(link) => link.target.to_string_lossy().into_owned(),
+        None => {
+            let meta = std::fs::metadata(file).ok()?;
+            if !meta.is_file() || meta.len() > 64 * 1024 {
+                return None;
+            }
+            String::from_utf8_lossy(&std::fs::read(file).ok()?).into_owned()
+        }
+    };
+    Some(text.replace('/', "\\").to_lowercase())
+}
+
+/// The text names this folder, or something in it: `D:\Games\A` but not `D:\Games\A 2`.
+fn names_folder(text: &str, dir: &Path) -> bool {
+    let dir = dir.to_string_lossy().replace('/', "\\").to_lowercase();
+    let dir = dir.trim_end_matches('\\');
+    !dir.is_empty()
+        && text.match_indices(dir).any(|(at, _)| {
+            text[at + dir.len()..]
+                .chars()
+                .next()
+                .is_none_or(|c| matches!(c, '\\' | '"' | '\'' | '\r' | '\n'))
+        })
 }
 
 fn read_prefix(storage: &dyn Storage, loc: &Loc, max: usize) -> Option<Vec<u8>> {
@@ -647,6 +678,9 @@ pub fn build_batch_with_android(
     let mut warnings = Vec::new();
     let mut scanned: Vec<Scanned> = Vec::new();
     let mut moved: Vec<(&SystemDef, ImportGame, bool)> = Vec::new();
+    // What the `windows` shortcuts start: the same game may have another title there.
+    let any_local = pc_games.iter().any(|g| g.store == gu_pcgames::Store::Local);
+    let mut starters: Vec<String> = Vec::new();
     for (order, def) in src.systems.iter().enumerate() {
         if def.name == PC_SYSTEM {
             warnings.push(format!(
@@ -751,6 +785,10 @@ pub fn build_batch_with_android(
                 {
                     continue;
                 }
+                if def.name == ESDE_WINDOWS_SYSTEM && any_local {
+                    let file = loc_path(src.storage.as_ref(), &d.dir.join(&g.path));
+                    starters.extend(started_by(&file));
+                }
                 if sets.contains_key(&rom.rel_path) {
                     g.meta.name = gu_core::title::without_disc(&g.meta.name);
                 }
@@ -817,6 +855,13 @@ pub fn build_batch_with_android(
             None => systems.push(android_apps::import_system(android, systems.len())),
         }
     }
+    // A shortcut kept in the ES-DE `windows` folder has its favourites and play time: a game
+    // found by its folder gives way to it.
+    let shortcuts: HashSet<String> = systems
+        .iter()
+        .filter(|s| s.info.id == ESDE_WINDOWS_SYSTEM)
+        .flat_map(|s| s.games.iter().map(|g| name_key(&g.meta.name)))
+        .collect();
     // Of two entries of one title, the one that can start wins: an owned game is not listed as
     // "to install" when a shortcut or another store has it installed.
     let mut here: HashSet<String> = pc_games
@@ -824,13 +869,19 @@ pub fn build_batch_with_android(
         .filter(|g| g.installed)
         .map(|g| name_key(&g.name))
         .collect();
-    if let Some(windows) = systems.iter().find(|s| s.info.id == ESDE_WINDOWS_SYSTEM) {
-        here.extend(windows.games.iter().map(|g| name_key(&g.meta.name)));
-    }
+    here.extend(shortcuts.iter().cloned());
     let pc_games: Vec<PcGame> = pc_games
         .iter()
         .filter(|g| {
             let key = name_key(&g.name);
+            if g.store == gu_pcgames::Store::Local
+                && (shortcuts.contains(&key)
+                    || g.install_dir
+                        .as_deref()
+                        .is_some_and(|d| starters.iter().any(|s| names_folder(s, d))))
+            {
+                return false;
+            }
             g.installed || !hide_store_duplicates || key.is_empty() || !here.contains(&key)
         })
         .cloned()
@@ -874,6 +925,33 @@ pub fn build_batch_with_android(
     )
 }
 
+/// Games of no store, ROM folders and emulators aside.
+pub fn local_games(
+    src: &Sources,
+    places: &gu_pcgames::local::Places,
+    known: &[PcGame],
+    host: gu_pcgames::local::Host,
+) -> Vec<PcGame> {
+    let path = |l: &Loc| l.as_path().map(Path::to_path_buf);
+    let mut skip: Vec<PathBuf> = src.dirs.iter().filter_map(|d| path(&d.dir)).collect();
+    // ROMs may lie among the games, in `D:\Games` itself: then only their folders count.
+    let roots = src.dirs.iter().filter_map(|d| path(&d.root));
+    skip.extend(
+        roots
+            .chain([src.rom_root.clone(), src.media_root.clone()])
+            .chain(src.location.iter().map(|l| l.data_dir.clone()))
+            .chain(src.espath().map(Path::to_path_buf))
+            .filter(|p| p.parent().is_some_and(|d| !d.as_os_str().is_empty()))
+            .filter(|p| !places.games.iter().any(|g| g.starts_with(p))),
+    );
+    let known = gu_pcgames::local::Known {
+        games: known,
+        skip: &skip,
+        is_emulator: &gu_emu::known::is_program,
+    };
+    gu_pcgames::local::local_games(places, &known, host)
+}
+
 /// Full import: ES-DE + PC stores into the database at `paths`.
 pub fn run_import(
     paths: &AppPaths,
@@ -903,13 +981,18 @@ pub fn run_import_with_steam(
         Vec::new()
     };
     let tools = crate::stores::tool_lists(&paths.cache_dir);
-    let mut pc: Vec<PcGame> =
-        gu_pcgames::detect_all_tools(pc_settings.pc_sources(), &owned, &tools.outputs())
-            .into_iter()
-            .chain(pc_settings.custom())
-            .filter(|g| pc_settings.show_owned || g.installed)
-            .filter(|g| !pc_settings.exclude.contains(&g.key()))
-            .collect();
+    let mut pc = gu_pcgames::detect_all_tools(pc_settings.pc_sources(), &owned, &tools.outputs());
+    pc.extend(pc_settings.custom());
+    if pc_settings.local && !cfg!(target_os = "android") {
+        // Before the exclusions: a game hidden from its store does not come back by its folder.
+        let places = gu_pcgames::platform::local_places(&pc);
+        let host = gu_pcgames::local::Host::current();
+        let more = local_games(&src, &places, &pc, host);
+        pc.extend(more);
+    }
+    pc.retain(|g| {
+        (pc_settings.show_owned || g.installed) && !pc_settings.exclude.contains(&g.key())
+    });
     crate::steam::enrich(
         &mut pc,
         http,
@@ -1122,6 +1205,63 @@ mod tests {
             images: Vec::new(),
             meta: None,
         }
+    }
+
+    #[test]
+    fn a_game_of_no_store_gives_way_to_its_shortcut_and_skips_roms() {
+        let tmp = tempfile::tempdir().unwrap();
+        let roms = tmp.path().join("Games/roms");
+        let write = |p: PathBuf, b: &[u8]| {
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, b).unwrap();
+        };
+        write(roms.join("windows/Sekiro.bat"), b"start sekiro");
+        write(roms.join("snes/A.zip"), b"x");
+        let settings = Settings {
+            rom_dir: Some(roms.clone()),
+            ..Settings::default()
+        };
+        let src = load_sources(&settings, tmp.path(), &tmp.path().join("systems"));
+        let program = gu_pcgames::pe::sample(true, None, 0);
+        // Another title, the same folder.
+        let gta = tmp.path().join("Games/GTA6/play.exe");
+        let script = format!("start \"\" \"{}\" run", gta.display());
+        write(
+            roms.join("windows/Grand Theft Auto VI.bat"),
+            script.as_bytes(),
+        );
+        for game in ["Sekiro", "Tunic", "Tunic 2", "GTA6"] {
+            write(
+                tmp.path().join(format!("Games/{game}/{game}.exe")),
+                &program,
+            );
+        }
+        write(roms.join("snes/Tool/Tool.exe"), &program);
+        let places = gu_pcgames::local::Places {
+            games: vec![tmp.path().join("Games"), roms.join("snes")],
+            ..Default::default()
+        };
+        let found = local_games(&src, &places, &[], gu_pcgames::local::Host::Windows);
+        let mut names: Vec<_> = found.iter().map(|g| g.name.as_str()).collect();
+        names.sort_unstable();
+        assert_eq!(names, ["GTA6", "Sekiro", "Tunic", "Tunic 2"]);
+        let (batch, _) = build_batch(&src, &found, true, &tmp.path().join("media"));
+        let listed = |system: &str| -> Vec<String> {
+            batch
+                .systems
+                .iter()
+                .filter(|s| s.info.id == system)
+                .flat_map(|s| s.games.iter().map(|g| g.meta.name.clone()))
+                .collect()
+        };
+        assert_eq!(
+            listed(ESDE_WINDOWS_SYSTEM),
+            ["Grand Theft Auto VI", "Sekiro"]
+        );
+        assert_eq!(listed(PC_SYSTEM), ["Tunic", "Tunic 2"]);
+        let dir = Path::new(r"D:\Games\Tunic");
+        assert!(names_folder(r#"set "g=d:\games\tunic""#, dir));
+        assert!(!names_folder(r"d:\games\tunic 2\a.exe", dir));
     }
 
     #[test]

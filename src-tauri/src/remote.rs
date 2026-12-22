@@ -263,6 +263,7 @@ impl HostApi for RemoteHost {
             session_started,
             last_session: state.last_session(),
             stream_app: streamer.installed.then_some(streamer.app_present),
+            stream_app_id: gu_app::apollo::stream_app_id(),
             streamer: streamer.name,
         }
     }

@@ -338,9 +338,12 @@ fn cached_images(dir: &Path) -> HashMap<String, (PathBuf, bool)> {
     entries
         .flatten()
         .filter_map(|e| {
-            let path = e.path();
+            let mut path = e.path();
             if path.extension()? == "part" {
                 return None;
+            }
+            if path.extension()? == UNKNOWN_TYPE {
+                path = named_by_content(path);
             }
             let stem = path.file_stem()?.to_str()?.to_string();
             let fresh = e
@@ -373,6 +376,26 @@ fn safe_id(id: &str) -> String {
         .collect()
 }
 
+/// Extension of a file whose content is not recognised.
+const UNKNOWN_TYPE: &str = "img";
+
+/// Videos and manuals were first saved as `.img`: the interface got no type for them and showed
+/// nothing.
+fn named_by_content(path: PathBuf) -> PathBuf {
+    use std::io::Read;
+    let mut head = Vec::new();
+    let read = std::fs::File::open(&path).and_then(|f| f.take(64).read_to_end(&mut head));
+    let ext = image_extension(&head);
+    if read.is_err() || ext == UNKNOWN_TYPE {
+        return path;
+    }
+    let named = path.with_extension(ext);
+    match std::fs::rename(&path, &named) {
+        Ok(()) => named,
+        Err(_) => path,
+    }
+}
+
 fn image_extension(bytes: &[u8]) -> &'static str {
     if bytes.starts_with(b"\x89PNG") {
         "png"
@@ -380,8 +403,22 @@ fn image_extension(bytes: &[u8]) -> &'static str {
         "jpg"
     } else if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") {
         "webp"
+    } else if bytes.starts_with(b"GIF8") {
+        "gif"
+    } else if bytes.get(4..8) == Some(b"ftyp") {
+        "mp4"
+    } else if bytes.starts_with(b"\x1A\x45\xDF\xA3") {
+        // Matroska: its header names the kind, "webm" or "matroska".
+        let head = &bytes[..bytes.len().min(64)];
+        if head.windows(4).any(|w| w == b"webm") {
+            "webm"
+        } else {
+            "mkv"
+        }
+    } else if bytes.starts_with(b"%PDF") {
+        "pdf"
     } else {
-        "img"
+        UNKNOWN_TYPE
     }
 }
 
@@ -444,6 +481,33 @@ mod tests {
     ) -> impl FnMut() -> anyhow::Result<gu_link::PinAnswer> {
         let mut it = list.into_iter();
         move || Ok(it.next().unwrap_or(gu_link::PinAnswer::NotWaiting))
+    }
+
+    #[test]
+    fn videos_and_manuals_are_named_by_their_type() {
+        assert_eq!(image_extension(b"\0\0\0\x20ftypisom"), "mp4");
+        assert_eq!(
+            image_extension(b"\x1A\x45\xDF\xA3\x01B\x82\x84webm"),
+            "webm"
+        );
+        assert_eq!(
+            image_extension(b"\x1A\x45\xDF\xA3\x01B\x82\x88matroska"),
+            "mkv"
+        );
+        assert_eq!(image_extension(b"%PDF-1.7"), "pdf");
+        assert_eq!(image_extension(b"?"), "img");
+    }
+
+    #[test]
+    fn videos_saved_without_a_type_get_theirs() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("7-video.img"), b"\0\0\0\x20ftypisom").unwrap();
+        std::fs::write(dir.path().join("8-video.img"), b"?").unwrap();
+        let cached = cached_images(dir.path());
+        let named = dir.path().join("7-video.mp4");
+        assert_eq!(cached["7-video"].0, named);
+        assert!(named.is_file() && !dir.path().join("7-video.img").exists());
+        assert_eq!(cached["8-video"].0, dir.path().join("8-video.img"));
     }
 
     #[test]

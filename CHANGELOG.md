@@ -8,6 +8,10 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 
 - Remote play: GameUnite uses the Moonlight, Sunshine or Apollo already there, or installs them, and pairs them without a PIN to type.
 
+- PC games that belong to no store are found without adding them by hand. On Windows: the games folders of every drive (`D:\Games`, `D:\Jeux`…), the shortcuts and the installed programs; on macOS: the applications filed under games; on Linux: the menu's games and `~/Games`. Setups, tools, emulators and launchers are left out. Settings › Stores has a switch.
+
+- Ankama: Dofus, Dofus Retro, Wakfu… have an entry each and start signed in, instead of one entry that opens the launcher.
+
 - Search understands joined words, initials, years, numbers in Roman or Arabic figures and small typing mistakes: `mariokart`, `gta 5`, `ff7`, `botw`.
 
 ### Changed
@@ -17,6 +21,13 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 
 ### Fixed
 
+- Remote play: a game starts again after GameUnite was updated on the PC. The update changed the icon in Sunshine or Apollo, and with it the number Moonlight asks for: every launch failed until Moonlight had been opened by hand. The icon no longer changes, and a number that did is corrected before the launch.
+- Remote play: the stream has the resolution and frame rate chosen in Moonlight, else those of the screen. It had the size of GameUnite's window, which made games blurred or badly framed; on a MacBook the band around the camera is left out.
+- Remote play: a launch that failed says so. The time Moonlight's error message stayed open was counted as play time.
+- A game that starts or runs has the whole screen, and the menus wait until it ends. The launch card used to come back after a stream, over menus that still moved behind it. The same screen closes the game, also on the PC it is streamed from.
+- Remote play: videos of the PC's games play on the other device, and the launch screen shows the game's wide picture and a spinner that turns.
+- First start: every store on the device is recognised, not only Steam, Epic and GOG, and a store installed later is read too.
+- A PC game that asks for administrator rights starts: Windows shows its question.
 - Emulators: GameUnite looks at the processor a program is built for (Intel or AMD, Apple Silicon, ARM). It starts the build made for this device, never pairs an emulator with cores of another processor, says so when only that is left, and installs the right version. This is why retro games did not start on Macs with an Intel RetroArch.
 - Emulators already on the device are no longer announced as missing.
 - An installed PC game is no longer hidden by an entry of the same name in another store.
