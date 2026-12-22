@@ -859,7 +859,7 @@ impl Library {
                 };
                 let art = self.list_games(&art)?;
                 // By title: two copies of a game have the same picture.
-                let title = |g: &GameSummary| gu_core::title::words(&g.name).join(" ");
+                let title = |g: &GameSummary| gu_core::title::copy_key(&g.name);
                 let art = art
                     .iter()
                     .find(|g| !shown.contains(&title(g)))

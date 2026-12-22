@@ -92,7 +92,7 @@ impl Library {
             total += 1;
             for s in series::of(&title) {
                 // The copies of a game on several consoles are one game.
-                let key = gu_core::title::words(&title).join(" ");
+                let key = gu_core::title::copy_key(&title);
                 by_series.entry(s.name).or_default().insert(key);
             }
             if let Some(g) = genre.as_deref() {

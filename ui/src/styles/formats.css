@@ -474,6 +474,9 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
+:root[data-format="narrow"] .grid.colls > * {
+  width: 100%;
+}
 /* Landscape: the Back button takes the corner, the title starts beside it. */
 :root[data-format="pocket"] body:has(.page-back) .page.sub .p-head > :is(h1, .eyebrow) {
   margin-left: 40px;
@@ -512,6 +515,10 @@
   left: 6%;
   right: 4%;
   font-size: calc(12px * var(--fs));
+}
+/* No cover: the name is on the tile already. */
+:root[data-touch] .grid .tile.poster:has(.tname) > .cap {
+  opacity: 0;
 }
 /* The tile has the name on it: the caption keeps to the count. */
 :root[data-touch]:is([data-format="narrow"], [data-format="pocket"]) .tile.sys .cap-name {

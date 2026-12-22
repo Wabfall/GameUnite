@@ -38,6 +38,18 @@ pub fn words(text: &str) -> Vec<String> {
     out
 }
 
+/// What the copies of a game share: its words, without the region or version in brackets that
+/// tells them apart (`God of War II (USA)` and `God of War II (Europe)`).
+pub fn copy_key(name: &str) -> String {
+    let bare = name.split(['(', '[']).next().unwrap_or(name);
+    let key = words(bare).join(" ");
+    if key.is_empty() {
+        words(name).join(" ")
+    } else {
+        key
+    }
+}
+
 /// The file name of a library path, without its extension (`sub/Game (USA).zip` → `Game (USA)`).
 /// Only a real extension goes: `Mario Bros. U` keeps its end.
 pub fn stem(path: &str) -> &str {
@@ -224,6 +236,16 @@ pub fn without_disc(name: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn copies_of_a_game_share_their_key() {
+        assert_eq!(
+            copy_key("God of War II (USA)"),
+            copy_key("God of War II (Europe) [v2]")
+        );
+        assert_ne!(copy_key("God of War"), copy_key("God of War II"));
+        assert_eq!(copy_key("(Untitled)"), "untitled");
+    }
 
     #[test]
     fn a_trailing_article_goes_back_in_front() {
