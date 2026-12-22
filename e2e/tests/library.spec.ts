@@ -177,6 +177,24 @@ test.describe("search", () => {
     await gu.view.locator('.key[data-key="clear"]').click();
     await expect(gu.view.locator('.fx[data-name="ActRaiser"]')).toHaveCount(0);
   });
+
+  test("a controller erases a letter: X, or the Delete key reached with the pad", async ({ gu }) => {
+    await gu.plugPad();
+    await gu.tab("search");
+    const query = gu.view.locator(".query");
+    for (const k of ["a", "c", "t"]) await gu.view.locator(`.key[data-key="${k}"]`).click();
+    await expect(query).toHaveText("act");
+    await gu.nav("sound");
+    await expect(query).toHaveText("ac");
+    await gu.nav("down", "down");
+    await expect(gu.focused).toHaveAttribute("data-key", "⌫");
+    await gu.nav("accept");
+    await expect(query).toHaveText("a");
+    // Empty: X still does nothing else (it does not switch the sound).
+    await gu.nav("sound", "sound");
+    await expect(query).not.toHaveText("a");
+    await expect(gu.page.locator(".toast")).not.toContainText(/\bson\b/i);
+  });
 });
 
 test.describe("collections", () => {

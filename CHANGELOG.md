@@ -9,6 +9,7 @@ Install this one by hand: rc.3 and older cannot find it. From rc.4 on, GameUnite
 ### Fixed
 
 - Updates: a release candidate is offered the next one, on Windows, macOS, Linux and Android.
+- On-screen keyboard: X (Square on PlayStation) erases the last letter.
 - The Quit button closes GameUnite on every desktop.
 - The setup no longer takes code folders and saves for games.
 - macOS: more controllers are recognised, in GameUnite and in RetroArch.
