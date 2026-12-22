@@ -64,11 +64,11 @@ test.describe("collections: order, hiding", () => {
     await gu.tab("collections");
     const names = () => gu.view.locator(".fx[data-col] .cname").allTextContents();
     await expect(gu.view.locator(".fx[data-col]", { hasText: "Canapé" })).toBeVisible();
-    await gu.view.locator(".fx[data-col]", { hasText: "Multijoueur" }).hover();
+    await gu.point(gu.view.locator(".fx[data-col]", { hasText: "Multijoueur" }));
     await menu(gu, "Masquer la collection");
     await expect(gu.toast).toContainText("« Multijoueur » masquée");
     await expect.poll(names).not.toContain("Multijoueur");
-    await gu.view.locator(".fx[data-col]", { hasText: "Canapé" }).hover();
+    await gu.point(gu.view.locator(".fx[data-col]", { hasText: "Canapé" }));
     await menu(gu, "Afficher les collections masquées");
     await expect.poll(names).toContain("Multijoueur");
     await expect(gu.view.locator(".fx[data-col].dim", { hasText: "Multijoueur" })).toBeVisible();

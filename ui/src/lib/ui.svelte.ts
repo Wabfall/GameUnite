@@ -110,7 +110,7 @@ export type Modal =
       done?: () => void;
     };
 
-/** The page starts again (language): back on the settings line the player was on. */
+/** The page starts again (language): back in the settings section the player was in. */
 export function reloadInSettings(): void {
   sessionStorage.setItem(REOPEN, "settings");
   location.reload();
@@ -461,11 +461,14 @@ class Ui {
   }
 
   /** After `reloadInSettings`: the settings again, over the home. */
-  reopen(): void {
+  async reopen(): Promise<void> {
     if (sessionStorage.getItem(REOPEN) !== "settings") return;
     sessionStorage.removeItem(REOPEN);
+    await this.open({ kind: "settings" });
+    // The section follows the focus: a new page gives it to the first one.
     this.settingsSection = "interface";
-    void this.open({ kind: "settings" });
+    const el = document.querySelector<HTMLElement>('#views .view:not([hidden]) [data-sec="interface"]');
+    if (el) this.focusEl(el);
   }
 
   /** After a mode change: every view is built again from the home. */

@@ -754,7 +754,7 @@
       .finally(() => void ui.refreshRemoteDownloads());
     // The hosts' queues, for the tiles while the Downloads screen is closed (R4).
     const remoteTimer = setInterval(() => void ui.refreshRemoteDownloads(), 5000);
-    ui.reopen();
+    void ui.reopen();
     // First run: the setup opens by itself until every step was answered.
     void api
       .setupState()

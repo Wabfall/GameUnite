@@ -4,7 +4,8 @@ import { ALL_GAMES } from "../fixture";
 const CODE: Nav[] = ["up", "up", "favorite", "accept"];
 
 async function code(gu: Gu, keys: Nav[] = CODE): Promise<void> {
-  await expect(gu.page.locator("#modal .panel")).toBeVisible();
+  // The list of modes stays on screen until the core has answered: wait for the code itself.
+  await expect(gu.page.locator("#modal .code-modal")).toBeVisible();
   await gu.nav(...keys);
 }
 
