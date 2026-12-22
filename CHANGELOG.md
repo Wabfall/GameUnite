@@ -1,11 +1,20 @@
 # Changelog
 
-What changes from one GameUnite release to the next. Versions follow [Semantic Versioning](https://semver.org/); a version with a suffix (`0.5.0-rc.1`) is a release candidate, published as a GitHub pre-release and never offered as an update.
+What changes from one GameUnite release to the next. Versions follow [Semantic Versioning](https://semver.org/); a version with a suffix (`0.5.0-rc.1`) is a release candidate, published as a GitHub pre-release and offered as an update only to copies that are release candidates themselves.
 
-## Unreleased
+## 0.5.0-rc.4 (release candidate, 22 December 2026)
+
+Install this one by hand: rc.3 and older cannot find it. From rc.4 on, GameUnite offers the next candidates and then 0.5.0 by itself.
 
 ### Fixed
 
+- Updates: a release candidate is offered the next one, on Windows, macOS, Linux and Android.
+- On-screen keyboard: X (Square on PlayStation) erases the last letter.
+- The Quit button closes GameUnite on every desktop.
+- The setup no longer takes code folders and saves for games.
+- macOS: more controllers are recognised, in GameUnite and in RetroArch.
+- Remote play: GameUnite prepares the PC whichever streaming app it uses (Sunshine or Apollo), and the pairing code always shows on its screen.
+- Remote play: a paired PC's games stay in the library after an import, and their images no longer block it.
 - Remote play: the stream no longer stops after 45 seconds while the game goes on running on the PC.
 - Remote play: starting the game that already runs on the PC goes back to it instead of being refused.
 - Remote play: the bitrate chosen in Moonlight is kept when GameUnite passes the resolution.
