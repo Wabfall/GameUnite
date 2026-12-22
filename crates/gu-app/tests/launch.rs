@@ -19,7 +19,7 @@ fn a_game_from_a_second_root_launches_from_that_root() {
     let mut f = fake_esde("%HIDEWINDOW% %EMULATOR_OS-SHELL% /C echo %ROMPATH% %ROM%");
     let r1 = f.tmp.path().join("r1");
     std::fs::create_dir_all(&r1).unwrap();
-    std::fs::write(r1.join("b.txt"), "").unwrap();
+    std::fs::write(r1.join("b.txt"), "game").unwrap();
     f.settings.library.roots = vec![
         LibraryRoot {
             id: "main".into(),

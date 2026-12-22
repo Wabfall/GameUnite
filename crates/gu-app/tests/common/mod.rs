@@ -59,14 +59,14 @@ pub fn fake_esde(command: &str) -> Fake {
     std::fs::write(data.join("custom_systems/es_systems.xml"), &systems_xml).unwrap();
     let roms = tmp.path().join("roms/test");
     std::fs::create_dir_all(roms.join("discs")).unwrap();
-    std::fs::write(roms.join("Game.txt"), "").unwrap();
+    std::fs::write(roms.join("Game.txt"), "game").unwrap();
     std::fs::write(
         roms.join("Multi.m3u"),
         "discs/Multi (Disc 1).txt\ndiscs/Multi (Disc 2).txt\n",
     )
     .unwrap();
-    std::fs::write(roms.join("discs/Multi (Disc 1).txt"), "").unwrap();
-    std::fs::write(roms.join("discs/Multi (Disc 2).txt"), "").unwrap();
+    std::fs::write(roms.join("discs/Multi (Disc 1).txt"), "game").unwrap();
+    std::fs::write(roms.join("discs/Multi (Disc 2).txt"), "game").unwrap();
     let settings = Settings {
         esde_data_dir: Some(data),
         esde_install_dir: Some(app),
