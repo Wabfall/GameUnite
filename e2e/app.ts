@@ -44,6 +44,9 @@ export class Gu {
     readonly child: ChildProcess,
   ) {}
 
+  /** Set by a test that quits GameUnite: its exit is then no crash. */
+  quitting = false;
+
   /** A gamepad command, as the core sends it. */
   async nav(...cmds: Nav[]): Promise<void> {
     for (const n of cmds) {
@@ -466,7 +469,7 @@ export const test = base.extend<{
     await use(gu);
     const failed = info.status !== info.expectedStatus;
     if (failed) await running.page.screenshot({ path: info.outputPath("failure.png") }).catch(() => {});
-    const crashed = running.child.exitCode !== null;
+    const crashed = running.child.exitCode !== null && !gu.quitting;
     await stop(running);
     if (failed || crashed) {
       // Kept for the log (`gameunite/logs`) and the library as the test left it.

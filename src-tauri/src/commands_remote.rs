@@ -50,6 +50,13 @@ pub fn remote_status(app: AppHandle) -> RemoteStatus {
     }
 }
 
+/// The pairing code waiting on this host, if any: the interface asks once it listens, since a
+/// request that came while it loaded had nobody to show its code.
+#[tauri::command(async)]
+pub fn remote_pairing_pending(app: AppHandle) -> Option<remote::PairingCode> {
+    remote::pending_code(&app)
+}
+
 #[tauri::command(async)]
 pub fn remote_devices(app: AppHandle) -> Vec<DeviceView> {
     remote::devices(&app)

@@ -1,11 +1,12 @@
-//! The gamepad thread: polls gilrs at 60 Hz and reports commands. Its configuration (profiles,
+//! The gamepad thread: polls the pads (`source`) at 60 Hz and reports commands. Its configuration (profiles,
 //! exit buttons) changes while it runs; in capture mode it reports raw buttons instead.
 
+#[cfg(test)]
+use crate::source::Pad;
+use crate::source::{self, PadEvent, Source};
 use crate::{
-    pad_kind, Btn, ExitCombo, InputConfig, Nav, PadKind, Profile, Repeater, SoloButtons,
-    REMAP_BUTTONS,
+    Btn, ExitCombo, InputConfig, Nav, PadKind, Profile, Repeater, SoloButtons, REMAP_BUTTONS,
 };
-use gilrs::{Axis, Button, EventType, GilrsBuilder};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, RwLock};
@@ -30,25 +31,6 @@ pub enum InputEvent {
         kind: PadKind,
     },
 }
-
-const BUTTONS: [(Button, Btn); 16] = [
-    (Button::South, Btn::South),
-    (Button::East, Btn::East),
-    (Button::West, Btn::West),
-    (Button::North, Btn::North),
-    (Button::LeftTrigger, Btn::Lb),
-    (Button::RightTrigger, Btn::Rb),
-    (Button::LeftTrigger2, Btn::Lt),
-    (Button::RightTrigger2, Btn::Rt),
-    (Button::Start, Btn::Start),
-    (Button::Select, Btn::Select),
-    (Button::DPadUp, Btn::Up),
-    (Button::DPadDown, Btn::Down),
-    (Button::DPadLeft, Btn::Left),
-    (Button::DPadRight, Btn::Right),
-    (Button::LeftThumb, Btn::L3),
-    (Button::RightThumb, Btn::R3),
-];
 
 const STICK: f32 = 0.6;
 
@@ -144,90 +126,105 @@ pub fn spawn(
 }
 
 fn run(h: InputHandle, extra_mappings: Option<String>, on_event: impl Fn(InputEvent)) {
-    let mut builder = GilrsBuilder::new();
-    if let Some(m) = extra_mappings.as_deref() {
-        builder = builder.add_mappings(m);
-    }
-    let Ok(mut gilrs) = builder.build() else {
+    let Some(source) = source::open(extra_mappings.as_deref()) else {
         return;
     };
-    for (_, gp) in gilrs.gamepads() {
-        on_event(InputEvent::PadChanged {
-            kind: pad_kind(gp.vendor_id(), gp.product_id(), gp.name()),
-            name: gp.name().to_string(),
-            connected: true,
-        });
-    }
-    let mut repeater = Repeater::new();
-    let mut combos: HashMap<usize, ExitCombo> = HashMap::new();
-    let mut solos: HashMap<usize, SoloButtons> = HashMap::new();
-    let mut before: HashMap<usize, Vec<Btn>> = HashMap::new();
+    let mut pump = Pump::new(source);
     loop {
-        while let Some(ev) = gilrs.next_event() {
-            let connected = match ev.event {
-                EventType::Connected => true,
-                EventType::Disconnected => false,
-                // The exit combo follows each button event: gilrs's state is then the one of
-                // that event. Sampled once a frame, a short press (pressed and released between
-                // two frames, ~80 ms) was missed.
-                EventType::ButtonPressed(..) | EventType::ButtonReleased(..) => {
+        pump.step(&h, &on_event);
+        let idle = h.idle.load(Ordering::SeqCst);
+        std::thread::sleep(Duration::from_millis(if idle { 50 } else { 16 }));
+    }
+}
+
+/// One frame at a time: what the thread does, apart from sleeping (tests drive it).
+pub(crate) struct Pump {
+    source: Box<dyn Source>,
+    repeater: Repeater,
+    combos: HashMap<usize, ExitCombo>,
+    solos: HashMap<usize, SoloButtons>,
+    before: HashMap<usize, Vec<Btn>>,
+    /// Kind and name of each connected pad, still known when it leaves.
+    known: HashMap<usize, (PadKind, String)>,
+    events: Vec<PadEvent>,
+}
+
+impl Pump {
+    pub(crate) fn new(source: Box<dyn Source>) -> Self {
+        Pump {
+            source,
+            repeater: Repeater::new(),
+            combos: HashMap::new(),
+            solos: HashMap::new(),
+            before: HashMap::new(),
+            known: HashMap::new(),
+            events: Vec::new(),
+        }
+    }
+
+    pub(crate) fn step(&mut self, h: &InputHandle, on_event: &impl Fn(InputEvent)) {
+        self.source.poll(&mut self.events);
+        for ev in std::mem::take(&mut self.events) {
+            match ev {
+                // The exit combo follows each button event, with the buttons of that moment.
+                PadEvent::Buttons { id, held } => {
                     let exit = h.config.read().unwrap_or_else(|e| e.into_inner()).exit;
-                    let gp = gilrs.gamepad(ev.id);
-                    let held = |b: Btn| {
-                        BUTTONS
-                            .iter()
-                            .any(|(gb, bb)| *bb == b && gp.is_pressed(*gb))
-                    };
                     let shoulder = [Btn::Lb, Btn::Rb]
                         .into_iter()
-                        .any(|b| !exit.contains(&b) && held(b));
-                    let combo = combos.entry(usize::from(ev.id)).or_default();
+                        .any(|b| !exit.contains(&b) && held.contains(&b));
+                    let combo = self.combos.entry(id).or_default();
                     let before = combo.armed_since();
-                    if combo.update(held(exit[0]), held(exit[1]), shoulder, Instant::now()) {
+                    if combo.update(
+                        held.contains(&exit[0]),
+                        held.contains(&exit[1]),
+                        shoulder,
+                        Instant::now(),
+                    ) {
                         on_event(InputEvent::ExitCombo);
                     } else if combo.armed_since().is_some() && combo.armed_since() != before {
                         on_event(InputEvent::ExitArmed);
                     }
-                    continue;
                 }
-                _ => continue,
-            };
-            let id = usize::from(ev.id);
-            if !connected {
-                repeater.forget(id);
-                combos.remove(&id);
-                solos.remove(&id);
-                before.remove(&id);
-            }
-            let gp = gilrs.gamepad(ev.id);
-            on_event(InputEvent::PadChanged {
-                kind: pad_kind(gp.vendor_id(), gp.product_id(), gp.name()),
-                name: gp.name().to_string(),
-                connected,
-            });
-            // Another pad is still there: the glyphs follow it instead of disappearing.
-            if !connected {
-                if let Some((_, other)) = gilrs.gamepads().find(|(gid, _)| *gid != ev.id) {
+                PadEvent::Connected { id, kind, name } => {
+                    self.known.insert(id, (kind, name.clone()));
                     on_event(InputEvent::PadChanged {
-                        kind: pad_kind(other.vendor_id(), other.product_id(), other.name()),
-                        name: other.name().to_string(),
+                        kind,
+                        name,
                         connected: true,
                     });
+                }
+                PadEvent::Disconnected { id } => {
+                    self.repeater.forget(id);
+                    self.combos.remove(&id);
+                    self.solos.remove(&id);
+                    self.before.remove(&id);
+                    let (kind, name) = self
+                        .known
+                        .remove(&id)
+                        .unwrap_or((PadKind::Generic, String::new()));
+                    on_event(InputEvent::PadChanged {
+                        kind,
+                        name,
+                        connected: false,
+                    });
+                    let pads = self.source.pads();
+                    // Another pad is still there: the glyphs follow it instead of disappearing.
+                    if let Some(other) = pads.iter().find(|p| p.id != id) {
+                        on_event(InputEvent::PadChanged {
+                            kind: other.kind,
+                            name: other.name.clone(),
+                            connected: true,
+                        });
+                    }
                 }
             }
         }
         let cfg = h.config.read().unwrap_or_else(|e| e.into_inner()).clone();
         let capture = h.capture.load(Ordering::SeqCst);
         let now = Instant::now();
-        for (gid, gp) in gilrs.gamepads() {
-            let id = usize::from(gid);
-            let kind = pad_kind(gp.vendor_id(), gp.product_id(), gp.name());
-            let held: Vec<Btn> = BUTTONS
-                .iter()
-                .filter(|(b, _)| gp.is_pressed(*b))
-                .map(|(_, b)| *b)
-                .collect();
-            let prev = before.insert(id, held.clone()).unwrap_or_default();
+        for pad in self.source.pads() {
+            let (id, kind, held) = (pad.id, pad.kind, pad.held);
+            let prev = self.before.insert(id, held.clone()).unwrap_or_default();
             if capture {
                 for &btn in held
                     .iter()
@@ -235,26 +232,22 @@ fn run(h: InputHandle, extra_mappings: Option<String>, on_event: impl Fn(InputEv
                 {
                     on_event(InputEvent::Button { btn, kind });
                 }
-                let _ = repeater.update(id, &[], now);
-                solos.remove(&id);
+                let _ = self.repeater.update(id, &[], now);
+                self.solos.remove(&id);
                 continue;
             }
             // The left stick, and the D-pad of pads that report it as a hat (axes, no DPad
             // buttons: many DirectInput and cheap USB pads, some GameCube adapters).
-            let (x, y) = (gp.value(Axis::LeftStickX), gp.value(Axis::LeftStickY));
-            let (hx, hy) = (gp.value(Axis::DPadX), gp.value(Axis::DPadY));
-            let stick = stick_navs(&[(x, y), (hx, hy)]);
+            let stick = stick_navs(&[pad.stick, pad.hat]);
             let f = frame(&held, &stick, cfg.profile(kind));
-            let solo = solos.entry(id).or_default();
+            let solo = self.solos.entry(id).or_default();
             if let Some(nav) = solo.update(f.select, f.menu, !f.navs.is_empty()) {
                 on_event(InputEvent::Nav(nav));
             }
-            for nav in repeater.update(id, &f.navs, now) {
+            for nav in self.repeater.update(id, &f.navs, now) {
                 on_event(InputEvent::Nav(nav));
             }
         }
-        let idle = h.idle.load(Ordering::SeqCst);
-        std::thread::sleep(Duration::from_millis(if idle { 50 } else { 16 }));
     }
 }
 
@@ -262,6 +255,111 @@ fn run(h: InputHandle, extra_mappings: Option<String>, on_event: impl Fn(InputEv
 mod tests {
     use super::*;
     use crate::Profile;
+
+    use crate::source::fake::{pad, Fake};
+    use std::cell::RefCell;
+
+    fn handle() -> InputHandle {
+        InputHandle {
+            config: Arc::new(RwLock::new(InputConfig::default())),
+            capture: Arc::new(AtomicBool::new(false)),
+            idle: Arc::new(AtomicBool::new(false)),
+        }
+    }
+
+    /// Runs one frame of a pump over `fake`, returns what it reported.
+    fn step(pump: &mut Pump, h: &InputHandle) -> Vec<InputEvent> {
+        let got = RefCell::new(Vec::new());
+        pump.step(h, &|e| got.borrow_mut().push(e));
+        got.into_inner()
+    }
+
+    #[test]
+    fn a_pad_from_any_source_navigates() {
+        let fake = Fake {
+            events: vec![PadEvent::Connected {
+                id: 1 << 20,
+                kind: PadKind::Xbox,
+                name: "Controller".into(),
+            }],
+            pads: vec![pad(1 << 20, &[Btn::South])],
+        };
+        let mut pump = Pump::new(Box::new(fake));
+        let got = step(&mut pump, &handle());
+        assert_eq!(
+            got,
+            [
+                InputEvent::PadChanged {
+                    kind: PadKind::Xbox,
+                    name: "Controller".into(),
+                    connected: true
+                },
+                InputEvent::Nav(Nav::Accept)
+            ]
+        );
+    }
+
+    #[test]
+    fn the_exit_combo_follows_button_events_and_fires_on_release() {
+        let both = vec![Btn::Select, Btn::Start];
+        let fake = Fake {
+            events: vec![
+                PadEvent::Buttons {
+                    id: 7,
+                    held: both.clone(),
+                },
+                PadEvent::Buttons {
+                    id: 7,
+                    held: vec![],
+                },
+                PadEvent::Buttons { id: 7, held: both },
+                PadEvent::Buttons {
+                    id: 7,
+                    held: vec![],
+                },
+            ],
+            pads: vec![],
+        };
+        let mut pump = Pump::new(Box::new(fake));
+        let got = step(&mut pump, &handle());
+        assert_eq!(got, [InputEvent::ExitArmed, InputEvent::ExitCombo]);
+    }
+
+    #[test]
+    fn when_a_pad_leaves_the_glyphs_follow_the_one_left() {
+        let fake = Fake {
+            events: vec![
+                PadEvent::Connected {
+                    id: 1,
+                    kind: PadKind::PlayStation,
+                    name: "DualSense".into(),
+                },
+                PadEvent::Disconnected { id: 1 },
+            ],
+            pads: vec![Pad {
+                kind: PadKind::Nintendo,
+                name: "Pro".into(),
+                ..pad(2, &[])
+            }],
+        };
+        let mut pump = Pump::new(Box::new(fake));
+        let got = step(&mut pump, &handle());
+        assert_eq!(
+            got[1..],
+            [
+                InputEvent::PadChanged {
+                    kind: PadKind::PlayStation,
+                    name: "DualSense".into(),
+                    connected: false
+                },
+                InputEvent::PadChanged {
+                    kind: PadKind::Nintendo,
+                    name: "Pro".into(),
+                    connected: true
+                },
+            ]
+        );
+    }
 
     #[test]
     fn a_hat_d_pad_navigates_like_the_stick() {

@@ -251,6 +251,8 @@ export const api = {
   androidInstall: (id: string, channel: AndroidInstallChannel) => invoke<void>("android_install", { id, channel }),
   /** Android: opens the "install unknown apps" screen for GameUnite. */
   androidOpenUnknownSources: () => invoke<void>("android_open_unknown_sources"),
+  /** Desktop: ends GameUnite (Menu › Quit). */
+  quitApp: () => invoke<void>("quit_app"),
   /** Android: sends the app to the background (Back at the root). */
   moveToBack: () => invoke<void>("android_move_to_back"),
   /** Android: opens the usage-access screen, optional and used for exact play time. */
@@ -267,6 +269,8 @@ export const api = {
   openPath: (path: string) => invoke<void>("open_path", { path }),
   remoteStatus: () => invoke<RemoteStatus>("remote_status"),
   remoteDevices: () => invoke<DeviceView[]>("remote_devices"),
+  /** The pairing code waiting on this host, if any. */
+  remotePairingPending: () => invoke<PairingCode | null>("remote_pairing_pending"),
   remoteRevoke: (id: string) => invoke<void>("remote_revoke", { id }),
   remoteApolloStatus: () => invoke<ApolloStatus>("remote_apollo_status"),
   remoteAddApollo: () => invoke<ApolloStatus>("remote_add_apollo"),

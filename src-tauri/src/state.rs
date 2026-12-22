@@ -96,6 +96,7 @@ impl InstallProgress {
 
 /// The game being played.
 struct Active {
+    id: i64,
     name: String,
     /// "Close the game": always closes.
     stop: Arc<AtomicBool>,
@@ -509,13 +510,16 @@ impl AppState {
             return;
         }
         let now = chrono::Utc::now().timestamp();
-        let mut lib = locked(&self.lib);
+        // The library is locked for each write only: held during the downloads, it left the
+        // interface without a single game until every image of the host had arrived.
+        let mut store = |id: &str, games: &[gu_library::RemoteGame]| {
+            Ok(locked(&self.lib).sync_remote(id, games, now)?)
+        };
         for out in gu_app::remote_client::sync_hosts(
-            &mut lib,
+            &mut store,
             &self.paths.media_dir(),
             &hosts,
             self.secrets.as_ref(),
-            now,
         ) {
             match out.error {
                 Some(e) => tracing::warn!("remote host {}: {e}", out.host),
@@ -1241,6 +1245,10 @@ impl AppState {
         Ok(locked(&self.lib).systems()?)
     }
 
+    pub fn local_systems(&self) -> anyhow::Result<Vec<String>> {
+        Ok(locked(&self.lib).local_systems()?)
+    }
+
     pub fn collections(&self, include_hidden: bool) -> anyhow::Result<Vec<CollectionRow>> {
         let s = self.settings();
         let mut rows = {
@@ -1451,6 +1459,7 @@ impl AppState {
         cfg.mode = mode;
         let (running, started) = play::start(&self.lib, &cfg, target)?;
         *active = Some(Active {
+            id,
             name: started.name.clone(),
             stop: running.stop_flag(),
             combo: Some(running.combo_flag()),
@@ -1514,6 +1523,7 @@ impl AppState {
         #[cfg(not(target_os = "android"))]
         let intent: Option<Arc<IntentSignal>> = None;
         *active = Some(Active {
+            id,
             name: target.name.clone(),
             stop: stop.clone(),
             combo: None,
@@ -1583,8 +1593,10 @@ impl AppState {
     }
 
     /// Name of the game running now, if any.
-    pub fn running_game(&self) -> Option<String> {
-        locked(&self.active).as_ref().map(|a| a.name.clone())
+    pub fn running_game(&self) -> Option<(i64, String)> {
+        locked(&self.active)
+            .as_ref()
+            .map(|a| (a.id, a.name.clone()))
     }
 
     /// `(game name, start)` of the running game.

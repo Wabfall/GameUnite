@@ -1863,7 +1863,7 @@ dependencies = [
 
 [[package]]
 name = "gameunite"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "anyhow",
  "axum",
@@ -2258,7 +2258,7 @@ dependencies = [
 
 [[package]]
 name = "gu-android"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "gu-launcher",
  "serde",
@@ -2269,7 +2269,7 @@ dependencies = [
 
 [[package]]
 name = "gu-app"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -2316,7 +2316,7 @@ dependencies = [
 
 [[package]]
 name = "gu-cheevos"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "cc",
  "chd",
@@ -2332,7 +2332,7 @@ dependencies = [
 
 [[package]]
 name = "gu-core"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "dirs",
  "serde",
@@ -2343,7 +2343,7 @@ dependencies = [
 
 [[package]]
 name = "gu-downloads"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "gu-pcgames",
  "serde",
@@ -2354,7 +2354,7 @@ dependencies = [
 
 [[package]]
 name = "gu-emu"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "dirs",
  "gu-pcgames",
@@ -2371,7 +2371,7 @@ dependencies = [
 
 [[package]]
 name = "gu-esde"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "chrono",
  "gu-core",
@@ -2382,14 +2382,14 @@ dependencies = [
 
 [[package]]
 name = "gu-events"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "tempfile",
 ]
 
 [[package]]
 name = "gu-frontends"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "chrono",
  "gu-core",
@@ -2403,7 +2403,7 @@ dependencies = [
 
 [[package]]
 name = "gu-http"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "reqwest 0.12.28",
  "tempfile",
@@ -2411,9 +2411,15 @@ dependencies = [
 
 [[package]]
 name = "gu-input"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
+ "block2",
  "gilrs",
+ "objc2",
+ "objc2-core-foundation",
+ "objc2-foundation",
+ "objc2-game-controller",
+ "objc2-io-kit",
  "serde",
  "serde_json",
  "ts-rs",
@@ -2421,7 +2427,7 @@ dependencies = [
 
 [[package]]
 name = "gu-install"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "base64 0.23.1",
  "crc32fast",
@@ -2446,7 +2452,7 @@ dependencies = [
 
 [[package]]
 name = "gu-launcher"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "dirs",
  "glob",
@@ -2468,7 +2474,7 @@ dependencies = [
 
 [[package]]
 name = "gu-library"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "chrono",
  "gu-core",
@@ -2482,7 +2488,7 @@ dependencies = [
 
 [[package]]
 name = "gu-link"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "anyhow",
  "axum",
@@ -2508,7 +2514,7 @@ dependencies = [
 
 [[package]]
 name = "gu-media"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "blake3",
  "image",
@@ -2518,7 +2524,7 @@ dependencies = [
 
 [[package]]
 name = "gu-pads"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "gu-emu",
  "libloading 0.9.1",
@@ -2530,7 +2536,7 @@ dependencies = [
 
 [[package]]
 name = "gu-pcgames"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "crc32fast",
  "dirs",
@@ -2546,7 +2552,7 @@ dependencies = [
 
 [[package]]
 name = "gu-quality"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "gu-emu",
  "gu-http",
@@ -2561,7 +2567,7 @@ dependencies = [
 
 [[package]]
 name = "gu-scraper"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "crc32fast",
  "gu-core",
@@ -2580,7 +2586,7 @@ dependencies = [
 
 [[package]]
 name = "gu-systems"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "chd",
  "gu-core",
@@ -2595,7 +2601,7 @@ dependencies = [
 
 [[package]]
 name = "gu-winreg"
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 dependencies = [
  "winreg",
 ]
@@ -3987,7 +3993,9 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2a180dd8642fa45cdb7dd721cd4c11b1cadd4929ce112ebd8b9f5803cc79d536"
 dependencies = [
  "bitflags 2.13.2",
+ "block2",
  "dispatch2",
+ "libc",
  "objc2",
 ]
 
@@ -4088,13 +4096,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "objc2-game-controller"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1962c1882c5abcedb18e5f01acffeaad7b3cbd0a9d4cd8f5ca259ba8a64cb9a3"
+dependencies = [
+ "bitflags 2.13.2",
+ "block2",
+ "dispatch2",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-core-foundation",
+ "objc2-foundation",
+]
+
+[[package]]
 name = "objc2-io-kit"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "33fafba39597d6dc1fb709123dfa8289d39406734be322956a69f0931c73bb15"
 dependencies = [
  "bitflags 2.13.2",
+ "block2",
+ "dispatch2",
  "libc",
+ "objc2",
  "objc2-core-foundation",
 ]
 

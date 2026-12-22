@@ -299,7 +299,91 @@ pub fn platform_secrets(config_dir: &Path, allow_file_fallback: bool) -> Arc<dyn
     ))
 }
 
-#[cfg(not(target_os = "linux"))]
+/// macOS ties a Keychain entry to the exact build that made it, because GameUnite has no Apple
+/// signature: every update would ask for the password again, at start. The tokens of paired
+/// PCs (`remote-…`: they only open GameUnite on that PC, which can revoke them) are therefore
+/// kept in files only the user can read. Accounts and API keys stay in the Keychain.
+pub struct TokenFiles {
+    inner: Arc<dyn Secrets>,
+    dir: PathBuf,
+}
+
+impl TokenFiles {
+    pub fn new(inner: Arc<dyn Secrets>, config_dir: &Path) -> Self {
+        Self {
+            inner,
+            dir: config_dir.join("remote"),
+        }
+    }
+
+    /// The file of a host's token; `None` for the other entries.
+    fn path(&self, entry: &str) -> Option<PathBuf> {
+        let id = entry.strip_prefix("remote-")?;
+        let safe = !id.is_empty()
+            && id
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+        safe.then(|| self.dir.join(format!("{id}.token")))
+    }
+
+    fn write(&self, path: &Path, value: &str) -> std::io::Result<()> {
+        use std::io::Write;
+        std::fs::create_dir_all(&self.dir)?;
+        let tmp = path.with_extension("tmp");
+        // A new file, so that the mode below applies.
+        let _ = std::fs::remove_file(&tmp);
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        options.open(&tmp)?.write_all(value.as_bytes())?;
+        std::fs::rename(&tmp, path)
+    }
+}
+
+impl Secrets for TokenFiles {
+    fn get(&self, entry: &str) -> Option<String> {
+        let Some(path) = self.path(entry) else {
+            return self.inner.get(entry);
+        };
+        if let Ok(token) = std::fs::read_to_string(&path) {
+            return Some(token);
+        }
+        // Paired with an older version: asked to the Keychain once, then kept here.
+        let token = self.inner.get(entry)?;
+        if let Err(e) = self.write(&path, &token) {
+            tracing::warn!("remote token: {e}");
+        }
+        Some(token)
+    }
+
+    fn set(&self, entry: &str, value: &str) -> anyhow::Result<()> {
+        match self.path(entry) {
+            Some(path) => Ok(self.write(&path, value)?),
+            None => self.inner.set(entry, value),
+        }
+    }
+
+    fn delete(&self, entry: &str) -> anyhow::Result<()> {
+        if let Some(path) = self.path(entry) {
+            match std::fs::remove_file(path) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+                _ => {}
+            }
+        }
+        self.inner.delete(entry)
+    }
+}
+
+#[cfg(target_os = "macos")]
+pub fn platform_secrets(config_dir: &Path, _allow_file_fallback: bool) -> Arc<dyn Secrets> {
+    Arc::new(TokenFiles::new(Arc::new(KeyringSecrets), config_dir))
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
 pub fn platform_secrets(_config_dir: &Path, _allow_file_fallback: bool) -> Arc<dyn Secrets> {
     Arc::new(KeyringSecrets)
 }
@@ -429,6 +513,34 @@ pub fn set_steam_key(s: &dyn Secrets, key: &str) -> anyhow::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_paired_hosts_token_leaves_the_keychain_for_a_private_file() {
+        let tmp = tempfile::tempdir().unwrap();
+        let keychain = Arc::new(MemSecrets::default());
+        keychain.set("remote-abc", "old").unwrap();
+        let s = TokenFiles::new(keychain.clone(), tmp.path());
+        assert_eq!(s.get("remote-abc").as_deref(), Some("old"));
+        keychain.delete("remote-abc").unwrap();
+        assert_eq!(s.get("remote-abc").as_deref(), Some("old"), "kept here");
+        s.set("remote-abc", "new").unwrap();
+        assert_eq!(s.get("remote-abc").as_deref(), Some("new"));
+        assert_eq!(keychain.get("remote-abc"), None);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let file = tmp.path().join("remote/abc.token");
+            let mode = std::fs::metadata(file).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o600);
+        }
+        s.delete("remote-abc").unwrap();
+        assert_eq!(s.get("remote-abc"), None);
+
+        s.set("steam-webapi", "key").unwrap();
+        assert_eq!(keychain.get("steam-webapi").as_deref(), Some("key"));
+        s.set("remote-../x", "t").unwrap();
+        assert_eq!(keychain.get("remote-../x").as_deref(), Some("t"));
+    }
 
     #[derive(Default)]
     struct FakeBridge {

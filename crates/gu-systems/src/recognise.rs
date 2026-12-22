@@ -13,9 +13,18 @@ pub enum Confidence {
     Guess,
 }
 
+/// Extensions only one console uses, but that mean something else on most computers: scripts,
+/// code, translations, disk images, saves. Alone they prove nothing; the folder's name, the
+/// content or the player's choice still does.
+const EVERYDAY: &[&str] = &[
+    ".", ".0", ".cdr", ".cmt", ".cv", ".do", ".dump", ".hdd", ".hex", ".ids", ".int", ".jar",
+    ".lua", ".lyx", ".min", ".o", ".p", ".pak", ".po", ".prc", ".prx", ".sh", ".sv", ".vb", ".vc",
+    ".vec", ".wasm", ".z",
+];
+
 pub struct Recogniser<'c> {
     catalog: &'c Catalog,
-    /// Extension → the only system that uses it.
+    /// Extension → the only system that uses it, [`EVERYDAY`] ones left out.
     unique: HashMap<String, &'c str>,
 }
 
@@ -29,7 +38,7 @@ impl<'c> Recogniser<'c> {
         }
         let unique = count
             .into_iter()
-            .filter(|(_, ids)| ids.len() == 1)
+            .filter(|(e, ids)| ids.len() == 1 && !EVERYDAY.contains(e))
             .map(|(e, ids)| (e.to_string(), ids[0]))
             .collect();
         Self { catalog, unique }
@@ -105,6 +114,9 @@ mod tests {
             ".iso is used by many systems"
         );
         assert_eq!(r.extension("Game.zip"), None);
+        for everyday in ["backup.sh", "SKATER.P", "fr.po", "main.lua", "app.jar"] {
+            assert_eq!(r.extension(everyday), None, "{everyday}");
+        }
     }
 
     #[test]

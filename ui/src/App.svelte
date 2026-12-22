@@ -276,6 +276,16 @@
     });
   }
 
+  /** X on the on-screen keyboard: erases the last letter. True when that keyboard has the focus. */
+  function eraseLetter(): boolean {
+    if (!ui.pad) return false;
+    if (ui.modal?.kind === "text") ui.text = ui.text.slice(0, -1);
+    else if (!ui.modal && ui.tab === "search" && !ui.pages.length && ui.focus.key) ui.query = ui.query.slice(0, -1);
+    else return false;
+    sfx.play("move");
+    return true;
+  }
+
   function handleNav(n: Nav) {
     if (ui.saver) {
       const g = ui.saver.games[ui.saver.i % ui.saver.games.length];
@@ -291,6 +301,7 @@
       else if (isCodeKey(n)) void ui.codeKey(n);
       return;
     }
+    if (n === "sound" && eraseLetter()) return;
     if (ui.modal && !["up", "down", "left", "right", "accept", "back"].includes(n)) return;
     if (!ui.modal && ui.navHook?.(n)) return;
     switch (n) {
@@ -577,6 +588,19 @@
       else if (e.pointerType === "mouse" && e.type === "pointerdown") ui.lastInput = "mouse";
     };
     document.addEventListener("pointerdown", lastPointer, true);
+    const showPairing = (p: PairingCode) => {
+      pairing = p;
+      clearTimeout(pairingTimer);
+      pairingTimer = setTimeout(() => (pairing = null), 125_000);
+    };
+    const pairingListener = events.remotePairingCode(showPairing);
+    // A request that came before this page listened (GameUnite was starting) still has its code.
+    void pairingListener
+      .then(() => api.remotePairingPending())
+      .then((p) => {
+        if (p && !pairing) showPairing(p);
+      })
+      .catch(() => {});
     const unlisten = [
       events.nav(handleNav),
       events.padChanged((p) => (ui.pad = p.connected ? { kind: p.kind, name: p.name } : null)),
@@ -620,11 +644,7 @@
         ui.notify(t("emu.updates.toast", { names: list.map((u) => u.name).join(", ") })),
       ),
       events.scrapeProgress((x) => (ui.scrapeStatus = x)),
-      events.remotePairingCode((p) => {
-        pairing = p;
-        clearTimeout(pairingTimer);
-        pairingTimer = setTimeout(() => (pairing = null), 125_000);
-      }),
+      pairingListener,
       events.remoteMoonlightPin((ask) => void askMoonlightPin(ask)),
       events.remoteMoonlightWaiting((w) => ui.notify(t("setup.remote.moonlight.waiting", { host: w.host }))),
       events.remoteDevicesChanged(() => ui.settingsVersion++),

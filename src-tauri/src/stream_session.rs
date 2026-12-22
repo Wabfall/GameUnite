@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 const START_WAIT: Duration = Duration::from_secs(15);
 const UI_MAX: Duration = Duration::from_secs(6 * 3600);
 const ALIVE_EVERY: Duration = Duration::from_secs(2);
+const ALIVE_TIMEOUT: Duration = Duration::from_secs(5);
 
 fn remote_dir(paths: &AppPaths) -> std::path::PathBuf {
     paths.config_dir.join("remote")
@@ -37,8 +38,13 @@ fn wait_info(dir: &std::path::Path, different_port: Option<u16>) -> Option<Local
     None
 }
 
+/// No overall timeout: `/local/session` answers when the game ends. reqwest's default (30 s)
+/// took a running game for a dead host, and Apollo then cut the stream.
 fn client() -> anyhow::Result<reqwest::blocking::Client> {
-    Ok(reqwest::blocking::Client::builder().build()?)
+    Ok(reqwest::blocking::Client::builder()
+        .timeout(None)
+        .connect_timeout(ALIVE_TIMEOUT)
+        .build()?)
 }
 
 fn ask_session(client: &reqwest::blocking::Client, info: &LocalInfo) -> anyhow::Result<Value> {
@@ -55,6 +61,7 @@ fn alive(client: &reqwest::blocking::Client, info: &LocalInfo) -> bool {
     let url = format!("http://127.0.0.1:{}/local/alive", info.port);
     client
         .get(url)
+        .timeout(ALIVE_TIMEOUT)
         .header("x-gameunite-secret", &info.secret)
         .send()
         .map(|r| r.status().is_success())
@@ -113,4 +120,32 @@ pub fn run(paths: &AppPaths) -> i32 {
         }
     }
     0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gu_link::local::{SessionApi, SessionReply};
+    use std::sync::Arc;
+
+    struct LongGame(Duration);
+
+    impl SessionApi for LongGame {
+        fn session(&self) -> SessionReply {
+            std::thread::sleep(self.0);
+            SessionReply::Played { played_s: 31 }
+        }
+    }
+
+    /// Slow on purpose: the bug only shows past reqwest's default timeout of 30 seconds.
+    #[test]
+    fn a_game_longer_than_the_default_http_timeout_keeps_its_session() {
+        let server = local::start("s3cret", Arc::new(LongGame(Duration::from_secs(31)))).unwrap();
+        let info = LocalInfo {
+            port: server.port,
+            secret: "s3cret".into(),
+        };
+        let reply = ask_session(&client().unwrap(), &info).unwrap();
+        assert_eq!(reply["played_s"], 31);
+    }
 }

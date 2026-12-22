@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/*", "plugins/*", "src-tauri"]
 
 [workspace.package]
-version = "0.5.0-rc.3"
+version = "0.5.0-rc.4"
 edition = "2021"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/Wabfall/GameUnite"
@@ -57,6 +57,9 @@ objc2 = "0.6"
 objc2-app-kit = "0.3"
 objc2-foundation = "0.3"
 objc2-service-management = "0.3"
+objc2-game-controller = "0.3"
+objc2-io-kit = "0.3"
+block2 = "0.6"
 quick-xml = "0.42"
 rand = "0.10"
 regex = "1"

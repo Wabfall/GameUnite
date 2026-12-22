@@ -38,6 +38,7 @@ mod install;
 mod logcat;
 mod panic_log;
 mod protocol;
+mod releases;
 mod remote;
 mod remote_wake;
 mod rom_watch;
@@ -377,6 +378,7 @@ pub fn run() {
             commands::set_game_quality,
             commands::game_quality_options,
             commands::release_emulator,
+            commands::quit_app,
             commands::system_files,
             commands::import_system_files,
             commands::open_path,
@@ -389,6 +391,7 @@ pub fn run() {
             commands_setup::setup_reset,
             commands_remote::remote_status,
             commands_remote::remote_devices,
+            commands_remote::remote_pairing_pending,
             commands_remote::remote_revoke,
             commands_remote::remote_apollo_status,
             commands_remote::remote_add_apollo,

@@ -172,12 +172,84 @@ pub fn find_for(platform: Platform, env: &dyn MoonlightEnv) -> Result<Moonlight,
     })
 }
 
+/// The bitrate (kbps) the user chose in Moonlight; `None` when Moonlight picks it itself.
+///
+/// Moonlight keeps its settings with Qt's `QSettings`: the registry on Windows, a preferences
+/// domain on macOS, an ini file on Linux (inside the sandbox for Flatpak).
+pub fn saved_bitrate(kind: &MoonlightKind) -> Option<u32> {
+    let _ = kind;
+    #[cfg(windows)]
+    {
+        use winreg::enums::HKEY_CURRENT_USER;
+        let key = winreg::RegKey::predef(HKEY_CURRENT_USER)
+            .open_subkey(r"Software\Moonlight Game Streaming Project\Moonlight")
+            .ok()?;
+        // Qt writes an int as a DWORD and a bool as a string.
+        let auto: Option<String> = key.get_value("autoadjustbitrate").ok();
+        let bitrate: Option<u32> = key.get_value("bitrate").ok();
+        chosen_bitrate(auto.as_deref(), bitrate.map(|b| b.to_string()).as_deref())
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let read = |name: &str| {
+            let out = std::process::Command::new("/usr/bin/defaults")
+                .args(["read", "com.moonlight-stream.Moonlight", name])
+                .output()
+                .ok()?;
+            out.status
+                .success()
+                .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
+        };
+        chosen_bitrate(
+            read("autoadjustbitrate").as_deref(),
+            read("bitrate").as_deref(),
+        )
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let config = match kind {
+            MoonlightKind::Flatpak => {
+                dirs::home_dir()?.join(".var/app/com.moonlight_stream.Moonlight/config")
+            }
+            MoonlightKind::Exe(_) => dirs::config_dir()?,
+        };
+        let ini =
+            std::fs::read_to_string(config.join("Moonlight Game Streaming Project/Moonlight.conf"))
+                .ok()?;
+        let read = |name: &str| {
+            ini.lines()
+                .filter_map(|l| l.split_once('='))
+                .find(|(k, _)| k.trim() == name)
+                .map(|(_, v)| v.trim())
+        };
+        chosen_bitrate(read("autoadjustbitrate"), read("bitrate"))
+    }
+    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
+    None
+}
+
+/// Only a bitrate set by hand counts: with the automatic one on (or unknown), Moonlight's own
+/// choice follows the resolution of the stream.
+#[cfg_attr(target_os = "android", allow(dead_code))]
+fn chosen_bitrate(auto: Option<&str>, bitrate: Option<&str>) -> Option<u32> {
+    if !matches!(auto?, "0" | "false") {
+        return None;
+    }
+    // The range Moonlight accepts.
+    bitrate?
+        .parse()
+        .ok()
+        .filter(|b| (500..=500_000).contains(b))
+}
+
 /// `stream <host> <app>`, plus the resolution and frame rate when GameUnite passes them.
+/// Moonlight then forgets the saved bitrate and computes one, so the user's goes with them.
 pub fn stream_args(
     host: &str,
     app: &str,
     screen: Option<Screen>,
     pass_resolution: bool,
+    bitrate: Option<u32>,
 ) -> Vec<String> {
     let mut out = vec!["stream".into(), host.into(), app.into()];
     if pass_resolution {
@@ -186,6 +258,10 @@ pub fn stream_args(
             out.push(format!("{}x{}", s.width, s.height));
             out.push("--fps".into());
             out.push(s.fps.to_string());
+            if let Some(kbps) = bitrate {
+                out.push("--bitrate".into());
+                out.push(kbps.to_string());
+            }
         }
     }
     out
@@ -199,8 +275,9 @@ impl Moonlight {
         app: &str,
         screen: Option<Screen>,
         pass_resolution: bool,
+        bitrate: Option<u32>,
     ) -> (PathBuf, Vec<String>) {
-        let args = stream_args(host, app, screen, pass_resolution);
+        let args = stream_args(host, app, screen, pass_resolution, bitrate);
         match &self.kind {
             MoonlightKind::Exe(exe) => (exe.clone(), args),
             MoonlightKind::Flatpak => {
@@ -509,7 +586,7 @@ mod tests {
             fps: 60,
         };
         assert_eq!(
-            stream_args("pc", "GameUnite", Some(screen), true),
+            stream_args("pc", "GameUnite", Some(screen), true, None),
             vec![
                 "stream",
                 "pc",
@@ -521,9 +598,32 @@ mod tests {
             ]
         );
         assert_eq!(
-            stream_args("pc", "GameUnite", Some(screen), false),
-            vec!["stream", "pc", "GameUnite"]
+            stream_args("pc", "GameUnite", Some(screen), false, Some(30_000)),
+            vec!["stream", "pc", "GameUnite"],
+            "Moonlight keeps its own settings, bitrate included"
         );
+    }
+
+    #[test]
+    fn the_bitrate_chosen_in_moonlight_goes_with_the_resolution() {
+        let screen = Screen {
+            width: 1920,
+            height: 1080,
+            fps: 60,
+        };
+        let args = stream_args("pc", "GameUnite", Some(screen), true, Some(30_000));
+        assert_eq!(args[args.len() - 2..], ["--bitrate", "30000"]);
+    }
+
+    #[test]
+    fn only_a_bitrate_set_by_hand_is_passed() {
+        assert_eq!(chosen_bitrate(Some("0"), Some("30000")), Some(30_000));
+        assert_eq!(chosen_bitrate(Some("false"), Some("30000")), Some(30_000));
+        assert_eq!(chosen_bitrate(Some("1"), Some("30000")), None);
+        assert_eq!(chosen_bitrate(Some("true"), Some("30000")), None);
+        assert_eq!(chosen_bitrate(None, Some("30000")), None);
+        assert_eq!(chosen_bitrate(Some("0"), None), None);
+        assert_eq!(chosen_bitrate(Some("0"), Some("7")), None);
     }
 
     #[test]
@@ -570,7 +670,7 @@ mod tests {
         let m = Moonlight {
             kind: MoonlightKind::Flatpak,
         };
-        let (program, args) = m.command("pc", "GameUnite", None, false);
+        let (program, args) = m.command("pc", "GameUnite", None, false, None);
         assert_eq!(program, PathBuf::from("flatpak"));
         assert_eq!(
             args,

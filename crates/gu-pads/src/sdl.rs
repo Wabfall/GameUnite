@@ -71,6 +71,7 @@ pub fn merge_on(raw: &[Seen], xinput: &[Seen], has_xinput: bool) -> Vec<Pad> {
                 index: i as u32,
                 xinput_slot: (has_xinput && kind == PadType::Xbox && x.player_index >= 0)
                     .then_some(x.player_index as u32),
+                apple: false,
             }
         })
         .collect()
