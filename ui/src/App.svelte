@@ -163,6 +163,9 @@
       return;
     }
     void tick().then(() => {
+      // Starting up (the window goes full screen before the games are there): Home gives the
+      // first focus itself once it has loaded, a tab must not take it meanwhile.
+      if (!cur && !engine.cur) return ui.focusFirstIfNone();
       const c = engine.cur;
       if (c && c.isConnected && !c.closest("[hidden]")) return;
       const bar = f === "narrow" ? ".bnav" : ".top";

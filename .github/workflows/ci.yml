@@ -50,11 +50,14 @@ jobs:
         continue-on-error: true
         run: cargo deny check advisories
 
-  build:
-    # Draft PRs do not run (a Windows minute counts double on a private repo).
+  # Windows is four kinds of jobs side by side, since the end-to-end tests alone take over nine
+  # minutes on one runner: the checks (`windows`), the exe under test (`e2e-build`), the tests in
+  # equal parts (`e2e`), and `build`, the one check main requires, which waits for them all.
+  windows:
+    # Draft PRs do not run.
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
@@ -85,40 +88,6 @@ jobs:
       - name: TypeScript bindings are up to date
         run: git diff --exit-code -- ui/src/lib/bindings
 
-      # End-to-end on the debug exe, as locally: it reuses the dependencies `cargo test` just
-      # compiled (same profile), where a release build compiles everything again.
-      - run: npm run e2e:build
-      - name: WebView2 runtime
-        shell: pwsh
-        run: |
-          $keys = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}',
-                  'HKCU:\Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
-          $v = $keys | ForEach-Object { (Get-ItemProperty $_ -ErrorAction SilentlyContinue).pv } | Select-Object -First 1
-          if ($v) { "WebView2 Runtime $v" } else { "::warning::no WebView2 Runtime on this runner" }
-      - name: End-to-end tests (the built gameunite.exe on a generated library)
-        id: e2e
-        timeout-minutes: 18
-        run: npm run e2e
-        env:
-          # The test libraries (and the core's logs) in a folder the artifact below can reach.
-          TEMP: ${{ runner.temp }}
-          TMP: ${{ runner.temp }}
-      - name: Kill a leftover gameunite.exe
-        if: always()
-        shell: pwsh
-        run: Get-Process gameunite, msedgewebview2 -ErrorAction SilentlyContinue | Stop-Process -Force
-      # Also when the suite passed: a test that only passed on its retry ("flaky") keeps the
-      # trace of its failed attempt (trace: retain-on-failure), the only way to see why.
-      - uses: actions/upload-artifact@v7
-        if: always() && steps.e2e.outcome != 'skipped'
-        with:
-          name: e2e-report
-          retention-days: 7
-          path: |
-            target/e2e-report
-            target/e2e-results
-            ${{ runner.temp }}/gu-e2e-*/**/logs/**
-
       # The installer: on main and by hand only. Without the updater artifacts: those need the
       # updater private key, which only release.yml gets; this installer is a test build.
       - if: github.event_name != 'pull_request'
@@ -136,6 +105,105 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  e2e-build:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            ui/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ci-e2e
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: npm ci
+      - run: npm ci --prefix ui
+      # The debug exe, as locally: a release build takes much longer.
+      - run: npm run e2e:build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: e2e-exe
+          # The exe and the files Tauri puts beside it (SDL3.dll).
+          path: |
+            target/debug/gameunite.exe
+            target/debug/*.dll
+          if-no-files-found: error
+          retention-days: 1
+
+  e2e:
+    needs: e2e-build
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      # Every part runs to its end: one run shows all the failures.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          name: e2e-exe
+          path: target/debug
+      - name: WebView2 runtime
+        shell: pwsh
+        run: |
+          $keys = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}',
+                  'HKCU:\Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+          $v = $keys | ForEach-Object { (Get-ItemProperty $_ -ErrorAction SilentlyContinue).pv } | Select-Object -First 1
+          if ($v) { "WebView2 Runtime $v" } else { "::warning::no WebView2 Runtime on this runner" }
+      - name: End-to-end tests (the built gameunite.exe on a generated library)
+        id: e2e
+        timeout-minutes: 18
+        run: npm run e2e -- --shard=${{ matrix.part }}/4
+        env:
+          # The test libraries (and the core's logs) in a folder the artifact below can reach.
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
+      - name: Kill a leftover gameunite.exe
+        if: always()
+        shell: pwsh
+        run: Get-Process gameunite, msedgewebview2 -ErrorAction SilentlyContinue | Stop-Process -Force
+      # Also when the suite passed: a test that only passed on its retry ("flaky") keeps the
+      # trace of its failed attempt (trace: retain-on-failure), the only way to see why.
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.e2e.outcome != 'skipped'
+        with:
+          name: e2e-report-${{ matrix.part }}
+          retention-days: 7
+          path: |
+            target/e2e-report
+            target/e2e-results
+            ${{ runner.temp }}/gu-e2e-*/**/logs/**
+
+  build:
+    # `always`: a skipped required check counts as passed, so a failure above must fail here.
+    if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+    needs: [windows, e2e-build, e2e]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every Windows job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          [ "$RESULTS" = "success success success" ]
 
   check-unix:
     strategy:
