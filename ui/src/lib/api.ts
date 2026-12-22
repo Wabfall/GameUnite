@@ -73,6 +73,9 @@ import type { UnrecognisedRow } from "./bindings/UnrecognisedRow";
 import type { UpdateInfo } from "./bindings/UpdateInfo";
 import type { PhoneFormDone } from "./bindings/PhoneFormDone";
 import type { PhoneFormInfo } from "./bindings/PhoneFormInfo";
+import type { MoonlightPinAsk } from "./bindings/MoonlightPinAsk";
+import type { MoonlightSetupView } from "./bindings/MoonlightSetupView";
+import type { MoonlightWaiting } from "./bindings/MoonlightWaiting";
 import type { PhonePage } from "./bindings/PhonePage";
 
 export type AndroidInstallChannel = "playStore" | "fdroid" | "apk";
@@ -267,6 +270,10 @@ export const api = {
   remoteRevoke: (id: string) => invoke<void>("remote_revoke", { id }),
   remoteApolloStatus: () => invoke<ApolloStatus>("remote_apollo_status"),
   remoteAddApollo: () => invoke<ApolloStatus>("remote_add_apollo"),
+  remoteStreamerLogin: (user: string, password: string, pin: string, client: string) =>
+    invoke<void>("remote_streamer_login", { user, password, pin, client }),
+  remoteOpenStreamerPage: () => invoke<void>("remote_open_streamer_page"),
+  remoteMoonlightSetup: (id: string) => invoke<MoonlightSetupView>("remote_moonlight_setup", { id }),
   remoteDiscovered: () => invoke<FoundHostView[]>("remote_discovered"),
   remoteHosts: () => invoke<ClientHostView[]>("remote_hosts"),
   remoteFingerprint: (addr: string) => invoke<string>("remote_fingerprint", { addr }),
@@ -305,6 +312,8 @@ export const events = {
   scrapeProgress: on<ScrapeStatus>("scrape_progress"),
   installProgress: on<InstallProgress>("install_progress"),
   remotePairingCode: on<PairingCode>("remote_pairing_code"),
+  remoteMoonlightPin: on<MoonlightPinAsk>("remote_moonlight_pin"),
+  remoteMoonlightWaiting: on<MoonlightWaiting>("remote_moonlight_waiting"),
   remoteDevicesChanged: on<null>("remote_devices_changed"),
   remoteHostsChanged: on<null>("remote_hosts_changed"),
   remoteLaunchStep: on<RemoteLaunchEvent>("remote_launch_step"),

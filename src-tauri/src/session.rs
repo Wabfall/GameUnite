@@ -4,7 +4,7 @@ use crate::foreground;
 use crate::state::AppState;
 use gu_app::cli::{parse_flags, CliCommand};
 #[cfg(not(target_os = "android"))]
-use gu_app::moonlight::{self, RealMoonlightEnv, Screen};
+use gu_app::moonlight::{self, Screen};
 use gu_app::play::{Ended, FailureKind, LaunchFailure, Started};
 use gu_app::remote_client;
 use gu_app::remote_play::{self, Clock, RemoteLink, Step, Waker};
@@ -323,8 +323,12 @@ pub fn launch_remote(app: &AppHandle, id: i64) -> Result<(), LaunchFailure> {
                         height: s.height,
                         fps: 60,
                     });
-                let moon = match moonlight::find(&RealMoonlightEnv) {
-                    Ok(m) => m,
+                // The user's Moonlight, else GameUnite's copy, else installed now.
+                let found = state
+                    .http()
+                    .and_then(|http| moonlight::ensure(&state.paths, http.as_ref()));
+                let moon = match found {
+                    Ok((m, _)) => m,
                     Err(e) => {
                         state.finish_remote();
                         let _ = handle.emit(
@@ -335,7 +339,12 @@ pub fn launch_remote(app: &AppHandle, id: i64) -> Result<(), LaunchFailure> {
                                 host: host_name.clone(),
                                 state: Step::Failed {
                                     reason: "Moonlight is not installed".into(),
-                                    fix: e.hint.to_string(),
+                                    fix: e
+                                        .downcast_ref::<moonlight::NotInstalled>()
+                                        .map(|n| n.hint.to_string())
+                                        .unwrap_or_else(|| {
+                                            format!("GameUnite could not install it: {e:#}")
+                                        }),
                                 },
                             },
                         );

@@ -146,7 +146,15 @@ pub fn find_for(platform: Platform, env: &dyn MoonlightEnv) -> Result<Moonlight,
             kind: MoonlightKind::Exe(exe),
         });
     }
-    if platform == Platform::Linux && env.which("flatpak").is_some() {
+    // The Flatpak itself, per user or system-wide (`flatpak` alone says nothing about it).
+    let flatpak_dirs = [
+        home.join(".local/share/flatpak/app").join(FLATPAK_ID),
+        PathBuf::from("/var/lib/flatpak/app").join(FLATPAK_ID),
+    ];
+    if platform == Platform::Linux
+        && env.which("flatpak").is_some()
+        && flatpak_dirs.iter().any(|d| env.exists(d))
+    {
         return Ok(Moonlight {
             kind: MoonlightKind::Flatpak,
         });
@@ -196,15 +204,83 @@ impl Moonlight {
         match &self.kind {
             MoonlightKind::Exe(exe) => (exe.clone(), args),
             MoonlightKind::Flatpak => {
-                let mut full = vec![
-                    "run".to_string(),
-                    "com.moonlight_stream.Moonlight".to_string(),
-                ];
+                let mut full = vec!["run".to_string(), FLATPAK_ID.to_string()];
                 full.extend(args);
                 (PathBuf::from("flatpak"), full)
             }
         }
     }
+}
+
+impl Moonlight {
+    /// Program and arguments of `moonlight pair <host> --pin <pin>`: Moonlight waits until the
+    /// host accepts the PIN (GameUnite sends it to the host's streamer, R1), then exits.
+    pub fn pair_command(&self, host: &str, pin: &str) -> (PathBuf, Vec<String>) {
+        let args = vec![
+            "pair".to_string(),
+            host.to_string(),
+            "--pin".to_string(),
+            pin.to_string(),
+        ];
+        match &self.kind {
+            MoonlightKind::Exe(exe) => (exe.clone(), args),
+            MoonlightKind::Flatpak => {
+                let mut full = vec!["run".to_string(), FLATPAK_ID.to_string()];
+                full.extend(args);
+                (PathBuf::from("flatpak"), full)
+            }
+        }
+    }
+}
+
+/// Flathub id of Moonlight, also the `moonlight` catalogue entry's Linux install.
+pub const FLATPAK_ID: &str = "com.moonlight_stream.Moonlight";
+/// Catalogue id of Moonlight (a `tool`, installed only when none is found).
+pub const CATALOG_ID: &str = "moonlight";
+
+/// Moonlight found on the machine, or else the copy GameUnite installed (`installed`: the
+/// executable of the catalogue's `moonlight` install, if any). A user's own Moonlight wins:
+/// GameUnite adapts to what is there.
+pub fn find_or_installed(
+    env: &dyn MoonlightEnv,
+    installed: Option<PathBuf>,
+) -> Result<Moonlight, NotInstalled> {
+    find(env).or_else(|e| {
+        installed
+            .filter(|p| env.exists(p))
+            .map(|p| Moonlight {
+                kind: MoonlightKind::Exe(p),
+            })
+            .ok_or(e)
+    })
+}
+
+/// Whether [`ensure`] found Moonlight or had to install it (the client step says which).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Origin {
+    Found,
+    Installed,
+}
+
+/// Moonlight on this desktop: the user's own, else GameUnite's copy, else installed now from
+/// the catalogue (portable zip on Windows, DMG on macOS, Flathub on Linux).
+pub fn ensure(
+    paths: &gu_core::AppPaths,
+    http: &dyn gu_http::Http,
+) -> anyhow::Result<(Moonlight, Origin)> {
+    let ours = || crate::store_auth::tool_exe(paths, CATALOG_ID);
+    if let Ok(m) = find_or_installed(&RealMoonlightEnv, ours()) {
+        return Ok((m, Origin::Found));
+    }
+    crate::emulators::install_tool(paths, http, CATALOG_ID)?;
+    let m = find_or_installed(&RealMoonlightEnv, ours()).map_err(anyhow::Error::new)?;
+    Ok((m, Origin::Installed))
+}
+
+/// A random 4-digit pairing PIN, as Moonlight expects (`0000`–`9999`).
+pub fn new_pin() -> String {
+    use rand::Rng;
+    format!("{:04}", rand::rng().next_u32() % 10_000)
 }
 
 // ---------------------------------------------------------------------------
@@ -258,6 +334,31 @@ mod tests {
     use super::*;
     use std::collections::{HashMap, HashSet};
 
+    #[test]
+    fn pair_command_passes_the_pin() {
+        let m = Moonlight {
+            kind: MoonlightKind::Exe(PathBuf::from("Moonlight.exe")),
+        };
+        let (exe, args) = m.pair_command("192.168.1.4", "0420");
+        assert_eq!(exe, PathBuf::from("Moonlight.exe"));
+        assert_eq!(args, ["pair", "192.168.1.4", "--pin", "0420"]);
+        let (exe, args) = Moonlight {
+            kind: MoonlightKind::Flatpak,
+        }
+        .pair_command("pc", "1234");
+        assert_eq!(exe, PathBuf::from("flatpak"));
+        assert_eq!(&args[..2], ["run", FLATPAK_ID]);
+    }
+
+    #[test]
+    fn pins_are_four_digits() {
+        for _ in 0..200 {
+            let p = new_pin();
+            assert_eq!(p.len(), 4);
+            assert!(p.chars().all(|c| c.is_ascii_digit()));
+        }
+    }
+
     #[derive(Default)]
     struct FakeEnv {
         files: HashSet<PathBuf>,
@@ -282,6 +383,38 @@ mod tests {
         fn entries(&self, dir: &Path) -> Vec<PathBuf> {
             self.dirs.get(dir).cloned().unwrap_or_default()
         }
+    }
+
+    #[test]
+    fn the_users_moonlight_wins_over_the_installed_copy() {
+        let ours = PathBuf::from("/gu/emulators/moonlight/Moonlight.exe");
+        let none = FakeEnv::default();
+        assert!(
+            find_or_installed(&none, Some(ours.clone())).is_err(),
+            "file gone"
+        );
+        let env = FakeEnv {
+            files: [ours.clone()].into(),
+            ..FakeEnv::default()
+        };
+        assert_eq!(
+            find_or_installed(&env, Some(ours.clone())).unwrap().kind,
+            MoonlightKind::Exe(ours.clone())
+        );
+        let theirs = PathBuf::from("/usr/bin/moonlight");
+        let env = FakeEnv {
+            files: [ours.clone()].into(),
+            which: [
+                ("moonlight".to_string(), theirs.clone()),
+                ("Moonlight".to_string(), theirs.clone()),
+            ]
+            .into(),
+            ..FakeEnv::default()
+        };
+        assert_eq!(
+            find_or_installed(&env, Some(ours)).unwrap().kind,
+            MoonlightKind::Exe(theirs)
+        );
     }
 
     #[test]
@@ -331,10 +464,17 @@ mod tests {
             find_for(Platform::Linux, &env).unwrap().kind,
             MoonlightKind::Exe(PathBuf::from("/usr/bin/moonlight"))
         );
-        let env = FakeEnv {
+        let mut env = FakeEnv {
             which: [("flatpak".into(), PathBuf::from("/usr/bin/flatpak"))].into(),
+            home: PathBuf::from("/home/e"),
             ..FakeEnv::default()
         };
+        assert!(
+            find_for(Platform::Linux, &env).is_err(),
+            "flatpak without the Moonlight Flatpak"
+        );
+        env.files
+            .insert(PathBuf::from("/home/e/.local/share/flatpak/app").join(FLATPAK_ID));
         assert_eq!(
             find_for(Platform::Linux, &env).unwrap().kind,
             MoonlightKind::Flatpak

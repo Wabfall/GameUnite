@@ -9,6 +9,7 @@
   import { FocusEngine } from "./lib/focus/engine";
   import type { Dir } from "./lib/focus/spatial";
   import { t } from "./lib/i18n";
+  import { askMoonlightPin } from "./lib/settings/actions";
   import { FIXED, actionOf, keyMap, keyName } from "./lib/keymap";
   import { failureView, quickExitView } from "./lib/launch";
   import { listOf } from "./lib/listctl";
@@ -624,6 +625,8 @@
         clearTimeout(pairingTimer);
         pairingTimer = setTimeout(() => (pairing = null), 125_000);
       }),
+      events.remoteMoonlightPin((ask) => void askMoonlightPin(ask)),
+      events.remoteMoonlightWaiting((w) => ui.notify(t("setup.remote.moonlight.waiting", { host: w.host }))),
       events.remoteDevicesChanged(() => ui.settingsVersion++),
       events.remoteHostsChanged(() => ui.settingsVersion++),
       events.remoteLaunchStep((e) => {

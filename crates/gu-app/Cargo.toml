@@ -39,6 +39,7 @@ dunce = "1"
 hex.workspace = true
 notify-debouncer-full.workspace = true
 rand.workspace = true
+reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sysinfo.workspace = true

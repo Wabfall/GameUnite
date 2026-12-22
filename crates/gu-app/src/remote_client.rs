@@ -309,9 +309,122 @@ fn image_extension(bytes: &[u8]) -> &'static str {
     }
 }
 
+/// How pairing this device's Moonlight with a host ended.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MoonlightPairing {
+    Paired,
+    Failed(String),
+}
+
+/// Pairs Moonlight with a host without anyone typing the PIN: `poll` says whether
+/// `moonlight pair` exited (and how), `send` hands the PIN to the host over gu-link until the
+/// host's streamer took it or the host asked its player ([`gu_link::PinAnswer::AskedOnHost`],
+/// told once through `asked`). Ends when Moonlight exits or after `timeout`.
+pub fn pair_moonlight(
+    mut poll: impl FnMut() -> Option<bool>,
+    mut send: impl FnMut() -> anyhow::Result<gu_link::PinAnswer>,
+    mut asked: impl FnMut(),
+    step: Duration,
+    timeout: Duration,
+) -> MoonlightPairing {
+    use gu_link::PinAnswer;
+    let start = std::time::Instant::now();
+    let mut done_sending = false;
+    let mut last_error = None;
+    loop {
+        if let Some(ok) = poll() {
+            return if ok {
+                MoonlightPairing::Paired
+            } else {
+                MoonlightPairing::Failed(
+                    last_error.unwrap_or_else(|| "Moonlight could not pair with the PC".into()),
+                )
+            };
+        }
+        if start.elapsed() >= timeout {
+            return MoonlightPairing::Failed("Moonlight did not pair in time".into());
+        }
+        if !done_sending {
+            match send() {
+                Ok(PinAnswer::Accepted) => done_sending = true,
+                Ok(PinAnswer::NotWaiting) => {}
+                Ok(PinAnswer::AskedOnHost) => {
+                    done_sending = true;
+                    asked();
+                }
+                Err(e) => last_error = Some(format!("{e:#}")),
+            }
+        }
+        std::thread::sleep(step);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn answers(
+        list: Vec<gu_link::PinAnswer>,
+    ) -> impl FnMut() -> anyhow::Result<gu_link::PinAnswer> {
+        let mut it = list.into_iter();
+        move || Ok(it.next().unwrap_or(gu_link::PinAnswer::NotWaiting))
+    }
+
+    #[test]
+    fn the_pin_is_sent_until_the_streamer_takes_it() {
+        use gu_link::PinAnswer::*;
+        let mut polls = 0;
+        let mut sent = 0;
+        let mut next = answers(vec![NotWaiting, NotWaiting, Accepted]);
+        let r = pair_moonlight(
+            || {
+                polls += 1;
+                (polls == 6).then_some(true)
+            },
+            || {
+                sent += 1;
+                next()
+            },
+            || panic!("nobody was asked"),
+            Duration::ZERO,
+            Duration::from_secs(5),
+        );
+        assert_eq!(r, MoonlightPairing::Paired);
+        assert_eq!(sent, 3, "nothing sent once accepted");
+    }
+
+    #[test]
+    fn the_host_asking_its_player_is_told_once() {
+        let mut asked = 0;
+        let mut polls = 0;
+        let r = pair_moonlight(
+            || {
+                polls += 1;
+                (polls == 4).then_some(false)
+            },
+            answers(vec![gu_link::PinAnswer::AskedOnHost]),
+            || asked += 1,
+            Duration::ZERO,
+            Duration::from_secs(5),
+        );
+        assert_eq!(asked, 1);
+        assert!(matches!(r, MoonlightPairing::Failed(_)));
+    }
+
+    #[test]
+    fn a_silent_moonlight_times_out() {
+        let r = pair_moonlight(
+            || None,
+            || anyhow::bail!("host offline"),
+            || {},
+            Duration::from_millis(1),
+            Duration::from_millis(20),
+        );
+        assert_eq!(
+            r,
+            MoonlightPairing::Failed("Moonlight did not pair in time".into())
+        );
+    }
     use gu_link::server::{self, ApiError, HostApi};
     use gu_link::{DownloadsView, Info, LibraryItem, PlayRequest, RemoteDownload, Status};
     use std::net::SocketAddr;
