@@ -9,6 +9,8 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 - Remote play: the stream no longer stops after 45 seconds while the game goes on running on the PC.
 - Remote play: starting the game that already runs on the PC goes back to it instead of being refused.
 - Remote play: the bitrate chosen in Moonlight is kept when GameUnite passes the resolution.
+- The setup no longer opens at every start when a system has no emulator installed, or none on this device.
+- macOS: the Keychain no longer asks for the password after each update because of a paired PC.
 
 ## 0.5.0-rc.3 (release candidate, 10 December 2026)
 

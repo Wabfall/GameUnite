@@ -779,7 +779,7 @@ pub fn run_console(
             let hosts = crate::remote_client::load_hosts(&dir);
             let mut out = String::new();
             for h in hosts {
-                let state = match crate::remote_client::probe(&h, &KeyringSecrets) {
+                let state = match crate::remote_client::probe(&h, remote_secrets(paths).as_ref()) {
                     crate::remote_client::HostState::Online => "online",
                     crate::remote_client::HostState::Asleep => "asleep",
                 };
@@ -826,7 +826,7 @@ pub fn run_console(
             std::io::stdin().read_line(&mut code)?;
             let paired = crate::remote_client::finish_pairing(
                 &paths.config_dir.join("remote"),
-                &KeyringSecrets,
+                remote_secrets(paths).as_ref(),
                 &client,
                 addr,
                 &fingerprint,
@@ -855,7 +855,7 @@ pub fn run_console(
                 .into_iter()
                 .find(|h| h.id == *host || h.name == *host)
                 .ok_or_else(|| anyhow!("no paired host {host}"))?;
-            let client = crate::remote_client::client_for(&paired, &KeyringSecrets)?;
+            let client = crate::remote_client::client_for(&paired, remote_secrets(paths).as_ref())?;
             Ok(serde_json::to_string_pretty(&client.library()?)? + "\n")
         }
         CliCommand::Launch(_) | CliCommand::Continue => bail!("this command opens the interface"),
@@ -924,6 +924,11 @@ pub fn play_blocking(
         let l = lib.lock().unwrap_or_else(|e| e.into_inner());
         alternatives(&src, &l, id, used, &RealEnv)
     }))
+}
+
+/// Where the app keeps the tokens of paired hosts.
+fn remote_secrets(paths: &AppPaths) -> Arc<dyn credentials::Secrets> {
+    credentials::platform_secrets(&paths.config_dir, false)
 }
 
 #[cfg(test)]
