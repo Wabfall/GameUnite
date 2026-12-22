@@ -9,6 +9,8 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 - Remote play: GameUnite uses the Moonlight, Sunshine or Apollo already there, or installs them, and pairs them without a PIN to type.
 
 - Search understands joined words, initials, years, numbers in Roman or Arabic figures and small typing mistakes: `mariokart`, `gta 5`, `ff7`, `botw`.
+- Collections of a series (Mario, Zelda, Pokémon…) from three of its games, also without ES-DE.
+- Android: rows and consoles are reordered by dragging their dots, the Kiosk and Kid codes are typed on a touch pad, and RetroAchievements asks for the account on the phone itself.
 
 ### Changed
 
@@ -17,6 +19,13 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 
 ### Fixed
 
+- Descriptions, years, genres and names found online are kept when the library is read again, and pictures cut off by a lost network are fetched later.
+- Games in a second folder of the same console, or in a mixed folder, start; `.gb`, `.sfc`, `.iso`, `.rvz` and `.cia` files are recognised there too. The discs of a game without `.m3u` are offered.
+- The blur behind bars, menus and dialogs is back on Windows and Android.
+- Collections side by side no longer share one picture.
+- Android: every Install button uses Android's own installer and asks for the permission first; a setup left half-way goes on where it stopped; RetroArch's missing core is said before the game starts; pairing works on Android 17.
+- Android: the game editor, the scraper and the lists fit a phone, the keyboard no longer hides the field being typed in, and settings that only make sense on a PC are gone.
+- Android: tools such as ES-DE, Artemis or Moonlight are no longer listed as games.
 - Emulators: GameUnite looks at the processor a program is built for (Intel or AMD, Apple Silicon, ARM). It starts the build made for this device, never pairs an emulator with cores of another processor, says so when only that is left, and installs the right version. This is why retro games did not start on Macs with an Intel RetroArch.
 - Emulators already on the device are no longer announced as missing.
 - An installed PC game is no longer hidden by an entry of the same name in another store.

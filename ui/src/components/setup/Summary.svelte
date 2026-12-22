@@ -171,8 +171,8 @@
     gap: 14px 56px;
     padding: 8px 0 18px;
     background: none;
-    backdrop-filter: none;
     -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
   .fact {
     display: flex;

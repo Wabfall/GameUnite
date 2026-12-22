@@ -768,8 +768,8 @@
     padding: 12px;
     border-radius: 16px;
     background: var(--glass);
-    backdrop-filter: blur(30px);
     -webkit-backdrop-filter: blur(30px);
+    backdrop-filter: blur(30px);
   }
   .setup :global(.setup-label) {
     margin: 10px 4px 4px;

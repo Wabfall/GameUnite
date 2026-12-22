@@ -161,8 +161,8 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
   box-sizing: border-box;
   background: rgba(var(--ink-rgb), 0.9);
-  backdrop-filter: blur(30px);
   -webkit-backdrop-filter: blur(30px);
+  backdrop-filter: blur(30px);
   border-top: 1px solid var(--glass-hi);
 }
 .bnav button {
@@ -466,6 +466,14 @@
 :root[data-format="narrow"] .page:not(.sub) .p-head h1 {
   display: none;
 }
+/* A list or a tab starts right under the bar. */
+:root[data-format="narrow"] .page:not(.sub) .inner {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 68px);
+}
+:root[data-format="narrow"] .grid.colls {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
 /* Landscape: the Back button takes the corner, the title starts beside it. */
 :root[data-format="pocket"] body:has(.page-back) .page.sub .p-head > :is(h1, .eyebrow) {
   margin-left: 40px;
@@ -520,7 +528,7 @@
 }
 /* Room for "Played just now" under the tiles: a lane cuts what goes past it. */
 :root[data-format="narrow"] .nrow .lane {
-  padding-bottom: 30px;
+  padding-bottom: 42px;
 }
 /* A message never hides the steps of the setup. */
 :root[data-format="narrow"] body:has(.setup-shell) .toast {

@@ -858,12 +858,14 @@ impl Library {
                     ..GameQuery::default()
                 };
                 let art = self.list_games(&art)?;
-                let art_game = art
+                // By title: two copies of a game have the same picture.
+                let title = |g: &GameSummary| gu_core::title::words(&g.name).join(" ");
+                let art = art
                     .iter()
-                    .find(|g| !shown.contains(&g.id))
-                    .or(art.first())
-                    .map(|g| g.id);
-                shown.extend(art_game);
+                    .find(|g| !shown.contains(&title(g)))
+                    .or(art.first());
+                shown.extend(art.map(title));
+                let art_game = art.map(|g| g.id);
                 Ok(CollectionRow {
                     id,
                     name,

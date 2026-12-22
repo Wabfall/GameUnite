@@ -67,8 +67,8 @@
     display: grid;
     place-items: center;
     background: var(--glass);
-    backdrop-filter: blur(30px) saturate(1.4);
     -webkit-backdrop-filter: blur(30px) saturate(1.4);
+    backdrop-filter: blur(30px) saturate(1.4);
     box-shadow:
       inset 0 0 0 1px rgba(255, 255, 255, 0.12),
       0 24px 60px rgba(0, 0, 0, 0.5);
@@ -85,8 +85,8 @@
     padding: 7px 16px 7px 12px;
     border-radius: 999px;
     background: var(--glass);
-    backdrop-filter: blur(30px);
     -webkit-backdrop-filter: blur(30px);
+    backdrop-filter: blur(30px);
     font-size: calc(14px * var(--fs));
     font-weight: 600;
     color: rgba(var(--fg-rgb), 0.88);

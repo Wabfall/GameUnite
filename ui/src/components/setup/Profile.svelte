@@ -151,8 +151,8 @@
     display: grid;
     place-items: center;
     background: var(--glass);
-    backdrop-filter: blur(30px);
     -webkit-backdrop-filter: blur(30px);
+    backdrop-filter: blur(30px);
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
     transition:
       transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
@@ -253,8 +253,8 @@
       width: 48px;
       flex: none;
       border-radius: 12px;
-      backdrop-filter: none;
       -webkit-backdrop-filter: none;
+      backdrop-filter: none;
     }
     .way svg {
       width: 26px;

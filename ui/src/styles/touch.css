@@ -129,8 +129,8 @@
   border: 0;
   border-radius: 50%;
   background: rgba(var(--ink-rgb), 0.55);
-  backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
   color: var(--fg);
   cursor: pointer;
   outline: none;
@@ -140,13 +140,13 @@
   z-index: 5;
   inset: 0 0 auto;
   height: calc(env(safe-area-inset-top, 0px) + 84px);
-  background: linear-gradient(var(--ink) calc(100% - 40px), rgba(var(--ink-rgb), 0));
+  background: linear-gradient(var(--ink) calc(100% - 24px), rgba(var(--ink-rgb), 0));
   opacity: 0;
   transition: opacity 0.2s;
   pointer-events: none;
 }
 .page-shade.on {
-  opacity: 0.94;
+  opacity: 1;
 }
 .page-back:hover {
   background: rgba(var(--ink-rgb), 0.8);
