@@ -75,11 +75,12 @@ pub fn shared_items(
     out
 }
 
-/// A play request is refused while a game runs (the client sees 409 with its name).
-pub fn ensure_idle(running: Option<&str>) -> Result<(), String> {
+/// A play request is refused while another game runs (the client sees 409 with its name).
+/// Asking for the running game is fine: the stream goes back to it. `running` is `(id, name)`.
+pub fn ensure_idle(running: Option<(&str, &str)>, wanted: &str) -> Result<(), String> {
     match running {
-        Some(name) => Err(format!("{name} is already running")),
-        None => Ok(()),
+        Some((id, name)) if id != wanted => Err(format!("{name} is already running")),
+        _ => Ok(()),
     }
 }
 
@@ -222,12 +223,13 @@ mod tests {
     }
 
     #[test]
-    fn a_running_game_refuses_the_next_play_request() {
-        assert_eq!(ensure_idle(None), Ok(()));
+    fn a_running_game_refuses_another_game_but_not_itself() {
+        assert_eq!(ensure_idle(None, "7"), Ok(()));
         assert_eq!(
-            ensure_idle(Some("Zelda")),
+            ensure_idle(Some(("8", "Zelda")), "7"),
             Err("Zelda is already running".to_string())
         );
+        assert_eq!(ensure_idle(Some(("7", "Mario")), "7"), Ok(()));
     }
 
     #[test]

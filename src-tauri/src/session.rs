@@ -355,6 +355,7 @@ pub fn launch_remote(app: &AppHandle, id: i64) -> Result<(), LaunchFailure> {
                     gu_app::remote_host::MOONLIGHT_APP,
                     screen,
                     settings.remote.pass_resolution,
+                    moonlight::saved_bitrate(&moon.kind),
                 );
                 MoonlightAdapter { program, args }
             };

@@ -226,8 +226,9 @@ impl HostApi for RemoteHost {
 
     fn play(&self, req: PlayRequest) -> Result<(), ApiError> {
         let state = self.app.state::<AppState>();
-        gu_app::remote_host::ensure_idle(state.running_game().as_deref())
-            .map_err(ApiError::conflict)?;
+        let running = state.running_game().map(|(id, n)| (id.to_string(), n));
+        let running = running.as_ref().map(|(id, n)| (id.as_str(), n.as_str()));
+        gu_app::remote_host::ensure_idle(running, &req.game).map_err(ApiError::conflict)?;
         state
             .request_remote_play(&req.game, chrono::Utc::now().timestamp())
             .map_err(ApiError::bad_request)
@@ -349,10 +350,18 @@ impl gu_link::local::SessionApi for LocalSession {
             .pending_plays
             .take_pending(chrono::Utc::now().timestamp())
         {
-            let played_s = pending
-                .game
-                .parse::<i64>()
-                .ok()
+            let id = pending.game.parse::<i64>().ok();
+            // Left running by a stream that stopped: this one goes back to it until it ends.
+            let is_running = || id.is_some() && state.running_game().map(|(r, _)| r) == id;
+            if is_running() {
+                let since = std::time::Instant::now();
+                while is_running() {
+                    std::thread::sleep(std::time::Duration::from_millis(500));
+                }
+                let played_s = since.elapsed().as_secs();
+                return SessionReply::Played { played_s };
+            }
+            let played_s = id
                 .and_then(|id| crate::session::launch_blocking(&self.app, id).ok())
                 .map(|ended| ended.duration_s.max(0) as u64)
                 .unwrap_or(0);

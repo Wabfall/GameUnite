@@ -96,6 +96,7 @@ impl InstallProgress {
 
 /// The game being played.
 struct Active {
+    id: i64,
     name: String,
     /// "Close the game": always closes.
     stop: Arc<AtomicBool>,
@@ -1454,6 +1455,7 @@ impl AppState {
         cfg.mode = mode;
         let (running, started) = play::start(&self.lib, &cfg, target)?;
         *active = Some(Active {
+            id,
             name: started.name.clone(),
             stop: running.stop_flag(),
             combo: Some(running.combo_flag()),
@@ -1517,6 +1519,7 @@ impl AppState {
         #[cfg(not(target_os = "android"))]
         let intent: Option<Arc<IntentSignal>> = None;
         *active = Some(Active {
+            id,
             name: target.name.clone(),
             stop: stop.clone(),
             combo: None,
@@ -1586,8 +1589,10 @@ impl AppState {
     }
 
     /// Name of the game running now, if any.
-    pub fn running_game(&self) -> Option<String> {
-        locked(&self.active).as_ref().map(|a| a.name.clone())
+    pub fn running_game(&self) -> Option<(i64, String)> {
+        locked(&self.active)
+            .as_ref()
+            .map(|a| (a.id, a.name.clone()))
     }
 
     /// `(game name, start)` of the running game.
