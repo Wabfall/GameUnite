@@ -59,6 +59,12 @@ pub fn quit_app(app: AppHandle) {
     app.exit(0);
 }
 
+/// The interface is ready: shows the window, in full screen when the settings ask for it.
+#[tauri::command]
+pub fn show_main_window(app: AppHandle) {
+    crate::foreground::show_main(&app);
+}
+
 #[tauri::command]
 pub async fn home_rows(app: AppHandle) -> CmdResult<Vec<HomeRow>> {
     blocking(move || app.state::<AppState>().home_rows().map_err(err)).await

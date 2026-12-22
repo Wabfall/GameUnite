@@ -697,7 +697,7 @@
       }
     }, 5000);
     // Started by --launch / --continue: the core shows the window when the game ends.
-    if (!ui.startHidden) void getCurrentWindow().show();
+    if (!ui.startHidden) void api.showMainWindow();
     void api
       .downloads()
       .then((q) => ui.setDownloads(q))
