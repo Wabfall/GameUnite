@@ -301,13 +301,21 @@ impl Library {
     }
 }
 
+/// Hides the systems without games any more. One a paired host still fills is shown; the
+/// consoles hidden in the settings are hidden again after the import (`apply_system_prefs`).
 fn hide_absent_systems(tx: &Transaction, keep: &HashSet<&str>) -> Result<()> {
-    let all: Vec<String> = tx
-        .prepare("SELECT id FROM systems")?
-        .query_map([], |r| r.get(0))?
+    let all: Vec<(String, bool)> = tx
+        .prepare(
+            "SELECT s.id, EXISTS (SELECT 1 FROM games g WHERE g.system_id = s.id \
+             AND g.remote_host IS NOT NULL AND g.missing_since IS NULL) FROM systems s",
+        )?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<rusqlite::Result<_>>()?;
-    for id in all.iter().filter(|id| !keep.contains(id.as_str())) {
-        tx.execute("UPDATE systems SET hidden = 1 WHERE id = ?1", [id])?;
+    for (id, on_a_host) in all.iter().filter(|(id, _)| !keep.contains(id.as_str())) {
+        tx.execute(
+            "UPDATE systems SET hidden = ?2 WHERE id = ?1",
+            params![id, !on_a_host],
+        )?;
     }
     Ok(())
 }
@@ -336,8 +344,11 @@ fn upsert_system(tx: &Transaction, s: &SystemInfo, alt: Option<&str>, order: i64
     Ok(())
 }
 
+/// The local games of a system. Those of a paired host are not the import's: only
+/// `sync_remote` says when they are gone, so a host asleep loses nothing.
 fn existing_games(tx: &Transaction, system: &str) -> Result<HashMap<String, i64>> {
-    let mut stmt = tx.prepare("SELECT path, id FROM games WHERE system_id = ?1")?;
+    let mut stmt =
+        tx.prepare("SELECT path, id FROM games WHERE system_id = ?1 AND remote_host IS NULL")?;
     let rows = stmt.query_map([system], |r| Ok((r.get(0)?, r.get(1)?)))?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
