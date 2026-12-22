@@ -29,6 +29,9 @@ pub struct ApolloStatus {
     pub firewall_open: Option<bool>,
     /// Nothing is left for "Prepare this PC" to do.
     pub ready: bool,
+    /// GameUnite installs a streamer here when none is found (Windows: Apollo); elsewhere the
+    /// player installs Sunshine.
+    pub can_install: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -190,6 +193,7 @@ pub fn status_for(exe: &Path) -> ApolloStatus {
     let Some(loc) = locate() else {
         return ApolloStatus {
             firewall_open,
+            can_install: cfg!(windows),
             ..ApolloStatus::default()
         };
     };
@@ -204,6 +208,7 @@ pub fn status_for(exe: &Path) -> ApolloStatus {
         app_present,
         firewall_open,
         ready: app_present && firewall_open != Some(false),
+        can_install: cfg!(windows),
     }
 }
 

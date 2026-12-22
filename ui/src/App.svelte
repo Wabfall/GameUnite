@@ -9,6 +9,7 @@
   import { FocusEngine } from "./lib/focus/engine";
   import type { Dir } from "./lib/focus/spatial";
   import { t } from "./lib/i18n";
+  import { askMoonlightPin } from "./lib/settings/actions";
   import { FIXED, actionOf, keyMap, keyName } from "./lib/keymap";
   import { failureView, quickExitView } from "./lib/launch";
   import { listOf } from "./lib/listctl";
@@ -162,6 +163,9 @@
       return;
     }
     void tick().then(() => {
+      // Starting up (the window goes full screen before the games are there): Home gives the
+      // first focus itself once it has loaded, a tab must not take it meanwhile.
+      if (!cur && !engine.cur) return ui.focusFirstIfNone();
       const c = engine.cur;
       if (c && c.isConnected && !c.closest("[hidden]")) return;
       const bar = f === "narrow" ? ".bnav" : ".top";
@@ -476,14 +480,15 @@
   function onPointerMove(e: PointerEvent) {
     if (e.pointerType === "touch") return;
     // The first event only tells where the cursor is: a window opening under a still cursor
-    // (and Chromium's synthetic moves after a layout) must not take the focus.
+    // (and Chromium's synthetic moves after a layout) must not take the focus. On the screen, not
+    // in the page: going full screen moves the page under a still cursor.
     if (!lastPointer) {
-      lastPointer = { x: e.clientX, y: e.clientY };
+      lastPointer = { x: e.screenX, y: e.screenY };
       return;
     }
-    const dist = Math.hypot(e.clientX - lastPointer.x, e.clientY - lastPointer.y);
+    const dist = Math.hypot(e.screenX - lastPointer.x, e.screenY - lastPointer.y);
     if (dist === 0) return;
-    lastPointer = { x: e.clientX, y: e.clientY };
+    lastPointer = { x: e.screenX, y: e.screenY };
     if (dist > 8 && wake()) return;
     const el = (e.target as Element | null)?.closest<HTMLElement>(".fx");
     if (!el || !engine.inRoots(el)) return;
@@ -644,6 +649,8 @@
       ),
       events.scrapeProgress((x) => (ui.scrapeStatus = x)),
       pairingListener,
+      events.remoteMoonlightPin((ask) => void askMoonlightPin(ask)),
+      events.remoteMoonlightWaiting((w) => ui.notify(t("setup.remote.moonlight.waiting", { host: w.host }))),
       events.remoteDevicesChanged(() => ui.settingsVersion++),
       events.remoteHostsChanged(() => ui.settingsVersion++),
       events.remoteLaunchStep((e) => {
@@ -708,7 +715,7 @@
       }
     }, 5000);
     // Started by --launch / --continue: the core shows the window when the game ends.
-    if (!ui.startHidden) void getCurrentWindow().show();
+    if (!ui.startHidden) void api.showMainWindow();
     void api
       .downloads()
       .then((q) => ui.setDownloads(q))

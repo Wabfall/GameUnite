@@ -1791,7 +1791,7 @@ impl AppState {
         *locked(&self.http) = Some(h);
     }
 
-    fn http(&self) -> anyhow::Result<Arc<dyn Http>> {
+    pub(crate) fn http(&self) -> anyhow::Result<Arc<dyn Http>> {
         let mut h = locked(&self.http);
         if h.is_none() {
             *h =

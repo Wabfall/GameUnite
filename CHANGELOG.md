@@ -2,6 +2,17 @@
 
 What changes from one GameUnite release to the next. Versions follow [Semantic Versioning](https://semver.org/); a version with a suffix (`0.5.0-rc.1`) is a release candidate, published as a GitHub pre-release and offered as an update only to copies that are release candidates themselves.
 
+## Unreleased
+
+### New
+
+- Remote play: GameUnite uses the Moonlight, Sunshine or Apollo already there, or installs them, and pairs them without a PIN to type.
+
+### Fixed
+
+- The tabs stay centred while games are scraped or downloaded.
+- "Start in full screen" works every time, also when GameUnite comes back after a game.
+
 ## 0.5.0-rc.4 (release candidate, 22 December 2026)
 
 Install this one by hand: rc.3 and older cannot find it. From rc.4 on, GameUnite offers the next candidates and then 0.5.0 by itself.
