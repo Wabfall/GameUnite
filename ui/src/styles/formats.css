@@ -513,8 +513,8 @@
 /* Eight consoles on a row: "GameCube" and "WonderSwan" still fit on one line. */
 :root[data-format="pocket"] .grid .tile.sys .tname {
   left: 6%;
-  right: 4%;
-  font-size: calc(12px * var(--fs));
+  right: 0;
+  font-size: calc(11px * var(--fs));
 }
 /* No cover: the name is on the tile already. */
 :root[data-touch] .grid .tile.poster:has(.tname) > .cap {

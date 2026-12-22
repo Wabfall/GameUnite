@@ -56,6 +56,15 @@
     void load();
   });
 
+  // The sections are one sliding line on a phone: the open one stays in sight.
+  $effect(() => {
+    const open = root?.querySelector<HTMLElement>(`[data-sec="${ui.settingsSection}"]`);
+    const line = open?.closest<HTMLElement>(".set-nav");
+    if (!open || !line || ui.format !== "narrow") return;
+    const [a, b] = [open.getBoundingClientRect(), line.getBoundingClientRect()];
+    line.scrollBy({ left: a.left + a.width / 2 - b.left - b.width / 2, behavior: "smooth" });
+  });
+
   // Android 17+ hides the player's PC until it is allowed: asked when they open this section.
   let networkAsked = false;
   $effect(() => {

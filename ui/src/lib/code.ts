@@ -1,5 +1,5 @@
 import type { Btn } from "./bindings/Btn";
-import { buttonLabel, glyph, type Action, type GlyphCtx } from "./glyphs";
+import { buttonLabel, defaultActions, glyph, type Action, type GlyphCtx } from "./glyphs";
 
 /** Same list as the core (`gu_app::modes::CODE_KEYS`). */
 export const CODE_KEYS = [
@@ -28,6 +28,12 @@ export function codeGlyph(k: CodeKey, c: GlyphCtx): string {
     return b ? buttonLabel(c.labels, b as Btn) : "—";
   }
   return glyph(c, k as Action);
+}
+
+/** Labels of the touch pad: the buttons of a gamepad, also when none is connected. */
+export function touchGlyphs(c: GlyphCtx): GlyphCtx {
+  if (c.kind !== "keyboard") return c;
+  return { ...c, kind: c.labels, actions: defaultActions(c.labels, false) };
 }
 
 /** Keyboard keys of the code entry. */

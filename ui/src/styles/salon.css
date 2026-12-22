@@ -671,6 +671,21 @@ body.handoff .stage::after {
 .tile.f .cap {
   opacity: 1;
 }
+/* The region of a copy stays when its name is cut. */
+.cap:has(> .cap-copy) {
+  display: flex;
+  gap: 0.35em;
+}
+.cap-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cap-copy {
+  flex: none;
+  max-width: 65%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
 /* ---------- pages (consoles, collections, favoris, recherche, détail) ---------- */
 .page .inner {
