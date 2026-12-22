@@ -187,6 +187,13 @@
     return () => el.removeEventListener("gu-focus", on);
   });
 
+  // By touch the reset is a button of its own: only there when it has something to do.
+  $effect(() => {
+    if (!active) return;
+    ui.canReset = focused !== null && !!f?.locked.includes(focused);
+    return () => (ui.canReset = false);
+  });
+
   // X resets the focused field instead of toggling the preview sound.
   $effect(() => {
     if (!active) return;
@@ -244,7 +251,7 @@
         >
           <span>{t("edit.cover.scrape")}</span>
         </button>
-        <p class="note">{t("edit.locked_note")}</p>
+        <p class="note">{t(ui.touchOnly ? "edit.locked_note.touch" : "edit.locked_note")}</p>
       </div>
     </div>
   {:else if failed}

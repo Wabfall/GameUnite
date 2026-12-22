@@ -15,13 +15,22 @@ export function rowState(r: EmulatorRow): RowState {
 /** Emulators Home offers to install: absent (or unable to start anything), installable directly,
  * and needed by a system with games that no emulator already here covers (RetroArch often covers
  * them all). */
-export function missingEmulators(rows: EmulatorRow[]): EmulatorRow[] {
+export function missingEmulators(rows: EmulatorRow[], android = false): EmulatorRow[] {
+  const open = new Set(uncoveredSystems(rows));
+  const out: EmulatorRow[] = [];
+  for (const r of rows) {
+    const installable = android ? androidChannels(r).length > 0 : r.policy === "direct";
+    if (!installable || !["absent", "broken"].includes(rowState(r)) || !r.systems.some((s) => open.has(s))) continue;
+    out.push(r);
+  }
+  return out;
+}
+
+/** Systems with games that no emulator already here runs. */
+export function uncoveredSystems(rows: EmulatorRow[]): string[] {
   const here = (r: EmulatorRow) => ["installed", "update", "found"].includes(rowState(r));
   const covered = new Set(rows.filter(here).flatMap((r) => r.systems));
-  return rows.filter(
-    (r) =>
-      r.policy === "direct" && ["absent", "broken"].includes(rowState(r)) && r.systems.some((s) => !covered.has(s)),
-  );
+  return [...new Set(rows.flatMap((r) => r.systems))].filter((s) => !covered.has(s));
 }
 
 /** Emulators the library needs (systems with games) first, then by name. */

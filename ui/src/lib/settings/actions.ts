@@ -12,7 +12,7 @@ import { plural, t } from "../i18n";
 import { assignKey, keyMap, type KeyAction } from "../keymap";
 import { emulatorOptions } from "../launch";
 import { applyTheme } from "../theme";
-import { ui } from "../ui.svelte";
+import { reloadInSettings, ui } from "../ui.svelte";
 
 /** The six digits the host shows, then the host is kept. */
 async function askRemoteCode(name: string, addr: string, fingerprint: string): Promise<void> {
@@ -349,6 +349,9 @@ export const actions = {
       ui.notify(ui.errorText(e));
     }
   },
+  openAppSettings: async () => {
+    await api.androidOpenAppSettings().catch((e) => ui.notify(ui.errorText(e)));
+  },
   /** Paired host found on the network: ask its code, then keep it. */
   pairRemoteHost: async (host: FoundHostView) => {
     try {
@@ -559,7 +562,7 @@ export const actions = {
       await ui.reloadTheme();
       if (r.reimport) ui.importing = true;
       ui.notify(t("set.reset.done"));
-      if (before !== r.settings.language) location.reload();
+      if (before !== r.settings.language) reloadInSettings();
     } catch (e) {
       ui.notify(ui.errorText(e));
     }

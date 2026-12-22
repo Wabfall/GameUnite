@@ -38,7 +38,7 @@
     const ordered = systemsForGuess(systems, row.guess);
     await ui.openModal({
       kind: "choice",
-      title: row.isDir ? t("roots.unrecognised.folder") : t("roots.unrecognised.root"),
+      title: row.isDir ? t("roots.unrecognised.folder") : t("roots.unrecognised.file"),
       options: [
         ...ordered.map((s) => ({
           id: s.id,
@@ -53,7 +53,7 @@
           if (id === "ignore") {
             await api.unrecognisedIgnore(row.path);
           } else {
-            await api.unrecognisedFix(row.path, id, row.isDir ? "folder" : "root");
+            await api.unrecognisedFix(row.path, id, "folder");
             ui.notify(t("roots.fix.done"));
           }
           ui.importing = true;

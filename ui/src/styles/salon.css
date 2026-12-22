@@ -43,6 +43,8 @@ body {
   font-family: var(--text);
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
+  /* Inter turns the x after a digit into a multiplication sign: "Snes9x" is a name. */
+  font-variant-ligatures: no-contextual;
   /* Android paints a grey box on every tapped element: the focus already shows the tap. */
   -webkit-tap-highlight-color: transparent;
 }
@@ -1454,6 +1456,24 @@ body.ingame * {
   font-weight: 800;
   font-size: calc(24px * var(--fs));
 }
+.code-pad {
+  display: grid;
+  grid-template-columns: repeat(5, 54px);
+  justify-content: center;
+  gap: 10px;
+}
+.code-pad button {
+  height: 54px;
+  border: 0;
+  border-radius: calc(16px * var(--rk));
+  background: rgba(var(--fg-rgb), 0.12);
+  color: var(--fg);
+  font: 700 calc(18px * var(--fs)) / 1 var(--display);
+  cursor: pointer;
+}
+.code-pad button:active {
+  background: rgba(var(--fg-rgb), 0.3);
+}
 .code-modal .slot.on {
   background: var(--accent);
   color: var(--on-accent);
@@ -1650,8 +1670,13 @@ body.ingame * {
   width: 50vw;
   max-height: none;
 }
-.editor .images {
+.editor .images,
+.scraper .recent {
   flex: 1;
+  max-height: none;
+}
+.scraper .now {
+  width: 36vw;
   max-height: none;
 }
 .mi {

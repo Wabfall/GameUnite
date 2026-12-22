@@ -16,6 +16,8 @@ describe("collections", () => {
     expect(collectionName({ kind: "auto", name: "smart:theme:Football" })).toBe("Football");
     expect(collectionName({ kind: "auto", name: "smart:decade:1990" })).toBe("Années 1990");
     expect(collectionName({ kind: "auto", name: "smart:top" })).toBe("Les mieux notés");
+    expect(collectionName({ kind: "auto", name: "smart:series:Pokémon" })).toBe("Pokémon");
+    expect(groupLabel("smart:series")).toBe("Séries");
     expect(groupLabel("smart:themes")).toBe("Thèmes");
     expect(groupLabel(null)).toBe("Collections");
     expect(groupLabel("Mes jeux")).toBe("Mes jeux");

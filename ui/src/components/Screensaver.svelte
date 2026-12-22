@@ -58,5 +58,6 @@
     </div>
   </div>
   <div class="saver-clock">{clock}</div>
-  <div class="saver-hint"><b>{glyph(ui.glyphs, "accept")}</b>{t("saver.play")}</div>
+  <!-- A tap only wakes the screen: the button is a gamepad's. -->
+  {#if !ui.touchOnly}<div class="saver-hint"><b>{glyph(ui.glyphs, "accept")}</b>{t("saver.play")}</div>{/if}
 </div>

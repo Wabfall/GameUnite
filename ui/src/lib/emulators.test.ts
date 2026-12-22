@@ -5,6 +5,7 @@ import {
   androidChannels,
   candidateOrder,
   missingEmulators,
+  uncoveredSystems,
   rowState,
   sheetActions,
   sortRows,
@@ -112,6 +113,17 @@ describe("emulators view model", () => {
       row({ id: "ryujinx", policy: "guided", systems: ["switch"] }),
     ];
     expect(missingEmulators(rows).map((r) => r.id)).toEqual(["dolphin"]);
+  });
+
+  it("offers on Android what has an official Android channel, and counts consoles", () => {
+    const channel = { package: "p", playStore: true, fdroid: null, apk: null };
+    const rows = [
+      row({ id: "duckstation", policy: "guided", systems: ["psx"], android: channel }),
+      row({ id: "ppsspp", systems: ["psp"], android: channel }),
+      row({ id: "other-psp", systems: ["psp"], android: { ...channel, playStore: false } }),
+    ];
+    expect(missingEmulators(rows, true).map((r) => r.id)).toEqual(["duckstation", "ppsspp"]);
+    expect(uncoveredSystems(rows)).toEqual(["psx", "psp"]);
   });
 
   it("android channels follow the catalogue", () => {

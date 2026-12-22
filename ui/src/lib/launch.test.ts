@@ -4,11 +4,13 @@ import type { Ended } from "./bindings/Ended";
 import type { LaunchFailure } from "./bindings/LaunchFailure";
 import { setLanguage } from "./i18n";
 import {
+  coreOptions,
   discName,
   emulatorOptions,
   exitCode,
   failureView,
   isFailure,
+  missingCore,
   primaryAction,
   quickExitView,
   sessionLines,
@@ -87,6 +89,23 @@ describe("launch views", () => {
       arch: null,
     });
     expect(v.install).toEqual({ id: "pcsx2", label: "Installer PCSX2", core: null, guided: false });
+  });
+
+  it("asks once for a core it cannot see", () => {
+    const f: LaunchFailure = {
+      id: 1,
+      name: "Mario Kart DS",
+      kind: "core_unknown",
+      message: "melonDS DS",
+      tried: ["melondsds"],
+      alternatives: ["melonDS"],
+      install: null,
+      arch: null,
+    };
+    expect(missingCore(f)).toBe("melondsds");
+    expect(coreOptions(f).map((o) => o.id)).toEqual(["open", "ready", "with:melonDS"]);
+    // A core known to be missing: nothing to confirm.
+    expect(coreOptions({ ...f, kind: "core_missing" }).map((o) => o.id)).toEqual(["open", "with:melonDS"]);
   });
 
   it("describes a quick exit", () => {

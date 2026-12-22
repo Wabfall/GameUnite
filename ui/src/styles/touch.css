@@ -50,6 +50,14 @@
 :root[data-touch] .modal-wrap > .panel .opt {
   min-height: 48px;
 }
+/* A long explanation goes under its label instead of cutting it into pieces. */
+:root[data-touch] .modal-wrap > .panel .opt:not(:has(.opt-img)) {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+:root[data-touch] .modal-wrap > .panel .opt:not(:has(.opt-img)) > span {
+  flex: 0 1 auto;
+}
 @keyframes gu-sheet-up {
   from {
     transform: translateY(40px);
@@ -66,9 +74,9 @@
   }
 }
 
-/* A long press shows a game's options: no text selection or system callout on the tiles. */
-:root[data-touch] [data-g],
-:root[data-touch] [data-col] {
+/* A long press shows options: no text selection or system callout, as in any app. Fields and logs
+   keep theirs. */
+:root[data-touch] body :not(input, textarea, pre) {
   -webkit-touch-callout: none;
   user-select: none;
   -webkit-user-select: none;
@@ -103,6 +111,19 @@
   cursor: pointer;
   outline: none;
 }
+.page-shade {
+  position: fixed;
+  z-index: 7;
+  inset: 0 0 auto;
+  height: calc(env(safe-area-inset-top, 0px) + 84px);
+  background: linear-gradient(var(--ink) calc(100% - 40px), rgba(var(--ink-rgb), 0));
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+.page-shade.on {
+  opacity: 0.94;
+}
 .page-back:hover {
   background: rgba(var(--ink-rgb), 0.8);
 }
@@ -115,7 +136,7 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-body:has(.modal-wrap) .page-back {
+body:has(.modal-wrap) :is(.page-back, .page-shade) {
   display: none;
 }
 

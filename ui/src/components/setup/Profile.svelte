@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Step } from "../../lib/bindings/Step";
   import { plural, t } from "../../lib/i18n";
-  import { availableWays, detectedWays, hasExisting, type Way } from "../../lib/setup";
+  import { availableWays, foundWays, hasExisting, type Way } from "../../lib/setup";
   import { ui } from "../../lib/ui.svelte";
 
   type FrontendEntry = { kind: string; dir: string; games: number; modified: number; import: boolean };
@@ -22,7 +22,7 @@
   } = $props();
 
   const offered = $derived(availableWays(ui.capabilities));
-  const detected = $derived(new Set(detectedWays(infos, ui.capabilities)));
+  const detected = $derived(new Set(foundWays(infos, ui.capabilities)));
   const found = $derived(
     (infos.existing ?? {}) as { found?: boolean; games?: number; location?: string; sync?: boolean },
   );

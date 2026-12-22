@@ -63,7 +63,7 @@
         </small>
       </span>
     </div>
-    {#if facts.stores.length}
+    {#if facts.stores.length && !android}
       <div class="fact" data-summary="stores">
         <b>{facts.stores.length}</b>
         <span class="setup-row">

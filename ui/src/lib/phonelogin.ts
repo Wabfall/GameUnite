@@ -55,6 +55,8 @@ export function phonePage(kind: PhoneKind, needsAccount = false): PhonePage {
 
 /** Sign in to Steam or RetroAchievements: a QR code for the phone first, typing here as a fallback. */
 export async function signIn(kind: PhoneKind, opts: SignIn = {}): Promise<void> {
+  // Already on the phone: no code to scan, the keyboard is right there.
+  if (ui.touchOnly && ui.capabilities?.platform === "android") return typeHere(kind, opts);
   try {
     const info = await api.phoneFormStart(kind, phonePage(kind, opts.needsAccount));
     await ui.openModal({

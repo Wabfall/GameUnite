@@ -7,6 +7,7 @@ import type { Ended } from "./bindings/Ended";
 import type { GameSummary } from "./bindings/GameSummary";
 import type { HostDownloadsView } from "./bindings/HostDownloadsView";
 import type { InputMap } from "./bindings/InputMap";
+import type { LaunchFailure } from "./bindings/LaunchFailure";
 import type { MediaKind } from "./bindings/MediaKind";
 import type { ModeChange } from "./bindings/ModeChange";
 import type { Nav } from "./bindings/Nav";
@@ -24,13 +25,21 @@ import { applyDisplay } from "./display";
 import { defaultActions, type Action, type GlyphCtx } from "./glyphs";
 import { t } from "./i18n";
 import { keyMap } from "./keymap";
-import { emulatorOptions, failureView, isFailure, type ChoiceOption, type LaunchErrorView } from "./launch";
+import {
+  coreOptions,
+  missingCore,
+  emulatorOptions,
+  failureView,
+  isFailure,
+  type ChoiceOption,
+  type LaunchErrorView,
+} from "./launch";
 import { listOf, type ListCtl } from "./listctl";
 import { bumpMedia } from "./media";
 import type { Mode } from "./menu";
 import type { Format } from "./screen";
 import { hasFinished } from "./remote";
-import { SECTIONS, type SectionId } from "./settings/items";
+import { sectionGroups, SECTIONS, type SectionId } from "./settings/items";
 import { applyTheme } from "./theme";
 
 export type Tab = "home" | "systems" | "collections" | "favorites" | "search";
@@ -101,6 +110,13 @@ export type Modal =
       done?: () => void;
     };
 
+/** The page starts again (language): back on the settings line the player was on. */
+export function reloadInSettings(): void {
+  sessionStorage.setItem(REOPEN, "settings");
+  location.reload();
+}
+const REOPEN = "gu.reopen";
+
 let nextKey = 1;
 
 /** Interface state shared by every view. */
@@ -127,6 +143,10 @@ class Ui {
   pad = $state<{ kind: PadKind; name: string } | null>(null);
   /** Layout picked from the window's space (`lib/screen.ts`); markup changes only in `narrow`. */
   format = $state<Format>("salon");
+  /** The game editor: the focused field was changed by hand and can go back. */
+  canReset = $state(false);
+  /** The page on screen is scrolled away from its top. */
+  scrolled = $state(false);
   /** The primary pointer is a finger (phone, tablet); see `touchOnly`. */
   coarsePointer = $state(false);
   /** The kind of the last input (finger or stylus, mouse, key); see `touchOnly`. */
@@ -242,7 +262,7 @@ class Ui {
   }
 
   notify(text: string, action?: { label: string; run: () => void }): void {
-    this.toast = { text, n: Date.now(), action };
+    if (text) this.toast = { text, n: Date.now(), action };
   }
 
   /** The queue as the core just gave it. */
@@ -406,6 +426,8 @@ class Ui {
    * other error as it is. */
   errorText(e: unknown): string {
     const s = String(e);
+    // Android's folder picker closed without a choice: nothing went wrong, nothing to say.
+    if (s.includes("no folder chosen")) return "";
     for (const k of [s, s.split(":")[0]]) {
       const text = t(`error.${k}`);
       if (text !== `error.${k}`) return text;
@@ -424,6 +446,14 @@ class Ui {
       await api.setSetting("secrets.allowFileFallback", true);
       return await f();
     }
+  }
+
+  /** After `reloadInSettings`: the settings again, over the home. */
+  reopen(): void {
+    if (sessionStorage.getItem(REOPEN) !== "settings") return;
+    sessionStorage.removeItem(REOPEN);
+    this.settingsSection = "interface";
+    void this.open({ kind: "settings" });
   }
 
   /** After a mode change: every view is built again from the home. */
@@ -607,8 +637,9 @@ class Ui {
 
   /** LB / RB on the settings screen. */
   async cycleSection(step: number): Promise<void> {
-    const i = SECTIONS.indexOf(this.settingsSection);
-    this.settingsSection = SECTIONS[(i + step + SECTIONS.length) % SECTIONS.length];
+    const all = sectionGroups(this.capabilities?.platform).flatMap((g) => g.sections);
+    const i = all.indexOf(this.settingsSection);
+    this.settingsSection = all[(i + step + all.length) % all.length];
     await tick();
     const el = document.querySelector<HTMLElement>(`#views .view:not([hidden]) [data-sec="${this.settingsSection}"]`);
     if (el) this.focusEl(el);
@@ -624,7 +655,7 @@ class Ui {
       if (path === "library.showHiddenGames") this.libraryVersion++;
       if (path.startsWith("input.")) this.inputMap = await api.inputMap();
       if (path === "display.theme") await this.reloadTheme();
-      if (path === "language") location.reload();
+      if (path === "language") reloadInSettings();
       return true;
     } catch (e) {
       this.notify(this.errorText(e));
@@ -651,13 +682,32 @@ class Ui {
       await api.launchRemote(id);
     } catch (e) {
       if (!isFailure(e)) this.notify(t("toast.launch_failed", { name, error: String(e) }));
-      else await this.openModal({ kind: "launch_error", view: failureView(e) });
+      else await this.launchFailed(e);
     }
   }
 
   /** B on the connecting card: the host is not asked, Moonlight is stopped. */
   async cancelRemote(): Promise<void> {
     await api.stopGame();
+  }
+
+  /** The screen of a game that did not start; a missing RetroArch core gets its own steps. */
+  async launchFailed(f: LaunchFailure): Promise<void> {
+    const core = missingCore(f);
+    if (!core) return this.openModal({ kind: "launch_error", view: failureView(f) });
+    await this.openModal({
+      kind: "choice",
+      title: t("launch.core.title", { core: f.message }),
+      options: coreOptions(f),
+      pick: async (id) => {
+        if (id === "open") return api.androidOpenRetroarch();
+        if (id === "ready") {
+          await api.retroarchCoreReady(core);
+          return this.launch(f.id, f.name);
+        }
+        return this.launch(f.id, f.name, id.slice("with:".length));
+      },
+    });
   }
 
   async launch(
@@ -673,7 +723,7 @@ class Ui {
     } catch (e) {
       if (!isFailure(e)) this.notify(t("toast.launch_failed", { name, error: String(e) }));
       else if (e.kind === "already_running") this.notify(t("launch.already", { name: e.message }));
-      else await this.openModal({ kind: "launch_error", view: failureView(e) });
+      else await this.launchFailed(e);
     }
   }
 }

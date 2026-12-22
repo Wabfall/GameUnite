@@ -53,6 +53,8 @@ export type SectionCtx = {
   remoteDevices: DeviceView[];
   remoteStatus: RemoteStatus | null;
   remoteFound: FoundHostView[];
+  /** Android 17+: false while the player has not opened the local network to GameUnite. */
+  localNetwork: boolean;
   remoteClientHosts: ClientHostView[];
   apollo: ApolloStatus | null;
   roots: RootRow[];
@@ -78,6 +80,7 @@ export const emptyContext = (): SectionCtx => ({
   remoteDevices: [],
   remoteStatus: null,
   remoteFound: [],
+  localNetwork: true,
   remoteClientHosts: [],
   apollo: null,
   roots: [],
@@ -108,6 +111,7 @@ const LOADERS: { [K in Part]?: () => Promise<SectionCtx[K]> } = {
   stores: () => api.storesStatus().catch(() => null),
   remoteDevices: () => api.remoteDevices().catch(() => []),
   remoteStatus: () => api.remoteStatus().catch(() => null),
+  localNetwork: () => api.localNetwork(false).catch(() => true),
   remoteFound: () => api.remoteDiscovered().catch(() => []),
   remoteClientHosts: () => api.remoteHosts().catch(() => []),
   apollo: () => api.remoteApolloStatus().catch(() => null),
@@ -272,6 +276,13 @@ function startupItems(_s: Settings, _c: SectionCtx, a: Actions): Item[] {
 }
 
 function launchItems(_s: Settings, _c: SectionCtx, _a: Actions): Item[] {
+  // Android decides how an app shows and comes back: only what GameUnite does itself is left.
+  if (ui.capabilities?.platform === "android") {
+    return [
+      toggle("pauseInterface", t("set.pauseInterface"), "launch.pauseInterface"),
+      toggle("trackPlaytime", t("set.trackPlaytime"), "launch.trackPlaytime"),
+    ];
+  }
   return [
     {
       kind: "choice",
@@ -365,8 +376,9 @@ function cheevosItems(_s: Settings, c: SectionCtx, _a: Actions): Item[] {
   };
   return [
     { kind: "info", id: "account", label: t("cheevos.account"), value: c.cheevosUser ?? t("cheevos.none") },
-    { kind: "action", id: "login", label: t("cheevos.login"), run: login },
-    { kind: "action", id: "logout", label: t("cheevos.logout"), run: logout },
+    c.cheevosUser
+      ? { kind: "action", id: "logout", label: t("cheevos.logout"), run: logout }
+      : { kind: "action", id: "login", label: t("cheevos.login"), run: login },
     { kind: "sep", id: "sep1" },
     {
       kind: "toggle",
@@ -592,6 +604,14 @@ function remoteItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
         run: () => a.pairRemoteHost(h),
       });
     }
+  } else if (!c.localNetwork) {
+    items.push({
+      kind: "action",
+      id: "remoteDenied",
+      label: t("emu.android.permission.open"),
+      value: t("remote.network.denied"),
+      run: () => a.openAppSettings(),
+    });
   } else {
     items.push({
       kind: "info",
@@ -1267,7 +1287,7 @@ function setupItems(_s: Settings, c: SectionCtx, a: Actions): Item[] {
       kind: "info",
       id: "skipped",
       label: t("setup.skipped"),
-      value: skipped ? t("setup.skipped.n", { n: skipped }) : t("setup.skipped.none"),
+      value: skipped ? String(skipped) : t("setup.skipped.none"),
     },
     ...failed.map((step): Item => ({
       kind: "action",

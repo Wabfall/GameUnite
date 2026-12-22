@@ -371,3 +371,90 @@
 :root[data-format="narrow"] .set-item[data-root] small {
   text-align: left;
 }
+
+/* The game editor, the scraper: on a phone one column that scrolls, sized for a finger (mock-ups
+ * "Modifier la fiche" and "Infos et images", Android). Their own sizes follow a TV's width. */
+:root:is([data-format="narrow"], [data-format="pocket"]) :is(.editor, .scraper) {
+  display: block;
+  overflow-y: auto;
+  scrollbar-width: none;
+  box-sizing: border-box;
+  padding: calc(env(safe-area-inset-top, 0px) + 72px) var(--gr) calc(env(safe-area-inset-bottom, 0px) + 32px) var(--gl);
+}
+:root[data-format="narrow"][data-bnav] :is(.editor, .scraper) {
+  padding-bottom: calc(var(--bnav-h) + 24px + env(safe-area-inset-bottom, 0px));
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) :is(.editor-head, .scraper-head) {
+  margin-bottom: 18px;
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) :is(.editor-head, .scraper-head) h1 {
+  font-size: calc(28px * var(--fs));
+  margin: 6px 0 0;
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) :is(.editor-body, .scraper-body) {
+  flex-direction: column;
+  gap: 16px;
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) :is(.editor-body, .scraper-body) > .panel {
+  width: auto;
+  flex: none;
+  padding: 10px;
+  gap: 4px;
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) .mi {
+  min-height: 48px;
+  gap: 14px;
+  padding: 8px 12px;
+  font-size: calc(15px * var(--fs));
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) .mi .lock {
+  margin-left: 6px;
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) .mi .toggle {
+  width: 46px;
+  height: 26px;
+  border-radius: 13px;
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) .mi .toggle::after {
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) .mi .toggle.on::after {
+  transform: translateX(20px);
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) .images .thumbs {
+  gap: 12px;
+  padding: 0 12px;
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) .images .poster-img {
+  width: 96px;
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) .images .wide-img {
+  width: min(180px, 45vw);
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) :is(.images, .scraper) .note {
+  margin: 4px 12px;
+  font-size: calc(13px * var(--fs));
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) .scraper .panel > div:not(.mi, .actions, .eyebrow) {
+  padding: 6px 12px;
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) :is(.editor-body, .scraper-body) .eyebrow {
+  padding: 6px 12px;
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) .scraper .actions {
+  padding: 8px 12px;
+  flex-wrap: wrap;
+}
+/* The result under the game's name, whole. */
+:root:is([data-format="narrow"], [data-format="pocket"]) .scraper .mi[data-g] {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) .scraper .mi[data-g] .val {
+  max-width: 100%;
+  font-size: calc(13px * var(--fs));
+}
