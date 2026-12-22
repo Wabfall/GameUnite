@@ -239,9 +239,16 @@ body.handoff .stage::after {
   color: var(--on-accent);
   transform: scale(1.06);
 }
-.clock {
+/* The right end of the bar: scraper, downloads, install progress, ⋮ and the clock. Absolute, so
+   that whatever shows or hides there leaves the tabs centred. */
+.top-side {
   position: absolute;
   right: var(--gr);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.clock {
   font-family: var(--display);
   font-weight: 600;
   font-size: calc(17px * var(--fs));
@@ -1819,8 +1826,6 @@ body.ingame * {
 .scrape-dot {
   color: var(--fg-faint);
   font-size: 0.85vw;
-  margin-left: auto;
-  padding-right: 1vw;
 }
 
 /* ---------- jalon 5 : affichage, thème ---------- */

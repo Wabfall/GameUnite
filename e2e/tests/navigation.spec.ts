@@ -94,6 +94,22 @@ test.describe("home and navigation", () => {
     await expect(gu.view.locator('.fx[data-name="Super Metroid"]')).toBeVisible();
   });
 
+  test("the page moving under a still cursor (full screen) does not take the focus", async ({ gu }) => {
+    await gu.nav("right");
+    const name = (await gu.focused.getAttribute("data-name"))!;
+    await gu.page.evaluate(() => {
+      const move = (el: Element, clientY: number) =>
+        el.dispatchEvent(
+          new PointerEvent("pointermove", { bubbles: true, clientX: 9, clientY, screenX: 9, screenY: 40 }),
+        );
+      // Where the cursor is, on nothing; then a tab slides under it.
+      move(document.body, 5);
+      move(document.querySelector(".top .tab")!, 40);
+    });
+    await gu.page.waitForTimeout(200);
+    await gu.expectFocusName(name);
+  });
+
   test("a mouse event without movement (still cursor) does not take the focus", async ({ gu }) => {
     const tile = gu.page.locator('.row[data-k="continue"] .fx[data-name="Super Metroid"]');
     const b = (await tile.boundingBox())!;

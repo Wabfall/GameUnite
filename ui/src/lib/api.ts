@@ -253,6 +253,7 @@ export const api = {
   androidOpenUnknownSources: () => invoke<void>("android_open_unknown_sources"),
   /** Desktop: ends GameUnite (Menu › Quit). */
   quitApp: () => invoke<void>("quit_app"),
+  showMainWindow: () => invoke<void>("show_main_window"),
   /** Android: sends the app to the background (Back at the root). */
   moveToBack: () => invoke<void>("android_move_to_back"),
   /** Android: opens the usage-access screen, optional and used for exact play time. */

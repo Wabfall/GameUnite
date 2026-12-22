@@ -477,14 +477,15 @@
   function onPointerMove(e: PointerEvent) {
     if (e.pointerType === "touch") return;
     // The first event only tells where the cursor is: a window opening under a still cursor
-    // (and Chromium's synthetic moves after a layout) must not take the focus.
+    // (and Chromium's synthetic moves after a layout) must not take the focus. On the screen, not
+    // in the page: going full screen moves the page under a still cursor.
     if (!lastPointer) {
-      lastPointer = { x: e.clientX, y: e.clientY };
+      lastPointer = { x: e.screenX, y: e.screenY };
       return;
     }
-    const dist = Math.hypot(e.clientX - lastPointer.x, e.clientY - lastPointer.y);
+    const dist = Math.hypot(e.screenX - lastPointer.x, e.screenY - lastPointer.y);
     if (dist === 0) return;
-    lastPointer = { x: e.clientX, y: e.clientY };
+    lastPointer = { x: e.screenX, y: e.screenY };
     if (dist > 8 && wake()) return;
     const el = (e.target as Element | null)?.closest<HTMLElement>(".fx");
     if (!el || !engine.inRoots(el)) return;
@@ -711,7 +712,7 @@
       }
     }, 5000);
     // Started by --launch / --continue: the core shows the window when the game ends.
-    if (!ui.startHidden) void getCurrentWindow().show();
+    if (!ui.startHidden) void api.showMainWindow();
     void api
       .downloads()
       .then((q) => ui.setDownloads(q))

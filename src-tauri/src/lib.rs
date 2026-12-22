@@ -379,6 +379,7 @@ pub fn run() {
             commands::game_quality_options,
             commands::release_emulator,
             commands::quit_app,
+            commands::show_main_window,
             commands::system_files,
             commands::import_system_files,
             commands::open_path,
@@ -448,12 +449,8 @@ pub fn run() {
             commands_update_android::check_at_startup(handle.clone());
             remote::sync(&handle);
             remote::start_local(&handle);
-            #[cfg(desktop)]
-            if state.settings().interface.start_fullscreen {
-                if let Some(w) = handle.get_webview_window("main") {
-                    let _ = w.set_fullscreen(true);
-                }
-            }
+            // "Start in full screen" is applied when the interface shows the window
+            // (`show_main_window`): asked here, on the still hidden window, it was lost.
             let h = handle.clone();
             std::thread::spawn(move || {
                 let out = h.state::<AppState>().run_event(Event::Startup);

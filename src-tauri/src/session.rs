@@ -58,11 +58,8 @@ pub fn launch(
             crate::sleep::leave(&handle);
             if state.settings().launch.return_to_front {
                 foreground::bring_to_front(&handle);
-            } else if let Some(w) = handle
-                .get_webview_window("main")
-                .filter(|_| !foreground::hidden())
-            {
-                let _ = w.show();
+            } else {
+                foreground::show_main(&handle);
             }
             match ended {
                 Ok(ended) => {

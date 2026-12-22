@@ -29,6 +29,34 @@ pub fn remember(app: &AppHandle) {
     }
 }
 
+/// "Start in full screen": applied when the window shows, not before. A window still hidden
+/// ignores the request on macOS, and on Windows showing the window (created `maximized`) can
+/// undo a full screen asked while it was hidden: GameUnite sometimes opened windowed.
+#[cfg(desktop)]
+fn apply_start_fullscreen(app: &AppHandle, w: &tauri::WebviewWindow) {
+    let wanted = app
+        .state::<crate::state::AppState>()
+        .settings()
+        .interface
+        .start_fullscreen;
+    if wanted && w.is_fullscreen().ok() != Some(true) {
+        let _ = w.set_fullscreen(true);
+    }
+}
+
+/// Shows the main window, in full screen when the settings ask for it.
+pub fn show_main(app: &AppHandle) {
+    if hidden() {
+        return;
+    }
+    let Some(w) = app.get_webview_window("main") else {
+        return;
+    };
+    let _ = w.show();
+    #[cfg(desktop)]
+    apply_start_fullscreen(app, &w);
+}
+
 pub fn bring_to_front(app: &AppHandle) {
     if hidden() {
         return;
@@ -42,6 +70,11 @@ pub fn bring_to_front(app: &AppHandle) {
         // Full screen is a desktop window API; on Android the activity stays immersive.
         #[cfg(desktop)]
         let _ = w.set_fullscreen(was == 2);
+    }
+    // Started hidden (--hidden, --launch): no state was remembered, the setting decides.
+    #[cfg(desktop)]
+    if was == 0 {
+        apply_start_fullscreen(app, &w);
     }
     #[cfg(desktop)]
     let _ = w.unminimize();
