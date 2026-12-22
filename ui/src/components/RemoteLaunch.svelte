@@ -5,9 +5,13 @@
 
   const order = ["connecting", "waking", "starting", "streaming"];
   const current = $derived(order.indexOf(ui.remoteLaunch?.state.step ?? "connecting"));
-  const wildcard = $derived(ui.remoteLaunch);
+  const launch = $derived(ui.remoteLaunch);
+  /** Id of a game without any picture. */
+  let missing = $state<number | null>(null);
+  /** Only a cover: shown whole instead of a slice of it. */
+  let tall = $state(false);
 
-  function state(i: number, step: string): "done" | "now" | "wait" {
+  function progress(i: number, step: string): "done" | "now" | "wait" {
     const at = order.indexOf(step);
     if (at < 0) return "wait";
     if (at < current) return "done";
@@ -15,27 +19,39 @@
   }
 </script>
 
-{#if wildcard}
-  <div class="remote-launch" role="dialog" aria-label={t("remote.launch.title", { name: wildcard.name })}>
+{#if launch}
+  <div class="remote-launch" role="dialog" aria-label={t("remote.launch.title", { name: launch.name })}>
     <div class="art">
-      <img src={mediaUrl(wildcard.id, "cover", "wide")} alt="" />
+      <!-- A wide picture (fanart, screenshot); the core gives the cover when there is none. -->
+      {#if missing !== launch.id}
+        <img
+          src={mediaUrl(launch.id, "art", "wide")}
+          alt=""
+          class:tall
+          onload={(e) => {
+            const img = e.currentTarget as HTMLImageElement;
+            tall = img.naturalHeight > img.naturalWidth;
+          }}
+          onerror={() => (missing = launch.id)}
+        />
+      {/if}
     </div>
     <div class="body">
-      <p class="eyebrow">{t("remote.launch.eyebrow", { host: wildcard.host })}</p>
-      <h2>{wildcard.name}</h2>
+      <p class="eyebrow">{t("remote.launch.eyebrow", { host: launch.host })}</p>
+      <h2>{launch.name}</h2>
       <ol>
-        <li class={state(0, "connecting")}>
-          <span class="mark"></span>{t("remote.launch.connecting", { host: wildcard.host })}
+        <li class={progress(0, "connecting")}>
+          <span class="mark"></span>{t("remote.launch.connecting", { host: launch.host })}
         </li>
-        {#if wildcard.state.step === "waking" || current > order.indexOf("waking")}
-          <li class={state(1, "waking")}>
-            <span class="mark"></span>{t("remote.launch.waking", { host: wildcard.host })}
+        {#if launch.state.step === "waking" || current > order.indexOf("waking")}
+          <li class={progress(1, "waking")}>
+            <span class="mark"></span>{t("remote.launch.waking", { host: launch.host })}
           </li>
         {/if}
-        <li class={state(2, "starting")}>
-          <span class="mark"></span>{t("remote.launch.starting", { name: wildcard.name })}
+        <li class={progress(2, "starting")}>
+          <span class="mark"></span>{t("remote.launch.starting", { name: launch.name })}
         </li>
-        <li class={state(3, "streaming")}>
+        <li class={progress(3, "streaming")}>
           <span class="mark"></span>{t("remote.launch.streaming")}
         </li>
       </ol>
@@ -71,6 +87,9 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+  }
+  .art img.tall {
+    object-fit: contain;
   }
   .body {
     max-width: 26rem;

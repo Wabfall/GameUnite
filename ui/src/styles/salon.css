@@ -1418,7 +1418,8 @@ body {
   font-size: calc(13px * var(--fs));
   color: var(--fg-faint);
 }
-body.ingame * {
+/* The remote launch card is the one thing alive: its spinner says GameUnite is not stuck. */
+body.ingame :not(.remote-launch *) {
   animation-play-state: paused !important;
 }
 

@@ -220,6 +220,34 @@ pub fn status() -> ApolloStatus {
     }
 }
 
+/// The number Sunshine and Apollo give an application, as `calculate_app_id` does there: its
+/// name and its image, a PNG only. Two identical ones differ by their rank; GameUnite has one.
+fn app_id(name: &str, png: Option<&[u8]>) -> i64 {
+    use sha2::{Digest, Sha256};
+    let mut text = name.to_string();
+    if let Some(png) = png {
+        text.push_str(&hex::encode(Sha256::digest(png)));
+    }
+    i64::from((crc32fast::hash(text.as_bytes()) as i32).unsigned_abs())
+}
+
+/// The number of the "GameUnite" app in the streamer of this PC, when it has one.
+pub fn stream_app_id() -> Option<i64> {
+    let text = std::fs::read_to_string(locate()?.apps).ok()?;
+    app_id_in(&text)
+}
+
+fn app_id_in(apps_json: &str) -> Option<i64> {
+    let root: Value = serde_json::from_str(apps_json).ok()?;
+    let image = root["apps"][app_index(apps_json)?]
+        .get("image-path")
+        .and_then(Value::as_str)
+        .map(Path::new)
+        .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("png")))
+        .and_then(|p| std::fs::read(p).ok());
+    Some(app_id(APP_NAME, image.as_deref()))
+}
+
 fn app_index(text: &str) -> Option<usize> {
     let root: Value = serde_json::from_str(text).ok()?;
     root.get("apps")?
@@ -328,6 +356,25 @@ mod tests {
         );
         assert_eq!(app["wait-all"], before["apps"][2]["wait-all"]);
         assert_eq!(after["apps"][0], before["apps"][0]);
+    }
+
+    #[test]
+    fn the_apps_number_is_the_streamers() {
+        // What Apollo gave the icon of 0.5.0-rc.4.
+        assert_eq!(app_id(APP_NAME, Some(GAMEUNITE_ICON)), 1_575_735_289);
+        let dir = tempfile::tempdir().unwrap();
+        let png = dir.path().join("gameunite.png");
+        std::fs::write(&png, GAMEUNITE_ICON).unwrap();
+        let apps = |image: Value| {
+            json!({"apps": [{"name": "Desktop"}, {"name": APP_NAME, "image-path": image}]})
+                .to_string()
+        };
+        assert_eq!(app_id_in(&apps(json!(png))), Some(1_575_735_289));
+        assert_eq!(
+            app_id_in(&apps(json!("gone.png"))),
+            Some(app_id(APP_NAME, None))
+        );
+        assert_eq!(app_id_in(r#"{"apps": []}"#), None);
     }
 
     #[test]

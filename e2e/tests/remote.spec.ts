@@ -48,3 +48,24 @@ test.describe("remote play host", () => {
     await expect(code).toHaveText(before ?? "", { timeout: 20_000 });
   });
 });
+
+/** The host is not needed: the card shows what the core says of the launch. */
+test("the launch card shows the game's picture and a spinner that turns", async ({ gu }) => {
+  await gu.nav("accept");
+  const page = gu.page.locator("[data-gpage]");
+  const id = Number(await page.getAttribute("data-g"));
+  const name = (await page.getAttribute("data-name")) ?? "";
+  await gu.emit("game_started", { id, name, emulator: "Moonlight", background: false, messages: [] });
+  await gu.emit("remote_launch_step", { id, name, host: "PC du salon", state: { step: "connecting" } });
+  const card = gu.page.locator(".remote-launch");
+  await expect(card).toContainText("PC du salon");
+  // The interface is still during a game, the card is not.
+  await expect(gu.page.locator("body")).toHaveClass(/ingame/);
+  await expect(card.locator("li.now .mark")).toHaveCSS("animation-play-state", "running");
+  await expect
+    .poll(() => card.locator(".art img").evaluate((i) => (i as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(0);
+  await test.info().attach("card", { body: await gu.page.screenshot(), contentType: "image/png" });
+  await gu.emit("remote_launch_step", { id, name, host: "PC du salon", state: { step: "streaming" } });
+  await expect(card).toHaveCount(0);
+});

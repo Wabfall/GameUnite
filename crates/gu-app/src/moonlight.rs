@@ -172,78 +172,24 @@ pub fn find_for(platform: Platform, env: &dyn MoonlightEnv) -> Result<Moonlight,
     })
 }
 
-/// The bitrate (kbps) the user chose in Moonlight; `None` when Moonlight picks it itself.
+/// The part of a screen a full-screen window gets, as stream resolution.
 ///
-/// Moonlight keeps its settings with Qt's `QSettings`: the registry on Windows, a preferences
-/// domain on macOS, an ini file on Linux (inside the sandbox for Flatpak).
-pub fn saved_bitrate(kind: &MoonlightKind) -> Option<u32> {
-    let _ = kind;
-    #[cfg(windows)]
-    {
-        use winreg::enums::HKEY_CURRENT_USER;
-        let key = winreg::RegKey::predef(HKEY_CURRENT_USER)
-            .open_subkey(r"Software\Moonlight Game Streaming Project\Moonlight")
-            .ok()?;
-        // Qt writes an int as a DWORD and a bool as a string.
-        let auto: Option<String> = key.get_value("autoadjustbitrate").ok();
-        let bitrate: Option<u32> = key.get_value("bitrate").ok();
-        chosen_bitrate(auto.as_deref(), bitrate.map(|b| b.to_string()).as_deref())
-    }
-    #[cfg(target_os = "macos")]
-    {
-        let read = |name: &str| {
-            let out = std::process::Command::new("/usr/bin/defaults")
-                .args(["read", "com.moonlight-stream.Moonlight", name])
-                .output()
-                .ok()?;
-            out.status
-                .success()
-                .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
-        };
-        chosen_bitrate(
-            read("autoadjustbitrate").as_deref(),
-            read("bitrate").as_deref(),
-        )
-    }
-    #[cfg(target_os = "linux")]
-    {
-        let config = match kind {
-            MoonlightKind::Flatpak => {
-                dirs::home_dir()?.join(".var/app/com.moonlight_stream.Moonlight/config")
-            }
-            MoonlightKind::Exe(_) => dirs::config_dir()?,
-        };
-        let ini =
-            std::fs::read_to_string(config.join("Moonlight Game Streaming Project/Moonlight.conf"))
-                .ok()?;
-        let read = |name: &str| {
-            ini.lines()
-                .filter_map(|l| l.split_once('='))
-                .find(|(k, _)| k.trim() == name)
-                .map(|(_, v)| v.trim())
-        };
-        chosen_bitrate(read("autoadjustbitrate"), read("bitrate"))
-    }
-    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
-    None
-}
-
-/// Only a bitrate set by hand counts: with the automatic one on (or unknown), Moonlight's own
-/// choice follows the resolution of the stream.
-#[cfg_attr(target_os = "android", allow(dead_code))]
-fn chosen_bitrate(auto: Option<&str>, bitrate: Option<&str>) -> Option<u32> {
-    if !matches!(auto?, "0" | "false") {
-        return None;
-    }
-    // The range Moonlight accepts.
-    bitrate?
-        .parse()
-        .ok()
-        .filter(|b| (500..=500_000).contains(b))
+/// A MacBook's screen is 16:10 plus the band around the camera, which full-screen windows leave
+/// out; a stream with that band would be squeezed. Video encoders want even numbers.
+pub fn full_screen(platform: Platform, width: u32, height: u32) -> (u32, u32) {
+    let sixteen_ten = width * 10 / 16;
+    let band = height.saturating_sub(sixteen_ten);
+    let height = if platform == Platform::MacOs && band > 0 && band * 100 <= height * 5 {
+        sixteen_ten
+    } else {
+        height
+    };
+    (width & !1, height & !1)
 }
 
 /// `stream <host> <app>`, plus the resolution and frame rate when GameUnite passes them.
-/// Moonlight then forgets the saved bitrate and computes one, so the user's goes with them.
+/// Moonlight then forgets the saved bitrate and computes one, so the user's goes with them
+/// ([`crate::moonlight_settings`]).
 pub fn stream_args(
     host: &str,
     app: &str,
@@ -277,28 +223,21 @@ impl Moonlight {
         pass_resolution: bool,
         bitrate: Option<u32>,
     ) -> (PathBuf, Vec<String>) {
-        let args = stream_args(host, app, screen, pass_resolution, bitrate);
-        match &self.kind {
-            MoonlightKind::Exe(exe) => (exe.clone(), args),
-            MoonlightKind::Flatpak => {
-                let mut full = vec!["run".to_string(), FLATPAK_ID.to_string()];
-                full.extend(args);
-                (PathBuf::from("flatpak"), full)
-            }
-        }
+        self.with(stream_args(host, app, screen, pass_resolution, bitrate))
     }
-}
 
-impl Moonlight {
+    /// Program and arguments that print the applications of a paired host.
+    pub fn list_command(&self, host: &str) -> (PathBuf, Vec<String>) {
+        self.with(vec!["list".into(), host.into(), "--csv".into()])
+    }
+
     /// Program and arguments of `moonlight pair <host> --pin <pin>`: Moonlight waits until the
     /// host accepts the PIN (GameUnite sends it to the host's streamer, R1), then exits.
     pub fn pair_command(&self, host: &str, pin: &str) -> (PathBuf, Vec<String>) {
-        let args = vec![
-            "pair".to_string(),
-            host.to_string(),
-            "--pin".to_string(),
-            pin.to_string(),
-        ];
+        self.with(vec!["pair".into(), host.into(), "--pin".into(), pin.into()])
+    }
+
+    fn with(&self, args: Vec<String>) -> (PathBuf, Vec<String>) {
         match &self.kind {
             MoonlightKind::Exe(exe) => (exe.clone(), args),
             MoonlightKind::Flatpak => {
@@ -616,14 +555,31 @@ mod tests {
     }
 
     #[test]
-    fn only_a_bitrate_set_by_hand_is_passed() {
-        assert_eq!(chosen_bitrate(Some("0"), Some("30000")), Some(30_000));
-        assert_eq!(chosen_bitrate(Some("false"), Some("30000")), Some(30_000));
-        assert_eq!(chosen_bitrate(Some("1"), Some("30000")), None);
-        assert_eq!(chosen_bitrate(Some("true"), Some("30000")), None);
-        assert_eq!(chosen_bitrate(None, Some("30000")), None);
-        assert_eq!(chosen_bitrate(Some("0"), None), None);
-        assert_eq!(chosen_bitrate(Some("0"), Some("7")), None);
+    fn a_macbooks_camera_band_is_left_out_of_the_stream() {
+        use Platform::*;
+        for (w, h, usable) in [
+            (3024, 1964, 1890),
+            (3456, 2234, 2160),
+            (2560, 1664, 1600),
+            (2880, 1864, 1800),
+        ] {
+            assert_eq!(full_screen(MacOs, w, h), (w, usable));
+        }
+        // Other screens, and the same ones elsewhere, are taken whole.
+        assert_eq!(full_screen(MacOs, 2560, 1600), (2560, 1600));
+        assert_eq!(full_screen(MacOs, 3440, 1440), (3440, 1440));
+        assert_eq!(full_screen(MacOs, 2256, 1504), (2256, 1504), "3:2");
+        assert_eq!(full_screen(Windows, 3024, 1964), (3024, 1964));
+        assert_eq!(full_screen(Linux, 1367, 769), (1366, 768), "even");
+    }
+
+    #[test]
+    fn the_list_command_prints_csv() {
+        let m = Moonlight {
+            kind: MoonlightKind::Flatpak,
+        };
+        let (_, args) = m.list_command("pc");
+        assert_eq!(args, ["run", FLATPAK_ID, "list", "pc", "--csv"]);
     }
 
     #[test]
