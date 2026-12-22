@@ -1041,8 +1041,8 @@ mod tests {
         src.dirs.push(dir("psx", "PlayStation", None));
         src.dirs.push(dir("snes", "Downloads", Some("Loose.zip")));
         let mut p = lib.launch_prefs(id).unwrap().unwrap();
-        let at = |p: &LaunchPrefs| launch_dirs(&src, p, &src.systems[0]).0.display();
-        let roms = |f: &str| tmp.path().join("roms").join(f).display().to_string();
+        let at = |p: &LaunchPrefs| launch_dirs(&src, p, &src.systems[0]).0;
+        let roms = |f: &str| Loc::Path(tmp.path().join("roms").join(f));
         assert_eq!(at(&p), roms("snes"));
         p.path = "Loose.zip".into();
         assert_eq!(at(&p), roms("Downloads"), "a mixed folder names its games");
