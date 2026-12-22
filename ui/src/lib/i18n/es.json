@@ -879,6 +879,8 @@
   "remote.launch.waking": "Despertando {host}",
   "remote.launch.starting": "Iniciando {name} en el anfitrión",
   "remote.launch.streaming": "Abriendo la transmisión",
+  "playing.now": "Partida en curso",
+  "playing.close": "Cerrar el juego",
   "download.pause": "Pausar",
   "download.resume": "Reanudar",
   "download.change_folder": "Cambiar de carpeta",

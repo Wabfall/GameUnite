@@ -879,6 +879,8 @@
   "remote.launch.waking": "正在唤醒 {host}",
   "remote.launch.starting": "正在主机上启动 {name}",
   "remote.launch.streaming": "正在打开串流",
+  "playing.now": "游戏进行中",
+  "playing.close": "关闭游戏",
   "download.pause": "暂停",
   "download.resume": "继续",
   "download.change_folder": "更改文件夹",

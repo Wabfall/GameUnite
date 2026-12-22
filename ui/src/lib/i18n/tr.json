@@ -879,6 +879,8 @@
   "remote.launch.waking": "{host} uyandırılıyor",
   "remote.launch.starting": "{name} ana makinede başlatılıyor",
   "remote.launch.streaming": "Yayın açılıyor",
+  "playing.now": "Oyun devam ediyor",
+  "playing.close": "Oyunu kapat",
   "download.pause": "Duraklat",
   "download.resume": "Sürdür",
   "download.change_folder": "Klasörü değiştir",

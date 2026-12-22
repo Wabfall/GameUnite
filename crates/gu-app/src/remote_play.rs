@@ -24,6 +24,8 @@ pub enum Step {
     Starting,
     /// Moonlight is open.
     Streaming,
+    /// The game runs on the host.
+    Playing,
     Ended {
         #[ts(type = "number")]
         played_s: u64,
@@ -55,6 +57,8 @@ pub trait RemoteLink {
     fn play(&self, game: &str) -> Result<(), String>;
     /// `None`: the host did not answer.
     fn status(&self) -> Option<Status>;
+    /// Closes the game on the host, if it runs.
+    fn quit(&self);
 }
 
 /// Wake-on-LAN for the host's MAC addresses.
@@ -196,15 +200,21 @@ pub fn run(run: RemoteRun<'_>, on_step: &mut dyn FnMut(&Step)) -> Outcome {
         while !stream.exited() {
             if cancel.load(Ordering::SeqCst) {
                 stream.stop();
-                return cancelled(on_step);
+                // Left running, it would refuse the next launch.
+                link.quit();
+                break;
             }
             clock.sleep(Duration::from_millis(200));
             if !ran && clock.now_ms().saturating_sub(asked) >= RUNNING_POLL_MS {
                 ran = link.status().is_some_and(|s| s.running.is_some());
                 asked = clock.now_ms();
+                if ran {
+                    on_step(&Step::Playing);
+                }
             }
         }
-        if cancel.load(Ordering::SeqCst) {
+        // Closed during the game, the time played counts all the same.
+        if !ran && cancel.load(Ordering::SeqCst) {
             return cancelled(on_step);
         }
         let elapsed_s = clock.now_ms().saturating_sub(started) / 1000;
@@ -278,6 +288,7 @@ mod tests {
         status: Status,
         /// The host's last session before this launch.
         earlier: Option<(String, u64)>,
+        quits: Cell<u32>,
     }
 
     impl FakeLink {
@@ -288,6 +299,7 @@ mod tests {
                 played: RefCell::new(Vec::new()),
                 status,
                 earlier: None,
+                quits: Cell::new(0),
             }
         }
     }
@@ -312,6 +324,10 @@ mod tests {
                 s.last_session = self.earlier.clone();
             }
             Some(s)
+        }
+
+        fn quit(&self) {
+            self.quits.set(self.quits.get() + 1);
         }
     }
 
@@ -603,6 +619,81 @@ mod tests {
         assert_eq!(*streamer.asked.borrow(), [Some(5), None]);
     }
 
+    /// Asked to close `after` fake milliseconds.
+    struct ClosingClock<'a> {
+        now: Cell<u64>,
+        after: u64,
+        cancel: &'a AtomicBool,
+    }
+
+    impl Clock for ClosingClock<'_> {
+        fn sleep(&self, d: Duration) {
+            self.now.set(self.now.get() + d.as_millis() as u64);
+            if self.now.get() >= self.after {
+                self.cancel.store(true, Ordering::SeqCst);
+            }
+        }
+
+        fn now_ms(&self) -> u64 {
+            self.now.get()
+        }
+    }
+
+    fn close_after(ms: u64) -> (Outcome, Vec<&'static str>, u32, bool) {
+        let link = FakeLink::new(
+            0,
+            Status {
+                running: Some("Mario".into()),
+                ..Status::default()
+            },
+        );
+        let stopped = std::rc::Rc::new(Cell::new(false));
+        let streamer = FakeStreamer {
+            exits: false,
+            stopped: stopped.clone(),
+        };
+        let cancel = AtomicBool::new(false);
+        let clock = ClosingClock {
+            now: Cell::new(0),
+            after: ms,
+            cancel: &cancel,
+        };
+        let mut steps = Vec::new();
+        let out = run(
+            RemoteRun {
+                link: &link,
+                waker: &FakeWaker(Cell::new(0)),
+                streamer: &streamer,
+                clock: &clock,
+                host_name: "PC",
+                game: "7",
+                game_name: "Mario",
+                cancel: &cancel,
+            },
+            &mut |s: &Step| steps.push(step_name(s)),
+        );
+        (out, steps, link.quits.get(), stopped.get())
+    }
+
+    #[test]
+    fn closing_the_game_here_closes_it_on_the_host_and_keeps_its_time() {
+        let (out, steps, quits, stopped) = close_after(60_000);
+        assert_eq!(out, Outcome::Played(60));
+        assert_eq!(
+            steps,
+            ["connecting", "starting", "streaming", "playing", "ended"]
+        );
+        assert_eq!((quits, stopped), (1, true));
+    }
+
+    #[test]
+    fn cancelling_before_the_game_runs_is_not_a_session() {
+        let (out, steps, quits, stopped) = close_after(1_000);
+        assert_eq!(out, Outcome::Cancelled);
+        assert_eq!(steps, ["connecting", "starting", "streaming", "cancelled"]);
+        assert_eq!((quits, stopped), (1, true));
+    }
+
     #[test]
     fn a_game_left_running_counts_the_time_of_the_stream() {
         let mut link = FakeLink::new(
@@ -657,6 +748,7 @@ mod tests {
             Step::Waking => "waking",
             Step::Starting => "starting",
             Step::Streaming => "streaming",
+            Step::Playing => "playing",
             Step::Ended { .. } => "ended",
             Step::Cancelled => "cancelled",
             Step::Failed { .. } => "failed",

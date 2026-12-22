@@ -899,6 +899,8 @@
   "remote.launch.waking": "Пробуждение {host}",
   "remote.launch.starting": "Запуск {name} на хосте",
   "remote.launch.streaming": "Открытие трансляции",
+  "playing.now": "Игра запущена",
+  "playing.close": "Закрыть игру",
   "download.pause": "Пауза",
   "download.resume": "Продолжить",
   "download.change_folder": "Сменить папку",

@@ -17,11 +17,13 @@ test.describe("launching", () => {
     await expect(gu.page.locator("[data-gpage]")).toHaveAttribute("data-name", "ActRaiser");
     await gu.play();
     await expect(gu.toast).toContainText("Lancement de ActRaiser");
-    // The controller no longer moves the UI during the game.
-    await expect(gu.page.locator("body"))
-      .toHaveClass(/in-game|paused/, { timeout: 5_000 })
-      .catch(() => {});
+    // The game has the screen: the controller no longer moves the menus.
+    const screen = gu.page.locator(".game-screen");
+    await expect(screen).toContainText("Partie en cours");
+    await gu.nav("back");
+    await expect(gu.page.locator("[data-gpage]")).toHaveCount(1);
     await expect(gu.page.locator(".session-end.on")).toContainText("Session terminée", { timeout: 20_000 });
+    await expect(screen).toHaveCount(0);
     const d = await gu.invoke<{ summary: { playCount: number; playtimeS: number } }>("game", {
       id: Number(await gu.page.locator("[data-gpage]").getAttribute("data-g")),
     });
@@ -38,6 +40,17 @@ test.describe("launching", () => {
         },
       )
       .toBe(true);
+  });
+
+  test("the game screen closes the game, after a question", async ({ gu }) => {
+    await gu.play();
+    const screen = gu.page.locator(".game-screen");
+    await expect(screen).toContainText("Partie en cours");
+    await gu.nav("accept");
+    await expect(gu.modal).toContainText("Fermer le jeu : ActRaiser");
+    await gu.modal.locator("button", { hasText: /^Fermer le jeu$/ }).click();
+    await expect(screen).toHaveCount(0, { timeout: 15_000 });
+    await expect(gu.modal).toHaveCount(0);
   });
 
   test("a second launch during a game is refused", async ({ gu }) => {

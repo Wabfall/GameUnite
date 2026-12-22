@@ -879,6 +879,8 @@
   "remote.launch.waking": "{host} を起動中",
   "remote.launch.starting": "ホストで {name} を起動中",
   "remote.launch.streaming": "ストリームを開いています",
+  "playing.now": "プレイ中",
+  "playing.close": "ゲームを終了",
   "download.pause": "一時停止",
   "download.resume": "再開",
   "download.change_folder": "フォルダーを変更",

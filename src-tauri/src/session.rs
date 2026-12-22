@@ -168,6 +168,12 @@ impl RemoteLink for LinkAdapter {
     fn status(&self) -> Option<Status> {
         self.0.status().ok()
     }
+
+    fn quit(&self) {
+        if let Err(e) = self.0.quit() {
+            tracing::info!("closing the game on the host: {e:#}");
+        }
+    }
 }
 
 struct WakeAdapter {
@@ -306,6 +312,16 @@ pub fn launch_remote(app: &AppHandle, id: i64) -> Result<(), LaunchFailure> {
         background: false,
         messages: Vec::new(),
     };
+    // First, so that the interface goes straight to the launch screen.
+    let _ = app.emit(
+        "remote_launch_step",
+        RemoteLaunchEvent {
+            id,
+            name: target.name.clone(),
+            host: paired.name.clone(),
+            state: Step::Connecting,
+        },
+    );
     let _ = app.emit("game_started", &started);
     tracing::info!("remote launch: {} on {}", target.name, paired.name);
     let handle = app.clone();

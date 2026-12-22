@@ -879,6 +879,8 @@
   "remote.launch.waking": "{host} wordt gewekt",
   "remote.launch.starting": "{name} wordt gestart op de host",
   "remote.launch.streaming": "Stream wordt geopend",
+  "playing.now": "Game wordt gespeeld",
+  "playing.close": "Game sluiten",
   "download.pause": "Pauzeren",
   "download.resume": "Hervatten",
   "download.change_folder": "Andere map",
