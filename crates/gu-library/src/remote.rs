@@ -1,6 +1,6 @@
 //! A paired host's games in this library: remote rows, or a local row that points at the host.
 
-use crate::import::{rebuild_fts, replace_media};
+use crate::import::{follow_names, rebuild_fts, replace_media};
 use crate::{sort_name, Library, Result};
 use gu_core::MediaKind;
 use rusqlite::{params, OptionalExtension, Transaction};
@@ -106,6 +106,7 @@ impl Library {
         }
         report.missing = mark_missing(&tx, host_id, &seen, now)?;
         clear_gone_alts(&tx, host_id, &merged)?;
+        follow_names(&tx)?;
         rebuild_fts(&tx)?;
         tx.commit()?;
         Ok(report)

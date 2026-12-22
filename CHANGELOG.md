@@ -8,8 +8,25 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 
 - Remote play: GameUnite uses the Moonlight, Sunshine or Apollo already there, or installs them, and pairs them without a PIN to type.
 
+- Search understands joined words, initials, years, numbers in Roman or Arabic figures and small typing mistakes: `mariokart`, `gta 5`, `ff7`, `botw`.
+
+### Changed
+
+- Updates and add-on content are no longer listed as games, on any console, and neither are system files or the parts of a disc.
+- Two copies of the same game stay two games; a ROM hack is shown under its own name.
+
 ### Fixed
 
+- Emulators: GameUnite looks at the processor a program is built for (Intel or AMD, Apple Silicon, ARM). It starts the build made for this device, never pairs an emulator with cores of another processor, says so when only that is left, and installs the right version. This is why retro games did not start on Macs with an Intel RetroArch.
+- Emulators already on the device are no longer announced as missing.
+- An installed PC game is no longer hidden by an entry of the same name in another store.
+- An empty game file says so instead of opening an emulator on a black screen.
+- Collections made by GameUnite (Mario, Pokémon, Animal Crossing…) take in every game of the series, also the ones added later. Games removed by hand stay out.
+- Genres written differently by two sources are one genre; consoles removed from the disk leave the library.
+- Settings › Shared consoles opens again, an empty list can be closed, and values still being read show "…" instead of 0.
+- The home's emulator banner no longer covers the game's logo or its Play button, and a tile's caption no longer touches the next row.
+- "Surprise me" on an empty page picks from the whole library.
+- Texts: a Mac is called a Mac, consoles have their full names, and a failed update check says what to do.
 - The tabs stay centred while games are scraped or downloaded.
 - "Start in full screen" works every time, also when GameUnite comes back after a game.
 

@@ -1,6 +1,7 @@
 //! Emulator and core search with ES-DE's find rules.
 
 use crate::{HostEnv, LaunchError};
+use gu_core::arch::{self, Arch};
 use gu_esde::find_rules::{FindRules, RuleKind};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -91,6 +92,11 @@ pub fn find_emulator(
                 RuleKind::CorePath => None,
             };
             if let Some(path) = hit {
+                // A build for another processor (an ARM emulator on an Intel PC): look on.
+                if let Some(built) = program_arch(&path).filter(|a| !a.runs_here()) {
+                    tried.push(format!("{} ({built})", path.display()));
+                    continue;
+                }
                 return Ok(Found {
                     path,
                     args: extra.map(str::to_string),
@@ -102,7 +108,48 @@ pub fn find_emulator(
     Err(LaunchError::EmulatorNotFound { name: key, tried })
 }
 
-/// Full path of `file` in the first `corepath` folder that has it.
+/// What the emulator at `path` runs as on this machine; `None` when its header says nothing
+/// (a script, an Android package).
+pub fn program_arch(path: &Path) -> Option<Arch> {
+    let exe = crate::spawn::bundle_executable(path).unwrap_or_else(|| path.to_path_buf());
+    arch::program_arch(&exe)
+}
+
+/// Every `corepath` folder of the rules, in order, for this emulator.
+pub fn core_dirs(
+    rules: &FindRules,
+    name: &str,
+    emulator: &Path,
+    espath: Option<&Path>,
+    env: &dyn HostEnv,
+) -> Result<Vec<PathBuf>, LaunchError> {
+    let key = name.to_uppercase();
+    let list = rules
+        .cores
+        .get(&key)
+        .ok_or(LaunchError::NoRuleForCore(key))?;
+    let emudir = emulator
+        .parent()
+        .unwrap_or(Path::new(""))
+        .to_string_lossy()
+        .into_owned();
+    Ok(list
+        .iter()
+        .filter(|r| r.kind == RuleKind::CorePath)
+        .flat_map(|r| &r.entries)
+        .filter_map(|entry| {
+            expand(
+                &entry.replace("%EMUPATH%", &emudir),
+                espath,
+                env.home().as_deref(),
+            )
+        })
+        .map(PathBuf::from)
+        .collect())
+}
+
+/// Full path of `file` in the first `corepath` folder that has it, built for the architecture
+/// the emulator runs as.
 pub fn find_core(
     rules: &FindRules,
     name: &str,
@@ -111,35 +158,37 @@ pub fn find_core(
     espath: Option<&Path>,
     env: &dyn HostEnv,
 ) -> Result<PathBuf, LaunchError> {
-    let key = name.to_uppercase();
-    let list = rules
-        .cores
-        .get(&key)
-        .ok_or_else(|| LaunchError::NoRuleForCore(key.clone()))?;
-    let emudir = emulator
-        .parent()
-        .unwrap_or(Path::new(""))
-        .to_string_lossy()
-        .into_owned();
+    let runs = program_arch(emulator);
     let mut tried = Vec::new();
-    for rule in list.iter().filter(|r| r.kind == RuleKind::CorePath) {
-        for entry in &rule.entries {
-            let Some(dir) = expand(
-                &entry.replace("%EMUPATH%", &emudir),
-                espath,
-                env.home().as_deref(),
-            ) else {
-                continue;
-            };
-            let candidate = Path::new(&dir).join(file);
-            tried.push(candidate.to_string_lossy().into_owned());
-            if env.exists(&candidate) {
-                return Ok(candidate);
+    let mut other = None;
+    for dir in core_dirs(rules, name, emulator, espath, env)? {
+        let candidate = dir.join(file);
+        tried.push(candidate.to_string_lossy().into_owned());
+        if !env.exists(&candidate) {
+            continue;
+        }
+        match runs {
+            Some(runs) if !arch::loads_in(&candidate, runs) => {
+                other.get_or_insert((candidate, runs));
             }
+            _ => return Ok(candidate),
         }
     }
+    if let Some((core, runs)) = other {
+        let built = arch::archs(&core).unwrap_or_default();
+        return Err(LaunchError::CoreArchitecture {
+            file: file.to_string(),
+            core: built
+                .iter()
+                .map(|a| a.name())
+                .collect::<Vec<_>>()
+                .join(" + "),
+            emulator: "RetroArch".into(),
+            runs,
+        });
+    }
     Err(LaunchError::CoreNotFound {
-        name: key,
+        name: name.to_uppercase(),
         file: file.to_string(),
         tried,
     })
@@ -150,6 +199,91 @@ pub(crate) mod tests {
     use super::*;
     use gu_esde::find_rules::parse_find_rules;
     use std::collections::{HashMap, HashSet};
+
+    fn elf(machine: u16) -> Vec<u8> {
+        let mut v = vec![0u8; 64];
+        v[..4].copy_from_slice(b"\x7fELF");
+        v[18..20].copy_from_slice(&machine.to_le_bytes());
+        v
+    }
+
+    /// The header number (ELF) of this machine's architecture.
+    fn host_elf() -> u16 {
+        match Arch::host() {
+            Arch::Arm64 => 183,
+            _ => 62,
+        }
+    }
+
+    #[test]
+    fn a_core_of_another_architecture_is_passed_over_then_named() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (exe, a, b) = (
+            tmp.path().join("retroarch"),
+            tmp.path().join("a"),
+            tmp.path().join("b"),
+        );
+        std::fs::write(&exe, elf(host_elf())).unwrap();
+        for d in [&a, &b] {
+            std::fs::create_dir_all(d).unwrap();
+        }
+        // PowerPC: nobody's architecture here.
+        std::fs::write(a.join("snes9x_libretro.so"), elf(21)).unwrap();
+        let mut rules = FindRules::default();
+        rules.cores.insert(
+            "RETROARCH".into(),
+            vec![gu_esde::find_rules::Rule {
+                kind: RuleKind::CorePath,
+                entries: vec![
+                    a.to_string_lossy().into_owned(),
+                    b.to_string_lossy().into_owned(),
+                ],
+            }],
+        );
+        let find = || {
+            find_core(
+                &rules,
+                "RETROARCH",
+                &exe,
+                "snes9x_libretro.so",
+                None,
+                &crate::RealEnv,
+            )
+        };
+        match find() {
+            Err(LaunchError::CoreArchitecture { runs, .. }) => assert_eq!(runs, Arch::host()),
+            other => panic!("{other:?}"),
+        }
+        std::fs::write(b.join("snes9x_libretro.so"), elf(host_elf())).unwrap();
+        assert_eq!(find().unwrap(), b.join("snes9x_libretro.so"));
+    }
+
+    #[test]
+    fn a_build_for_another_processor_is_passed_over() {
+        let foreign = match Arch::host() {
+            // Windows and macOS on ARM translate Intel programs, Linux does not.
+            Arch::Arm64 if cfg!(target_os = "linux") => 62,
+            Arch::Arm64 => return,
+            _ => 183,
+        };
+        let tmp = tempfile::tempdir().unwrap();
+        let (bad, good) = (tmp.path().join("bad"), tmp.path().join("good"));
+        std::fs::write(&bad, elf(foreign)).unwrap();
+        std::fs::write(&good, elf(host_elf())).unwrap();
+        let mut rules = FindRules::default();
+        rules.emulators.insert(
+            "PCSX2".into(),
+            vec![gu_esde::find_rules::Rule {
+                kind: RuleKind::StaticPath,
+                entries: vec![
+                    bad.to_string_lossy().into_owned(),
+                    good.to_string_lossy().into_owned(),
+                ],
+            }],
+        );
+        let found = find_emulator(&rules, "PCSX2", None, &crate::RealEnv).unwrap();
+        assert_eq!(found.path, good);
+    }
 
     #[derive(Default)]
     pub struct FakeEnv {

@@ -1,4 +1,4 @@
-import type { Component } from "svelte";
+import type { Component, Snippet } from "svelte";
 import type { CollectionRow } from "../lib/bindings/CollectionRow";
 import type { GameSummary } from "../lib/bindings/GameSummary";
 import type { HomeRow } from "../lib/bindings/HomeRow";
@@ -16,6 +16,8 @@ export type LayoutProps = {
   track?: HTMLElement;
   rowTitle: (r: HomeRow) => string;
   continueSub: (g: GameSummary) => string;
+  /** Said at the top of a layout that scrolls; elsewhere Home shows it over the page. */
+  notice?: Snippet;
 };
 
 export type Layout = Component<LayoutProps, Record<string, never>, "track">;

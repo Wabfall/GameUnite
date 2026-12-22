@@ -2,7 +2,7 @@
 
 use super::DiscoverEnv;
 use crate::detect::HostOs;
-use crate::known::identify;
+use crate::known::{identify, is_tool};
 use std::path::{Path, PathBuf};
 
 fn is_exe(p: &Path, host: HostOs) -> bool {
@@ -29,7 +29,7 @@ fn emulator_exe(env: &dyn DiscoverEnv, p: &Path, host: HostOs) -> Option<PathBuf
     if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("app")) && env.is_dir(p) {
         return app_executable(env, p);
     }
-    if !env.is_dir(p) && is_exe(p, host) && identify(p).is_some() {
+    if !env.is_dir(p) && is_exe(p, host) && !is_tool(p) && identify(p).is_some() {
         return Some(p.to_path_buf());
     }
     None

@@ -22,6 +22,10 @@ pub fn words(text: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut cur = String::new();
     for c in text.chars().flat_map(char::to_lowercase).map(fold) {
+        // macOS writes `é` as `e` and a combining accent in file names.
+        if ('\u{300}'..='\u{36f}').contains(&c) {
+            continue;
+        }
         if c.is_alphanumeric() {
             cur.push(c);
         } else if !matches!(c, '\'' | '’') && !cur.is_empty() {
@@ -202,6 +206,11 @@ pub fn without_disc(name: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn decomposed_accents_are_the_same_word() {
+        assert_eq!(words("Poke\u{301}mon Rubis"), words("Pokémon Rubis"));
+    }
 
     #[test]
     fn stems_lose_only_a_real_extension() {

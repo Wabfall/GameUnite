@@ -1,26 +1,32 @@
 //! RetroArch cores from the libretro buildbot. The buildbot publishes no SHA-256: integrity
 //! is TLS plus the CRC32 of its `.index-extended` (spec emulation §5.5).
 
+use gu_core::arch::Arch;
 use gu_http::Http;
 use std::path::{Path, PathBuf};
 
-pub const BUILDBOT: &str = "https://buildbot.libretro.com/nightly/windows/x86_64/latest/";
+#[cfg(test)]
+const BUILDBOT: &str = "https://buildbot.libretro.com/nightly/windows/x86_64/latest/";
 
-/// The buildbot folder of this platform's cores. macOS takes the architecture GameUnite runs
-/// as: the universal RetroArch it installs runs natively, so its cores must match.
-pub fn buildbot() -> String {
-    let arch = if std::env::consts::ARCH == "aarch64" {
-        "arm64"
-    } else {
-        "x86_64"
-    };
-    if cfg!(target_os = "macos") {
-        format!("https://buildbot.libretro.com/nightly/apple/osx/{arch}/latest/")
-    } else if cfg!(target_os = "linux") {
-        format!("https://buildbot.libretro.com/nightly/linux/{arch}/latest/")
-    } else {
-        BUILDBOT.to_string()
-    }
+/// The buildbot folder of the cores of an architecture on this platform: the one the RetroArch
+/// that loads them runs as.
+pub fn buildbot(arch: Arch) -> Option<String> {
+    buildbot_on(std::env::consts::OS, arch)
+        .map(|path| format!("https://buildbot.libretro.com/nightly/{path}/latest/"))
+}
+
+fn buildbot_on(os: &str, arch: Arch) -> Option<&'static str> {
+    Some(match (os, arch) {
+        ("macos", Arch::Arm64) => "apple/osx/arm64",
+        ("macos", Arch::X86_64) => "apple/osx/x86_64",
+        ("linux", Arch::X86_64) => "linux/x86_64",
+        ("linux", Arch::X86) => "linux/x86",
+        ("linux", Arch::Arm64) => "linux/aarch64",
+        ("linux", Arch::Arm) => "linux/armv7-neon-hf",
+        ("windows", Arch::X86_64) => "windows/x86_64",
+        ("windows", Arch::X86) => "windows/x86",
+        _ => return None,
+    })
 }
 
 /// Extension of a core on this platform.
@@ -79,8 +85,14 @@ pub fn parse_index(text: &str) -> Vec<CoreFile> {
 
 /// Downloads `<core>.zip` from this platform's buildbot into `cores` (`core` in any platform's
 /// form: `snes9x_libretro.dll` becomes `snes9x_libretro.dylib` on macOS).
-pub fn install_core(http: &dyn Http, core: &str, cores: &Path) -> Result<PathBuf, String> {
-    install_core_from(http, &buildbot(), &core_file(core), cores)
+pub fn install_core(
+    http: &dyn Http,
+    core: &str,
+    arch: Arch,
+    cores: &Path,
+) -> Result<PathBuf, String> {
+    let base = buildbot(arch).ok_or_else(|| format!("no cores for {arch} on this system"))?;
+    install_core_from(http, &base, &core_file(core), cores)
 }
 
 /// `install_core` from a given buildbot folder, with the exact file name.
@@ -200,6 +212,22 @@ mod tests {
     }
 
     #[test]
+    fn cores_follow_the_architecture_of_retroarch() {
+        for (os, arch, want) in [
+            ("macos", Arch::Arm64, Some("apple/osx/arm64")),
+            ("macos", Arch::X86_64, Some("apple/osx/x86_64")),
+            ("windows", Arch::X86, Some("windows/x86")),
+            ("windows", Arch::X86_64, Some("windows/x86_64")),
+            ("windows", Arch::Arm64, None),
+            ("linux", Arch::Arm64, Some("linux/aarch64")),
+        ] {
+            assert_eq!(buildbot_on(os, arch), want, "{os} {arch:?}");
+        }
+        assert!(buildbot(Arch::host())
+            .is_some_and(|u| u.starts_with("https://buildbot.libretro.com/nightly/")));
+    }
+
+    #[test]
     fn core_files_follow_the_platform() {
         let want = format!("snes9x_libretro{CORE_EXT}");
         for name in [
@@ -210,9 +238,7 @@ mod tests {
         ] {
             assert_eq!(core_file(name), want, "{name}");
         }
-        assert!(buildbot().starts_with("https://buildbot.libretro.com/nightly/"));
         if cfg!(target_os = "macos") {
-            assert!(buildbot().contains("/apple/osx/"));
             assert!(
                 cores_dir(Path::new("/x")).ends_with("Library/Application Support/RetroArch/cores")
             );

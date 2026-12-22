@@ -20,7 +20,7 @@
           await ui.setSetting(it.path, it.options[Number(id)].value);
         },
       });
-    } else if (it.kind === "action") {
+    } else if (it.kind === "action" && !it.busy) {
       await it.run();
     }
   }
@@ -36,6 +36,7 @@
       <button
         class="fx set-item"
         class:danger={it.kind === "action" && it.danger}
+        aria-busy={it.kind === "action" && it.busy ? "true" : undefined}
         data-item={it.id}
         tabindex="-1"
         onclick={() => activate(it)}

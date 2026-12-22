@@ -62,7 +62,11 @@ export function failureView(f: LaunchFailure): LaunchErrorView {
       ? t("launch.not_found")
       : f.kind === "blocked"
         ? t("launch.blocked", { message: f.message })
-        : f.message;
+        : f.kind === "empty_file"
+          ? t("game.warn.rom_empty")
+          : f.kind === "architecture" && f.arch
+            ? t("launch.arch", { emulator: f.arch.emulator, runs: f.arch.runs, core: f.arch.core })
+            : f.message;
   return {
     id: f.id,
     name: f.name,

@@ -204,7 +204,6 @@ pub fn install_any(
     dest_dirs: &[PathBuf],
     replace: bool,
 ) -> Result<InstalledApp, MacError> {
-    let dest = choose_destination(dest_dirs)?;
     if is_dmg(archive) {
         let mount = tempfile::Builder::new()
             .prefix("gameunite-dmg-")
@@ -216,6 +215,7 @@ pub fn install_any(
             _temp: mount,
         };
         let source = find_bundle(_guard.point.as_path(), app)?;
+        let dest = choose_destination(dest_dirs, source.file_name(), replace)?;
         let bundle = copy_bundle(&source, &dest, replace)?;
         let exe = find_executable(&bundle)?;
         Ok(InstalledApp { bundle, exe })
@@ -226,6 +226,7 @@ pub fn install_any(
             .map_err(other)?;
         extract_archive(archive, staging.path())?;
         let source = find_bundle(staging.path(), app)?;
+        let dest = choose_destination(dest_dirs, source.file_name(), replace)?;
         let bundle = copy_bundle(&source, &dest, replace)?;
         let exe = find_executable(&bundle)?;
         Ok(InstalledApp { bundle, exe })
@@ -245,8 +246,23 @@ fn is_tar_xz(path: &Path) -> bool {
     name.ends_with(".tar.xz") || name.ends_with(".txz")
 }
 
-fn choose_destination(dest_dirs: &[PathBuf]) -> Result<PathBuf, MacError> {
+/// The first writable folder. The user's own copy is never replaced: when it is built for
+/// another processor (an Intel app on Apple Silicon), the next folder takes the native one.
+fn choose_destination(
+    dest_dirs: &[PathBuf],
+    bundle: Option<&std::ffi::OsStr>,
+    replace: bool,
+) -> Result<PathBuf, MacError> {
+    let foreign = |dir: &Path| {
+        !replace
+            && bundle
+                .and_then(|name| gu_core::arch::program_arch(&dir.join(name)))
+                .is_some_and(|a| a != gu_core::arch::Arch::host())
+    };
     for dir in dest_dirs {
+        if foreign(dir) {
+            continue;
+        }
         if !dir.exists() && std::fs::create_dir_all(dir).is_err() {
             continue;
         }

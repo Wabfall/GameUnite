@@ -1,5 +1,6 @@
 //! Full-text search and "in the same spirit" recommendations.
 
+use crate::loose::Title;
 use crate::query::{summary_from_row, GameSummary, SUMMARY_SELECT};
 use crate::{Library, Result};
 use gu_core::GameId;
@@ -15,11 +16,10 @@ pub fn fts_query(text: &str) -> Option<String> {
     (!terms.is_empty()).then(|| terms.join(" "))
 }
 
-pub fn genres(genre: &str) -> HashSet<String> {
-    genre
-        .split(['/', ',', ';'])
-        .map(|s| s.trim().to_lowercase())
-        .filter(|s| !s.is_empty())
+fn genres(genre: &str) -> HashSet<String> {
+    crate::genre::parts(genre)
+        .iter()
+        .map(|p| crate::genre::key(p))
         .collect()
 }
 
@@ -43,8 +43,66 @@ impl Library {
              ORDER BY bm25(games_fts, 10.0, 4.0, 2.0, 2.0, 1.0, 1.0) LIMIT ?2 OFFSET ?3"
         );
         let mut stmt = self.conn.prepare(&sql)?;
-        let rows = stmt.query_map(rusqlite::params![query, limit, offset], summary_from_row)?;
-        Ok(rows.collect::<rusqlite::Result<_>>()?)
+        let mut page: Vec<GameSummary> = stmt
+            .query_map(rusqlite::params![query, limit, offset], summary_from_row)?
+            .collect::<rusqlite::Result<_>>()?;
+        let room = (limit as usize).saturating_sub(page.len());
+        if room > 0 {
+            let exact: HashSet<i64> = self
+                .conn
+                .prepare(&format!(
+                    "SELECT g.id FROM games g JOIN games_fts ON games_fts.rowid = g.id \
+                     WHERE games_fts MATCH ?1 AND {visible}"
+                ))?
+                .query_map([&query], |r| r.get(0))?
+                .collect::<rusqlite::Result<_>>()?;
+            let skip = (offset as usize).saturating_sub(exact.len());
+            for id in self
+                .loose_search(text, &visible, &exact)?
+                .into_iter()
+                .skip(skip)
+                .take(room)
+            {
+                page.extend(self.summary(id)?);
+            }
+        }
+        Ok(page)
+    }
+
+    /// Games the full-text search does not find, after the ones it does: words written
+    /// together, initials, years; near words only when nothing else matches.
+    fn loose_search(&self, text: &str, visible: &str, exact: &HashSet<i64>) -> Result<Vec<GameId>> {
+        let query = gu_core::title::words(text);
+        let titles: Vec<Title> = self
+            .conn
+            .prepare(&format!(
+                "SELECT g.id, g.name, s.full_name, COALESCE(substr(g.release_date, 1, 4), '') \
+                 FROM games g JOIN systems s ON s.id = g.system_id WHERE {visible} \
+                 ORDER BY g.sort_name, g.id"
+            ))?
+            .query_map([], |r| {
+                Ok(Title::new(
+                    r.get(0)?,
+                    &r.get::<_, String>(1)?,
+                    &r.get::<_, String>(2)?,
+                    &r.get::<_, String>(3)?,
+                ))
+            })?
+            .collect::<rusqlite::Result<_>>()?;
+        let find = |typo: bool| {
+            let mut found: Vec<(u32, i64)> = titles
+                .iter()
+                .filter(|t| !exact.contains(&t.id))
+                .filter_map(|t| Some((t.rank(&query, typo)?, t.id)))
+                .collect();
+            found.sort_by_key(|(rank, _)| *rank);
+            found.into_iter().map(|(_, id)| id).collect::<Vec<_>>()
+        };
+        let found = find(false);
+        if found.is_empty() && exact.is_empty() {
+            return Ok(find(true));
+        }
+        Ok(found)
     }
 
     /// Score: shared collections × 3, shared genres × 2, rating × 2,
@@ -190,6 +248,23 @@ mod tests {
             "system name is searchable, words are ANDed"
         );
         assert!(names("  \"* ").is_empty());
+    }
+
+    #[test]
+    fn search_finds_what_players_type() {
+        let lib = lib();
+        let names = |q: &str, offset: u32| {
+            lib.search(q, offset, 10)
+                .unwrap()
+                .into_iter()
+                .map(|g| g.name)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(names("mariokart", 0), vec!["Mario Kart"]);
+        assert_eq!(names("gs", 0), vec!["Golden Sun"]);
+        assert_eq!(names("goldne sun", 0), vec!["Golden Sun"]);
+        assert!(names("mariokart", 1).is_empty(), "the next page is empty");
+        assert_eq!(names("pok", 1).len(), 1, "no game twice over the pages");
     }
 
     #[test]

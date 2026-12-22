@@ -47,6 +47,7 @@ describe("launch views", () => {
       tried: ["C:\\a.exe"],
       alternatives: ["B"],
       install: null,
+      arch: null,
     };
     expect(isFailure(f)).toBe(true);
     expect(isFailure("text")).toBe(false);
@@ -59,6 +60,21 @@ describe("launch views", () => {
     );
   });
 
+  it("explains an emulator and a core built for different processors", () => {
+    const v = failureView({
+      id: 1,
+      name: "Zelda",
+      kind: "architecture",
+      message: "raw",
+      tried: [],
+      alternatives: [],
+      install: { id: "retroarch", name: "RetroArch", guided: false, core: null },
+      arch: { emulator: "RetroArch", runs: "Intel", core: "Apple Silicon" },
+    });
+    expect(v.text).toContain("RetroArch est prévu pour Intel, mais son cœur pour Apple Silicon");
+    expect(v.install?.id).toBe("retroarch");
+  });
+
   it("offers to install the missing emulator", () => {
     const v = failureView({
       id: 1,
@@ -68,6 +84,7 @@ describe("launch views", () => {
       tried: [],
       alternatives: [],
       install: { id: "pcsx2", name: "PCSX2", guided: false, core: null },
+      arch: null,
     });
     expect(v.install).toEqual({ id: "pcsx2", label: "Installer PCSX2", core: null, guided: false });
   });

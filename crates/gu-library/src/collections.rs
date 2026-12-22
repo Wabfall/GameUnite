@@ -88,8 +88,8 @@ impl Library {
         self.check_name(name, None)?;
         let order = self.next_order()?;
         let id = self.conn.query_row(
-            "INSERT INTO collections (name, kind, sort_order, source) \
-             VALUES (?1, 'custom', ?2, 'gameunite') RETURNING id",
+            "INSERT INTO collections (name, kind, sort_order, source, follows_name) \
+             VALUES (?1, 'custom', ?2, 'gameunite', 0) RETURNING id",
             params![name, order],
             |r| r.get(0),
         )?;
@@ -156,6 +156,10 @@ impl Library {
         }
         if on {
             self.conn.execute(
+                "DELETE FROM collection_removed WHERE collection_id = ?1 AND game_id = ?2",
+                params![id, game],
+            )?;
+            self.conn.execute(
                 "INSERT OR IGNORE INTO collection_games (collection_id, game_id, position) VALUES (?1, ?2, \
                  (SELECT COALESCE(MAX(position), -1) + 1 FROM collection_games WHERE collection_id = ?1))",
                 params![id, game],
@@ -163,6 +167,10 @@ impl Library {
         } else {
             self.conn.execute(
                 "DELETE FROM collection_games WHERE collection_id = ?1 AND game_id = ?2",
+                params![id, game],
+            )?;
+            self.conn.execute(
+                "INSERT OR IGNORE INTO collection_removed (collection_id, game_id) VALUES (?1, ?2)",
                 params![id, game],
             )?;
         }

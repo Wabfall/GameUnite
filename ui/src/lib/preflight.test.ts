@@ -11,6 +11,7 @@ const choice = (current: string | null, options: [string, boolean][]): EmulatorC
 });
 const line = (system: string, state: string, required = true, folder: string | null = "/bios"): BiosLine => ({
   system,
+  systemName: system,
   name: "scph1001.bin",
   state,
   folder,

@@ -38,6 +38,10 @@ patchs = "patchs"
 registre = "registre"
 seconde = "seconde"
 sur = "sur"
+# Genre names in German and Portuguese; a typing mistake the search forgives.
+plattform = "plattform"
+esportes = "esportes"
+assasin = "assasin"
 # Names and abbreviations: CC-BY-NC-ND, Origin's OFR ids, emulators (INES, NooDS, Nestopia UE), "ANDed",
 # the .sav extension, a two-byte test body.
 nd = "nd"

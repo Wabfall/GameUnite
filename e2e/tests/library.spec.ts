@@ -55,6 +55,13 @@ test.describe("systems and lists", () => {
     await expect(gu.view.locator(".p-head")).toContainText("De A à Z");
   });
 
+  test("a search suggestion leads to its first answer", async ({ gu }) => {
+    await gu.tab("search");
+    await gu.view.locator(".chips .fx").last().click();
+    await expect(gu.view.locator(".chips")).toHaveCount(0);
+    await expect(gu.view.locator(".grid .fx.f")).toHaveCount(1);
+  });
+
   test("chips: Top rated, Favorites, sort", async ({ gu }) => {
     await gu.tab("systems");
     await gu.view.locator('.fx[data-sys="snes"]').click();

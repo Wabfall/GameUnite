@@ -203,6 +203,9 @@ pub fn prepare_at(
             },
         });
     }
+    if rom_issue(src, lib, id)? == Some(crate::rom_check::RomIssue::Empty) {
+        return Err(crate::rom_check::EmptyFile.into());
+    }
     // Android: a Steam or GOG game starts in GameNative, installed on this device or not.
     #[cfg(target_os = "android")]
     if p.system_id == PC_SYSTEM {
@@ -884,6 +887,8 @@ mod tests {
             rom_issue(&src, &lib, id).unwrap(),
             Some(crate::rom_check::RomIssue::Empty)
         );
+        let error = prepare(&src, &lib, id, None, &FakeHost::default()).unwrap_err();
+        assert!(error.is::<crate::rom_check::EmptyFile>(), "{error:#}");
         std::fs::write(tmp.path().join("roms/snes/A.zip"), b"PK\x03\x04").unwrap();
         assert_eq!(rom_issue(&src, &lib, id).unwrap(), None);
         // A file that cannot be read says nothing.

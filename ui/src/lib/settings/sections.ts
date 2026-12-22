@@ -86,73 +86,78 @@ export const emptyContext = (): SectionCtx => ({
   hasCode: false,
 });
 
-export async function loadContext(): Promise<SectionCtx> {
-  const [
-    themes,
-    systems,
-    collections,
-    scripts,
-    about,
-    warnings,
-    home,
-    mode,
-    inputMap,
-    quality,
-    cheevosUser,
-    stores,
-    remoteDevices,
-    remoteStatus,
-    remoteFound,
-    remoteClientHosts,
-    apollo,
-    roots,
-    unrecognised,
-    setup,
-  ] = await Promise.all([
-    api.themes().catch(() => []),
-    api.systemList().catch(() => []),
-    api.collections(true).catch(() => []),
-    api.eventScripts().catch(() => []),
-    api.about().catch(() => null),
-    api.importWarnings().catch(() => []),
-    api.homeSpec().catch(() => null),
-    api.modeState().catch(() => null),
-    api.inputMap().catch(() => null),
-    api.qualityInfo().catch(() => null),
-    api.cheevosAccount().catch(() => null),
-    api.storesStatus().catch(() => null),
-    api.remoteDevices().catch(() => []),
-    api.remoteStatus().catch(() => null),
-    api.remoteDiscovered().catch(() => []),
-    api.remoteHosts().catch(() => []),
-    api.remoteApolloStatus().catch(() => null),
-    api.rootsList().catch(() => []),
-    api.unrecognisedList().catch(() => []),
-    api.setupState().catch(() => null),
-  ]);
-  return {
-    themes,
-    systems,
-    collections,
-    scripts,
-    about,
-    warnings,
-    home,
-    inputMap,
-    quality,
-    cheevosUser,
-    stores,
-    remoteDevices,
-    remoteStatus,
-    remoteFound,
-    remoteClientHosts,
-    apollo,
-    roots,
-    unrecognised,
-    setup,
-    theme: null,
-    hasCode: mode?.hasCode ?? false,
-  };
+type Part = keyof SectionCtx;
+
+/** Everything a section reads besides settings.json, each with what it shows when it fails. */
+const LOADERS: { [K in Part]?: () => Promise<SectionCtx[K]> } = {
+  themes: () => api.themes().catch(() => []),
+  systems: () => api.systemList().catch(() => []),
+  collections: () => api.collections(true).catch(() => []),
+  scripts: () => api.eventScripts().catch(() => []),
+  about: () => api.about().catch(() => null),
+  warnings: () => api.importWarnings().catch(() => []),
+  home: () => api.homeSpec().catch(() => null),
+  hasCode: () =>
+    api
+      .modeState()
+      .then((m) => m.hasCode)
+      .catch(() => false),
+  inputMap: () => api.inputMap().catch(() => null),
+  quality: () => api.qualityInfo().catch(() => null),
+  cheevosUser: () => api.cheevosAccount().catch(() => null),
+  stores: () => api.storesStatus().catch(() => null),
+  remoteDevices: () => api.remoteDevices().catch(() => []),
+  remoteStatus: () => api.remoteStatus().catch(() => null),
+  remoteFound: () => api.remoteDiscovered().catch(() => []),
+  remoteClientHosts: () => api.remoteHosts().catch(() => []),
+  apollo: () => api.remoteApolloStatus().catch(() => null),
+  roots: () => api.rootsList().catch(() => []),
+  unrecognised: () => api.unrecognisedList().catch(() => []),
+  setup: () => api.setupState().catch(() => null),
+};
+
+/** Reads everything again, handing over each part as soon as it is there: one slow answer (a
+ * search for hosts, an account) does not hold the others back. */
+export async function loadContext(onPart: (part: Partial<SectionCtx>) => void): Promise<void> {
+  await Promise.all(
+    Object.entries(LOADERS).map(async ([key, read]) => {
+      onPart({ [key]: await read() });
+    }),
+  );
+}
+
+/** Lines whose value comes from the context: until it is read they show "…", never a false zero. */
+const FROM: Partial<Record<SectionId, Record<string, Part>>> = {
+  emulators: { perSystem: "systems" },
+  quality: { screen: "quality", gpu: "quality" },
+  cheevos: { account: "cheevosUser" },
+  library: { roots: "roots", unrecognised: "unrecognised", systems: "systems", warnings: "warnings" },
+  stores: { steamAccount: "stores", epicAccount: "stores", gogAccount: "stores" },
+  remote: { remoteFoundNone: "remoteFound", remoteClientNone: "remoteClientHosts" },
+  host: {
+    remoteSystems: "systems",
+    remoteFingerprint: "remoteStatus",
+    remoteApollo: "apollo",
+    remoteApolloAdd: "apollo",
+    remoteDevicesNone: "remoteDevices",
+  },
+  parental: { code: "hasCode", kidCollections: "collections", kidRows: "home" },
+  theme: { rows: "home" },
+  about: { version: "about", check: "about", skipped: "setup" },
+};
+
+/** Lines that open a page reading its own data: usable at once, whatever their value waits for. */
+const OPENERS: ReadonlySet<string> = new Set(["roots", "unrecognised", "systems", "kidRows", "rows", "check"]);
+
+/** The lines of a section, those still waiting for their data marked as such. */
+export function pendingItems(id: SectionId, items: Item[], loaded: ReadonlySet<string>): Item[] {
+  const from = FROM[id] ?? {};
+  return items.map((i) => {
+    const part = from[i.id];
+    if (!part || loaded.has(part)) return i;
+    if (i.kind === "action") return { ...i, value: "…", busy: !OPENERS.has(i.id) };
+    return i.kind === "info" ? { ...i, value: "…" } : i;
+  });
 }
 
 const toggle = (id: string, label: string, path: string, needs?: Need): Item => ({
@@ -636,7 +641,8 @@ function remoteItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
 function hostItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
   const systems = [
     { value: "pcgames", label: t("set.remote.pc") },
-    ...c.systems.filter((x) => !x.hidden).map((x) => ({ value: x.id, label: x.fullName })),
+    // The PC games are a system of the library too: listed once, under their own name above.
+    ...c.systems.filter((x) => !x.hidden && x.id !== "pcgames").map((x) => ({ value: x.id, label: x.fullName })),
   ];
   const items: Item[] = [];
   items.push(
@@ -665,8 +671,12 @@ function hostItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
       value: c.remoteStatus?.running ? (c.remoteStatus.fingerprint ?? "") : t("set.remote.stopped"),
     });
   }
+  // GameUnite prepares the streamer on Windows and Linux, and the wake-up over the network on
+  // Windows only: elsewhere these lines would promise what it does not do.
+  const platform = ui.capabilities?.platform;
   const apollo = c.apollo;
-  items.push({
+  const streamer: Item[] = [];
+  streamer.push({
     kind: "info",
     id: "remoteApollo",
     label: t("set.remote.apollo"),
@@ -676,19 +686,22 @@ function hostItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
         : t("set.remote.apollo.stopped")
       : t("set.remote.apollo.missing"),
   });
-  items.push({
+  streamer.push({
     kind: "action",
     id: "remoteApolloAdd",
     label: t("set.remote.apollo.add"),
     value: apollo?.ready ? t("set.remote.apollo.present") : "",
     run: () => a.addToApollo(),
   });
-  items.push({
-    kind: "info",
-    id: "remoteWol",
-    label: t("set.remote.wol"),
-    value: t("set.remote.wol.hint"),
-  });
+  if (!platform || platform === "windows" || platform === "linux") items.push(...streamer);
+  if (!platform || platform === "windows") {
+    items.push({
+      kind: "info",
+      id: "remoteWol",
+      label: t("set.remote.wol"),
+      value: t("set.remote.wol.hint"),
+    });
+  }
   items.push({ kind: "sep", id: "remoteSep" });
   if (c.remoteDevices.length) {
     for (const d of c.remoteDevices) {
@@ -1232,7 +1245,7 @@ function scraperItems(s: Settings, _c: SectionCtx, a: Actions): Item[] {
         a.toggleList(
           "scraper.media",
           t("set.scraper.media"),
-          MEDIA.map((m) => ({ value: m, label: t(`media.${m}`) })),
+          MEDIA.map((m) => ({ value: m, label: t(`media.kind.${m}`) })),
           sc.media,
         ),
     },

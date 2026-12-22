@@ -203,8 +203,13 @@ fn candidate(
     if !env.exists(&exe) {
         return None;
     }
+    let arch = env.arch(&exe);
+    if arch.is_some_and(|a| !a.runs_here()) {
+        return None;
+    }
     let d = gu_emu::detect(&exe, env as &dyn gu_emu::DirEnv)?;
     Some(Candidate {
+        native: arch.is_none_or(|a| a == gu_core::arch::Arch::host()),
         id: id.to_string(),
         version: version.or_else(|| env.file_version(&exe)),
         exe,
@@ -276,6 +281,7 @@ mod tests {
             portable: true,
             data_root: r"D:\Emulation\PCSX2".into(),
             source: Source::Folder,
+            native: true,
         }];
         add_found(&mut rules, &chosen);
         let first = &rules.emulators["PCSX2"][0];

@@ -4,8 +4,10 @@ pub mod cheevos;
 pub mod collections;
 pub mod edit;
 pub mod frontends;
+pub mod genre;
 pub mod home;
 pub mod import;
+mod loose;
 pub mod query;
 pub mod remote;
 pub mod scrape;
@@ -67,6 +69,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0010_updates.sql"),
     include_str!("../migrations/0011_remote.sql"),
     include_str!("../migrations/0012_store_key.sql"),
+    include_str!("../migrations/0013_collection_follow.sql"),
 ];
 
 pub struct Library {

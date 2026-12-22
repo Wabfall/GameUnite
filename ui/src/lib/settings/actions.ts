@@ -525,8 +525,16 @@ export const actions = {
     }
   },
   checkUpdate: async () => {
+    let u: Awaited<ReturnType<typeof api.checkUpdate>>;
     try {
-      const u = await api.checkUpdate();
+      u = await api.checkUpdate();
+    } catch (e) {
+      // The network's own words (English, technical) are in the log: here, what to do.
+      const text = ui.errorText(e);
+      ui.notify(text === String(e) ? t("error.update_check") : text);
+      return;
+    }
+    try {
       if (!u) {
         ui.notify(t("error.update_none"));
         return;

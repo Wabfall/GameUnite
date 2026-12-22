@@ -194,8 +194,14 @@
   color: var(--on-accent);
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
 }
+/* The tick cut out of the disc: readable whatever the theme's accent. */
 .opt.f::after {
-  background-color: var(--on-accent);
+  background: var(--on-accent);
+  mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round' d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E")
+      center / 14px no-repeat,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
 }
 .opt-head {
   font-size: calc(12px * var(--fs));

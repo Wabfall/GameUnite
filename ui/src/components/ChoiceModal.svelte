@@ -1,5 +1,6 @@
 <script lang="ts">
-  import type { Modal } from "../lib/ui.svelte";
+  import { t } from "../lib/i18n";
+  import { ui, type Modal } from "../lib/ui.svelte";
 
   let { m }: { m: Extract<Modal, { kind: "choice" }> } = $props();
 </script>
@@ -21,6 +22,11 @@
             </small>{/if}
         </button>
       {/if}
+    {:else}
+      <p class="note">{t("set.none")}</p>
+      <button class="fx opt" data-opt="close" tabindex="-1" onclick={() => void ui.closeModal()}>
+        <span>{t("common.close")}</span>
+      </button>
     {/each}
   </div>
 </div>

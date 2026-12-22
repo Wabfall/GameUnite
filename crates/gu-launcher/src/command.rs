@@ -317,36 +317,6 @@ fn split_program(cmd: &str) -> Result<(String, String), LaunchError> {
     Ok((s[..end].to_string(), s[end..].trim().to_string()))
 }
 
-/// A core RetroArch cannot load: no architecture in common with what the emulator runs as.
-/// Unreadable files (tests, a missing header) are not checked.
-fn check_core_arch(emulator: &Path, core: &Path) -> Result<(), LaunchError> {
-    use crate::macho::{archs, runs_as};
-    let exe = crate::spawn::bundle_executable(emulator).unwrap_or_else(|| emulator.to_path_buf());
-    let (Some(e), Some(c)) = (archs(&exe), archs(core)) else {
-        return Ok(());
-    };
-    let Some(runs) = runs_as(&e) else {
-        return Ok(());
-    };
-    if c.contains(&runs) {
-        return Ok(());
-    }
-    let names =
-        |v: &[crate::macho::Arch]| v.iter().map(|a| a.name()).collect::<Vec<_>>().join(" + ");
-    Err(LaunchError::CoreArchitecture {
-        file: core
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default(),
-        core: names(&c),
-        emulator: exe
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default(),
-        runs: runs.name(),
-    })
-}
-
 /// A game file that the system opens rather than a script: an application bundle on macOS.
 fn is_shortcut(rom: &Path) -> bool {
     cfg!(target_os = "macos")
@@ -402,9 +372,6 @@ pub fn resolve(
             .as_ref()
             .ok_or(LaunchError::NeedsEmulator("%CORE_…%"))?;
         let path = find_core(ctx.rules, &c[1], &emu.path, &c[2], ctx.espath, env)?;
-        if cfg!(target_os = "macos") {
-            check_core_arch(&emu.path, &path)?;
-        }
         t = t.replacen(&whole, &quote(&path_str(&path)), 1);
         core = Some(path);
     }

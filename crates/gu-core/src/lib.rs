@@ -1,5 +1,6 @@
 //! Shared types of GameUnite.
 
+pub mod arch;
 pub mod model;
 pub mod paths;
 pub mod platform;

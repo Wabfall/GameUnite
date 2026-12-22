@@ -1,3 +1,10 @@
+<script lang="ts" module>
+  import { emptyContext, type SectionCtx } from "../lib/settings/sections";
+
+  /** What the last visit read: shown at once when the screen opens again, then refreshed. */
+  let last: { ctx: SectionCtx; loaded: ReadonlySet<string> } = { ctx: emptyContext(), loaded: new Set() };
+</script>
+
 <script lang="ts">
   import { tick } from "svelte";
   import { t } from "../lib/i18n";
@@ -5,25 +12,37 @@
   import { MEDIA_BASE } from "../lib/media";
   import { actions } from "../lib/settings/actions";
   import { SECTION_GROUPS, type SectionId } from "../lib/settings/items";
-  import { emptyContext, loadContext, sectionItems, type SectionCtx } from "../lib/settings/sections";
+  import { loadContext, pendingItems, sectionItems } from "../lib/settings/sections";
   import { ui } from "../lib/ui.svelte";
   import SettingItems from "../components/SettingItems.svelte";
 
-  let ctx = $state<SectionCtx>(emptyContext());
+  let ctx = $state.raw<SectionCtx>(last.ctx);
+  let loaded = $state.raw<ReadonlySet<string>>(last.loaded);
+  let reading = 0;
   let root = $state<HTMLElement>();
   const items = $derived(
     ui.settings
-      ? sectionItems(
+      ? pendingItems(
           ui.settingsSection,
-          ui.settings,
-          { ...ctx, theme: ui.theme, inputMap: ui.inputMap ?? ctx.inputMap },
-          actions,
+          sectionItems(
+            ui.settingsSection,
+            ui.settings,
+            { ...ctx, theme: ui.theme, inputMap: ui.inputMap ?? ctx.inputMap },
+            actions,
+          ),
+          loaded,
         )
       : [],
   );
 
   async function load() {
-    ctx = await loadContext();
+    const mine = ++reading;
+    await loadContext((part) => {
+      if (mine !== reading) return; // a newer reading took over
+      ctx = { ...ctx, ...part };
+      loaded = new Set([...loaded, ...Object.keys(part)]);
+      last = { ctx, loaded };
+    });
     await tick();
     ui.focusFirstIfNone();
   }

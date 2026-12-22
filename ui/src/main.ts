@@ -13,7 +13,7 @@ import { mount } from "svelte";
 import App from "./App.svelte";
 import { api } from "./lib/api";
 import { applyDisplay } from "./lib/display";
-import { setLanguage, t } from "./lib/i18n";
+import { setLanguage, setPlatform, t } from "./lib/i18n";
 import { applyFormat } from "./lib/screen";
 import { applyTheme } from "./lib/theme";
 import { ui } from "./lib/ui.svelte";
@@ -40,6 +40,7 @@ async function start(): Promise<void> {
   }
   if (map) ui.inputMap = map;
   if (caps) ui.capabilities = caps;
+  setPlatform(caps?.platform);
   const pad = await api.padState().catch(() => null);
   if (pad?.connected) ui.pad = { kind: pad.kind, name: pad.name };
   else

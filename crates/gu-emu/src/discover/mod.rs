@@ -8,6 +8,7 @@ pub mod real;
 pub mod sources;
 
 use crate::detect::{detect, DirEnv, HostOs, Layout};
+use gu_core::arch::Arch;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -36,12 +37,24 @@ pub struct Candidate {
     /// Data root (saves, settings), from E0's detection.
     pub data_root: PathBuf,
     pub source: Source,
+    /// Built for this machine's processor (`false`: it runs translated, an Intel app on
+    /// Apple Silicon).
+    #[serde(default = "yes")]
+    pub native: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 /// The machine, behind a trait for tests.
 pub trait DiscoverEnv: DirEnv {
     fn list_dir(&self, dir: &Path) -> Vec<PathBuf>;
     fn file_version(&self, exe: &Path) -> Option<String>;
+    /// What a program runs as here; `None` when its header says nothing.
+    fn arch(&self, exe: &Path) -> Option<Arch> {
+        gu_core::arch::program_arch(exe)
+    }
     /// `(DisplayName, InstallLocation, DisplayIcon)` of the uninstall list.
     fn uninstall_entries(&self) -> Vec<(String, Option<PathBuf>, Option<PathBuf>)>;
     fn scoop_root(&self) -> Option<PathBuf>;
@@ -74,7 +87,13 @@ pub fn discover_on(env: &dyn DiscoverEnv, already: &[Candidate], host: HostOs) -
         let Some(d) = detect(&exe, env as &dyn DirEnv) else {
             return;
         };
+        let arch = env.arch(&exe);
+        // A build for another processor cannot start: not an install of this machine.
+        if arch.is_some_and(|a| !a.runs_here()) {
+            return;
+        }
         out.push(Candidate {
+            native: arch.is_none_or(|a| a == Arch::host()),
             id: d.def.id.to_string(),
             version: env.file_version(&exe),
             portable: d.layout == Layout::Portable,
@@ -101,7 +120,25 @@ pub fn discover_on(env: &dyn DiscoverEnv, already: &[Candidate], host: HostOs) -
     for exe in sources::folders(env, host) {
         push(exe, Source::Folder, &mut out);
     }
-    out
+    one_build_per_folder(out)
+}
+
+/// An emulator that ships one program per architecture in the same folder
+/// (`PPSSPPWindows.exe` and `PPSSPPWindows64.exe`) is one install: the native one.
+fn one_build_per_folder(list: Vec<Candidate>) -> Vec<Candidate> {
+    let native: Vec<(String, PathBuf)> = list
+        .iter()
+        .filter(|c| c.native)
+        .filter_map(|c| Some((c.id.clone(), c.exe.parent()?.to_path_buf())))
+        .collect();
+    list.into_iter()
+        .filter(|c| {
+            c.native
+                || !native
+                    .iter()
+                    .any(|(id, dir)| *id == c.id && c.exe.parent() == Some(dir))
+        })
+        .collect()
 }
 
 fn same_file(a: &Path, b: &Path) -> bool {
@@ -125,6 +162,7 @@ pub(crate) mod tests {
         pub steam_libraries: Vec<PathBuf>,
         pub common: Vec<PathBuf>,
         pub known: BTreeMap<String, PathBuf>,
+        pub archs: HashMap<PathBuf, Arch>,
     }
 
     impl DirEnv for FakeEnv {
@@ -168,6 +206,10 @@ pub(crate) mod tests {
                 }
             }
             out
+        }
+
+        fn arch(&self, exe: &Path) -> Option<Arch> {
+            self.archs.get(exe).copied()
         }
 
         fn file_version(&self, exe: &Path) -> Option<String> {
@@ -264,6 +306,46 @@ pub(crate) mod tests {
         env.shortcuts = vec![exe.clone()];
         let found = discover(&env, &[]);
         assert_eq!(found.iter().filter(|c| c.id == "retroarch").count(), 1);
+    }
+
+    #[test]
+    fn tools_and_foreign_builds_are_not_installs() {
+        let (native, other) = match Arch::host() {
+            Arch::Arm64 => (Arch::Arm64, Arch::X86_64),
+            _ => (Arch::X86_64, Arch::X86),
+        };
+        let bin = PathBuf::from("/usr/bin");
+        let mut env = FakeEnv {
+            path: vec![bin.clone()],
+            ..FakeEnv::default()
+        };
+        for name in [
+            "eden",
+            "eden-cli",
+            "azahar",
+            "azahar-room",
+            "dolphin-emu",
+            "dolphin-tool",
+            "dolphin-emu-nogui",
+            "PPSSPP",
+            "PPSSPP64",
+        ] {
+            env.files.insert(bin.join(name), "".into());
+        }
+        env.archs.insert(bin.join("PPSSPP"), other);
+        env.archs.insert(bin.join("PPSSPP64"), native);
+        env.files.insert(bin.join("pcsx2-qt"), "".into());
+        let found = discover_on(&env, &[], HostOs::Other);
+        let mut names: Vec<String> = found
+            .iter()
+            .map(|c| c.exe.file_name().unwrap().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        assert_eq!(
+            names,
+            ["PPSSPP64", "azahar", "dolphin-emu", "eden", "pcsx2-qt"]
+        );
+        assert!(found.iter().all(|c| c.native));
     }
 
     #[test]

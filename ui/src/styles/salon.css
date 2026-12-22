@@ -363,6 +363,10 @@ body.handoff .stage::after {
   margin-right: 10px;
   color: var(--fg-faint);
 }
+/* Nothing before it (a console without a maker): no dot at the start of the line. */
+.meta .dot:first-child::before {
+  display: none;
+}
 .meta .star {
   color: var(--fg);
   font-variant-numeric: tabular-nums;
@@ -651,7 +655,7 @@ body.handoff .stage::after {
   position: absolute;
   left: 0;
   right: -40%;
-  top: calc(100% + 13px);
+  top: calc(100% + 6px);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1025,12 +1029,12 @@ body.handoff .stage::after {
   right: 0;
   bottom: 0;
   z-index: 10;
-  height: calc(88px + env(safe-area-inset-bottom, 0px));
+  height: calc(104px + env(safe-area-inset-bottom, 0px));
   pointer-events: none;
   background: linear-gradient(
     0deg,
-    rgba(var(--ink-rgb), 0.86) 0%,
-    rgba(var(--ink-rgb), 0.55) 46%,
+    rgba(var(--ink-rgb), 0.96) 0%,
+    rgba(var(--ink-rgb), 0.88) 50%,
     rgba(var(--ink-rgb), 0) 100%
   );
 }
@@ -1290,7 +1294,9 @@ body {
   position: absolute;
   z-index: 5;
   top: calc(env(safe-area-inset-top, 0px) + 92px);
-  left: var(--gl);
+  /* On the right: the game's logo and texts are on the left. */
+  left: auto;
+  right: var(--gr);
   width: min(560px, 80vw);
   max-height: none;
   padding: 18px 22px;
@@ -1335,6 +1341,10 @@ body {
   object-fit: cover;
   border-radius: calc(6px * var(--rk));
   flex: none;
+}
+.opt > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .opt small {
   color: var(--fg-faint);
@@ -1915,7 +1925,14 @@ body.reduced *::after {
   background: rgba(var(--fg-rgb), 0.04);
   color: var(--fg);
 }
+/* The label keeps its words whole: the value wraps first. */
+.set-item > span {
+  flex: 0 1 auto;
+  min-width: min(9em, 45%);
+}
 .set-item small {
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--fg-dim);
   font-weight: 500;
   text-align: right;
@@ -1991,6 +2008,10 @@ body.reduced *::after {
 }
 .toggle.on::after {
   transform: translateX(16px);
+}
+/* Off, on the focused line: the light track vanished into the accent. */
+.set-item.f .toggle:not(.on) {
+  background: rgba(var(--ink-rgb), 0.35);
 }
 @media (max-width: 760px) {
   .set-cols {

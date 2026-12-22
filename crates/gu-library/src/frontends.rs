@@ -235,8 +235,8 @@ fn merge_collections(
                     )?,
                 };
                 let id = tx.query_row(
-                    "INSERT INTO collections (name, kind, sort_order, source) \
-                     VALUES (?1, 'custom', ?2, 'gameunite') RETURNING id",
+                    "INSERT INTO collections (name, kind, sort_order, source, follows_name) \
+                     VALUES (?1, 'custom', ?2, 'gameunite', 0) RETURNING id",
                     params![c.name, order],
                     |r| r.get(0),
                 )?;

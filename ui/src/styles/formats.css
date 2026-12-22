@@ -93,7 +93,7 @@
 }
 :root[data-format="medium"] .lane {
   gap: 12px;
-  padding: 12px var(--gr) 30px var(--gl);
+  padding: 12px var(--gr) 34px var(--gl);
 }
 :root[data-format="medium"] .hints {
   font-size: calc(13px * var(--fs));
@@ -280,11 +280,12 @@
   font-size: calc(28px * var(--fs));
 }
 
-/* Home: the emulator assistant stacks its text over its buttons, within the gutters. */
+/* Home: the emulator assistant stacks its text over its buttons, in the page: above the card,
+ * never over its Play button. */
 :root[data-format="narrow"] .emu-assistant {
-  left: var(--gl);
-  right: var(--gr);
+  position: static;
   width: auto;
+  margin: 0 var(--gr) 16px var(--gl);
   flex-direction: column;
   align-items: stretch;
 }

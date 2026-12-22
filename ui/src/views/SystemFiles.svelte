@@ -92,7 +92,7 @@
     {#each groups as [system, g] (system)}
       <section class="sect">
         <div class="meta-row">
-          <h2>{system}</h2>
+          <h2>{g.lines[0].systemName}</h2>
           {#if g.folder}
             <button class="fx chipb" data-folder={system} tabindex="-1" onclick={() => openFolder(g.folder!)}>
               {t("bios.open_folder")}
