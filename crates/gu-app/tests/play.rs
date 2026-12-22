@@ -120,10 +120,7 @@ fn game_start_script_can_cancel_the_launch() {
     let id = f.id("Game.txt");
     let target = prepare(&f.src, &f.lib.lock().unwrap(), id, None, &RealEnv).unwrap();
     let err = start(&f.lib, &config(&f), target).err().unwrap();
-    assert_eq!(
-        (err.kind, err.message.as_str()),
-        (FailureKind::Blocked, "no NAS")
-    );
+    assert_eq!((err.kind, &*err.message), (FailureKind::Blocked, "no NAS"));
     let d = f.lib.lock().unwrap().game(id).unwrap().unwrap();
     assert_eq!(d.summary.play_count, 0, "not counted");
 }

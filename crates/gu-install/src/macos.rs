@@ -654,4 +654,37 @@ mod tests {
         assert_eq!(first.bundle, second.bundle);
         assert!(second.exe.is_file());
     }
+
+    /// A bundle whose program is a 64-bit Mach-O for `cputype`.
+    #[cfg(target_os = "macos")]
+    fn bundle(dir: &Path, cputype: u32) {
+        let bin = dir.join("RetroArch.app/Contents/MacOS");
+        std::fs::create_dir_all(&bin).unwrap();
+        let mut program = 0xfeed_facfu32.to_le_bytes().to_vec();
+        program.extend(cputype.to_le_bytes());
+        program.extend([0u8; 24]);
+        std::fs::write(bin.join("RetroArch"), program).unwrap();
+    }
+
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn the_users_app_for_another_processor_is_left_alone() {
+        const INTEL: u32 = 0x0100_0007;
+        const APPLE: u32 = 0x0100_000c;
+        let (own, foreign) = match gu_core::arch::Arch::host() {
+            gu_core::arch::Arch::Arm64 => (APPLE, INTEL),
+            _ => (INTEL, APPLE),
+        };
+        let d = tempfile::tempdir().unwrap();
+        let (system, home) = (d.path().join("system"), d.path().join("home"));
+        let dirs = [system.clone(), home.clone()];
+        let name = Some(std::ffi::OsStr::new("RetroArch.app"));
+
+        bundle(&system, foreign);
+        assert_eq!(choose_destination(&dirs, name, false).unwrap(), home);
+        assert_eq!(choose_destination(&dirs, name, true).unwrap(), system);
+        bundle(&system, own);
+        assert_eq!(choose_destination(&dirs, name, false).unwrap(), system);
+        assert_eq!(choose_destination(&dirs, None, false).unwrap(), system);
+    }
 }
