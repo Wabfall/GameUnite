@@ -4,7 +4,7 @@
 use crate::edit::{queue_meta, refresh_fts};
 use crate::{Library, LibraryError, Result};
 use gu_core::{GameId, MediaKind};
-use rusqlite::{params, OptionalExtension};
+use rusqlite::{params, OptionalExtension, ToSql, Transaction};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -146,6 +146,8 @@ pub struct ScrapeJob {
     pub forced: bool,
     /// Only these media kinds, and no field.
     pub kinds: Option<Vec<MediaKind>>,
+    /// Times it was put off because the network failed.
+    pub attempts: u32,
 }
 
 /// What the scraper needs to know about a game.
@@ -192,6 +194,81 @@ pub(crate) fn is_default_name(name: &str, path: &str) -> bool {
         .strip_prefix(clean.as_str())
         .is_some_and(|rest| rest.starts_with(" (") && rest.ends_with(')'));
     name == file || name == stem || name == clean || copy
+}
+
+/// Columns the scraper fills, besides the name.
+const FILLED: [&str; 8] = [
+    "description",
+    "release_date",
+    "developer",
+    "publisher",
+    "genre",
+    "players_min",
+    "players_max",
+    "rating",
+];
+
+/// The tag the importer adds to tell two copies apart (`God of War II (USA)` → ` (USA)`).
+fn copy_tag<'a>(name: &'a str, path: &str) -> Option<&'a str> {
+    let file = path.rsplit('/').next().unwrap_or(path);
+    name.strip_prefix(gu_core::title::clean(gu_core::title::stem(file)).as_str())
+        .filter(|rest| rest.starts_with(" (") && rest.ends_with(')'))
+}
+
+/// Another file of the system carries the same title.
+fn has_copy(tx: &Transaction, t: &ScrapeTarget) -> Result<bool> {
+    use gu_core::title::{key, stem};
+    let title = key(stem(&t.path));
+    let paths: Vec<String> = tx
+        .prepare_cached(
+            "SELECT path FROM games WHERE system_id = ?1 AND id <> ?2 AND missing_since IS NULL",
+        )?
+        .query_map(params![t.system_id, t.id], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(paths.iter().any(|p| key(stem(p)) == title))
+}
+
+/// Puts back what the scraper had found where the import left nothing: empty fields, and the
+/// name when it only comes from the file (`default_name`). Never a locked field.
+pub(crate) fn fill_scraped(tx: &Transaction, id: GameId, default_name: bool) -> Result<()> {
+    let value =
+        |f: &str| format!("(SELECT value FROM game_scraped WHERE game_id = ?1 AND field = '{f}')");
+    let locked =
+        |f: &str| format!("EXISTS (SELECT 1 FROM game_locks WHERE game_id = ?1 AND field = '{f}')");
+    let mut sets: Vec<String> = FILLED
+        .iter()
+        .map(|f| {
+            format!(
+                "{f} = CASE WHEN {f} IS NULL AND NOT {} THEN {} ELSE {f} END",
+                locked(f),
+                value(f)
+            )
+        })
+        .collect();
+    if default_name {
+        for f in ["name", "sort_name"] {
+            sets.push(format!(
+                "{f} = CASE WHEN {} THEN {f} ELSE COALESCE({}, {f}) END",
+                locked("name"),
+                value(f)
+            ));
+        }
+    }
+    tx.prepare_cached(&format!(
+        "UPDATE games SET {} WHERE id = ?1",
+        sets.join(", ")
+    ))?
+    .execute([id])?;
+    Ok(())
+}
+
+/// Remembers a value found by the scraper, for the next imports.
+fn remember(tx: &Transaction, id: GameId, column: &str, value: &dyn ToSql) -> Result<()> {
+    tx.prepare_cached(
+        "INSERT OR REPLACE INTO game_scraped (game_id, field, value) VALUES (?1, ?2, ?3)",
+    )?
+    .execute(params![id, column, value])?;
+    Ok(())
 }
 
 impl Library {
@@ -247,7 +324,7 @@ impl Library {
                 "INSERT INTO scrape_jobs (game_id, queued_at, seq, overwrite, forced, kinds) \
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6) \
                  ON CONFLICT(game_id) DO UPDATE SET overwrite = excluded.overwrite, \
-                 forced = MAX(forced, excluded.forced), kinds = excluded.kinds, \
+                 forced = MAX(forced, excluded.forced), kinds = excluded.kinds, attempts = 0, \
                  seq = CASE WHEN excluded.forced = 1 THEN excluded.seq ELSE seq END",
                 params![id, now, seq, overwrite, forced, kinds],
             )?;
@@ -260,7 +337,7 @@ impl Library {
         Ok(self
             .conn
             .query_row(
-                "SELECT game_id, overwrite, forced, kinds FROM scrape_jobs ORDER BY seq LIMIT 1",
+                "SELECT game_id, overwrite, forced, kinds, attempts FROM scrape_jobs ORDER BY seq LIMIT 1",
                 [],
                 |r| {
                     let kinds: Option<String> = r.get(3)?;
@@ -269,6 +346,7 @@ impl Library {
                         overwrite: r.get(1)?,
                         forced: r.get(2)?,
                         kinds: kinds.and_then(|k| serde_json::from_str(&k).ok()),
+                        attempts: r.get(4)?,
                     })
                 },
             )
@@ -278,6 +356,18 @@ impl Library {
     pub fn finish_scrape_job(&mut self, id: GameId) -> Result<()> {
         self.conn
             .execute("DELETE FROM scrape_jobs WHERE game_id = ?1", [id])?;
+        Ok(())
+    }
+
+    /// The network failed: the job goes to the end of the queue. It no longer overwrites, as
+    /// what it already wrote is good: only what is missing is asked for again.
+    pub fn postpone_scrape_job(&mut self, id: GameId, keep_overwrite: bool) -> Result<()> {
+        self.conn.execute(
+            "UPDATE scrape_jobs SET attempts = attempts + 1, \
+             overwrite = CASE WHEN ?2 THEN overwrite ELSE 0 END, \
+             seq = (SELECT MAX(seq) + 1 FROM scrape_jobs) WHERE game_id = ?1",
+            params![id, keep_overwrite],
+        )?;
         Ok(())
     }
 
@@ -421,6 +511,11 @@ impl Library {
         let tx = self
             .conn
             .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        // Two copies of a game stay apart once they have their real name.
+        let tag = match copy_tag(&t.name, &t.path) {
+            Some(tag) if has_copy(&tx, &t)? => tag,
+            _ => "",
+        };
         let mut filled = Vec::new();
         for &field in allowed {
             if t.locked.contains(&field)
@@ -434,11 +529,14 @@ impl Library {
                     let n = f.name.as_deref().unwrap_or_default();
                     // The sites only know the game a ROM hack is made from.
                     let own = gu_core::title::hack_name(gu_core::title::stem(&t.path), n);
-                    let n = own.as_deref().unwrap_or(n);
+                    let n = format!("{}{tag}", own.as_deref().unwrap_or(n));
+                    let sort = crate::sort_name(&n);
                     tx.execute(
                         "UPDATE games SET name = ?2, sort_name = ?3 WHERE id = ?1",
-                        params![id, n, crate::sort_name(n)],
+                        params![id, n, sort],
                     )?;
+                    remember(&tx, id, "name", &n)?;
+                    remember(&tx, id, "sort_name", &sort)?;
                 }
                 ScrapeField::Players => {
                     let (min, max) = f.players.unwrap_or((1, 1));
@@ -446,12 +544,16 @@ impl Library {
                         "UPDATE games SET players_min = ?2, players_max = ?3 WHERE id = ?1",
                         params![id, min, max],
                     )?;
+                    remember(&tx, id, "players_min", &min)?;
+                    remember(&tx, id, "players_max", &max)?;
                 }
                 ScrapeField::Rating => {
+                    let rating = f.rating.map(f64::from);
                     tx.execute(
                         "UPDATE games SET rating = ?2 WHERE id = ?1",
-                        params![id, f.rating.map(f64::from)],
+                        params![id, rating],
                     )?;
+                    remember(&tx, id, "rating", &rating)?;
                 }
                 ScrapeField::AgeRating => {
                     tx.execute(
@@ -471,6 +573,7 @@ impl Library {
                         &format!("UPDATE games SET {} = ?2 WHERE id = ?1", text.columns()[0]),
                         params![id, value],
                     )?;
+                    remember(&tx, id, text.columns()[0], value)?;
                 }
             }
             if let Some(el) = field.esde() {
@@ -591,7 +694,8 @@ mod tests {
                 game_id: b,
                 overwrite: false,
                 forced: true,
-                kinds: Some(vec![MediaKind::Cover])
+                kinds: Some(vec![MediaKind::Cover]),
+                attempts: 0
             }
         );
         assert_eq!(lib.scrape_queue_len().unwrap(), 2);
@@ -725,5 +829,125 @@ mod tests {
                 blocked_until: None
             })
         );
+    }
+
+    fn snes(games: Vec<ImportGame>) -> ImportBatch {
+        ImportBatch {
+            systems: vec![ImportSystem {
+                info: SystemInfo {
+                    id: "snes".into(),
+                    name: "SNES".into(),
+                    full_name: "Super Nintendo".into(),
+                    manufacturer: None,
+                    year: None,
+                    rom_dir: PathBuf::from("/roms/snes"),
+                    extensions: vec![".sfc".into()],
+                    platform_ids: vec!["snes".into()],
+                    sort_order: 0,
+                    hidden: false,
+                },
+                alt_emulator: None,
+                games,
+            }],
+            collections: vec![],
+        }
+    }
+
+    fn found() -> ScrapedFields {
+        ScrapedFields {
+            name: Some("The Legend of Zelda: A Link to the Past".into()),
+            description: Some("Hyrule.".into()),
+            release_date: Some("1992-09-24".into()),
+            developer: Some("Nintendo EAD".into()),
+            publisher: Some("Nintendo".into()),
+            genre: Some("Adventure".into()),
+            players: Some((1, 2)),
+            rating: Some(0.75),
+            age_rating: Some(7),
+        }
+    }
+
+    #[test]
+    fn what_was_scraped_survives_an_import_that_knows_nothing_of_it() {
+        let mut lib = Library::open_in_memory().unwrap();
+        let file = || ImportGame::new("Zelda (USA).sfc", "Zelda", "esde");
+        lib.apply_import(&snes(vec![file()]), 1).unwrap();
+        let id = lib.game_id("snes", "Zelda (USA).sfc").unwrap().unwrap();
+        lib.apply_scrape(id, &found(), false, &ScrapeField::ALL)
+            .unwrap();
+        let before = lib.game_fields(id).unwrap().unwrap();
+        lib.apply_import(&snes(vec![file()]), 2).unwrap();
+        assert_eq!(lib.game_fields(id).unwrap().unwrap(), before);
+        assert_eq!(before.name, "The Legend of Zelda: A Link to the Past");
+        assert!(before.players.is_some());
+
+        // A field emptied by hand stays empty, a gamelist value wins.
+        lib.edit_game(id, EditField::Description, EditValue::Text(None))
+            .unwrap();
+        let mut g = file();
+        g.meta.name = "Zelda 3".into();
+        g.meta.genre = Some("Action".into());
+        lib.apply_import(&snes(vec![g]), 3).unwrap();
+        let f = lib.game_fields(id).unwrap().unwrap();
+        assert_eq!(f.description, None);
+        assert_eq!(f.name, "Zelda 3");
+        assert_eq!(f.genre.as_deref(), Some("Action"));
+        assert_eq!(f.developer.as_deref(), Some("Nintendo EAD"));
+    }
+
+    #[test]
+    fn what_was_scraped_follows_a_file_with_another_extension() {
+        let mut lib = Library::open_in_memory().unwrap();
+        let file = |p: &str| ImportGame::new(p, "Zelda", "esde");
+        lib.apply_import(&snes(vec![file("Zelda (USA).sfc")]), 1)
+            .unwrap();
+        let id = lib.game_id("snes", "Zelda (USA).sfc").unwrap().unwrap();
+        lib.apply_scrape(id, &found(), false, &ScrapeField::ALL)
+            .unwrap();
+        lib.apply_import(&snes(vec![file("Zelda (USA).zip")]), 2)
+            .unwrap();
+        let id = lib.game_id("snes", "Zelda (USA).zip").unwrap().unwrap();
+        let f = lib.game_fields(id).unwrap().unwrap();
+        assert_eq!(f.name, "The Legend of Zelda: A Link to the Past");
+        assert_eq!(f.description.as_deref(), Some("Hyrule."));
+    }
+
+    #[test]
+    fn copies_stay_apart_with_their_real_name() {
+        let mut lib = Library::open_in_memory().unwrap();
+        let games = || {
+            vec![
+                ImportGame::new("Zelda (USA).sfc", "Zelda (USA)", "esde"),
+                ImportGame::new("Zelda (France).sfc", "Zelda (France)", "esde"),
+            ]
+        };
+        lib.apply_import(&snes(games()), 1).unwrap();
+        let mut names = Vec::new();
+        for g in games() {
+            let id = lib.game_id("snes", &g.path).unwrap().unwrap();
+            lib.apply_scrape(id, &found(), false, &ScrapeField::ALL)
+                .unwrap();
+            names.push(lib.game_fields(id).unwrap().unwrap().name);
+        }
+        assert_eq!(
+            names,
+            [
+                "The Legend of Zelda: A Link to the Past (USA)",
+                "The Legend of Zelda: A Link to the Past (France)"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_postponed_job_goes_last_and_no_longer_overwrites() {
+        let (mut lib, a, b) = setup();
+        lib.enqueue_scrape(&ScrapeScope::All, true, None, 5)
+            .unwrap();
+        assert_eq!(lib.next_scrape_job().unwrap().unwrap().game_id, a);
+        lib.postpone_scrape_job(a, false).unwrap();
+        assert_eq!(lib.next_scrape_job().unwrap().unwrap().game_id, b);
+        lib.finish_scrape_job(b).unwrap();
+        let job = lib.next_scrape_job().unwrap().unwrap();
+        assert_eq!((job.game_id, job.attempts, job.overwrite), (a, 1, false));
     }
 }

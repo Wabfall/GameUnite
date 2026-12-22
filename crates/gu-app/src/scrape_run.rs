@@ -24,6 +24,11 @@ use ts_rs::TS;
 /// Larger media files are not kept (a broken answer, a huge video).
 pub const MAX_MEDIA: usize = 150 << 20;
 
+/// Times a game is asked for again when some of its files could not be downloaded, and when
+/// nothing answered at all.
+const RETRIES: u32 = 5;
+const RETRIES_OFFLINE: u32 = 20;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
@@ -62,6 +67,12 @@ pub enum JobResult {
     Quota {
         until: i64,
     },
+    /// The network failed (Android cuts it for an app in the background): the game is done
+    /// again, not before `wait` seconds.
+    Later {
+        line: ScrapeLine,
+        wait: u64,
+    },
     /// The queue is empty.
     Empty,
 }
@@ -93,7 +104,7 @@ pub fn build_engine(
                     credentials::user(secrets),
                 ))),
                 None => warnings.push(
-                    "ScreenScraper: no developer credentials (gameunite --scraper-login --dev)"
+                    "ScreenScraper: not available in this version, the other sources are used"
                         .into(),
                 ),
             },
@@ -244,6 +255,8 @@ pub fn run_next(
         &target.system_id,
     );
     let mut written = Vec::new();
+    // Files that may well arrive next time, unlike a 404.
+    let mut cut_short = false;
     for m in found.media.iter().filter(|m| want.kinds.contains(&m.kind)) {
         match ctx.http.get(&m.url) {
             Ok(r) if r.status == 200 && !r.body.is_empty() && r.body.len() <= MAX_MEDIA => {
@@ -260,10 +273,15 @@ pub fn run_next(
                     Err(e) => line.errors.push(format!("{}: {e}", m.kind.as_str())),
                 }
             }
-            Ok(r) => line
-                .errors
-                .push(format!("{}: HTTP {}", m.kind.as_str(), r.status)),
-            Err(e) => line.errors.push(format!("{}: {e}", m.kind.as_str())),
+            Ok(r) => {
+                cut_short |= r.status == 429 || r.status >= 500;
+                line.errors
+                    .push(format!("{}: HTTP {}", m.kind.as_str(), r.status));
+            }
+            Err(e) => {
+                cut_short = true;
+                line.errors.push(format!("{}: {e}", m.kind.as_str()));
+            }
         }
     }
     let mut l = locked(lib);
@@ -278,15 +296,18 @@ pub fn run_next(
     for (src, res) in &results {
         match res {
             SourceResult::Found { matched_by, detail } => {
-                l.record_source(
-                    target.id,
-                    src,
-                    "found",
-                    Some(matched_by.as_str()),
-                    Some(detail),
-                    now,
-                    None,
-                )?;
+                // Not done while a file is missing: the source must be asked again.
+                if !cut_short {
+                    l.record_source(
+                        target.id,
+                        src,
+                        "found",
+                        Some(matched_by.as_str()),
+                        Some(detail),
+                        now,
+                        None,
+                    )?;
+                }
                 matched.push(*matched_by);
             }
             SourceResult::NotFound => {
@@ -300,7 +321,18 @@ pub fn run_next(
     if let Some((used, max)) = engine.quota() {
         l.set_quota("screenscraper", used, max, None)?;
     }
-    l.finish_scrape_job(target.id)?;
+    let offline = matched.is_empty()
+        && !not_found
+        && results
+            .iter()
+            .any(|(_, r)| matches!(r, SourceResult::Error(_)));
+    let again =
+        (offline && job.attempts < RETRIES_OFFLINE) || (cut_short && job.attempts < RETRIES);
+    if again {
+        l.postpone_scrape_job(target.id, offline)?;
+    } else {
+        l.finish_scrape_job(target.id)?;
+    }
     let best = matched
         .iter()
         .copied()
@@ -314,6 +346,15 @@ pub fn run_next(
         None if line.errors.is_empty() => LineStatus::Complete,
         None => LineStatus::Error,
     };
+    if again {
+        // Another game may work at once, unless no file came through.
+        let wait = if written.is_empty() {
+            (30 * u64::from(job.attempts + 1)).min(600)
+        } else {
+            0
+        };
+        return Ok(JobResult::Later { line, wait });
+    }
     Ok(JobResult::Done(line))
 }
 
@@ -441,7 +482,7 @@ mod tests {
             match run_next(&s.ctx, &mut s.engine, &s.lib, 100).unwrap() {
                 JobResult::Done(l) => lines.push(l),
                 JobResult::Empty => break,
-                JobResult::Quota { .. } => panic!("no quota"),
+                JobResult::Quota { .. } | JobResult::Later { .. } => panic!("no quota"),
             }
         }
         let l = lines.iter().find(|l| l.id == sm).unwrap();
@@ -498,6 +539,65 @@ mod tests {
             !s.http.calls().iter().any(|c| c.contains("sspassword")),
             "no user account here"
         );
+    }
+
+    #[test]
+    fn files_the_network_dropped_are_asked_for_again() {
+        let mut s = setup(ss_only());
+        s.http.on("mediaVideoJeu.php", 0, "");
+        s.http.on("mediaJeu.php", 0, "");
+        s.http.on("mediaManuelJeu.php", 0, "");
+        let sm = id(&s, "Super Metroid (Europe).zip");
+        s.lib
+            .lock()
+            .unwrap()
+            .enqueue_scrape(&ScrapeScope::Game { id: sm }, true, None, 100)
+            .unwrap();
+        let JobResult::Later { line, wait } = run_next(&s.ctx, &mut s.engine, &s.lib, 100).unwrap()
+        else {
+            panic!("the game must stay queued")
+        };
+        assert!(line.media.is_empty() && !line.fields.is_empty());
+        assert_eq!(wait, 30);
+        assert!(s.lib.lock().unwrap().source_states(sm).unwrap().is_empty());
+
+        // The network is back: the pictures come, and the game is done.
+        s.http.on("mediaVideoJeu.php", 200, "mp4!");
+        s.http.on("mediaJeu.php", 200, "png!");
+        s.http.on("mediaManuelJeu.php", 200, "%PDF");
+        let JobResult::Done(line) = run_next(&s.ctx, &mut s.engine, &s.lib, 130).unwrap() else {
+            panic!()
+        };
+        assert!(line.media.contains(&MediaKind::Cover));
+        let lib = s.lib.lock().unwrap();
+        assert_eq!(lib.scrape_queue_len().unwrap(), 0);
+        assert_eq!(
+            lib.source_states(sm).unwrap()["screenscraper"].status,
+            "found"
+        );
+    }
+
+    #[test]
+    fn a_network_that_never_answers_ends_the_job() {
+        let mut s = setup(ss_only());
+        s.http.on("jeuInfos.php", 0, "");
+        let sm = id(&s, "Super Metroid (Europe).zip");
+        s.lib
+            .lock()
+            .unwrap()
+            .enqueue_scrape(&ScrapeScope::Game { id: sm }, false, None, 100)
+            .unwrap();
+        for _ in 0..RETRIES_OFFLINE {
+            assert!(matches!(
+                run_next(&s.ctx, &mut s.engine, &s.lib, 100).unwrap(),
+                JobResult::Later { .. }
+            ));
+        }
+        let JobResult::Done(line) = run_next(&s.ctx, &mut s.engine, &s.lib, 100).unwrap() else {
+            panic!()
+        };
+        assert_eq!(line.status, LineStatus::Error);
+        assert_eq!(s.lib.lock().unwrap().scrape_queue_len().unwrap(), 0);
     }
 
     #[test]
@@ -574,6 +674,7 @@ mod tests {
             overwrite,
             forced: false,
             kinds,
+            attempts: 0,
         };
         let w = want(&s, &job(false, None), &t);
         assert_eq!(w.fields, vec![ScrapeField::Description]);
