@@ -12,6 +12,7 @@ pub mod query;
 pub mod remote;
 pub mod scrape;
 pub mod search;
+mod series;
 pub mod smart;
 pub mod systems;
 pub mod user;
@@ -70,6 +71,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0011_remote.sql"),
     include_str!("../migrations/0012_store_key.sql"),
     include_str!("../migrations/0013_collection_follow.sql"),
+    include_str!("../migrations/0014_scraped.sql"),
 ];
 
 pub struct Library {

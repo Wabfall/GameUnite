@@ -1,5 +1,6 @@
 //! Import into the library. Never touches `game_user` rows that exist, nor locked fields.
 
+use crate::scrape::{fill_scraped, is_default_name};
 use crate::{sort_name, Library, Result};
 use gu_core::{GameMeta, MediaKind, SystemInfo};
 use rusqlite::{params, OptionalExtension, Transaction};
@@ -187,6 +188,7 @@ impl Library {
         for (order, sys) in batch.systems.iter().enumerate() {
             upsert_system(&tx, &sys.info, sys.alt_emulator.as_deref(), order as i64)?;
             let existing = existing_games(&tx, &sys.info.id)?;
+            let scraped = scraped_games(&tx, &sys.info.id)?;
             let mut seen = HashSet::new();
             let mut paths = HashSet::new();
             let mut new_games: Vec<(i64, String)> = Vec::new();
@@ -198,6 +200,9 @@ impl Library {
                 let id = match existing.get(&g.path) {
                     Some(&id) => {
                         update_game(&tx, &update, id, g, now)?;
+                        if scraped.contains(&id) {
+                            fill_scraped(&tx, id, is_default_name(&g.meta.name, &g.path))?;
+                        }
                         report.updated += 1;
                         id
                     }
@@ -228,6 +233,10 @@ impl Library {
                 if let Some(pos) = new_games.iter().position(|(_, s)| *s == stem) {
                     let (new_id, _) = new_games.remove(pos);
                     reattach(&tx, old_id, new_id)?;
+                    let (name, path): (String, String) = tx
+                        .prepare_cached("SELECT name, path FROM games WHERE id = ?1")?
+                        .query_row([new_id], |r| Ok((r.get(0)?, r.get(1)?)))?;
+                    fill_scraped(&tx, new_id, is_default_name(&name, &path))?;
                     tx.prepare_cached("DELETE FROM games WHERE id = ?1")?
                         .execute([old_id])?;
                     report.reattached += 1;
@@ -357,6 +366,16 @@ fn existing_games(tx: &Transaction, system: &str) -> Result<HashMap<String, i64>
     let mut stmt =
         tx.prepare("SELECT path, id FROM games WHERE system_id = ?1 AND remote_host IS NULL")?;
     let rows = stmt.query_map([system], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+/// The games of a system the scraper filled.
+fn scraped_games(tx: &Transaction, system: &str) -> Result<HashSet<i64>> {
+    let mut stmt = tx.prepare(
+        "SELECT DISTINCT s.game_id FROM game_scraped s JOIN games g ON g.id = s.game_id \
+         WHERE g.system_id = ?1",
+    )?;
+    let rows = stmt.query_map([system], |r| r.get(0))?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
@@ -497,6 +516,10 @@ fn reattach(tx: &Transaction, old: i64, new: i64) -> Result<()> {
     )?;
     tx.execute(
         "UPDATE OR IGNORE scrape_state SET game_id = ?2 WHERE game_id = ?1",
+        [old, new],
+    )?;
+    tx.execute(
+        "UPDATE OR IGNORE game_scraped SET game_id = ?2 WHERE game_id = ?1",
         [old, new],
     )?;
     Ok(())

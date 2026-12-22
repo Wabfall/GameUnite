@@ -265,6 +265,8 @@ struct Rules {
     decade: Option<i64>,
     /// `auto: studio`: the developer, exactly.
     studio: Option<String>,
+    /// `auto: series`: its name in the table of `series.rs`.
+    series: Option<String>,
     filter: Option<GameFilter>,
     sort: Option<SortBy>,
 }
@@ -566,6 +568,10 @@ impl Library {
                     // A literal (quotes doubled): the extra condition takes no parameter.
                     let s = rules.studio.as_deref().unwrap_or("").replace('\'', "''");
                     extra = Some(format!("trim(g.developer) = '{s}' COLLATE NOCASE"));
+                }
+                Some("series") => {
+                    own_sort = SortBy::ReleaseDesc;
+                    extra = Some(crate::series::sql(rules.series.as_deref().unwrap_or("")));
                 }
                 _ => {}
             }
