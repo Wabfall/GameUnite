@@ -284,7 +284,7 @@ fn a_shortcut_knows_how_to_start_its_game() {
     let yakuza = d.join("Yakuza 0 Directors Cut");
     let title = Some("Yakuza 0 Director's Cut");
     exe(&yakuza.join("media/yakuza0_dc.exe"), true, title, 0);
-    exe(&yakuza.join("media/startup.exe"), true, None, 0);
+    exe(&yakuza.join("media/startup.exe"), true, Some("Startup"), 0);
     link(
         &desktop.join("Yakuza 0 Directors Cut.lnk"),
         &yakuza.join("media/startup.exe"),

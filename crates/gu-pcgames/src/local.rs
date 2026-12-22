@@ -821,16 +821,18 @@ fn from_shortcuts(places: &Places, known: &Known) -> Vec<Found> {
         if beside.owned || !(in_dir || in_games || beside.engine) {
             continue;
         }
-        // A starter often has no name: the game beside it does.
-        let product = pe::read(target).and_then(|p| p.product).or_else(|| {
-            let folder = read_folder(&dir, MAX_DEPTH, MAX_ENTRIES);
-            let main = main_program(&folder, &title, known)?;
-            in_dir.then_some(main.name)
-        });
         let shown = {
             let n = plain(&name);
-            let p = product.map(|p| plain(&p)).filter(|p| key(p) == key(&n));
-            p.unwrap_or(n)
+            let same = |p: &String| key(p) == key(&n);
+            // A starter often has no name, or another one: the game beside it has its own.
+            let own = pe::read(target).and_then(|p| p.product).map(|p| plain(&p));
+            own.filter(same)
+                .or_else(|| {
+                    let folder = read_folder(&dir, MAX_DEPTH, MAX_ENTRIES);
+                    let main = in_dir.then(|| main_program(&folder, &title, known))??;
+                    Some(main.name).filter(same)
+                })
+                .unwrap_or(n)
         };
         let args = shortcut::split_args(&link.args);
         let folder = link.dir.filter(|d| d.is_dir());
