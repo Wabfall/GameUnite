@@ -1261,5 +1261,7 @@
   "setup.screen.roms.lede.android": "Escolha a pasta onde estão seus jogos. O GameUnite coloca cada jogo no seu console sozinho, sem mover nada.",
   "collections.group.smart.series": "Séries",
   "edit.locked_note.touch": "Um campo alterado à mão fica bloqueado: o scraper não o sobrescreve mais.",
-  "code.help.touch": "Toque os 4 botões do código, na ordem. Três erros bloqueiam a entrada por 30 segundos."
+  "code.help.touch": "Toque os 4 botões do código, na ordem. Três erros bloqueiam a entrada por 30 segundos.",
+  "homeedit.help.touch": "Arraste uma linha pelos pontos para movê-la. Toque nela para ver as opções.",
+  "set.systems.help.touch": "Arraste um console pelos pontos para movê-lo. Toque nele para mostrar ou ocultar."
 }

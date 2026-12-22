@@ -1261,5 +1261,7 @@
   "setup.screen.roms.lede.android": "Oyunlarının bulunduğu klasörü seç. GameUnite hiçbir şeyi taşımadan her oyunu kendi konsoluna yerleştirir.",
   "collections.group.smart.series": "Seriler",
   "edit.locked_note.touch": "Elle değiştirilen alan kilitlenir: scraper artık onun üzerine yazmaz.",
-  "code.help.touch": "Kodun 4 tuşuna sırayla dokun. Üç hata girişi 30 saniye kilitler."
+  "code.help.touch": "Kodun 4 tuşuna sırayla dokun. Üç hata girişi 30 saniye kilitler.",
+  "homeedit.help.touch": "Bir satırı taşımak için noktalarından sürükle. Seçenekleri için dokun.",
+  "set.systems.help.touch": "Bir konsolu taşımak için noktalarından sürükle. Göstermek veya gizlemek için dokun."
 }

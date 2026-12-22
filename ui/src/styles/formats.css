@@ -160,7 +160,9 @@
   height: calc(var(--bnav-h, 66px) + env(safe-area-inset-bottom, 0px));
   padding-bottom: env(safe-area-inset-bottom, 0px);
   box-sizing: border-box;
-  background: rgba(var(--ink-rgb), 0.94);
+  background: rgba(var(--ink-rgb), 0.9);
+  backdrop-filter: blur(30px);
+  -webkit-backdrop-filter: blur(30px);
   border-top: 1px solid var(--glass-hi);
 }
 .bnav button {
@@ -457,4 +459,82 @@
 :root:is([data-format="narrow"], [data-format="pocket"]) .scraper .mi[data-g] .val {
   max-width: 100%;
   font-size: calc(13px * var(--fs));
+}
+
+/* ---- phones, both ways up: what the mock-ups "Bibliothèque · Android" ask for ---- */
+/* The top bar names the tab already. */
+:root[data-format="narrow"] .page:not(.sub) .p-head h1 {
+  display: none;
+}
+/* Landscape: the Back button takes the corner, the title starts beside it. */
+:root[data-format="pocket"] body:has(.page-back) .page.sub .p-head > :is(h1, .eyebrow) {
+  margin-left: 40px;
+}
+/* The filters of a list on one line that slides, not over half the page. */
+:root:is([data-format="narrow"], [data-format="pocket"]) .chips.line {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 calc(-1 * var(--gr)) 0 calc(-1 * var(--gl));
+  padding: 4px var(--gr) 4px var(--gl);
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) .chips.line > * {
+  flex: none;
+}
+/* The chip says the sort already. */
+:root:is([data-format="narrow"], [data-format="pocket"]) .meta .sort-line {
+  display: none;
+}
+/* By touch nothing is selected: the names stay under the covers and the consoles. */
+:root[data-touch] .grid .tile > .cap {
+  right: 0;
+  opacity: 1;
+  color: var(--fg-dim);
+  font-size: calc(12px * var(--fs));
+}
+:root[data-touch]:is([data-format="narrow"], [data-format="pocket"]) .grid {
+  row-gap: 32px;
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) .tile.sys .tname {
+  font-size: calc(14px * var(--fs));
+  overflow-wrap: anywhere;
+}
+/* Eight consoles on a row: "GameCube" and "WonderSwan" still fit on one line. */
+:root[data-format="pocket"] .grid .tile.sys .tname {
+  left: 6%;
+  right: 4%;
+  font-size: calc(12px * var(--fs));
+}
+/* The tile has the name on it: the caption keeps to the count. */
+:root[data-touch]:is([data-format="narrow"], [data-format="pocket"]) .tile.sys .cap-name {
+  display: none;
+}
+/* The letters of a long list keep to the margin, off the covers. */
+:root:is([data-format="narrow"], [data-format="pocket"]) .ruler {
+  right: 2px;
+  width: 13px;
+  font-size: calc(9px * var(--fs));
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) .ruler span.on {
+  padding: 1px 0;
+}
+/* Room for "Played just now" under the tiles: a lane cuts what goes past it. */
+:root[data-format="narrow"] .nrow .lane {
+  padding-bottom: 30px;
+}
+/* A message never hides the steps of the setup. */
+:root[data-format="narrow"] body:has(.setup-shell) .toast {
+  top: calc(56px + env(safe-area-inset-top, 0px));
+}
+/* At least 44 px for a finger. */
+:root[data-touch] :is(.chipb, .btn, .set-sec, .set-item) {
+  min-height: 44px;
+}
+:root[data-touch] :is(.tab, .top-set, .top-menu) {
+  position: relative;
+}
+:root[data-touch] :is(.tab, .top-set, .top-menu)::before {
+  content: "";
+  position: absolute;
+  inset: -5px 0;
 }

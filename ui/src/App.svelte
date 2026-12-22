@@ -834,6 +834,7 @@
   // Another page, another position: a hidden page keeps its own.
   $effect(() => {
     void ui.pages.length;
+    void ui.tab;
     void tick().then(() => {
       const open = document.querySelector("#views > .view:not([hidden])");
       const el = open?.querySelector(".scroller, .editor, .scraper");
@@ -857,10 +858,13 @@
 <TopBar bind:el={topEl} gone={ui.pages.length > 0} />
 {#if ui.pages.length && !ui.pad && ui.top?.kind !== "manual"}
   <!-- Without a pad there is no B button: a Back button, like Android's toolbars (the same as B). -->
-  <div class="page-shade" class:on={ui.scrolled} aria-hidden="true"></div>
   <button class="page-back" aria-label={t("hint.back")} title={t("hint.back")} onclick={() => ui.sendNav?.("back")}>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
   </button>
+{/if}
+{#if ui.format === "narrow" || ui.format === "pocket"}
+  <!-- What scrolls under the title, the Back button and the status bar fades out. -->
+  <div class="page-shade" class:on={ui.scrolled} aria-hidden="true"></div>
 {/if}
 {#if bnavOn}
   <BottomNav bind:el={bottomEl} />

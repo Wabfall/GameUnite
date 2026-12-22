@@ -1261,5 +1261,7 @@
   "setup.screen.roms.lede.android": "ゲームのあるフォルダーを選んでください。GameUnite が何も移動せずに、各ゲームを機種ごとに整理します。",
   "collections.group.smart.series": "シリーズ",
   "edit.locked_note.touch": "手動で変更した項目はロックされ、スクレイパーで上書きされなくなります。",
-  "code.help.touch": "コードの 4 つのボタンを順番にタップしてください。3 回間違えると 30 秒間入力できません。"
+  "code.help.touch": "コードの 4 つのボタンを順番にタップしてください。3 回間違えると 30 秒間入力できません。",
+  "homeedit.help.touch": "点の部分をドラッグして列を移動します。タップするとオプションが開きます。",
+  "set.systems.help.touch": "点の部分をドラッグして機種を移動します。タップすると表示と非表示を切り替えます。"
 }

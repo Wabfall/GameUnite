@@ -1261,5 +1261,7 @@
   "setup.screen.roms.lede.android": "Scegli la cartella dei tuoi giochi. GameUnite assegna da solo ogni gioco alla sua console, senza spostare nulla.",
   "collections.group.smart.series": "Serie",
   "edit.locked_note.touch": "Un campo modificato a mano è bloccato: lo scraper non lo sovrascrive più.",
-  "code.help.touch": "Tocca i 4 tasti del codice, in ordine. Tre errori bloccano l'inserimento per 30 secondi."
+  "code.help.touch": "Tocca i 4 tasti del codice, in ordine. Tre errori bloccano l'inserimento per 30 secondi.",
+  "homeedit.help.touch": "Trascina una riga dai suoi puntini per spostarla. Toccala per le sue opzioni.",
+  "set.systems.help.touch": "Trascina una console dai suoi puntini per spostarla. Toccala per mostrarla o nasconderla."
 }

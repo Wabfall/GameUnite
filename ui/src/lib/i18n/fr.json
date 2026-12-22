@@ -1261,5 +1261,7 @@
   "setup.screen.roms.lede.android": "Choisis le dossier où sont tes jeux. GameUnite range chaque jeu dans sa console tout seul, sans rien déplacer.",
   "collections.group.smart.series": "Séries",
   "edit.locked_note.touch": "Un champ modifié à la main est verrouillé : le scraper ne le remplace plus.",
-  "code.help.touch": "Touche les 4 boutons du code, dans l'ordre. Trois erreurs bloquent la saisie 30 secondes."
+  "code.help.touch": "Touche les 4 boutons du code, dans l'ordre. Trois erreurs bloquent la saisie 30 secondes.",
+  "homeedit.help.touch": "Glisse une rangée par ses points pour la déplacer. Touche-la pour ses options.",
+  "set.systems.help.touch": "Glisse une console par ses points pour la déplacer. Touche-la pour l'afficher ou la masquer."
 }

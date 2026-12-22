@@ -1261,5 +1261,7 @@
   "setup.screen.roms.lede.android": "Kies de map met je spellen. GameUnite zet elk spel zelf bij de juiste console, zonder iets te verplaatsen.",
   "collections.group.smart.series": "Reeksen",
   "edit.locked_note.touch": "Een handmatig gewijzigd veld is vergrendeld: de scraper overschrijft het niet meer.",
-  "code.help.touch": "Tik de 4 knoppen van de code in volgorde aan. Na drie fouten wordt invoer 30 seconden geblokkeerd."
+  "code.help.touch": "Tik de 4 knoppen van de code in volgorde aan. Na drie fouten wordt invoer 30 seconden geblokkeerd.",
+  "homeedit.help.touch": "Sleep een rij aan de puntjes om die te verplaatsen. Tik erop voor de opties.",
+  "set.systems.help.touch": "Sleep een console aan de puntjes om die te verplaatsen. Tik erop om die te tonen of te verbergen."
 }

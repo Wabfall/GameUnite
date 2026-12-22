@@ -1261,5 +1261,7 @@
   "setup.screen.roms.lede.android": "Choose the folder where your games are. GameUnite files each game under its console by itself, without moving anything.",
   "collections.group.smart.series": "Series",
   "edit.locked_note.touch": "A field changed by hand is locked: the scraper no longer overwrites it.",
-  "code.help.touch": "Tap the 4 buttons of the code, in order. Three mistakes block the entry for 30 seconds."
+  "code.help.touch": "Tap the 4 buttons of the code, in order. Three mistakes block the entry for 30 seconds.",
+  "homeedit.help.touch": "Drag a row by its dots to move it. Tap it for its options.",
+  "set.systems.help.touch": "Drag a console by its dots to move it. Tap it to show or hide it."
 }

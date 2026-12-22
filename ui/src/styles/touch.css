@@ -92,6 +92,30 @@
   stroke-linecap: round;
 }
 
+/* The handle that moves a row with a finger: as tall as the row, no scroll starts from it. */
+.set-item > .grip {
+  align-self: stretch;
+  flex: none;
+  width: 44px;
+  margin: -11px 0 -11px -12px;
+  touch-action: none;
+  background: radial-gradient(circle, var(--fg-faint) 1.6px, transparent 2px) center / 7px 7px no-repeat;
+  background-size: 7px 7px;
+  background-repeat: repeat;
+  background-clip: content-box;
+  padding: 0 15px;
+  box-sizing: border-box;
+}
+.set-item:has(> .grip) {
+  justify-content: flex-start;
+}
+.set-item:has(> .grip) > small {
+  margin-left: auto;
+}
+.set-item:has(> .grip).grab {
+  background: rgba(var(--fg-rgb), 0.16);
+}
+
 /* Back, on a page opened over the tabs, when no pad gives a B button. */
 .page-back {
   position: fixed;
@@ -113,7 +137,7 @@
 }
 .page-shade {
   position: fixed;
-  z-index: 7;
+  z-index: 5;
   inset: 0 0 auto;
   height: calc(env(safe-area-inset-top, 0px) + 84px);
   background: linear-gradient(var(--ink) calc(100% - 40px), rgba(var(--ink-rgb), 0));

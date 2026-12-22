@@ -1261,5 +1261,7 @@
   "setup.screen.roms.lede.android": "게임이 있는 폴더를 선택하세요. GameUnite가 아무것도 옮기지 않고 각 게임을 콘솔별로 정리합니다.",
   "collections.group.smart.series": "시리즈",
   "edit.locked_note.touch": "직접 변경한 항목은 잠깁니다. 스크레이퍼가 더 이상 덮어쓰지 않습니다.",
-  "code.help.touch": "코드의 버튼 4개를 순서대로 누르세요. 세 번 틀리면 30초 동안 입력이 잠깁니다."
+  "code.help.touch": "코드의 버튼 4개를 순서대로 누르세요. 세 번 틀리면 30초 동안 입력이 잠깁니다.",
+  "homeedit.help.touch": "점 부분을 끌어 행을 옮기세요. 누르면 옵션이 표시됩니다.",
+  "set.systems.help.touch": "점 부분을 끌어 콘솔을 옮기세요. 누르면 표시하거나 숨깁니다."
 }

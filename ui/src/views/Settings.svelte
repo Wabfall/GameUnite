@@ -144,6 +144,10 @@
                   class="card"
                   style={th.preview ? `background-image:url(${MEDIA_BASE}theme-preview/${th.id})` : ""}
                 >
+                  {#if !th.preview}
+                    <!-- A theme without a picture of itself (the built-in one) is drawn. -->
+                    <span class="st-draw" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                  {/if}
                   {#if ui.settings?.display.theme === th.id}
                     <span class="gu-check on"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></span>
                   {/if}

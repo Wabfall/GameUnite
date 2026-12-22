@@ -1261,5 +1261,7 @@
   "setup.screen.roms.lede.android": "选择存放游戏的文件夹。GameUnite 会自动将每个游戏归入对应主机，不移动任何文件。",
   "collections.group.smart.series": "系列",
   "edit.locked_note.touch": "手动修改的字段会被锁定：刮削器不再覆盖它。",
-  "code.help.touch": "按顺序点按代码的 4 个按键。输错三次将锁定输入 30 秒。"
+  "code.help.touch": "按顺序点按代码的 4 个按键。输错三次将锁定输入 30 秒。",
+  "homeedit.help.touch": "拖动圆点可移动该行。点按可查看其选项。",
+  "set.systems.help.touch": "拖动圆点可移动主机。点按可显示或隐藏。"
 }

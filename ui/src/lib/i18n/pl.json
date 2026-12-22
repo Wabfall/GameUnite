@@ -1295,5 +1295,7 @@
   "setup.screen.roms.lede.android": "Wybierz folder z grami. GameUnite sam przypisze każdą grę do konsoli, niczego nie przenosząc.",
   "collections.group.smart.series": "Serie",
   "edit.locked_note.touch": "Pole zmienione ręcznie jest zablokowane: scraper już go nie nadpisuje.",
-  "code.help.touch": "Dotknij po kolei 4 przycisków kodu. Trzy błędy blokują wpisywanie na 30 sekund."
+  "code.help.touch": "Dotknij po kolei 4 przycisków kodu. Trzy błędy blokują wpisywanie na 30 sekund.",
+  "homeedit.help.touch": "Przeciągnij wiersz za kropki, aby go przenieść. Dotknij go, aby zobaczyć opcje.",
+  "set.systems.help.touch": "Przeciągnij konsolę za kropki, aby ją przenieść. Dotknij jej, aby ją pokazać lub ukryć."
 }

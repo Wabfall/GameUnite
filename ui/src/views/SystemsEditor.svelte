@@ -4,6 +4,7 @@
   import type { Nav } from "../lib/bindings/Nav";
   import type { SystemEntry } from "../lib/bindings/SystemEntry";
   import { plural, t } from "../lib/i18n";
+  import { dragRow } from "../lib/dragrow";
   import { moveItem, systemOrder } from "../lib/reorder";
   import { ui } from "../lib/ui.svelte";
 
@@ -43,6 +44,16 @@
     const id = list[i].id;
     const next = hidden.includes(id) ? hidden.filter((x) => x !== id) : [...hidden, id];
     if (await ui.setSetting("library.hiddenSystems", next)) hidden = next;
+  }
+
+  function step(i: number, d: number) {
+    list = moveItem(list, i, d);
+    grab = i + d;
+  }
+
+  function dropped() {
+    grab = null;
+    void saveOrder();
   }
 
   function hook(n: Nav): boolean {
@@ -92,14 +103,19 @@
     <div class="p-head">
       <div class="eyebrow soft">{t("settings.title")} › {t("settings.sec.library")}</div>
       <h1>{t("set.systems")}</h1>
-      <p class="note">{t("set.systems.help")}</p>
+      <p class="note">{t(ui.touchOnly ? "set.systems.help.touch" : "set.systems.help")}</p>
     </div>
     <div class="set-panel wide">
       <div class="set-items">
         {#each list as s, i (s.id)}
           <button class="fx set-item" class:grab={grab === i} data-sys-row={i} tabindex="-1" onclick={() => toggle(i)}>
+            {#if ui.touchOnly}<i
+                class="grip"
+                aria-hidden="true"
+                use:dragRow={{ index: i, attr: "data-sys-row", start: (n) => (grab = n), step, end: dropped }}
+              ></i>{/if}
             <span>
-              {grab === i ? "⇅" : "≡"}
+              {ui.touchOnly ? "" : grab === i ? "⇅" : "≡"}
               {s.fullName}
               {#if s.source === "override"}
                 <em class="src">{t("systems.source.override")}</em>

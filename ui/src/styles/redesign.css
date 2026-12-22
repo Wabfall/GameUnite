@@ -531,6 +531,24 @@
     0 0 0 3px var(--accent),
     0 22px 50px rgba(0, 0, 0, 0.55);
 }
+.st-theme .st-draw {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6%;
+  align-items: end;
+  padding: 0 8% 8%;
+  background: linear-gradient(0deg, var(--ink) 6%, rgba(var(--ink-rgb), 0.3));
+}
+.st-theme .st-draw i {
+  aspect-ratio: 16 / 9;
+  border-radius: calc(4px * var(--rk));
+  background: var(--glass-hi);
+}
+.st-theme .st-draw i:first-child {
+  box-shadow: 0 0 0 2px var(--accent);
+}
 .st-theme .card .gu-check {
   position: absolute;
   top: 8px;

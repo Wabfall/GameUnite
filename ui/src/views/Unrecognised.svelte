@@ -10,6 +10,8 @@
 
   let rows = $state<UnrecognisedRow[]>([]);
   let systems = $state<SystemEntry[]>([]);
+  /** Root id → its folder: an id ("r1") means nothing to the player. */
+  let folders = $state<Record<string, string>>({});
   let failed = $state(false);
   let ready = $state(false);
 
@@ -17,7 +19,9 @@
 
   async function load() {
     try {
-      [rows, systems] = await Promise.all([api.unrecognisedList(), api.systemList()]);
+      const [found, all, roots] = await Promise.all([api.unrecognisedList(), api.systemList(), api.rootsList()]);
+      [rows, systems] = [found, all];
+      folders = Object.fromEntries(roots.map((r) => [r.id, r.path]));
       rows = sortUnrecognised(rows);
       failed = false;
     } catch {
@@ -81,7 +85,7 @@
           <button class="fx set-item" data-unknown={r.path} tabindex="-1" onclick={() => fix(r)}>
             <span>{r.path}</span>
             <small>
-              <span>{r.rootId}</span>
+              <span>{folders[r.rootId] ?? ""}</span>
               {#if r.guess}<span class="dot">· {t("roots.unrecognised.guess", { system: nameOf(r.guess) })}</span>{/if}
             </small>
           </button>
