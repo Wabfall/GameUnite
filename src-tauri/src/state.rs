@@ -1242,6 +1242,10 @@ impl AppState {
         Ok(locked(&self.lib).systems()?)
     }
 
+    pub fn local_systems(&self) -> anyhow::Result<Vec<String>> {
+        Ok(locked(&self.lib).local_systems()?)
+    }
+
     pub fn collections(&self, include_hidden: bool) -> anyhow::Result<Vec<CollectionRow>> {
         let s = self.settings();
         let mut rows = {

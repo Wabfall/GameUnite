@@ -800,6 +800,16 @@ impl Library {
         Ok(rows)
     }
 
+    /// Systems with at least one game on this device: a paired host's games need no emulator.
+    pub fn local_systems(&self) -> Result<Vec<String>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT DISTINCT system_id FROM games \
+             WHERE remote_host IS NULL AND missing_since IS NULL ORDER BY system_id",
+        )?;
+        let rows = stmt.query_map([], |r| r.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// Every collection, automatic ones first; `include_hidden` adds the hidden ones.
     /// Counts and illustrations follow the current mode.
     pub fn collections(&self, include_hidden: bool) -> Result<Vec<CollectionRow>> {
@@ -907,6 +917,21 @@ mod tests {
         assert_eq!(alone.len(), 1);
     }
     use super::*;
+
+    #[test]
+    fn a_system_only_on_a_paired_host_is_not_local() {
+        let lib = lib();
+        let before = lib.local_systems().unwrap();
+        assert!(!before.is_empty());
+        lib.conn
+            .execute(
+                "UPDATE games SET remote_host = 'pc' WHERE system_id = ?1",
+                [&before[0]],
+            )
+            .unwrap();
+        assert_eq!(lib.local_systems().unwrap(), before[1..]);
+    }
+
     use crate::{ImportBatch, ImportCollection, ImportGame, ImportSystem, Library, SeedUser};
     use gu_core::{MediaKind, SystemInfo};
 

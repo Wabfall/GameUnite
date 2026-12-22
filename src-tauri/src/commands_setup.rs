@@ -26,11 +26,12 @@ fn now() -> i64 {
 }
 
 fn systems_with_games(state: &AppState) -> Vec<String> {
+    let local = state.local_systems().unwrap_or_default();
     state
         .systems()
         .unwrap_or_default()
         .into_iter()
-        .filter(|s: &SystemRow| s.game_count > 0)
+        .filter(|s: &SystemRow| s.game_count > 0 && local.contains(&s.id))
         .map(|s| s.id)
         .collect()
 }
@@ -76,8 +77,9 @@ fn present_emulators(state: &AppState) -> BTreeSet<String> {
     out
 }
 
-/// At start-up: an existing install is not sent to the setup, and a step whose result got
-/// worse is asked again.
+/// At start-up: an existing install is not sent to the setup, and a ROM folder that
+/// disappeared is asked again. A missing emulator is not: the player may have declined it, or
+/// it may not exist here (Xenia on a Mac), and the setup would open at every start.
 pub fn ensure_state(state: &AppState, had_settings: bool) {
     let path = state.paths.setup_path();
     if !path.is_file() {
@@ -108,23 +110,6 @@ pub fn ensure_state(state: &AppState, had_settings: bool) {
             .any(|r| !gu_app::watch::is_network(&r.path) && !r.path.is_dir())
     {
         setup.reopen(Step::Roms);
-    }
-    if setup.status(Step::Emulators).is_some() {
-        let systems = systems_with_games(state);
-        if !systems.is_empty() {
-            let info = steps::emulators_info(
-                &systems,
-                &present_emulators(state),
-                &gu_app::emulators::catalog(),
-            );
-            if info
-                .systems
-                .iter()
-                .any(|s| !s.present && (s.install || s.guided))
-            {
-                setup.reopen(Step::Emulators);
-            }
-        }
     }
     if let Err(e) = save(&path, &setup) {
         tracing::warn!("setup.json: {e}");
