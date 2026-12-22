@@ -12,7 +12,7 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 
 ### Changed
 
-- Updates and add-on content are no longer listed as games, on any console, and neither are system files or the parts of a disc.
+- Updates and add-on content are no longer listed as games, on any console, and neither are system files or the parts of a disc. On PC, programs sold on Steam and what comes beside a game (editor, dedicated server, soundtrack) are left out too.
 - Two copies of the same game stay two games; a ROM hack is shown under its own name.
 
 ### Fixed
