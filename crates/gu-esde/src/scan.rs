@@ -1,5 +1,6 @@
 //! Walking a system's ROM folder like ES-DE.
 
+use crate::extras::is_side_folder;
 use gu_core::{Loc, Storage};
 use std::collections::HashSet;
 
@@ -9,6 +10,8 @@ pub struct RomFile {
     pub rel_path: String,
     /// A folder whose name has a system extension (`Game.ps3`).
     pub is_dir: bool,
+    /// In bytes; 0 for a folder.
+    pub size: u64,
 }
 
 /// `skip_folders`: lower-case relative paths of folders marked hidden in the gamelist.
@@ -60,12 +63,14 @@ fn walk(
                 out.push(RomFile {
                     rel_path: rel,
                     is_dir: true,
+                    size: 0,
                 });
-            } else if !skip.contains(&rel.to_lowercase()) {
+            } else if !skip.contains(&rel.to_lowercase()) && !is_side_folder(&name) {
                 if folder_games.contains(&rel.to_lowercase()) {
                     out.push(RomFile {
                         rel_path: rel,
                         is_dir: true,
+                        size: 0,
                     });
                 } else {
                     walk(storage, &entry.loc, &rel, exts, skip, folder_games, out);
@@ -75,6 +80,7 @@ fn walk(
             out.push(RomFile {
                 rel_path: rel,
                 is_dir: false,
+                size: entry.size,
             });
         }
     }
@@ -108,7 +114,11 @@ mod tests {
         fs::write(d.join("Game.ps3/PS3_GAME/inner.zip"), "").unwrap();
 
         let exts = vec![".zip".to_string(), ".ps3".to_string()];
-        let skip: HashSet<String> = ["_hidden".to_string()].into();
+        fs::create_dir_all(d.join("old")).unwrap();
+        fs::write(d.join("old/Older.zip"), "").unwrap();
+
+        // `_hidden` needs no gamelist: the folder is not for games on any computer.
+        let skip: HashSet<String> = ["old".to_string()].into();
         let roms = scan_system(&FsStorage, &Loc::from(d), &exts, &skip, &HashSet::new());
         let paths: Vec<_> = roms
             .iter()
@@ -133,7 +143,8 @@ mod tests {
             roms,
             vec![RomFile {
                 rel_path: "Mario Party 10".into(),
-                is_dir: true
+                is_dir: true,
+                size: 0
             }]
         );
         let skip = folders.clone();

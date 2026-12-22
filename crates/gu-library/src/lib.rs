@@ -178,21 +178,11 @@ pub fn excerpt(text: &str, max: usize) -> String {
 
 /// Lower-case name without accents, used for sorting and letter jumps.
 pub fn sort_name(name: &str) -> String {
-    name.trim().to_lowercase().chars().map(fold).collect()
-}
-
-fn fold(c: char) -> char {
-    match c {
-        'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' | 'æ' => 'a',
-        'ç' => 'c',
-        'è' | 'é' | 'ê' | 'ë' => 'e',
-        'ì' | 'í' | 'î' | 'ï' => 'i',
-        'ñ' => 'n',
-        'ò' | 'ó' | 'ô' | 'õ' | 'ö' | 'ø' | 'œ' => 'o',
-        'ù' | 'ú' | 'û' | 'ü' => 'u',
-        'ý' | 'ÿ' => 'y',
-        _ => c,
-    }
+    name.trim()
+        .to_lowercase()
+        .chars()
+        .map(gu_core::title::fold)
+        .collect()
 }
 
 #[cfg(test)]

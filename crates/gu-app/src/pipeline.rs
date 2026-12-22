@@ -6,6 +6,7 @@ use crate::settings::Settings;
 use gu_core::{AppPaths, FsStorage, GameMeta, Loc, MediaKind, Storage, SystemInfo};
 use gu_esde::collections::read_collections;
 use gu_esde::detect::{default_candidates, detect, EsdeLocation};
+use gu_esde::extras::{disc_sets, retain_games};
 use gu_esde::find_rules::{parse_find_rules, FindRules};
 use gu_esde::gamelist::{parse_gamelist, GamelistEntry};
 use gu_esde::m3u::{is_m3u, m3u_discs};
@@ -339,10 +340,41 @@ fn default_name(rel_path: &str, is_dir: bool, extensions: &[String]) -> String {
             return file.to_string();
         }
     }
-    Path::new(rel_path)
+    let stem = Path::new(rel_path)
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_else(|| rel_path.to_string())
+        .unwrap_or_else(|| rel_path.to_string());
+    gu_core::title::clean(&stem)
+}
+
+/// Copies of one title without a name of their own stay apart in the lists: the first tag that
+/// tells them apart is shown, `God of War II (USA)` and `God of War II (Europe)`, else the file
+/// type. Names from a gamelist are never changed.
+fn tell_copies_apart(games: &mut [ImportGame], unnamed: &HashSet<String>) {
+    let mut by_name: HashMap<String, Vec<usize>> = HashMap::new();
+    for (i, g) in games.iter().enumerate() {
+        by_name.entry(name_key(&g.meta.name)).or_default().push(i);
+    }
+    for copies in by_name.into_values().filter(|c| c.len() > 1) {
+        let mut used: HashSet<String> = HashSet::new();
+        for i in copies {
+            if !unnamed.contains(&games[i].path) {
+                continue;
+            }
+            let path = games[i].path.clone();
+            let ext = path.rsplit('.').next().unwrap_or("").to_uppercase();
+            let label = gu_core::title::tags(gu_core::title::stem(&path))
+                .into_iter()
+                .filter(|t| !t.is_empty())
+                .map(str::to_string)
+                .chain([ext])
+                .find(|t| !used.contains(t));
+            if let Some(label) = label {
+                games[i].meta.name = format!("{} ({label})", games[i].meta.name);
+                used.insert(label);
+            }
+        }
+    }
 }
 
 /// Media of a game from several indexes, the first index winning for each kind.
@@ -397,6 +429,11 @@ fn esde_game(
             playtime_s: e.playtime_s,
             last_played: e.lastplayed,
         });
+    }
+    // Metadata sites only know the game a ROM hack is made from.
+    if let Some(own) = gu_core::title::hack_name(gu_core::title::stem(&rom.rel_path), &g.meta.name)
+    {
+        g.meta.name = own;
     }
     g
 }
@@ -479,7 +516,9 @@ fn steam_appid_in(file: &Path) -> Option<String> {
     (!digits.is_empty()).then_some(digits)
 }
 
-/// An ES-DE `windows` entry that launches a store game GameUnite already lists.
+/// An ES-DE `windows` entry that launches a store game GameUnite already lists. The same name
+/// only counts for a store game that is installed: a shortcut to a game moved out of its store
+/// must not give way to an entry that can only offer to install it again.
 pub fn is_store_duplicate(file: &Path, name: &str, pc: &[PcGame]) -> bool {
     if let Some(appid) = steam_appid_in(file) {
         if pc
@@ -490,7 +529,7 @@ pub fn is_store_duplicate(file: &Path, name: &str, pc: &[PcGame]) -> bool {
         }
     }
     let key = name_key(name);
-    !key.is_empty() && pc.iter().any(|g| name_key(&g.name) == key)
+    !key.is_empty() && pc.iter().any(|g| g.installed && name_key(&g.name) == key)
 }
 
 fn read_prefix(storage: &dyn Storage, loc: &Loc, max: usize) -> Option<Vec<u8>> {
@@ -586,6 +625,7 @@ pub fn build_batch_with_android(
         let dedupe =
             hide_store_duplicates && def.name == ESDE_WINDOWS_SYSTEM && !pc_games.is_empty();
         let mut games: Vec<ImportGame> = Vec::new();
+        let mut unnamed: HashSet<String> = HashSet::new();
         for d in &dirs {
             let mut roms = scan_system(
                 src.storage.as_ref(),
@@ -598,6 +638,7 @@ pub fn build_batch_with_android(
                 let only: HashSet<&str> = only.iter().map(String::as_str).collect();
                 roms.retain(|r| only.contains(r.rel_path.as_str()));
             }
+            retain_games(src.storage.as_ref(), &d.dir, &def.name, &mut roms);
             // The `.m3u` is the game: the discs it lists are not (spec §6.1).
             let discs: HashSet<String> = roms
                 .iter()
@@ -609,8 +650,12 @@ pub fn build_batch_with_android(
                 .flat_map(|(r, b)| m3u_discs(&String::from_utf8_lossy(&b), &r.rel_path))
                 .map(|p| p.to_lowercase())
                 .collect();
+            roms.retain(|r| !discs.contains(&r.rel_path.to_lowercase()));
+            // Discs without a playlist: the first one is the game.
+            let sets = disc_sets(&roms);
+            let later: HashSet<&String> = sets.values().flat_map(|s| &s[1..]).collect();
             for rom in &roms {
-                if discs.contains(&rom.rel_path.to_lowercase()) {
+                if later.contains(&rom.rel_path) {
                     continue;
                 }
                 let mut g = esde_game(
@@ -628,6 +673,15 @@ pub fn build_batch_with_android(
                 {
                     continue;
                 }
+                if sets.contains_key(&rom.rel_path) {
+                    g.meta.name = gu_core::title::without_disc(&g.meta.name);
+                }
+                if by_path
+                    .get(&rom.rel_path.to_lowercase())
+                    .is_none_or(|e| e.name.is_none())
+                {
+                    unnamed.insert(g.path.clone());
+                }
                 g.root_id = d.root_id.clone();
                 games.push(g);
             }
@@ -635,6 +689,7 @@ pub fn build_batch_with_android(
         if games.is_empty() {
             continue;
         }
+        tell_copies_apart(&mut games, &unnamed);
         systems.push(ImportSystem {
             info: catalog_system_info(
                 src,
@@ -660,9 +715,27 @@ pub fn build_batch_with_android(
             None => systems.push(android_apps::import_system(android, systems.len())),
         }
     }
+    // Of two entries of one title, the one that can start wins: an owned game is not listed as
+    // "to install" when a shortcut or another store has it installed.
+    let mut here: HashSet<String> = pc_games
+        .iter()
+        .filter(|g| g.installed)
+        .map(|g| name_key(&g.name))
+        .collect();
+    if let Some(windows) = systems.iter().find(|s| s.info.id == ESDE_WINDOWS_SYSTEM) {
+        here.extend(windows.games.iter().map(|g| name_key(&g.meta.name)));
+    }
+    let pc_games: Vec<PcGame> = pc_games
+        .iter()
+        .filter(|g| {
+            let key = name_key(&g.name);
+            g.installed || !hide_store_duplicates || key.is_empty() || !here.contains(&key)
+        })
+        .cloned()
+        .collect();
     if !pc_games.is_empty() {
         systems.push(pc_system(
-            pc_games,
+            &pc_games,
             src.systems.len(),
             &MediaIndex::build(gu_media_root, PC_SYSTEM),
         ));
@@ -974,11 +1047,152 @@ start \"\" \"steam://rungameid/812140\"
             "by name"
         );
         assert!(!is_store_duplicate(&other, "Minecraft", &pcs));
+        // A store entry that is not installed hides nothing: the shortcut is the game.
+        let gone = [PcGame {
+            installed: false,
+            ..pc(Store::Epic, "Fn", "Minecraft")
+        }];
+        assert!(!is_store_duplicate(&other, "Minecraft", &gone));
         assert!(!is_store_duplicate(
             &tmp.path().join("absent.bat"),
             "Nothing",
             &pcs
         ));
+    }
+
+    /// Sources with one system folder per `(system, extensions)`, files written empty unless
+    /// their content is given.
+    fn sources_with(tmp: &Path, systems: &[(&str, &[&str])], files: &[(&str, &[u8])]) -> Sources {
+        for (f, bytes) in files {
+            let to = tmp.join("roms").join(f);
+            std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+            std::fs::write(to, bytes).unwrap();
+        }
+        let root = tmp.join("roms");
+        Sources {
+            location: Some(EsdeLocation {
+                data_dir: tmp.join("data"),
+                install_dir: None,
+            }),
+            rom_root: root.clone(),
+            dirs: systems
+                .iter()
+                .map(|(id, _)| SystemDir {
+                    root_id: "main".into(),
+                    root: gu_core::Loc::Path(root.clone()),
+                    system: (*id).into(),
+                    dir: gu_core::Loc::Path(root.join(id)),
+                    only: None,
+                })
+                .collect(),
+            media_root: tmp.join("media"),
+            systems: systems
+                .iter()
+                .map(|(id, exts)| SystemDef {
+                    name: (*id).into(),
+                    full_name: (*id).into(),
+                    path: format!("%ROMPATH%/{id}"),
+                    extensions: exts.iter().map(|e| (*e).into()).collect(),
+                    commands: Vec::new(),
+                    platforms: Vec::new(),
+                })
+                .collect(),
+            ..no_sources(tmp)
+        }
+    }
+
+    fn names(batch: &ImportBatch, system: &str) -> Vec<String> {
+        let sys = batch.systems.iter().find(|s| s.info.id == system);
+        sys.map(|s| s.games.iter().map(|g| g.meta.name.clone()).collect())
+            .unwrap_or_default()
+    }
+
+    #[test]
+    fn only_games_are_listed_and_copies_stay_apart() {
+        let tmp = tempfile::tempdir().unwrap();
+        let src = sources_with(
+            tmp.path(),
+            &[("ps2", &[".iso", ".chd", ".bin"]), ("switch", &[".nsp"])],
+            &[
+                ("ps2/SCPH-70004_BIOS_V12.BIN", b"bios"),
+                ("ps2/data1.bin", b"loose data"),
+                ("ps2/God of War II (USA).chd", b"x"),
+                ("ps2/God of War II (USA).iso", b"x"),
+                ("ps2/God of War II (Europe).chd", b"x"),
+                ("ps2/Xenosaga (Disc 1).iso", b"x"),
+                ("ps2/Xenosaga (Disc 2).iso", b"x"),
+                ("switch/Zelda [01007EF00011E000][v0].nsp", b"x"),
+                ("switch/Zelda [01007EF00011E800][v786432].nsp", b"x"),
+                ("switch/_hidden/Zelda [DLC Pack].nsp", b"x"),
+            ],
+        );
+        let (batch, _) = build_batch(&src, &[], true, &tmp.path().join("gu-media"));
+        assert_eq!(names(&batch, "switch"), ["Zelda"]);
+        assert_eq!(
+            names(&batch, "ps2"),
+            [
+                "God of War II (Europe)",
+                "God of War II (USA)",
+                "God of War II (ISO)",
+                "Xenosaga"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_rom_hack_keeps_its_name() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = "Pokemon - Renegade Platinum (USA) (Hack).nds";
+        let list = tmp.path().join("data/gamelists/nds");
+        std::fs::create_dir_all(&list).unwrap();
+        std::fs::write(
+            list.join("gamelist.xml"),
+            format!(
+                "<gameList><game><path>./{file}</path><name>Pokémon Platinum Version</name></game></gameList>"
+            ),
+        )
+        .unwrap();
+        let src = sources_with(
+            tmp.path(),
+            &[("nds", &[".nds"])],
+            &[(&format!("nds/{file}"), b"x")],
+        );
+        let (batch, _) = build_batch(&src, &[], true, &tmp.path().join("gu-media"));
+        assert_eq!(names(&batch, "nds"), ["Pokémon Renegade Platinum"]);
+    }
+
+    #[test]
+    fn an_installed_copy_wins_over_one_to_install() {
+        use gu_pcgames::Store;
+        let tmp = tempfile::tempdir().unwrap();
+        let src = sources_with(
+            tmp.path(),
+            &[("windows", &[".bat"])],
+            &[("windows/Rocket League.bat", b"start D:\\Games\\rl.exe")],
+        );
+        let absent = |store, id: &str, name: &str| PcGame {
+            installed: false,
+            ..pc(store, id, name)
+        };
+        let games = [
+            absent(Store::Epic, "Sugar", "Rocket League®"),
+            absent(Store::Epic, "Val", "VALORANT"),
+            pc(Store::Riot, "valorant", "VALORANT"),
+            absent(Store::Epic, "Hades", "Hades"),
+        ];
+        let gu = tmp.path().join("gu-media");
+        let (batch, _) = build_batch(&src, &games, true, &gu);
+        assert_eq!(names(&batch, "windows"), ["Rocket League"]);
+        assert_eq!(names(&batch, PC_SYSTEM), ["VALORANT", "Hades"]);
+        // Two installed copies both stay, and so does everything without the setting.
+        let two = [
+            pc(Store::Steam, "1", "Among Us"),
+            pc(Store::Epic, "2", "Among Us"),
+        ];
+        let (batch, _) = build_batch(&src, &two, true, &gu);
+        assert_eq!(names(&batch, PC_SYSTEM).len(), 2);
+        let (batch, _) = build_batch(&src, &games, false, &gu);
+        assert_eq!(names(&batch, PC_SYSTEM).len(), 4);
     }
 
     #[test]

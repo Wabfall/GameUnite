@@ -115,7 +115,10 @@ fn launch_path(p: &LaunchPrefs, dir: &Loc) -> (String, Option<Loc>) {
     if let Some(link) = &p.folderlink {
         return (format!("{}/{link}", p.path), Some(dir.join(&p.path)));
     }
-    if let Some(disc) = p.disc_choice.as_deref().filter(|_| is_m3u(&p.path)) {
+    // A disc of the playlist, or of a game on several discs without one (`disc_sets`).
+    let several = is_m3u(&p.path)
+        || (!p.is_dir && gu_core::title::disc(gu_core::title::stem(&p.path)).is_some());
+    if let Some(disc) = p.disc_choice.as_deref().filter(|_| several) {
         let disc_loc = dir.join(disc);
         // A SAF tree cannot tell a file from a folder here: the playlist decides.
         if disc_loc.as_path().is_none_or(Path::is_file) {
@@ -661,13 +664,72 @@ pub fn rom_issue(
     Ok(crate::rom_check::issue(&head, &game_path))
 }
 
-/// Discs of a `.m3u` game, relative to the system folder; empty for other games.
+/// Discs of a game without a playlist: the files next to it, or in the folders next to its own
+/// when each disc has a folder. Listed again here, so a disc added since the import counts.
+fn loose_discs(src: &Sources, def: &SystemDef, dir: &Loc, path: &str) -> Vec<String> {
+    use gu_core::title::{disc, stem};
+    if disc(stem(path)).is_none() {
+        return Vec::new();
+    }
+    let mut folders: Vec<&str> = path.split('/').collect();
+    folders.pop();
+    let own_folder = folders.last().is_some_and(|f| disc(f).is_some());
+    if own_folder {
+        folders.pop();
+    }
+    let base = folders.join("/");
+    let start = if base.is_empty() {
+        dir.clone()
+    } else {
+        dir.join(&base)
+    };
+    let at = |prefix: &str, name: &str| match prefix {
+        "" => name.to_string(),
+        p => format!("{p}/{name}"),
+    };
+    let mut roms = Vec::new();
+    let mut add = |folder: &Loc, prefix: &str| {
+        for e in src.storage.list(folder) {
+            let known = e.name.rfind('.').is_some_and(|i| {
+                def.extensions
+                    .iter()
+                    .any(|x| x.eq_ignore_ascii_case(&e.name[i..]))
+            });
+            if !e.is_dir && known {
+                roms.push(gu_esde::scan::RomFile {
+                    rel_path: at(prefix, &e.name),
+                    is_dir: false,
+                    size: e.size,
+                });
+            }
+        }
+    };
+    if own_folder {
+        for e in src.storage.list(&start) {
+            if e.is_dir && disc(&e.name).is_some() {
+                add(&e.loc, &at(&base, &e.name));
+            }
+        }
+    } else {
+        add(&start, &base);
+    }
+    gu_esde::extras::disc_sets(&roms)
+        .remove(path)
+        .unwrap_or_default()
+}
+
+/// Discs of a game, relative to the system folder: those of its `.m3u`, else those lying next
+/// to its first one; empty for a game on one disc.
 pub fn discs(src: &Sources, lib: &Library, id: GameId) -> anyhow::Result<Vec<String>> {
     let p = prefs_of(lib, id)?;
-    if p.system_id == PC_SYSTEM || !is_m3u(&p.path) {
+    if no_emulator(&p.system_id) || p.is_dir {
         return Ok(Vec::new());
     }
-    let dir = launch_dirs(src, &p, system_def(src, &p.system_id)?).0;
+    let def = system_def(src, &p.system_id)?;
+    let dir = launch_dirs(src, &p, def).0;
+    if !is_m3u(&p.path) {
+        return Ok(loose_discs(src, def, &dir, &p.path));
+    }
     let loc = dir.join(&p.path);
     let text = match loc.as_path() {
         Some(path) => std::fs::read(path),

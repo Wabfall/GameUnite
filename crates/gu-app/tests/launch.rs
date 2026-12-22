@@ -168,3 +168,26 @@ fn an_uninstalled_store_game_is_not_launched() {
         Some("steam://install/2")
     );
 }
+
+#[test]
+fn discs_without_a_playlist_are_offered_too() {
+    let f = fake_esde("%HIDEWINDOW% %EMULATOR_OS-SHELL% /C type %ROM%");
+    let dir = f.tmp.path().join("roms/test");
+    for n in 1..=2 {
+        std::fs::write(dir.join(format!("Saga (Disc {n}).txt")), "x").unwrap();
+    }
+    let (batch, _) = build_batch(&f.src, &[], true, &f.tmp.path().join("gu-media"));
+    let mut lib = f.lib.lock().unwrap();
+    lib.apply_import(&batch, 2).unwrap();
+    let id = lib.game_id("test", "Saga (Disc 1).txt").unwrap().unwrap();
+    assert!(lib.game_id("test", "Saga (Disc 2).txt").unwrap().is_none());
+    assert_eq!(
+        discs(&f.src, &lib, id).unwrap(),
+        vec!["Saga (Disc 1).txt", "Saga (Disc 2).txt"]
+    );
+    lib.set_disc_choice(id, Some("Saga (Disc 2).txt")).unwrap();
+    let Plan::Command(r) = prepare(&f.src, &lib, id, None, &RealEnv).unwrap().plan else {
+        panic!("not a command");
+    };
+    assert!(r.args.ends_with(r#"Saga (Disc 2).txt""#), "{}", r.args);
+}

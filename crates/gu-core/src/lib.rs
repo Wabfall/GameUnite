@@ -4,6 +4,7 @@ pub mod model;
 pub mod paths;
 pub mod platform;
 pub mod storage;
+pub mod title;
 
 pub use model::{GameId, GameMeta, MediaKind, SystemInfo};
 pub use paths::AppPaths;

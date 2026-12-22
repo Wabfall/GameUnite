@@ -2,6 +2,7 @@
 
 pub mod collections;
 pub mod detect;
+pub mod extras;
 pub mod find_rules;
 pub mod gamelist;
 pub mod m3u;
