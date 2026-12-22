@@ -19,6 +19,7 @@ pub mod home;
 pub mod host_prep;
 pub mod media_files;
 pub mod migrate_systems;
+pub mod misplaced;
 pub mod modes;
 pub mod moonlight;
 pub mod organise;

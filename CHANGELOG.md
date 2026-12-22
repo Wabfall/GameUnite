@@ -29,6 +29,10 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 - Emulators: GameUnite looks at the processor a program is built for (Intel or AMD, Apple Silicon, ARM). It starts the build made for this device, never pairs an emulator with cores of another processor, says so when only that is left, and installs the right version. This is why retro games did not start on Macs with an Intel RetroArch.
 - Emulators already on the device are no longer announced as missing.
 - An installed PC game is no longer hidden by an entry of the same name in another store.
+- What GameUnite finds about a game (description, date, studio, genre) is kept: each library update erased it for Epic, GOG, Ubisoft and other store games, and for every game on a device without ES-DE. The games concerned are looked up again.
+- A disc left in another console's folder is listed under its own console (a PSP game in `psx`, a PlayStation 2 one in `saturn`). The file does not move, and play time, favourites and collections follow.
+- Loose files and mixed folders start even when their console also has a folder of its own.
+- Store names with an edition or a translated subtitle find their game.
 - An empty game file says so instead of opening an emulator on a black screen.
 - Collections made by GameUnite (Mario, Pokémon, Animal Crossing…) take in every game of the series, also the ones added later. Games removed by hand stay out.
 - Genres written differently by two sources are one genre; consoles removed from the disk leave the library.

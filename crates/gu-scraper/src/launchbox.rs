@@ -4,7 +4,7 @@
 //! names too). Overviews are in English; genres are translated when French comes first.
 
 use crate::http::{Http, MONTH};
-use crate::names::title_key;
+use crate::names::{plain_key, title_key};
 use crate::platforms::{self, is_arcade};
 pub use crate::screenscraper::esrb_age;
 use crate::{Found, Identity, Lookup, MatchedBy, MediaRef, Prefs, ScrapedFields, Source};
@@ -365,6 +365,47 @@ fn game_by_key(
     .optional()
 }
 
+/// Store names differ from the site's (`… - Deluxe Edition`, a translated subtitle, a shorter
+/// title). They are only followed when exactly one game can be meant.
+fn close_key(db: &Connection, platform: &str, name: &str) -> rusqlite::Result<Option<String>> {
+    // How many games have this key, and which ones only start with it.
+    let exact = |key: &str| -> rusqlite::Result<i64> {
+        db.query_row(
+            "SELECT count(DISTINCT id) FROM names WHERE platform = ?1 AND key = ?2",
+            params![platform, key],
+            |r| r.get(0),
+        )
+    };
+    // `!` follows the space: the keys that continue with another word.
+    let longer = |key: &str| -> rusqlite::Result<(i64, Option<String>)> {
+        db.query_row(
+            "SELECT count(DISTINCT id), min(key) FROM names \
+             WHERE platform = ?1 AND key > ?2 || ' ' AND key < ?2 || '!'",
+            params![platform, key],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+    };
+    if let Some(plain) = plain_key(name) {
+        if exact(&plain)? == 1 {
+            return Ok(Some(plain));
+        }
+    }
+    let several_words = |key: &str| key.contains(' ');
+    if let Some((title, _)) = name.split_once(": ") {
+        let title = title_key(title);
+        if several_words(&title) && exact(&title)? == 1 && longer(&title)?.0 == 0 {
+            return Ok(Some(title));
+        }
+    }
+    let key = title_key(name);
+    if several_words(&key) {
+        if let (1, Some(full)) = longer(&key)? {
+            return Ok(Some(full));
+        }
+    }
+    Ok(None)
+}
+
 fn text(m: &HashMap<&'static str, rusqlite::types::Value>, k: &str) -> Option<String> {
     match m.get(k) {
         Some(rusqlite::types::Value::Text(t)) if !t.trim().is_empty() => Some(t.trim().to_string()),
@@ -458,6 +499,14 @@ impl Source for LaunchBox {
                     continue;
                 };
                 return Lookup::Found(Box::new(build(db, &row, by, prefs)));
+            }
+        }
+        if g.system == "pcgames" {
+            for plat in p.launchbox {
+                let close = close_key(db, plat, &g.name).ok().flatten();
+                if let Some(Ok(Some(row))) = close.map(|key| game_by_key(db, plat, &key)) {
+                    return Lookup::Found(Box::new(build(db, &row, MatchedBy::Name, prefs)));
+                }
             }
         }
         Lookup::NotFound
@@ -693,6 +742,52 @@ mod tests {
             !tmp.path().join("Metadata.zip").exists(),
             "the archive is removed once indexed"
         );
+    }
+
+    #[test]
+    fn store_names_are_followed_when_one_game_is_meant() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch("CREATE TABLE names (platform TEXT, key TEXT, id TEXT)")
+            .unwrap();
+        for (i, key) in [
+            "hogwarts legacy",
+            "the textorcist the story of ray bibbia",
+            "styx shards of darkness",
+            "assassins creed",
+            "assassins creed 2",
+            "trackmania",
+            "trackmania",
+        ]
+        .iter()
+        .enumerate()
+        {
+            db.execute(
+                "INSERT INTO names VALUES ('Windows', ?1, ?2)",
+                params![key, i.to_string()],
+            )
+            .unwrap();
+        }
+        for (name, key) in [
+            (
+                "Hogwarts Legacy: L'Héritage de Poudlard",
+                Some("hogwarts legacy"),
+            ),
+            (
+                "The Textorcist",
+                Some("the textorcist the story of ray bibbia"),
+            ),
+            (
+                "Styx: Shards of Darkness - Deluxe Edition",
+                Some("styx shards of darkness"),
+            ),
+            // Other games of the series, or two games of that name: not guessed.
+            ("Assassins Creed: Unknown", None),
+            ("Trackmania Starter Access", None),
+            ("Nothing Like It", None),
+        ] {
+            let got = close_key(&db, "Windows", name).unwrap();
+            assert_eq!(got.as_deref(), key, "{name}");
+        }
     }
 
     #[test]

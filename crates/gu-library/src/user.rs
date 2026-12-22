@@ -13,6 +13,8 @@ pub struct LaunchPrefs {
     pub path: String,
     /// The library root the file was found in (`main` when there is only one).
     pub root_id: String,
+    /// The system whose folder holds the file, when it is not `system_id`.
+    pub kept_in: Option<String>,
     pub name: String,
     pub is_dir: bool,
     pub folderlink: Option<String>,
@@ -112,7 +114,7 @@ impl Library {
             .query_row(
                 "SELECT g.system_id, g.path, g.name, g.is_dir, g.folderlink, g.launch_uri, g.install_dir, \
                  u.emulator_override, g.alt_emulator, s.emulator_override, s.alt_emulator, u.disc_choice, \
-                 g.installed, g.install_uri, g.root_id, \
+                 g.installed, g.install_uri, g.root_id, g.kept_in, \
                  CASE WHEN g.system_id = 'pcgames' AND g.remote_host IS NULL THEN g.path ELSE g.store_key END \
                  FROM games g JOIN systems s ON s.id = g.system_id \
                  LEFT JOIN game_user u ON u.game_id = g.id WHERE g.id = ?1",
@@ -134,7 +136,8 @@ impl Library {
                         installed: r.get(12)?,
                         install_uri: r.get(13)?,
                         root_id: r.get(14)?,
-                        store_key: r.get(15)?,
+                        kept_in: r.get(15)?,
+                        store_key: r.get(16)?,
                     })
                 },
             )
@@ -344,14 +347,14 @@ impl Library {
     /// Changes waiting to be written back to ES-DE.
     pub fn esde_dirty(&self) -> Result<EsdeDirty> {
         let mut stmt = self.conn.prepare(
-            "SELECT g.id, g.system_id, g.path, g.name, g.folderlink IS NOT NULL, \
+            "SELECT g.id, COALESCE(g.kept_in, g.system_id), g.path, g.name, g.folderlink IS NOT NULL, \
              COALESCE(u.favorite, 0), COALESCE(u.play_count, 0), COALESCE(u.playtime_s, 0), \
              u.last_played, COALESCE(u.emulator_override, g.alt_emulator), \
              (SELECT group_concat(d.field, ',') FROM esde_dirty d WHERE d.game_id = g.id), \
              g.description, g.release_date, g.developer, g.publisher, g.genre, \
              g.players_min, g.players_max, g.rating, g.kid_friendly, g.hidden \
              FROM games g LEFT JOIN game_user u ON u.game_id = g.id \
-             WHERE g.id IN (SELECT game_id FROM esde_dirty) ORDER BY g.system_id, g.path",
+             WHERE g.id IN (SELECT game_id FROM esde_dirty) ORDER BY 2, g.path",
         )?;
         let games = stmt
             .query_map([], |r| {

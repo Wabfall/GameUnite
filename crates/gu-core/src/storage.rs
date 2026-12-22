@@ -87,6 +87,22 @@ impl Loc {
         }
     }
 
+    /// The folder of a file. `None` at the root of a volume.
+    pub fn parent(&self) -> Option<Loc> {
+        match self {
+            Loc::Path(p) => p.parent().map(|d| Loc::Path(d.to_path_buf())),
+            Loc::Saf { tree, document } => {
+                let (prefix, id) = document.rsplit_once("/document/")?;
+                let id = percent_decode(id);
+                let (dir, _) = id.rsplit_once('/')?;
+                Some(Loc::Saf {
+                    tree: tree.clone(),
+                    document: format!("{prefix}/document/{}", percent_encode(dir)),
+                })
+            }
+        }
+    }
+
     /// `path` ends with `other` (the relative path of a listed entry).
     pub fn ends_with(&self, other: &str) -> bool {
         match self {
@@ -368,6 +384,17 @@ fn hex(b: u8) -> Option<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_file_beside_another_is_found_from_it() {
+        let tree = "content://x/tree/primary%3AROMs";
+        let dir = Loc::tree_root(tree).join("psx");
+        assert_eq!(dir.join("Game (Disc 1).cue").parent(), Some(dir.clone()));
+        assert_eq!(
+            Loc::path("/roms/psx/a.cue").parent(),
+            Some(Loc::path("/roms/psx"))
+        );
+    }
 
     #[test]
     fn fs_storage_lists_and_reads_heads() {

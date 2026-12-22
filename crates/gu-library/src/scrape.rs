@@ -4,7 +4,7 @@
 use crate::edit::{queue_meta, refresh_fts};
 use crate::{Library, LibraryError, Result};
 use gu_core::{GameId, MediaKind};
-use rusqlite::{params, OptionalExtension, ToSql, Transaction};
+use rusqlite::{params, OptionalExtension, Transaction};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -196,18 +196,6 @@ pub(crate) fn is_default_name(name: &str, path: &str) -> bool {
     name == file || name == stem || name == clean || copy
 }
 
-/// Columns the scraper fills, besides the name.
-const FILLED: [&str; 8] = [
-    "description",
-    "release_date",
-    "developer",
-    "publisher",
-    "genre",
-    "players_min",
-    "players_max",
-    "rating",
-];
-
 /// The tag the importer adds to tell two copies apart (`God of War II (USA)` → ` (USA)`).
 fn copy_tag<'a>(name: &'a str, path: &str) -> Option<&'a str> {
     let file = path.rsplit('/').next().unwrap_or(path);
@@ -226,49 +214,6 @@ fn has_copy(tx: &Transaction, t: &ScrapeTarget) -> Result<bool> {
         .query_map(params![t.system_id, t.id], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?;
     Ok(paths.iter().any(|p| key(stem(p)) == title))
-}
-
-/// Puts back what the scraper had found where the import left nothing: empty fields, and the
-/// name when it only comes from the file (`default_name`). Never a locked field.
-pub(crate) fn fill_scraped(tx: &Transaction, id: GameId, default_name: bool) -> Result<()> {
-    let value =
-        |f: &str| format!("(SELECT value FROM game_scraped WHERE game_id = ?1 AND field = '{f}')");
-    let locked =
-        |f: &str| format!("EXISTS (SELECT 1 FROM game_locks WHERE game_id = ?1 AND field = '{f}')");
-    let mut sets: Vec<String> = FILLED
-        .iter()
-        .map(|f| {
-            format!(
-                "{f} = CASE WHEN {f} IS NULL AND NOT {} THEN {} ELSE {f} END",
-                locked(f),
-                value(f)
-            )
-        })
-        .collect();
-    if default_name {
-        for f in ["name", "sort_name"] {
-            sets.push(format!(
-                "{f} = CASE WHEN {} THEN {f} ELSE COALESCE({}, {f}) END",
-                locked("name"),
-                value(f)
-            ));
-        }
-    }
-    tx.prepare_cached(&format!(
-        "UPDATE games SET {} WHERE id = ?1",
-        sets.join(", ")
-    ))?
-    .execute([id])?;
-    Ok(())
-}
-
-/// Remembers a value found by the scraper, for the next imports.
-fn remember(tx: &Transaction, id: GameId, column: &str, value: &dyn ToSql) -> Result<()> {
-    tx.prepare_cached(
-        "INSERT OR REPLACE INTO game_scraped (game_id, field, value) VALUES (?1, ?2, ?3)",
-    )?
-    .execute(params![id, column, value])?;
-    Ok(())
 }
 
 impl Library {
@@ -386,11 +331,12 @@ impl Library {
         let row: Option<Row> = self
             .conn
             .query_row(
-                "SELECT g.system_id, s.platform_ids, s.rom_dir, g.path, g.is_dir, g.name, \
+                "SELECT g.system_id, s.platform_ids, COALESCE(h.rom_dir, s.rom_dir), g.path, g.is_dir, g.name, \
                  g.description IS NULL, g.release_date IS NULL, g.developer IS NULL, \
                  g.publisher IS NULL, g.genre IS NULL, g.players_max IS NULL, g.rating IS NULL, \
                  g.age_rating IS NULL \
-                 FROM games g JOIN systems s ON s.id = g.system_id WHERE g.id = ?1",
+                 FROM games g JOIN systems s ON s.id = g.system_id \
+                 LEFT JOIN systems h ON h.id = g.kept_in WHERE g.id = ?1",
                 [id],
                 |r| {
                     let mut nulls = [false; 8];
@@ -535,8 +481,6 @@ impl Library {
                         "UPDATE games SET name = ?2, sort_name = ?3 WHERE id = ?1",
                         params![id, n, sort],
                     )?;
-                    remember(&tx, id, "name", &n)?;
-                    remember(&tx, id, "sort_name", &sort)?;
                 }
                 ScrapeField::Players => {
                     let (min, max) = f.players.unwrap_or((1, 1));
@@ -544,8 +488,6 @@ impl Library {
                         "UPDATE games SET players_min = ?2, players_max = ?3 WHERE id = ?1",
                         params![id, min, max],
                     )?;
-                    remember(&tx, id, "players_min", &min)?;
-                    remember(&tx, id, "players_max", &max)?;
                 }
                 ScrapeField::Rating => {
                     let rating = f.rating.map(f64::from);
@@ -553,7 +495,6 @@ impl Library {
                         "UPDATE games SET rating = ?2 WHERE id = ?1",
                         params![id, rating],
                     )?;
-                    remember(&tx, id, "rating", &rating)?;
                 }
                 ScrapeField::AgeRating => {
                     tx.execute(
@@ -573,7 +514,6 @@ impl Library {
                         &format!("UPDATE games SET {} = ?2 WHERE id = ?1", text.columns()[0]),
                         params![id, value],
                     )?;
-                    remember(&tx, id, text.columns()[0], value)?;
                 }
             }
             if let Some(el) = field.esde() {

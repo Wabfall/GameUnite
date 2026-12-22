@@ -105,10 +105,28 @@ fn without_tags(stem: &str) -> String {
     out
 }
 
-/// The title a file name carries: no region, language or dump tag, no release number, and
-/// `_` read as a space. The stem itself when nothing else would be left.
+/// What follows a disc's serial number: `BCES00301 - Ratchet & Clank`, `BLES01437-[SSX(TM)]`.
+fn after_serial(stem: &str) -> Option<&str> {
+    let (maker, rest) = stem.split_at_checked(4)?;
+    let rest = rest.strip_prefix(['-', '_']).unwrap_or(rest);
+    let (number, rest) = rest.split_at_checked(5)?;
+    let serial = maker.bytes().all(|b| b.is_ascii_uppercase())
+        && number.bytes().all(|b| b.is_ascii_digit())
+        && rest.starts_with([' ', '-', '_', '[']);
+    let title = rest.trim_matches([' ', '-', '_']);
+    // The whole title in brackets.
+    let title = title
+        .strip_prefix('[')
+        .and_then(|t| t.strip_suffix(']'))
+        .filter(|t| !t.contains(['[', ']']))
+        .unwrap_or(title);
+    (serial && !without_tags(title).trim().is_empty()).then_some(title)
+}
+
+/// The title a file name carries: no region, language or dump tag, no serial or release number,
+/// and `_` read as a space. The stem itself when nothing else would be left.
 pub fn clean(stem: &str) -> String {
-    let mut text = without_tags(stem);
+    let mut text = without_tags(after_serial(stem).unwrap_or(stem));
     if !text.trim().contains(' ') {
         text = text.replace('_', " ");
     } else {
@@ -260,6 +278,23 @@ mod tests {
         assert_eq!(clean("Aventure, L' (France)"), "L'Aventure");
         assert_eq!(clean("Ico, Shadow"), "Ico, Shadow");
         assert_eq!(key("Legend of Zelda, The"), key("The Legend of Zelda"));
+    }
+
+    #[test]
+    fn a_serial_number_is_not_the_title() {
+        for (file, title) in [
+            (
+                "BCES00301 - Ratchet & Clank- Quest for Booty",
+                "Ratchet & Clank- Quest for Booty",
+            ),
+            ("BLES01437-[SSX(TM)]", "SSX"),
+            ("SLUS-20138 (1.02)", "SLUS-20138"),
+            ("SLES_52585", "SLES 52585"),
+            ("FIFA 12345 Goals", "FIFA 12345 Goals"),
+            ("Wipeout", "Wipeout"),
+        ] {
+            assert_eq!(clean(file), title);
+        }
     }
 
     #[test]

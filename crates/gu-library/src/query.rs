@@ -687,7 +687,9 @@ impl Library {
         Ok(self
             .conn
             .query_row(
-                "SELECT id FROM games WHERE system_id = ?1 AND path = ?2",
+                // `kept_in`: the folder a file is in, when its console was corrected.
+                "SELECT id FROM games WHERE path = ?2 AND (system_id = ?1 OR kept_in = ?1) \
+                 ORDER BY system_id = ?1 DESC",
                 [system, path],
                 |r| r.get(0),
             )
