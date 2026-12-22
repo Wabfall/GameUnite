@@ -752,7 +752,9 @@ class Ui {
       title: t("launch.core.title", { core: f.message }),
       options: coreOptions(f),
       pick: async (id) => {
+        // Stays open meanwhile: back from RetroArch, the next step is "it is installed".
         if (id === "open") return api.androidOpenRetroarch();
+        await this.closeModal();
         if (id === "ready") {
           await api.retroarchCoreReady(core);
           return this.launch(f.id, f.name);

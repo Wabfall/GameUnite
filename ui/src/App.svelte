@@ -606,6 +606,7 @@
         { id: "later", label: t("assistant.emu.later") },
       ],
       pick: async (id) => {
+        await ui.closeModal();
         if (id === "later") await api.androidDropWaitingInstalls();
         else await api.androidOpenUnknownSources();
       },
