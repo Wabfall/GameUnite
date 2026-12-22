@@ -114,7 +114,7 @@ describe("setup default answers", () => {
     expect(defaultAnswers("profile", null)).toEqual({ ways: [] });
   });
 
-  it("proposes the found ROM folders and the detected stores of the platform", () => {
+  it("proposes the found ROM folders and the stores of the platform", () => {
     const roms = defaultAnswers("roms", {
       candidates: [
         { path: "D:\\roms", system: null, counts: { snes: 2 } },
@@ -126,7 +126,7 @@ describe("setup default answers", () => {
     const stores = defaultAnswers("stores", { detected: { gog: true } }, windows).stores as Record<string, boolean>;
     expect(stores.gog).toBe(true);
     expect(stores.steam).toBe(true);
-    expect(stores.epic).toBe(false);
+    expect(stores.epic, "found the day it is installed").toBe(true);
     const mac = defaultAnswers("stores", { detected: {} }, caps("macos", ["steam", "gog"])).stores;
     expect(Object.keys(mac as object)).toEqual(["steam", "gog"]);
   });

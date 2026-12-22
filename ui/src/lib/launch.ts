@@ -155,6 +155,7 @@ export const STORE_LABELS: Record<string, string> = {
   wargaming: "Wargaming Game Center",
   roblox: "Roblox",
   lutris: "Lutris",
+  local: "GameUnite",
   custom: "GameUnite",
 };
 

@@ -8,6 +8,10 @@ export type PcGamesSettings = { steam: boolean, epic: boolean, ubisoft: boolean,
  */
 launchers: boolean, 
 /**
+ * Games of no store, found in the games folders, the shortcuts and the menus.
+ */
+local: boolean, 
+/**
  * Games added by hand (Réglages › Magasins › Ajouter un jeu).
  */
 customGames: Array<CustomGame>, 

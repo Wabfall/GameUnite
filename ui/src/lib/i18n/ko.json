@@ -1204,6 +1204,7 @@
   "addgame.added": "{name}을(를) 라이브러리에 추가했습니다",
   "addgame.saved": "{name} 저장됨",
   "store.launchers": "기타 런처 (Jagex, Star Citizen, Warframe…)",
+  "store.outside": "스토어 외부에서 설치한 게임",
   "setup.host.stream": "화면 전송",
   "setup.host.stream.found": "{name}이(가) 이미 설치되어 있습니다. GameUnite는 그대로 사용합니다.",
   "setup.host.stream.install": "찾은 프로그램이 없습니다. GameUnite가 공식 배포처에서 Apollo를 설치합니다.",

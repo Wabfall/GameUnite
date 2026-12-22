@@ -1204,6 +1204,7 @@
   "addgame.added": "{name} zur Bibliothek hinzugefügt",
   "addgame.saved": "{name} gespeichert",
   "store.launchers": "Weitere Launcher (Jagex, Star Citizen, Warframe…)",
+  "store.outside": "Ohne Store installierte Spiele",
   "setup.host.stream": "Bildübertragung",
   "setup.host.stream.found": "{name} ist schon installiert: GameUnite nutzt es, wie es ist.",
   "setup.host.stream.install": "Nichts gefunden: GameUnite installiert Apollo aus der offiziellen Quelle.",

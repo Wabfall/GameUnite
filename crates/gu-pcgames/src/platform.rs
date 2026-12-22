@@ -296,6 +296,106 @@ pub fn ankama_candidates() -> Vec<PathBuf> {
     v
 }
 
+/// What the Ankama Launcher knows of each of its games (`<game>/<release>/release.json`).
+pub fn ankama_repositories() -> Vec<PathBuf> {
+    dirs::config_dir()
+        .into_iter()
+        .map(|d| d.join("zaap").join("repositories").join("production"))
+        .collect()
+}
+
+/// Where games of no store may be. `known`: the games found already, whose stores install in
+/// folders others share (`E:\Library`).
+pub fn local_places(known: &[crate::PcGame]) -> crate::local::Places {
+    use crate::local::{games_dirs_in, Places};
+    let mut places = Places::default();
+    let home = dirs::home_dir();
+    if let Some(home) = &home {
+        places.games.extend(games_dirs_in(home));
+    }
+    if cfg!(target_os = "macos") {
+        places.apps.push(PathBuf::from("/Applications"));
+        if let Some(home) = &home {
+            places.apps.push(home.join("Applications"));
+        }
+        places.apps.append(&mut places.games);
+        return places;
+    }
+    if !cfg!(windows) {
+        let data = |d: PathBuf| d.join("applications");
+        places.menus.extend(dirs::data_dir().map(data));
+        if let Some(home) = &home {
+            places
+                .menus
+                .push(home.join(".local/share/flatpak/exports/share/applications"));
+        }
+        for dir in [
+            "/usr/local/share/applications",
+            "/usr/share/applications",
+            "/var/lib/flatpak/exports/share/applications",
+            "/var/lib/snapd/desktop/applications",
+        ] {
+            places.menus.push(PathBuf::from(dir));
+        }
+        return places;
+    }
+    for drive in 'C'..='Z' {
+        places
+            .games
+            .extend(games_dirs_in(Path::new(&format!(r"{drive}:\"))));
+    }
+    let system = |p: &Path| {
+        let p = p.to_string_lossy().replace('/', "\\").to_lowercase();
+        [
+            r"\program files",
+            r"\programdata",
+            r"\appdata\",
+            r":\windows\",
+            r"\xboxgames",
+            r"\steamapps\",
+        ]
+        .iter()
+        .any(|s| p.contains(s))
+    };
+    for g in known.iter().filter(|g| g.installed) {
+        let Some(parent) = g.install_dir.as_deref().and_then(Path::parent) else {
+            continue;
+        };
+        if parent.parent().is_some()
+            && !system(parent)
+            && !places
+                .games
+                .iter()
+                .chain(&places.shared)
+                .any(|d| crate::same_dir(d, parent))
+        {
+            places.shared.push(parent.to_path_buf());
+        }
+    }
+    let shared = |p: &Path| {
+        p.parent().is_none()
+            || program_files().iter().any(|d| crate::same_dir(d, p))
+            || std::env::var_os("SystemRoot").is_some_and(|w| p.starts_with(w))
+    };
+    places.installs = uninstall_entries()
+        .into_iter()
+        .filter_map(|e| Some((e.display_name, e.install_location?)))
+        .filter(|(_, dir)| !shared(dir))
+        .collect();
+    places.shortcuts.extend(dirs::desktop_dir());
+    if let Some(public) = std::env::var_os("PUBLIC") {
+        places.shortcuts.push(PathBuf::from(public).join("Desktop"));
+    }
+    for var in ["APPDATA", "ProgramData"] {
+        if let Some(dir) = std::env::var_os(var) {
+            places
+                .shortcuts
+                .push(PathBuf::from(dir).join(r"Microsoft\Windows\Start Menu\Programs"));
+        }
+    }
+    places
+}
+
 /// Where the official Minecraft Launcher may be installed.
 pub fn minecraft_candidates() -> Vec<PathBuf> {
     let mut v = Vec::new();

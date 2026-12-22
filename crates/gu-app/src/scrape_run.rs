@@ -375,6 +375,7 @@ mod tests {
                 roblox: false,
                 lutris: false,
                 launchers: false,
+                local: false,
                 show_owned: false,
                 ..PcGamesSettings::default()
             },

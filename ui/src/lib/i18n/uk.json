@@ -1238,6 +1238,7 @@
   "addgame.added": "{name} додано до бібліотеки",
   "addgame.saved": "{name} збережено",
   "store.launchers": "Інші лаунчери (Jagex, Star Citizen, Warframe…)",
+  "store.outside": "Ігри, встановлені поза магазинами",
   "setup.host.stream": "Передавання зображення",
   "setup.host.stream.found": "{name} уже встановлено: GameUnite використовує його як є.",
   "setup.host.stream.install": "Нічого не знайдено: GameUnite встановить Apollo з офіційного джерела.",

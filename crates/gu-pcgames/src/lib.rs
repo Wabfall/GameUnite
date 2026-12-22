@@ -11,10 +11,13 @@ pub mod heroic;
 pub mod itch;
 pub mod launchers;
 pub mod legendary_games;
+pub mod local;
 pub mod lutris;
+pub mod pe;
 pub mod platform;
 pub mod riot;
 pub mod rockstar;
+pub mod shortcut;
 pub mod standalone;
 pub mod steam;
 pub mod ubisoft;
@@ -46,6 +49,8 @@ pub enum Store {
     Roblox,
     Lutris,
     Launcher,
+    /// Installed without a store (`local`).
+    Local,
     Custom,
 }
 
@@ -70,6 +75,7 @@ impl Store {
             Store::Roblox => "roblox",
             Store::Lutris => "lutris",
             Store::Launcher => "launcher",
+            Store::Local => "local",
             Store::Custom => "custom",
         }
     }
@@ -95,6 +101,7 @@ impl Store {
             Store::Roblox => "Roblox",
             Store::Lutris => "Lutris",
             Store::Launcher => "Other launchers",
+            Store::Local => "Outside stores",
             Store::Custom => "Added by hand",
         }
     }
@@ -357,7 +364,10 @@ pub fn detect_all_tools(sources: PcSources, owned: &[PcGame], tools: &ToolOutput
         }
     }
     if sources.ankama {
-        installed.extend(launchers::ankama(&platform::ankama_candidates()));
+        installed.extend(launchers::ankama(
+            &platform::ankama_candidates(),
+            &platform::ankama_repositories(),
+        ));
     }
     if sources.minecraft {
         installed.extend(launchers::minecraft_launcher(

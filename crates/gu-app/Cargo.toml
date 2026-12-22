@@ -62,4 +62,5 @@ keyring = { workspace = true, features = ["sync-secret-service", "crypto-rust"] 
 
 [dev-dependencies]
 gu-downloads.workspace = true
+gu-pcgames = { workspace = true, features = ["testing"] }
 tempfile.workspace = true

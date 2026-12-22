@@ -143,25 +143,29 @@ fn last_used(data_dir: &Path) -> Option<i64> {
         .map(|d| d.as_secs() as i64)
 }
 
+/// The stores of `sources` that have something on this machine, by their key in the settings.
+fn detected_stores(sources: gu_pcgames::PcSources) -> std::collections::BTreeSet<String> {
+    let mut found: std::collections::BTreeSet<String> = gu_pcgames::detect_all(sources, &[])
+        .iter()
+        .map(|g| match g.store {
+            gu_pcgames::Store::Launcher => "launchers".to_string(),
+            store => store.prefix().to_string(),
+        })
+        .collect();
+    if sources.steam && gu_pcgames::platform::steam_dir().is_some() {
+        found.insert("steam".to_string());
+    }
+    found
+}
+
 /// What the library, the stores and remote play hold now, for the last screen.
 fn summary_facts(app: &AppHandle) -> SummaryFacts {
     let state = app.state::<AppState>();
     let settings = state.settings();
     let systems = state.systems().unwrap_or_default();
-    let p = &settings.pc_games;
-    let stores = [
-        ("steam", p.steam),
-        ("epic", p.epic),
-        ("ubisoft", p.ubisoft),
-        ("gog", p.gog),
-        ("ea", p.ea),
-        ("battlenet", p.battlenet),
-        ("xbox", p.xbox),
-    ]
-    .into_iter()
-    .filter(|(_, on)| *on)
-    .map(|(k, _)| k.to_string())
-    .collect();
+    let stores = detected_stores(settings.pc_games.pc_sources())
+        .into_iter()
+        .collect();
     SummaryFacts {
         games: state.count_games(&GameQuery::default()).unwrap_or(0) as u32,
         systems: systems
@@ -227,13 +231,14 @@ fn step_info(app: &AppHandle, step: Step) -> anyhow::Result<serde_json::Value> {
         }
         Step::Stores => {
             let st = state.stores_status();
-            let mut detected = std::collections::BTreeMap::new();
-            detected.insert(
-                "steam".to_string(),
-                gu_pcgames::platform::steam_dir().is_some(),
-            );
-            detected.insert("gog".to_string(), st.gog_galaxy);
-            detected.insert("epic".to_string(), st.legendary);
+            let all = gu_app::settings::PcGamesSettings::default().pc_sources();
+            let mut detected: std::collections::BTreeMap<String, bool> = detected_stores(all)
+                .into_iter()
+                .map(|store| (store, true))
+                .collect();
+            for (store, here) in [("gog", st.gog_galaxy), ("epic", st.legendary)] {
+                *detected.entry(store.to_string()).or_default() |= here;
+            }
             serde_json::to_value(StoresInfo {
                 steam_installed: gu_pcgames::platform::steam_dir().is_some(),
                 gog_galaxy: st.gog_galaxy,
@@ -400,7 +405,11 @@ fn apply_step(app: &AppHandle, step: Step, answers: &serde_json::Value) -> anyho
         }
         Step::Stores => {
             if let Some(map) = value_at(answers, "stores").and_then(|v| v.as_object()) {
-                for key in ["steam", "epic", "ubisoft", "gog", "ea", "battlenet", "xbox"] {
+                for key in crate::commands::capabilities().stores {
+                    // Heroic's games follow the Epic and GOG switches.
+                    if key == "heroic" {
+                        continue;
+                    }
                     if let Some(on) = map.get(key).and_then(|v| v.as_bool()) {
                         state.settings_set(&format!("pcGames.{key}"), serde_json::json!(on))?;
                     }

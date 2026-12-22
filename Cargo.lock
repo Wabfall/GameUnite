@@ -2544,6 +2544,7 @@ dependencies = [
  "dirs",
  "gu-core",
  "gu-winreg",
+ "plist",
  "quick-xml",
  "rusqlite",
  "serde",

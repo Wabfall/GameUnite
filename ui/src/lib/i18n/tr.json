@@ -1204,6 +1204,7 @@
   "addgame.added": "{name} kütüphaneye eklendi",
   "addgame.saved": "{name} kaydedildi",
   "store.launchers": "Diğer başlatıcılar (Jagex, Star Citizen, Warframe…)",
+  "store.outside": "Mağaza dışında kurulu oyunlar",
   "setup.host.stream": "Görüntü aktarımı",
   "setup.host.stream.found": "{name} zaten kurulu: GameUnite onu olduğu gibi kullanır.",
   "setup.host.stream.install": "Hiçbir şey bulunamadı: GameUnite, Apollo'yu resmi kaynağından kurar.",

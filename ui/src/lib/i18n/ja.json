@@ -1204,6 +1204,7 @@
   "addgame.added": "{name} をライブラリに追加しました",
   "addgame.saved": "{name} を保存しました",
   "store.launchers": "その他のランチャー（Jagex、Star Citizen、Warframe…）",
+  "store.outside": "ストア以外でインストールしたゲーム",
   "setup.host.stream": "映像の配信",
   "setup.host.stream.found": "{name} はインストール済みです。GameUnite はそのまま使います。",
   "setup.host.stream.install": "見つかりませんでした。GameUnite が公式の配布元から Apollo をインストールします。",

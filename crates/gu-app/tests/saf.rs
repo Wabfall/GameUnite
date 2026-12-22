@@ -261,6 +261,7 @@ fn the_import_reads_a_saf_root_through_the_given_storage() {
             roblox: false,
             lutris: false,
             launchers: false,
+            local: false,
             show_owned: false,
             ..PcGamesSettings::default()
         },
