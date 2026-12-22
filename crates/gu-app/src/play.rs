@@ -712,7 +712,15 @@ fn start_program(spec: &gu_pcgames::ExecSpec) -> std::io::Result<()> {
     {
         c.current_dir(dir);
     }
-    c.spawn().map(|_| ())
+    match c.spawn() {
+        // The program asks for administrator rights: Windows shows its question.
+        #[cfg(windows)]
+        Err(e) if e.raw_os_error() == Some(740) => {
+            let dir = spec.dir.as_deref().or_else(|| program.parent());
+            gu_launcher::spawn::open_elevated(program, args, dir)
+        }
+        r => r.map(|_| ()),
+    }
 }
 
 #[cfg(test)]

@@ -362,6 +362,7 @@ ${s.commands.map(([l, c]) => `    <command label="${esc(l)}">${esc(c)}</command>
       roblox: false,
       lutris: false,
       launchers: false,
+      local: false,
       showOwned: false,
     },
     screensaver: { delayMin: 0 },

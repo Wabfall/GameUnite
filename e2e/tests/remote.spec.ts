@@ -48,3 +48,58 @@ test.describe("remote play host", () => {
     await expect(code).toHaveText(before ?? "", { timeout: 20_000 });
   });
 });
+
+/** The host is not needed: the screen shows what the core says of the launch. */
+test("a streamed game has the whole screen until it ends, then the menus come back", async ({ gu }) => {
+  await gu.nav("accept");
+  const page = gu.page.locator("[data-gpage]");
+  await expect(page).toBeVisible();
+  const id = Number(await page.getAttribute("data-g"));
+  const name = (await page.getAttribute("data-name")) ?? "";
+  const step = (state: Record<string, unknown>) =>
+    gu.emit("remote_launch_step", { id, name, host: "PC du salon", state });
+  const shot = async (n: string) =>
+    test.info().attach(n, { body: await gu.page.screenshot(), contentType: "image/png" });
+
+  await step({ step: "connecting" });
+  await gu.emit("game_started", { id, name, emulator: "Moonlight", background: false, messages: [] });
+  const screen = gu.page.locator(".game-screen");
+  await expect(screen).toContainText("PC du salon");
+  await expect(screen.locator("li.now .mark")).toHaveCSS("animation-play-state", "running");
+  await expect
+    .poll(() => screen.locator(".art img").evaluate((i) => (i as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(0);
+  await shot("launching");
+
+  // Moonlight is open, then the game runs: still one screen, and the menus do not move.
+  await step({ step: "streaming" });
+  await expect(screen.locator("li.now")).toContainText("Ouverture du flux");
+  await step({ step: "playing" });
+  await expect(screen).toContainText("Partie en cours");
+  await gu.nav("back", "tab_next", "menu", "down");
+  await gu.page.keyboard.press("Escape");
+  await gu.page.keyboard.press("z");
+  await expect(page).toHaveAttribute("data-name", name);
+  await expect(gu.modal).toHaveCount(0);
+  await expect(gu.page.locator("#views")).toHaveAttribute("inert", "");
+  await shot("playing");
+
+  // Back from Moonlight: nothing of the launch stays over the menus.
+  await step({ step: "ended", played_s: 12 });
+  await expect(screen).toHaveCount(0);
+  await expect(gu.page.locator("#views")).not.toHaveAttribute("inert");
+  await expect(gu.page.locator("body")).not.toHaveClass(/ingame/);
+  await gu.nav("back");
+  await expect(page).toHaveCount(0);
+});
+
+for (const step of ["cancelled", "failed"]) {
+  test(`a launch that ends "${step}" gives the menus back`, async ({ gu }) => {
+    const state = (s: Record<string, unknown>) =>
+      gu.emit("remote_launch_step", { id: 1, name: "Zelda", host: "PC", state: s });
+    await state({ step: "connecting" });
+    await expect(gu.page.locator(".game-screen")).toBeVisible();
+    await state({ step, reason: "", fix: "" });
+    await expect(gu.page.locator(".game-screen")).toHaveCount(0);
+  });
+}

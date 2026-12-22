@@ -38,8 +38,18 @@ pub fn launcher_entry(store: Store, name: &str, candidates: &[PathBuf]) -> Vec<P
         .unwrap_or_default()
 }
 
-/// One entry opening the Ankama Launcher, when one of `candidates` exists.
-pub fn ankama(candidates: &[PathBuf]) -> Vec<PcGame> {
+/// The games the Ankama Launcher installed (Dofus, Dofus Retro, Wakfu…), each started through
+/// it: they need its sign-in. Without any, one entry opens the launcher.
+pub fn ankama(candidates: &[PathBuf], repositories: &[PathBuf]) -> Vec<PcGame> {
+    if first_existing(candidates).is_none() {
+        return Vec::new();
+    }
+    let mut games: Vec<PcGame> = repositories.iter().flat_map(|r| ankama_games(r)).collect();
+    games.sort_by(|a, b| a.id.cmp(&b.id));
+    games.dedup_by(|a, b| a.id == b.id);
+    if !games.is_empty() {
+        return games;
+    }
     first_existing(candidates)
         .map(|exe| {
             let dir = exe.parent().map(Path::to_path_buf);
@@ -52,6 +62,56 @@ pub fn ankama(candidates: &[PathBuf]) -> Vec<PcGame> {
             )]
         })
         .unwrap_or_default()
+}
+
+/// `<repositories>/<game>/<release>/release.json`: `location` is a folder once installed, and
+/// `false` before; `data/release.json` has the name the launcher shows.
+fn ankama_games(repositories: &Path) -> Vec<PcGame> {
+    let list = |dir: &Path| -> Vec<PathBuf> {
+        std::fs::read_dir(dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.path())
+            .collect()
+    };
+    let json = |p: PathBuf| -> Option<serde_json::Value> {
+        serde_json::from_slice(&std::fs::read(p).ok()?).ok()
+    };
+    list(repositories)
+        .iter()
+        .flat_map(|game| list(game))
+        .filter_map(|release| {
+            let r = json(release.join("release.json"))?;
+            let text = |k: &str| r.get(k)?.as_str().filter(|s| !s.is_empty());
+            let dir = PathBuf::from(text("location")?);
+            let (game, name) = (text("gameUid")?, text("name")?);
+            if !dir.is_dir() {
+                return None;
+            }
+            let shown = json(release.join("data").join("release.json"))
+                .and_then(|d| Some(d.get("displayName")?.as_str()?.trim().to_string()))
+                .filter(|n| !n.is_empty())
+                .or_else(|| text("gameName").map(String::from))?;
+            Some(entry(
+                Store::Ankama,
+                &format!("{game}/{name}"),
+                &once(&shown),
+                // The link of the shortcuts the launcher makes.
+                format!("zaap://app/games/game/{game}/{name}?launch"),
+                Some(dir),
+            ))
+        })
+        .collect()
+}
+
+/// `Dofus Dofus 3.0` → `Dofus 3.0`, like the launcher shows it.
+fn once(name: &str) -> String {
+    let mut words: Vec<&str> = name.split_whitespace().collect();
+    if words.len() > 1 && words[0] == words[1] {
+        words.remove(0);
+    }
+    words.join(" ")
 }
 
 /// One entry for the official Minecraft Launcher, when one of `candidates` exists.
@@ -114,14 +174,69 @@ mod tests {
     fn a_launcher_entry_needs_its_program() {
         let tmp = tempfile::tempdir().unwrap();
         let exe = tmp.path().join("Ankama Launcher.exe");
-        assert!(ankama(std::slice::from_ref(&exe)).is_empty());
+        assert!(ankama(std::slice::from_ref(&exe), &[]).is_empty());
         std::fs::write(&exe, "").unwrap();
-        let g = &ankama(&[tmp.path().join("missing"), exe.clone()])[0];
+        let g = &ankama(&[tmp.path().join("missing"), exe.clone()], &[])[0];
         assert_eq!(g.key(), "ankama:launcher");
         assert_eq!(parse_exec_uri(&g.launch_uri).unwrap().program, exe);
         let app = tmp.path().join("Minecraft.app");
         std::fs::create_dir(&app).unwrap();
         assert_eq!(minecraft_launcher(&[app])[0].name, "Minecraft");
+    }
+
+    #[test]
+    fn each_installed_ankama_game_is_an_entry() {
+        let tmp = tempfile::tempdir().unwrap();
+        let exe = tmp.path().join("Ankama Launcher.exe");
+        std::fs::write(&exe, "").unwrap();
+        let retro = tmp.path().join("Ankama/Retro");
+        let dofus = tmp.path().join("Ankama/Dofus-dofus3");
+        let repositories = tmp.path().join("production");
+        let release = |game: &str, name: &str, dir: serde_json::Value, shown: &str| {
+            let d = repositories.join(game).join(name);
+            std::fs::create_dir_all(d.join("data")).unwrap();
+            let r = serde_json::json!({
+                "gameUid": game, "name": name, "gameName": game, "location": dir,
+            });
+            std::fs::write(d.join("release.json"), r.to_string()).unwrap();
+            let data = serde_json::json!({ "displayName": shown });
+            std::fs::write(d.join("data/release.json"), data.to_string()).unwrap();
+        };
+        std::fs::create_dir_all(&retro).unwrap();
+        std::fs::create_dir_all(&dofus).unwrap();
+        release(
+            "dofus",
+            "dofus3",
+            serde_json::json!(dofus),
+            "Dofus Dofus 3.0",
+        );
+        release("dofus", "beta", serde_json::json!(false), "Dofus Beta");
+        release("retro", "main", serde_json::json!(retro), "Dofus Retro");
+        let gone = serde_json::json!(tmp.path().join("gone"));
+        release("wakfu", "main", gone, "Wakfu");
+        let programs = std::slice::from_ref(&exe);
+        let games = ankama(programs, std::slice::from_ref(&repositories));
+        let seen: Vec<_> = games
+            .iter()
+            .map(|g| (g.key(), g.name.as_str(), g.launch_uri.as_str()))
+            .collect();
+        assert_eq!(
+            seen,
+            [
+                (
+                    "ankama:dofus/dofus3".to_string(),
+                    "Dofus 3.0",
+                    "zaap://app/games/game/dofus/dofus3?launch"
+                ),
+                (
+                    "ankama:retro/main".to_string(),
+                    "Dofus Retro",
+                    "zaap://app/games/game/retro/main?launch"
+                ),
+            ]
+        );
+        assert_eq!(games[0].install_dir.as_deref(), Some(dofus.as_path()));
+        assert!(ankama(&[], &[repositories]).is_empty(), "no launcher left");
     }
 
     #[test]

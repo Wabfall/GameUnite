@@ -22,6 +22,7 @@ pub mod migrate_systems;
 pub mod misplaced;
 pub mod modes;
 pub mod moonlight;
+pub mod moonlight_settings;
 pub mod organise;
 pub mod pads;
 pub mod pc_library;

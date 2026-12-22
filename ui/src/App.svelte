@@ -28,7 +28,7 @@
   import ReportModal from "./components/ReportModal.svelte";
   import PhoneModal from "./components/PhoneModal.svelte";
   import RemoteCode from "./components/RemoteCode.svelte";
-  import RemoteLaunch from "./components/RemoteLaunch.svelte";
+  import GameScreen from "./components/GameScreen.svelte";
   import Screensaver from "./components/Screensaver.svelte";
   import SessionEnd from "./components/SessionEnd.svelte";
   import Stage from "./components/Stage.svelte";
@@ -304,6 +304,11 @@
       else if (isCodeKey(n)) void ui.codeKey(n);
       return;
     }
+    if (ui.playing && !ui.modal) {
+      // The game has the screen: the menus behind it do not move.
+      if (n === "accept" || (n === "back" && ui.playing.step !== "playing")) void ui.leaveGame();
+      return;
+    }
     if (n === "sound" && eraseLetter()) return;
     if (ui.modal && !["up", "down", "left", "right", "accept", "back"].includes(n)) return;
     if (!ui.modal && ui.navHook?.(n)) return;
@@ -409,6 +414,11 @@
     if (action === "fullscreen") {
       e.preventDefault();
       void toggleFullscreen();
+      return;
+    }
+    if (ui.playing && !ui.modal) {
+      e.preventDefault();
+      if (action === "accept" || action === "back") handleNav(action);
       return;
     }
     if (action === "menu") {
@@ -653,13 +663,12 @@
       libraryListener,
       events.gameStarted((s) => {
         wake();
-        ui.session = { id: s.id, name: s.name };
+        ui.session = { id: s.id, name: s.name, emulator: s.emulator };
         ui.inGame = !s.background && ui.pauseInterface;
         s.messages.forEach((m) => ui.notify(m));
       }),
       events.gameEnded((e) => {
-        ui.session = null;
-        ui.inGame = false;
+        ui.gameOver();
         ui.libraryVersion++;
         if (e.quickExit) {
           void ui.openModal({ kind: "launch_error", view: quickExitView(e) });
@@ -669,8 +678,7 @@
         }
       }),
       events.gameAbandoned((name) => {
-        ui.session = null;
-        ui.inGame = false;
+        ui.gameOver();
         ui.libraryVersion++;
         ui.notify(t("toast.game_abandoned", { name }));
       }),
@@ -687,20 +695,7 @@
       events.remoteMoonlightWaiting((w) => ui.notify(t("setup.remote.moonlight.waiting", { host: w.host }))),
       events.remoteDevicesChanged(() => ui.settingsVersion++),
       events.remoteHostsChanged(() => ui.settingsVersion++),
-      events.remoteLaunchStep((e) => {
-        const step = e.state.step;
-        if (step === "streaming") {
-          ui.remoteLaunch = null;
-          return;
-        }
-        if (step === "cancelled" || step === "failed") {
-          ui.remoteLaunch = null;
-          ui.session = null;
-          ui.inGame = false;
-          return;
-        }
-        ui.remoteLaunch = e;
-      }),
+      events.remoteLaunchStep((e) => ui.remoteStep(e)),
       events.installFailed((f) => ui.notify(t("emu.install.failed", { name: f.name, error: f.message }))),
       events.installPermission(askInstallPermission),
       events.downloadsChanged((q) => ui.setDownloads(q)),
@@ -870,7 +865,7 @@
   <BottomNav bind:el={bottomEl} />
 {/if}
 
-<div id="views" onscrollcapture={onScroll}>
+<div id="views" onscrollcapture={onScroll} inert={ui.playing !== null}>
   {#each ui.visited as name (name)}
     <section class="view {name === 'home' ? 'home' : 'page'}" hidden={ui.pages.length > 0 || ui.tab !== name}>
       {#if name === "home"}
@@ -969,5 +964,5 @@
 {/if}
 {#if ui.saver}<Screensaver />{/if}
 {#if pairing}<RemoteCode code={pairing.code} client={pairing.client} />{/if}
-<RemoteLaunch />
+<GameScreen />
 <SessionEnd />

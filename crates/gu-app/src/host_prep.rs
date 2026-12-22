@@ -307,12 +307,19 @@ pub fn prepare(
     Ok(apollo::status_for(exe))
 }
 
-/// Where the streamer's tile icon is kept: `<config>/remote/gameunite.png`, written on demand.
+/// Where the streamer's tile icon is kept: `<config>/remote/gameunite.png`, written once.
+///
+/// The streamer computes the app's number from this image and Moonlight keeps that number: a
+/// new icon in a later version of GameUnite must not replace it, or no device could start a
+/// stream any more.
 pub fn icon_in(config_dir: &Path) -> Option<PathBuf> {
     let dir = config_dir.join("remote");
     std::fs::create_dir_all(&dir).ok()?;
     let icon = dir.join("gameunite.png");
-    std::fs::write(&icon, apollo::GAMEUNITE_ICON).ok()?;
+    let there = std::fs::metadata(&icon).is_ok_and(|m| m.is_file() && m.len() > 0);
+    if !there {
+        std::fs::write(&icon, apollo::GAMEUNITE_ICON).ok()?;
+    }
     Some(icon)
 }
 
@@ -327,6 +334,19 @@ mod tests {
             service: Some("SunshineService".into()),
             admin: true,
         }
+    }
+
+    #[test]
+    fn the_icon_the_streamer_knows_is_never_replaced() {
+        let dir = tempfile::tempdir().unwrap();
+        let icon = icon_in(dir.path()).unwrap();
+        assert_eq!(std::fs::read(&icon).unwrap(), apollo::GAMEUNITE_ICON);
+        std::fs::write(&icon, b"icon of an older GameUnite").unwrap();
+        assert_eq!(icon_in(dir.path()).unwrap(), icon);
+        assert_eq!(std::fs::read(&icon).unwrap(), b"icon of an older GameUnite");
+        std::fs::write(&icon, b"").unwrap();
+        icon_in(dir.path()).unwrap();
+        assert_eq!(std::fs::read(&icon).unwrap(), apollo::GAMEUNITE_ICON);
     }
 
     #[test]

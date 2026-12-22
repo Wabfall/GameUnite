@@ -3,4 +3,4 @@
 /**
  * What the connecting card shows.
  */
-export type RemoteStep = { "step": "connecting" } | { "step": "waking" } | { "step": "starting" } | { "step": "streaming" } | { "step": "ended", played_s: number, } | { "step": "cancelled" } | { "step": "failed", reason: string, fix: string, };
+export type RemoteStep = { "step": "connecting" } | { "step": "waking" } | { "step": "starting" } | { "step": "streaming" } | { "step": "playing" } | { "step": "ended", played_s: number, } | { "step": "cancelled" } | { "step": "failed", reason: string, fix: string, };

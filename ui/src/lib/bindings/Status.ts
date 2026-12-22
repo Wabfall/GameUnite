@@ -15,4 +15,8 @@ streamer: string | null,
 /**
  * Whether the streamer has the "GameUnite" app Moonlight opens (`None`: unknown).
  */
-streamApp: boolean | null, };
+streamApp: boolean | null, 
+/**
+ * The number the streamer gives that app; Moonlight must ask with the same one.
+ */
+streamAppId: number | null, };

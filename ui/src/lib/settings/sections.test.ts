@@ -514,6 +514,7 @@ describe("settings sections", () => {
       "roblox",
       "lutris",
       "launchers",
+      "local",
       "sepCustom",
       "addGame",
       "sep1",
