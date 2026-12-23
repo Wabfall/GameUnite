@@ -2315,6 +2315,7 @@ dependencies = [
  "ts-rs",
  "windows",
  "winreg",
+ "zip",
 ]
 
 [[package]]
@@ -2434,7 +2435,6 @@ name = "gu-install"
 version = "0.5.0-rc.6"
 dependencies = [
  "base64 0.23.1",
- "crc32fast",
  "dirs",
  "ed25519-dalek",
  "gu-core",
