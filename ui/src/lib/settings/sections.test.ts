@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { LANGUAGES, setLanguage, t } from "../i18n";
 import { ui } from "../ui.svelte";
 import type { Actions } from "./actions";
-import { SECTIONS, SECTION_GROUPS } from "./items";
-import { emptyContext, pendingItems, sectionItems, subItems } from "./sections";
+import { SECTIONS, SECTION_GROUPS, type SectionId } from "./items";
+import { emptyContext, pendingItems, sectionItems, sectionSummary, SUMMARY, subItems } from "./sections";
 import type { SectionCtx } from "./sections";
 import type { Settings } from "../bindings/Settings";
 
@@ -135,6 +135,19 @@ describe("settings sections", () => {
       "about",
     ]);
     expect(new Set(SECTIONS).size).toBe(SECTIONS.length);
+  });
+
+  it("a phone's list says what a section is set to, by a line this section really has", () => {
+    for (const [id, line] of Object.entries(SUMMARY) as [SectionId, string][]) {
+      const items = sectionItems(id, every, everyCtx, noActions);
+      expect(
+        items.map((i) => i.id),
+        id,
+      ).toContain(line);
+    }
+    const items = sectionItems("interface", { ...every, language: "fr" }, everyCtx, noActions);
+    expect(sectionSummary("interface", items, { ...every, language: "fr" })).toBe("Français");
+    expect(sectionSummary("remote", [], every)).toBe("");
   });
 
   it("Interface: language, previews, sounds", () => {

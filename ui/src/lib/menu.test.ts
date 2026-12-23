@@ -5,6 +5,25 @@ const base: MenuCtx = { mode: "full", collectionsTab: false, showHidden: false }
 const APP = ["settings", "screensaver", "mode", "quit"];
 
 describe("quick menu", () => {
+  it("a phone's game page: this game only, its manual and disc with it", () => {
+    const game = { id: 1, name: "Zelda", collections: 0, quality: true, phone: { manual: true, discs: true } };
+    expect(menuEntries({ ...base, game })).toEqual([
+      "manual",
+      "emulator",
+      "disc",
+      "game_quality",
+      "add_to_collection",
+      "edit",
+      "scrape_game",
+      "hide_game",
+    ]);
+    const plain = menuEntries({ ...base, game: { ...game, phone: { manual: false, discs: false } } });
+    expect(plain).not.toContain("manual");
+    expect(plain).not.toContain("disc");
+    // Another mode keeps its short list.
+    expect(menuEntries({ ...base, mode: "kid", game })).not.toContain("edit");
+  });
+
   it("a game in a system list, Full mode: grouped, GameUnite last", () => {
     const groups = menuGroups({
       ...base,

@@ -207,15 +207,16 @@ export function png(w: number, h: number, [r, g, b]: [number, number, number]): 
   ]);
 }
 
-/** A one-page PDF with a title. */
-export function pdf(title: string): string {
+/** A PDF with a title, of one page or of the same one several times. */
+export function pdf(title: string, pages = 1): string {
   const objs = [
     "<< /Type /Catalog /Pages 2 0 R >>",
-    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    `<< /Type /Pages /Kids [${["3 0 R", ...Array.from({ length: pages - 1 }, (_, i) => `${i + 6} 0 R`)].join(" ")}] /Count ${pages} >>`,
     "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
     null,
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
   ];
+  for (let i = 1; i < pages; i++) objs.push(objs[2]);
   const stream = `BT /F1 18 Tf 30 350 Td (${title}) Tj ET`;
   objs[3] = `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`;
   let out = "%PDF-1.4\n";

@@ -40,3 +40,18 @@ export const SECTION_ICONS: Record<string, string> = {
   advanced: "M8 9l-3 3 3 3M16 9l3 3-3 3M13.5 6l-3 12",
   about: "M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v6M12 7.5v.01",
 };
+/** The options of a game on a phone (outline). */
+export const MENU_ICONS: Record<string, string> = {
+  manual: "M5 4h6a2 2 0 012 2v14a2 2 0 00-2-2H5zM19 4h-4a2 2 0 00-2 2v14a2 2 0 012-2h4z",
+  emulator: "M7 7h10a4 4 0 014 4v3a4 4 0 01-4 4H7a4 4 0 01-4-4v-3a4 4 0 014-4zM8 11v3M6.5 12.5h3",
+  disc: "M12 3a9 9 0 100 18 9 9 0 000-18zM12 9.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5z",
+  game_quality: "M4 5h16v11H4zM8 20h8M12 16v4",
+  add_to_collection: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13v7M13 16.5h7",
+  remove_from_collection: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 16.5h7",
+  edit: "M4 20h4L19 9l-4-4L4 16z",
+  scrape_game: "M12 4v11M7 10l5 5 5-5M5 20h14",
+  hide_game: "M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6zM4 4l16 16",
+  unhide_game: "M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6zM12 9.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5z",
+  exclude_pc: "M12 3a9 9 0 100 18 9 9 0 000-18zM5.7 5.7l12.6 12.6",
+  stop_game: "M7 7h10v10H7z",
+};

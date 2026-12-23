@@ -86,7 +86,7 @@
 
 <div class="scroller" bind:this={root}>
   <div class="inner">
-    {#if ui.pad}
+    {#if ui.padOnly}
       <div class="query">
         {#if ui.query}{ui.query}{:else}<span class="ph">{t("search.placeholder")}</span>{/if}<span class="caret"></span>
       </div>

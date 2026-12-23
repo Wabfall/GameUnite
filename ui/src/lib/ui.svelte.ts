@@ -74,6 +74,10 @@ export type Modal =
   | {
       kind: "choice";
       title: string;
+      /** Over the title: what the choice is about. */
+      eyebrow?: string;
+      /** Under the options. */
+      note?: string;
       options: ChoiceOption[];
       pick: (id: string) => void | Promise<void>;
       /** Option to focus when the dialog opens (a list redrawn after a toggle). */
@@ -159,7 +163,7 @@ class Ui {
   scrolled = $state(false);
   /** The primary pointer is a finger (phone, tablet); see `touchOnly`. */
   coarsePointer = $state(false);
-  /** The kind of the last input (finger or stylus, mouse, key); see `touchOnly`. */
+  /** The kind of the last input (finger or stylus, mouse, key, pad); see `touchOnly`. */
   lastInput = $state<LastInput>(null);
   /** Sends a command as the gamepad would (set by App: tapped hints use it). */
   sendNav: ((n: Nav) => void) | null = null;
@@ -168,7 +172,7 @@ class Ui {
   /** Android put the app in the background: previews stop and the interface sleeps. */
   paused = $state(false);
   query = $state("");
-  focus = $state<{ game?: number; key?: boolean; hasVideo?: boolean }>({});
+  focus = $state<{ game?: number; key?: boolean; hasVideo?: boolean; adjust?: boolean; plays?: boolean }>({});
   modal = $state<Modal | null>(null);
   /** Game being played. */
   session = $state<{ id: number; name: string; emulator?: string | null } | null>(null);
@@ -211,6 +215,8 @@ class Ui {
   /** Lists of the settings screen to read again (themes, collections…). */
   settingsVersion = $state(0);
   settingsSection = $state<SectionId>(SECTIONS[0]);
+  /** Upright phone: the section fills the screen, over the list of sections. */
+  settingsIn = $state(false);
   /** Extra hints a view adds while it is open. */
   extraHints = $state<[Action, string][]>([]);
   /** Latest scraper progress, for the discreet indicator. */
@@ -256,6 +262,7 @@ class Ui {
 
   async open(page: NewPage): Promise<void> {
     const key = nextKey++;
+    if (page.kind === "settings") this.settingsIn = false;
     // OK on a home tile whose video plays: the game page goes on with that video.
     if (page.kind === "game" && !this.pages.length && this.previewPlaying && this.preview?.id === page.id)
       this.handoff = key;
@@ -467,6 +474,7 @@ class Ui {
     await this.open({ kind: "settings" });
     // The section follows the focus: a new page gives it to the first one.
     this.settingsSection = "interface";
+    this.settingsIn = true;
     const el = document.querySelector<HTMLElement>('#views .view:not([hidden]) [data-sec="interface"]');
     if (el) this.focusEl(el);
   }
@@ -597,7 +605,17 @@ class Ui {
     return this.settings?.interface.previewDelayMs ?? 1300;
   }
 
-  /** A phone or tablet used with the fingers: hints are buttons without key names. */
+  /** The phone layouts, held either way: their game page, settings and manual are their own. */
+  get phone(): boolean {
+    return this.format === "narrow" || this.format === "pocket";
+  }
+
+  /** A pad plugged in and used: its on-screen keyboard and its buttons. */
+  get padOnly(): boolean {
+    return this.pad !== null && !this.touchOnly;
+  }
+
+  /** Used with the fingers: nothing is selected, hints are buttons without key names. */
   get touchOnly(): boolean {
     return isTouchOnly({ coarse: this.coarsePointer, pad: this.pad !== null, lastInput: this.lastInput });
   }
@@ -652,10 +670,22 @@ class Ui {
 
   /** LB / RB on the settings screen. */
   async cycleSection(step: number): Promise<void> {
-    const all = sectionGroups(this.capabilities?.platform).flatMap((g) => g.sections);
-    const i = all.indexOf(this.settingsSection);
-    this.settingsSection = all[(i + step + all.length) % all.length];
+    const groups = sectionGroups(this.capabilities?.platform);
+    if (this.format === "narrow" && !this.settingsIn) {
+      // An upright phone shows the whole list: from group to group.
+      const g = groups.findIndex((x) => x.sections.includes(this.settingsSection));
+      this.settingsSection = groups[(g + step + groups.length) % groups.length].sections[0];
+    } else {
+      const all = groups.flatMap((g) => g.sections);
+      const i = all.indexOf(this.settingsSection);
+      this.settingsSection = all[(i + step + all.length) % all.length];
+    }
     await tick();
+    if (this.format === "narrow" && this.settingsIn) {
+      const first = document.querySelector<HTMLElement>("#views .view:not([hidden]) .set-panel .fx:not([disabled])");
+      if (first) this.focusEl(first);
+      return;
+    }
     const el = document.querySelector<HTMLElement>(`#views .view:not([hidden]) [data-sec="${this.settingsSection}"]`);
     if (el) this.focusEl(el);
   }
@@ -700,6 +730,11 @@ class Ui {
       else if (e.kind === "already_running") this.notify(t("launch.already", { name: e.message }));
       else await this.launchFailed(e);
     }
+  }
+
+  /** Play on the home: where the player chose for this game, here or on the PC that has it. */
+  playGame(g: { id: number; name: string }): Promise<void> {
+    return this.launch(g.id, g.name);
   }
 
   /** B on the connecting card: the host is not asked, Moonlight is stopped. */

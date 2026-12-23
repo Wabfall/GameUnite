@@ -1277,5 +1277,22 @@
   "edit.locked_note.touch": "Un campo modificato a mano è bloccato: lo scraper non lo sovrascrive più.",
   "code.help.touch": "Tocca i 4 tasti del codice, in ordine. Tre errori bloccano l'inserimento per 30 secondi.",
   "homeedit.help.touch": "Trascina una riga dai suoi puntini per spostarla. Toccala per le sue opzioni.",
-  "set.systems.help.touch": "Trascina una console dai suoi puntini per spostarla. Toccala per mostrarla o nasconderla."
+  "set.systems.help.touch": "Trascina una console dai suoi puntini per spostarla. Toccala per mostrarla o nasconderla.",
+  "hint.adjust": "Regola",
+  "hint.group": "Gruppo",
+  "hint.list": "Torna all'elenco",
+  "game.from.title": "Da dove giocare",
+  "game.from.here": "Questo dispositivo",
+  "game.from.on_here": "Su questo dispositivo",
+  "game.from.on_host": "Su {host}, a distanza",
+  "game.from.kept": "La tua scelta viene ricordata per questo gioco.",
+  "game.from.installed": "Installato",
+  "game.from.to_install": "Da installare",
+  "game.from.owned": "Nella tua libreria, non installato",
+  "game.empty.title": "Il file di questo gioco è vuoto",
+  "game.empty.help": "Copialo di nuovo su questo dispositivo, poi controlla.",
+  "game.empty.check": "Controlla di nuovo",
+  "menu.emulator_now": "Emulatore",
+  "menu.disc_now": "Disco",
+  "fact.last_played": "Ultima partita"
 }

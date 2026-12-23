@@ -12,6 +12,7 @@
   import { HEART, PLAY } from "../lib/icons";
   import type { GameQuality } from "../lib/bindings/GameQuality";
   import { biasLabel, hasQuality, isNativeApp, openGameQuality } from "../lib/gamequality";
+  import { currentDisc, pickDisc } from "../lib/disc";
   import { discName, storeLabel } from "../lib/launch";
   import { biosLines, preflight, type Preflight } from "../lib/preflight";
   import { art, has, mediaUrl } from "../lib/media";
@@ -20,6 +21,7 @@
   import { ui } from "../lib/ui.svelte";
   import Achievements from "../components/Achievements.svelte";
   import GameLogo from "../components/GameLogo.svelte";
+  import GamePhone from "../components/GamePhone.svelte";
   import GameMeta from "../components/GameMeta.svelte";
   import InstallPanel from "../components/InstallPanel.svelte";
   import Poster from "../components/Poster.svelte";
@@ -152,30 +154,11 @@
     });
   }
 
-  async function pickDisc() {
-    if (!d) return;
-    const gid = d.summary.id;
-    // Without a playlist there is no "all discs": the game starts with its own file.
-    const playlist = d.path.toLowerCase().endsWith(".m3u");
-    const current = d.discChoice ?? (playlist ? null : discs[0]);
-    await ui.openModal({
-      kind: "choice",
-      title: t("choice.disc.title"),
-      options: [
-        ...(playlist ? [{ id: "", label: discName(null), on: !current }] : []),
-        ...discs.map((x) => ({ id: x, label: discName(x), on: x === current })),
-      ],
-      pick: async (disc) => {
-        try {
-          await api.setDisc(gid, disc || null);
-          d = await api.game(gid);
-        } catch (e) {
-          ui.notify(String(e));
-        }
-        await ui.closeModal();
-      },
+  const changeDisc = () =>
+    d &&
+    pickDisc(d, discs, async () => {
+      d = await api.game(id);
     });
-  }
 </script>
 
 <div class="g-bg" class:through>
@@ -187,193 +170,197 @@
 <div class="scroller" use:systemAccent={{ system: g?.systemId, accents: ui.theme?.theme.accents }}>
   {#if g && d}
     <div data-gpage data-g={g.id} data-name={g.name}>
-      <div class="g-top">
-        <div class="g-main">
-          <GameLogo {g} />
-          <GameMeta {g} />
-          {#if g.hidden}<span class="chip hidden-chip">{t("game.hidden")}</span>{/if}
-          {#if remote}
-            <span class="chip remote-chip">
-              {t("game.remote.on", { host: remoteHost })}
-            </span>
-          {/if}
-          <div class="actions">
-            {#if d.localRunner}
-              <button
-                class="fx btn"
-                data-act="gamenative"
-                tabindex="-1"
-                onclick={() => ui.launch(g.id, g.name, null, "play", "local")}
-              >
-                <svg viewBox="0 0 16 16"><path d={PLAY} /></svg>{t("androidApps.play")}
-              </button>
-              {#if remote}
-                <button class="fx btn" data-act="remote" tabindex="-1" onclick={() => ui.launchRemote(g.id, g.name)}>
-                  {t("game.play_on", { host: remoteHost })}
+      {#if ui.phone}
+        <GamePhone {d} {hosts} {choice} {resume} {warn} {facts} reload={load} />
+      {:else}
+        <div class="g-top">
+          <div class="g-main">
+            <GameLogo {g} />
+            <GameMeta {g} />
+            {#if g.hidden}<span class="chip hidden-chip">{t("game.hidden")}</span>{/if}
+            {#if remote}
+              <span class="chip remote-chip">
+                {t("game.remote.on", { host: remoteHost })}
+              </span>
+            {/if}
+            <div class="actions">
+              {#if d.localRunner}
+                <button
+                  class="fx btn"
+                  data-act="gamenative"
+                  tabindex="-1"
+                  onclick={() => ui.launch(g.id, g.name, null, "play", "local")}
+                >
+                  <svg viewBox="0 0 16 16"><path d={PLAY} /></svg>{t("androidApps.play")}
                 </button>
-              {/if}
-            {:else if remote && !remote.alt}
-              {#if g.installed === false}
-                <RemoteInstallPanel {g} {remote} hostName={remoteHost} />
+                {#if remote}
+                  <button class="fx btn" data-act="remote" tabindex="-1" onclick={() => ui.launchRemote(g.id, g.name)}>
+                    {t("game.play_on", { host: remoteHost })}
+                  </button>
+                {/if}
+              {:else if remote && !remote.alt}
+                {#if g.installed === false}
+                  <RemoteInstallPanel {g} {remote} hostName={remoteHost} />
+                {:else}
+                  <button class="fx btn" data-act="remote" tabindex="-1" onclick={() => ui.launchRemote(g.id, g.name)}>
+                    <svg viewBox="0 0 16 16"><path d={PLAY} /></svg>{t("game.play_on", { host: remoteHost })}
+                  </button>
+                {/if}
+              {:else if g.installed === false || dl || g.updateAvailable}
+                <InstallPanel {g} {store} />
+              {:else if resume}
+                <button
+                  class="fx btn"
+                  data-act="continue"
+                  tabindex="-1"
+                  onclick={() => ui.launch(g.id, g.name, null, "continue", "local")}
+                >
+                  <svg viewBox="0 0 16 16"><path d={PLAY} /></svg>{t("game.continue", { name: resume.emulatorName })}
+                </button>
+                <button
+                  class="fx btn"
+                  data-act="new"
+                  tabindex="-1"
+                  onclick={() => ui.launch(g.id, g.name, null, "new", "local")}
+                >
+                  {t("game.new_game")}
+                </button>
               {:else}
-                <button class="fx btn" data-act="remote" tabindex="-1" onclick={() => ui.launchRemote(g.id, g.name)}>
-                  <svg viewBox="0 0 16 16"><path d={PLAY} /></svg>{t("game.play_on", { host: remoteHost })}
+                <button
+                  class="fx btn"
+                  data-act="play"
+                  tabindex="-1"
+                  onclick={() => ui.launch(g.id, g.name, null, "play", "local")}
+                >
+                  <svg viewBox="0 0 16 16"><path d={PLAY} /></svg>{t("game.play", { store })}
+                </button>
+                {#if remote?.alt}
+                  <button class="fx btn" data-act="remote" tabindex="-1" onclick={() => ui.launchRemote(g.id, g.name)}>
+                    {t("game.play_on", { host: remoteHost })}
+                  </button>
+                {/if}
+              {/if}
+              {#if ui.mode === "full"}
+                <button
+                  class="fx btn"
+                  class:lovd={fav}
+                  data-act="fav"
+                  tabindex="-1"
+                  onclick={() => ui.toggleFavorite(g.id, g.name)}
+                >
+                  <svg viewBox="0 0 24 24"><path d={HEART} /></svg><span>
+                    {t(fav ? "game.favorite.on" : "game.favorite.add")}
+                  </span>
                 </button>
               {/if}
-            {:else if g.installed === false || dl || g.updateAvailable}
-              <InstallPanel {g} {store} />
-            {:else if resume}
-              <button
-                class="fx btn"
-                data-act="continue"
-                tabindex="-1"
-                onclick={() => ui.launch(g.id, g.name, null, "continue", "local")}
-              >
-                <svg viewBox="0 0 16 16"><path d={PLAY} /></svg>{t("game.continue", { name: resume.emulatorName })}
-              </button>
-              <button
-                class="fx btn"
-                data-act="new"
-                tabindex="-1"
-                onclick={() => ui.launch(g.id, g.name, null, "new", "local")}
-              >
-                {t("game.new_game")}
-              </button>
-            {:else}
-              <button
-                class="fx btn"
-                data-act="play"
-                tabindex="-1"
-                onclick={() => ui.launch(g.id, g.name, null, "play", "local")}
-              >
-                <svg viewBox="0 0 16 16"><path d={PLAY} /></svg>{t("game.play", { store })}
-              </button>
-              {#if remote?.alt}
-                <button class="fx btn" data-act="remote" tabindex="-1" onclick={() => ui.launchRemote(g.id, g.name)}>
-                  {t("game.play_on", { host: remoteHost })}
+              {#if has(g, "manual")}
+                <button
+                  class="fx btn"
+                  data-act="manual"
+                  tabindex="-1"
+                  onclick={() => ui.open({ kind: "manual", id: g.id })}
+                >
+                  {t("game.manual")}
                 </button>
               {/if}
-            {/if}
-            {#if ui.mode === "full"}
-              <button
-                class="fx btn"
-                class:lovd={fav}
-                data-act="fav"
-                tabindex="-1"
-                onclick={() => ui.toggleFavorite(g.id, g.name)}
-              >
-                <svg viewBox="0 0 24 24"><path d={HEART} /></svg><span>
-                  {t(fav ? "game.favorite.on" : "game.favorite.add")}
-                </span>
-              </button>
-            {/if}
-            {#if has(g, "manual")}
-              <button
-                class="fx btn"
-                data-act="manual"
-                tabindex="-1"
-                onclick={() => ui.open({ kind: "manual", id: g.id })}
-              >
-                {t("game.manual")}
-              </button>
-            {/if}
-            {#if ui.touchOnly}
-              <!-- By touch: the options the Menu button gives on a pad. -->
-              <button
-                class="fx btn opts-btn"
-                data-act="options"
-                tabindex="-1"
-                aria-label={t("hint.menu")}
-                onclick={() => ui.sendNav?.("menu")}
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5v.01M12 12v.01M12 18.5v.01" /></svg><span>
-                  {t("hint.menu")}
-                </span>
-              </button>
-            {/if}
-            {#if choice}
-              <button class="fx chipb" data-act="emu" tabindex="-1" onclick={pickEmulator}>
-                {t("game.emulator", { name: choice.current ?? "?" })}
-              </button>
-            {/if}
-            {#if discs.length}
-              <button class="fx chipb" data-act="disc" tabindex="-1" onclick={pickDisc}>
-                {t("game.disc", {
-                  name: discName(d.discChoice ?? (d.path.toLowerCase().endsWith(".m3u") ? null : discs[0])),
-                })}
-              </button>
-            {/if}
-            {#if gq && ui.mode === "full"}
-              <button
-                class="fx chipb"
-                data-act="quality"
-                tabindex="-1"
-                onclick={() =>
-                  openGameQuality(g.id, g.name, async () => {
-                    gq = await api.gameQuality(g.id).catch(() => gq);
+              {#if ui.touchOnly}
+                <!-- By touch: the options the Menu button gives on a pad. -->
+                <button
+                  class="fx btn opts-btn"
+                  data-act="options"
+                  tabindex="-1"
+                  aria-label={t("hint.menu")}
+                  onclick={() => ui.sendNav?.("menu")}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5v.01M12 12v.01M12 18.5v.01" /></svg><span>
+                    {t("hint.menu")}
+                  </span>
+                </button>
+              {/if}
+              {#if choice}
+                <button class="fx chipb" data-act="emu" tabindex="-1" onclick={pickEmulator}>
+                  {t("game.emulator", { name: choice.current ?? "?" })}
+                </button>
+              {/if}
+              {#if discs.length}
+                <button class="fx chipb" data-act="disc" tabindex="-1" onclick={changeDisc}>
+                  {t("game.disc", {
+                    name: discName(currentDisc(d, discs)),
                   })}
-              >
-                {t("game.quality", { value: biasLabel(gq.bias) })}
-              </button>
-            {/if}
-          </div>
-          {#if ui.mode === "full" && (warn.emulatorMissing || warn.biosMissing)}
-            <div class="g-warn">
-              {#if warn.emulatorMissing}
-                <button
-                  class="fx chipb warn"
-                  data-act="warn-emu"
-                  tabindex="-1"
-                  onclick={() => ui.open({ kind: "emulators" })}
-                >
-                  {t("game.warn.emulator", { name: warn.emulatorMissing })}
                 </button>
               {/if}
-              {#if warn.biosMissing}
+              {#if gq && ui.mode === "full"}
                 <button
-                  class="fx chipb warn"
-                  data-act="warn-bios"
+                  class="fx chipb"
+                  data-act="quality"
                   tabindex="-1"
-                  onclick={() => ui.open({ kind: "system_files" })}
+                  onclick={() =>
+                    openGameQuality(g.id, g.name, async () => {
+                      gq = await api.gameQuality(g.id).catch(() => gq);
+                    })}
                 >
-                  {t("game.warn.bios")}
+                  {t("game.quality", { value: biasLabel(gq.bias) })}
                 </button>
               {/if}
             </div>
-          {/if}
-          {#if d.romIssue}
-            <!-- Told before launching: the emulator would only show its own error. -->
-            <p class="g-note rom-issue" data-rom-issue={d.romIssue}>
-              {t(
-                d.romIssue === "empty"
-                  ? "game.warn.rom_empty"
-                  : d.romIssue === "installer-3ds"
-                    ? "game.warn.rom_installer"
-                    : "game.warn.rom_encrypted",
-              )}
-            </p>
-          {/if}
-          {#if d.localRunner}<p class="g-note">{t("androidApps.note")}</p>{/if}
-          {#if d.description}<p class="desc">{d.description}</p>{/if}
+            {#if ui.mode === "full" && (warn.emulatorMissing || warn.biosMissing)}
+              <div class="g-warn">
+                {#if warn.emulatorMissing}
+                  <button
+                    class="fx chipb warn"
+                    data-act="warn-emu"
+                    tabindex="-1"
+                    onclick={() => ui.open({ kind: "emulators" })}
+                  >
+                    {t("game.warn.emulator", { name: warn.emulatorMissing })}
+                  </button>
+                {/if}
+                {#if warn.biosMissing}
+                  <button
+                    class="fx chipb warn"
+                    data-act="warn-bios"
+                    tabindex="-1"
+                    onclick={() => ui.open({ kind: "system_files" })}
+                  >
+                    {t("game.warn.bios")}
+                  </button>
+                {/if}
+              </div>
+            {/if}
+            {#if d.romIssue}
+              <!-- Told before launching: the emulator would only show its own error. -->
+              <p class="g-note rom-issue" data-rom-issue={d.romIssue}>
+                {t(
+                  d.romIssue === "empty"
+                    ? "game.warn.rom_empty"
+                    : d.romIssue === "installer-3ds"
+                      ? "game.warn.rom_installer"
+                      : "game.warn.rom_encrypted",
+                )}
+              </p>
+            {/if}
+            {#if d.localRunner}<p class="g-note">{t("androidApps.note")}</p>{/if}
+            {#if d.description}<p class="desc">{d.description}</p>{/if}
+          </div>
+          <aside class="g-side">
+            {#if has(g, "cover") && !isNativeApp(g.systemId)}
+              <img
+                class="g-cover"
+                class:ld={coverLoaded}
+                src={mediaUrl(g.id, "cover", "poster")}
+                alt=""
+                onload={() => (coverLoaded = true)}
+              />
+            {/if}
+            <dl class="facts">
+              {#each facts as [k, v] (k)}<div>
+                  <dt>{k}</dt>
+                  <dd>{v}</dd>
+                </div>{/each}
+            </dl>
+          </aside>
         </div>
-        <aside class="g-side">
-          {#if has(g, "cover") && !isNativeApp(g.systemId)}
-            <img
-              class="g-cover"
-              class:ld={coverLoaded}
-              src={mediaUrl(g.id, "cover", "poster")}
-              alt=""
-              onload={() => (coverLoaded = true)}
-            />
-          {/if}
-          <dl class="facts">
-            {#each facts as [k, v] (k)}<div>
-                <dt>{k}</dt>
-                <dd>{v}</dd>
-              </div>{/each}
-          </dl>
-        </aside>
-      </div>
+      {/if}
       <div class="g-more">
         <section class="row">
           <h2>{t("game.see_also")}</h2>

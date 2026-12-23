@@ -1277,5 +1277,22 @@
   "edit.locked_note.touch": "Elle değiştirilen alan kilitlenir: scraper artık onun üzerine yazmaz.",
   "code.help.touch": "Kodun 4 tuşuna sırayla dokun. Üç hata girişi 30 saniye kilitler.",
   "homeedit.help.touch": "Bir satırı taşımak için noktalarından sürükle. Seçenekleri için dokun.",
-  "set.systems.help.touch": "Bir konsolu taşımak için noktalarından sürükle. Göstermek veya gizlemek için dokun."
+  "set.systems.help.touch": "Bir konsolu taşımak için noktalarından sürükle. Göstermek veya gizlemek için dokun.",
+  "hint.adjust": "Ayarla",
+  "hint.group": "Grup",
+  "hint.list": "Listeye dön",
+  "game.from.title": "Nereden oynansın",
+  "game.from.here": "Bu cihaz",
+  "game.from.on_here": "Bu cihazda",
+  "game.from.on_host": "{host} üzerinde, uzaktan",
+  "game.from.kept": "Seçimin bu oyun için saklanır.",
+  "game.from.installed": "Yüklü",
+  "game.from.to_install": "Yüklenecek",
+  "game.from.owned": "Kitaplığında, yüklü değil",
+  "game.empty.title": "Bu oyunun dosyası boş",
+  "game.empty.help": "Dosyayı bu cihaza yeniden kopyala, sonra kontrol et.",
+  "game.empty.check": "Yeniden kontrol et",
+  "menu.emulator_now": "Emülatör",
+  "menu.disc_now": "Disk",
+  "fact.last_played": "Son oynama"
 }

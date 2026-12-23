@@ -43,6 +43,8 @@ export interface Screen {
   title: Text;
   /** Devices it exists on (all of them by default). */
   only?: "pc" | "android";
+  /** Only phones have it. */
+  phone?: boolean;
   /** Something that must be on screen before the picture. */
   ready: string;
   go: (s: Stage) => Promise<void>;
@@ -295,6 +297,22 @@ export const SCREENS: Screen[] = [
         remote: { host: "pc-salon", game: "steam:1003", alt: false },
       });
       await s.open({ kind: "game", id });
+    },
+  },
+  {
+    id: "game.where",
+    shows: "components/GamePhone",
+    group: "game",
+    title: { en: "Where to play a game", fr: "D'où jouer à un jeu" },
+    phone: true,
+    ready: "#modal button.opt",
+    go: async (s) => {
+      const id = await s.game(GAME);
+      await s.answer("remote_hosts", A.pairedHosts);
+      await s.patch("game", { remote: { host: "pc-salon", game: "12", alt: true } });
+      await s.open({ kind: "game", id });
+      await s.shown(`${VIEW} [data-act="from"]`);
+      await s.click(`${VIEW} [data-act="from"]`);
     },
   },
   {
@@ -595,6 +613,15 @@ export const SCREENS: Screen[] = [
   },
 
   // Settings
+  {
+    id: "settings",
+    shows: "views/Settings",
+    group: "settings",
+    title: { en: "Settings, the list", fr: "Réglages, la liste" },
+    phone: true,
+    ready: `${VIEW} .set-sec`,
+    go: (s) => s.open({ kind: "settings" }),
+  },
   section("emulators", { en: "Emulators", fr: "Émulateurs" }),
   section("quality", { en: "Image quality", fr: "Qualité d'image" }),
   section("gamepads", { en: "Gamepads in games", fr: "Manettes en jeu" }),

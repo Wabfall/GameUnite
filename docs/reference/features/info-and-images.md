@@ -22,9 +22,9 @@ FR: Description, images et manuel de chaque jeu, trouvés en ligne ou écrits à
 - **P5** A game is matched by its content first, then by its name.
   FR: Un jeu est reconnu d'abord par son contenu, puis par son nom.
   Test: `crates/gu-scraper/src/screenscraper.rs › asks_by_sums_and_reads_everything`; `crates/gu-scraper/src/libretro.rs › exact_names_then_titles_in_the_preferred_region`
-- **P6** A PDF manual opens from the game's page and is read with the controller.
-  FR: Un manuel PDF s'ouvre depuis la fiche du jeu et se lit à la manette.
-  Test: `e2e/tests/settings.spec.ts › the PDF manual opens from the game page and closes with B`
+- **P6** A PDF manual opens from the game's page and is read with the controller, or with the fingers on a phone: a swipe turns the page, two fingers bring it closer.
+  FR: Un manuel PDF s'ouvre depuis la fiche du jeu et se lit à la manette, ou au doigt sur un téléphone : un glissement tourne la page, deux doigts la rapprochent.
+  Test: `e2e/tests/settings.spec.ts › the PDF manual opens from the game page and closes with B`; `e2e/tests/phone.spec.ts › the manual: a swipe turns the page, two fingers or two taps bring it closer`
 - **P7** A game's cover can be changed for another of its images.
   FR: La jaquette d'un jeu peut être remplacée par une autre de ses images.
   Test: `crates/gu-app/src/media_files.rs › a_screenshot_becomes_the_cover`

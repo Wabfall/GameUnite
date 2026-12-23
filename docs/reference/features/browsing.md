@@ -27,6 +27,9 @@ FR: Trouver un jeu dans une grande bibliothèque, depuis le canapé.
 - **P7** 3,000 games scroll at 60 images per second.
   FR: 3 000 jeux défilent à 60 images par seconde.
   By hand: `docs/performance.md`
+- **P8** On a phone, the home's rows follow the finger, and the game at the top stays the same while you look at the others.
+  FR: Sur un téléphone, les rangées de l'accueil suivent le doigt, et le jeu du haut reste le même pendant que tu regardes les autres.
+  Test: `e2e/tests/phone.spec.ts › sideways, the rows follow the finger and the game at the top stays the same`; `ui/src/layouts/first.test.ts › the game on the card is not in the row under it`
 
 ## Out of scope
 

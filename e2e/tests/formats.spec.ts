@@ -15,7 +15,7 @@ test.describe("landscape formats", () => {
   test("pocket (phone sideways): small tabs and covers", async ({ gu }) => {
     await resize(gu, 832, 384, "pocket");
     expect(await px(gu, ".top .tab", "font-size")).toBeLessThanOrEqual(12.5);
-    expect(await px(gu, ".lane .poster", "width")).toBeLessThanOrEqual(76);
+    expect(await px(gu, ".lane .poster", "width")).toBeLessThanOrEqual(96);
   });
 
   test("medium (handheld): between pocket and salon", async ({ gu }) => {
@@ -68,19 +68,30 @@ test.describe("narrow (phone upright)", () => {
 
   test("the game page stacks: cover, then a full-width Play", async ({ gu }) => {
     await resize(gu, 384, 832, "narrow");
-    await gu.page.locator(".nfeature .ncover").click();
+    await gu.page.locator(".nfeature .ncover-btn").click();
     await expect(gu.page.locator("[data-gpage]")).toBeVisible();
     const play = gu.page.locator('[data-gpage] [data-act="play"], [data-gpage] [data-act="continue"]').first();
     const box = await play.boundingBox();
     expect(box!.width).toBeGreaterThan(150);
   });
 
-  test("settings: sections in a row above the items", async ({ gu }) => {
+  test("settings: the list of sections, then a section on its own page", async ({ gu }) => {
     await resize(gu, 384, 832, "narrow");
     await gu.nav("menu");
     await gu.pick("Réglages…");
-    const nav = await gu.page.locator(".set-nav").evaluate((el) => getComputedStyle(el).flexDirection);
-    expect(nav).toBe("row");
+    const list = gu.view.locator(".ps-list");
+    await expect(list).toBeVisible();
+    // What a section is set to shows without opening it.
+    await expect(list.locator('[data-sec="interface"] small')).toHaveText("Français");
+    await expect(gu.view.locator(".ps-pan")).toBeHidden();
+    await list.locator('[data-sec="interface"]').click();
+    await expect(list).toBeHidden();
+    await expect(gu.view.locator(".ps-pan h2")).toHaveText("Langue et sons");
+    await gu.nav("back");
+    await expect(list).toBeVisible();
+    await expect(gu.focused).toHaveAttribute("data-sec", "interface");
+    await gu.nav("back");
+    await expect(gu.view.locator(".ps")).toHaveCount(0);
   });
 });
 
@@ -164,8 +175,8 @@ test.describe("by touch (Android)", () => {
   });
 
   test("⋮ opens the options as a bottom sheet; a tap beside it closes it", async ({ gu }) => {
-    await resize(gu, 832, 384, "pocket");
-    await finger(gu, '.top [data-tab="systems"]');
+    await resize(gu, 384, 832, "narrow");
+    await finger(gu, '.bnav [data-tab="systems"]');
     const dots = gu.page.locator('.top [data-act="menu"]');
     await expect(dots).toBeVisible();
     await finger(gu, '.top [data-act="menu"]');
@@ -182,6 +193,18 @@ test.describe("by touch (Android)", () => {
     await expect(gu.modal).toHaveCount(0);
   });
 
+  test("sideways, the options open at the right: the page stays in sight", async ({ gu }) => {
+    await resize(gu, 832, 384, "pocket");
+    await finger(gu, '.top [data-tab="systems"]');
+    await finger(gu, '.top [data-act="menu"]');
+    await expect(gu.modal).toContainText("Réglages…");
+    const b = (await gu.modal.boundingBox())!;
+    expect(b.width).toBeLessThan(400);
+    expect(Math.round(b.x + b.width)).toBeGreaterThan(832 - 20);
+    await gu.page.mouse.click(10, 200);
+    await expect(gu.modal).toHaveCount(0);
+  });
+
   test("a long press on a game gives its options, without opening it", async ({ gu }) => {
     await resize(gu, 384, 832, "narrow");
     await finger(gu, '.bnav [data-tab="home"]');
@@ -195,7 +218,7 @@ test.describe("by touch (Android)", () => {
 
   test("the game page has an Options button by touch", async ({ gu }) => {
     await resize(gu, 384, 832, "narrow");
-    await finger(gu, ".nfeature .ncover");
+    await finger(gu, ".nfeature .ncover-btn");
     await expect(gu.page.locator("[data-gpage]")).toBeVisible();
     await finger(gu, '[data-gpage] [data-act="options"]');
     await expect(gu.modal).toBeVisible();

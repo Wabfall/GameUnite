@@ -21,7 +21,7 @@
 <div class="panel text-modal" class:long={m.multiline} role="dialog" aria-label={m.title}>
   <h2>{m.title}</h2>
   {#if m.hint}<p class="hint">{m.hint}</p>{/if}
-  {#if ui.pad}
+  {#if ui.padOnly}
     <div class="query">
       {#if ui.text}{m.secret ? "•".repeat(ui.text.length) : ui.text}{:else}<span class="ph">
           {t("text.placeholder")}

@@ -1277,5 +1277,22 @@
   "edit.locked_note.touch": "Ein von Hand geändertes Feld ist gesperrt: Der Scraper überschreibt es nicht mehr.",
   "code.help.touch": "Tippe die 4 Tasten des Codes der Reihe nach an. Nach drei Fehlern wird die Eingabe 30 Sekunden gesperrt.",
   "homeedit.help.touch": "Ziehe eine Zeile an ihren Punkten, um sie zu verschieben. Tippe sie für ihre Optionen an.",
-  "set.systems.help.touch": "Ziehe eine Konsole an ihren Punkten, um sie zu verschieben. Tippe sie an, um sie zu zeigen oder auszublenden."
+  "set.systems.help.touch": "Ziehe eine Konsole an ihren Punkten, um sie zu verschieben. Tippe sie an, um sie zu zeigen oder auszublenden.",
+  "hint.adjust": "Anpassen",
+  "hint.group": "Gruppe",
+  "hint.list": "Zurück zur Liste",
+  "game.from.title": "Wo spielen",
+  "game.from.here": "Dieses Gerät",
+  "game.from.on_here": "Auf diesem Gerät",
+  "game.from.on_host": "Auf {host}, aus der Ferne",
+  "game.from.kept": "Deine Wahl wird für dieses Spiel gemerkt.",
+  "game.from.installed": "Installiert",
+  "game.from.to_install": "Zu installieren",
+  "game.from.owned": "In deiner Bibliothek, nicht installiert",
+  "game.empty.title": "Die Datei dieses Spiels ist leer",
+  "game.empty.help": "Kopiere sie noch einmal auf dieses Gerät und prüfe dann.",
+  "game.empty.check": "Erneut prüfen",
+  "menu.emulator_now": "Emulator",
+  "menu.disc_now": "Disc",
+  "fact.last_played": "Zuletzt gespielt"
 }

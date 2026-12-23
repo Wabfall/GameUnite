@@ -6,6 +6,8 @@ export interface EngineHooks {
   onFocus(el: HTMLElement, pointer: boolean): void;
   /** More candidates for a move (home: the row above, hidden while scrolled past). */
   extra?(dir: Dir, from: HTMLElement): HTMLElement[];
+  /** False: the place is remembered but not shown (fingers: nothing is selected). */
+  marks?(): boolean;
   /** Vertical placement handled by the view (home rows); true when done. */
   align?(el: HTMLElement): boolean;
 }
@@ -41,13 +43,18 @@ export class FocusEngine {
       this.cur.style.removeProperty("--ry");
     }
     this.cur = el;
-    el.classList.add("f");
+    if (this.hooks.marks?.() !== false) el.classList.add("f");
     const view = el.closest(".view");
     if (view) this.viewMemory.set(view, el);
     const lane = el.closest(".lane");
     if (lane) this.laneMemory.set(lane, el);
     if (!pointer) this.reveal(el);
     this.hooks.onFocus(el, pointer);
+  }
+
+  /** Shows or hides the mark on the element that has the focus. */
+  mark(on: boolean): void {
+    this.cur?.classList.toggle("f", on);
   }
 
   /** Forgets the focus (element gone or hidden), its mark included. */
@@ -101,9 +108,18 @@ export class FocusEngine {
     this.cur?.click();
   }
 
+  /** At least half of it shows in its scrolling page. */
+  private inSight(el: HTMLElement): boolean {
+    const r = el.getBoundingClientRect();
+    const s = el.closest(".scroller")?.getBoundingClientRect();
+    const mid = r.top + r.height / 2;
+    return !!s && mid > s.top && mid < s.bottom;
+  }
+
   reveal(el: HTMLElement): void {
     // The settings' details stay put (sticky) and scroll on their own.
     const panel = el.closest<HTMLElement>(".set-panel");
+    if (this.hooks.marks?.() === false && this.inSight(el)) return;
     if (el.closest("#modal") || (panel && getComputedStyle(panel).position === "sticky")) {
       el.scrollIntoView?.({ block: "nearest" });
       return;

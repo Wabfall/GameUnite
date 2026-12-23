@@ -1,5 +1,6 @@
 ﻿<script lang="ts">
-  import { isKeyboardKey } from "./lib/touch";
+  import { sheet } from "./lib/sheet";
+  import { firstShown, isKeyboardKey } from "./lib/touch";
   import { onMount, tick } from "svelte";
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { api, events } from "./lib/api";
@@ -82,11 +83,18 @@
     },
     onFocus: (el, pointer) => {
       const d = el.dataset;
-      ui.focus = { game: d.g ? Number(d.g) : undefined, key: d.key !== undefined, hasVideo: d.video === "1" };
+      ui.focus = {
+        game: d.g ? Number(d.g) : undefined,
+        key: d.key !== undefined,
+        hasVideo: d.video === "1",
+        adjust: d.adjust !== undefined,
+        plays: d.act === "play" || d.act === "continue",
+      };
       if (d.tab && d.tab !== ui.tab) void ui.switchTab(d.tab as Tab);
       ui.letters = false;
       el.dispatchEvent(new CustomEvent("gu-focus", { bubbles: true, detail: { pointer } }));
     },
+    marks: () => !ui.touchOnly,
     // Home: the row above is hidden (scrolled past) but stays reachable going up.
     extra: (dir, from) => {
       const v = activeView();
@@ -215,10 +223,17 @@
       await ui.closeModal();
       return;
     }
-    // Settings: B in a section's details goes back to the section list, then B leaves.
-    const sec = engine.cur?.closest(".set-panel")
-      ? document.querySelector<HTMLElement>(`#views .view:not([hidden]) [data-sec="${ui.settingsSection}"]`)
-      : null;
+    // Settings: B in a section's details goes back to the section list, then B leaves. By touch the
+    // list is beside it: Back leaves, but on an upright phone where the section is a page of its own.
+    const upright = ui.top?.kind === "settings" && ui.format === "narrow" && ui.settingsIn;
+    if (upright) {
+      ui.settingsIn = false;
+      await tick();
+    }
+    const sec =
+      upright || (!ui.touchOnly && engine.cur?.closest(".set-panel"))
+        ? document.querySelector<HTMLElement>(`#views .view:not([hidden]) [data-sec="${ui.settingsSection}"]`)
+        : null;
     if (sec) {
       engine.set(sec);
       return;
@@ -282,12 +297,59 @@
 
   /** X on the on-screen keyboard: erases the last letter. True when that keyboard has the focus. */
   function eraseLetter(): boolean {
-    if (!ui.pad) return false;
+    if (!ui.padOnly) return false;
     if (ui.modal?.kind === "text") ui.text = ui.text.slice(0, -1);
     else if (!ui.modal && ui.tab === "search" && !ui.pages.length && ui.focus.key) ui.query = ui.query.slice(0, -1);
     else return false;
     sfx.play("move");
     return true;
+  }
+
+  /** The first element whole on screen, bars left out: where a pad starts after the fingers. */
+  function shownFirst(): HTMLElement | null {
+    const root = engine.activeView();
+    if (!root) return null;
+    const css = (sel: string) => {
+      const b = document.querySelector<HTMLElement>(sel)?.getBoundingClientRect();
+      return b && b.height ? b : null;
+    };
+    const free = ui.modal
+      ? root.getBoundingClientRect()
+      : {
+          left: 0,
+          right: innerWidth,
+          top: ui.pages.length ? 0 : (css(".top")?.bottom ?? 0),
+          bottom: css(".bnav")?.top ?? innerHeight,
+        };
+    const list = [...root.querySelectorAll<HTMLElement>(".fx")].filter((e) => e.getClientRects().length > 0);
+    return firstShown(
+      list.map((item) => ({ item, box: item.getBoundingClientRect() })),
+      free,
+    );
+  }
+
+  /** A pad's button. The first one after the fingers only shows where you are (D48), starting from
+   * what is on screen; the game and the screensaver, which have nothing to select, take it. */
+  function onPad(n: Nav) {
+    const fingers = ui.touchOnly;
+    ui.lastInput = "pad";
+    if (!fingers || ui.touchOnly || ui.saver || (ui.playing && !ui.modal) || ui.modal?.kind === "capture") {
+      handleNav(n);
+      return;
+    }
+    idle.touch();
+    const was = engine.cur;
+    void tick().then(() => {
+      const seen = was && engine.inRoots(was) && was.getClientRects().length ? [was] : [];
+      const box = seen[0]?.getBoundingClientRect();
+      // Still in sight where the finger left it: it stays the one.
+      const el = box && box.top >= 0 && box.bottom <= innerHeight && ui.modal ? seen[0] : shownFirst();
+      if (el) {
+        engine.drop();
+        engine.set(el);
+      }
+      engine.mark(true);
+    });
   }
 
   function handleNav(n: Nav) {
@@ -318,6 +380,12 @@
       case "down":
       case "left":
       case "right":
+        // A phone's settings: ◀ ▶ turn a value up and down, B goes back to the list.
+        if (ui.phone && ui.focus.adjust && (n === "left" || n === "right") && engine.cur) {
+          sfx.play("move");
+          engine.cur.dispatchEvent(new CustomEvent("gu-adjust", { detail: n === "right" ? 1 : -1 }));
+          break;
+        }
         move(n);
         break;
       case "accept":
@@ -575,7 +643,7 @@
   let lastWheel = 0;
   function onWheel(e: WheelEvent) {
     if (wake()) return;
-    if (!activeView()?.classList.contains("home") || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
+    if (ui.phone || !activeView()?.classList.contains("home") || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
     e.preventDefault();
     const now = Date.now();
     if (now - lastWheel < 260) return;
@@ -583,19 +651,11 @@
     move(e.deltaY > 0 ? "down" : "up");
   }
 
-  let touchY: number | null = null;
   /** The tap that leaves the screensaver only does that: its click must not open what is below. */
   let wokeByTouch = false;
-  const onTouchStart = (e: TouchEvent) => {
+  const onTouchStart = () => {
     wokeByTouch = wake();
-    touchY = e.touches[0].clientY;
   };
-  function onTouchEnd(e: TouchEvent) {
-    if (touchY === null || !activeView()?.classList.contains("home")) return;
-    const dy = e.changedTouches[0].clientY - touchY;
-    touchY = null;
-    if (Math.abs(dy) > 50) move(dy < 0 ? "down" : "up");
-  }
 
   /** Android: explained before its settings open; coming back starts the installs. */
   function askInstallPermission(names: string[]) {
@@ -660,7 +720,8 @@
       })
       .catch(() => {});
     const unlisten = [
-      events.nav(handleNav),
+      events.nav(onPad),
+      events.systemBack(() => handleNav("back")),
       events.padChanged((p) => (ui.pad = p.connected ? { kind: p.kind, name: p.name } : null)),
       libraryListener,
       events.gameStarted((s) => {
@@ -727,7 +788,6 @@
     document.addEventListener("click", onClickCapture, true);
     document.addEventListener("wheel", onWheel, { passive: false });
     document.addEventListener("touchstart", onTouchStart, { passive: true });
-    document.addEventListener("touchend", onTouchEnd, { passive: true });
     document.addEventListener("pointerdown", onPressStart, true);
     document.addEventListener("pointermove", onPressMove, true);
     document.addEventListener("pointerup", cancelPress, true);
@@ -773,7 +833,6 @@
       document.removeEventListener("click", onClickCapture, true);
       document.removeEventListener("wheel", onWheel);
       document.removeEventListener("touchstart", onTouchStart);
-      document.removeEventListener("touchend", onTouchEnd);
       document.removeEventListener("pointerdown", onPressStart, true);
       document.removeEventListener("pointermove", onPressMove, true);
       document.removeEventListener("pointerup", cancelPress, true);
@@ -821,6 +880,8 @@
   // Fingers: Android-style options (bottom sheets, ⋮), see styles/touch.css.
   $effect(() => {
     document.documentElement.toggleAttribute("data-touch", ui.touchOnly);
+    document.documentElement.toggleAttribute("data-pad", ui.padOnly);
+    engine.mark(!ui.touchOnly);
   });
 
   /** A page scrolled under the Back button and the status bar: they get a background. */
@@ -845,6 +906,8 @@
     return () => document.documentElement.removeAttribute("data-bnav");
   });
 
+  /** The page has a header of its own, with its Back arrow. */
+  const ownBack = $derived(ui.phone && ["settings", "manual"].includes(ui.top?.kind ?? ""));
   const veilOn = $derived(ui.pages.length ? ui.top?.kind !== "game" : ui.tab !== "home");
 </script>
 
@@ -853,8 +916,8 @@
 <Stage />
 <div class="veil" class:on={veilOn}></div>
 <TopBar bind:el={topEl} gone={ui.pages.length > 0} />
-{#if ui.pages.length && !ui.pad && ui.top?.kind !== "manual"}
-  <!-- Without a pad there is no B button: a Back button, like Android's toolbars (the same as B). -->
+{#if ui.pages.length && (!ui.pad || ui.coarsePointer || ui.touchOnly) && !ownBack}
+  <!-- Like Android's toolbars, the same as B: always there on a touch screen, and without a pad. -->
   <button class="page-back" aria-label={t("hint.back")} title={t("hint.back")} onclick={() => ui.sendNav?.("back")}>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
   </button>
@@ -949,6 +1012,10 @@
     id="modal"
     class="modal-wrap"
     class:drawer={m.kind === "choice"}
+    use:sheet={{
+      on: () => ui.touchOnly && ui.format !== "pocket" && ui.modal?.kind !== "capture",
+      close: () => void ui.closeModal(),
+    }}
     onclick={(e) => {
       if (e.target === e.currentTarget && m.kind !== "capture") void ui.closeModal();
     }}

@@ -1277,5 +1277,22 @@
   "edit.locked_note.touch": "직접 변경한 항목은 잠깁니다. 스크레이퍼가 더 이상 덮어쓰지 않습니다.",
   "code.help.touch": "코드의 버튼 4개를 순서대로 누르세요. 세 번 틀리면 30초 동안 입력이 잠깁니다.",
   "homeedit.help.touch": "점 부분을 끌어 행을 옮기세요. 누르면 옵션이 표시됩니다.",
-  "set.systems.help.touch": "점 부분을 끌어 콘솔을 옮기세요. 누르면 표시하거나 숨깁니다."
+  "set.systems.help.touch": "점 부분을 끌어 콘솔을 옮기세요. 누르면 표시하거나 숨깁니다.",
+  "hint.adjust": "조절",
+  "hint.group": "그룹",
+  "hint.list": "목록으로 돌아가기",
+  "game.from.title": "어디서 플레이할까요",
+  "game.from.here": "이 기기",
+  "game.from.on_here": "이 기기에서",
+  "game.from.on_host": "{host}에서 원격으로",
+  "game.from.kept": "선택한 내용은 이 게임에 저장됩니다.",
+  "game.from.installed": "설치됨",
+  "game.from.to_install": "설치 필요",
+  "game.from.owned": "라이브러리에 있음, 설치 안 됨",
+  "game.empty.title": "이 게임의 파일이 비어 있습니다",
+  "game.empty.help": "이 기기에 다시 복사한 뒤 확인하세요.",
+  "game.empty.check": "다시 확인",
+  "menu.emulator_now": "에뮬레이터",
+  "menu.disc_now": "디스크",
+  "fact.last_played": "마지막 플레이"
 }

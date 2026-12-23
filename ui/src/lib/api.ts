@@ -168,6 +168,7 @@ export const api = {
   systemEmulatorChoice: (system: string) => invoke<EmulatorChoice | null>("system_emulator_choice", { system }),
   setSystemEmulator: (system: string, label: string | null) => invoke<void>("set_system_emulator", { system, label }),
   discs: (id: number) => invoke<string[]>("discs", { id }),
+  setPlayFrom: (id: number, location: "local" | "remote" | null) => invoke<void>("set_play_from", { id, location }),
   setDisc: (id: number, disc: string | null) => invoke<void>("set_disc", { id, disc }),
   qualityInfo: () => invoke<QualityInfo>("quality_info"),
   gameQuality: (id: number) => invoke<GameQuality>("game_quality", { id }),
@@ -335,6 +336,8 @@ export const events = {
   remoteLaunchStep: on<RemoteLaunchEvent>("remote_launch_step"),
   downloadsChanged: on<Queue>("downloads-changed"),
   downloadFinished: on<DownloadFinished>("download-finished"),
+  /** Android's own Back gesture or key: what B does, without a pad (`GuAndroidPlugin`). */
+  systemBack: on<null>("system-back"),
   appPaused: on<null>("app-paused"),
   appResumed: on<null>("app-resumed"),
   installPermission: on<string[]>("install-permission"),

@@ -193,7 +193,7 @@ test.describe("manual", () => {
   test("the PDF manual opens from the game page and closes with B", async ({ gu }) => {
     await gu.nav("accept");
     await gu.view.locator('[data-act="manual"]').click();
-    await expect(gu.page.locator(".manual-bar")).toHaveText("Page 1 / 1", { timeout: 15_000 });
+    await expect(gu.page.locator(".manual-bar")).toHaveText("Page 1 sur 1", { timeout: 15_000 });
     const drawn = await gu.page.locator(".manual canvas").evaluate((c) => (c as HTMLCanvasElement).width);
     expect(drawn).toBeGreaterThan(0);
     await gu.nav("back");

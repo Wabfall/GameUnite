@@ -36,6 +36,10 @@ FR: Jouer ici à un jeu qui tourne sur un PC de la maison.
 - **P9** Closing the game here closes it on the PC.
   FR: Fermer le jeu ici le ferme sur le PC.
   Test: `crates/gu-app/src/remote_play.rs › closing_the_game_here_closes_it_on_the_host_and_keeps_its_time`
+- **P10** On a phone, the page of a game that is here and on a PC says where it plays, and the choice is kept for that game.
+  FR: Sur un téléphone, la fiche d'un jeu présent ici et sur un PC dit d'où il se joue, et le choix est gardé pour ce jeu.
+  Test: `ui/src/lib/sources.test.ts › the player's choice wins, then the setting, then what is there`; `e2e/tests/phone.spec.ts › where to play is kept for each game`; `crates/gu-app/src/resolve.rs › play_starts_where_the_player_chose_as_far_as_the_game_is_there`
+  Decisions: D49
 
 ## Out of scope
 
@@ -53,4 +57,4 @@ FR: Jouer ici à un jeu qui tourne sur un PC de la maison.
 
 ## Screens
 
-`game.remote`, `play.remote-failed`, `remote.connecting`, `remote.moonlight-pin`, `settings.remote`
+`game.remote`, `game.where`, `play.remote-failed`, `remote.connecting`, `remote.moonlight-pin`, `settings.remote`

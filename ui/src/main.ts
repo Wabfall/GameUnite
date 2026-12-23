@@ -9,6 +9,7 @@ import "./styles/salon.css";
 import "./styles/redesign.css";
 import "./styles/formats.css";
 import "./styles/touch.css";
+import "./styles/phone.css";
 import { mount } from "svelte";
 import App from "./App.svelte";
 import { api } from "./lib/api";
