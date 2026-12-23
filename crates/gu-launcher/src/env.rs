@@ -2,6 +2,15 @@
 
 use std::path::{Path, PathBuf};
 
+/// What Android tells of an installed app before a game is sent to it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AppAccess {
+    /// It can open the player's files by path.
+    pub reads_files: bool,
+    /// Play Store version of RetroArch: the cores it has. `None`: it does not say.
+    pub cores: Option<Vec<String>>,
+}
+
 pub trait HostEnv: Send + Sync {
     /// `HKCU`/`HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\<exe>` default value.
     fn registry_app_path(&self, exe: &str) -> Option<PathBuf>;
@@ -17,6 +26,11 @@ pub trait HostEnv: Send + Sync {
     /// Packages installed on Android, for `androidpackage` find rules; empty elsewhere.
     fn installed_packages(&self) -> Vec<String> {
         Vec::new()
+    }
+
+    /// Android only.
+    fn app_access(&self, _package: &str) -> Option<AppAccess> {
+        None
     }
 }
 

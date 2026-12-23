@@ -10,7 +10,7 @@ use gu_esde::extras::sheet_files;
 use gu_esde::m3u::m3u_discs;
 use std::fs::File;
 use std::io::{BufReader, Read, Seek, SeekFrom};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// The system id a file's content gives away, or `None`.
 pub fn sniff(path: &Path) -> Option<&'static str> {
@@ -21,51 +21,63 @@ pub fn sniff(path: &Path) -> Option<&'static str> {
             .is_file()
             .then_some("ps3");
     }
-    match path
-        .extension()
-        .map(|e| e.to_string_lossy().to_lowercase())
-        .as_deref()
-    {
-        Some("zip") => sniff_zip(path),
-        Some("chd") => sniff_chd(path),
-        Some("cue" | "ccd" | "mds" | "m3u") => sniff(&first_part(path)?),
-        Some("pbp") => headers::by_pbp(|at, len| read_at(path, at, len)),
-        Some("rvz" | "wia") => read_head(path, 64 * 1024).and_then(|h| headers::by_signature(&h)),
-        _ => {
-            let head = read_head(path, 64 * 1024)?;
+    let name = path.file_name()?.to_string_lossy();
+    if let Some(parts) = first_part(&name, || read_head(File::open(path).ok()?)) {
+        return parts.iter().find_map(|p| sniff(&path.with_file_name(p)));
+    }
+    sniff_file(File::open(path).ok()?, &name)
+}
+
+fn sniff_file(mut file: File, name: &str) -> Option<&'static str> {
+    match extension(name).as_str() {
+        "zip" => sniff_zip(file),
+        "chd" => sniff_chd(file),
+        "pbp" => headers::by_pbp(|at, len| read_at(&file, at, len)),
+        ext => {
+            let head = read_head(&mut file)?;
             if let Some(id) = headers::by_signature(&head) {
                 return Some(id);
             }
-            let mut img = iso9660::Image::open(path)?;
-            headers::by_iso(&mut img)
+            if matches!(ext, "rvz" | "wia") {
+                return None;
+            }
+            headers::by_iso(&mut iso9660::Image::open(file)?)
         }
     }
 }
 
-fn read_head(path: &Path, max: usize) -> Option<Vec<u8>> {
+fn extension(name: &str) -> String {
+    name.rsplit_once('.')
+        .map(|(_, e)| e.to_lowercase())
+        .unwrap_or_default()
+}
+
+fn read_head(file: impl Read) -> Option<Vec<u8>> {
     let mut buf = Vec::new();
-    File::open(path)
-        .ok()?
-        .take(max as u64)
-        .read_to_end(&mut buf)
-        .ok()?;
+    file.take(64 * 1024).read_to_end(&mut buf).ok()?;
     Some(buf)
 }
 
-/// A SAF file, by its first kilobytes: zip, CHD and ISO need random access, so a document
-/// provider that is not local only gives the console signatures (spec §7.3).
+/// Same through a `Storage`. Android refuses the path of a picked folder but opens its
+/// documents; a provider that cannot open one still gives the first kilobytes (spec §7.3).
 pub fn sniff_loc(storage: &dyn Storage, loc: &Loc) -> Option<&'static str> {
-    if let Some(path) = storage.file_path(loc) {
-        return sniff(&path);
+    if let Some(path) = loc.as_path() {
+        return sniff(path);
     }
-    loc.file_name()?;
-    let head = storage.read_head(loc, 64 * 1024)?;
-    headers::by_signature(&head)
+    let name = loc.file_name()?;
+    if let Some(parts) = first_part(&name, || storage.read_head(loc, 64 * 1024)) {
+        let dir = loc.parent()?;
+        return parts.iter().find_map(|p| sniff_loc(storage, &dir.join(p)));
+    }
+    if let Some(file) = storage.open(loc) {
+        return sniff_file(file, &name);
+    }
+    headers::by_signature(&storage.read_head(loc, 64 * 1024)?)
 }
 
 /// A zip is its first entry whose extension only one system uses.
-fn sniff_zip(path: &Path) -> Option<&'static str> {
-    let mut archive = zip::ZipArchive::new(File::open(path).ok()?).ok()?;
+fn sniff_zip(file: File) -> Option<&'static str> {
+    let mut archive = zip::ZipArchive::new(BufReader::new(file)).ok()?;
     let recogniser = Recogniser::new(crate::catalog());
     for i in 0..archive.len() {
         let name = archive.by_index(i).ok()?.name().ok()?.into_owned();
@@ -79,37 +91,30 @@ fn sniff_zip(path: &Path) -> Option<&'static str> {
     None
 }
 
-/// The image a sheet describes, or the first disc of a playlist: never another sheet of the
-/// same kind, so a file that names itself ends here.
-fn first_part(sheet: &Path) -> Option<PathBuf> {
-    let ext = sheet.extension()?.to_string_lossy().to_lowercase();
-    let part = match ext.as_str() {
-        "ccd" => return existing(sheet, &["img", "IMG"]),
-        "mds" => return existing(sheet, &["mdf", "MDF"]),
-        "cue" => {
-            let text = read_head(sheet, 64 * 1024)?;
-            sheet_files(&String::from_utf8_lossy(&text), "", false)
-        }
-        _ => {
-            let text = read_head(sheet, 64 * 1024)?;
-            m3u_discs(&String::from_utf8_lossy(&text), "")
-        }
+/// For a sheet or a playlist, the names its image may have, or its first disc. A playlist leads
+/// to a sheet or an image, a sheet only to an image: files that name each other end here.
+/// `None`: not a sheet.
+fn first_part(name: &str, text: impl Fn() -> Option<Vec<u8>>) -> Option<Vec<String>> {
+    let ext = extension(name);
+    let stem = &name[..name.len().saturating_sub(ext.len())];
+    let images = |exts: [&str; 2]| Some(exts.iter().map(|e| format!("{stem}{e}")).collect());
+    let listed = match ext.as_str() {
+        "ccd" => return images(["img", "IMG"]),
+        "mds" => return images(["mdf", "MDF"]),
+        "cue" => text().map(|t| sheet_files(&String::from_utf8_lossy(&t), "", false)),
+        "m3u" => text().map(|t| m3u_discs(&String::from_utf8_lossy(&t), "")),
+        _ => return None,
     };
-    let file = sheet.with_file_name("").join(part.first()?);
-    let same = file
-        .extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case(ext.as_str()));
-    (!same && file.is_file()).then_some(file)
+    let first = listed.unwrap_or_default().into_iter().next();
+    let onward = |f: &String| match extension(f).as_str() {
+        "m3u" => false,
+        "cue" | "ccd" | "mds" => ext == "m3u",
+        _ => true,
+    };
+    Some(first.filter(onward).into_iter().collect())
 }
 
-fn existing(sheet: &Path, exts: &[&str]) -> Option<PathBuf> {
-    exts.iter()
-        .map(|e| sheet.with_extension(e))
-        .find(|p| p.is_file())
-}
-
-fn read_at(path: &Path, at: u64, len: usize) -> Option<Vec<u8>> {
-    let mut file = File::open(path).ok()?;
+fn read_at(mut file: &File, at: u64, len: usize) -> Option<Vec<u8>> {
     file.seek(SeekFrom::Start(at)).ok()?;
     let mut buf = vec![0u8; len];
     file.read_exact(&mut buf).ok()?;
@@ -117,8 +122,8 @@ fn read_at(path: &Path, at: u64, len: usize) -> Option<Vec<u8>> {
 }
 
 /// The disc inside a CHD, decompressing only the hunks read.
-fn sniff_chd(path: &Path) -> Option<&'static str> {
-    let chd = chd::Chd::open(BufReader::new(File::open(path).ok()?), None).ok()?;
+fn sniff_chd(file: File) -> Option<&'static str> {
+    let chd = chd::Chd::open(BufReader::new(file), None).ok()?;
     let unit = u64::from(chd.header().unit_bytes());
     let mut reader = ChdReader::new(chd);
     let mut head = vec![0u8; 64 * 1024];

@@ -11,7 +11,8 @@
   import { SECTION_ICONS } from "../lib/icons";
   import { MEDIA_BASE } from "../lib/media";
   import { actions } from "../lib/settings/actions";
-  import { SECTION_GROUPS, type SectionId } from "../lib/settings/items";
+  import { api } from "../lib/api";
+  import { sectionGroups, type SectionId } from "../lib/settings/items";
   import { loadContext, pendingItems, sectionItems } from "../lib/settings/sections";
   import { ui } from "../lib/ui.svelte";
   import SettingItems from "../components/SettingItems.svelte";
@@ -53,6 +54,28 @@
     void ui.collectionsVersion;
     void ui.mode;
     void load();
+  });
+
+  // The sections are one sliding line on a phone: the open one stays in sight.
+  $effect(() => {
+    const open = root?.querySelector<HTMLElement>(`[data-sec="${ui.settingsSection}"]`);
+    const line = open?.closest<HTMLElement>(".set-nav");
+    if (!open || !line || ui.format !== "narrow") return;
+    const [a, b] = [open.getBoundingClientRect(), line.getBoundingClientRect()];
+    line.scrollBy({ left: a.left + a.width / 2 - b.left - b.width / 2, behavior: "smooth" });
+  });
+
+  // Android 17+ hides the player's PC until it is allowed: asked when they open this section.
+  let networkAsked = false;
+  $effect(() => {
+    if (ui.settingsSection !== "remote" || ui.capabilities?.platform !== "android" || networkAsked) return;
+    networkAsked = true;
+    void api
+      .localNetwork(false)
+      .then(async (allowed) => {
+        if (!allowed && (await api.localNetwork(true))) void load();
+      })
+      .catch(() => {});
   });
 
   /** A on a section: its details get the focus (B brings it back here). */
@@ -98,7 +121,7 @@
         {/if}
       </aside>
       <nav class="set-nav">
-        {#each SECTION_GROUPS as g (g.id)}
+        {#each sectionGroups(ui.capabilities?.platform) as g (g.id)}
           <div class="set-group">{t(`settings.group.${g.id}`)}</div>
           {#each g.sections as s (s)}
             <button
@@ -130,6 +153,10 @@
                   class="card"
                   style={th.preview ? `background-image:url(${MEDIA_BASE}theme-preview/${th.id})` : ""}
                 >
+                  {#if !th.preview}
+                    <!-- A theme without a picture of itself (the built-in one) is drawn. -->
+                    <span class="st-draw" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                  {/if}
                   {#if ui.settings?.display.theme === th.id}
                     <span class="gu-check on"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></span>
                   {/if}

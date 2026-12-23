@@ -16,6 +16,14 @@ class SafTest {
     }
 
     @Test
+    fun retroarchNamesGiveTheirFolder() {
+        val tree = "content://com.android.externalstorage.documents/tree/primary%3AROMs"
+        val name = "saf://content:%2F%2Fcom.android.externalstorage.documents%2Ftree%2Fprimary%253AROMs/snes/A 50%25.sfc"
+        assertEquals(listOf(tree), Saf.retroarchTrees(listOf(null, name, "/storage/a.sfc")))
+        assertEquals(emptyList<String>(), Saf.contentUris(listOf(name)))
+    }
+
+    @Test
     fun internalStorageMapsToEmulatedZero() {
         assertEquals(
             "/storage/emulated/0/ROMs/snes",

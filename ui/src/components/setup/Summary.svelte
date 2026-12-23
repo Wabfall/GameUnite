@@ -63,7 +63,7 @@
         </small>
       </span>
     </div>
-    {#if facts.stores.length}
+    {#if facts.stores.length && !android}
       <div class="fact" data-summary="stores">
         <b>{facts.stores.length}</b>
         <span class="setup-row">
@@ -171,8 +171,8 @@
     gap: 14px 56px;
     padding: 8px 0 18px;
     background: none;
-    backdrop-filter: none;
     -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
   .fact {
     display: flex;

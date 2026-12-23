@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { codeGlyph, codeKeyOf, isCodeKey } from "./code";
+import { codeGlyph, CODE_KEYS, codeKeyOf, isCodeKey, touchGlyphs } from "./code";
 import { defaultActions } from "./glyphs";
 import { keyMap } from "./keymap";
 
@@ -17,6 +17,11 @@ describe("code", () => {
     expect(codeGlyph("tab_prev", { kind: "keyboard", labels: "xbox", actions: {}, keys: keyMap(undefined) })).toBe(
       "⇧Tab",
     );
+  });
+
+  it("names every key of the touch pad without a gamepad", () => {
+    const c = touchGlyphs({ kind: "keyboard", labels: "xbox", actions: {}, keys: keyMap(undefined) });
+    expect(CODE_KEYS.map((k) => codeGlyph(k, c))).toEqual(["↑", "↓", "←", "→", "A", "Y", "X", "LB", "RB"]);
   });
 
   it("reads the keyboard", () => {

@@ -20,6 +20,18 @@ object Saf {
     fun contentUris(values: List<String?>): List<String> =
         values.filterNotNull().filter { it.startsWith("content://") }.distinct()
 
+    /**
+     * The folders behind RetroArch's own `saf://<tree>/<path>` names, `%` and `/` escaped in the
+     * tree: the whole folder is granted, RetroArch builds its document URIs from it.
+     */
+    fun retroarchTrees(values: List<String?>): List<String> =
+        values.filterNotNull().filter { it.startsWith("saf://") }
+            .map {
+                it.removePrefix("saf://").substringBefore('/')
+                    .replace("%2F", "/").replace("%25", "%")
+            }
+            .distinct()
+
     /** `/storage/<volume>/<path>` for internal and SD storage, `null` for another provider. */
     fun localPath(authority: String?, id: String): String? {
         if (authority != EXTERNAL_AUTHORITY) return null

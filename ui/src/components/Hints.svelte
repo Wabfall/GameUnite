@@ -26,7 +26,7 @@
     if (!ui.modal && top?.kind === "edit") {
       const out: [Action, string][] = [
         [g("accept"), t("hint.edit")],
-        [g("sound"), t("hint.reset")],
+        ...(ui.touchOnly && !ui.canReset ? [] : [[g("sound"), t("hint.reset")] as [Action, string]]),
         [g("back"), t("hint.close")],
       ];
       return out;

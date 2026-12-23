@@ -3,6 +3,7 @@
   import DownloadRing from "./DownloadRing.svelte";
   import MoonlightBadge from "./MoonlightBadge.svelte";
   import { hostDownload, hostDownloadPlace, queued, tileState } from "../lib/downloads";
+  import { splitCopy } from "../lib/format";
   import { HEART } from "../lib/icons";
   import { t } from "../lib/i18n";
   import { has, mediaUrl } from "../lib/media";
@@ -17,6 +18,7 @@
   );
   const localIndex = $derived(ui.downloads.items.findIndex((d) => d.key === g.key));
   const place = $derived(localIndex >= 0 ? localIndex + 1 : hostDownloadPlace(g, ui.hostDownloads));
+  const copy = $derived(splitCopy(g.name));
   let loaded = $state(false);
   let failed = $state(false);
 </script>
@@ -68,5 +70,7 @@
     <span class="dl-update">{t("download.update")}</span>
   {/if}
   <div class="glare"></div>
-  <div class="cap">{g.name}</div>
+  <div class="cap">
+    <span class="cap-title">{copy[0]}</span>{#if copy[1]}<span class="cap-copy">{copy[1]}</span>{/if}
+  </div>
 </button>

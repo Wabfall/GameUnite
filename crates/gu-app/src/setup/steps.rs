@@ -220,6 +220,42 @@ pub struct EmulatorsInfo {
     pub systems: Vec<EmulatorSystemInfo>,
 }
 
+/// Android: the same, from what the consoles' launch commands can start there. The catalogue
+/// only lists the emulators GameUnite installs; the other apps are named, never "none".
+pub fn android_emulators_info(
+    systems_with_games: &[String],
+    emulators: &dyn Fn(&str) -> crate::resolve::AndroidEmulators,
+    catalog: &gu_install::Catalog,
+) -> EmulatorsInfo {
+    let systems = systems_with_games
+        .iter()
+        .map(|system| {
+            let e = emulators(system);
+            let entry = catalog
+                .emulators()
+                .find(|c| c.systems.iter().any(|s| s == system) && !android_channels(c).is_empty())
+                .or_else(|| catalog.entry("retroarch").filter(|_| e.retroarch));
+            let present = e.installed.is_some();
+            let guided = entry.is_some_and(|c| c.policy == gu_install::Policy::Guided);
+            EmulatorSystemInfo {
+                system: system.clone(),
+                present,
+                install: !present && entry.is_some() && !guided,
+                guided: !present && guided,
+                configure_only: !present && entry.is_none(),
+                emulator: entry.map(|c| c.id.clone()),
+                note: match (e.installed, entry) {
+                    (Some(name), _) => name,
+                    (None, Some(c)) => c.name.clone(),
+                    (None, None) => e.apps.into_iter().take(3).collect::<Vec<_>>().join(", "),
+                },
+                channels: entry.map(android_channels).unwrap_or_default(),
+            }
+        })
+        .collect();
+    EmulatorsInfo { systems }
+}
+
 /// `found`: emulator ids already present (S2 discovery or a GameUnite install).
 pub fn emulators_info(
     systems_with_games: &[String],
@@ -467,6 +503,36 @@ mod tests {
         assert!(android.candidates.is_empty());
         let desktop = roms_info(false, Vec::new(), vec![]);
         assert!(!desktop.pick_saf);
+    }
+
+    #[test]
+    fn an_android_console_names_its_apps_even_outside_the_catalogue() {
+        let emulators = |system: &str| match system {
+            "nds" => crate::resolve::AndroidEmulators {
+                retroarch: true,
+                apps: vec!["DraStic".into()],
+                installed: None,
+            },
+            "ps2" => crate::resolve::AndroidEmulators {
+                apps: ["A", "B", "C", "D"].map(String::from).to_vec(),
+                ..Default::default()
+            },
+            "gc" => crate::resolve::AndroidEmulators {
+                installed: Some("Dolphin".into()),
+                ..Default::default()
+            },
+            _ => Default::default(),
+        };
+        let wanted: Vec<String> = ["nds", "ps2", "gc", "x"].map(String::from).to_vec();
+        let info =
+            android_emulators_info(&wanted, &emulators, &gu_install::Catalog::embedded()).systems;
+        assert!(info[0].install && !info[0].channels.is_empty());
+        assert_eq!(info[0].emulator.as_deref(), Some("retroarch"));
+        assert!(info[1].configure_only && info[1].channels.is_empty());
+        assert_eq!(info[1].note, "A, B, C");
+        assert!(info[2].present);
+        assert_eq!(info[2].note, "Dolphin");
+        assert!(info[3].note.is_empty(), "nothing runs it here");
     }
 
     #[test]

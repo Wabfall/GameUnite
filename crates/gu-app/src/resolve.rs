@@ -2,7 +2,6 @@
 //! disc of a playlist, or store URI.
 
 use crate::pipeline::{system_dir, Sources, PC_SYSTEM};
-use crate::roots::SystemDir;
 use anyhow::{anyhow, bail, Context};
 use gu_core::{GameId, Loc};
 use gu_esde::m3u::{is_m3u, m3u_discs};
@@ -97,14 +96,23 @@ fn prefs_of(lib: &Library, id: GameId) -> anyhow::Result<LaunchPrefs> {
 fn launch_dirs(src: &Sources, p: &LaunchPrefs, def: &SystemDef) -> (Loc, Loc) {
     let folder = p.kept_in.as_deref().unwrap_or(&p.system_id);
     let of_system = || src.dirs.iter().filter(|d| d.system == folder);
-    // Loose files and mixed folders name their games; a console's own folder does not.
-    let named = |d: &&SystemDir| d.only.as_ref().is_some_and(|o| o.contains(&p.path));
-    let found = of_system()
-        .filter(|d| d.root_id == p.root_id)
-        .find(named)
-        .or_else(|| of_system().find(|d| d.root_id == p.root_id && d.only.is_none()))
-        .or_else(|| of_system().find(|d| d.root_id == p.root_id))
-        .or_else(|| of_system().next());
+    let mut dirs: Vec<_> = of_system().filter(|d| d.root_id == p.root_id).collect();
+    if dirs.is_empty() {
+        dirs = of_system().collect();
+    }
+    // A console may have several folders (`snes` and `Super Nintendo`, or a mixed one): the
+    // game is in the first that has its file, as the import read it.
+    let found = match dirs.as_slice() {
+        [one] => Some(*one),
+        several => several
+            .iter()
+            .copied()
+            .find(|d| match &d.only {
+                Some(files) => files.contains(&p.path),
+                None => src.storage.exists(&d.dir.join(&p.path)),
+            })
+            .or_else(|| several.first().copied()),
+    };
     if let Some(d) = found {
         return (d.dir.clone(), d.root.clone());
     }
@@ -310,10 +318,27 @@ pub fn prepare_at(
         let found = gu_launcher::find::find_emulator(&src.rules, emulator, src.espath(), env)?;
         let component = found.path.to_string_lossy();
         // A1.3: the document URI for SAF-accepting emulators, the path when it is known.
-        let rom_path = src
+        let mut rom_path = src
             .storage
             .file_path(&game_loc)
             .map(|p| p.to_string_lossy().into_owned());
+        if crate::retroarch_android::core_of(&cmd.template).is_some() {
+            let package = component.split('/').next().unwrap_or(&component);
+            let access = env.app_access(package);
+            crate::retroarch_android::check_core(
+                &cmd.template,
+                cmd.label.as_deref(),
+                access.as_ref(),
+                &src.retroarch_cores,
+            )?;
+            // It may not open files by path: the folder GameUnite was given is handed over.
+            if access.is_some_and(|a| !a.reads_files) || rom_path.is_none() {
+                rom_path = game_loc
+                    .document()
+                    .and_then(crate::retroarch_android::tree_path)
+                    .or(rom_path);
+            }
+        }
         let rom_saf = game_loc.document().unwrap_or("");
         // `%INJECT%` / `%FILEINJECT%` (`.app`, `.steam`…): the game file is a few bytes of text.
         let content = cmd.template.contains("INJECT%").then(|| {
@@ -423,13 +448,22 @@ fn ready(
             .map_err(|e| e.to_string());
     }
     let mut parts = Vec::new();
+    let core = crate::retroarch_android::core_of(template);
     for name in emulator_names(template) {
         let found = gu_launcher::find::find_emulator(&src.rules, name, src.espath(), env)
             .map_err(|e| e.to_string())?;
-        parts.push(found.path.display().to_string());
+        let component = found.path.display().to_string();
+        let package = component.split('/').next().unwrap_or(&component);
+        // A core RetroArch says it does not have cannot start anything.
+        if core.is_some_and(|c| {
+            crate::retroarch_android::has_core(env.app_access(package).as_ref(), c) == Some(false)
+        }) {
+            return Err(format!("no such core in {package}"));
+        }
+        parts.push(component);
     }
-    // RetroArch's cores are in its private folder: they cannot be checked, only named, and
-    // each core stays its own choice.
+    // Other RetroArch versions keep their cores in a private folder: they cannot be checked,
+    // only named, and each core stays its own choice.
     if let Some(core) = template
         .split_whitespace()
         .find_map(|w| w.strip_prefix("%EXTRA_LIBRETRO%="))
@@ -493,6 +527,18 @@ fn first_present_on(
         present
             .iter()
             .find(|c| !retroarch(c))
+            // Then a core the player has, over the first one of the list.
+            .or_else(|| {
+                present.iter().find(|c| {
+                    crate::retroarch_android::check_core(
+                        &c.template,
+                        None,
+                        None,
+                        &src.retroarch_cores,
+                    )
+                    .is_ok()
+                })
+            })
             .or_else(|| present.first())
     } else {
         present.first()
@@ -531,6 +577,57 @@ fn options_on(
             }
         })
         .collect()
+}
+
+/// What runs a console's games on Android: the installed app, or the ones that could.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AndroidEmulators {
+    /// Name of the first one installed.
+    pub installed: Option<String>,
+    /// RetroArch has a core for it that is worth using.
+    pub retroarch: bool,
+    /// The other apps, by name.
+    pub apps: Vec<String>,
+}
+
+/// RetroArch's cores of these consoles are missing, unfinished or too slow on a phone.
+const APP_ONLY: [&str; 5] = ["gc", "wii", "wiiu", "n3ds", "ps2"];
+
+pub fn android_emulators(src: &Sources, system: &str, env: &dyn HostEnv) -> AndroidEmulators {
+    let mut out = AndroidEmulators::default();
+    let Ok(def) = system_def(src, system) else {
+        return out;
+    };
+    for c in &def.commands {
+        let retroarch = crate::retroarch_android::core_of(&c.template).is_some();
+        if retroarch && APP_ONLY.contains(&system) {
+            continue;
+        }
+        let names = emulator_names(&c.template);
+        let here = !names.is_empty()
+            && names.iter().all(|n| {
+                gu_launcher::find::find_emulator(&src.rules, n, src.espath(), env).is_ok()
+            });
+        let label = c.label.as_deref().unwrap_or_default();
+        let name = match label.strip_suffix(" (Standalone)") {
+            _ if retroarch => "RetroArch",
+            Some(app) => app,
+            None => label,
+        };
+        if here && (out.installed.is_none() || !retroarch) {
+            // An app made for the console goes first, as when a game starts.
+            let better = out.installed.as_deref().is_none_or(|i| i == "RetroArch");
+            if better {
+                out.installed = Some(name.to_string());
+            }
+        }
+        if retroarch {
+            out.retroarch = true;
+        } else if !name.is_empty() && !out.apps.iter().any(|a| a == name) {
+            out.apps.push(name.to_string());
+        }
+    }
+    out
 }
 
 /// What a player chooses from: one entry per installed emulator. ES-DE's variants of one
@@ -628,6 +725,20 @@ pub fn system_emulator_choice(
     }))
 }
 
+/// A RetroArch command whose core neither RetroArch nor the player said is there (Android).
+fn core_unsure(template: &str, src: &Sources, env: &dyn HostEnv) -> bool {
+    if crate::retroarch_android::core_of(template).is_none() {
+        return false;
+    }
+    let access = emulator_names(template).into_iter().find_map(|name| {
+        let found = gu_launcher::find::find_emulator(&src.rules, name, src.espath(), env).ok()?;
+        let component = found.path.display().to_string();
+        env.app_access(component.split('/').next()?)
+    });
+    crate::retroarch_android::check_core(template, None, access.as_ref(), &src.retroarch_cores)
+        .is_err()
+}
+
 /// Other emulators of the game's system found on this PC (launch error screen).
 pub fn alternatives(
     src: &Sources,
@@ -639,9 +750,18 @@ pub fn alternatives(
     let Ok(Some(c)) = emulator_choice(src, lib, id, env) else {
         return Vec::new();
     };
+    let def = prefs_of(lib, id)
+        .ok()
+        .and_then(|p| system_def(src, &p.system_id).ok());
+    // A core RetroArch cannot say it has: trying it would only ask the same question again.
+    let unsure = |label: &str| {
+        def.into_iter()
+            .flat_map(|d| &d.commands)
+            .any(|c| c.label.as_deref() == Some(label) && core_unsure(&c.template, src, env))
+    };
     c.options
         .into_iter()
-        .filter(|o| o.available && Some(o.label.as_str()) != used)
+        .filter(|o| o.available && Some(o.label.as_str()) != used && !unsure(&o.label))
         .map(|o| o.label)
         .collect()
 }
@@ -703,7 +823,8 @@ fn loose_discs(src: &Sources, def: &SystemDef, dir: &Loc, path: &str) -> Vec<Str
                     .iter()
                     .any(|x| x.eq_ignore_ascii_case(&e.name[i..]))
             });
-            if !e.is_dir && known {
+            // `._Game (Disc 1).iso`: what macOS leaves on a card, not a second disc 1.
+            if !e.is_dir && known && !e.name.starts_with('.') {
                 roms.push(gu_esde::scan::RomFile {
                     rel_path: at(prefix, &e.name),
                     is_dir: false,
@@ -882,6 +1003,24 @@ mod tests {
     }
 
     #[test]
+    fn mac_side_files_are_not_discs() {
+        let tmp = tempfile::tempdir().unwrap();
+        let src = source(tmp.path());
+        let dir = tmp.path().join("roms/snes");
+        std::fs::create_dir_all(&dir).unwrap();
+        let (one, two) = (
+            "Resident Evil 4 (Disc 1).zip",
+            "Resident Evil 4 (Disc 2).zip",
+        );
+        for f in [one, two] {
+            std::fs::write(dir.join(f), "x").unwrap();
+            std::fs::write(dir.join(format!("._{f}")), "x").unwrap();
+        }
+        let got = loose_discs(&src, &src.systems[0], &Loc::Path(dir), one);
+        assert_eq!(got, [one, two]);
+    }
+
+    #[test]
     fn an_empty_game_file_is_reported_before_launching() {
         let tmp = tempfile::tempdir().unwrap();
         let src = source(tmp.path());
@@ -924,6 +1063,41 @@ mod tests {
             "{}",
             ra.detail
         );
+    }
+
+    #[test]
+    fn a_console_tells_which_android_apps_run_it() {
+        let tmp = tempfile::tempdir().unwrap();
+        // The fixture's system is the SNES: RetroArch counts there.
+        let (src, env) = android_gc(tmp.path(), &["com.retroarch"]);
+        let got = android_emulators(&src, "snes", &env);
+        assert_eq!(got.installed.as_deref(), Some("RetroArch"));
+        assert!(got.retroarch);
+        assert_eq!(got.apps, vec!["Dolphin", "Dolphin MMJR"]);
+        let (src, env) = android_gc(tmp.path(), &["com.retroarch", "org.dolphinemu.dolphinemu"]);
+        assert_eq!(
+            android_emulators(&src, "snes", &env).installed.as_deref(),
+            Some("Dolphin")
+        );
+        assert_eq!(
+            android_emulators(&src, "unknown", &env),
+            AndroidEmulators::default()
+        );
+    }
+
+    #[test]
+    fn a_core_nobody_vouches_for_is_not_offered() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (mut src, env) =
+            android_gc(tmp.path(), &["com.retroarch", "org.dolphinemu.dolphinemu"]);
+        let cmds = src.systems[0].commands.clone();
+        assert!(core_unsure(&cmds[0].template, &src, &env));
+        assert!(
+            !core_unsure(&cmds[1].template, &src, &env),
+            "an app is seen"
+        );
+        src.retroarch_cores = vec!["dolphin".into()];
+        assert!(!core_unsure(&cmds[0].template, &src, &env));
     }
 
     #[test]
@@ -993,6 +1167,7 @@ mod tests {
             catalog: Vec::new(),
             system_sources: Default::default(),
             rules: FindRules::default(),
+            retroarch_cores: Vec::new(),
             warnings: Vec::new(),
         }
     }
@@ -1031,7 +1206,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let mut src = source(tmp.path());
         let (lib, id) = library();
-        let dir = |system: &str, folder: &str, only: Option<&str>| SystemDir {
+        let dir = |system: &str, folder: &str, only: Option<&str>| crate::roots::SystemDir {
             root_id: "main".into(),
             root: Loc::Path(tmp.path().join("roms")),
             system: system.into(),
@@ -1074,6 +1249,40 @@ mod tests {
             files: [PathBuf::from(r"C:\RA\retroarch.exe")].into(),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn a_game_starts_from_the_folder_that_has_it() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut src = source(tmp.path());
+        let folder = |name: &str, only: Option<Vec<String>>| crate::roots::SystemDir {
+            root_id: "main".into(),
+            root: Loc::Path(tmp.path().join("roms")),
+            system: "snes".into(),
+            dir: Loc::Path(tmp.path().join("roms").join(name)),
+            only,
+        };
+        std::fs::create_dir_all(tmp.path().join("roms/snes")).unwrap();
+        std::fs::create_dir_all(tmp.path().join("roms/Super Nintendo")).unwrap();
+        std::fs::write(tmp.path().join("roms/Super Nintendo/A.zip"), b"PK").unwrap();
+        let (lib, id) = library();
+        let p = prefs_of(&lib, id).unwrap();
+        let dir = |src: &Sources| match launch_dirs(src, &p, &src.systems[0]).0 {
+            Loc::Path(p) => p,
+            other => panic!("{other:?}"),
+        };
+        src.dirs = vec![folder("snes", None), folder("Super Nintendo", None)];
+        assert_eq!(dir(&src), tmp.path().join("roms/Super Nintendo"));
+        // A mixed folder: its list decides, even while the file cannot be seen.
+        src.dirs = vec![
+            folder("snes", None),
+            folder("Downloads", Some(vec!["Other.zip".into()])),
+            folder("Mixed", Some(vec!["A.zip".into()])),
+        ];
+        assert_eq!(dir(&src), tmp.path().join("roms/Mixed"));
+        // Nowhere: the first folder, so the error names a real place.
+        src.dirs = vec![folder("snes", None), folder("Other", None)];
+        assert_eq!(dir(&src), tmp.path().join("roms/snes"));
     }
 
     #[test]

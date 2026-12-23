@@ -565,6 +565,24 @@ fn reattach(tx: &Transaction, old: i64, new: i64) -> Result<()> {
             )?;
         }
     }
+    // So does the name the scraper found, when the new file only gives its own.
+    let mut known = tx.prepare_cached("SELECT name, path, sort_name FROM games WHERE id = ?1")?;
+    let mut read = |id: i64| {
+        known.query_row([id], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+            ))
+        })
+    };
+    let (before, after) = (read(old)?, read(new)?);
+    if is_default_name(&after.0, &after.1) && !is_default_name(&before.0, &before.1) {
+        tx.execute(
+            "UPDATE games SET name = ?2, sort_name = ?3 WHERE id = ?1",
+            params![new, before.0, before.2],
+        )?;
+    }
     // So does what the scraper found, which it will not be asked again.
     let found: Vec<String> = META_FIELDS
         .iter()

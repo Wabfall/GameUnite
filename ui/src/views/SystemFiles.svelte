@@ -7,6 +7,8 @@
 
   let lines = $state<BiosLine[]>([]);
   let failed = $state(false);
+  // Android keeps every emulator's folder closed: nothing to check nor to copy, a list to follow.
+  const android = $derived(ui.capabilities?.platform === "android");
 
   async function load() {
     try {
@@ -74,15 +76,17 @@
     <div class="p-head">
       <div class="eyebrow soft">{t("settings.title")} › {t("settings.sec.emulators")}</div>
       <h1>{t("bios.title")}</h1>
-      <p class="note">{t("bios.help")}</p>
+      <p class="note">{t(android ? "setup.bios.manual" : "bios.help")}</p>
     </div>
-    <div class="set-panel wide">
-      <div class="set-items">
-        <button class="fx set-item" data-bios="import" tabindex="-1" onclick={importFrom}>
-          <span>{t("bios.import")}</span>
-        </button>
+    {#if !android}
+      <div class="set-panel wide">
+        <div class="set-items">
+          <button class="fx set-item" data-bios="import" tabindex="-1" onclick={importFrom}>
+            <span>{t("bios.import")}</span>
+          </button>
+        </div>
       </div>
-    </div>
+    {/if}
     {#if failed}
       <div class="empty">
         {t("error.load")}
@@ -108,8 +112,8 @@
                   {#if l.required}<span class="dot">· {t("bios.required")}</span>{/if}
                 </span>
                 <small class={stateClass(l.state)}>
-                  {t(`bios.state.${l.state}`)}
-                  {#if purpose(l)}<span class="dot">· {purpose(l)}</span>{/if}
+                  {#if android}{purpose(l)}{:else}{t(`bios.state.${l.state}`)}
+                    {#if purpose(l)}<span class="dot">· {purpose(l)}</span>{/if}{/if}
                 </small>
               </div>
             {/each}

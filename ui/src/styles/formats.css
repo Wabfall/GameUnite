@@ -160,7 +160,9 @@
   height: calc(var(--bnav-h, 66px) + env(safe-area-inset-bottom, 0px));
   padding-bottom: env(safe-area-inset-bottom, 0px);
   box-sizing: border-box;
-  background: rgba(var(--ink-rgb), 0.94);
+  background: rgba(var(--ink-rgb), 0.9);
+  -webkit-backdrop-filter: blur(30px);
+  backdrop-filter: blur(30px);
   border-top: 1px solid var(--glass-hi);
 }
 .bnav button {
@@ -370,4 +372,184 @@
 }
 :root[data-format="narrow"] .set-item[data-root] small {
   text-align: left;
+}
+
+/* The game editor, the scraper: on a phone one column that scrolls, sized for a finger (mock-ups
+ * "Modifier la fiche" and "Infos et images", Android). Their own sizes follow a TV's width. */
+:root:is([data-format="narrow"], [data-format="pocket"]) :is(.editor, .scraper) {
+  display: block;
+  overflow-y: auto;
+  scrollbar-width: none;
+  box-sizing: border-box;
+  padding: calc(env(safe-area-inset-top, 0px) + 72px) var(--gr) calc(env(safe-area-inset-bottom, 0px) + 32px) var(--gl);
+}
+:root[data-format="narrow"][data-bnav] :is(.editor, .scraper) {
+  padding-bottom: calc(var(--bnav-h) + 24px + env(safe-area-inset-bottom, 0px));
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) :is(.editor-head, .scraper-head) {
+  margin-bottom: 18px;
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) :is(.editor-head, .scraper-head) h1 {
+  font-size: calc(28px * var(--fs));
+  margin: 6px 0 0;
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) :is(.editor-body, .scraper-body) {
+  flex-direction: column;
+  gap: 16px;
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) :is(.editor-body, .scraper-body) > .panel {
+  width: auto;
+  flex: none;
+  padding: 10px;
+  gap: 4px;
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) .mi {
+  min-height: 48px;
+  gap: 14px;
+  padding: 8px 12px;
+  font-size: calc(15px * var(--fs));
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) .mi .lock {
+  margin-left: 6px;
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) .mi .toggle {
+  width: 46px;
+  height: 26px;
+  border-radius: 13px;
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) .mi .toggle::after {
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) .mi .toggle.on::after {
+  transform: translateX(20px);
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) .images .thumbs {
+  gap: 12px;
+  padding: 0 12px;
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) .images .poster-img {
+  width: 96px;
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) .images .wide-img {
+  width: min(180px, 45vw);
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) :is(.images, .scraper) .note {
+  margin: 4px 12px;
+  font-size: calc(13px * var(--fs));
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) .scraper .panel > div:not(.mi, .actions, .eyebrow) {
+  padding: 6px 12px;
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) :is(.editor-body, .scraper-body) .eyebrow {
+  padding: 6px 12px;
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) .scraper .actions {
+  padding: 8px 12px;
+  flex-wrap: wrap;
+}
+/* The result under the game's name, whole. */
+:root:is([data-format="narrow"], [data-format="pocket"]) .scraper .mi[data-g] {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) .scraper .mi[data-g] .val {
+  max-width: 100%;
+  font-size: calc(13px * var(--fs));
+}
+
+/* ---- phones, both ways up: what the mock-ups "Bibliothèque · Android" ask for ---- */
+/* The top bar names the tab already. */
+:root[data-format="narrow"] .page:not(.sub) .p-head h1 {
+  display: none;
+}
+/* A list or a tab starts right under the bar. */
+:root[data-format="narrow"] .page:not(.sub) .inner {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 68px);
+}
+:root[data-format="narrow"] .grid.colls {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+:root[data-format="narrow"] .grid.colls > * {
+  width: 100%;
+}
+/* Landscape: the Back button takes the corner, the title starts beside it. */
+:root[data-format="pocket"] body:has(.page-back) .page.sub .p-head > :is(h1, .eyebrow) {
+  margin-left: 40px;
+}
+/* The filters of a list on one line that slides, not over half the page. */
+:root:is([data-format="narrow"], [data-format="pocket"]) .chips.line {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 calc(-1 * var(--gr)) 0 calc(-1 * var(--gl));
+  padding: 4px var(--gr) 4px var(--gl);
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) .chips.line > * {
+  flex: none;
+}
+/* The chip says the sort already. */
+:root:is([data-format="narrow"], [data-format="pocket"]) .meta .sort-line {
+  display: none;
+}
+/* By touch nothing is selected: the names stay under the covers and the consoles. */
+:root[data-touch] .grid .tile > .cap {
+  right: 0;
+  opacity: 1;
+  color: var(--fg-dim);
+  font-size: calc(12px * var(--fs));
+}
+:root[data-touch]:is([data-format="narrow"], [data-format="pocket"]) .grid {
+  row-gap: 32px;
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) .tile.sys .tname {
+  font-size: calc(14px * var(--fs));
+  overflow-wrap: anywhere;
+}
+/* Eight consoles on a row: "GameCube" and "WonderSwan" still fit on one line. */
+:root[data-format="pocket"] .grid .tile.sys .tname {
+  left: 6%;
+  right: 0;
+  font-size: calc(11px * var(--fs));
+}
+/* No cover: the name is on the tile already. */
+:root[data-touch] .grid .tile.poster:has(.tname) > .cap {
+  opacity: 0;
+}
+/* The tile has the name on it: the caption keeps to the count. */
+:root[data-touch]:is([data-format="narrow"], [data-format="pocket"]) .tile.sys .cap-name {
+  display: none;
+}
+/* The letters of a long list keep to the margin, off the covers. */
+:root:is([data-format="narrow"], [data-format="pocket"]) .ruler {
+  right: 2px;
+  width: 13px;
+  font-size: calc(9px * var(--fs));
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) .ruler span.on {
+  padding: 1px 0;
+}
+/* Room for "Played just now" under the tiles: a lane cuts what goes past it. */
+:root[data-format="narrow"] .nrow .lane {
+  padding-bottom: 42px;
+}
+/* A message never hides the steps of the setup. */
+:root[data-format="narrow"] body:has(.setup-shell) .toast {
+  top: calc(56px + env(safe-area-inset-top, 0px));
+}
+/* At least 44 px for a finger. */
+:root[data-touch] :is(.chipb, .btn, .set-sec, .set-item) {
+  min-height: 44px;
+}
+:root[data-touch] :is(.tab, .top-set, .top-menu) {
+  position: relative;
+}
+:root[data-touch] :is(.tab, .top-set, .top-menu)::before {
+  content: "";
+  position: absolute;
+  inset: -5px 0;
 }

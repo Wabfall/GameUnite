@@ -38,6 +38,18 @@ pub fn words(text: &str) -> Vec<String> {
     out
 }
 
+/// What the copies of a game share: its words, without the region or version in brackets that
+/// tells them apart (`God of War II (USA)` and `God of War II (Europe)`).
+pub fn copy_key(name: &str) -> String {
+    let bare = name.split(['(', '[']).next().unwrap_or(name);
+    let key = words(bare).join(" ");
+    if key.is_empty() {
+        words(name).join(" ")
+    } else {
+        key
+    }
+}
+
 /// The file name of a library path, without its extension (`sub/Game (USA).zip` → `Game (USA)`).
 /// Only a real extension goes: `Mario Bros. U` keeps its end.
 pub fn stem(path: &str) -> &str {
@@ -127,11 +139,29 @@ pub fn clean(stem: &str) -> String {
             text = rest.to_string();
         }
     }
-    let text = text.trim_matches([' ', '-', '_']).to_string();
+    let text = article_first(text.trim_matches([' ', '-', '_']));
     if text.is_empty() {
         stem.to_string()
     } else {
         text
+    }
+}
+
+/// `Legend of Zelda, The - A Link to the Past` → `The Legend of Zelda - A Link to the Past`.
+fn article_first(title: &str) -> String {
+    const ARTICLES: [&str; 13] = [
+        "The", "A", "An", "Le", "La", "Les", "L'", "El", "Los", "Las", "Der", "Die", "Das",
+    ];
+    let (main, rest) = match title.find(" - ") {
+        Some(i) => title.split_at(i),
+        None => (title, ""),
+    };
+    match main.rsplit_once(", ") {
+        Some((name, article)) if ARTICLES.contains(&article) => {
+            let space = if article.ends_with('\'') { "" } else { " " };
+            format!("{article}{space}{name}{rest}")
+        }
+        _ => title.to_string(),
     }
 }
 
@@ -224,6 +254,31 @@ pub fn without_disc(name: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn copies_of_a_game_share_their_key() {
+        assert_eq!(
+            copy_key("God of War II (USA)"),
+            copy_key("God of War II (Europe) [v2]")
+        );
+        assert_ne!(copy_key("God of War"), copy_key("God of War II"));
+        assert_eq!(copy_key("(Untitled)"), "untitled");
+    }
+
+    #[test]
+    fn a_trailing_article_goes_back_in_front() {
+        assert_eq!(
+            clean("Legend of Zelda, The (Europe)"),
+            "The Legend of Zelda"
+        );
+        assert_eq!(
+            clean("Legend of Zelda, The - A Link to the Past (USA)"),
+            "The Legend of Zelda - A Link to the Past"
+        );
+        assert_eq!(clean("Aventure, L' (France)"), "L'Aventure");
+        assert_eq!(clean("Ico, Shadow"), "Ico, Shadow");
+        assert_eq!(key("Legend of Zelda, The"), key("The Legend of Zelda"));
+    }
 
     #[test]
     fn a_serial_number_is_not_the_title() {

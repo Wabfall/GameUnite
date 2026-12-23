@@ -12,6 +12,7 @@ pub mod query;
 pub mod remote;
 pub mod scrape;
 pub mod search;
+mod series;
 pub mod smart;
 pub mod systems;
 pub mod user;
@@ -71,6 +72,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0012_store_key.sql"),
     include_str!("../migrations/0013_collection_follow.sql"),
     include_str!("../migrations/0014_kept_info.sql"),
+    include_str!("../migrations/0015_scrape_attempts.sql"),
 ];
 
 pub struct Library {
@@ -388,9 +390,9 @@ mod tests {
                       (5, 'libretro', 'found', 'cover');",
         )
         .unwrap();
-        let lib = Library::init(conn, None).unwrap();
+        conn.execute_batch(MIGRATIONS[13]).unwrap();
         let ids = |sql: &str| -> Vec<i64> {
-            let mut stmt = lib.conn.prepare(sql).unwrap();
+            let mut stmt = conn.prepare(sql).unwrap();
             let rows = stmt.query_map([], |r| r.get(0)).unwrap();
             rows.collect::<rusqlite::Result<_>>().unwrap()
         };
@@ -398,6 +400,14 @@ mod tests {
         assert_eq!(
             ids("SELECT game_id FROM scrape_state ORDER BY game_id"),
             [3, 4, 5]
+        );
+        // The next one asks again for the games found without a cover.
+        conn.execute_batch("INSERT INTO media (game_id, kind, path) VALUES (3, 'cover', 'c.png');")
+            .unwrap();
+        conn.execute_batch(MIGRATIONS[14]).unwrap();
+        assert_eq!(
+            ids("SELECT game_id FROM scrape_jobs ORDER BY seq"),
+            [1, 2, 5]
         );
     }
 }

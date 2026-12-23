@@ -194,7 +194,7 @@ impl IntentEnd {
 }
 
 pub fn closed_right_away(id: GameId, name: &str) -> LaunchFailure {
-    LaunchFailure::new(id, name, FailureKind::Failed, CLOSED_RIGHT_AWAY)
+    LaunchFailure::new(id, name, FailureKind::ClosedRightAway, CLOSED_RIGHT_AWAY)
 }
 
 impl IntentSession {
@@ -323,7 +323,7 @@ mod tests {
         let end = session.outcome(None, Duration::from_secs(2), 1_000);
         assert_eq!(end, IntentEnd::ClosedRightAway);
         let failure = end.failure(7, "Mario").unwrap();
-        assert_eq!(failure.kind, FailureKind::Failed);
+        assert_eq!(failure.kind, FailureKind::ClosedRightAway);
         assert_eq!(&*failure.message, CLOSED_RIGHT_AWAY);
     }
 

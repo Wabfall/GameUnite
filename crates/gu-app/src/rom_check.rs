@@ -11,6 +11,8 @@ pub const HEAD: usize = 0x4200;
 pub enum RomIssue {
     Empty,
     Encrypted3ds,
+    /// A 3DS installer: the game must be installed in the emulator first.
+    Installer3ds,
 }
 
 impl RomIssue {
@@ -18,6 +20,7 @@ impl RomIssue {
         match self {
             RomIssue::Empty => "empty",
             RomIssue::Encrypted3ds => "encrypted-3ds",
+            RomIssue::Installer3ds => "installer-3ds",
         }
     }
 }
@@ -47,6 +50,9 @@ pub fn issue(head: &[u8], file_name: &str) -> Option<RomIssue> {
         .to_ascii_lowercase();
     if head.is_empty() {
         return (!NAME_ONLY.contains(&ext.as_str())).then_some(RomIssue::Empty);
+    }
+    if ext == "cia" {
+        return Some(RomIssue::Installer3ds);
     }
     if matches!(ext.as_str(), "3ds" | "cci") && encrypted_ncsd(head)? {
         return Some(RomIssue::Encrypted3ds);
@@ -99,6 +105,10 @@ mod tests {
         assert_eq!(
             issue(&ncsd(false), "Pokemon X.cci"),
             Some(RomIssue::Encrypted3ds)
+        );
+        assert_eq!(
+            issue(&[1, 2, 3], "Mario Kart 7.cia"),
+            Some(RomIssue::Installer3ds)
         );
         // Another extension is never read as a cartridge.
         assert_eq!(issue(&ncsd(false), "game.bin"), None);

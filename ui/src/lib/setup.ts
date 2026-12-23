@@ -82,20 +82,26 @@ export function hasExisting(info: unknown): boolean {
   return i.found === true || Number(i.games ?? 0) > 0 || (Array.isArray(i.frontends) && i.frontends.length > 0);
 }
 
-/** The ways the machine already shows signs of, pre-ticked on the profile screen. */
-export function detectedWays(infos: StepInfos, caps: Capabilities | null): Way[] {
+/** The ways the machine already shows signs of: "Found here" on the profile screen. */
+export function foundWays(infos: StepInfos, caps: Capabilities | null): Way[] {
   const found = new Set<Way>();
   const stores = (infos.stores ?? {}) as { detected?: Record<string, boolean>; steamConnected?: boolean };
   if (Object.values(stores.detected ?? {}).some(Boolean) || stores.steamConnected) found.add("pc");
   const roms = (infos.roms ?? {}) as { candidates?: { counts?: Record<string, number> }[] };
   const romsFound = (roms.candidates ?? []).some((c) => Object.values(c.counts ?? {}).some((n) => n > 0));
-  if (romsFound || hasExisting(infos.existing) || caps?.platform === "android") found.add("emulation");
-  if (caps?.platform === "android") found.add("android");
+  if (romsFound || hasExisting(infos.existing)) found.add("emulation");
   const remote = (infos.remote ?? {}) as { found?: unknown[]; paired?: unknown[] };
   if ((remote.found?.length ?? 0) > 0 || (remote.paired?.length ?? 0) > 0) found.add("remote");
   const host = (infos.host ?? {}) as { enabled?: boolean; apollo?: { installed?: boolean } };
   if (host.enabled || host.apollo?.installed) found.add("host");
   return availableWays(caps).filter((w) => found.has(w));
+}
+
+/** The ways ticked at first: those found, and on Android the two it is made for. */
+export function detectedWays(infos: StepInfos, caps: Capabilities | null): Way[] {
+  const found = foundWays(infos, caps);
+  const android = caps?.platform === "android";
+  return availableWays(caps).filter((w) => found.includes(w) || (android && (w === "android" || w === "emulation")));
 }
 
 /** The screens for the ways chosen, welcome and profile first and the last screen at the end. */

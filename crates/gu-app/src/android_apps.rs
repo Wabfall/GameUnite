@@ -61,6 +61,22 @@ pub fn emulator_packages(rules: &FindRules) -> HashSet<String> {
         .collect()
 }
 
+/// Launchers and streaming clients their authors declare as games: ES-DE, Daijishō, Pegasus,
+/// Beacon, and Moonlight with its variants (Artemis…), which GameUnite uses itself.
+const NOT_GAMES: [&str; 5] = [
+    "org.es_de.frontend",
+    "com.magneticchen.daijishou",
+    "org.pegasus_frontend.android",
+    "com.radikal.gamelauncher",
+    "com.limelight",
+];
+
+fn is_tool(package: &str) -> bool {
+    NOT_GAMES
+        .iter()
+        .any(|t| package == *t || package.starts_with(&format!("{t}.")))
+}
+
 /// The apps to list: games (or every app), never GameUnite, an emulator or an excluded package.
 pub fn select(
     apps: &[AppEntry],
@@ -72,7 +88,7 @@ pub fn select(
         return Vec::new();
     }
     apps.iter()
-        .filter(|a| a.is_game || settings.all_apps)
+        .filter(|a| (a.is_game && !is_tool(&a.package)) || settings.all_apps)
         .filter(|a| a.package != own_package && !a.package.starts_with("app.gameunite"))
         .filter(|a| !emulators.contains(&a.package))
         .filter(|a| !settings.exclude.contains(&a.package))
@@ -173,6 +189,18 @@ mod tests {
         );
         assert_eq!(got.len(), 1);
         assert_eq!(got[0].package, "a.game");
+    }
+
+    #[test]
+    fn launchers_and_streaming_clients_are_not_games() {
+        let apps = [
+            app("org.es_de.frontend", "ES-DE", true),
+            app("com.limelight.noir", "Artemis", true),
+            app("com.limelightgames.run", "Another", true),
+        ];
+        let got = select(&apps, &AndroidAppsSettings::default(), &emus(), "x");
+        assert_eq!(got.len(), 1);
+        assert_eq!(got[0].label, "Another");
     }
 
     #[test]

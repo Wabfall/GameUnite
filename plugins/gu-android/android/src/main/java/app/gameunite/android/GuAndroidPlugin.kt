@@ -28,10 +28,16 @@ import androidx.activity.result.ActivityResult
 import androidx.appcompat.app.AppCompatActivity
 import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
+import app.tauri.annotation.Permission
+import app.tauri.annotation.PermissionCallback
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
+import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import org.json.JSONObject
+
+/** `Manifest.permission.ACCESS_LOCAL_NETWORK`, Android 17. */
+private const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
 
 /**
  * Pad and remote input for GameUnite on Android.
@@ -41,7 +47,9 @@ import org.json.JSONObject
  * desktop repeat timing for held directions. `padInfo` lists the connected input devices for the
  * glyph rules.
  */
-@TauriPlugin
+@TauriPlugin(
+    permissions = [Permission(strings = [LOCAL_NETWORK], alias = "localNetwork")]
+)
 class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
     private var webView: WebView? = null
     private val main = Handler(Looper.getMainLooper())
@@ -326,6 +334,83 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
         invoke.resolveObject(names)
     }
 
+    /**
+     * Android 17 and later hide the local network (the player's PC) until the player allows it.
+     * `ask`: shows Android's question; never twice in a run, Android would refuse by itself.
+     */
+    @Command
+    fun localNetwork(invoke: Invoke) {
+        if (localNetworkAllowed() || askedLocalNetwork || !invoke.getArgs().optBoolean("ask")) {
+            invoke.resolveObject(localNetworkAllowed())
+            return
+        }
+        askedLocalNetwork = true
+        requestPermissionForAlias("localNetwork", invoke, "localNetworkResult")
+    }
+
+    @PermissionCallback
+    @Suppress("unused")
+    fun localNetworkResult(invoke: Invoke) {
+        invoke.resolveObject(localNetworkAllowed())
+    }
+
+    private var askedLocalNetwork = false
+
+    private fun localNetworkAllowed(): Boolean = Build.VERSION.SDK_INT < 37 ||
+        activity.checkSelfPermission(LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
+
+    /** The screen in its natural resolution, held in landscape as games are. */
+    @Command
+    fun display(invoke: Invoke) {
+        val display = (activity.getSystemService(android.content.Context.DISPLAY_SERVICE)
+            as android.hardware.display.DisplayManager)
+            .getDisplay(android.view.Display.DEFAULT_DISPLAY)
+        if (display == null) {
+            invoke.reject("no display")
+            return
+        }
+        val modes = display.supportedModes
+        val hz = modes.maxOf { it.refreshRate }
+        val mode = display.mode
+        invoke.resolveObject(
+            mapOf(
+                "width" to maxOf(mode.physicalWidth, mode.physicalHeight),
+                "height" to minOf(mode.physicalWidth, mode.physicalHeight),
+                "hz" to Math.round(hz)
+            )
+        )
+    }
+
+    /** GameUnite's page in Android's settings, for a permission refused for good. */
+    @Command
+    fun openAppSettings(invoke: Invoke) {
+        try {
+            activity.startActivity(
+                Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + activity.packageName)
+                )
+            )
+            invoke.resolve()
+        } catch (e: ActivityNotFoundException) {
+            invoke.reject(e.message ?: "Android refused to open its settings")
+        }
+    }
+
+    /** Whether an app opens files by path, and the RetroArch cores its Play version ships. */
+    @Command
+    fun appAccess(invoke: Invoke) {
+        val name = invoke.getArgs().getString("package") ?: ""
+        try {
+            val info = activity.packageManager.getPackageInfo(name, PackageManager.GET_PERMISSIONS)
+            val access = AppAccess.of(activity, info)
+            // A map: the release build renames the fields of a class, and Rust reads their names.
+            invoke.resolveObject(mapOf("readsFiles" to access.readsFiles, "cores" to access.cores))
+        } catch (e: PackageManager.NameNotFoundException) {
+            invoke.reject("$name is not installed")
+        }
+    }
+
     /** Launchable apps (phone and Android TV launchers), one entry per package. */
     @Command
     fun apps(invoke: Invoke) {
@@ -481,11 +566,37 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
+    /**
+     * A document opened for reading, as a descriptor the caller owns and closes: a zip's list or
+     * a disc image's folders need to read anywhere in the file.
+     */
+    @Command
+    fun openDocument(invoke: Invoke) {
+        try {
+            val document = Uri.parse(invoke.getArgs().getString("document"))
+            val fd = activity.contentResolver.openFileDescriptor(document, "r")?.detachFd()
+            invoke.resolveObject(mapOf("fd" to fd))
+        } catch (e: Exception) {
+            invoke.reject(e.message ?: "cannot open this document")
+        }
+    }
+
     /** The local path behind a document, when the provider is internal or SD storage. */
     @Command
     fun filePath(invoke: Invoke) {
         val uri = Uri.parse(invoke.getArgs().getString("document"))
         invoke.resolveObject(mapOf("path" to Saf.localPath(uri)))
+    }
+
+    /** What the install thread waits on: the permission, GameUnite on screen, the last answer. */
+    @Command
+    fun installState(invoke: Invoke) {
+        val packageName = invoke.getArgs().getString("package") ?: ""
+        val ret = JSObject()
+        ret.put("canInstall", installer.canInstall())
+        ret.put("inFront", inFront)
+        ret.put("result", Installer.results[packageName])
+        invoke.resolve(ret)
     }
 
     /** Opens the Play Store page, then its https page when no store app handles it. */
@@ -560,11 +671,16 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
         emitJson("android-install-result", jsonMapper().writeValueAsString(payload))
     }
 
+    @Volatile
+    private var inFront = true
+
     override fun onPause(activity: AppCompatActivity) {
+        inFront = false
         emitJson("app-paused", "null")
     }
 
     override fun onResume(activity: AppCompatActivity) {
+        inFront = true
         emitJson("app-resumed", "null")
     }
 
@@ -587,6 +703,17 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
                         for (i in 0 until a.length()) values.add(a.optString(i))
                     }
                 }
+            }
+        }
+        for (tree in Saf.retroarchTrees(values)) {
+            try {
+                activity.grantUriPermission(
+                    packageName,
+                    Uri.parse(tree),
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
+                )
+            } catch (e: SecurityException) {
+                android.util.Log.w("GameUnite", "cannot grant $tree to $packageName: ${e.message}")
             }
         }
         val uris = Saf.contentUris(values).map { Uri.parse(it) }

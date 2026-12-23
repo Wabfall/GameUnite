@@ -8,7 +8,7 @@
   import type { Hero } from "../layouts/types";
   import { layoutFor } from "../layouts";
   import { collectionName } from "../lib/collections";
-  import { missingEmulators } from "../lib/emulators";
+  import { missingEmulators, uncoveredSystems } from "../lib/emulators";
   import { ago, duration } from "../lib/format";
   import { plural, t } from "../lib/i18n";
   import { art, has, mediaUrl } from "../lib/media";
@@ -25,6 +25,7 @@
   let track = $state<HTMLElement>();
   let seenFav = 0;
   let assistant = $state<EmulatorRow[]>([]);
+  let consoles = $state(0);
   let assistantDismissed = $state(false);
 
   const banner = $derived(assistant.length > 0 && !assistantDismissed);
@@ -60,7 +61,8 @@
         return;
       }
       const list = await api.emulators();
-      assistant = missingEmulators(list);
+      assistant = missingEmulators(list, ui.capabilities?.platform === "android");
+      consoles = uncoveredSystems(list).length;
     } catch {
       assistant = [];
     }
@@ -173,7 +175,7 @@
 <div bind:this={root}>
   {#snippet notice()}
     <div class="panel emu-assistant" role="status">
-      <p>{plural("assistant.emu.title", assistant.length)}</p>
+      <p>{plural("assistant.emu.title", consoles)}</p>
       <div class="actions">
         <button class="fx btn" tabindex="-1" onclick={installAll}>{t("assistant.emu.install")}</button>
         <button class="fx btn" tabindex="-1" onclick={dismissAssistant}>{t("assistant.emu.later")}</button>
@@ -191,7 +193,15 @@
       {:else if ui.importing}
         <p>{t("import.running")}</p>
       {:else}
-        <p>{t("empty.library")}</p>
+        <p>
+          {t(
+            ui.mode === "kid"
+              ? "empty.kid"
+              : ui.capabilities?.platform === "android"
+                ? "empty.library.android"
+                : "empty.library",
+          )}
+        </p>
         {#if ui.mode === "full"}
           <!-- The two ways to fill an empty library, one press away (UX audit 2026-11-17). -->
           <div class="actions">

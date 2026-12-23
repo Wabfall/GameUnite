@@ -76,7 +76,7 @@
       <h1>{title}</h1>
     </header>
     <div class="scraper-body">
-      <div class="panel" style="width: 36vw; max-height: none">
+      <div class="panel now">
         <div>
           <div class="meta-row">
             <span>{s.current ?? t("scraper.queue")}</span><span>{s.done} / {s.done + s.queued}</span>
@@ -89,7 +89,11 @@
             <div class="bar warn"><i style:width="{(quotaRatio(s) ?? 0) * 100}%"></i></div>
           </div>
         {/if}
-        <div class="mi"><span>{t("scraper.sources")}</span><span class="val">{s.sources.join(" › ")}</span></div>
+        <div class="mi">
+          <span>{t("scraper.sources")}</span><span class="val">
+            {s.sources.map((x) => t(`set.scraper.source.${x}`)).join(" › ")}
+          </span>
+        </div>
         <button class="fx mi" tabindex="-1" onclick={() => act(() => api.scraperSetOverwrite(!s!.overwrite))}>
           <span>{t("scraper.only_empty")}</span><span class="toggle" class:on={!s.overwrite}></span>
         </button>
@@ -97,7 +101,9 @@
           <span>{t("scraper.account")}</span><span class="val">{s.account ?? t("scraper.account.none")}</span>
         </button>
         {#if !s.hasDev}<p class="note">{t("scraper.no_dev")}</p>{/if}
-        {#each s.warnings as w (w)}<p class="note">{w}</p>{/each}
+        {#each s.warnings.filter((w) => s!.hasDev || !w.startsWith("ScreenScraper:")) as w (w)}<p class="note">
+            {w}
+          </p>{/each}
         <div class="actions">
           <button class="fx btn" tabindex="-1" onclick={() => act(() => api.scraperPause(!s!.paused))}>
             {t(s.paused ? "scraper.resume" : "scraper.pause")}
@@ -110,7 +116,7 @@
           {/if}
         </div>
       </div>
-      <div class="panel" style="flex: 1; max-height: none">
+      <div class="panel recent">
         <div class="eyebrow soft">{t("scraper.recent")}</div>
         {#each s.recent as l (l.id)}
           {@const x = lineText(l)}

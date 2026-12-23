@@ -41,6 +41,21 @@ pub fn start(app: AppHandle) {
                             changed = 0;
                         }
                     }
+                    Ok(JobResult::Later { line, wait }) => {
+                        if !line.fields.is_empty() || !line.media.is_empty() {
+                            changed += 1;
+                        }
+                        tracing::info!("scraper: {} again in {wait} s at least", line.name);
+                        if wait > 0 {
+                            let _ = app.emit("scrape_progress", state.scrape_status());
+                            // Back in the app, or a new request: tried at once.
+                            if let Err(RecvTimeoutError::Disconnected) =
+                                rx.recv_timeout(Duration::from_secs(wait))
+                            {
+                                break;
+                            }
+                        }
+                    }
                     Ok(JobResult::Quota { until }) => {
                         tracing::info!("scraper: out of quota until {until}")
                     }

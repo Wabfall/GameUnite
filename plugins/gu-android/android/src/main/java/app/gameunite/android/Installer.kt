@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Installs an APK through Android's own installer: the system shows its confirmation and, for
@@ -59,6 +60,8 @@ class Installer(private val context: Context) {
             openPermissionSettings()
             return NEEDS_PERMISSION
         }
+        val packageName = packageNameOf(file)
+        results.remove(packageName)
         return try {
             val manager = context.packageManager.packageInstaller
             val params = PackageInstaller.SessionParams(
@@ -85,7 +88,7 @@ class Installer(private val context: Context) {
                     sessionId,
                     Intent(context, InstallResultReceiver::class.java)
                         .setAction(ACTION_INSTALL_RESULT)
-                        .putExtra(EXTRA_PACKAGE, packageNameOf(file)),
+                        .putExtra(EXTRA_PACKAGE, packageName),
                     flags
                 )
                 session.commit(callback.intentSender)
@@ -118,6 +121,9 @@ class Installer(private val context: Context) {
         const val INSTALL_FAILED = "install_failed"
         const val ACTION_INSTALL_RESULT = "app.gameunite.android.INSTALL_RESULT"
         const val EXTRA_PACKAGE = "package"
+
+        /** The last answer for each package, until its next install. */
+        val results = ConcurrentHashMap<String, String>()
 
         fun playStoreUri(packageName: String): String = "market://details?id=$packageName"
 
@@ -152,8 +158,19 @@ class InstallResultReceiver : BroadcastReceiver() {
                 }
                 emit(packageName, "pendingUserAction")
             }
-            PackageInstaller.STATUS_SUCCESS -> emit(packageName, "installed")
-            else -> emit(packageName, "failed")
+            PackageInstaller.STATUS_SUCCESS -> {
+                Installer.results[packageName] = "installed"
+                emit(packageName, "installed")
+            }
+            PackageInstaller.STATUS_FAILURE_ABORTED -> {
+                Installer.results[packageName] = "declined"
+                emit(packageName, "failed")
+            }
+            else -> {
+                val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+                Installer.results[packageName] = "failed: ${message ?: status}"
+                emit(packageName, "failed")
+            }
         }
     }
 

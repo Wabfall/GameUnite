@@ -93,6 +93,9 @@ pub fn launch(
                 }
             }
             state.wake_scraper();
+            // The scan on the way back was skipped: the game was still counted as running.
+            #[cfg(target_os = "android")]
+            crate::commands::rescan(handle.clone());
         })
         .map_err(|e| LaunchFailure::new(id, &name, FailureKind::Failed, e.to_string()))?;
     Ok(())

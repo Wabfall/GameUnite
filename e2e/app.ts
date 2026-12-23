@@ -268,6 +268,7 @@ async function startBridge(
     env: {
       ...process.env,
       GAMEUNITE_DATA_DIR: fx.data,
+      GU_TEST_NO_PADS: "1",
       GAMEUNITE_STEAM_DIR: join(fx.data, "steam"),
       GAMEUNITE_E2E_BRIDGE: String(port),
       GAMEUNITE_E2E_UI: UI_DIST,
@@ -329,6 +330,7 @@ export async function start(
     env: {
       ...process.env,
       GAMEUNITE_DATA_DIR: fx.data,
+      GU_TEST_NO_PADS: "1",
       // The test library's Steam folder: never the real one in the registry.
       GAMEUNITE_STEAM_DIR: join(fx.data, "steam"),
       WEBVIEW2_USER_DATA_FOLDER: join(fx.root, "webview"),

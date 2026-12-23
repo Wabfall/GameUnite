@@ -70,7 +70,13 @@
         </ol>
       {/if}
       <button class="btn f" tabindex="-1" onclick={() => void ui.leaveGame()}>
-        {t(game.step === "playing" ? "playing.close" : "common.cancel")}
+        {t(
+          game.step !== "playing"
+            ? "common.cancel"
+            : ui.capabilities?.canKillGame === false
+              ? "hint.back"
+              : "playing.close",
+        )}
       </button>
     </div>
   </div>

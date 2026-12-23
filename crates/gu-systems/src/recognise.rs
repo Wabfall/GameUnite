@@ -22,6 +22,35 @@ const EVERYDAY: &[&str] = &[
     ".vec", ".wasm", ".z",
 ];
 
+/// Extensions several consoles accept (a Game Boy Advance plays `.gb`) but that name one: used
+/// when the content says nothing.
+const HOME: &[(&str, &str)] = &[
+    (".gb", "gb"),
+    (".gbc", "gbc"),
+    (".sfc", "snes"),
+    (".smc", "snes"),
+    (".nes", "nes"),
+    (".unf", "nes"),
+    (".unif", "nes"),
+    (".fds", "fds"),
+    (".n64", "n64"),
+    (".z64", "n64"),
+    (".v64", "n64"),
+    (".32x", "sega32x"),
+    (".smd", "megadrive"),
+    (".sms", "mastersystem"),
+    (".gg", "gamegear"),
+    (".pce", "pcengine"),
+    (".ngp", "ngp"),
+    (".ngc", "ngpc"),
+    (".ws", "wonderswan"),
+    (".col", "colecovision"),
+    (".j64", "atarijaguar"),
+    (".lnx", "atarilynx"),
+    (".gdi", "dreamcast"),
+    (".wbfs", "wii"),
+];
+
 pub struct Recogniser<'c> {
     catalog: &'c Catalog,
     /// Extension → the only system that uses it, [`EVERYDAY`] ones left out.
@@ -54,13 +83,24 @@ impl<'c> Recogniser<'c> {
         self.unique.get(ext).copied()
     }
 
+    /// The console a shared extension is named after.
+    fn home(&self, file_name: &str) -> Option<(&'c str, Confidence)> {
+        let lower = file_name.to_lowercase();
+        let ext = &lower[lower.rfind('.')?..];
+        let (_, id) = HOME.iter().find(|(e, _)| *e == ext)?;
+        let id = self.catalog.get(id).map(|s| s.id.as_str())?;
+        Some((id, Confidence::Sure))
+    }
+
     /// Extension, then content. `None` when nothing is sure enough.
     pub fn file(&self, path: &Path) -> Option<(&'c str, Confidence)> {
         let name = path.file_name()?.to_string_lossy();
         if let Some(id) = self.extension(&name) {
             return Some((id, Confidence::Sure));
         }
-        let id = crate::sniff::sniff(path)?;
+        let Some(id) = crate::sniff::sniff(path) else {
+            return self.home(&name);
+        };
         let id = self.catalog.get(id).map(|s| s.id.as_str())?;
         Some((id, Confidence::Sure))
     }
@@ -71,7 +111,9 @@ impl<'c> Recogniser<'c> {
         if let Some(id) = self.extension(&name) {
             return Some((id, Confidence::Sure));
         }
-        let id = crate::sniff::sniff_loc(storage, loc)?;
+        let Some(id) = crate::sniff::sniff_loc(storage, loc) else {
+            return self.home(&name);
+        };
         let id = self.catalog.get(id).map(|s| s.id.as_str())?;
         Some((id, Confidence::Sure))
     }
@@ -117,6 +159,29 @@ mod tests {
         for everyday in ["backup.sh", "SKATER.P", "fr.po", "main.lua", "app.jar"] {
             assert_eq!(r.extension(everyday), None, "{everyday}");
         }
+    }
+
+    #[test]
+    fn a_shared_extension_goes_to_the_console_it_is_named_after() {
+        let tmp = tempfile::tempdir().unwrap();
+        let r = Recogniser::new(cat());
+        for (file, id) in [
+            ("Kirby.gb", "gb"),
+            ("F-Zero.SFC", "snes"),
+            ("Metroid.nes", "nes"),
+            ("Mario 64.z64", "n64"),
+            ("Columns.gg", "gamegear"),
+        ] {
+            let path = tmp.path().join(file);
+            std::fs::write(&path, [0u8; 512]).unwrap();
+            assert_eq!(r.file(&path), Some((id, Confidence::Sure)), "{file}");
+        }
+        // The header wins: a Mega Drive cartridge in a `.bin`.
+        let bin = tmp.path().join("Sonic.bin");
+        let mut data = vec![0u8; 0x200];
+        data[0x100..0x10F].copy_from_slice(b"SEGA MEGA DRIVE");
+        std::fs::write(&bin, data).unwrap();
+        assert_eq!(r.file(&bin).map(|f| f.0), Some("megadrive"));
     }
 
     #[test]

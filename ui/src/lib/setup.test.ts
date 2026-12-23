@@ -5,6 +5,7 @@ import {
   defaultAnswers,
   detectedWays,
   firstScreen,
+  foundWays,
   hasExisting,
   nextScreen,
   previousScreen,
@@ -58,6 +59,8 @@ describe("setup ways of playing", () => {
     expect(detectedWays({ existing: { found: true, games: 12 } }, windows)).toEqual(["emulation"]);
     // Android always plays emulated games; it never shares.
     expect(detectedWays({ host: { apollo: { installed: true } } }, caps("android"))).toEqual(["emulation", "android"]);
+    // Ticked at first, but "Found here" is only said of what was found.
+    expect(foundWays({}, caps("android"))).toEqual([]);
   });
 
   it("shows only the screens of the ways chosen", () => {

@@ -11,7 +11,7 @@
   import { t } from "./lib/i18n";
   import { askMoonlightPin } from "./lib/settings/actions";
   import { FIXED, actionOf, keyMap, keyName } from "./lib/keymap";
-  import { failureView, quickExitView } from "./lib/launch";
+  import { quickExitView } from "./lib/launch";
   import { listOf } from "./lib/listctl";
   import { openQuickMenu } from "./lib/quickmenu";
   import { Idle, shouldStart } from "./lib/screensaver";
@@ -556,7 +556,12 @@
       e.stopPropagation();
       return;
     }
-    wake();
+    if (wake() || wokeByTouch) {
+      wokeByTouch = false;
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     ui.firstGesture();
     const el = (e.target as Element | null)?.closest<HTMLElement>(".fx");
     if (el && engine.inRoots(el)) {
@@ -578,8 +583,10 @@
   }
 
   let touchY: number | null = null;
+  /** The tap that leaves the screensaver only does that: its click must not open what is below. */
+  let wokeByTouch = false;
   const onTouchStart = (e: TouchEvent) => {
-    wake();
+    wokeByTouch = wake();
     touchY = e.touches[0].clientY;
   };
   function onTouchEnd(e: TouchEvent) {
@@ -587,6 +594,23 @@
     const dy = e.changedTouches[0].clientY - touchY;
     touchY = null;
     if (Math.abs(dy) > 50) move(dy < 0 ? "down" : "up");
+  }
+
+  /** Android: explained before its settings open; coming back starts the installs. */
+  function askInstallPermission(names: string[]) {
+    void ui.openModal({
+      kind: "choice",
+      title: t("emu.android.permissionTitle", { name: names.join(", ") }),
+      options: [
+        { id: "open", label: t("emu.android.permission.open"), detail: t("emu.android.needsPermission") },
+        { id: "later", label: t("assistant.emu.later") },
+      ],
+      pick: async (id) => {
+        await ui.closeModal();
+        if (id === "later") await api.androidDropWaitingInstalls();
+        else await api.androidOpenUnknownSources();
+      },
+    });
   }
 
   onMount(() => {
@@ -615,18 +639,29 @@
         if (p && !pairing) showPairing(p);
       })
       .catch(() => {});
+    const libraryListener = events.libraryChanged((r) => {
+      ui.importing = false;
+      if (!r.ok) {
+        ui.notify(t("import.failed", { error: r.error ?? "" }));
+        return;
+      }
+      ui.libraryVersion++;
+      if (r.added || r.removed) ui.notify(t("import.done", { added: r.added, removed: r.removed }));
+    });
+    // The first import may have ended before this page listened: "Reading the library" would
+    // stay for ever.
+    void libraryListener
+      .then(() => api.importRunning())
+      .then((running) => {
+        if (running || !ui.importing) return;
+        ui.importing = false;
+        ui.libraryVersion++;
+      })
+      .catch(() => {});
     const unlisten = [
       events.nav(handleNav),
       events.padChanged((p) => (ui.pad = p.connected ? { kind: p.kind, name: p.name } : null)),
-      events.libraryChanged((r) => {
-        ui.importing = false;
-        if (!r.ok) {
-          ui.notify(t("import.failed", { error: r.error ?? "" }));
-          return;
-        }
-        ui.libraryVersion++;
-        if (r.added || r.removed) ui.notify(t("import.done", { added: r.added, removed: r.removed }));
-      }),
+      libraryListener,
       events.gameStarted((s) => {
         wake();
         ui.session = { id: s.id, name: s.name, emulator: s.emulator };
@@ -648,7 +683,7 @@
         ui.libraryVersion++;
         ui.notify(t("toast.game_abandoned", { name }));
       }),
-      events.launchFailed((f) => void ui.openModal({ kind: "launch_error", view: failureView(f) })),
+      events.launchFailed((f) => void ui.launchFailed(f)),
       events.toast((m) => ui.notify(m)),
       events.homeChanged(() => ui.homeVersion++),
       events.updateAvailable((u) => ui.notify(t("update.available", { v: u.version }))),
@@ -662,6 +697,8 @@
       events.remoteDevicesChanged(() => ui.settingsVersion++),
       events.remoteHostsChanged(() => ui.settingsVersion++),
       events.remoteLaunchStep((e) => ui.remoteStep(e)),
+      events.installFailed((f) => ui.notify(t("emu.install.failed", { name: f.name, error: f.message }))),
+      events.installPermission(askInstallPermission),
       events.downloadsChanged((q) => ui.setDownloads(q)),
       events.downloadFinished((d) => {
         ui.notify(t("download.ready", { name: d.name }), {
@@ -718,6 +755,7 @@
       .finally(() => void ui.refreshRemoteDownloads());
     // The hosts' queues, for the tiles while the Downloads screen is closed (R4).
     const remoteTimer = setInterval(() => void ui.refreshRemoteDownloads(), 5000);
+    void ui.reopen();
     // First run: the setup opens by itself until every step was answered.
     void api
       .setupState()
@@ -784,6 +822,21 @@
     document.documentElement.toggleAttribute("data-touch", ui.touchOnly);
   });
 
+  /** A page scrolled under the Back button and the status bar: they get a background. */
+  function onScroll(e: Event): void {
+    const el = e.target as HTMLElement;
+    if (el.matches?.(".scroller, .editor, .scraper")) ui.scrolled = el.scrollTop > 24;
+  }
+  // Another page, another position: a hidden page keeps its own.
+  $effect(() => {
+    void ui.pages.length;
+    void ui.tab;
+    void tick().then(() => {
+      const open = document.querySelector("#views > .view:not([hidden])");
+      const el = open?.querySelector(".scroller, .editor, .scraper");
+      ui.scrolled = (el?.scrollTop ?? 0) > 24;
+    });
+  });
   const bnavOn = $derived(ui.format === "narrow" && !ui.pages.length);
   $effect(() => {
     if (bnavOn) document.documentElement.setAttribute("data-bnav", "");
@@ -805,11 +858,15 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
   </button>
 {/if}
+{#if ui.format === "narrow" || ui.format === "pocket"}
+  <!-- What scrolls under the title, the Back button and the status bar fades out. -->
+  <div class="page-shade" class:on={ui.scrolled} aria-hidden="true"></div>
+{/if}
 {#if bnavOn}
   <BottomNav bind:el={bottomEl} />
 {/if}
 
-<div id="views" inert={ui.playing !== null}>
+<div id="views" onscrollcapture={onScroll} inert={ui.playing !== null}>
   {#each ui.visited as name (name)}
     <section class="view {name === 'home' ? 'home' : 'page'}" hidden={ui.pages.length > 0 || ui.tab !== name}>
       {#if name === "home"}

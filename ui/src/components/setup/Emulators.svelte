@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { onMount } from "svelte";
   import { api } from "../../lib/api";
   import { t } from "../../lib/i18n";
   import { ui } from "../../lib/ui.svelte";
@@ -46,13 +45,15 @@
   const allQueued = $derived(installable.length > 0 && installable.every((id) => (answers.install ?? []).includes(id)));
 
   let names = $state<Record<string, string>>({});
-  onMount(() => {
+  // Again after each import: a console found since then has its name too.
+  $effect(() => {
+    void ui.libraryVersion;
     void api
       .systems()
       .then((rows) => (names = Object.fromEntries(rows.map((r) => [r.id, r.fullName || r.name]))))
       .catch(() => {});
   });
-  const nameOf = (id: string) => names[id] ?? id.toUpperCase();
+  const nameOf = (id: string) => names[id] ?? "…";
 
   function queued(s: SystemInfo): boolean {
     return !!s.emulator && (answers.install ?? []).includes(s.emulator);
@@ -100,7 +101,8 @@
     }
     if (android) {
       const channel = channelOf(s);
-      if (!s.channels.length) return { label: t("setup.consoles.no_android"), kind: "warn" };
+      if (!s.channels.length)
+        return { label: t(s.note ? "setup.consoles.by_hand" : "setup.consoles.no_android"), kind: "warn" };
       return channel ? { label: channelLabel(s, channel), kind: "" } : { label: t("setup.consoles.later"), kind: "" };
     }
     if (queued(s))
@@ -111,7 +113,7 @@
 
   /** The emulator by its name, then the system files still missing. */
   function detail(s: SystemInfo): string {
-    const name = (s.present || s.install) && s.note ? s.note : (s.emulator ?? "—");
+    const name = (s.present || s.install || android) && s.note ? s.note : (s.emulator ?? "—");
     const missing = biosBySystem.get(s.system)?.state === "missing" ? (biosBySystem.get(s.system)?.missing ?? []) : [];
     return [name, ...(missing.length ? [missing.join(", ")] : [])].join(" · ");
   }

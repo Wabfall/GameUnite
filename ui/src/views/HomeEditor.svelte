@@ -20,6 +20,7 @@
     type RowOption,
   } from "../lib/homeedit";
   import { t } from "../lib/i18n";
+  import { dragRow } from "../lib/dragrow";
   import { moveItem } from "../lib/reorder";
   import type { Item } from "../lib/settings/items";
   import { ui } from "../lib/ui.svelte";
@@ -34,6 +35,7 @@
   let grab = $state<number | null>(null);
   let focusedRow: number | null = null;
   let root = $state<HTMLElement>();
+  let options = $state<HTMLElement>();
 
   const names = $derived<Names>({
     collections: new Map(cols.map((c) => [c.name, collectionName(c)])),
@@ -107,9 +109,31 @@
     return false;
   }
 
+  /** One step of the finger; the home is saved when the row is let go. */
+  function step(i: number, d: number) {
+    spec = { rows: moveItem(spec.rows, i, d) };
+    grab = sel = i + d;
+  }
+
+  function dropped() {
+    grab = null;
+    void save({ rows: spec.rows });
+  }
+
+  /** A tap shows the row's options; with a pad or a mouse, it holds the row to move it. */
+  function press(i: number) {
+    if (!ui.touchOnly) {
+      grab = grab === i ? null : i;
+      return;
+    }
+    sel = i;
+    void tick().then(() => options?.scrollIntoView({ block: "start", behavior: "smooth" }));
+  }
+
   $effect(() => {
     ui.navHook = hook;
-    ui.extraHints = [["favorite", t("homeedit.delete")]];
+    // By touch, deleting is among the row's options.
+    ui.extraHints = ui.touchOnly ? [] : [["favorite", t("homeedit.delete")]];
     return () => {
       if (ui.navHook === hook) ui.navHook = null;
       ui.extraHints = [];
@@ -258,13 +282,16 @@
   const optItems = $derived.by((): Item[] => {
     const r = spec.rows[sel];
     if (!r) return [];
-    return rowOptions(r.type).map((o) => ({
+    const out: Item[] = rowOptions(r.type).map((o) => ({
       kind: "action",
       id: `opt:${o}`,
       label: t(`homeedit.opt.${o}`),
       value: optionValue(r, o, names),
       run: () => editOption(sel, o),
     }));
+    if (ui.touchOnly)
+      out.push({ kind: "action", id: "delete", label: t("homeedit.delete"), danger: true, run: () => remove(sel) });
+    return out;
   });
 </script>
 
@@ -273,7 +300,7 @@
     <div class="p-head">
       <div class="eyebrow soft">{t("settings.title")} › {t("settings.sec.theme")}</div>
       <h1>{t("homeedit.title")}</h1>
-      <p class="note">{t("homeedit.help")}</p>
+      <p class="note">{t(ui.touchOnly ? "homeedit.help.touch" : "homeedit.help")}</p>
     </div>
     <div class="set-cols even">
       <div class="set-panel">
@@ -285,9 +312,14 @@
               class:sel={sel === i}
               data-row={i}
               tabindex="-1"
-              onclick={() => (grab = grab === i ? null : i)}
+              onclick={() => press(i)}
             >
-              <span>{grab === i ? "⇅" : "≡"} {rowLabel(r, names)}</span>
+              {#if ui.touchOnly}<i
+                  class="grip"
+                  aria-hidden="true"
+                  use:dragRow={{ index: i, attr: "data-row", start: (n) => (grab = sel = n), step, end: dropped }}
+                ></i>{/if}
+              <span>{ui.touchOnly ? "" : grab === i ? "⇅ " : "≡ "}{rowLabel(r, names)}</span>
               <small>{typeLabel(r.type)}{r.shape ? ` · ${t(`homeedit.shape.${r.shape}`)}` : ""}</small>
             </button>
           {/each}
@@ -300,7 +332,7 @@
           </button>
         </div>
       </div>
-      <div class="set-panel">
+      <div class="set-panel options" bind:this={options}>
         {#if spec.rows[sel]}
           <div class="eyebrow soft">{t("homeedit.selected")}</div>
           <h2 class="set-h">{rowLabel(spec.rows[sel], names)}</h2>

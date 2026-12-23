@@ -358,7 +358,13 @@
         <div class="setup-body" data-screen={current}>
           <div class="setup-intro">
             <h1>{t(`setup.screen.${current}.title`)}</h1>
-            <p class="lede">{t(`setup.screen.${current}.lede`)}</p>
+            <p class="lede">
+              {t(
+                current === "roms" && ui.capabilities?.platform === "android"
+                  ? "setup.screen.roms.lede.android"
+                  : `setup.screen.${current}.lede`,
+              )}
+            </p>
           </div>
           <div class="setup-main">
             {#if current === "welcome"}
@@ -762,8 +768,8 @@
     padding: 12px;
     border-radius: 16px;
     background: var(--glass);
-    backdrop-filter: blur(30px);
     -webkit-backdrop-filter: blur(30px);
+    backdrop-filter: blur(30px);
   }
   .setup :global(.setup-label) {
     margin: 10px 4px 4px;

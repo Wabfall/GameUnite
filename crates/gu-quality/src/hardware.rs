@@ -272,6 +272,15 @@ pub use linux::LinuxProbe as Probe;
 #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 pub struct Probe;
 
+/// Android: only the app's activity knows its screen; it says so at start-up.
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
+static DISPLAY: std::sync::OnceLock<Display> = std::sync::OnceLock::new();
+
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
+pub fn set_display(display: Display) {
+    let _ = DISPLAY.set(display);
+}
+
 #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 impl HardwareProbe for Probe {
     fn gpu(&self) -> Option<Gpu> {
@@ -279,7 +288,7 @@ impl HardwareProbe for Probe {
     }
 
     fn display(&self) -> Option<Display> {
-        None
+        DISPLAY.get().cloned()
     }
 }
 

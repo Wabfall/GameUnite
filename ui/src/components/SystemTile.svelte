@@ -30,5 +30,5 @@
   </div>
   <div class="tname">{s.name}</div>
   <div class="glare"></div>
-  <div class="cap">{s.name} · {gamesCount(s.gameCount)}</div>
+  <div class="cap"><span class="cap-name">{s.name} · </span>{gamesCount(s.gameCount)}</div>
 </button>

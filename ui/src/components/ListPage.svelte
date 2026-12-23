@@ -234,14 +234,14 @@
     <header class="p-head">
       {@render head(list, total)}
       <div class="meta">
-        <span>{t("sort.label", { sort: sortLabel(sort) })}</span>
+        <span class="sort-line">{t("sort.label", { sort: sortLabel(sort) })}</span>
         {#if custom}<span class="dot">
             {t("filter.label", { desc: describeFilter(filter, (id) => sysNames.get(id) ?? id) })}
           </span>{/if}
         {#if preset !== "all" && status === "ready"}<span class="dot">{plural("meta.games", list.length)}</span>{/if}
       </div>
     </header>
-    <div class="chips">
+    <div class="chips line">
       {#each presets as p (p.id)}
         {#if p.id === "all" || (counts[p.id] ?? 0) > 0}
           <button

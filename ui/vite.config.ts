@@ -6,6 +6,8 @@ export default defineConfig({
   plugins: [svelte()],
   clearScreen: false,
   server: { port: 5173, strictPort: true },
-  build: { target: "chrome120", outDir: "dist", emptyOutDir: true },
+  // Styles also for WebKit (macOS, Linux): with Chromium alone the minifier kept only one of
+  // `backdrop-filter` and its `-webkit-` name. See also src/lib/blur.test.ts.
+  build: { target: "chrome120", cssTarget: ["chrome120", "safari16"], outDir: "dist", emptyOutDir: true },
   test: { environment: "jsdom", include: ["src/**/*.test.ts"] },
 });

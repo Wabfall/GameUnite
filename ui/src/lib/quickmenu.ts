@@ -53,7 +53,8 @@ export async function openQuickMenu(target: MenuTarget): Promise<void> {
     list: ctl ? { sort: ctl.sort } : undefined,
     collectionsTab: ui.pages.length === 0 && ui.tab === "collections",
     showHidden: ui.showHiddenCollections,
-    playing: ui.session?.name,
+    // Android lets no app close another: the player closes the emulator from the recent apps.
+    playing: ui.capabilities?.canKillGame === false ? undefined : ui.session?.name,
     downloads: ui.downloads.items.length > 0,
   };
   const title = target.game?.name ?? (collection ? collectionName(collection) : t("menu.title"));

@@ -65,7 +65,10 @@
       .replace(/\p{Diacritic}/gu, "")
       .toLowerCase();
   const nq = $derived(norm(ui.query.trim()));
-  const sysHits = $derived(nq ? systems.filter((s) => norm(s.name).includes(nq) || norm(s.fullName).includes(nq)) : []);
+  // "ps2", "gc": the short code players type is the console's id, not always in its name.
+  const sysHits = $derived(
+    nq ? systems.filter((s) => s.id.startsWith(nq) || norm(s.name).includes(nq) || norm(s.fullName).includes(nq)) : [],
+  );
   const colHits = $derived(nq ? cols.filter((c) => norm(collectionName(c)).includes(nq)) : []);
   const suggestions = $derived([
     ...new Set([

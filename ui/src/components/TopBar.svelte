@@ -24,6 +24,7 @@
         class="fx tab"
         class:on={ui.tab === tab}
         data-tab={tab}
+        aria-label={t(`tabs.${tab}`)}
         tabindex="-1"
         onclick={() => ui.switchTab(tab, true)}
       >

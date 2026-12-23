@@ -109,6 +109,8 @@ pub struct EmulatorSettings {
     /// Folders searched in addition to the common ones.
     #[ts(type = "string[]")]
     pub extra_dirs: Vec<PathBuf>,
+    /// Android: RetroArch cores the player said are installed; GameUnite cannot see them.
+    pub retroarch_cores: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]

@@ -38,7 +38,12 @@ pub fn android_resumed(app: AppHandle) -> Result<(), String> {
     #[cfg(target_os = "android")]
     {
         use tauri::Manager;
-        app.state::<crate::state::AppState>().on_app_resumed();
+        let state = app.state::<crate::state::AppState>();
+        state.on_app_resumed();
+        // Android cut the network while the app was away: postponed images are tried now.
+        state.wake_scraper();
+        state.resume_waiting_installs();
+        crate::commands::rescan(app.clone());
         Ok(())
     }
     #[cfg(not(target_os = "android"))]
@@ -55,8 +60,12 @@ pub fn host_env(app: AppHandle) -> std::sync::Arc<dyn gu_launcher::HostEnv> {
     use gu_launcher::HostEnv;
     use std::path::{Path, PathBuf};
 
+    /// Asked for each command of each console: Android's answer is kept a moment.
+    type Known = (std::time::Instant, String, Option<gu_launcher::AppAccess>);
+
     struct AndroidHostEnv {
         app: AppHandle,
+        access: std::sync::Mutex<Option<Known>>,
     }
 
     impl HostEnv for AndroidHostEnv {
@@ -94,9 +103,38 @@ pub fn host_env(app: AppHandle) -> std::sync::Arc<dyn gu_launcher::HostEnv> {
                 }
             }
         }
+
+        fn app_access(&self, package: &str) -> Option<gu_launcher::AppAccess> {
+            const KEPT: std::time::Duration = std::time::Duration::from_secs(2);
+            let mut known = self.access.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some((at, name, access)) = known.as_ref() {
+                if name == package && at.elapsed() < KEPT {
+                    return access.clone();
+                }
+            }
+            let access = self
+                .app
+                .gu_android()
+                .app_access(package)
+                .map(|v| gu_launcher::AppAccess {
+                    reads_files: v.reads_files,
+                    cores: v.cores,
+                })
+                .map_err(|e| tracing::warn!("access of {package}: {e}"))
+                .ok();
+            *known = Some((
+                std::time::Instant::now(),
+                package.to_string(),
+                access.clone(),
+            ));
+            access
+        }
     }
 
-    std::sync::Arc::new(AndroidHostEnv { app })
+    std::sync::Arc::new(AndroidHostEnv {
+        app,
+        access: std::sync::Mutex::default(),
+    })
 }
 
 /// The installed launchable apps with their exported icons (`<media>/android`).
@@ -142,6 +180,15 @@ pub fn storage(app: AppHandle) -> std::sync::Arc<dyn gu_core::Storage> {
 
     struct AndroidSaf(AppHandle);
 
+    /// A path looked for in each added folder is missing from the others: not worth a warning.
+    fn log_saf(what: &str, document: &str, error: &str) {
+        if error.contains("Failed to determine if") || error.contains("FileNotFound") {
+            tracing::debug!("SAF {what} of {document}: {error}");
+        } else {
+            tracing::warn!("SAF {what} of {document}: {error}");
+        }
+    }
+
     impl SafBridge for AndroidSaf {
         fn list(&self, tree: &str, document: &str) -> Vec<CoreEntry> {
             match self.0.gu_android().list_tree(tree, document) {
@@ -156,7 +203,7 @@ pub fn storage(app: AppHandle) -> std::sync::Arc<dyn gu_core::Storage> {
                     })
                     .collect(),
                 Err(e) => {
-                    tracing::warn!("SAF list of {document}: {e}");
+                    log_saf("list", document, &e.to_string());
                     Vec::new()
                 }
             }
@@ -166,7 +213,17 @@ pub fn storage(app: AppHandle) -> std::sync::Arc<dyn gu_core::Storage> {
             match self.0.gu_android().read_head(document, n) {
                 Ok(head) => head,
                 Err(e) => {
-                    tracing::warn!("SAF read of {document}: {e}");
+                    log_saf("read", document, &e.to_string());
+                    None
+                }
+            }
+        }
+
+        fn open(&self, document: &str) -> Option<std::fs::File> {
+            match self.0.gu_android().open_document(document) {
+                Ok(file) => file,
+                Err(e) => {
+                    tracing::warn!("SAF open of {document}: {e}");
                     None
                 }
             }
@@ -192,12 +249,35 @@ pub fn android_install_host(
     app: AppHandle,
 ) -> std::sync::Arc<dyn gu_install::android::AndroidInstallHost> {
     use gu_android::GuAndroidExt;
-    use gu_install::android::{AndroidInstallHost, AndroidInstallStart};
+    use gu_install::android::{AndroidInstallHost, AndroidInstallStart, InstallEnd};
     use std::path::Path;
 
     struct AndroidInstaller(AppHandle);
 
     impl AndroidInstallHost for AndroidInstaller {
+        fn can_install(&self) -> bool {
+            self.0
+                .gu_android()
+                .install_state("")
+                .is_ok_and(|s| s.can_install)
+        }
+
+        fn in_front(&self) -> bool {
+            self.0
+                .gu_android()
+                .install_state("")
+                .map_or(true, |s| s.in_front)
+        }
+
+        fn install_result(&self, package: &str) -> Option<InstallEnd> {
+            let end = self.0.gu_android().install_state(package).ok()?.result?;
+            Some(match end.as_str() {
+                "installed" => InstallEnd::Installed,
+                "declined" => InstallEnd::Declined,
+                other => InstallEnd::Failed(other.trim_start_matches("failed: ").to_string()),
+            })
+        }
+
         fn install_apk(&self, path: &Path) -> Result<AndroidInstallStart, String> {
             match self.0.gu_android().install_apk(&path.to_string_lossy()) {
                 Ok(()) => Ok(AndroidInstallStart::Started),
@@ -240,6 +320,87 @@ pub fn android_install(app: AppHandle, id: String, channel: String) -> Result<()
         let _ = (app, id, channel);
         Err("installing emulators is Android only".into())
     }
+}
+
+/// Opens RetroArch itself, to download a core (its first start also asks its permissions).
+#[tauri::command(async)]
+pub fn android_open_retroarch(app: AppHandle) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    {
+        use gu_android::GuAndroidExt;
+        let packages = app.gu_android().packages()?;
+        let package = packages
+            .into_iter()
+            .find(|p| p == "com.retroarch" || p.starts_with("com.retroarch."))
+            .ok_or("RetroArch is not installed")?;
+        app.gu_android().launch_intent(&gu_launcher::IntentSpec {
+            package,
+            activity: None,
+            action: None,
+            category: None,
+            mime: None,
+            data: None,
+            extras: Default::default(),
+            flags: Vec::new(),
+            grant_read: false,
+        })
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        Err("this RetroArch is Android only".into())
+    }
+}
+
+/// The player says RetroArch has this core: games start in it from now on.
+#[tauri::command(async)]
+pub fn retroarch_core_ready(app: AppHandle, core: String) -> Result<(), String> {
+    use tauri::Manager;
+    app.state::<crate::state::AppState>()
+        .set_retroarch_core(&core, true)
+        .map_err(|e| format!("{e:#}"))
+}
+
+/// Android 17+: whether GameUnite may talk to the player's PC. Asked (`ask`) only on the
+/// screens that look for it, where the question makes sense.
+#[tauri::command(async)]
+pub fn local_network(app: AppHandle, ask: bool) -> bool {
+    #[cfg(target_os = "android")]
+    {
+        use gu_android::GuAndroidExt;
+        app.gu_android().local_network(ask).unwrap_or_else(|e| {
+            tracing::warn!("local network permission: {e}");
+            true
+        })
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (app, ask);
+        true
+    }
+}
+
+/// GameUnite's page in Android's settings.
+#[tauri::command]
+pub fn android_open_app_settings(app: AppHandle) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    {
+        use gu_android::GuAndroidExt;
+        app.gu_android().open_app_settings()
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        Err("these settings are Android only".into())
+    }
+}
+
+/// "Later" on the permission question: the emulators waiting for it are not installed.
+#[tauri::command]
+pub fn android_drop_waiting_installs(app: AppHandle) {
+    use tauri::Manager;
+    app.state::<crate::state::AppState>()
+        .drop_waiting_installs();
 }
 
 /// Android's "install unknown apps" screen, for GameUnite itself.

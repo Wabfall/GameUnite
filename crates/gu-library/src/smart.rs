@@ -1,16 +1,19 @@
-//! Smart collections: made from the games' metadata (genres, themes, decades, studios, the best
-//! rated, the never played), refreshed each time the collections are listed. A smart collection
+//! Smart collections: made from the games' titles (series) and metadata (genres, themes, decades,
+//! studios, the best rated, the never played), refreshed each time the collections are listed. A smart collection
 //! with too few games is removed; one the user hid stays hidden while it exists.
 
-use crate::{genre, Library, Result};
+use crate::{genre, series, Library, Result};
 use rusqlite::params;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// Prefix of every smart collection's name (`:` cannot appear in a user's collection).
 pub const SMART_PREFIX: &str = "smart:";
 /// A smart collection needs at least this many games.
 pub const SMART_MIN: usize = 4;
-/// At most this many genres, themes and studios (the biggest ones).
+/// A series needs this many different games.
+pub const SERIES_MIN: usize = 3;
+/// At most this many series, genres, themes and studios (the biggest ones).
+const MAX_SERIES: usize = 16;
 const MAX_GENRES: usize = 12;
 const MAX_THEMES: usize = 12;
 const MAX_STUDIOS: usize = 8;
@@ -66,7 +69,7 @@ impl Library {
     fn wanted_smart(&self) -> Result<Vec<Smart>> {
         let mut stmt = self.conn.prepare(
             "SELECT g.genre, CAST(substr(g.release_date, 1, 4) AS INTEGER), g.developer, g.rating, \
-             COALESCE(u.play_count, 0) FROM games g LEFT JOIN game_user u ON u.game_id = g.id \
+             COALESCE(u.play_count, 0), g.name FROM games g LEFT JOIN game_user u ON u.game_id = g.id \
              WHERE g.hidden = 0 AND g.missing_since IS NULL",
         )?;
         let rows = stmt.query_map([], |r| {
@@ -76,15 +79,22 @@ impl Library {
                 r.get::<_, Option<String>>(2)?,
                 r.get::<_, Option<f64>>(3)?,
                 r.get::<_, i64>(4)?,
+                r.get::<_, String>(5)?,
             ))
         })?;
         let (mut firsts, mut all_parts, mut studios) =
             (Tally::default(), Tally::default(), Tally::default());
+        let mut by_series: BTreeMap<&str, HashSet<String>> = BTreeMap::new();
         let mut decades: BTreeMap<i64, usize> = BTreeMap::new();
         let (mut top, mut unplayed, mut played, mut total) = (0, 0, 0, 0);
         for row in rows {
-            let (genre, year, dev, rating, plays) = row?;
+            let (genre, year, dev, rating, plays, title) = row?;
             total += 1;
+            for s in series::of(&title) {
+                // The copies of a game on several consoles are one game.
+                let key = gu_core::title::copy_key(&title);
+                by_series.entry(s.name).or_default().insert(key);
+            }
             if let Some(g) = genre.as_deref() {
                 let parts = genre::parts(g);
                 if let Some(first) = parts.first() {
@@ -123,6 +133,25 @@ impl Library {
                 name: format!("{SMART_PREFIX}unplayed"),
                 group: "picks",
                 rules: serde_json::json!({ "filter": { "neverPlayed": true } }),
+            });
+        }
+        // The player's own collection of that name (ES-DE's `Mario`) does the job already.
+        let own: HashSet<String> = self
+            .conn
+            .prepare("SELECT lower(name) FROM collections WHERE kind <> 'auto'")?
+            .query_map([], |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        let mut series: Vec<(&str, usize)> = by_series
+            .into_iter()
+            .map(|(name, titles)| (name, titles.len()))
+            .filter(|(name, n)| *n >= SERIES_MIN && !own.contains(&name.to_lowercase()))
+            .collect();
+        series.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(b.0)));
+        for (name, _) in series.into_iter().take(MAX_SERIES) {
+            out.push(Smart {
+                name: format!("{SMART_PREFIX}series:{name}"),
+                group: "series",
+                rules: serde_json::json!({ "auto": "series", "series": name }),
             });
         }
         // Genres: the first part of a genre text; themes: the other parts (Football, Kart…).
@@ -247,6 +276,40 @@ mod tests {
             .filter(|c| c.name.starts_with(SMART_PREFIX))
             .map(|c| (c.name, c.game_count))
             .collect()
+    }
+
+    #[test]
+    fn three_games_of_a_series_make_a_collection() {
+        let g = |name: &str| game(name, "", "", "", 0.0);
+        let mut lib = lib(vec![
+            g("Super Mario World"),
+            g("Mario Kart: Double Dash!!"),
+            g("New SUPER MARIO BROS. 2"),
+            g("Marionette"),
+            g("Yoshi's Island"),
+            g("Yoshi's Story"),
+            g("Pokémon Émeraude"),
+            g("Pokémon Diamant"),
+            g("Pokémon - Platine"),
+            g("Tetris"),
+            g("Tetris (JUE)"),
+        ]);
+        lib.refresh_smart_collections().unwrap();
+        let series = |lib: &Library| -> Vec<(String, i64)> {
+            let mut v = smart(lib);
+            v.retain(|(n, _)| n.starts_with("smart:series:"));
+            v
+        };
+        let both = [
+            ("smart:series:Mario".to_string(), 3),
+            ("smart:series:Pokémon".to_string(), 3),
+        ];
+        assert_eq!(series(&lib), both);
+
+        // The player's own Mario collection: no second one beside it.
+        lib.create_collection("Mario").unwrap();
+        lib.refresh_smart_collections().unwrap();
+        assert_eq!(series(&lib), both[1..]);
     }
 
     #[test]

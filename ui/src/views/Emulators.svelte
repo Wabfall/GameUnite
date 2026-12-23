@@ -24,7 +24,6 @@
   let failed = $state(false);
   let searching = $state(false);
   let checking = $state(false);
-  let permissionPending = $state<string | null>(null);
   const android = $derived(ui.capabilities?.platform === "android");
   type Gatekeeper = { id: string; name: string; bundle: string; status: string };
   let gatekeeper = $state<Gatekeeper | null>(null);
@@ -58,11 +57,6 @@
   onMount(() => {
     const off = events.installProgress((p) => {
       if (p.job) return;
-      if (p.lastError === "needsPermission" && permissionPending) {
-        const id = permissionPending;
-        permissionPending = null;
-        void needsPermission(id);
-      }
       void load();
     });
     // The APK's result comes once the user confirmed in Android's installer.
@@ -182,7 +176,7 @@
         await ui.openModal({
           kind: "report",
           title: r.name,
-          text: [r.policyNote, t("emu.guided.how")].filter(Boolean).join("\n\n"),
+          text: [android ? "" : r.policyNote, t("emu.guided.how")].filter(Boolean).join("\n\n"),
           lines: [],
         });
         await api.guidedInstall(r.id);
@@ -199,25 +193,7 @@
 
   async function installAndroid(r: EmulatorRow, channel: AndroidInstallChannel) {
     try {
-      // Only the APK can come back asking for "install unknown apps".
-      permissionPending = channel === "apk" ? r.id : null;
       await api.androidInstall(r.id, channel);
-    } catch (e) {
-      permissionPending = null;
-      ui.notify(ui.errorText(e));
-    }
-  }
-
-  async function needsPermission(id: string) {
-    const name = rows.find((r) => r.id === id)?.name ?? id;
-    await ui.openModal({
-      kind: "report",
-      title: t("emu.android.permissionTitle", { name }),
-      text: t("emu.android.needsPermission"),
-      lines: [],
-    });
-    try {
-      await api.androidOpenUnknownSources();
     } catch (e) {
       ui.notify(ui.errorText(e));
     }
@@ -258,7 +234,7 @@
             <span>{row.license}</span>
             <span class="dot">{statusLine(row)}</span>
           </div>
-          {#if row.policyNote}<p class="note">{row.policyNote}</p>{/if}
+          {#if row.policyNote && !android}<p class="note">{row.policyNote}</p>{/if}
         </div>
         {#if gatekeeper && gatekeeper.id === row.id}
           <div class="set-panel wide" data-emu-gatekeeper={gatekeeper.id}>

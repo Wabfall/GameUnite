@@ -120,9 +120,11 @@ test.describe("language setting", () => {
     await expect(gu.page.locator("html")).toHaveAttribute("lang", "de-DE");
     expect(gu.settings().language).toBe("de");
 
+    // The settings are open again, on the same section, with the focus on it.
+    await expect(gu.view.locator('.set-sec[data-sec="interface"]')).toHaveClass(/\bon\b/);
+    await expect(gu.view.locator('.set-sec[data-sec="interface"]')).toHaveClass(/\bf\b/);
+
     // Back to the system's language: the setting is cleared.
-    await gu.page.locator('.top [data-act="settings"]').click();
-    await gu.view.locator('.set-sec[data-sec="interface"]').click();
     await gu.view.locator('.set-panel .set-item[data-item="language"]').first().click();
     await gu.pick(de["set.language.system"]);
     await expect.poll(() => gu.settings().language ?? null, { timeout: 15_000 }).toBeNull();

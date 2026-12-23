@@ -11,6 +11,17 @@ export const SECTION_GROUPS = [
   { id: "system", sections: ["startup", "remote", "host", "advanced", "about"] },
 ] as const;
 export type SectionId = (typeof SECTION_GROUPS)[number]["sections"][number];
+/** A phone has no PC stores to read, shares nothing, and opens neither folders nor scripts. */
+const NOT_ON_ANDROID: ReadonlySet<SectionId> = new Set(["stores", "host", "advanced"]);
+
+/** The groups this device shows. */
+export function sectionGroups(platform: string | undefined): { id: string; sections: SectionId[] }[] {
+  return SECTION_GROUPS.map((g) => ({
+    id: g.id,
+    sections: (g.sections as readonly SectionId[]).filter((s) => platform !== "android" || !NOT_ON_ANDROID.has(s)),
+  }));
+}
+
 /** The sections in order (LB / RB walk through them). */
 export const SECTIONS: readonly SectionId[] = SECTION_GROUPS.flatMap((g) => g.sections);
 

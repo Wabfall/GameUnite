@@ -1,12 +1,18 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { setLanguage } from "./i18n";
-import { ago, duration, formatDate, gamesCount, players, stars, statusLine } from "./format";
+import { ago, duration, formatDate, gamesCount, players, splitCopy, stars, statusLine } from "./format";
 
 const NOW = Date.UTC(2026, 10, 11, 12, 0, 0);
 const S = NOW / 1000;
 
 describe("format (fr)", () => {
   beforeEach(() => setLanguage("fr"));
+
+  it("keeps the region of a copy apart from its name", () => {
+    expect(splitCopy("Super Mario World (Europe)")).toEqual(["Super Mario World", "(Europe)"]);
+    expect(splitCopy("Super Mario World")).toEqual(["Super Mario World", ""]);
+    expect(splitCopy("(Untitled)")).toEqual(["(Untitled)", ""]);
+  });
 
   it("ago", () => {
     expect(ago(null, NOW)).toBe("");

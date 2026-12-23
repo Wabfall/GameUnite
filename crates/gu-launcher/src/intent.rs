@@ -350,7 +350,8 @@ fn split_array(value: &str) -> Vec<String> {
 }
 
 fn is_content_uri(value: &str) -> bool {
-    value.starts_with("content://")
+    // `saf://`: a document of a granted folder, the way RetroArch names it.
+    value.starts_with("content://") || value.starts_with("saf://content:")
 }
 
 fn extra_has_content_uri(extra: &Extra) -> bool {

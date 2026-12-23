@@ -5,7 +5,8 @@ import type { InstallOffer } from "./InstallOffer";
 
 export type LaunchFailure = { id: number, name: string, kind: FailureKind, message: string, 
 /**
- * Paths tried for a missing emulator or core.
+ * Paths tried for a missing emulator or core; the core alone, as its file is named, when
+ * RetroArch keeps its folder to itself.
  */
 tried: Array<string>, 
 /**

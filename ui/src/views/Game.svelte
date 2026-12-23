@@ -344,7 +344,13 @@
           {#if d.romIssue}
             <!-- Told before launching: the emulator would only show its own error. -->
             <p class="g-note rom-issue" data-rom-issue={d.romIssue}>
-              {t(d.romIssue === "empty" ? "game.warn.rom_empty" : "game.warn.rom_encrypted")}
+              {t(
+                d.romIssue === "empty"
+                  ? "game.warn.rom_empty"
+                  : d.romIssue === "installer-3ds"
+                    ? "game.warn.rom_installer"
+                    : "game.warn.rom_encrypted",
+              )}
             </p>
           {/if}
           {#if d.localRunner}<p class="g-note">{t("androidApps.note")}</p>{/if}

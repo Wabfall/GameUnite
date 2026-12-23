@@ -154,6 +154,15 @@ impl Http for FakeHttp {
     fn get(&self, url: &str) -> Result<Response, String> {
         self.calls.lock().unwrap().push(url.to_string());
         let routes = self.routes.lock().unwrap();
+        // Status 0: the network is cut.
+        if routes
+            .iter()
+            .rev()
+            .find(|(p, ..)| url.contains(p.as_str()))
+            .is_some_and(|(_, status, _)| *status == 0)
+        {
+            return Err("error sending request".into());
+        }
         Ok(routes
             .iter()
             .rev()
@@ -175,6 +184,15 @@ impl Http for FakeHttp {
             .unwrap()
             .push(format!("POST {url} {}", body.join("&")));
         let routes = self.routes.lock().unwrap();
+        // Status 0: the network is cut.
+        if routes
+            .iter()
+            .rev()
+            .find(|(p, ..)| url.contains(p.as_str()))
+            .is_some_and(|(_, status, _)| *status == 0)
+        {
+            return Err("error sending request".into());
+        }
         Ok(routes
             .iter()
             .rev()

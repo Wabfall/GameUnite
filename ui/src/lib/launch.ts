@@ -64,9 +64,13 @@ export function failureView(f: LaunchFailure): LaunchErrorView {
         ? t("launch.blocked", { message: f.message })
         : f.kind === "empty_file"
           ? t("game.warn.rom_empty")
-          : f.kind === "architecture" && f.arch
-            ? t("launch.arch", { emulator: f.arch.emulator, runs: f.arch.runs, core: f.arch.core })
-            : f.message;
+          : f.kind === "closed_right_away"
+            ? t("launch.closed_right_away")
+            : f.kind === "needs_path"
+              ? t("launch.needs_path")
+              : f.kind === "architecture" && f.arch
+                ? t("launch.arch", { emulator: f.arch.emulator, runs: f.arch.runs, core: f.arch.core })
+                : f.message;
   return {
     id: f.id,
     name: f.name,
@@ -127,6 +131,21 @@ export function emulatorOptions(c: EmulatorChoice): ChoiceOption[] {
       disabled: !o.available,
       on: o.label === c.chosen,
     })),
+  ];
+}
+
+/** The core RetroArch lacks, as its file is named; null for any other failure. */
+export function missingCore(f: LaunchFailure): string | null {
+  return f.kind === "core_missing" || f.kind === "core_unknown" ? (f.tried[0] ?? null) : null;
+}
+
+/** RetroArch lacks a core: where to get it, then the game, or another emulator. */
+export function coreOptions(f: LaunchFailure): ChoiceOption[] {
+  return [
+    { id: "open", label: t("launch.core.open"), detail: t("launch.core.steps", { core: f.message }) },
+    // GameUnite cannot see the cores of every RetroArch: the player says it once.
+    ...(f.kind === "core_unknown" ? [{ id: "ready", label: t("launch.core.ready", { name: f.name }) }] : []),
+    ...f.alternatives.slice(0, 3).map((a) => ({ id: `with:${a}`, label: t("launch.try", { name: a }) })),
   ];
 }
 

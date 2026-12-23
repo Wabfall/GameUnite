@@ -11,4 +11,8 @@ paths: Record<string, string>,
 /**
  * Folders searched in addition to the common ones.
  */
-extraDirs: string[], };
+extraDirs: string[], 
+/**
+ * Android: RetroArch cores the player said are installed; GameUnite cannot see them.
+ */
+retroarchCores: Array<string>, };

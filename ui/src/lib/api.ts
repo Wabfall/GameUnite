@@ -32,6 +32,7 @@ import type { HomeRow } from "./bindings/HomeRow";
 import type { HomeSpec } from "./bindings/HomeSpec";
 import type { HostDownloadsView } from "./bindings/HostDownloadsView";
 import type { InputMap } from "./bindings/InputMap";
+import type { InstallFailure } from "./bindings/InstallFailure";
 import type { InstallProgress } from "./bindings/InstallProgress";
 import type { InstallTarget } from "./bindings/InstallTarget";
 import type { Kind } from "./bindings/Kind";
@@ -250,6 +251,11 @@ export const api = {
   /** Android: Play Store, F-Droid or the official APK, through the install thread. */
   androidInstall: (id: string, channel: AndroidInstallChannel) => invoke<void>("android_install", { id, channel }),
   /** Android: opens the "install unknown apps" screen for GameUnite. */
+  localNetwork: (ask: boolean) => invoke<boolean>("local_network", { ask }),
+  androidOpenAppSettings: () => invoke<void>("android_open_app_settings"),
+  androidOpenRetroarch: () => invoke<void>("android_open_retroarch"),
+  retroarchCoreReady: (core: string) => invoke<void>("retroarch_core_ready", { core }),
+  androidDropWaitingInstalls: () => invoke<void>("android_drop_waiting_installs"),
   androidOpenUnknownSources: () => invoke<void>("android_open_unknown_sources"),
   /** Desktop: ends GameUnite (Menu › Quit). */
   quitApp: () => invoke<void>("quit_app"),
@@ -271,6 +277,7 @@ export const api = {
   remoteStatus: () => invoke<RemoteStatus>("remote_status"),
   remoteDevices: () => invoke<DeviceView[]>("remote_devices"),
   /** The pairing code waiting on this host, if any. */
+  importRunning: () => invoke<boolean>("import_running"),
   remotePairingPending: () => invoke<PairingCode | null>("remote_pairing_pending"),
   remoteRevoke: (id: string) => invoke<void>("remote_revoke", { id }),
   remoteApolloStatus: () => invoke<ApolloStatus>("remote_apollo_status"),
@@ -326,6 +333,8 @@ export const events = {
   downloadFinished: on<DownloadFinished>("download-finished"),
   appPaused: on<null>("app-paused"),
   appResumed: on<null>("app-resumed"),
+  installPermission: on<string[]>("install-permission"),
+  installFailed: on<InstallFailure>("install-failed"),
   androidInstallResult: on<AndroidInstallResult>("android-install-result"),
   phoneFormDone: on<PhoneFormDone>("phone_form_done"),
 };

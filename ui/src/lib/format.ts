@@ -55,3 +55,10 @@ export function statusLine(
     .filter(Boolean)
     .join(" · ");
 }
+
+/** A game's name and, apart, the region or version that tells its copies apart: a caption cut
+ * short still shows it. `Super Mario World (Europe)` → `["Super Mario World", "(Europe)"]`. */
+export function splitCopy(name: string): [string, string] {
+  const m = /^(.*\S)\s+(\([^()]{1,24}\))$/.exec(name);
+  return m ? [m[1], m[2]] : [name, ""];
+}

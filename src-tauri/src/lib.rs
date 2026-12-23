@@ -121,6 +121,14 @@ fn android_boot(app: &tauri::App) -> anyhow::Result<()> {
     if std::env::var_os("GAMEUNITE_HOME").is_none() {
         std::env::set_var("GAMEUNITE_HOME", &files);
     }
+    match app.gu_android().display() {
+        Ok(d) => gu_quality::hardware::set_display(gu_quality::Display {
+            width: d.width,
+            height: d.height,
+            hz: d.hz,
+        }),
+        Err(e) => tracing::warn!("screen size: {e}"),
+    }
     let had_settings = paths.settings_path().is_file();
     let state = AppState::load(paths)?;
     commands_setup::ensure_state(&state, had_settings);
@@ -411,12 +419,18 @@ pub fn run() {
             commands_android::set_home_app,
             commands_android::set_orientation,
             commands_android::android_resumed,
+            commands::import_running,
             #[cfg(target_os = "android")]
             commands_update_android::check_update,
             #[cfg(target_os = "android")]
             commands_update_android::install_update,
             commands_android::android_install,
             commands_android::android_open_unknown_sources,
+            commands_android::android_drop_waiting_installs,
+            commands_android::android_open_retroarch,
+            commands_android::local_network,
+            commands_android::android_open_app_settings,
+            commands_android::retroarch_core_ready,
             commands_android::android_open_usage_access,
             commands_android::android_move_to_back,
         ])

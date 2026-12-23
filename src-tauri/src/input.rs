@@ -40,6 +40,10 @@ fn beep() {
 fn beep() {}
 
 pub fn start(app: AppHandle) {
+    // Interface tests send their own pads: one plugged into this machine would change the screens.
+    if std::env::var_os("GU_TEST_NO_PADS").is_some() {
+        return;
+    }
     let state = app.state::<AppState>();
     let config = gu_app::settings::input_config(&state.settings());
     // Mappings the user adds for pads no database knows (SDL `gamecontrollerdb.txt` format).

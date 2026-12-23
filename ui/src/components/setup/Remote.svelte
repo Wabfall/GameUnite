@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { onMount } from "svelte";
+  import { api } from "../../lib/api";
   import type { ClientHostView } from "../../lib/bindings/ClientHostView";
   import type { FoundHostView } from "../../lib/bindings/FoundHostView";
   import { t } from "../../lib/i18n";
@@ -9,9 +11,18 @@
   const paired = $derived(((info ?? {}).paired ?? []) as ClientHostView[]);
   let searching = $state(false);
 
+  let allowed = $state(true);
+
+  // Android 17+ hides the PC until the player allows it: asked here, where they look for it.
+  onMount(async () => {
+    const before = await api.localNetwork(false).catch(() => true);
+    if (!before) await search();
+  });
+
   async function search() {
     searching = true;
     try {
+      allowed = await api.localNetwork(true).catch(() => true);
       await reload();
     } finally {
       searching = false;
@@ -34,6 +45,16 @@
 <div class="setup-card">
   {#if info === undefined || searching}
     <p class="note inset">{t("setup.remote.searching")}</p>
+  {:else if !allowed}
+    <p class="note inset">{t("remote.network.denied")}</p>
+    <button
+      class="fx set-item"
+      data-remote-action="settings"
+      tabindex="-1"
+      onclick={() => void actions.openAppSettings()}
+    >
+      <span>{t("emu.android.permission.open")}</span>
+    </button>
   {:else if !found.length}
     <p class="note inset">{t("setup.remote.none")}</p>
   {/if}

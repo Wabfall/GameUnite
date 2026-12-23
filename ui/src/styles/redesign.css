@@ -134,8 +134,8 @@
 /* ---------- dialogs: one pattern for every pop-up ---------- */
 .modal-wrap {
   background: rgba(var(--ink-rgb), 0.45);
-  backdrop-filter: blur(22px) saturate(1.2);
   -webkit-backdrop-filter: blur(22px) saturate(1.2);
+  backdrop-filter: blur(22px) saturate(1.2);
 }
 .panel {
   border-radius: calc(32px * var(--rk));
@@ -219,8 +219,8 @@
 }
 .set-item {
   background: var(--glass);
-  backdrop-filter: blur(30px);
   -webkit-backdrop-filter: blur(30px);
+  backdrop-filter: blur(30px);
 }
 .set-item small {
   font-size: calc(15px * var(--fs));
@@ -275,8 +275,8 @@
   padding: 12px;
   border-radius: calc(16px * var(--rk));
   background: transparent;
-  backdrop-filter: none;
   -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.06);
 }
 .set-items {
@@ -302,8 +302,8 @@
 /* ---------- downloads ---------- */
 .downloads .dl-current {
   border-radius: calc(16px * var(--rk));
-  backdrop-filter: blur(30px);
   -webkit-backdrop-filter: blur(30px);
+  backdrop-filter: blur(30px);
 }
 .dl-info h2 {
   font-weight: 800;
@@ -369,8 +369,8 @@
   display: grid;
   place-items: center;
   background: var(--glass);
-  backdrop-filter: blur(30px) saturate(1.4);
   -webkit-backdrop-filter: blur(30px) saturate(1.4);
+  backdrop-filter: blur(30px) saturate(1.4);
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.08),
     0 40px 80px rgba(0, 0, 0, 0.35);
@@ -531,6 +531,24 @@
     0 0 0 3px var(--accent),
     0 22px 50px rgba(0, 0, 0, 0.55);
 }
+.st-theme .st-draw {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6%;
+  align-items: end;
+  padding: 0 8% 8%;
+  background: linear-gradient(0deg, var(--ink) 6%, rgba(var(--ink-rgb), 0.3));
+}
+.st-theme .st-draw i {
+  aspect-ratio: 16 / 9;
+  border-radius: calc(4px * var(--rk));
+  background: var(--glass-hi);
+}
+.st-theme .st-draw i:first-child {
+  box-shadow: 0 0 0 2px var(--accent);
+}
 .st-theme .card .gu-check {
   position: absolute;
   top: 8px;
@@ -655,8 +673,8 @@ body:has(.modal-wrap.drawer) .hints {
   padding: 0 22px;
   border-radius: calc(18px * var(--rk));
   background: var(--glass);
-  backdrop-filter: blur(30px);
   -webkit-backdrop-filter: blur(30px);
+  backdrop-filter: blur(30px);
   font-size: calc(22px * var(--fs));
   font-weight: 600;
   width: fit-content;

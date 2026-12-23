@@ -265,6 +265,8 @@ struct Rules {
     decade: Option<i64>,
     /// `auto: studio`: the developer, exactly.
     studio: Option<String>,
+    /// `auto: series`: its name in the table of `series.rs`.
+    series: Option<String>,
     filter: Option<GameFilter>,
     sort: Option<SortBy>,
 }
@@ -567,6 +569,10 @@ impl Library {
                     let s = rules.studio.as_deref().unwrap_or("").replace('\'', "''");
                     extra = Some(format!("trim(g.developer) = '{s}' COLLATE NOCASE"));
                 }
+                Some("series") => {
+                    own_sort = SortBy::ReleaseDesc;
+                    extra = Some(crate::series::sql(rules.series.as_deref().unwrap_or("")));
+                }
                 _ => {}
             }
         }
@@ -838,6 +844,8 @@ impl Library {
                 Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
             })?
             .collect::<rusqlite::Result<_>>()?;
+        // Neighbours never show the same picture ("All games" and "Best rated" would).
+        let mut shown = std::collections::HashSet::new();
         rows.into_iter()
             .map(|(id, name, kind, group_name, hidden)| {
                 let all = GameQuery {
@@ -848,9 +856,18 @@ impl Library {
                     collection: Some(id),
                     with_art: true,
                     sort: SortBy::RatingDesc,
-                    limit: 1,
+                    limit: ART_CHOICES,
                     ..GameQuery::default()
                 };
+                let art = self.list_games(&art)?;
+                // By title: two copies of a game have the same picture.
+                let title = |g: &GameSummary| gu_core::title::copy_key(&g.name);
+                let art = art
+                    .iter()
+                    .find(|g| !shown.contains(&title(g)))
+                    .or(art.first());
+                shown.extend(art.map(title));
+                let art_game = art.map(|g| g.id);
                 Ok(CollectionRow {
                     id,
                     name,
@@ -858,7 +875,7 @@ impl Library {
                     group_name,
                     hidden,
                     game_count: self.count_games(&all)?,
-                    art_game: self.list_games(&art)?.first().map(|g| g.id),
+                    art_game,
                 })
             })
             .collect()
@@ -876,6 +893,9 @@ impl Library {
         Ok(on)
     }
 }
+
+/// How many illustrated games a collection looks through for a picture of its own.
+const ART_CHOICES: u32 = 24;
 
 /// The store games' system, and ES-DE's Windows system (its `.bat` and `.lnk` shortcuts).
 const PC_SYSTEM: &str = "pcgames";
@@ -1213,6 +1233,59 @@ mod tests {
                 .art_game,
             bomber
         );
+    }
+
+    #[test]
+    fn collections_do_not_share_a_picture_while_there_are_others() {
+        let mut lib = lib();
+        let batch = |games: Vec<ImportGame>| ImportBatch {
+            systems: vec![ImportSystem {
+                info: SystemInfo {
+                    id: "gba".into(),
+                    name: "GBA".into(),
+                    full_name: "gba".into(),
+                    manufacturer: None,
+                    year: None,
+                    rom_dir: PathBuf::new(),
+                    extensions: vec![],
+                    platform_ids: vec![],
+                    sort_order: 0,
+                    hidden: false,
+                },
+                alt_emulator: None,
+                games,
+            }],
+            collections: ["Portable", "Rainy days"]
+                .iter()
+                .map(|name| ImportCollection {
+                    name: (*name).into(),
+                    games: ["Advance Wars", "Golden Sun", "Metroid Fusion"]
+                        .iter()
+                        .map(|g| ("gba".into(), format!("{g}.gba")))
+                        .collect(),
+                })
+                .collect(),
+        };
+        let games = ["Advance Wars", "Golden Sun", "Metroid Fusion"]
+            .iter()
+            .enumerate()
+            .map(|(i, name)| {
+                let mut g = ImportGame::new(format!("{name}.gba"), *name, "esde");
+                g.meta.rating = Some(0.9 - i as f32 / 10.0);
+                g.media = vec![(MediaKind::Fanart, PathBuf::from(format!("D:/m/{i}.jpg")))];
+                g
+            })
+            .collect();
+        lib.apply_import(&batch(games), 2).unwrap();
+        let arts: Vec<GameId> = lib
+            .collections(false)
+            .unwrap()
+            .into_iter()
+            .filter(|c| c.name == "Portable" || c.name == "Rainy days")
+            .filter_map(|c| c.art_game)
+            .collect();
+        assert_eq!(arts.len(), 2);
+        assert_ne!(arts[0], arts[1]);
     }
 
     #[test]

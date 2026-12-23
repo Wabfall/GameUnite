@@ -87,6 +87,22 @@ impl Loc {
         }
     }
 
+    /// The folder of a file. `None` at the root of a volume.
+    pub fn parent(&self) -> Option<Loc> {
+        match self {
+            Loc::Path(p) => p.parent().map(|d| Loc::Path(d.to_path_buf())),
+            Loc::Saf { tree, document } => {
+                let (prefix, id) = document.rsplit_once("/document/")?;
+                let id = percent_decode(id);
+                let (dir, _) = id.rsplit_once('/')?;
+                Some(Loc::Saf {
+                    tree: tree.clone(),
+                    document: format!("{prefix}/document/{}", percent_encode(dir)),
+                })
+            }
+        }
+    }
+
     /// `path` ends with `other` (the relative path of a listed entry).
     pub fn ends_with(&self, other: &str) -> bool {
         match self {
@@ -141,6 +157,19 @@ pub trait Storage: Send + Sync {
     fn read_head(&self, file: &Loc, n: usize) -> Option<Vec<u8>>;
     fn display_path(&self, loc: &Loc) -> String;
     fn file_path(&self, loc: &Loc) -> Option<PathBuf>;
+
+    /// The file itself, to read anywhere in it (a zip's list, a disc image's folders).
+    fn open(&self, loc: &Loc) -> Option<std::fs::File> {
+        std::fs::File::open(loc.as_path()?).ok()
+    }
+
+    /// The file or folder is there.
+    fn exists(&self, loc: &Loc) -> bool {
+        match loc {
+            Loc::Path(p) => p.exists(),
+            Loc::Saf { .. } => self.read_head(loc, 1).is_some() || !self.list(loc).is_empty(),
+        }
+    }
 }
 
 /// Local folders and files.
@@ -211,6 +240,10 @@ pub trait SafBridge: Send + Sync {
     fn read_head(&self, document: &str, n: usize) -> Option<Vec<u8>>;
     /// The local path of a document, when the provider is internal or SD storage.
     fn file_path(&self, document: &str) -> Option<PathBuf>;
+    /// The document as a file, when the provider can give one.
+    fn open(&self, _document: &str) -> Option<std::fs::File> {
+        None
+    }
 }
 
 /// A SAF tree read through the Android plugin.
@@ -263,6 +296,13 @@ impl<B: SafBridge> Storage for SafeStorage<B> {
             Loc::Saf { .. } => self.bridge.file_path(loc.document()?),
         }
     }
+
+    fn open(&self, loc: &Loc) -> Option<std::fs::File> {
+        match loc {
+            Loc::Path(_) => FsStorage.open(loc),
+            Loc::Saf { .. } => self.bridge.open(loc.document()?),
+        }
+    }
 }
 
 fn saf_document_id(uri: &str) -> &str {
@@ -300,7 +340,8 @@ fn saf_display(uri: &str) -> String {
     }
 }
 
-fn percent_decode(text: &str) -> String {
+/// `%3A` → `:` in a document URI.
+pub fn percent_decode(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
@@ -343,6 +384,17 @@ fn hex(b: u8) -> Option<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_file_beside_another_is_found_from_it() {
+        let tree = "content://x/tree/primary%3AROMs";
+        let dir = Loc::tree_root(tree).join("psx");
+        assert_eq!(dir.join("Game (Disc 1).cue").parent(), Some(dir.clone()));
+        assert_eq!(
+            Loc::path("/roms/psx/a.cue").parent(),
+            Some(Loc::path("/roms/psx"))
+        );
+    }
 
     #[test]
     fn fs_storage_lists_and_reads_heads() {
