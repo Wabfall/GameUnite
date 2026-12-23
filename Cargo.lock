@@ -2365,6 +2365,7 @@ dependencies = [
  "gu-pcgames",
  "gu-winreg",
  "lnk",
+ "plist",
  "quick-xml",
  "serde",
  "serde_json",

@@ -86,8 +86,8 @@ impl DiscoverEnv for LinuxDiscoverEnv {
             .unwrap_or_default()
     }
 
-    fn file_version(&self, _exe: &Path) -> Option<String> {
-        None
+    fn file_version(&self, exe: &Path) -> Option<String> {
+        crate::version::file_version(exe)
     }
 
     fn uninstall_entries(&self) -> Vec<(String, Option<PathBuf>, Option<PathBuf>)> {
