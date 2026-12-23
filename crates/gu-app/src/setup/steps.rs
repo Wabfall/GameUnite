@@ -121,20 +121,24 @@ pub struct ExistingInfo {
     pub frontends: Vec<ExistingFrontend>,
 }
 
+/// `unread`: ES-DE's games cannot be counted yet (Android asks for their folder at the next step),
+/// so a collection found counts as one even without games.
 pub fn existing_info(
     location: Option<&Path>,
     games: u32,
+    unread: bool,
     last_used: Option<i64>,
     now: i64,
     frontends: Vec<ExistingFrontend>,
 ) -> ExistingInfo {
     let recent = last_used.is_some_and(|at| now - at <= 30 * 86_400 && now - at >= -86_400);
+    let import = games > 0 || (unread && location.is_some());
     ExistingInfo {
         found: location.is_some(),
         location: location.map(|p| p.display().to_string()),
         games,
-        import: games > 0,
-        sync: games > 0 && recent,
+        import,
+        sync: import && recent,
         frontends,
     }
 }
@@ -234,7 +238,9 @@ pub fn android_emulators_info(
             let entry = catalog
                 .emulators()
                 .find(|c| c.systems.iter().any(|s| s == system) && !android_channels(c).is_empty())
-                .or_else(|| catalog.entry("retroarch").filter(|_| e.retroarch));
+                .or_else(|| catalog.entry("retroarch").filter(|_| e.retroarch))
+                // Already there: only its core is missing, which is downloaded in RetroArch.
+                .filter(|c| e.core_missing.is_none() || c.id != "retroarch");
             let present = e.installed.is_some();
             let guided = entry.is_some_and(|c| c.policy == gu_install::Policy::Guided);
             EmulatorSystemInfo {
@@ -247,6 +253,9 @@ pub fn android_emulators_info(
                 note: match (e.installed, entry) {
                     (Some(name), _) => name,
                     (None, Some(c)) => c.name.clone(),
+                    (None, None) if e.core_missing.is_some() => {
+                        format!("RetroArch ({})", e.core_missing.unwrap_or_default())
+                    }
                     (None, None) => e.apps.into_iter().take(3).collect::<Vec<_>>().join(", "),
                 },
                 channels: entry.map(android_channels).unwrap_or_default(),
@@ -482,18 +491,37 @@ mod tests {
     fn existing_esde_is_imported_and_synced_only_when_recent() {
         let dir = Path::new(r"C:\ES-DE");
         let now = 1_000_000_000;
-        let old = existing_info(Some(dir), 120, Some(now - 40 * 86_400), now, Vec::new());
+        let old = existing_info(
+            Some(dir),
+            120,
+            false,
+            Some(now - 40 * 86_400),
+            now,
+            Vec::new(),
+        );
         assert!(old.found && old.import);
         assert!(!old.sync, "used 40 days ago");
 
-        let recent = existing_info(Some(dir), 120, Some(now - 3 * 86_400), now, Vec::new());
+        let recent = existing_info(
+            Some(dir),
+            120,
+            false,
+            Some(now - 3 * 86_400),
+            now,
+            Vec::new(),
+        );
         assert!(recent.import && recent.sync);
 
-        let empty = existing_info(Some(dir), 0, Some(now - 3 * 86_400), now, Vec::new());
+        let empty = existing_info(Some(dir), 0, false, Some(now - 3 * 86_400), now, Vec::new());
         assert!(empty.found && !empty.import && !empty.sync);
 
-        let none = existing_info(None, 0, None, now, Vec::new());
+        let none = existing_info(None, 0, false, None, now, Vec::new());
         assert!(!none.found && !none.import && !none.sync);
+
+        // Android: the games' folder is not chosen yet, nothing could be counted.
+        let unread = existing_info(Some(dir), 0, true, Some(now - 40 * 86_400), now, Vec::new());
+        assert!(unread.import && !unread.sync);
+        assert!(!existing_info(None, 0, true, None, now, Vec::new()).import);
     }
 
     #[test]
@@ -511,7 +539,13 @@ mod tests {
             "nds" => crate::resolve::AndroidEmulators {
                 retroarch: true,
                 apps: vec!["DraStic".into()],
-                installed: None,
+                ..Default::default()
+            },
+            // The Play Store's RetroArch, without a core for it.
+            "nes" => crate::resolve::AndroidEmulators {
+                retroarch: true,
+                core_missing: Some("Mesen".into()),
+                ..Default::default()
             },
             "ps2" => crate::resolve::AndroidEmulators {
                 apps: ["A", "B", "C", "D"].map(String::from).to_vec(),
@@ -523,7 +557,7 @@ mod tests {
             },
             _ => Default::default(),
         };
-        let wanted: Vec<String> = ["nds", "ps2", "gc", "x"].map(String::from).to_vec();
+        let wanted: Vec<String> = ["nds", "ps2", "gc", "x", "nes"].map(String::from).to_vec();
         let info =
             android_emulators_info(&wanted, &emulators, &gu_install::Catalog::embedded()).systems;
         assert!(info[0].install && !info[0].channels.is_empty());
@@ -533,6 +567,8 @@ mod tests {
         assert!(info[2].present);
         assert_eq!(info[2].note, "Dolphin");
         assert!(info[3].note.is_empty(), "nothing runs it here");
+        assert!(info[4].configure_only && !info[4].present && info[4].channels.is_empty());
+        assert_eq!(info[4].note, "RetroArch (Mesen)");
     }
 
     #[test]

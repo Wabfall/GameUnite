@@ -2,11 +2,14 @@
 
 What changes from one GameUnite release to the next. Versions follow [Semantic Versioning](https://semver.org/); a version with a suffix (`0.5.0-rc.1`) is a release candidate, published as a GitHub pre-release and offered as an update only to copies that are release candidates themselves.
 
-## Unreleased
+## 0.5.0-rc.6 (release candidate, 23 December 2026)
 
 ### Fixed
 
 - The setup opens by itself on a first start again: rc.5 took a new device for one already set up.
+- The setup no longer comes back at every start when no ROM folder was chosen, with PC or Android games only.
+- Setup: Android's and the stores' games are no longer counted as a console to prepare, nor as part of an ES-DE collection. On Android, a console whose core RetroArch does not have is no longer said to be ready: the core is named.
+- Android: a page's title is no longer under the Back button in landscape on phones with a camera in the screen's edge, and FullRoid, an emulator, is no longer listed as a game.
 
 ## 0.5.0-rc.5 (release candidate, 23 December 2026)
 

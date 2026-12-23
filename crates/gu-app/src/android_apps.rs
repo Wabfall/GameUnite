@@ -63,12 +63,14 @@ pub fn emulator_packages(rules: &FindRules) -> HashSet<String> {
 
 /// Launchers and streaming clients their authors declare as games: ES-DE, Daijishō, Pegasus,
 /// Beacon, and Moonlight with its variants (Artemis…), which GameUnite uses itself.
-const NOT_GAMES: [&str; 5] = [
+const NOT_GAMES: [&str; 6] = [
     "org.es_de.frontend",
     "com.magneticchen.daijishou",
     "org.pegasus_frontend.android",
     "com.radikal.gamelauncher",
     "com.limelight",
+    // FullRoid, an emulator GameUnite does not start (also its `.pro`).
+    "com.fulldive.extension.fullroid",
 ];
 
 fn is_tool(package: &str) -> bool {
@@ -196,6 +198,7 @@ mod tests {
         let apps = [
             app("org.es_de.frontend", "ES-DE", true),
             app("com.limelight.noir", "Artemis", true),
+            app("com.fulldive.extension.fullroid.pro", "FullRoid X", true),
             app("com.limelightgames.run", "Another", true),
         ];
         let got = select(&apps, &AndroidAppsSettings::default(), &emus(), "x");

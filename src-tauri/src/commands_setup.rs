@@ -25,13 +25,18 @@ fn now() -> i64 {
     chrono::Utc::now().timestamp()
 }
 
+/// A console played with an emulator: not the PC's games, nor Android's.
+fn is_console(id: &str) -> bool {
+    id != gu_app::pipeline::PC_SYSTEM && id != gu_app::android_apps::SYSTEM
+}
+
 fn systems_with_games(state: &AppState) -> Vec<String> {
     let local = state.local_systems().unwrap_or_default();
     state
         .systems()
         .unwrap_or_default()
         .into_iter()
-        .filter(|s: &SystemRow| s.game_count > 0 && local.contains(&s.id))
+        .filter(|s: &SystemRow| s.game_count > 0 && is_console(&s.id) && local.contains(&s.id))
         .map(|s| s.id)
         .collect()
 }
@@ -86,6 +91,16 @@ fn nothing_chosen(state: &AppState) -> bool {
             .unwrap_or(false)
 }
 
+/// A folder the player chose (or ES-DE's) is gone. The default one does not count: it often never
+/// existed, with PC or Android games only, and the setup would open at every start.
+fn chosen_folder_gone(state: &AppState) -> bool {
+    let default = gu_core::paths::default_rom_root(gu_core::platform::current(), state.home());
+    let chosen = !state.settings().library.roots.is_empty();
+    state.library_roots().iter().any(|r| {
+        (chosen || r.path != default) && !gu_app::watch::is_network(&r.path) && !r.path.is_dir()
+    })
+}
+
 /// At start-up: an existing install is not sent to the setup, and a ROM folder that
 /// disappeared is asked again. A missing emulator is not: the player may have declined it, or
 /// it may not exist here (Xenia on a Mac), and the setup would open at every start.
@@ -108,12 +123,7 @@ pub fn ensure_state(state: &AppState, had_settings: bool) {
     if setup.is_existing_install() {
         return;
     }
-    if setup.status(Step::Roms).is_some()
-        && state
-            .library_roots()
-            .iter()
-            .any(|r| !gu_app::watch::is_network(&r.path) && !r.path.is_dir())
-    {
+    if setup.status(Step::Roms).is_some() && chosen_folder_gone(state) {
         setup.reopen(Step::Roms);
     }
     if let Err(e) = save(&path, &setup) {
@@ -179,7 +189,7 @@ fn summary_facts(app: &AppHandle) -> SummaryFacts {
         games: state.count_games(&GameQuery::default()).unwrap_or(0) as u32,
         systems: systems
             .iter()
-            .filter(|s| s.game_count > 0 && s.id != "pcgames")
+            .filter(|s| s.game_count > 0 && is_console(&s.id))
             .count() as u32,
         stores,
         installing: state.install_progress().job.is_some(),
@@ -219,7 +229,14 @@ fn step_info(app: &AppHandle, step: Step) -> anyhow::Result<serde_json::Value> {
         })?,
         Step::Existing => {
             let location = src.location.as_ref().map(|l| l.data_dir.clone());
-            let games = state.count_games(&GameQuery::default()).unwrap_or(0) as u32;
+            // ES-DE's collection: the stores' and the phone's own games are not in it.
+            let games = state
+                .systems()
+                .unwrap_or_default()
+                .iter()
+                .filter(|s| is_console(&s.id))
+                .map(|s| s.game_count as u32)
+                .sum();
             let used = location.as_deref().and_then(last_used);
             let frontends = crate::commands_frontends::detect_frontends(state)
                 .into_iter()
@@ -233,6 +250,7 @@ fn step_info(app: &AppHandle, step: Step) -> anyhow::Result<serde_json::Value> {
             serde_json::to_value(steps::existing_info(
                 location.as_deref(),
                 games,
+                cfg!(target_os = "android"),
                 used,
                 now(),
                 frontends,
@@ -619,6 +637,14 @@ mod tests {
         (state, setup)
     }
 
+    /// The stores' and Android's games need no emulator: neither a console to prepare nor part of
+    /// ES-DE's collection.
+    #[test]
+    fn stores_and_android_games_are_not_consoles() {
+        assert!(is_console("snes") && is_console("n3ds"));
+        assert!(!is_console("pcgames") && !is_console("androidgames"));
+    }
+
     /// The default ROM folder is always in the list, chosen or not: it says nothing about
     /// GameUnite having been used before.
     #[test]
@@ -633,15 +659,61 @@ mod tests {
         assert!(setup.needs_setup(), "an interrupted setup opens again");
     }
 
+    fn choose_folder(dir: &Path, folder: &Path) {
+        let mut settings = gu_app::settings::Settings::default();
+        settings.library.roots = gu_app::roots::effective_roots(&settings, folder);
+        let paths = gu_core::AppPaths::in_dir(dir);
+        paths.ensure_dirs().unwrap();
+        gu_app::settings::save_settings(&paths.settings_path(), &settings).unwrap();
+    }
+
     #[test]
     fn a_chosen_folder_is_not_nothing() {
         let dir = tempfile::tempdir().unwrap();
-        let mut settings = gu_app::settings::Settings::default();
-        settings.library.roots = gu_app::roots::effective_roots(&settings, dir.path());
-        let paths = gu_core::AppPaths::in_dir(dir.path());
-        paths.ensure_dirs().unwrap();
-        gu_app::settings::save_settings(&paths.settings_path(), &settings).unwrap();
+        choose_folder(dir.path(), dir.path());
         let (state, _) = start(dir.path(), true);
         assert!(!nothing_chosen(&state));
+    }
+
+    fn answer_every_step(state: &AppState, status: StepStatus) {
+        let mut setup = SetupState::default();
+        for step in Step::ALL {
+            setup.mark(*step, status, 1);
+        }
+        save(&state.paths.setup_path(), &setup).unwrap();
+    }
+
+    /// With PC or Android games only, there is no ROM folder: nothing disappeared.
+    #[test]
+    fn a_setup_gone_through_without_a_folder_does_not_come_back() {
+        for status in [StepStatus::Done, StepStatus::Skipped] {
+            let dir = tempfile::tempdir().unwrap();
+            // A home of its own, where `ROMs` does not exist.
+            let state = AppState::new(
+                gu_core::AppPaths::in_dir(dir.path()),
+                dir.path().join("home"),
+                gu_app::settings::Settings::default(),
+            )
+            .unwrap();
+            assert!(!state.library_roots()[0].path.exists());
+            answer_every_step(&state, status);
+            ensure_state(&state, true);
+            assert!(!load(&state.paths.setup_path()).needs_setup());
+        }
+    }
+
+    #[test]
+    fn a_chosen_folder_that_disappeared_is_asked_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let roms = dir.path().join("roms");
+        std::fs::create_dir(&roms).unwrap();
+        choose_folder(dir.path(), &roms);
+        let (state, _) = start(dir.path(), false);
+        answer_every_step(&state, StepStatus::Done);
+        ensure_state(&state, true);
+        assert!(!load(&state.paths.setup_path()).needs_setup());
+        std::fs::remove_dir(&roms).unwrap();
+        ensure_state(&state, true);
+        assert_eq!(load(&state.paths.setup_path()).next(), Some(Step::Roms));
     }
 }

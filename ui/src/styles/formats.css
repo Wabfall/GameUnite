@@ -477,9 +477,10 @@
 :root[data-format="narrow"] .grid.colls > * {
   width: 100%;
 }
-/* Landscape: the Back button takes the corner, the title starts beside it. */
+/* Landscape: the Back button takes the corner, the title starts beside it, also when a camera in
+   the screen's edge pushes the button (touch.css). */
 :root[data-format="pocket"] body:has(.page-back) .page.sub .p-head > :is(h1, .eyebrow) {
-  margin-left: 40px;
+  margin-left: calc(env(safe-area-inset-left, 0px) + 60px - var(--gl));
 }
 /* The filters of a list on one line that slides, not over half the page. */
 :root:is([data-format="narrow"], [data-format="pocket"]) .chips.line {

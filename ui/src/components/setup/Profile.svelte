@@ -86,7 +86,8 @@
     {#if found.found || found.games}
       <button class="fx set-item" data-existing="import" tabindex="-1" onclick={() => toggleImport("import")}>
         <span class="setup-row">
-          <span>{t("setup.existing.found", { n: found.games ?? 0 })}</span>
+          <!-- Android has not counted them yet: the games' folder is chosen on the next screen. -->
+          <span>{found.games ? t("setup.existing.found", { n: found.games }) : "ES-DE"}</span>
           {#if found.location}<small>{found.location}</small>{/if}
         </span>
         <i class="toggle" class:on={existing?.import}></i>

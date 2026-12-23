@@ -1,6 +1,7 @@
 // node --test 'scripts/*.test.mjs'   (npm run test:scripts)
 // The fixtures were signed with a throwaway key (`tauri signer generate`), not the project's.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -9,15 +10,16 @@ import { fileURLToPath } from "node:url";
 
 import {
   builtBinaries,
+  checkFile,
   checkSignature,
   hostPlatform,
+  latestJson,
   leaksIn,
-  otherPlatforms,
   parseArgs,
   pathRemapEnv,
   privateNeedles,
   repoSlug,
-  updaterPart,
+  updateFiles,
   windowsBuild,
 } from "./release-local.mjs";
 
@@ -58,38 +60,77 @@ test("garbage is reported, not thrown", async () => {
   assert.equal(await checkSignature(payload, sig, "bm9wZQ=="), "unreadable signature or public key");
 });
 
-test("updater parts have release.yml's shape", () => {
-  const common = { version: "0.5.0", repo: "Wabfall/GameUnite", tag: "v0.5.0", signature: "SIG\n" };
-  const url = (a) => `https://github.com/Wabfall/GameUnite/releases/download/v0.5.0/${a}`;
-  assert.deepEqual(updaterPart({ ...common, platform: "windows", asset: "GameUnite_0.5.0_x64-setup.exe" }), {
-    version: "0.5.0",
-    platforms: {
-      "windows-x86_64": { signature: "SIG", url: url("GameUnite_0.5.0_x64-setup.exe") },
+const complete = [
+  "GameUnite-0.5.0-arm64.apk",
+  "GameUnite-0.5.0-arm64.apk.sha256",
+  "GameUnite.app.tar.gz",
+  "GameUnite.app.tar.gz.sig",
+  "GameUnite_0.5.0_amd64.AppImage",
+  "GameUnite_0.5.0_amd64.AppImage.sig",
+  "GameUnite_0.5.0_universal.dmg",
+  "GameUnite_0.5.0_x64-setup.exe",
+  "GameUnite_0.5.0_x64-setup.exe.sig",
+];
+
+test("a complete release has a file to update from on every platform", () => {
+  assert.deepEqual(updateFiles(complete, "0.5.0"), {
+    files: {
+      windows: "GameUnite_0.5.0_x64-setup.exe",
+      macos: "GameUnite.app.tar.gz",
+      linux: "GameUnite_0.5.0_amd64.AppImage",
+      android: "GameUnite-0.5.0-arm64.apk",
     },
+    missing: [],
   });
-  const mac = updaterPart({ ...common, platform: "macos", asset: "GameUnite.app.tar.gz" });
-  assert.deepEqual(Object.keys(mac.platforms), ["darwin-aarch64", "darwin-x86_64"]);
-  assert.equal(mac.platforms["darwin-x86_64"].url, url("GameUnite.app.tar.gz"));
-  const linux = updaterPart({ ...common, platform: "linux", asset: "a.AppImage" });
-  assert.deepEqual(Object.keys(linux.platforms), ["linux-x86_64"]);
 });
 
-test("otherPlatforms keeps the other machines' entries and drops ours", () => {
-  const latest = {
+test("a platform without its file, its signature or its version is missing", () => {
+  const without = (...gone) => updateFiles(complete.filter((n) => !gone.includes(n)), "0.5.0").missing;
+  // 0.5.0-rc.5: GitHub had no Mac for the macOS job.
+  assert.deepEqual(without("GameUnite.app.tar.gz", "GameUnite.app.tar.gz.sig", "GameUnite_0.5.0_universal.dmg"), ["macos"]);
+  assert.deepEqual(without("GameUnite_0.5.0_x64-setup.exe.sig"), ["windows"]);
+  assert.deepEqual(without("GameUnite-0.5.0-arm64.apk.sha256"), ["android"]);
+  // Left from another version: only the macOS archive has no version in its name.
+  assert.deepEqual(updateFiles(complete, "0.5.1").missing, ["windows", "linux", "android"]);
+  assert.deepEqual(updateFiles([], "0.5.0").missing, ["windows", "macos", "linux", "android"]);
+});
+
+test("latest.json has every desktop platform's key, URL and signature", () => {
+  const url = (a) => `https://github.com/Wabfall/GameUnite/releases/download/v0.5.0/${a}`;
+  const latest = latestJson({
+    version: "0.5.0",
+    repo: "Wabfall/GameUnite",
+    tag: "v0.5.0",
+    signed: {
+      windows: { name: "GameUnite_0.5.0_x64-setup.exe", signature: "W\n" },
+      macos: { name: "GameUnite.app.tar.gz", signature: "M" },
+      linux: { name: "a.AppImage", signature: "L" },
+    },
+    date: new Date("2027-01-12T10:00:00Z"),
+  });
+  assert.deepEqual(latest, {
     version: "0.5.0",
     notes: "GameUnite 0.5.0",
+    pub_date: "2027-01-12T10:00:00.000Z",
     platforms: {
-      "windows-x86_64": { signature: "W", url: "w" },
-      "darwin-aarch64": { signature: "OLD", url: "m" },
-      "darwin-x86_64": { signature: "OLD", url: "m" },
+      "windows-x86_64": { signature: "W", url: url("GameUnite_0.5.0_x64-setup.exe") },
+      "darwin-aarch64": { signature: "M", url: url("GameUnite.app.tar.gz") },
+      "darwin-x86_64": { signature: "M", url: url("GameUnite.app.tar.gz") },
+      "linux-x86_64": { signature: "L", url: url("a.AppImage") },
     },
-  };
-  assert.deepEqual(otherPlatforms(latest, ["darwin-aarch64", "darwin-x86_64"]), {
-    version: "0.5.0",
-    platforms: { "windows-x86_64": { signature: "W", url: "w" } },
   });
-  assert.equal(otherPlatforms(latest, Object.keys(latest.platforms)), null);
-  assert.equal(otherPlatforms(null, ["linux-x86_64"]), null);
+});
+
+test("a release file is checked against its signature or its checksum", async () => {
+  assert.equal(await checkFile("windows", payload, keyA), null);
+  assert.match(await checkFile("windows", payload, keyB), /wrong TAURI_SIGNING_PRIVATE_KEY/);
+  const apk = join(mkdtempSync(join(tmpdir(), "gu-apk-")), "a.apk");
+  writeFileSync(apk, "apk");
+  writeFileSync(`${apk}.sha256`, `${"0".repeat(64)}  a.apk\n`);
+  assert.equal(await checkFile("android", apk, keyA), "the SHA-256 does not match the file");
+  const sum = createHash("sha256").update("apk").digest("hex");
+  writeFileSync(`${apk}.sha256`, `${sum}  a.apk\n`);
+  assert.equal(await checkFile("android", apk, keyA), null);
 });
 
 test("arguments", () => {

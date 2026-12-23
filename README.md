@@ -44,7 +44,13 @@ Download `GameUnite_<version>_x64-setup.exe` from the latest [release](https://g
 
 GameUnite checks for a new version at startup and offers to install it (signed with the project's updater key, verified before installing). Switch it off in Settings › About (`updates.enabled`).
 
-A release is made by pushing a `v<version>` tag: `.github/workflows/release.yml` builds Windows, macOS, Linux and Android, attaches them to the release, and writes one `latest.json` for the updater of every desktop platform.
+A release is made by pushing a `v<version>` tag, and it is all or nothing. `.github/workflows/release.yml`:
+
+1. checks that the tag, the version and the changelog agree and that the checks `main` requires passed on this very code, then creates a draft release;
+2. builds Windows, macOS, Linux and Android onto the draft;
+3. once the four are there, checks every file against its signature or checksum, writes the one `latest.json` of the desktop updaters and makes the release public.
+
+Until then no installed copy is offered anything. When GitHub has no Mac free, the job runs again by itself (`.github/workflows/rerun-no-runner.yml`); the missing platform can also be added from one of the maintainer's machines, as below.
 
 Without GitHub Actions, `scripts/release-local.mjs` does the same from the maintainer's machines. With the tag pushed and checked out, and the signing keys in the environment (the list is at the top of the script), each machine adds its platform to a draft release, one after the other; nothing is offered to installed copies until the draft is published:
 
@@ -56,7 +62,7 @@ scripts/docker/linux-release.sh v0.5.0               # the AppImage from Docker,
 npm run release:local -- v0.5.0 --publish           # once every platform is on the draft
 ```
 
-Windows builds natively on Windows, or cross-compiled from macOS / Linux with [cargo-xwin](https://github.com/rust-cross/cargo-xwin) (`cargo install --locked cargo-xwin`, `brew install nsis llvm`, `rustup target add x86_64-pc-windows-msvc`; it downloads the MSVC CRT and the Windows SDK under their license): install a cross-compiled installer on a Windows PC before publishing. `--dry-run` builds and checks without uploading; `--publish` refuses while a platform is missing (`--allow-missing` to publish anyway). Before uploading, the script checks that the updater signature matches the public key in `tauri.conf.json`: a release signed with another key would offer every installed copy an update it refuses. A version with a suffix (`0.5.0-rc.1`) is published as a pre-release, which the updater does not offer.
+Windows builds natively on Windows, or cross-compiled from macOS / Linux with [cargo-xwin](https://github.com/rust-cross/cargo-xwin) (`cargo install --locked cargo-xwin`, `brew install nsis llvm`, `rustup target add x86_64-pc-windows-msvc`; it downloads the MSVC CRT and the Windows SDK under their license): install a cross-compiled installer on a Windows PC before publishing. `--dry-run` builds and checks without uploading; `--publish` refuses while a platform is missing (`--allow-missing` to publish anyway) or a signature is wrong, and writes `latest.json`. Before uploading, the script checks that the updater signature matches the public key in `tauri.conf.json`: a release signed with another key would offer every installed copy an update it refuses. A version with a suffix (`0.5.0-rc.1`) is published as a pre-release, which the updater does not offer.
 
 ### Android
 
@@ -230,7 +236,7 @@ The built-in Salon theme can be duplicated from Settings › Theme and display t
 
 `npm run tauri build` produces a per-user NSIS installer (no administrator rights) in `target\release\bundle\nsis\`. CI publishes it as the `gameunite-setup` artifact.
 
-Updates are on by default (`updates.enabled`): at startup GameUnite reads the `latest.json` of the latest GitHub release (`updates.endpoint` empty) or the `https://` address set in `updates.endpoint`. The release workflow builds the updater artifacts, signs them with `TAURI_SIGNING_PRIVATE_KEY` (kept out of the repository) and merges one `latest.json` for Windows, macOS and Linux.
+Updates are on by default (`updates.enabled`): at startup GameUnite reads the `latest.json` of the latest GitHub release (`updates.endpoint` empty) or the `https://` address set in `updates.endpoint`. The release workflow builds the updater artifacts, signs them with `TAURI_SIGNING_PRIVATE_KEY` (kept out of the repository) and writes one `latest.json` for Windows, macOS and Linux.
 
 The installers carry `THIRD-PARTY-LICENSES.txt`, the license texts of every library built into GameUnite. `npm run tauri build` regenerates it (`npm run licenses`, `scripts/third-party-licenses.mjs`).
 
@@ -242,6 +248,7 @@ The installers carry `THIRD-PARTY-LICENSES.txt`, the license texts of every libr
 | Lints | `cargo fmt --all --check` and `cargo clippy --workspace --all-targets -- -D warnings` |
 | UI (Vitest, svelte-check) | `npm --prefix ui test` and `npm --prefix ui run check` |
 | End-to-end (Playwright) | `npm run e2e:build` then `npm run e2e` (macOS / Linux: `npm run e2e:build:bridge` then `npm run e2e`) |
+| First start on Android | `node scripts/android-first-start.mjs <debug apk>` (on an emulator only: it erases GameUnite's data) |
 | Performance bench | `npm run perf:build` then `npm run perf` (macOS / Linux: `npm run perf:build:bridge` then `npm run perf`) |
 
 `e2e/` drives the real `gameunite.exe` (Rust core and WebView2) with Playwright, attached to the WebView2 debugging port. Each test generates a test library in ES-DE format (systems, metadata, box art, a collection, a manual, multi-disc games, and fake emulators that play, crash or are missing) and starts GameUnite on it, isolated by `GAMEUNITE_DATA_DIR` (it shares no single instance, start-with-Windows entry or WebView2 profile with your normal install). Controller input goes through the `nav` event emitted by the core; keyboard and mouse are Playwright's. The end-to-end suite runs the UI in French.
@@ -255,7 +262,7 @@ On failure, Playwright screenshots and traces are in `target\e2e-results\` and t
 
 **Performance bench.** `e2e/perf/` generates a library of 3,000 games over 30 systems (`GU_PERF_GAMES` for another size) with media at real sizes, starts an optimised build on it twice (empty, then filled thumbnail cache) and browses it at the controller's repeat rate: every home row, the 1,000-game grid of the biggest system to the end and back. It writes startup times, frame times, long tasks, main-thread time, composited layers, DOM size and the memory of the core and of the webview's processes to `target/perf/<date>-<platform>.json`. Results and how to read them: [docs/performance.md](docs/performance.md). It is not part of CI.
 
-CI runs all of the above (except the performance bench) on `windows-latest` for every push to `main` and every pull request, and builds and checks the code on macOS and Linux.
+CI runs all of the above (except the performance bench) on `windows-latest` for every push to `main` and every pull request, builds and checks the code on macOS and Linux, and installs the Android build on an emulator to check its first start.
 
 ## Privacy
 

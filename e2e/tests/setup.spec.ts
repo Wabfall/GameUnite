@@ -3,9 +3,8 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test, type Gu, type Nav } from "../app";
+import { expect, Gu, start, stop, test, type Nav } from "../app";
 
-test.use({ fresh: true });
 test.describe.configure({ timeout: 90_000 });
 
 async function pressUntilSummary(gu: Gu, nav: Nav): Promise<void> {
@@ -22,6 +21,8 @@ async function pressUntilSummary(gu: Gu, nav: Nav): Promise<void> {
 }
 
 test.describe("première installation", () => {
+  test.use({ fresh: true });
+
   test("A jusqu'au bout installe la collection et ouvre le jeu", async ({ gu }) => {
     await expect(gu.view.locator(".setup")).toBeVisible();
     await pressUntilSummary(gu, "accept");
@@ -93,5 +94,45 @@ test.describe("première installation", () => {
     await gu.pick(/Réglages|Settings/);
     await gu.view.locator('.set-sec[data-sec="about"]').click();
     await expect(gu.view.locator('[data-item="skipped"]')).toContainText(String(skipped));
+  });
+});
+
+// Nothing is written before GameUnite starts: it decides by itself whether to open the setup.
+test.describe("tout premier démarrage", () => {
+  test.use({ untouched: true });
+
+  test("l'assistant s'ouvre, revient s'il est interrompu, puis ne revient plus", async ({ gu }) => {
+    await expect(gu.view.locator(".setup")).toBeVisible();
+    gu.quitting = true;
+    await stop({ child: gu.child, page: gu.page, browser: gu.page.context().browser()! });
+
+    /** GameUnite started again on the same data folder. */
+    const again = async (n: number, check: (gu: Gu) => Promise<void>) => {
+      const r = await start(gu.fx, 9_800 + test.info().parallelIndex * 5 + n, {
+        GAMEUNITE_HOME: join(gu.fx.root, "home"),
+        // WebView2 lets go of its profile a moment after the process ends.
+        WEBVIEW2_USER_DATA_FOLDER: join(gu.fx.root, `webview-${n}`),
+      });
+      try {
+        await check(new Gu(r.page, gu.fx, r.child));
+      } finally {
+        await stop(r);
+      }
+    };
+
+    await again(1, async (gu) => {
+      await expect(gu.view.locator(".setup")).toBeVisible({ timeout: 20_000 });
+      // No ROM folder is chosen: the default one, which does not exist, must not be asked again.
+      await pressUntilSummary(gu, "favorite");
+      await gu.nav("accept");
+      await expect(gu.view).toHaveClass(/\bhome\b/, { timeout: 20_000 });
+    });
+    await again(2, async (gu) => {
+      await expect(gu.view).toHaveClass(/\bhome\b/, { timeout: 20_000 });
+      // What the interface reads to open it: every step has an answer.
+      const { steps } = await gu.invoke<{ steps: Record<string, unknown> }>("setup_state");
+      expect(Object.keys(steps)).toContain("roms");
+      await expect(gu.view.locator(".setup")).toHaveCount(0);
+    });
   });
 });
