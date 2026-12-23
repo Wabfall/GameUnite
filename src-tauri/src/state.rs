@@ -568,8 +568,6 @@ impl AppState {
         gu_app::android_apps::select(&entries, &settings.android_apps, &emulators, OWN_PACKAGE)
     }
 
-    /// Hosts paired from this client: their games enter the library; an unreachable host
-    /// changes nothing.
     /// Takes the games of the hosts that are not paired any more out of the library.
     pub fn drop_unpaired_games(&self) {
         let dir = self.paths.config_dir.join("remote");
@@ -584,6 +582,8 @@ impl AppState {
         }
     }
 
+    /// Hosts paired from this client: their games enter the library; an unreachable host
+    /// changes nothing.
     pub fn sync_remote_hosts(&self) {
         self.drop_unpaired_games();
         let dir = self.paths.config_dir.join("remote");
