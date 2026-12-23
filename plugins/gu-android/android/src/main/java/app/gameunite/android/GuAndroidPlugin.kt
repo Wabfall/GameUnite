@@ -771,9 +771,9 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
         invoke.resolve()
     }
 
-    /** The system Back gesture or key: handled like a pad B. */
+    /** The system Back gesture or key: does what a pad's B does, but it is the fingers'. */
     fun handleSystemBack() {
-        emitNav("back")
+        emitJson("system-back", "null")
     }
 
     /** The system installer's result: the interface reloads the emulator list. */
