@@ -1,6 +1,7 @@
 //! Maintenance: rewrites catalog/emulators.json from catalog/sources.toml.
 //! Run from the repository root: `cargo run -p gu-install --bin catalog-refresh`.
-//! Then read the diff (new versions, hashes) before committing.
+//! Then read the diff (new versions, hashes) before committing. `GITHUB_TOKEN` avoids GitHub's
+//! limit for those who give no name.
 
 use gu_install::catalog::Catalog;
 use gu_install::refresh::{merge_previous, refresh, Sources};
@@ -8,7 +9,7 @@ use gu_install::refresh::{merge_previous, refresh, Sources};
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let sources: Sources = toml::from_str(&std::fs::read_to_string("catalog/sources.toml")?)?;
     let old: Catalog = serde_json::from_str(&std::fs::read_to_string("catalog/emulators.json")?)?;
-    let http = gu_http::ReqwestHttp::new()?;
+    let http = gu_http::ReqwestHttp::new()?.with_github_token(std::env::var("GITHUB_TOKEN").ok());
     let (new, errors) = refresh(&sources, &http, old.catalog_version + 1);
     for e in &errors {
         eprintln!("warning: {e} (previous entry kept)");
