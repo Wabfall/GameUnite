@@ -338,6 +338,15 @@
   min-height: 44px;
   padding: 0 20px 0 16px;
 }
+/* In the page, between the game shown first and the rows: never over a row. */
+:root[data-format="pocket"] .emu-assistant {
+  order: -1;
+  position: static;
+  flex: none;
+  width: auto;
+  margin: 12px var(--gr) 6px var(--gl);
+  padding: 10px 14px 10px 18px;
+}
 :root[data-format="pocket"] .pocket-home .row {
   flex: none;
   padding-top: 10px;

@@ -99,6 +99,18 @@ test.describe("fingers or pad: the last one used decides", () => {
     await expect(gu.focused).toHaveCount(0);
   });
 
+  test("the bar's tab touched after the pad opens that tab, not the game behind it", async ({ gu }) => {
+    const hand = await Hand.on(gu, "narrow");
+    await gu.plugPad();
+    await expect(root(gu)).toHaveAttribute("data-pad", "");
+    // Its top edge: what the bar leaves uncovered when it moves down for the fingers.
+    const b = (await gu.page.locator('.bnav [data-tab="systems"]').boundingBox())!;
+    await hand.tapAt([b.x + b.width / 2, b.y + 4]);
+    await expect(root(gu)).toHaveAttribute("data-touch", "");
+    await expect(gu.page.locator('.bnav [data-tab="systems"]')).toHaveClass(/\bon\b/);
+    await expect(gu.page.locator("[data-gpage]")).toHaveCount(0);
+  });
+
   test("the pad starts from what the finger scrolled to, and nothing moves", async ({ gu }) => {
     const hand = await Hand.on(gu, "narrow");
     await gu.plugPad();
@@ -108,6 +120,8 @@ test.describe("fingers or pad: the last one used decides", () => {
     const at = await scrollTop(gu, ".narrow-home");
     await gu.nav("down");
     await expect(gu.focused).toHaveCount(1);
+    // Long enough for a smooth scroll to show.
+    await gu.page.waitForTimeout(500);
     const b = (await gu.focused.boundingBox())!;
     expect(b.y).toBeGreaterThan(0);
     expect(b.y + b.height).toBeLessThan(832);

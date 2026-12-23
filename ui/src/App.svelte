@@ -328,9 +328,22 @@
     );
   }
 
+  // From a pad to the fingers the bars move (the buttons' names leave the bottom): only once the
+  // finger has done its thing (tap, scroll, long press), or its click would land on what comes
+  // under it meanwhile.
+  let touching = false;
+  let liftTimer: ReturnType<typeof setTimeout> | undefined;
+  function byTouch() {
+    if (!touching) return;
+    touching = false;
+    clearTimeout(liftTimer);
+    ui.lastInput = "touch";
+  }
+
   /** A pad's button. The first one after the fingers only shows where you are (D48), starting from
    * what is on screen; the game and the screensaver, which have nothing to select, take it. */
   function onPad(n: Nav) {
+    byTouch();
     const fingers = ui.touchOnly;
     ui.lastInput = "pad";
     if (!fingers || ui.touchOnly || ui.saver || (ui.playing && !ui.modal) || ui.modal?.kind === "capture") {
@@ -346,7 +359,7 @@
       const el = box && box.top >= 0 && box.bottom <= innerHeight && ui.modal ? seen[0] : shownFirst();
       if (el) {
         engine.drop();
-        engine.set(el);
+        engine.set(el, false, false);
       }
       engine.mark(true);
     });
@@ -604,6 +617,7 @@
       pressTimer = null;
       pressFired = true;
       navigator.vibrate?.(12);
+      byTouch();
       engine.set(el, true);
       openMenu();
     }, LONG_PRESS_MS);
@@ -683,10 +697,18 @@
     pointer();
     coarse.addEventListener("change", pointer);
     const lastPointer = (e: PointerEvent) => {
-      if (e.pointerType === "touch" || e.pointerType === "pen") ui.lastInput = "touch";
-      else if (e.pointerType === "mouse" && e.type === "pointerdown") ui.lastInput = "mouse";
+      if (e.pointerType === "touch" || e.pointerType === "pen") touching = true;
+      else if (e.pointerType === "mouse") ui.lastInput = "mouse";
+      if (touching && ui.touchOnly) byTouch();
+    };
+    const lifted = () => {
+      clearTimeout(liftTimer);
+      if (touching) liftTimer = setTimeout(byTouch, 300);
     };
     document.addEventListener("pointerdown", lastPointer, true);
+    document.addEventListener("click", byTouch, true);
+    document.addEventListener("pointercancel", byTouch, true);
+    document.addEventListener("pointerup", lifted, true);
     const showPairing = (p: PairingCode) => {
       pairing = p;
       clearTimeout(pairingTimer);
@@ -829,6 +851,10 @@
       clearInterval(saverTimer);
       clearInterval(remoteTimer);
       clearTimeout(pairingTimer);
+      document.removeEventListener("click", byTouch, true);
+      document.removeEventListener("pointercancel", byTouch, true);
+      document.removeEventListener("pointerup", lifted, true);
+      clearTimeout(liftTimer);
       document.removeEventListener("pointermove", onPointerMove);
       document.removeEventListener("click", onClickCapture, true);
       document.removeEventListener("wheel", onWheel);

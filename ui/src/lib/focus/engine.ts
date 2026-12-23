@@ -35,7 +35,8 @@ export class FocusEngine {
       .filter((e) => e !== this.cur && e.getClientRects().length > 0 && !e.closest(".row.above, [hidden]"));
   }
 
-  set(el: HTMLElement | null, pointer = false): void {
+  /** `reveal` false: the page stays where it is (the element is already on screen). */
+  set(el: HTMLElement | null, pointer = false, reveal = !pointer): void {
     if (!el || el === this.cur) return;
     if (this.cur) {
       this.cur.classList.remove("f");
@@ -48,7 +49,7 @@ export class FocusEngine {
     if (view) this.viewMemory.set(view, el);
     const lane = el.closest(".lane");
     if (lane) this.laneMemory.set(lane, el);
-    if (!pointer) this.reveal(el);
+    if (reveal) this.reveal(el);
     this.hooks.onFocus(el, pointer);
   }
 

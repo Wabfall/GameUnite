@@ -231,7 +231,7 @@
       </div>
     </div>
   {/snippet}
-  {#if banner && ui.format !== "narrow"}{@render notice()}{/if}
+  {#if banner && !ui.phone}{@render notice()}{/if}
   <Layout
     {rows}
     {hero}

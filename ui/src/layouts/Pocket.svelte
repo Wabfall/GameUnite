@@ -6,7 +6,7 @@
   import type { LayoutProps } from "./types";
 
   // A phone held sideways: one page that scrolls, the game shown first with its Play button.
-  let { rows, hero, track = $bindable(), rowTitle, continueSub }: LayoutProps = $props();
+  let { rows, hero, track = $bindable(), rowTitle, continueSub, notice }: LayoutProps = $props();
 </script>
 
 <div class="scroller pocket-home" bind:this={track}>
@@ -32,4 +32,5 @@
       <p>{gamesCount(hero.c.gameCount)}</p>
     {/if}
   </section>
+  {@render notice?.()}
 </div>
