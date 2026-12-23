@@ -19,4 +19,8 @@ streamApp: boolean | null,
 /**
  * The number the streamer gives that app; Moonlight must ask with the same one.
  */
-streamAppId: number | null, };
+streamAppId: number | null, 
+/**
+ * The same app's UUID (Apollo only): Artemis opens it without having listed the PC's apps.
+ */
+streamAppUuid: string | null, };

@@ -37,9 +37,58 @@ pub enum Step {
     },
 }
 
+/// Why a game did not start on its host; the interface has a sentence for each.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum RemoteTrouble {
+    Asleep,
+    /// The streamer has no "GameUnite" app.
+    NotReady,
+    /// Sunshine or Apollo does not answer.
+    NoStreamer,
+    /// The host said no; the message is its reason.
+    Refused,
+    /// This device has no Moonlight, nor Artemis.
+    NoClient,
+    NotStarted,
+    /// Anything else; the message says it.
+    Other,
+}
+
+/// What the launch error screen says of a game asked of a host.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct RemoteProblem {
+    pub trouble: RemoteTrouble,
+    pub host: String,
+    /// The application that streams here: "Moonlight" or "Artemis".
+    pub client: String,
+    /// The one the next try uses, when it is another.
+    pub next: Option<String>,
+}
+
+/// Why the streaming application did not start.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StartError {
+    pub trouble: RemoteTrouble,
+    pub detail: String,
+}
+
+impl From<String> for StartError {
+    fn from(detail: String) -> Self {
+        Self {
+            trouble: RemoteTrouble::Other,
+            detail,
+        }
+    }
+}
+
 /// A failure the player can act on.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RemoteFailure {
+    pub trouble: RemoteTrouble,
     pub reason: String,
     pub fix: String,
 }
@@ -68,7 +117,13 @@ pub trait Waker {
 
 /// Starts Moonlight for the host's "GameUnite" app.
 pub trait Streamer {
-    fn start(&self) -> Result<Box<dyn MoonlightStream>, String>;
+    fn start(&self) -> Result<Box<dyn MoonlightStream>, StartError>;
+
+    /// How the host's streamer knows the "GameUnite" app: its number, and its UUID on Apollo.
+    /// Told before [`Streamer::start`].
+    fn know_app(&self, id: Option<i64>, uuid: Option<&str>) {
+        let _ = (id, uuid);
+    }
 
     /// Makes Moonlight use the number the host's streamer gives the "GameUnite" app now;
     /// `true` when it had another. `expected`: the number the host announced, which saves
@@ -119,6 +174,7 @@ pub fn run(run: RemoteRun<'_>, on_step: &mut dyn FnMut(&Step)) -> Outcome {
     if !link.is_up() {
         on_step(&Step::Waking);
         let wake = waker.wake().map_err(|e| RemoteFailure {
+            trouble: RemoteTrouble::Asleep,
             reason: format!("{host_name} could not be woken up"),
             fix: e,
         });
@@ -136,6 +192,7 @@ pub fn run(run: RemoteRun<'_>, on_step: &mut dyn FnMut(&Step)) -> Outcome {
                     }
                     if waited >= WAKE_TIMEOUT_S {
                         break Some(RemoteFailure {
+                            trouble: RemoteTrouble::Asleep,
                             reason: format!("{host_name} did not wake up"),
                             fix: "Check Wake-on-LAN in the BIOS (GameUnite turns it on for the \
                                   Ethernet adapter); the PC must be asleep, not shut down, and on \
@@ -161,6 +218,7 @@ pub fn run(run: RemoteRun<'_>, on_step: &mut dyn FnMut(&Step)) -> Outcome {
     if before.stream_app == Some(false) {
         let streamer = before.streamer.as_deref().unwrap_or("Apollo/Sunshine");
         let f = RemoteFailure {
+            trouble: RemoteTrouble::NotReady,
             reason: format!("{host_name} is not ready to stream: {streamer} has no GameUnite app"),
             fix: format!(
                 "On {host_name}, open GameUnite › Settings › Share this PC › Prepare this PC for remote play."
@@ -168,6 +226,7 @@ pub fn run(run: RemoteRun<'_>, on_step: &mut dyn FnMut(&Step)) -> Outcome {
         };
         return failed(f, on_step);
     }
+    streamer.know_app(before.stream_app_id, before.stream_app_uuid.as_deref());
     if before.stream_app_id.is_some() {
         streamer.refresh_app(before.stream_app_id);
     }
@@ -176,6 +235,7 @@ pub fn run(run: RemoteRun<'_>, on_step: &mut dyn FnMut(&Step)) -> Outcome {
         on_step(&Step::Starting);
         if let Err(e) = link.play(game) {
             let f = RemoteFailure {
+                trouble: RemoteTrouble::Refused,
                 reason: format!("{host_name} refused to start {game_name}"),
                 fix: e,
             };
@@ -186,8 +246,9 @@ pub fn run(run: RemoteRun<'_>, on_step: &mut dyn FnMut(&Step)) -> Outcome {
             Ok(s) => s,
             Err(e) => {
                 let f = RemoteFailure {
+                    trouble: e.trouble,
                     reason: "Moonlight could not start".into(),
-                    fix: e,
+                    fix: e.detail,
                 };
                 return failed(f, on_step);
             }
@@ -246,11 +307,13 @@ pub fn run(run: RemoteRun<'_>, on_step: &mut dyn FnMut(&Step)) -> Outcome {
         }
         let f = if quick {
             RemoteFailure {
+                trouble: RemoteTrouble::NotStarted,
                 reason: "Moonlight could not connect".into(),
                 fix: "Pair this device in Moonlight first.".into(),
             }
         } else {
             RemoteFailure {
+                trouble: RemoteTrouble::NotStarted,
                 reason: format!("{game_name} did not start on {host_name}"),
                 fix: format!(
                     "Moonlight closed before the game began. If a session is still open on \
@@ -361,7 +424,7 @@ mod tests {
     }
 
     impl Streamer for FakeStreamer {
-        fn start(&self) -> Result<Box<dyn MoonlightStream>, String> {
+        fn start(&self) -> Result<Box<dyn MoonlightStream>, StartError> {
             Ok(Box::new(FakeStream {
                 exited: self.exits,
                 stopped: self.stopped.clone(),
@@ -546,7 +609,7 @@ mod tests {
     }
 
     impl Streamer for StaleStreamer<'_> {
-        fn start(&self) -> Result<Box<dyn MoonlightStream>, String> {
+        fn start(&self) -> Result<Box<dyn MoonlightStream>, StartError> {
             self.starts.set(self.starts.get() + 1);
             self.clock.0.set(self.clock.0.get() + self.closes_after);
             Ok(Box::new(FakeStream {

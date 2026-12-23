@@ -264,6 +264,7 @@ impl HostApi for RemoteHost {
             last_session: state.last_session(),
             stream_app: streamer.installed.then_some(streamer.app_present),
             stream_app_id: gu_app::apollo::stream_app_id(),
+            stream_app_uuid: gu_app::apollo::stream_app_uuid(),
             streamer: streamer.name,
         }
     }
@@ -425,6 +426,13 @@ impl gu_link::local::SessionApi for LocalSession {
         }
         crate::foreground::bring_to_front(&self.app);
         SessionReply::Ui
+    }
+
+    fn waiting(&self) -> bool {
+        self.app
+            .state::<AppState>()
+            .pending_plays
+            .is_waiting(chrono::Utc::now().timestamp())
     }
 }
 

@@ -287,6 +287,13 @@ impl<R: Runtime> GuAndroid<R> {
             .map_err(|e| e.to_string())
     }
 
+    /// The name its owner gave the device ("S24 Ultra"), else its model.
+    pub fn device_name(&self) -> Result<String, String> {
+        self.0
+            .run_mobile_plugin("deviceName", ())
+            .map_err(|e| e.to_string())
+    }
+
     /// The device's screen: width, height (landscape) and refresh rate.
     pub fn display(&self) -> Result<DisplaySize, String> {
         self.0

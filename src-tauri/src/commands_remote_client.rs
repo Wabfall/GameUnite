@@ -102,15 +102,29 @@ pub fn remote_fingerprint(addr: String) -> CmdResult<String> {
     gu_link::client::fetch_fingerprint(addr, Duration::from_secs(5)).map_err(|e| format!("{e:#}"))
 }
 
+/// The name a host lists this device under.
+fn device_name(app: &AppHandle) -> String {
+    #[cfg(target_os = "android")]
+    {
+        use gu_android::GuAndroidExt;
+        match app.gu_android().device_name() {
+            Ok(name) => return name,
+            Err(e) => tracing::warn!("device name: {e}"),
+        }
+    }
+    let _ = app;
+    crate::remote::computer_name()
+}
+
 /// Asks a host to show a pairing code.
 #[tauri::command(async)]
-pub fn remote_pair_start(addr: String, fingerprint: String) -> CmdResult<()> {
+pub fn remote_pair_start(app: AppHandle, addr: String, fingerprint: String) -> CmdResult<()> {
     let addr = addr
         .parse()
         .map_err(|_| format!("invalid address {addr}"))?;
     let client = remote_client::pairing_client(addr, &fingerprint).map_err(|e| format!("{e:#}"))?;
     client
-        .start_pairing(&crate::remote::computer_name())
+        .start_pairing(&device_name(&app))
         .map_err(|e| format!("{e:#}"))
 }
 
@@ -140,13 +154,27 @@ pub fn remote_pair_finish(
         tracing::warn!("pairing with a host: {e:#}");
         format!("{e:#}")
     })?;
-    state.sync_remote_hosts();
-    let _ = app.emit(
-        "library_changed",
-        crate::events::LibraryChanged::refreshed(),
-    );
     let _ = app.emit("remote_hosts_changed", ());
+    sync_in_background(&app)?;
     Ok(ClientHostView::new(&host, state.secrets()))
+}
+
+/// Reads the hosts' libraries without keeping the caller: their images take as long as the
+/// network does, and on Android the web view drops an answer that takes more than 30 seconds
+/// (the pairing code stayed on screen, though the PC was paired).
+fn sync_in_background(app: &AppHandle) -> CmdResult<()> {
+    let app = app.clone();
+    std::thread::Builder::new()
+        .name("remote-sync".into())
+        .spawn(move || {
+            app.state::<AppState>().sync_remote_hosts();
+            let _ = app.emit(
+                "library_changed",
+                crate::events::LibraryChanged::refreshed(),
+            );
+        })
+        .map(|_| ())
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command(async)]
@@ -196,12 +224,7 @@ pub fn remote_install(app: AppHandle, host: String, game: String) -> CmdResult<(
 /// Fetches the paired hosts' libraries again.
 #[tauri::command(async)]
 pub fn remote_resync(app: AppHandle) -> CmdResult<()> {
-    app.state::<AppState>().sync_remote_hosts();
-    let _ = app.emit(
-        "library_changed",
-        crate::events::LibraryChanged::refreshed(),
-    );
-    Ok(())
+    sync_in_background(&app)
 }
 
 /// The client step's last checks (RemoteClient): Moonlight found or installed, then paired
