@@ -25,13 +25,18 @@ fn now() -> i64 {
     chrono::Utc::now().timestamp()
 }
 
+/// A console played with an emulator: not the PC's games, nor Android's.
+fn is_console(id: &str) -> bool {
+    id != gu_app::pipeline::PC_SYSTEM && id != gu_app::android_apps::SYSTEM
+}
+
 fn systems_with_games(state: &AppState) -> Vec<String> {
     let local = state.local_systems().unwrap_or_default();
     state
         .systems()
         .unwrap_or_default()
         .into_iter()
-        .filter(|s: &SystemRow| s.game_count > 0 && local.contains(&s.id))
+        .filter(|s: &SystemRow| s.game_count > 0 && is_console(&s.id) && local.contains(&s.id))
         .map(|s| s.id)
         .collect()
 }
@@ -184,7 +189,7 @@ fn summary_facts(app: &AppHandle) -> SummaryFacts {
         games: state.count_games(&GameQuery::default()).unwrap_or(0) as u32,
         systems: systems
             .iter()
-            .filter(|s| s.game_count > 0 && s.id != "pcgames")
+            .filter(|s| s.game_count > 0 && is_console(&s.id))
             .count() as u32,
         stores,
         installing: state.install_progress().job.is_some(),
@@ -224,7 +229,14 @@ fn step_info(app: &AppHandle, step: Step) -> anyhow::Result<serde_json::Value> {
         })?,
         Step::Existing => {
             let location = src.location.as_ref().map(|l| l.data_dir.clone());
-            let games = state.count_games(&GameQuery::default()).unwrap_or(0) as u32;
+            // ES-DE's collection: the stores' and the phone's own games are not in it.
+            let games = state
+                .systems()
+                .unwrap_or_default()
+                .iter()
+                .filter(|s| is_console(&s.id))
+                .map(|s| s.game_count as u32)
+                .sum();
             let used = location.as_deref().and_then(last_used);
             let frontends = crate::commands_frontends::detect_frontends(state)
                 .into_iter()
@@ -238,6 +250,7 @@ fn step_info(app: &AppHandle, step: Step) -> anyhow::Result<serde_json::Value> {
             serde_json::to_value(steps::existing_info(
                 location.as_deref(),
                 games,
+                cfg!(target_os = "android"),
                 used,
                 now(),
                 frontends,
@@ -622,6 +635,14 @@ mod tests {
         ensure_state(&state, had_settings);
         let setup = load(&state.paths.setup_path());
         (state, setup)
+    }
+
+    /// The stores' and Android's games need no emulator: neither a console to prepare nor part of
+    /// ES-DE's collection.
+    #[test]
+    fn stores_and_android_games_are_not_consoles() {
+        assert!(is_console("snes") && is_console("n3ds"));
+        assert!(!is_console("pcgames") && !is_console("androidgames"));
     }
 
     /// The default ROM folder is always in the list, chosen or not: it says nothing about
