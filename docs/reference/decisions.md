@@ -401,3 +401,19 @@ FR: Un jeu présent à la fois sur cet appareil et sur un PC associé a un seul 
 Two regions, two stores or a PC of the house for one game make one entry: one tile, one favourite, one play time. The page says which copy plays and lets the player choose; the last one chosen is the one shown, and every copy can still be started, which was the reason for D33. Two games of the same name stay two when their console or their year differs. Turned down: a tile per copy, which filled the lists with doubles, and hiding all but one, which made the others impossible to start.
 
 FR: Deux régions, deux boutiques ou un PC de la maison pour un même jeu font une seule entrée : une tuile, un favori, un temps de jeu. La fiche dit quelle copie se joue et permet de choisir ; la dernière choisie est celle affichée, et chaque copie peut toujours être lancée, ce qui était la raison de D33. Deux jeux du même nom restent deux quand leur console ou leur année diffère. Écarté : une tuile par copie, qui remplissait les listes de doublons, et tout cacher sauf une, ce qui rendait les autres impossibles à lancer.
+
+## D51 · Android's bar stays with the fingers, and goes with a controller · La barre d'Android reste avec le doigt, et part avec la manette
+
+2026-12-23 · Android
+
+In full screen, Android's first swipe only brings its bar back, and the second one goes back: a finger had to do it twice. By touch the navigation bar stays, and the page stops above it or beside it. With a controller and in a game, the whole screen is for GameUnite. Turned down: full screen all the time, and a setting to choose, since the last thing used already says it (D48).
+
+FR: En plein écran, le premier balayage ne fait que ramener la barre d'Android, et c'est le deuxième qui revient en arrière : au doigt, il fallait le faire deux fois. Au doigt, la barre de navigation reste, et la page s'arrête au-dessus ou à côté. À la manette et en jeu, tout l'écran est pour GameUnite. Écarté : le plein écran tout le temps, et un réglage à choisir, puisque le dernier utilisé le dit déjà (D48).
+
+## D52 · The code is digits, each with its button · Le code est fait de chiffres, chacun avec son bouton
+
+2026-12-23 · Modes
+
+The nine digits are drawn as on a telephone, and each is also a button of the controller, placed like the digits: LB, ↑ and RB on the first row, ←, A and → on the second, X, ↓ and Y on the third. A code chosen with the fingers works with the controller, and the codes chosen before still work. Turned down: a code of buttons only, which nobody could type on a screen, and digits to reach one by one with the arrows, which show the code to the room.
+
+FR: Les neuf chiffres sont disposés comme sur un téléphone, et chacun est aussi un bouton de la manette, placé comme les chiffres : LB, ↑ et RB sur la première ligne, ←, A et → sur la deuxième, X, ↓ et Y sur la troisième. Un code choisi au doigt marche à la manette, et les codes déjà choisis marchent encore. Écarté : un code fait seulement de boutons, impossible à taper sur un écran, et des chiffres à atteindre un par un avec les flèches, ce qui montre le code à toute la pièce.

@@ -8,7 +8,7 @@
   import type { Player } from "../lib/bindings/Player";
   import { buttonLabel } from "../lib/glyphs";
   import { t } from "../lib/i18n";
-  import { memoLines } from "../lib/players";
+  import { memo } from "../lib/players";
   import { ui } from "../lib/ui.svelte";
   import PlayersList from "../components/PlayersList.svelte";
 
@@ -23,12 +23,10 @@
     return style === "auto" ? kindOf(players[0]?.pad.kind ?? "other") : style;
   });
 
-  const memo = $derived(
+  const shortcuts = $derived(
     ui.settings
-      ? memoLines(ui.settings.input.gameHotkeys, (b: PadBtn) =>
-          buttonLabel(labels, (b === "back" ? "select" : b) as Btn),
-        )
-      : [],
+      ? memo(ui.settings.input.gameHotkeys, (b: PadBtn) => buttonLabel(labels, (b === "back" ? "select" : b) as Btn))
+      : null,
   );
 
   async function load() {
@@ -82,13 +80,15 @@
         </button>
       </div>
     </div>
-    {#if memo.length}
+    {#if shortcuts}
       <div class="set-panel wide">
-        <div class="set-items">
-          {#each memo as line (line)}
-            <div class="set-item info"><span>{line}</span></div>
+        <h2 class="set-h">{t("players.hk.title", { button: shortcuts.held })}</h2>
+        <dl class="shortcuts">
+          {#each shortcuts.keys as [key, what] (what)}
+            <dt>{key}</dt>
+            <dd>{what}</dd>
           {/each}
-        </div>
+        </dl>
       </div>
     {/if}
   </div>

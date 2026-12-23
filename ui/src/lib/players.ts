@@ -14,6 +14,10 @@ const ORDER: [keyof Hotkeys, string][] = [
   ["menu", "players.hk.menu"],
 ];
 
-export function memoLines(h: Hotkeys, label: (b: PadBtn) => string): string[] {
-  return ORDER.map(([k, key]) => `${label(h.modifier)} + ${label(h[k])} · ${t(key)}`);
+const ARROWS: Partial<Record<PadBtn, string>> = { up: "↑", down: "↓", left: "←", right: "→" };
+
+/** The shortcuts of a game: the button held, then what each other button does with it. */
+export function memo(h: Hotkeys, label: (b: PadBtn) => string): { held: string; keys: [string, string][] } {
+  const name = (b: PadBtn) => ARROWS[b] ?? label(b);
+  return { held: name(h.modifier), keys: ORDER.map(([k, key]) => [name(h[k]), t(key)]) };
 }

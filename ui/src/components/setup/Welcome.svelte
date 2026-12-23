@@ -133,7 +133,7 @@
     background: var(--accent);
     color: var(--on-accent);
   }
-  @media (max-height: 520px) {
+  @media (max-height: 640px) {
     .icon {
       display: none;
     }

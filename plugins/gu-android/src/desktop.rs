@@ -28,6 +28,11 @@ impl<R: Runtime> GuAndroid<R> {
         Err("Android intents are not available on this platform".into())
     }
 
+    /// Android only: no navigation bar on desktop.
+    pub fn set_immersive(&self, _on: bool) -> Result<(), String> {
+        Ok(())
+    }
+
     /// Android only: nothing to turn on desktop.
     pub fn set_orientation(&self, _mode: &str) -> Result<(), String> {
         Ok(())

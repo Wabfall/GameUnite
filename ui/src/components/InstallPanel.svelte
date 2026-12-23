@@ -108,12 +108,14 @@
           <button class="fx btn" data-act="resume" tabindex="-1" onclick={resume}>
             {t("download.resume")}
           </button>
+        {:else if dl.state.kind === "failed" && tool}
+          <button class="fx btn" data-act="retry" tabindex="-1" onclick={resume}>
+            {t("error.retry")}
+          </button>
         {:else if g.updateAvailable}
-          <div class="install-panel">
-            <button class="fx btn" data-act="update" tabindex="-1" onclick={() => ui.update(g.id)}>
-              {t("download.update")}
-            </button>
-          </div>
+          <button class="fx btn" data-act="update" tabindex="-1" onclick={() => ui.update(g.id)}>
+            {t("download.update")}
+          </button>
         {:else}
           <button class="fx btn" data-act="pause" tabindex="-1" onclick={pause}>
             {t("download.pause")}

@@ -38,34 +38,41 @@
     void load();
   });
 
-  async function fix(row: UnrecognisedRow) {
-    const ordered = systemsForGuess(systems, row.guess);
+  /** `D:\\roms\\Mega Drive (USA)` → its name, and the folder it is in. */
+  function split(r: UnrecognisedRow): [string, string] {
+    const cut = Math.max(r.path.lastIndexOf("/"), r.path.lastIndexOf("\\"));
+    if (cut <= 0 || cut === r.path.length - 1) return [r.path, folders[r.rootId] ?? ""];
+    return [r.path.slice(cut + 1), r.path.slice(0, cut)];
+  }
+
+  async function settle(row: UnrecognisedRow, system: string | null) {
+    try {
+      if (system === null) {
+        await api.unrecognisedIgnore(row.path);
+      } else {
+        await api.unrecognisedFix(row.path, system, "folder");
+        ui.notify(t("roots.fix.done"));
+      }
+      ui.importing = true;
+      ui.settingsVersion++;
+      await load();
+    } catch (e) {
+      ui.notify(ui.errorText(e));
+    }
+  }
+
+  async function choose(row: UnrecognisedRow) {
     await ui.openModal({
       kind: "choice",
       title: row.isDir ? t("roots.unrecognised.folder") : t("roots.unrecognised.file"),
-      options: [
-        ...ordered.map((s) => ({
-          id: s.id,
-          label: s.fullName,
-          on: s.id === row.guess,
-        })),
-        { id: "ignore", label: t("roots.unrecognised.ignore") },
-      ],
+      options: systemsForGuess(systems, row.guess).map((s) => ({
+        id: s.id,
+        label: s.fullName,
+        on: s.id === row.guess,
+      })),
       pick: async (id) => {
         await ui.closeModal();
-        try {
-          if (id === "ignore") {
-            await api.unrecognisedIgnore(row.path);
-          } else {
-            await api.unrecognisedFix(row.path, id, "folder");
-            ui.notify(t("roots.fix.done"));
-          }
-          ui.importing = true;
-          ui.settingsVersion++;
-          await load();
-        } catch (e) {
-          ui.notify(ui.errorText(e));
-        }
+        await settle(row, id);
       },
     });
   }
@@ -79,25 +86,33 @@
       <p class="note">{t("roots.unrecognised.help")}</p>
       {#if failed}<div class="empty">{t("error.load")}</div>{/if}
     </div>
-    <div class="set-panel wide">
-      <div class="set-items">
-        {#each rows as r (`${r.rootId}:${r.path}`)}
-          <button class="fx set-item" data-unknown={r.path} tabindex="-1" onclick={() => fix(r)}>
-            <span>{r.path}</span>
-            <small>
-              <span>{folders[r.rootId] ?? ""}</span>
-              {#if r.guess}<span class="dot">· {t("roots.unrecognised.guess", { system: nameOf(r.guess) })}</span>{/if}
-            </small>
-          </button>
-        {:else}
-          {#if ready && !failed}
-            <p class="empty">{t("roots.unrecognised.none")}</p>
-            <button class="fx set-item" data-act="reimport" tabindex="-1" onclick={() => void actions.reimport()}>
-              <span>{t("set.reimport")}</span>
+    <div class="unknowns">
+      {#each rows as r (`${r.rootId}:${r.path}`)}
+        {@const [name, where] = split(r)}
+        <div class="unknown" data-unknown={r.path}>
+          <div class="unknown-name"><b>{name}</b><small>{where}</small></div>
+          <div class="unknown-acts">
+            {#if r.guess}
+              <button class="fx btn guess" data-act="guess" tabindex="-1" onclick={() => settle(r, r.guess)}>
+                {t("roots.unrecognised.is", { system: nameOf(r.guess) })}
+              </button>
+            {/if}
+            <button class="fx btn" data-act="other" tabindex="-1" onclick={() => choose(r)}>
+              {t(r.guess ? "roots.unrecognised.other" : "roots.unrecognised.choose")}
             </button>
-          {/if}
-        {/each}
-      </div>
+            <button class="fx btn ghost" data-act="ignore" tabindex="-1" onclick={() => settle(r, null)}>
+              {t("roots.unrecognised.ignore")}
+            </button>
+          </div>
+        </div>
+      {:else}
+        {#if ready && !failed}
+          <p class="empty">{t("roots.unrecognised.none")}</p>
+          <button class="fx set-item" data-act="reimport" tabindex="-1" onclick={() => void actions.reimport()}>
+            <span>{t("set.reimport")}</span>
+          </button>
+        {/if}
+      {/each}
     </div>
   </div>
 </div>

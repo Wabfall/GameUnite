@@ -277,26 +277,100 @@
       transform: none;
     }
   }
-  /* Phone held sideways: smaller cards, no help text. */
-  @media (max-height: 520px) and (min-width: 641px) {
+  /* A handheld or a phone held sideways: low cards, all of them on the screen with Continue. */
+  @media (max-height: 640px) and (min-width: 641px) {
     .ways {
-      width: min(560px, 100%);
-      gap: 14px;
-      margin-top: 4px;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      width: min(760px, 100%);
+      margin-top: 0;
     }
-    .card {
+    .way {
+      flex-direction: row;
+      gap: 16px;
+      min-height: 78px;
+      padding: 10px 58px 10px 18px;
+      border-radius: 18px;
+      text-align: left;
+      background: var(--glass);
+    }
+    .way.on {
+      background: var(--glass-hi);
+    }
+    .way:global(.f) {
+      background: var(--accent);
+      color: var(--on-accent);
+    }
+    .way .card,
+    .way.on .card,
+    .way:global(.f) .card {
+      position: static;
+      flex: none;
+      width: 34px;
       aspect-ratio: auto;
-      height: 96px;
+      border-radius: 0;
+      background: none;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      box-shadow: none;
+      transform: none;
     }
     .way svg {
-      width: 36px;
-      height: 36px;
+      width: 34px;
+      height: 34px;
     }
-    .text small {
-      display: none;
+    .check {
+      top: 50%;
+      right: 18px;
+      transform: translateY(-50%);
+    }
+    .way:global(.f) .check {
+      box-shadow: inset 0 0 0 2px rgba(var(--ink-rgb), 0.4);
+    }
+    .way.on:global(.f) .check {
+      box-shadow: none;
+      filter: invert(1);
+    }
+    .text {
+      flex: 1;
+      flex-flow: row wrap;
+      justify-content: flex-start;
+      gap: 2px 12px;
     }
     .text b {
+      font-size: calc(19px * var(--fs));
+    }
+    .text small {
+      order: 1;
+      flex: 1 1 100%;
+      max-width: none;
       font-size: calc(14px * var(--fs));
+    }
+    .way:global(.f) small {
+      color: rgba(var(--ink-rgb), 0.7);
+    }
+    .way:global(.f) .found {
+      color: #146c2e;
+    }
+  }
+  @media (max-height: 520px) and (min-width: 641px) {
+    .ways {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
+      width: 100%;
+    }
+    .way {
+      min-height: 60px;
+      padding-top: 6px;
+      padding-bottom: 6px;
+      border-radius: 16px;
+    }
+    .way svg {
+      width: 28px;
+      height: 28px;
+    }
+    .text b {
+      font-size: calc(17px * var(--fs));
     }
   }
 </style>

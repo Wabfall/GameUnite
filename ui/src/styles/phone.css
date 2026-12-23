@@ -520,6 +520,9 @@
   opacity: 0.5;
 }
 :root:is([data-format="narrow"], [data-format="pocket"]) .ps .set-item small {
+  /* The value keeps its width up to half the row and the label wraps: "Associer" stays whole. */
+  flex-shrink: 0;
+  max-width: 50%;
   font-size: calc(15px * var(--fs));
 }
 :root[data-format="pocket"] .ps .set-sec.on {
@@ -894,4 +897,210 @@
 }
 :root:is([data-format="narrow"], [data-format="pocket"]) body[data-view="manual"] .page-shade {
   display: none;
+}
+
+/* ---------- the letters of a long list: the whole edge slides under the thumb ---------- */
+:root:is([data-format="narrow"], [data-format="pocket"]) .ruler {
+  right: env(safe-area-inset-right, 0px);
+  top: calc(76px + env(safe-area-inset-top, 0px));
+  bottom: calc(24px + var(--keys-h) + env(safe-area-inset-bottom, 0px));
+  width: 48px;
+  box-sizing: border-box;
+  padding: 6px 0;
+  align-items: center;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+:root[data-format="narrow"][data-bnav] .ruler {
+  bottom: calc(var(--bnav-h) + 12px + var(--keys-h) + env(safe-area-inset-bottom, 0px));
+}
+:root[data-touch]:is([data-format="narrow"], [data-format="pocket"]) .ruler {
+  pointer-events: auto;
+  cursor: pointer;
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) .ruler::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 6px 0 12px;
+  border-radius: calc(16px * var(--rk));
+  background: color-mix(in srgb, var(--ink-2) 86%, transparent);
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) .ruler span {
+  flex: 0 1 20px;
+  min-height: 0;
+  width: 24px;
+  margin-left: 6px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: calc(10px * var(--rk));
+  font-size: calc(13px * min(var(--fs), 1.15));
+  line-height: 1;
+  font-weight: 700;
+  color: var(--fg);
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) .ruler span.none {
+  color: rgba(var(--fg-rgb), 0.42);
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) .ruler span.on {
+  flex-shrink: 0;
+  background: var(--fg);
+  color: var(--ink);
+}
+:root[data-format="pocket"] .ruler {
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  bottom: calc(12px + var(--keys-h));
+}
+/* Sideways there is room for one letter in two: a finger still finds them all. */
+:root[data-format="pocket"] .ruler span:nth-child(even):not(.on) {
+  display: none;
+}
+:root[data-format="narrow"] .lettered .inner {
+  padding-right: calc(52px + env(safe-area-inset-right, 0px));
+}
+:root[data-format="narrow"] .lettered .grid.posters {
+  grid-template-columns: repeat(auto-fill, minmax(calc((100vw - var(--gl) - 52px - 20px) / 3 - 1px), 1fr));
+}
+:root[data-format="pocket"] .lettered .inner {
+  padding-right: calc(64px + env(safe-area-inset-right, 0px));
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) .bigletter {
+  width: 92px;
+  height: 92px;
+  border-radius: calc(28px * var(--rk));
+  background: var(--fg);
+  color: var(--ink);
+  font-size: calc(52px * var(--fs));
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+}
+.bigletter.held {
+  left: auto;
+  right: calc(66px + env(safe-area-inset-right, 0px));
+  margin-top: -46px;
+  animation: none;
+}
+:root[data-format="pocket"] .bigletter.held {
+  right: calc(80px + env(safe-area-inset-right, 0px));
+}
+
+/* ---------- the code: a page of its own ---------- */
+:root:is([data-format="narrow"], [data-format="pocket"]) .modal-wrap:has(> .code-modal) {
+  place-items: stretch;
+  padding: 0 0 var(--keys-h);
+  background: rgba(var(--ink-rgb), 0.86);
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) .modal-wrap > .panel.code-modal {
+  width: auto;
+  max-width: none;
+  max-height: none;
+  height: 100%;
+  box-sizing: border-box;
+  justify-self: stretch;
+  justify-content: center;
+  gap: 26px;
+  padding: calc(24px + env(safe-area-inset-top, 0px)) 24px calc(24px + env(safe-area-inset-bottom, 0px));
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  animation: none;
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) .modal-wrap > .panel.code-modal::before {
+  display: none;
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) .modal-wrap > .panel.code-modal h2 {
+  font: 800 calc(30px * var(--fs)) / 1.1 var(--display);
+}
+/* With a pad, B cancels: the bar of buttons says it. */
+:root[data-pad]:is([data-format="narrow"], [data-format="pocket"]) .code-acts {
+  display: none;
+}
+:root[data-pad]:is([data-format="narrow"], [data-format="pocket"]) body:has(.code-modal) .hints {
+  z-index: 40;
+}
+:root[data-format="pocket"] .modal-wrap > .panel.code-modal {
+  gap: 0 40px;
+  padding: 12px max(64px, env(safe-area-inset-right, 0px)) 12px max(64px, env(safe-area-inset-left, 0px));
+}
+:root[data-format="pocket"][data-pad] .code-txt {
+  grid-row: 1 / 3;
+  align-self: center;
+}
+@media (max-height: 380px) {
+  .code-pad button {
+    height: 74px;
+  }
+}
+
+/* ---------- downloads, folders without a console, players ---------- */
+:root[data-format="narrow"] .dl-current {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+  border-radius: calc(20px * var(--rk));
+  overflow: hidden;
+}
+:root[data-format="narrow"] .dl-current > .dl-thumb {
+  aspect-ratio: auto;
+  height: 150px;
+  border-radius: 0;
+}
+:root[data-format="narrow"] .dl-info {
+  padding: 16px;
+}
+:root[data-format="narrow"] .dl-info .actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+:root[data-format="narrow"] .dl-info .actions .btn {
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 10px;
+  justify-content: center;
+  font-size: calc(16px * var(--fs));
+}
+:root[data-touch]:is([data-format="narrow"], [data-format="pocket"]) .dl-info .actions .btn:first-child {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+:root[data-format="narrow"] .dl-thumb {
+  width: 72px;
+}
+:root[data-format="narrow"] .dl-current > .dl-thumb {
+  width: 100%;
+}
+:root[data-format="narrow"] .unknown-name {
+  flex-basis: 100%;
+}
+:root[data-format="narrow"] .unknown-acts {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+:root[data-format="narrow"] .unknown-acts .guess {
+  grid-column: 1 / -1;
+}
+:root[data-touch] .unknown-acts .guess {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+:root[data-format="narrow"] .unknown-acts .btn {
+  min-height: 48px;
+  font-size: calc(16px * var(--fs));
+}
+:root[data-format="narrow"] .player-first em {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+:root[data-format="narrow"] .player-first {
+  width: 48px;
+  height: 48px;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(var(--fg-rgb), 0.12);
 }

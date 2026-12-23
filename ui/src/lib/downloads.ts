@@ -1,6 +1,7 @@
 import type { Download } from "./bindings/Download";
 import type { GameSummary } from "./bindings/GameSummary";
 import type { HostDownloadsView } from "./bindings/HostDownloadsView";
+import type { InstallTarget } from "./bindings/InstallTarget";
 import type { Queue } from "./bindings/Queue";
 import type { RemoteDownload } from "./bindings/RemoteDownload";
 import { locale, t } from "./i18n";
@@ -81,6 +82,23 @@ export function etaText(s: number): string {
   return rest >= 15 ? t("download.eta.minutes_seconds", { m, s: rest }) : t("download.eta.minutes", { m });
 }
 
+/** Stopped because the drive is full, in the words of the stores' tools and of the systems. */
+export function noSpace(d: Pick<Download, "state">): boolean {
+  return (
+    d.state.kind === "failed" &&
+    /no space|not enough.*(space|room)|insufficient.*space|disk (is )?full|enospc/i.test(d.state.reason)
+  );
+}
+
+/** What is still to free for this download, and on which drive (`D:`, else its folder). */
+export function missingSpace(d: Download, target: InstallTarget | null): { bytes: number; drive: string } | null {
+  if (!noSpace(d) || !target?.folder || target.free === null) return null;
+  const total = d.progress.total ?? target.size;
+  if (total === null) return null;
+  const bytes = total - d.progress.done - target.free;
+  return bytes > 0 ? { bytes, drive: /^[a-z]:/i.exec(target.folder)?.[0].toUpperCase() ?? target.folder } : null;
+}
+
 /** The line under the bar, in the interface's language. */
 export function statusLine(d: Download): string {
   switch (d.state.kind) {
@@ -92,6 +110,8 @@ export function statusLine(d: Download): string {
     case "paused":
       return t("download.status.paused");
     case "failed":
+      if (noSpace(d)) return t("download.status.no_space");
+      if (/cancel(l)?ed/i.test(d.state.reason)) return t("download.status.cancelled");
       return t("download.status.failed", { reason: d.state.reason });
     case "done":
       return t("download.status.done");

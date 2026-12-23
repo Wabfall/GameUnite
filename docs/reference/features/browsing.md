@@ -17,7 +17,7 @@ FR: Trouver un jeu dans une grande bibliothèque, depuis le canapé.
   Test: `crates/gu-library/src/search.rs › search_finds_what_players_type`; `crates/gu-library/src/loose.rs › a_typing_mistake`; `crates/gu-library/src/search.rs › search_prefix_diacritics_and_fields`
 - **P4** A list can be filtered, sorted, and crossed letter by letter; a filter can be kept as a collection.
   FR: Une liste se filtre, se trie et se parcourt lettre par lettre ; un filtre peut devenir une collection.
-  Test: `e2e/tests/library.spec.ts › Filter…: genre, then save as a custom filter in the collections`; `e2e/tests/library.spec.ts › LT / RT jump from letter to letter in a list sorted by name`
+  Test: `e2e/tests/library.spec.ts › Filter…: genre, then save as a custom filter in the collections`; `e2e/tests/library.spec.ts › LT / RT jump from letter to letter in a list sorted by name`; `e2e/tests/phone.spec.ts › the letters follow the finger along the edge of a long list`
 - **P5** "Surprise me" picks from what is on screen, or from the whole library.
   FR: « Surprends-moi » pioche dans ce qui est affiché, ou dans toute la bibliothèque.
   Test: `e2e/tests/library.spec.ts › Select (Surprise me) opens the page of a game from the displayed list`; `e2e/tests/more.spec.ts › Surprise me from the home screen opens a game from the catalog`

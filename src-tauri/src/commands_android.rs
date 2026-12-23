@@ -17,6 +17,21 @@ pub fn set_home_app(app: AppHandle, on: bool) -> Result<(), String> {
     }
 }
 
+/// Full screen with a pad or in a game; with the fingers, Android keeps its navigation bar.
+#[tauri::command]
+pub fn set_immersive(app: AppHandle, on: bool) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    {
+        use gu_android::GuAndroidExt;
+        app.gu_android().set_immersive(on)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (app, on);
+        Ok(())
+    }
+}
+
 /// Applies `interface.orientation`; nothing to do on desktop.
 #[tauri::command]
 pub fn set_orientation(app: AppHandle, mode: String) -> Result<(), String> {

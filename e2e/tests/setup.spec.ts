@@ -79,6 +79,26 @@ test.describe("première installation", () => {
     await expect(title).toHaveText(first ?? "");
   });
 
+  test("« Continuer » est à l'écran sur une console portable et un téléphone couché", async ({ gu }) => {
+    const next = gu.view.locator("[data-setup-next]");
+    await expect(gu.view.locator(".setup-intro h1")).toHaveText(/\S/, { timeout: 20_000 });
+    await next.click();
+    await expect(gu.view.locator('[data-screen="profile"] .way').first()).toBeVisible({ timeout: 20_000 });
+    for (const [width, height] of [
+      [960, 540],
+      [832, 384],
+    ]) {
+      await gu.page.setViewportSize({ width, height });
+      await expect(next).toBeInViewport({ ratio: 0.99 });
+      // Never over a choice: the last one is reached above or beside it.
+      const last = gu.view.locator(".way").last();
+      await last.scrollIntoViewIfNeeded();
+      await expect(last).toBeInViewport({ ratio: 0.99 });
+      const [a, b] = [(await last.boundingBox())!, (await next.boundingBox())!];
+      expect(a.y + a.height <= b.y || a.x + a.width <= b.x).toBe(true);
+    }
+  });
+
   test("Y passe toutes les étapes et les Réglages les listent", async ({ gu }) => {
     await expect(gu.view.locator(".setup")).toBeVisible();
     // Skipping the profile prepares nothing: straight to the last screen.

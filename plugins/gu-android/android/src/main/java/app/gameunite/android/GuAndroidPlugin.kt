@@ -24,9 +24,13 @@ import android.provider.Settings
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.Window
 import android.webkit.WebView
 import androidx.activity.result.ActivityResult
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.Permission
@@ -99,6 +103,19 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
                     InputDevice.SOURCE_JOYSTICK
                 ) != 0
 
+        /** The status bar is never shown; a swipe brings a hidden bar back for a moment. */
+        fun showBars(window: Window, navigation: Boolean) {
+            WindowCompat.getInsetsController(window, window.decorView).apply {
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                hide(WindowInsetsCompat.Type.statusBars())
+                if (navigation) {
+                    show(WindowInsetsCompat.Type.navigationBars())
+                } else {
+                    hide(WindowInsetsCompat.Type.navigationBars())
+                }
+            }
+        }
+
         /** Called by `MainActivity.dispatchKeyEvent`. */
         fun handleKey(event: KeyEvent) {
             instance?.onKey(event)
@@ -146,6 +163,14 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
             "portrait" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
             else -> ActivityInfo.SCREEN_ORIENTATION_FULL_USER
         }
+        invoke.resolve()
+    }
+
+    /** With a pad or in a game: full screen. With the fingers: Android's Back stays at hand. */
+    @Command
+    fun setImmersive(invoke: Invoke) {
+        val on = invoke.getArgs().getBoolean("on")
+        activity.runOnUiThread { showBars(activity.window, navigation = !on) }
         invoke.resolve()
     }
 

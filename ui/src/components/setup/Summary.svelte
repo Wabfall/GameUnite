@@ -191,12 +191,14 @@
     line-height: 1;
     font-variant-numeric: tabular-nums;
   }
-  .fact :global(.setup-row) {
+  .facts .fact :global(.setup-row) {
     align-items: center;
     text-align: center;
     flex: none;
   }
-  .fact :global(.setup-row small) {
+  .facts .fact :global(.setup-row small) {
+    font-size: calc(14px * var(--fs));
+    color: var(--fg-dim);
     text-align: center;
   }
   .fact.warn b {

@@ -54,6 +54,14 @@ class Hand {
     await this.send("touchEnd", []);
   }
 
+  /** One finger along a path, and what is on screen while it is still down. */
+  async slide(path: At[], during: () => Promise<void>): Promise<void> {
+    await this.send("touchStart", [path[0]]);
+    for (const p of path.slice(1)) await this.send("touchMove", [p]);
+    await during();
+    await this.send("touchEnd", []);
+  }
+
   /** Two fingers around a point, from one gap to another. */
   async pinch([x, y]: At, from: number, to: number): Promise<void> {
     const two = (gap: number): At[] => [
@@ -264,6 +272,63 @@ test.describe("a game's page", () => {
     await gu.invoke("set_play_from", { id, location: "local" });
     expect(await from()).toBe("local");
   });
+});
+
+test("the letters follow the finger along the edge of a long list", async ({ gu }) => {
+  const hand = await Hand.on(gu, "narrow");
+  await hand.tap('.bnav [data-tab="systems"]');
+  await hand.tap('.view:not([hidden]) .fx[data-sys="snes"]');
+  const ruler = gu.page.locator(".ruler");
+  await expect(ruler.locator("span")).toHaveCount(26);
+  const b = (await ruler.boundingBox())!;
+  expect(b.width).toBeGreaterThanOrEqual(44);
+  const x = b.x + b.width / 2;
+  const big = gu.page.locator(".bigletter.held");
+  await hand.slide(
+    [
+      [x, b.y + 10],
+      [x, b.y + b.height / 2],
+      [x, b.y + b.height - 10],
+    ],
+    async () => {
+      await expect(big).toBeVisible();
+      const last = await ruler.locator("span:not(.none)").last().textContent();
+      await expect(big).toHaveText(last!);
+      await expect(ruler.locator("span.on")).toHaveText(last!);
+    },
+  );
+  await expect(big).toHaveCount(0);
+  // The finger slid: no game was opened.
+  await expect(gu.page.locator("[data-gpage]")).toHaveCount(0);
+});
+
+test("the code: the digits by touch are the buttons of the pad", async ({ gu }) => {
+  const hand = await Hand.on(gu, "narrow");
+  await gu.plugPad();
+  await hand.tap('.bnav [data-tab="home"]');
+  await hand.tap(".top-menu");
+  for (const entry of ["Mode…", "Kiosque"]) {
+    const line = `#modal .opt:has-text("${entry}")`;
+    await expect(gu.page.locator(line)).toBeVisible();
+    // The sheet has slid up to its place.
+    await gu.page.waitForTimeout(300);
+    await hand.tap(line);
+  }
+  const pad = gu.page.locator(".code-pad button");
+  await expect(pad).toHaveCount(9);
+  await expect(pad.first()).toHaveText("1");
+  // 2, a mistake taken back, 2, 9, 5.
+  for (const n of [2, 7]) await hand.tap(`.code-pad button:nth-child(${n})`);
+  await hand.tap("[data-code-erase]");
+  await expect(gu.page.locator(".code-modal .slot.on")).toHaveCount(1);
+  for (const n of [2, 9, 5]) await hand.tap(`.code-pad button:nth-child(${n})`);
+  await expect(gu.modal).toContainText("Saisis-le une seconde fois");
+  // The same with the pad: ↑ is 2, Y is 9, A is 5.
+  await gu.nav("up");
+  await expect(pad.first()).toHaveText(/1\s*LB/);
+  if ((await gu.page.locator(".code-modal .slot.on").count()) === 0) await gu.nav("up");
+  await gu.nav("up", "favorite", "accept");
+  await expect(gu.toast).toContainText("Mode Kiosque activé");
 });
 
 test("the manual: a swipe turns the page, two fingers or two taps bring it closer", async ({ gu }) => {

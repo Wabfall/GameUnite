@@ -558,10 +558,6 @@
     .wall.ready i {
       height: 120px;
     }
-    /* Back and Skip are the hints (and the touch bar's buttons): only the main action stays. */
-    .setup-actions .btn.ghost {
-      display: none;
-    }
   }
   .setup-shell {
     position: relative;
@@ -721,43 +717,109 @@
       width: 100%;
     }
   }
-  /* Phone held sideways: the main button goes to the corner, the title shrinks. */
-  @media (max-height: 520px) {
+  /* A phone with a pad: the bar of buttons says Back and Skip. */
+  :global(:root[data-pad][data-format="narrow"]) .setup-actions .btn.ghost {
+    display: none;
+  }
+  :global(:root[data-pad][data-format="narrow"]) .setup .setup-actions {
+    padding-bottom: calc(var(--keys-h) + 20px);
+  }
+  :global(:root[data-pad][data-format="narrow"]) .setup .setup-journey {
+    top: calc(28px + env(safe-area-inset-top, 0px));
+    bottom: auto;
+  }
+  /* A handheld, or a phone held sideways: Continue is on screen from the start. With a pad or a
+     keyboard, Back and Skip are the hints. */
+  @media (max-height: 640px) and (min-width: 641px) {
+    .scroller.setup .setup-shell {
+      padding-top: 0;
+    }
+    .setup:not(.touch) .setup-actions .btn.ghost {
+      display: none;
+    }
     .setup-body {
-      justify-content: flex-start;
-      padding: 46px 24px 8px;
-      gap: 12px;
-      margin-bottom: 56px;
+      gap: 22px;
+      padding: 40px max(48px, var(--gl)) 10px;
     }
     .setup-intro h1 {
-      font-size: calc(24px * var(--fs));
-    }
-    .lede {
-      font-size: calc(13px * var(--fs));
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
+      font-size: calc(clamp(28px, 4.3vw, 42px) * var(--fs));
     }
     .setup-actions {
-      position: absolute;
-      right: 20px;
-      bottom: 6px;
-      padding: 0;
-      flex-direction: row;
-    }
-    .setup-actions .btn {
-      height: 40px;
-      min-width: 0;
-      font-size: calc(15px * var(--fs));
+      padding: 10px 48px 76px;
     }
     .setup-actions .btn.primary {
-      width: auto;
+      height: 52px;
+      font-size: calc(18px * var(--fs));
     }
     .setup-journey {
-      top: 22px;
-      bottom: auto;
+      bottom: 52px;
+    }
+    .setup.touch .setup-actions {
+      padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    }
+    .setup.touch .setup-journey {
+      top: calc(18px + env(safe-area-inset-top, 0px));
+    }
+  }
+  /* A phone held sideways: what to choose on the left, over the whole height; Continue stays on
+     the right. */
+  @media (max-height: 520px) and (min-width: 641px) {
+    .setup-shell {
+      display: grid;
+      grid-template: 1fr auto auto 1fr / minmax(0, 1fr) 208px;
+      column-gap: 32px;
+      padding: 0 max(28px, env(safe-area-inset-right, 0px)) var(--keys-h, 0px) max(28px, env(safe-area-inset-left, 0px));
+    }
+    .setup-shell {
+      padding-left: calc(76px + env(safe-area-inset-left, 0px));
+    }
+    .setup-body {
+      grid-area: 1 / 1 / 5 / 2;
+      align-items: stretch;
+      justify-content: flex-start;
+      gap: 14px;
+      padding: 20px 0;
+    }
+    .setup-body[data-screen="welcome"] {
+      justify-content: safe center;
+    }
+    .setup-intro {
+      align-items: flex-start;
+      gap: 6px;
+      text-align: left;
+    }
+    .setup-intro h1 {
+      font-size: calc(28px * var(--fs));
+    }
+    .lede {
+      font-size: calc(15px * var(--fs));
+      line-height: 1.45;
+    }
+    .setup-main {
+      width: 100%;
+    }
+    .setup-actions,
+    .setup.touch .setup-actions {
+      grid-area: 3 / 2;
+      grid-template-columns: minmax(0, 1fr);
+      justify-content: stretch;
+      gap: 10px;
+      padding: 0;
+    }
+    .setup-actions .btn {
+      width: 100%;
+      min-width: 0;
+      padding: 0 12px;
+    }
+    /* The arrow at the top left goes back. */
+    .setup .setup-actions [data-setup-back] {
+      display: none;
+    }
+    .setup-journey,
+    .setup.touch .setup-journey {
+      grid-area: 2 / 2;
+      position: static;
+      margin-bottom: 14px;
     }
   }
 

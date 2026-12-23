@@ -5,8 +5,8 @@
   import { ui } from "../lib/ui.svelte";
 
   const items = $derived.by(() => {
-    const all = allItems();
-    if (ui.phone && ui.padOnly) return onPhone(all);
+    const all = inDialog() ?? allItems();
+    if (ui.phone && ui.padOnly) return inDialog() ?? onPhone(all);
     if (!ui.touchOnly) return all;
     // A phone's manual is read by its gestures: nothing over the page.
     if (ui.phone && !ui.modal && ui.top?.kind === "manual") return [];
@@ -16,6 +16,17 @@
       own: ui.extraHints.map(([a]) => a),
     });
   });
+
+  /** A menu and the code have two or one buttons of their own: nothing of the page under them. */
+  function inDialog(): [Action, string][] | null {
+    if (ui.touchOnly) return null;
+    if (ui.modal?.kind === "code") return [["back", t("common.cancel")]];
+    if (ui.modal?.kind !== "choice") return null;
+    return [
+      ["accept", t("hint.choose")],
+      ["back", t("hint.close")],
+    ];
+  }
 
   /** A phone's bar holds four of them: the ones a player looks for on this screen. */
   function onPhone(all: [Action, string][]): [Action, string][] {
@@ -37,12 +48,6 @@
       return [
         ["tabs", t("hint.page")],
         ["accept", t("hint.zoom")],
-        ["back", t("hint.close")],
-      ];
-    }
-    if (ui.modal?.kind === "choice") {
-      return [
-        ["accept", t("hint.choose")],
         ["back", t("hint.close")],
       ];
     }

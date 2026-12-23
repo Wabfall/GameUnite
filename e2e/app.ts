@@ -479,6 +479,9 @@ export const test = base.extend<{
     // The interface ignores the first mouse event (where the cursor was when the window
     // opened): one in an empty corner, so that the tests' hovers are real moves.
     await running.page.mouse.move(1, 1);
+    // Chromium joins the moves of one frame: on a slow machine, the test's first hover would be
+    // the ignored one.
+    await running.page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     await use(gu);
     const failed = info.status !== info.expectedStatus;
     if (failed) await running.page.screenshot({ path: info.outputPath("failure.png") }).catch(() => {});

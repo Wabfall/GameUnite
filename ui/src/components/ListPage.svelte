@@ -16,7 +16,7 @@
     withPreset,
   } from "../lib/filters";
   import { plural, t } from "../lib/i18n";
-  import { jumpFrom, letterMarks, markAt } from "../lib/letters";
+  import { jumpFrom, letterMarks, markAt, type Mark } from "../lib/letters";
   import { registerList, unregisterList, type ListCtl } from "../lib/listctl";
   import { art } from "../lib/media";
   import { ui } from "../lib/ui.svelte";
@@ -54,6 +54,8 @@
   let big = $state<string | null>(null);
   let bigTimer: ReturnType<typeof setTimeout> | undefined;
   let loading: Promise<void> = Promise.resolve();
+  /** When the finger last moved the list from the ruler. */
+  let held = 0;
 
   const presets = $derived(bySystem ? PRESETS.slice(0, 1) : PRESETS);
   const preset = $derived(presetOf(filter));
@@ -142,6 +144,32 @@
     if (m) flash(m.letter);
   }
 
+  /** By touch: the list follows the finger on the ruler, nothing gets selected. */
+  async function slideTo(m: Mark): Promise<void> {
+    shown = Math.max(shown, (Math.floor(m.index / CHUNK) + 1) * CHUNK);
+    focusIndex = m.index;
+    await tick();
+    const el = root?.querySelector<HTMLElement>(`.grid [data-i="${m.index}"]`);
+    if (!el || !root) return;
+    root.scrollTop += el.getBoundingClientRect().top - (ui.format === "pocket" ? 24 : 92);
+    // The end of the list stops the scroll before the letter reaches the top.
+    held = performance.now();
+  }
+
+  /** By touch, the letter shown is the one of the first covers in sight. */
+  function readTop(): void {
+    if (!ui.touchOnly || sort !== "name" || performance.now() - held < 200) return;
+    const cells = root?.querySelector(".grid.posters")?.children;
+    if (!cells?.length) return;
+    let [lo, hi] = [0, cells.length - 1];
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (cells[mid].getBoundingClientRect().bottom > 100) hi = mid;
+      else lo = mid + 1;
+    }
+    focusIndex = lo;
+  }
+
   function jump(dir: -1 | 1): void {
     if (sort !== "name") {
       ui.notify(t("letters.need_name"));
@@ -206,6 +234,7 @@
   function onScroll(e: Event) {
     const s = e.currentTarget as HTMLElement;
     if (s.scrollTop + s.clientHeight > s.scrollHeight - 800) more();
+    readTop();
   }
 
   $effect(() => {
@@ -229,7 +258,7 @@
   });
 </script>
 
-<div class="scroller" bind:this={root} onscroll={onScroll}>
+<div class="scroller" class:lettered={marks.length > 1} bind:this={root} onscroll={onScroll}>
   <div class="inner">
     <header class="p-head">
       {@render head(list, total)}
@@ -293,5 +322,5 @@
       </div>
     {/if}
   </div>
-  <LetterJump {marks} {current} {big} />
+  <LetterJump {marks} {current} {big} pick={(m) => void slideTo(m)} />
 </div>

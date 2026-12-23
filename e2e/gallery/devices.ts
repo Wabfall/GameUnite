@@ -53,7 +53,20 @@ const ANDROID: Capabilities = {
 };
 
 /** The screens a pad changes on a phone (D48). */
-const WITH_PAD = ["home", "system", "game", "game.where", "game.options", "settings", "settings.interface", "manual"];
+const WITH_PAD = [
+  "home",
+  "system",
+  "game",
+  "game.where",
+  "game.options",
+  "settings",
+  "settings.interface",
+  "manual",
+  "remote.connecting",
+  "setup.profile",
+  "setup.remote",
+  "dialog.code",
+];
 
 export const DEVICES: Device[] = [
   {

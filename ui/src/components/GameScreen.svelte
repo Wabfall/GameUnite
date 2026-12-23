@@ -3,6 +3,7 @@
    * The whole screen while a game starts or runs, here or on a host: GameUnite shows either
    * the game or its menus, never one over the other.
    */
+  import { glyph } from "../lib/glyphs";
   import { t } from "../lib/i18n";
   import { mediaUrl } from "../lib/media";
   import { ui } from "../lib/ui.svelte";
@@ -79,6 +80,9 @@
         )}
       </button>
     </div>
+    {#if game.step !== "playing" && !ui.touchOnly}
+      <p class="keys"><b>{glyph(ui.glyphs, "back")}</b>{t("common.cancel")}</p>
+    {/if}
   </div>
 {/if}
 
@@ -178,11 +182,66 @@
     flex: none;
   }
   li.done .mark {
-    background: currentColor;
+    border: 0;
+    background: #34c759
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='%230b0c10' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round' d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E")
+      center / 72% no-repeat;
   }
   li.now .mark {
     border-right-color: transparent;
     animation: spin 0.8s linear infinite;
+  }
+  .keys {
+    position: absolute;
+    right: max(1.5rem, env(safe-area-inset-right, 0px));
+    bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.95rem;
+    opacity: 0.86;
+  }
+  .keys b {
+    display: grid;
+    place-items: center;
+    min-width: 1.5rem;
+    height: 1.5rem;
+    box-sizing: border-box;
+    padding: 0 0.4rem;
+    border-radius: 0.75rem;
+    background: rgba(255, 255, 255, 0.18);
+    font-size: 0.8rem;
+  }
+  /* A phone held sideways: the picture beside the steps, and Cancel always on screen. */
+  @media (max-height: 520px) and (min-width: 560px) {
+    .game-screen {
+      flex-wrap: nowrap;
+      gap: 2rem;
+      padding: 1rem max(1.5rem, env(safe-area-inset-left, 0px));
+    }
+    .art {
+      flex: none;
+      width: 200px;
+      min-width: 0;
+      aspect-ratio: 3 / 4;
+    }
+    .art:has(img:not(.tall)) {
+      width: min(300px, 34vw);
+      aspect-ratio: 16 / 9;
+    }
+    .body {
+      min-width: 0;
+    }
+    h2 {
+      margin-bottom: 0.8rem;
+      font-size: 1.6rem;
+    }
+    ol {
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+      font-size: 1rem;
+    }
   }
   @keyframes spin {
     to {

@@ -278,7 +278,8 @@ impl Manager {
         let Some(d) = self.queue.get(key).cloned() else {
             return;
         };
-        if d.state != State::Paused {
+        // Paused, or stopped by a problem the player has just fixed (a full drive).
+        if !matches!(d.state, State::Paused | State::Failed { .. }) {
             return;
         }
         let spec = StartSpec {
@@ -650,6 +651,24 @@ mod tests {
         assert_eq!(m.queue.get("steam:2").unwrap().state, State::Paused);
         m.remove("steam:1");
         assert!(m.queue.get("steam:1").is_none());
+    }
+
+    #[test]
+    fn a_download_that_failed_starts_again() {
+        let failed = State::Failed {
+            reason: "No space left on the drive".into(),
+        };
+        let mut m = manager(
+            vec![vec![failed.clone()], vec![State::Running]],
+            Arc::new(Mutex::new(Vec::new())),
+        );
+        m.start(&spec("epic:A", Backend::Legendary, None), 10)
+            .unwrap();
+        m.tick(11);
+        assert_eq!(m.queue.get("epic:A").unwrap().state, failed);
+        m.resume_one("epic:A", 20);
+        m.tick(21);
+        assert_eq!(m.queue.get("epic:A").unwrap().state, State::Running);
     }
 
     #[test]

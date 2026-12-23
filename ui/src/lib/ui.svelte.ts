@@ -408,6 +408,11 @@ class Ui {
     await this.openModal({ kind: "code", eyebrow, title, done });
   }
 
+  /** The last digit typed, taken back. */
+  eraseCode(): void {
+    if (this.code.length < 4) this.code = this.code.slice(0, -1);
+  }
+
   /** A key of the code dialog; the fourth hands the code over. */
   async codeKey(k: string): Promise<void> {
     const m = this.modal;

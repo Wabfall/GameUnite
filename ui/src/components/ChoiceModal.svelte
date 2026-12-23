@@ -3,6 +3,8 @@
   import { ui, type Modal } from "../lib/ui.svelte";
 
   let { m }: { m: Extract<Modal, { kind: "choice" }> } = $props();
+  /** A sentence, not a value: it goes under the action's name, which keeps the whole width. */
+  const long = (detail: string | undefined) => (detail?.length ?? 0) > 28;
 </script>
 
 <div class="panel" role="dialog" aria-label={m.title}>
@@ -15,11 +17,18 @@
       {#if o.heading}
         <div class="opt-head">{o.label}</div>
       {:else if o.disabled}
-        <div class="opt off">
+        <div class="opt off" class:long={long(o.detail)}>
           <span>{o.label}</span>{#if o.detail}<small>{o.detail}</small>{/if}
         </div>
       {:else}
-        <button class="fx opt" class:on={o.on} data-opt={o.id} tabindex="-1" onclick={() => m.pick(o.id)}>
+        <button
+          class="fx opt"
+          class:on={o.on}
+          class:long={long(o.detail)}
+          data-opt={o.id}
+          tabindex="-1"
+          onclick={() => m.pick(o.id)}
+        >
           {#if o.image}<img class="opt-img" src={o.image} alt="" />{/if}{#if o.icon}<i class="opt-ico">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d={o.icon} /></svg>
             </i>{/if}<span>

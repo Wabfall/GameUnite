@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { codeGlyph, CODE_KEYS, codeKeyOf, isCodeKey, touchGlyphs } from "./code";
+import { codeGlyph, CODE_KEYS, codeKeyOf, DIGITS, isCodeKey } from "./code";
 import { defaultActions } from "./glyphs";
 import { keyMap } from "./keymap";
 
@@ -19,9 +19,15 @@ describe("code", () => {
     );
   });
 
-  it("names every key of the touch pad without a gamepad", () => {
-    const c = touchGlyphs({ kind: "keyboard", labels: "xbox", actions: {}, keys: keyMap(undefined) });
-    expect(CODE_KEYS.map((k) => codeGlyph(k, c))).toEqual(["↑", "↓", "←", "→", "A", "Y", "X", "LB", "RB"]);
+  it("gives each digit one button, and each button one digit", () => {
+    expect([...DIGITS].sort()).toEqual([...CODE_KEYS].sort());
+    const pad = {
+      kind: "xbox",
+      labels: "xbox",
+      actions: defaultActions("xbox", false),
+      keys: keyMap(undefined),
+    } as const;
+    expect(DIGITS.map((k) => codeGlyph(k, pad))).toEqual(["LB", "↑", "RB", "←", "A", "→", "X", "↓", "Y"]);
   });
 
   it("reads the keyboard", () => {
@@ -29,6 +35,8 @@ describe("code", () => {
     expect(codeKeyOf("Tab", true)).toBe("tab_prev");
     expect(codeKeyOf("F", false)).toBe("favorite");
     expect(codeKeyOf("x", false)).toBeNull();
+    expect(codeKeyOf("5", false)).toBe("accept");
+    expect(codeKeyOf("0", false)).toBeNull();
     expect(isCodeKey("back")).toBe(false);
     expect(isCodeKey("sound")).toBe(true);
   });
