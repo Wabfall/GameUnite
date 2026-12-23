@@ -62,18 +62,24 @@ fn same_path(a: &Path, b: &Path) -> bool {
     n(a) == n(b)
 }
 
-/// `a` is a newer version than `b`; dot-separated numbers, missing parts as 0.
+/// `a` is a newer version than `b`; dot-separated numbers, missing parts as 0, with the letter
+/// Dolphin adds to a corrected release (`2609b`).
 pub fn newer(a: &str, b: &str) -> bool {
-    let parse = |s: &str| -> Vec<u64> {
+    let parse = |s: &str| -> Vec<(u64, Option<char>)> {
         s.split('.')
-            .map(|p| p.trim().parse::<u64>().unwrap_or(0))
+            .map(|p| {
+                let p = p.trim();
+                let end = p.find(|c: char| !c.is_ascii_digit()).unwrap_or(p.len());
+                let letter = p[end..].chars().next().filter(char::is_ascii_lowercase);
+                (p[..end].parse().unwrap_or(0), letter)
+            })
             .collect()
     };
     let (a, b) = (parse(a), parse(b));
     let len = a.len().max(b.len());
     for i in 0..len {
-        let x = a.get(i).copied().unwrap_or(0);
-        let y = b.get(i).copied().unwrap_or(0);
+        let x = a.get(i).copied().unwrap_or_default();
+        let y = b.get(i).copied().unwrap_or_default();
         if x != y {
             return x > y;
         }
@@ -143,6 +149,9 @@ mod tests {
         assert!(newer("2.10.0", "2.9.9"));
         assert!(!newer("1.6.0", "1.6.0"));
         assert!(newer("2412", "2409"));
+        assert!(newer("2609b", "2603a"));
+        assert!(newer("2609b", "2609"));
+        assert!(!newer("2609b", "2609b"));
     }
 
     #[test]

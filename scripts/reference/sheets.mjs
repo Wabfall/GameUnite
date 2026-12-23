@@ -29,6 +29,13 @@ const parts = (text, by) =>
 
 const code = (text) => [...text.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
 
+/** `a.spec.ts › Settings › Play`; `b.rs › it_runs` */
+const tests = (text) =>
+  parts(text, ";").map((t) => {
+    const [file, ...name] = (code(t)[0] ?? t).split(" › ");
+    return { file, name: name.join(" › ") };
+  });
+
 /** `- **P1** Text.` and the indented lines under it: `FR:`, `Test:`, `By hand:`, `Decisions:`. */
 function items(lines) {
   const list = [];
@@ -45,11 +52,7 @@ function items(lines) {
       continue;
     }
     if (key[1] === "FR") item.fr = key[2];
-    if (key[1] === "Test")
-      item.tests = parts(key[2], ";").map((t) => {
-        const [file, ...name] = (code(t)[0] ?? t).split(" › ");
-        return { file, name: name.join(" › ") };
-      });
+    if (key[1] === "Test") item.tests = tests(key[2]);
     if (key[1] === "By hand") item.hand = parts(key[2], ";").map((t) => t.replaceAll("`", ""));
     if (key[1] === "Decisions") item.decisions = key[2].split(/,\s*/);
   }
@@ -117,6 +120,38 @@ export function readDecisions(text) {
   return all;
 }
 
+/** How a change in an outside app is noticed (docs/reference/apps.md). */
+export const CHECKED = {
+  weekly: { en: "Read every week", fr: "Lue chaque semaine" },
+  sample: { en: "A sample in the tests", fr: "Un exemple dans les tests" },
+  "by hand": { en: "By hand", fr: "À la main" },
+};
+
+/** `## \`steam\` Steam · Steam`, what GameUnite uses, `Checked:`, `Test:`, then `If it changes:`. */
+export function readApps(text) {
+  const all = [];
+  for (const [heading, lines] of Object.entries(sections(text))) {
+    const h = heading.match(/^`([a-z0-9-]+)` (.+)$/);
+    if (!h) continue; // "How a change is noticed"
+    const at = lines.findIndex((l) => l.startsWith("Checked: "));
+    const test = lines.find((l) => l.startsWith("Test: "));
+    const change = lines.findIndex((l) => l.startsWith("If it changes: "));
+    if (at < 0 || change < 0) throw new Error(`docs/reference/apps.md: ${h[1]} needs "Checked:" and "If it changes:"`);
+    all.push({
+      id: h[1],
+      name: title(h[2]),
+      uses: paragraph(lines.slice(0, at)),
+      checked: lines[at].slice("Checked: ".length).trim(),
+      tests: test ? tests(test.slice("Test: ".length)) : [],
+      change: {
+        en: lines[change].slice("If it changes: ".length),
+        fr: paragraph(lines.slice(change)).fr,
+      },
+    });
+  }
+  return all;
+}
+
 /** The table of docs/reference/devices.md: `| Windows · Windows | guaranteed | … | FR: … |`. */
 export function readDevices(text) {
   return text
@@ -147,5 +182,6 @@ export function readReference(root) {
       }),
     decisions: readDecisions(read("decisions.md")),
     devices: readDevices(read("devices.md")),
+    apps: readApps(read("apps.md")),
   };
 }

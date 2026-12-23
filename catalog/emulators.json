@@ -1,6 +1,35 @@
 {
-  "catalogVersion": 8,
+  "catalogVersion": 9,
   "emulators": [
+    {
+      "id": "apollo",
+      "name": "Apollo",
+      "kind": "tool",
+      "systems": [],
+      "license": "GPL-3.0-only",
+      "licenseUrl": "https://github.com/ClassicOldSong/Apollo/blob/master/LICENSE",
+      "homepage": "https://github.com/ClassicOldSong/Apollo",
+      "donateUrl": null,
+      "policy": "direct",
+      "policyNote": "GPL-3.0; official NSIS installer on GitHub releases, run silently with /S",
+      "downloadPage": null,
+      "assetPattern": null,
+      "windows-x64": {
+        "version": "0.4.6",
+        "url": "https://github.com/ClassicOldSong/Apollo/releases/download/v0.4.6/Apollo-0.4.6.exe",
+        "sha256": "42b2aefaacb3474511517a56b96ee9f0517f30ac38b5dd2fda9fd5b478f5021a",
+        "size": 17529901,
+        "archive": "exe",
+        "root": "",
+        "exe": "apollo-setup.exe",
+        "app": null,
+        "portable": []
+      },
+      "macos-arm64": null,
+      "macos-x64": null,
+      "linux-x64": null,
+      "android-arm64": null
+    },
     {
       "id": "azahar",
       "name": "Azahar",
@@ -17,12 +46,12 @@
       "downloadPage": null,
       "assetPattern": null,
       "windows-x64": {
-        "version": "2124.3",
-        "url": "https://github.com/azahar-emu/azahar/releases/download/2124.3/azahar-2124.3-windows-msvc.zip",
-        "sha256": "3aec840451cb5c9d800336abe2bc2aa5114f24fc06cf95182e2d1765242d20fc",
-        "size": 41563641,
+        "version": "2127.1.1",
+        "url": "https://github.com/azahar-emu/azahar/releases/download/2127.1.1/azahar-windows-msvc-2127.1.1.zip",
+        "sha256": "8112649fa70d582d3df3659991b369b50278c37782cd2881d52cc462fbad22d1",
+        "size": 53744422,
         "archive": "zip",
-        "root": "azahar-2124.3-windows-msvc",
+        "root": "azahar-windows-msvc-2127.1.1",
         "exe": "azahar.exe",
         "app": null,
         "portable": [
@@ -32,10 +61,10 @@
         ]
       },
       "macos-arm64": {
-        "version": "2126.2",
-        "url": "https://github.com/azahar-emu/azahar/releases/download/2126.2/azahar-macos-universal-2126.2.zip",
-        "sha256": "582ff52594807fc11438a8ed1596bd6db8622b0e07a856372f6bd709dc9995e7",
-        "size": 114421135,
+        "version": "2127.1.1",
+        "url": "https://github.com/azahar-emu/azahar/releases/download/2127.1.1/azahar-macos-universal-2127.1.1.zip",
+        "sha256": "a23434a62f920db9616c3b88c1ab61d00a1dfd12743491215fc2152b93310aa0",
+        "size": 129482366,
         "archive": "zip",
         "root": "",
         "exe": "",
@@ -43,10 +72,10 @@
         "portable": []
       },
       "macos-x64": {
-        "version": "2126.2",
-        "url": "https://github.com/azahar-emu/azahar/releases/download/2126.2/azahar-macos-universal-2126.2.zip",
-        "sha256": "582ff52594807fc11438a8ed1596bd6db8622b0e07a856372f6bd709dc9995e7",
-        "size": 114421135,
+        "version": "2127.1.1",
+        "url": "https://github.com/azahar-emu/azahar/releases/download/2127.1.1/azahar-macos-universal-2127.1.1.zip",
+        "sha256": "a23434a62f920db9616c3b88c1ab61d00a1dfd12743491215fc2152b93310aa0",
+        "size": 129482366,
         "archive": "zip",
         "root": "",
         "exe": "",
@@ -61,10 +90,10 @@
         "playStore": false,
         "fdroid": null,
         "apk": {
-          "version": "2126.2",
-          "url": "https://github.com/azahar-emu/azahar/releases/download/2126.2/azahar-android-vanilla-2126.2.apk",
-          "sha256": "b511d1d38012c5ab0dfdb4479335059bb89ef17acfbf0ba45e79107ed4185ba3",
-          "size": 50187175
+          "version": "2127.1.1",
+          "url": "https://github.com/azahar-emu/azahar/releases/download/2127.1.1/azahar-android-vanilla-2127.1.1.apk",
+          "sha256": "c344402fd9e512fd2100676cfc758198d9391b418f49020d7ba2c74e64d74c83",
+          "size": 51235435
         }
       }
     },
@@ -316,10 +345,10 @@
       "downloadPage": null,
       "assetPattern": null,
       "windows-x64": {
-        "version": "1.4.0",
-        "url": "https://github.com/Heroic-Games-Launcher/heroic-gogdl/releases/download/v1.4.0/gogdl_windows_x86_64.exe",
-        "sha256": "291b653e6dbf7a394a3342ed0ebcea2cbc83e5f66d030777d65ccdd60d18ab02",
-        "size": 12471749,
+        "version": "1.4.1",
+        "url": "https://github.com/Heroic-Games-Launcher/heroic-gogdl/releases/download/v1.4.1/gogdl_windows_x86_64.exe",
+        "sha256": "ae91ff7fd5dab8d1231b374cfe6f4c8802cee26a20016f2f34b527df033f1861",
+        "size": 12474370,
         "archive": "exe",
         "root": "",
         "exe": "gogdl.exe",
@@ -445,6 +474,62 @@
       "android-arm64": null
     },
     {
+      "id": "moonlight",
+      "name": "Moonlight",
+      "kind": "tool",
+      "systems": [],
+      "license": "GPL-3.0-only",
+      "licenseUrl": "https://github.com/moonlight-stream/moonlight-qt/blob/master/LICENSE",
+      "homepage": "https://moonlight-stream.org",
+      "donateUrl": null,
+      "policy": "direct",
+      "policyNote": "GPL-3.0; official portable Windows zip and macOS DMG on GitHub releases; Flathub on Linux",
+      "downloadPage": null,
+      "assetPattern": null,
+      "windows-x64": {
+        "version": "6.2.0",
+        "url": "https://github.com/moonlight-stream/moonlight-qt/releases/download/v6.2.0/MoonlightPortable-x64-6.2.0.zip",
+        "sha256": "6f91d268b41ed5ca8066d9d7578dc403b8db190991ff48f00b1700465f8f7ebf",
+        "size": 37242232,
+        "archive": "zip",
+        "root": "",
+        "exe": "Moonlight.exe",
+        "app": null,
+        "portable": []
+      },
+      "macos-arm64": {
+        "version": "6.2.0",
+        "url": "https://github.com/moonlight-stream/moonlight-qt/releases/download/v6.2.0/Moonlight-6.2.0.dmg",
+        "sha256": "43617e5210d53968fcfb4a46526d1625a9056c6fe97e731673c31193dae776fc",
+        "size": 78299984,
+        "archive": "dmg",
+        "root": "",
+        "exe": "",
+        "app": "Moonlight.app",
+        "portable": []
+      },
+      "macos-x64": {
+        "version": "6.2.0",
+        "url": "https://github.com/moonlight-stream/moonlight-qt/releases/download/v6.2.0/Moonlight-6.2.0.dmg",
+        "sha256": "43617e5210d53968fcfb4a46526d1625a9056c6fe97e731673c31193dae776fc",
+        "size": 78299984,
+        "archive": "dmg",
+        "root": "",
+        "exe": "",
+        "app": "Moonlight.app",
+        "portable": []
+      },
+      "linux-x64": {
+        "flatpak": "com.moonlight_stream.Moonlight"
+      },
+      "android-arm64": {
+        "package": "com.limelight",
+        "playStore": true,
+        "fdroid": "com.limelight",
+        "apk": null
+      }
+    },
+    {
       "id": "pcsx2",
       "name": "PCSX2",
       "kind": "emulator",
@@ -517,10 +602,10 @@
       "downloadPage": null,
       "assetPattern": null,
       "windows-x64": {
-        "version": "1.20.4",
-        "url": "https://github.com/hrydgard/ppsspp/releases/download/v1.20.4/PPSSPP-v1.20.4-Windows-x64.zip",
-        "sha256": "fbc9cd2f5131b159a92424e5c458c35ce43ba603cdded64dfc98e4bd4f17ff93",
-        "size": 20390334,
+        "version": "2.0.2",
+        "url": "https://github.com/hrydgard/ppsspp/releases/download/v2.0.2/PPSSPP-v2.0.2-Windows-x64.zip",
+        "sha256": "2daea2ef643667d199978168d4a45d15dea50a37d0136a6f5283a68855250b0c",
+        "size": 20742586,
         "archive": "zip",
         "root": "",
         "exe": "PPSSPPWindows64.exe",
@@ -528,10 +613,10 @@
         "portable": []
       },
       "macos-arm64": {
-        "version": "1.20.4",
-        "url": "https://github.com/hrydgard/ppsspp/releases/download/v1.20.4/PPSSPPSDL-macOS-v1.20.4.zip",
-        "sha256": "fb32a215861a293c28f641bf47f3164766ba512214025f4457796c8d14242665",
-        "size": 37389023,
+        "version": "2.0.2",
+        "url": "https://github.com/hrydgard/ppsspp/releases/download/v2.0.2/PPSSPPSDL-macOS-v2.0.2.zip",
+        "sha256": "c331e06f6560e897eab5b1bba860a6845f65df998df4e3e3a1acdbdb9912bba4",
+        "size": 30101724,
         "archive": "zip",
         "root": "",
         "exe": "",
@@ -539,10 +624,10 @@
         "portable": []
       },
       "macos-x64": {
-        "version": "1.20.4",
-        "url": "https://github.com/hrydgard/ppsspp/releases/download/v1.20.4/PPSSPPSDL-macOS-v1.20.4.zip",
-        "sha256": "fb32a215861a293c28f641bf47f3164766ba512214025f4457796c8d14242665",
-        "size": 37389023,
+        "version": "2.0.2",
+        "url": "https://github.com/hrydgard/ppsspp/releases/download/v2.0.2/PPSSPPSDL-macOS-v2.0.2.zip",
+        "sha256": "c331e06f6560e897eab5b1bba860a6845f65df998df4e3e3a1acdbdb9912bba4",
+        "size": 30101724,
         "archive": "zip",
         "root": "",
         "exe": "",
@@ -652,10 +737,10 @@
       "downloadPage": null,
       "assetPattern": null,
       "windows-x64": {
-        "version": "build-fd027c99b8824e9a9b6f5b2d5ae33f9202e29da3",
-        "url": "https://github.com/RPCS3/rpcs3-binaries-win/releases/download/build-fd027c99b8824e9a9b6f5b2d5ae33f9202e29da3/rpcs3-v0.0.43-20581-fd027c99_win64_msvc.7z",
-        "sha256": "b5a1d65d001a77645a9367349eb94dc2d8fdfa7ecbb97a054b372bacf010bd1d",
-        "size": 37222119,
+        "version": "build-127867be7ace3eb40b2bdc0ac0b2e75bfedce18b",
+        "url": "https://github.com/RPCS3/rpcs3-binaries-win/releases/download/build-127867be7ace3eb40b2bdc0ac0b2e75bfedce18b/rpcs3-v0.0.44-20783-127867be_win64_msvc.7z",
+        "sha256": "86704603ad1889da591bed5cfa05b57631681e931db2b3482f176e7be6fde79d",
+        "size": 36659823,
         "archive": "7z",
         "root": "",
         "exe": "rpcs3.exe",
@@ -663,10 +748,10 @@
         "portable": []
       },
       "macos-arm64": {
-        "version": "build-fd027c99b8824e9a9b6f5b2d5ae33f9202e29da3",
-        "url": "https://github.com/RPCS3/rpcs3-binaries-mac/releases/download/build-fd027c99b8824e9a9b6f5b2d5ae33f9202e29da3/rpcs3-v0.0.43-20581-fd027c99_macos.7z",
-        "sha256": "0886e9a52f15cd3f9e6c3ea4ef99953730e898fbb5e608a9b07f3e1f6c491461",
-        "size": 39861823,
+        "version": "build-127867be7ace3eb40b2bdc0ac0b2e75bfedce18b",
+        "url": "https://github.com/RPCS3/rpcs3-binaries-mac/releases/download/build-127867be7ace3eb40b2bdc0ac0b2e75bfedce18b/rpcs3-v0.0.44-20783-127867be_macos.7z",
+        "sha256": "215b3612c66cf38524be0ce4f6ff702f44d0038944bbe06543150a7d488f3626",
+        "size": 40314150,
         "archive": "7z",
         "root": "",
         "exe": "",
@@ -674,10 +759,10 @@
         "portable": []
       },
       "macos-x64": {
-        "version": "build-fd027c99b8824e9a9b6f5b2d5ae33f9202e29da3",
-        "url": "https://github.com/RPCS3/rpcs3-binaries-mac/releases/download/build-fd027c99b8824e9a9b6f5b2d5ae33f9202e29da3/rpcs3-v0.0.43-20581-fd027c99_macos.7z",
-        "sha256": "0886e9a52f15cd3f9e6c3ea4ef99953730e898fbb5e608a9b07f3e1f6c491461",
-        "size": 39861823,
+        "version": "build-127867be7ace3eb40b2bdc0ac0b2e75bfedce18b",
+        "url": "https://github.com/RPCS3/rpcs3-binaries-mac/releases/download/build-127867be7ace3eb40b2bdc0ac0b2e75bfedce18b/rpcs3-v0.0.44-20783-127867be_macos.7z",
+        "sha256": "215b3612c66cf38524be0ce4f6ff702f44d0038944bbe06543150a7d488f3626",
+        "size": 40314150,
         "archive": "7z",
         "root": "",
         "exe": "",
@@ -765,10 +850,10 @@
         "playStore": false,
         "fdroid": null,
         "apk": {
-          "version": "4067",
-          "url": "https://github.com/Vita3K/Vita3K-builds/releases/download/4067/vita3k-4067-be692710-android.apk",
-          "sha256": "dabc68b8738cb223a4945a7d4b347eef0474dc294395a81a4adc0379897e39fa",
-          "size": 28234596
+          "version": "4715",
+          "url": "https://github.com/Vita3K/Vita3K-builds/releases/download/4715/vita3k-4715-7546104ee-android.apk",
+          "sha256": "19f51c1cf44a42dda0fc79983bf7e1e50d19dbf895b71d55b813d5a93d334165",
+          "size": 30339787
         }
       }
     },
@@ -788,10 +873,10 @@
       "downloadPage": null,
       "assetPattern": null,
       "windows-x64": {
-        "version": "0.8.139",
-        "url": "https://github.com/xemu-project/xemu/releases/download/v0.8.139/xemu-win-x86_64-release.zip",
-        "sha256": "fbb14dd7ea08120ca9ec99c955758786645af16a5058250553b3b7d7592e8701",
-        "size": 11420991,
+        "version": "0.8.141",
+        "url": "https://github.com/xemu-project/xemu/releases/download/v0.8.141/xemu-win-x86_64-release.zip",
+        "sha256": "41e17e305b5b3e80d3a6d4336000077b362a2e38689684fd682a87090682a1c5",
+        "size": 11553261,
         "archive": "zip",
         "root": "",
         "exe": "xemu.exe",
@@ -803,10 +888,10 @@
         ]
       },
       "macos-arm64": {
-        "version": "0.8.139",
-        "url": "https://github.com/xemu-project/xemu/releases/download/v0.8.139/xemu-0.8.139-macos-universal.zip",
-        "sha256": "9817aaa5e187a698416271a6ddc083a40d7ff5e09c3231cff32a692638c7427d",
-        "size": 21479533,
+        "version": "0.8.141",
+        "url": "https://github.com/xemu-project/xemu/releases/download/v0.8.141/xemu-0.8.141-macos-universal.zip",
+        "sha256": "7c0b69484da52f3a11d35064fdcf91b0e4c3c8ed3e97d64542a8ae8b61027807",
+        "size": 21510838,
         "archive": "zip",
         "root": "",
         "exe": "",
@@ -814,10 +899,10 @@
         "portable": []
       },
       "macos-x64": {
-        "version": "0.8.139",
-        "url": "https://github.com/xemu-project/xemu/releases/download/v0.8.139/xemu-0.8.139-macos-universal.zip",
-        "sha256": "9817aaa5e187a698416271a6ddc083a40d7ff5e09c3231cff32a692638c7427d",
-        "size": 21479533,
+        "version": "0.8.141",
+        "url": "https://github.com/xemu-project/xemu/releases/download/v0.8.141/xemu-0.8.141-macos-universal.zip",
+        "sha256": "7c0b69484da52f3a11d35064fdcf91b0e4c3c8ed3e97d64542a8ae8b61027807",
+        "size": 21510838,
         "archive": "zip",
         "root": "",
         "exe": "",
@@ -845,10 +930,10 @@
       "downloadPage": null,
       "assetPattern": null,
       "windows-x64": {
-        "version": "f2a90ce",
-        "url": "https://github.com/xenia-canary/xenia-canary-releases/releases/download/f2a90ce/xenia_canary_windows.zip",
-        "sha256": "be12d8e796ce9c3261df9affede3e826c5597d18e6063bb69b5b2942e89065a2",
-        "size": 4973992,
+        "version": "02d2cb5",
+        "url": "https://github.com/xenia-canary/xenia-canary-releases/releases/download/02d2cb5/xenia_canary_windows_.zip",
+        "sha256": "1adbb2c1c69cbd5fabadb43d03b4c407db3b245de922e11aba699867c68d0796",
+        "size": 4975811,
         "archive": "zip",
         "root": "",
         "exe": "xenia_canary.exe",
@@ -858,91 +943,6 @@
             "touch": "portable.txt"
           }
         ]
-      },
-      "macos-arm64": null,
-      "macos-x64": null,
-      "linux-x64": null,
-      "android-arm64": null
-    },
-    {
-      "id": "moonlight",
-      "name": "Moonlight",
-      "kind": "tool",
-      "systems": [],
-      "license": "GPL-3.0-only",
-      "licenseUrl": "https://github.com/moonlight-stream/moonlight-qt/blob/master/LICENSE",
-      "homepage": "https://moonlight-stream.org",
-      "donateUrl": null,
-      "policy": "direct",
-      "policyNote": "GPL-3.0; official portable Windows zip and macOS DMG on GitHub releases; Flathub on Linux",
-      "downloadPage": null,
-      "assetPattern": null,
-      "windows-x64": {
-        "version": "6.2.0",
-        "url": "https://github.com/moonlight-stream/moonlight-qt/releases/download/v6.2.0/MoonlightPortable-x64-6.2.0.zip",
-        "sha256": "6f91d268b41ed5ca8066d9d7578dc403b8db190991ff48f00b1700465f8f7ebf",
-        "size": 37242232,
-        "archive": "zip",
-        "root": "",
-        "exe": "Moonlight.exe",
-        "app": null,
-        "portable": []
-      },
-      "macos-arm64": {
-        "version": "6.2.0",
-        "url": "https://github.com/moonlight-stream/moonlight-qt/releases/download/v6.2.0/Moonlight-6.2.0.dmg",
-        "sha256": "43617e5210d53968fcfb4a46526d1625a9056c6fe97e731673c31193dae776fc",
-        "size": 78299984,
-        "archive": "dmg",
-        "root": "",
-        "exe": "",
-        "app": "Moonlight.app",
-        "portable": []
-      },
-      "macos-x64": {
-        "version": "6.2.0",
-        "url": "https://github.com/moonlight-stream/moonlight-qt/releases/download/v6.2.0/Moonlight-6.2.0.dmg",
-        "sha256": "43617e5210d53968fcfb4a46526d1625a9056c6fe97e731673c31193dae776fc",
-        "size": 78299984,
-        "archive": "dmg",
-        "root": "",
-        "exe": "",
-        "app": "Moonlight.app",
-        "portable": []
-      },
-      "linux-x64": {
-        "flatpak": "com.moonlight_stream.Moonlight"
-      },
-      "android-arm64": {
-        "package": "com.limelight",
-        "playStore": true,
-        "fdroid": "com.limelight",
-        "apk": null
-      }
-    },
-    {
-      "id": "apollo",
-      "name": "Apollo",
-      "kind": "tool",
-      "systems": [],
-      "license": "GPL-3.0-only",
-      "licenseUrl": "https://github.com/ClassicOldSong/Apollo/blob/master/LICENSE",
-      "homepage": "https://github.com/ClassicOldSong/Apollo",
-      "donateUrl": null,
-      "policy": "direct",
-      "policyNote": "GPL-3.0; official NSIS installer on GitHub releases, run silently with /S",
-      "downloadPage": null,
-      "assetPattern": null,
-      "windows-x64": {
-        "version": "0.4.6",
-        "url": "https://github.com/ClassicOldSong/Apollo/releases/download/v0.4.6/Apollo-0.4.6.exe",
-        "sha256": "42b2aefaacb3474511517a56b96ee9f0517f30ac38b5dd2fda9fd5b478f5021a",
-        "size": 17529901,
-        "archive": "exe",
-        "root": "",
-        "exe": "apollo-setup.exe",
-        "app": null,
-        "portable": []
       },
       "macos-arm64": null,
       "macos-x64": null,

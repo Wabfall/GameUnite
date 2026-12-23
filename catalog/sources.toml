@@ -154,9 +154,9 @@ homepage = "https://azahar-emu.org"
 policy = "direct"
 policy_note = "GPL-2.0; GitHub releases; macOS universal zip from the same release"
 github = "azahar-emu/azahar"
-asset = '^azahar-.*windows-msvc\.zip$'
+asset = '^azahar-windows-msvc-[\d.]+\.zip$'
 archive = "zip"
-root = "azahar-{version}-windows-msvc"
+root = "azahar-windows-msvc-{version}"
 exe = "azahar.exe"
 portable = [{ dir = "user" }]
 
@@ -171,7 +171,7 @@ app = "Azahar.app"
 # during setup, so a shared-storage folder can be chosen.
 [azahar.android]
 package = "org.azahar_emu.azahar"
-apk = { version = "2126.2", url = "https://github.com/azahar-emu/azahar/releases/download/2126.2/azahar-android-vanilla-2126.2.apk", sha256 = "b511d1d38012c5ab0dfdb4479335059bb89ef17acfbf0ba45e79107ed4185ba3", size = 50187175 }
+apk = { version = "2127.1.1", url = "https://github.com/azahar-emu/azahar/releases/download/2127.1.1/azahar-android-vanilla-2127.1.1.apk", sha256 = "c344402fd9e512fd2100676cfc758198d9391b418f49020d7ba2c74e64d74c83", size = 51235435 }
 
 # No [cemu.android]: the Android port is a community fork that the Cemu project does not endorse
 # (cemu-project/Cemu PR #1909); the official team says Android is not on its roadmap.
@@ -249,7 +249,7 @@ homepage = "https://xenia.jp"
 policy = "direct"
 policy_note = "BSD-3; GitHub releases of xenia-canary-releases"
 github = "xenia-canary/xenia-canary-releases"
-asset = '^xenia_canary_windows\.zip$'
+asset = '^xenia_canary_windows_?\.zip$'
 archive = "zip"
 exe = "xenia_canary.exe"
 portable = [{ touch = "portable.txt" }]
@@ -298,7 +298,7 @@ asset_pattern = '^windows-latest( \(\d+\))?\.zip$'
 # card (Vita3K-Android release 12 notes).
 [vita3k.android]
 package = "org.vita3k.emulator"
-apk = { version = "4067", url = "https://github.com/Vita3K/Vita3K-builds/releases/download/4067/vita3k-4067-be692710-android.apk", sha256 = "dabc68b8738cb223a4945a7d4b347eef0474dc294395a81a4adc0379897e39fa", size = 28234596 }
+apk = { version = "4715", url = "https://github.com/Vita3K/Vita3K-builds/releases/download/4715/vita3k-4715-7546104ee-android.apk", sha256 = "19f51c1cf44a42dda0fc79983bf7e1e50d19dbf895b71d55b813d5a93d334165", size = 30339787 }
 
 [shadps4]
 name = "shadPS4"

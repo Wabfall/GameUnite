@@ -41,6 +41,7 @@ pub trait Http: Send + Sync {
 
 pub struct ReqwestHttp {
     client: reqwest::blocking::Client,
+    github_token: Option<String>,
 }
 
 impl ReqwestHttp {
@@ -60,17 +61,28 @@ impl ReqwestHttp {
             .timeout(Duration::from_secs(900))
             .build()
             .map_err(|e| e.without_url().to_string())?;
-        Ok(Self { client })
+        Ok(Self {
+            client,
+            github_token: None,
+        })
+    }
+
+    /// For the maintenance commands: without a token, GitHub answers 60 questions an hour.
+    pub fn with_github_token(mut self, token: Option<String>) -> Self {
+        self.github_token = token.filter(|t| !t.is_empty());
+        self
     }
 }
 
 impl Http for ReqwestHttp {
     fn get(&self, url: &str) -> Result<Response, String> {
-        let r = self
-            .client
-            .get(url)
-            .send()
-            .map_err(|e| e.without_url().to_string())?;
+        let mut req = self.client.get(url);
+        if let Some(token) = &self.github_token {
+            if url.starts_with("https://api.github.com/") {
+                req = req.bearer_auth(token);
+            }
+        }
+        let r = req.send().map_err(|e| e.without_url().to_string())?;
         let status = r.status().as_u16();
         let body = r.bytes().map_err(|e| e.without_url().to_string())?.to_vec();
         Ok(Response { status, body })

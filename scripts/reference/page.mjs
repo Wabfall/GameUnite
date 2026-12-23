@@ -9,6 +9,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { APPS_CSS, appsTab } from "./apps-tab.mjs";
 import { LEVELS, readReference } from "./sheets.mjs";
 
 const ROOT = join(import.meta.dirname, "..", "..");
@@ -20,6 +21,7 @@ const WORDS = {
     screens: "Screens",
     features: "Features",
     decisions: "Decisions",
+    apps: "Apps",
     devices: "Devices",
     search: "Search",
     nothing: "Nothing matches.",
@@ -49,6 +51,7 @@ const WORDS = {
     screens: "Écrans",
     features: "Fonctions",
     decisions: "Décisions",
+    apps: "Apps",
     devices: "Appareils",
     search: "Chercher",
     nothing: "Rien ne correspond.",
@@ -99,7 +102,7 @@ export function packs(shots, screens, read) {
   }));
 }
 
-export function page({ lang, version, date, shots, screens, groups, devices, reference }) {
+export function page({ lang, version, date, shots, screens, groups, devices, reference, contracts, checked }) {
   const w = WORDS[lang];
   const { features, decisions } = reference;
   const promises = features.flatMap((f) => f.promises);
@@ -121,7 +124,7 @@ export function page({ lang, version, date, shots, screens, groups, devices, ref
     )
     .join("")}</ul></section>
 <section><h4>${w.outside}</h4><ul>${f.outside.map((o) => `<li><p>${rich(o[lang])}${refs(o.decisions)}</p></li>`).join("")}</ul>
-${f.depends.length ? `<h4>${w.depends}</h4><p>${f.depends.map((d) => `<code>${esc(d)}</code>`).join(" ")}</p>` : ""}
+${f.depends.length ? `<h4>${w.depends}</h4><p>${f.depends.map((d) => `<a href="#a-${d}">${esc(reference.apps.find((a) => a.id === d)?.name[lang] ?? d)}</a>`).join(" ")}</p>` : ""}
 <h4>${w.seen}</h4><p class="links">${f.screens.map(link).join(" ")}</p></section></div></details>`;
 
   const decision = (d) => `<article class="decision${d.replacedBy.length ? " old" : ""}" id="d-${d.id.slice(1)}">
@@ -156,7 +159,6 @@ ${f.depends.length ? `<h4>${w.depends}</h4><p>${f.depends.map((d) => `<code>${es
 <style>
 :root{color-scheme:dark;--bg:#0b0c10;--up:#15171d;--up2:#20232c;--ink:#f4f5f7;--dim:#a9adb8;--heart:#ff5a6e;--gut:max(16px,4vw)}
 *{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:76px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;font-variant-ligatures:no-contextual;overflow-x:clip}
 h1,h2,h3{font-family:"Inter Tight",Inter,system-ui,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
 h1{font-size:clamp(32px,5vw,52px)}h2{font-size:26px}h3{font-size:19px}h4{margin:22px 0 6px;font-size:14px;color:var(--dim);font-weight:600}
@@ -204,7 +206,7 @@ dialog .bar button{min-width:44px;min-height:44px;border-radius:99px;background:
 #all figure{margin:0;display:grid;gap:8px;max-width:100%}#all figcaption{color:var(--dim);font-size:14px}
 @media(max-width:760px){.sheet>.cols,.decision{grid-template-columns:minmax(0,1fr)}nav input{margin-left:0;max-width:none}
 .stack thead{display:none}.stack tr{display:grid;padding:12px 0;border-top:1px solid var(--up2)}.stack td{border:0;padding:2px 0}}
-</style>
+${APPS_CSS}</style>
 </head>
 <body>
 <header>
@@ -213,7 +215,7 @@ dialog .bar button{min-width:44px;min-height:44px;border-radius:99px;background:
 <p>GameUnite ${esc(version)}, <time datetime="${date}">${new Date(`${date}T12:00:00Z`).toLocaleDateString(lang, { day: "numeric", month: "long", year: "numeric" })}</time>. ${w.count(screens.length, devices.length)}. ${w.promised(promises.length, promises.filter((p) => p.tests.length).length)}. ${w.decided(decisions.length)}.</p>
 </header>
 <nav>
-<div class="tabs">${["screens", "features", "decisions", "devices"].map((t) => `<a href="#${t}">${w[t]}</a>`).join("")}</div>
+<div class="tabs">${["screens", "features", "decisions", "apps", "devices"].map((t) => `<a href="#${t}">${w[t]}</a>`).join("")}</div>
 <input id="find" type="search" placeholder="${w.search}" aria-label="${w.search}">
 </nav>
 <main>
@@ -231,6 +233,9 @@ ${features.map(feature).join("\n")}
 <section id="tab-decisions">
 ${[...decisions].reverse().map(decision).join("\n")}
 </section>
+<section id="tab-apps">
+${appsTab({ lang, apps: reference.apps, contracts, checked, esc, rich })}
+</section>
 <section id="tab-devices">
 <table class="stack"><thead><tr><th>${w.device}</th><th>${w.level}</th><th>${w.rests}</th></tr></thead><tbody>
 ${reference.devices.map((d) => `<tr><td>${esc(d.name[lang])}</td><td>${LEVELS[d.level][lang]}</td><td>${rich(d[lang])}</td></tr>`).join("\n")}
@@ -244,7 +249,7 @@ ${reference.devices.map((d) => `<tr><td>${esc(d.name[lang])}</td><td>${LEVELS[d.
 const DATA = ${JSON.stringify(data).replaceAll("<", "\\u003c")};
 const $ = (s, from = document) => from.querySelector(s);
 const $$ = (s, from = document) => [...from.querySelectorAll(s)];
-const TABS = ["screens", "features", "decisions", "devices"];
+const TABS = ["screens", "features", "decisions", "apps", "devices"];
 
 // The pictures: a pack is read once, when one of its pictures comes on screen.
 const loaded = {}, waiting = {};
@@ -310,7 +315,7 @@ function draw() {
 function filter(tab) {
   let n = 0;
   if (tab === "screens") n = draw();
-  else for (const e of $$(".sheet, .decision, tbody tr", $("#tab-" + tab))) { e.hidden = !match(e.textContent); if (!e.hidden) n++; }
+  else for (const e of $$(".sheet, .decision, .app, tbody tr", $("#tab-" + tab))) { e.hidden = !match(e.textContent); if (!e.hidden) n++; }
   $("#none").hidden = n > 0;
 }
 
@@ -353,7 +358,7 @@ let tab = "screens";
 function route() {
   const hash = location.hash.slice(1);
   const screen = hash.startsWith("s-") && DATA.screens.find((s) => s.id === hash.slice(2));
-  tab = TABS.includes(hash) ? hash : hash.startsWith("f-") ? "features" : hash.startsWith("d-") ? "decisions" : "screens";
+  tab = TABS.includes(hash) ? hash : hash.startsWith("f-") ? "features" : hash.startsWith("d-") ? "decisions" : /^[ac]-/.test(hash) ? "apps" : "screens";
   for (const t of TABS) $("#tab-" + t).hidden = t !== tab;
   for (const a of $$("nav a")) a.toggleAttribute("aria-current", a.hash === "#" + tab);
   if (!screen && dialog.open) dialog.close();
@@ -364,6 +369,8 @@ function route() {
   else {
     const at = document.getElementById(hash);
     if (at?.matches("details")) at.open = true;
+    // Below the bar, which has two rows on a phone.
+    document.documentElement.style.scrollPaddingTop = $("nav").offsetHeight + 8 + "px";
     at?.scrollIntoView();
   }
 }
@@ -407,6 +414,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     groups: GROUPS,
     devices: DEVICES,
     reference: readReference(ROOT),
+    contracts: JSON.parse(readFileSync(join(ROOT, "catalog", "contracts.json"), "utf8")).apps,
+    checked: JSON.parse(readFileSync(join(ROOT, "catalog", "checked.json"), "utf8")),
   });
   writeFileSync(join(out, "index.html"), html);
   const size = list.reduce((n, p) => n + p.text.length, html.length);

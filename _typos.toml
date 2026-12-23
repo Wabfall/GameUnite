@@ -15,6 +15,9 @@ extend-exclude = [
     "e2e/readme/i18n.ts",
     # Data written by others: system and emulator names, ROM names.
     "catalog/systems.json",
+    # Names and versions taken from the apps, and checksums.
+    "catalog/contracts.json",
+    "catalog/checked.json",
     "**/fixtures/**",
     # Vendored or generated.
     "crates/gu-cheevos/rcheevos/",

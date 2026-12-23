@@ -1,0 +1,61 @@
+# The emulators and tools GameUnite works with change without asking. Once a week, their newest
+# builds are downloaded and read: is everything GameUnite uses in them still there? An issue opens
+# only when something is not, or could not be read (docs/reference/apps.md).
+name: outside apps
+
+on:
+  schedule:
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency: outside-apps
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: outside-apps
+      - name: The newest versions
+        run: cargo run -p gu-install --bin catalog-refresh
+      - name: Read them
+        run: |
+          sudo apt-get update && sudo apt-get install -y 7zip
+          set -o pipefail
+          # A break is what the issue is for: it does not fail the job.
+          npm run -s contracts -- --report report.md | tee summary.txt || test -e report.md
+          { echo '```'; cat summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: One issue, kept up to date
+        run: |
+          gone() { tr -d '\r' | sed -n '/^## No longer/,/^## [^N]/p' | grep '^| ' || true; }
+          gh label create outside-apps --color 5319e7 --description "An outside app changed under GameUnite" --force
+          issue=$(gh issue list --label outside-apps --state open --json number --jq '.[0].number // empty')
+          if [ ! -s report.md ]; then
+            if [ -n "$issue" ]; then gh issue close "$issue" --comment "Nothing GameUnite uses has gone."; fi
+          elif [ -z "$issue" ]; then
+            gh issue create --title "Outside apps: something GameUnite uses has gone" --label outside-apps --body-file report.md
+          else
+            before=$(gh issue view "$issue" --json body --jq .body | gone)
+            now=$(gone < report.md)
+            gh issue edit "$issue" --body-file report.md
+            # An edit notifies nobody: a new break does.
+            if [ -n "$now" ] && [ "$now" != "$before" ]; then
+              gh issue comment "$issue" --body "GameUnite uses something that a new version no longer has: see the first table above."
+            fi
+          fi

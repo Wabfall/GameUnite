@@ -17,6 +17,7 @@ pre-commit:
         - "ui/**/*.{ts,js,svelte,css,json,html}"
         - "e2e/**/*.ts"
         - "scripts/reference/**/*.mjs"
+        - "scripts/contracts/**/*.mjs"
       exclude:
         - "ui/src/lib/bindings/**"
         - "**/package-lock.json"

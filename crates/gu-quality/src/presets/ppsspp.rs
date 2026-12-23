@@ -20,7 +20,7 @@ pub fn intents(ctx: &QualityCtx) -> Vec<Intent> {
         ),
         set(
             "main",
-            &["Graphics", "VSyncInterval"],
+            &["Graphics", "VerticalSync"],
             Value::Bool(true),
             "synchronisation verticale",
         ),
@@ -46,7 +46,7 @@ mod tests {
             Some("4")
         );
         assert_eq!(
-            value(&i, &["Graphics", "VSyncInterval"]).as_deref(),
+            value(&i, &["Graphics", "VerticalSync"]).as_deref(),
             Some("true")
         );
     }

@@ -21,6 +21,9 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 - Android: the pairing code closes as soon as the PC accepts it; the games and their images arrive afterwards. The PC lists the device under its own name.
 - Android: a sleeping PC is woken up before its streamer is looked for, and the settings stay on "Remote play" once Android has allowed the local network.
 - Android: a page's title is no longer under the Back button in landscape on phones with a camera in the screen's edge, and FullRoid, an emulator, is no longer listed as a game.
+- Emulators: Azahar and Xenia on Windows get their updates again; their files had been renamed, and GameUnite went on installing an older version. PPSSPP 2.0.2 and Vita3K 4715 (Android) come with the catalogue.
+- PPSSPP: vertical sync is set again. PPSSPP had renamed the setting, and GameUnite went on writing the old name.
+- The version of the emulators already installed is shown on macOS and Linux too, and of several copies the newest is preferred, as on Windows.
 
 ## 0.5.0-rc.5 (release candidate, 23 December 2026)
 

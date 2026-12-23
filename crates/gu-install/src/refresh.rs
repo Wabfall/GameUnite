@@ -158,6 +158,28 @@ pub(crate) fn latest_with_digest(
     if let Some(repo) = spec.github {
         let re = regex::Regex::new(spec.asset.ok_or("asset regex missing")?)
             .map_err(|e| e.to_string())?;
+        let found = |rel: &GhRelease, a: &GhAsset| {
+            let v = rel.tag_name.trim_start_matches(['v', '.']).to_string();
+            let sha = a
+                .digest
+                .as_deref()
+                .and_then(|d| d.strip_prefix("sha256:"))
+                .filter(|h| h.len() == 64 && h.chars().all(|c| c.is_ascii_hexdigit()))
+                .map(str::to_ascii_lowercase);
+            (v, a.browser_download_url.clone(), sha)
+        };
+        // The list is not always in the order of the dates (Xenia's newest builds are on its
+        // second page): the release GitHub calls the latest is asked for first.
+        if !spec.prerelease {
+            let r = http.get(&format!(
+                "https://api.github.com/repos/{repo}/releases/latest"
+            ))?;
+            if let Ok(rel) = serde_json::from_slice::<GhRelease>(&r.body) {
+                if let Some(a) = rel.assets.iter().find(|a| re.is_match(&a.name)) {
+                    return Ok(found(&rel, a));
+                }
+            }
+        }
         for page in 1..=10 {
             let r = http.get(&format!(
                 "https://api.github.com/repos/{repo}/releases?per_page=100&page={page}"
@@ -184,14 +206,7 @@ pub(crate) fn latest_with_digest(
                 .rev()
                 .max_by(|(x, _), (y, _)| x.published_at.cmp(&y.published_at));
             if let Some((rel, a)) = best {
-                let v = rel.tag_name.trim_start_matches(['v', '.']).to_string();
-                let sha = a
-                    .digest
-                    .as_deref()
-                    .and_then(|d| d.strip_prefix("sha256:"))
-                    .filter(|h| h.len() == 64 && h.chars().all(|c| c.is_ascii_hexdigit()))
-                    .map(str::to_ascii_lowercase);
-                return Ok((v, a.browser_download_url.clone(), sha));
+                return Ok(found(rel, a));
             }
         }
         return Err(format!("GitHub {repo}: no release with a matching asset"));
@@ -504,6 +519,41 @@ exe = "legendary.exe"
             latest(&spec, &h).unwrap(),
             ("build-abc".into(), "new".into())
         );
+    }
+
+    #[test]
+    fn latest_is_not_looked_for_in_a_list_out_of_order() {
+        let h = FakeHttp::new();
+        let release = |tag: &str, date: &str, file: &str| {
+            format!(
+                r#"{{"tag_name":"{tag}","prerelease":false,"published_at":"{date}",
+                     "assets":[{{"name":"{file}","browser_download_url":"{tag}"}}]}}"#
+            )
+        };
+        let old = release(
+            "f2a90ce",
+            "2026-03-23T07:30:21Z",
+            "xenia_canary_windows.zip",
+        );
+        let new = release(
+            "02d2cb5",
+            "2026-03-24T06:36:29Z",
+            "xenia_canary_windows_.zip",
+        );
+        h.on("releases/latest", 200, new);
+        h.on("releases?per_page=100&page=1", 200, format!("[{old}]"));
+        let spec = |asset| Spec {
+            github: Some("xenia-canary/xenia-canary-releases"),
+            asset: Some(asset),
+            prerelease: false,
+            page: None,
+            version: None,
+            url: None,
+        };
+        let version = |asset| latest(&spec(asset), &h).unwrap().0;
+        assert_eq!(version(r"^xenia_canary_windows_?\.zip$"), "02d2cb5");
+        // The latest has no such file: the last one that has it.
+        assert_eq!(version(r"^xenia_canary_windows\.zip$"), "f2a90ce");
     }
 
     #[test]
