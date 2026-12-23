@@ -64,6 +64,8 @@ pub struct InstallState {
 pub struct AppAccessView {
     pub reads_files: bool,
     pub cores: Option<Vec<String>>,
+    /// Folder of its libraries, named after its processor (`arm64`).
+    pub library: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -113,6 +115,19 @@ struct LocalPath {
 #[derive(Serialize)]
 struct PackageArgs<'a> {
     package: &'a str,
+}
+
+#[derive(Deserialize)]
+struct Allowed {
+    allowed: bool,
+}
+
+#[derive(Serialize)]
+struct PutArgs<'a> {
+    package: &'a str,
+    folder: &'a str,
+    name: &'a str,
+    path: &'a str,
 }
 
 /// Handle to the Kotlin `GuAndroidPlugin`.
@@ -311,6 +326,42 @@ impl<R: Runtime> GuAndroid<R> {
     pub fn app_access(&self, package: &str) -> Result<AppAccessView, String> {
         self.0
             .run_mobile_plugin("appAccess", PackageArgs { package })
+            .map_err(|e| e.to_string())
+    }
+
+    /// Whether the player allowed the private folder of `package`.
+    pub fn app_folder_allowed(&self, package: &str) -> Result<bool, String> {
+        self.0
+            .run_mobile_plugin::<Allowed>("appFolderAllowed", PackageArgs { package })
+            .map(|r| r.allowed)
+            .map_err(|e| e.to_string())
+    }
+
+    /// Android's question for the private folder of `package`: once, then it is kept.
+    pub fn allow_app_folder(&self, package: &str) -> Result<(), String> {
+        self.0
+            .run_mobile_plugin("allowAppFolder", PackageArgs { package })
+            .map_err(|e| e.to_string())
+    }
+
+    /// Copies the file `path` as `folder/name` in the private folder of `package`.
+    pub fn put_app_file(
+        &self,
+        package: &str,
+        folder: &str,
+        name: &str,
+        path: &str,
+    ) -> Result<(), String> {
+        self.0
+            .run_mobile_plugin(
+                "putAppFile",
+                PutArgs {
+                    package,
+                    folder,
+                    name,
+                    path,
+                },
+            )
             .map_err(|e| e.to_string())
     }
 

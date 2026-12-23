@@ -21,4 +21,8 @@ configureOnly: boolean, emulator: string | null, note: string,
 /**
  * Android's official install channels for the chosen emulator (spec §7.5).
  */
-channels: Array<AndroidChannelInfo>, };
+channels: Array<AndroidChannelInfo>, 
+/**
+ * Android: the RetroArch core this console lacks, which GameUnite can install.
+ */
+core: string | null, };

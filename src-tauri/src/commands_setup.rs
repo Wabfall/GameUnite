@@ -41,6 +41,20 @@ fn systems_with_games(state: &AppState) -> Vec<String> {
         .collect()
 }
 
+/// Android: the RetroArch cores the consoles with games lack, each once.
+#[cfg(target_os = "android")]
+pub(crate) fn missing_cores(app: &tauri::AppHandle) -> Vec<String> {
+    use tauri::Manager;
+    let state = app.state::<AppState>();
+    let (src, env) = (state.sources(), state.host_env());
+    systems_with_games(&state)
+        .iter()
+        .filter_map(|s| gu_app::resolve::android_emulators(&src, s, env.as_ref()).core)
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect()
+}
+
 /// Emulator ids present on the machine, by any of the three ways GameUnite finds them.
 fn present_emulators(state: &AppState) -> BTreeSet<String> {
     let mut out: BTreeSet<String> = gu_app::emulators::installed(&state.paths)

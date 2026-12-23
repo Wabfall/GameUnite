@@ -115,7 +115,7 @@ describe("launch views", () => {
     expect(v.install).toEqual({ id: "pcsx2", label: "Installer PCSX2", core: null, guided: false });
   });
 
-  it("asks once for a core it cannot see", () => {
+  it("offers to install a missing core, or shows where to get it when that failed", () => {
     const f: LaunchFailure = {
       id: 1,
       name: "Mario Kart DS",
@@ -128,9 +128,10 @@ describe("launch views", () => {
       remote: null,
     };
     expect(missingCore(f)).toBe("melondsds");
-    expect(coreOptions(f).map((o) => o.id)).toEqual(["open", "ready", "with:melonDS"]);
+    expect(coreOptions(f, false).map((o) => o.id)).toEqual(["install", "with:melonDS"]);
+    expect(coreOptions(f, true).map((o) => o.id)).toEqual(["open", "ready", "with:melonDS"]);
     // A core known to be missing: nothing to confirm.
-    expect(coreOptions({ ...f, kind: "core_missing" }).map((o) => o.id)).toEqual(["open", "with:melonDS"]);
+    expect(coreOptions({ ...f, kind: "core_missing" }, true).map((o) => o.id)).toEqual(["open", "with:melonDS"]);
   });
 
   it("describes a quick exit", () => {

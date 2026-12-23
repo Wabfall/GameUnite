@@ -161,6 +161,8 @@ pub struct EmulatorSystemInfo {
     pub note: String,
     /// Android's official install channels for the chosen emulator (spec §7.5).
     pub channels: Vec<AndroidChannelInfo>,
+    /// Android: the RetroArch core this console lacks, which GameUnite can install.
+    pub core: Option<String>,
 }
 
 /// One official Android install channel from the catalogue (A2.1).
@@ -239,8 +241,8 @@ pub fn android_emulators_info(
                 .emulators()
                 .find(|c| c.systems.iter().any(|s| s == system) && !android_channels(c).is_empty())
                 .or_else(|| catalog.entry("retroarch").filter(|_| e.retroarch))
-                // Already there: only its core is missing, which is downloaded in RetroArch.
-                .filter(|c| e.core_missing.is_none() || c.id != "retroarch");
+                // RetroArch is there and only lacks a core: no other app to install.
+                .filter(|_| e.core.is_none());
             let present = e.installed.is_some();
             let guided = entry.is_some_and(|c| c.policy == gu_install::Policy::Guided);
             EmulatorSystemInfo {
@@ -259,6 +261,7 @@ pub fn android_emulators_info(
                     (None, None) => e.apps.into_iter().take(3).collect::<Vec<_>>().join(", "),
                 },
                 channels: entry.map(android_channels).unwrap_or_default(),
+                core: e.core,
             }
         })
         .collect();
@@ -289,6 +292,7 @@ pub fn emulators_info(
                     emulator: Some(e.id.clone()),
                     note: e.name.clone(),
                     channels: android_channels(e),
+                    core: None,
                 };
             }
             if let Some(e) = entries
@@ -304,6 +308,7 @@ pub fn emulators_info(
                     emulator: Some(e.id.clone()),
                     note: e.name.clone(),
                     channels: android_channels(e),
+                    core: None,
                 };
             }
             if let Some(e) = entries
@@ -319,6 +324,7 @@ pub fn emulators_info(
                     emulator: Some(e.id.clone()),
                     note: e.policy_note.clone(),
                     channels: android_channels(e),
+                    core: None,
                 };
             }
             let e = entries.first();
@@ -331,6 +337,7 @@ pub fn emulators_info(
                 emulator: e.map(|e| e.id.clone()),
                 note: e.map(|e| e.policy_note.clone()).unwrap_or_default(),
                 channels: e.map(|e| android_channels(e)).unwrap_or_default(),
+                core: None,
             }
         })
         .collect();
@@ -545,6 +552,7 @@ mod tests {
             "nes" => crate::resolve::AndroidEmulators {
                 retroarch: true,
                 core_missing: Some("Mesen".into()),
+                core: Some("mesen".into()),
                 ..Default::default()
             },
             "ps2" => crate::resolve::AndroidEmulators {
@@ -569,6 +577,7 @@ mod tests {
         assert!(info[3].note.is_empty(), "nothing runs it here");
         assert!(info[4].configure_only && !info[4].present && info[4].channels.is_empty());
         assert_eq!(info[4].note, "RetroArch (Mesen)");
+        assert_eq!(info[4].core.as_deref(), Some("mesen"), "GameUnite adds it");
     }
 
     #[test]

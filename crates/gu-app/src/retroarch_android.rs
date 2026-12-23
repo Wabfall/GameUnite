@@ -1,8 +1,9 @@
 //! RetroArch on Android: what must be there before a game starts in it.
 //!
 //! The Play Store version ships each core as a part of the app, which Android lists, and never
-//! opens files by path. The version of its site keeps its cores in a private folder nobody else
-//! can read, and opens files by path once the player allowed it. Both understand a folder
+//! opens files by path. The version of its site opens files by path once the player allowed it.
+//! Both load the cores of their private folder, which they share through Android's documents:
+//! allowed once, GameUnite lists them and adds the missing ones itself. Both understand a folder
 //! handed over by another app (`saf://`), so no permission is needed for the games themselves.
 
 use gu_launcher::AppAccess;
@@ -63,6 +64,24 @@ pub fn check_core(
         label: label.unwrap_or(core).to_string(),
         known,
     })
+}
+
+/// Downloads a core from the buildbot into `tmp`, then hands the file over to `put`, which places
+/// it in RetroArch's folder. `library`: the processor this RetroArch runs as.
+pub fn install_core(
+    http: &dyn gu_http::Http,
+    library: &str,
+    core: &str,
+    tmp: &std::path::Path,
+    put: &dyn Fn(&str, &std::path::Path) -> Result<(), String>,
+) -> Result<(), String> {
+    let base = gu_install::cores::android_buildbot(library)
+        .ok_or_else(|| format!("no cores for {library}"))?;
+    let name = format!("{core}_libretro_android.so");
+    let file = gu_install::cores::install_core_from(http, &base, &name, tmp)?;
+    let put = put(&name, &file);
+    let _ = std::fs::remove_file(&file);
+    put
 }
 
 /// RetroArch's own name for a document of a folder GameUnite was given: `saf://<tree>/<path>`.
@@ -127,6 +146,42 @@ mod tests {
             check_core("%EMULATOR_DOLPHIN% %DATA%=%ROM%", None, None, &[]),
             Ok(())
         );
+    }
+
+    #[test]
+    fn a_missing_core_is_downloaded_then_handed_over_whole() {
+        use std::io::Write;
+        let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        zip.start_file(
+            "mesen_libretro_android.so",
+            zip::write::SimpleFileOptions::default(),
+        )
+        .unwrap();
+        zip.write_all(b"core").unwrap();
+        let zip = zip.finish().unwrap().into_inner();
+        let http = gu_http::FakeHttp::new();
+        http.on("arm64-v8a/mesen_libretro_android.so.zip", 200, zip);
+        let tmp = tempfile::tempdir().unwrap();
+        let got = std::cell::RefCell::new(Vec::new());
+        let put = |name: &str, file: &std::path::Path| {
+            got.borrow_mut()
+                .push((name.to_string(), std::fs::read(file).unwrap()));
+            Ok(())
+        };
+        install_core(&http, "arm64", "mesen", tmp.path(), &put).unwrap();
+        assert_eq!(
+            got.into_inner(),
+            vec![("mesen_libretro_android.so".to_string(), b"core".to_vec())]
+        );
+        assert_eq!(
+            std::fs::read_dir(tmp.path()).unwrap().count(),
+            0,
+            "no copy kept"
+        );
+        // A core the buildbot does not have, a processor it does not serve: said, nothing put.
+        let never = |_: &str, _: &std::path::Path| -> Result<(), String> { panic!("put") };
+        assert!(install_core(&http, "arm64", "nope", tmp.path(), &never).is_err());
+        assert!(install_core(&http, "mips", "mesen", tmp.path(), &never).is_err());
     }
 
     #[test]
