@@ -50,6 +50,7 @@ describe("launch views", () => {
       alternatives: ["B"],
       install: null,
       arch: null,
+      remote: null,
     };
     expect(isFailure(f)).toBe(true);
     expect(isFailure("text")).toBe(false);
@@ -72,9 +73,31 @@ describe("launch views", () => {
       alternatives: [],
       install: { id: "retroarch", name: "RetroArch", guided: false, core: null },
       arch: { emulator: "RetroArch", runs: "Intel", core: "Apple Silicon" },
+      remote: null,
     });
     expect(v.text).toContain("RetroArch est prévu pour Intel, mais son cœur pour Apple Silicon");
     expect(v.install?.id).toBe("retroarch");
+  });
+
+  it("says in the player's language why a game did not start on its PC, and asks the PC again", () => {
+    const f: LaunchFailure = {
+      id: 1,
+      name: "Among Us",
+      kind: "failed",
+      message: "Among Us did not start on PC. Moonlight closed before the game began.",
+      tried: [],
+      alternatives: [],
+      install: null,
+      arch: null,
+      remote: { trouble: "not_started", host: "PC", client: "Artemis", next: "Moonlight" },
+    };
+    const v = failureView(f);
+    expect(v.remote).toBe(true);
+    expect(v.text).toContain("Ouvre Artemis et vérifie que ce PC y est associé");
+    expect(v.text).toContain("Le prochain essai se fera avec Moonlight.");
+    const other = { trouble: "other", host: "PC", client: "Moonlight", next: null } as const;
+    expect(failureView({ ...f, remote: other }).text).toBe(f.message);
+    expect(failureView({ ...f, remote: null }).remote).toBe(false);
   });
 
   it("offers to install the missing emulator", () => {
@@ -87,11 +110,12 @@ describe("launch views", () => {
       alternatives: [],
       install: { id: "pcsx2", name: "PCSX2", guided: false, core: null },
       arch: null,
+      remote: null,
     });
     expect(v.install).toEqual({ id: "pcsx2", label: "Installer PCSX2", core: null, guided: false });
   });
 
-  it("asks once for a core it cannot see", () => {
+  it("offers to install a missing core, or shows where to get it when that failed", () => {
     const f: LaunchFailure = {
       id: 1,
       name: "Mario Kart DS",
@@ -101,11 +125,13 @@ describe("launch views", () => {
       alternatives: ["melonDS"],
       install: null,
       arch: null,
+      remote: null,
     };
     expect(missingCore(f)).toBe("melondsds");
-    expect(coreOptions(f).map((o) => o.id)).toEqual(["open", "ready", "with:melonDS"]);
+    expect(coreOptions(f, false).map((o) => o.id)).toEqual(["install", "with:melonDS"]);
+    expect(coreOptions(f, true).map((o) => o.id)).toEqual(["open", "ready", "with:melonDS"]);
     // A core known to be missing: nothing to confirm.
-    expect(coreOptions({ ...f, kind: "core_missing" }).map((o) => o.id)).toEqual(["open", "with:melonDS"]);
+    expect(coreOptions({ ...f, kind: "core_missing" }, true).map((o) => o.id)).toEqual(["open", "with:melonDS"]);
   });
 
   it("describes a quick exit", () => {

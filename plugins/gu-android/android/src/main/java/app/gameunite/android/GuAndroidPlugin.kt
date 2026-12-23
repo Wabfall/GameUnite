@@ -19,6 +19,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import android.provider.DocumentsContract
 import android.provider.Settings
 import android.view.InputDevice
 import android.view.KeyEvent
@@ -359,6 +360,16 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
     private fun localNetworkAllowed(): Boolean = Build.VERSION.SDK_INT < 37 ||
         activity.checkSelfPermission(LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
 
+    /** The name its owner gave the device, else its model: what a paired PC lists. */
+    @Command
+    fun deviceName(invoke: Invoke) {
+        val given = android.provider.Settings.Global.getString(
+            activity.contentResolver,
+            android.provider.Settings.Global.DEVICE_NAME
+        )
+        invoke.resolveObject(given?.takeIf { it.isNotBlank() } ?: Build.MODEL)
+    }
+
     /** The screen in its natural resolution, held in landscape as games are. */
     @Command
     fun display(invoke: Invoke) {
@@ -405,10 +416,113 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
             val info = activity.packageManager.getPackageInfo(name, PackageManager.GET_PERMISSIONS)
             val access = AppAccess.of(activity, info)
             // A map: the release build renames the fields of a class, and Rust reads their names.
-            invoke.resolveObject(mapOf("readsFiles" to access.readsFiles, "cores" to access.cores))
+            val app = info.applicationInfo
+            invoke.resolveObject(
+                mapOf(
+                    "readsFiles" to access.readsFiles,
+                    "cores" to coresOf(name, access.cores),
+                    // `…/lib/arm64`: the processor this app runs as, so do its cores.
+                    "library" to app?.nativeLibraryDir?.substringAfterLast('/')
+                )
+            )
         } catch (e: PackageManager.NameNotFoundException) {
             invoke.reject("$name is not installed")
         }
+    }
+
+    /** The cores in the folder the player allowed, with the ones Android lists. */
+    private fun coresOf(name: String, listed: List<String>?): List<String>? {
+        val tree = AppFolder.allowed(activity.contentResolver, name) ?: return listed
+        return try {
+            (AppFolder.cores(activity.contentResolver, tree) + listed.orEmpty()).distinct()
+        } catch (e: Exception) {
+            // Uninstalled then installed again: the permission is there, the folder is not.
+            listed
+        }
+    }
+
+    /** Whether the player already allowed the private folder of an emulator. */
+    @Command
+    fun appFolderAllowed(invoke: Invoke) {
+        val name = invoke.getArgs().getString("package") ?: ""
+        val allowed = AppFolder.allowed(activity.contentResolver, name)?.let {
+            runCatching { AppFolder.cores(activity.contentResolver, it) }.isSuccess
+        } ?: false
+        invoke.resolveObject(mapOf("allowed" to allowed))
+    }
+
+    /** Android's question for the private folder of an emulator, opened on that very folder. */
+    @Command
+    fun allowAppFolder(invoke: Invoke) {
+        val name = invoke.getArgs().getString("package") ?: ""
+        val dataDir = try {
+            activity.packageManager.getApplicationInfo(name, 0).dataDir
+        } catch (e: PackageManager.NameNotFoundException) {
+            invoke.reject("$name is not installed")
+            return
+        }
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+            addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
+            )
+            putExtra(DocumentsContract.EXTRA_INITIAL_URI, AppFolder.rootUri(name, dataDir))
+        }
+        startActivityForResult(invoke, intent, "allowAppFolderResult")
+    }
+
+    @ActivityCallback
+    @Suppress("unused")
+    fun allowAppFolderResult(invoke: Invoke, result: ActivityResult) {
+        val name = invoke.getArgs().getString("package") ?: ""
+        val uri = result.data?.data
+        if (result.resultCode != Activity.RESULT_OK || uri == null) {
+            invoke.reject("no folder chosen")
+            return
+        }
+        try {
+            val tree = DocumentsContract.getTreeDocumentId(uri)
+            if (!AppFolder.isWhole(uri.authority, tree, name)) {
+                invoke.reject("not the folder of $name")
+                return
+            }
+            activity.contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            )
+            invoke.resolve()
+        } catch (e: Exception) {
+            invoke.reject(e.message ?: "the folder permission was refused")
+        }
+    }
+
+    /** Copies a file of GameUnite into the private folder of an emulator. */
+    @Command
+    fun putAppFile(invoke: Invoke) {
+        val args = invoke.getArgs()
+        val name = args.getString("package") ?: ""
+        val tree = AppFolder.allowed(activity.contentResolver, name)
+        if (tree == null) {
+            invoke.reject("the folder of $name is not allowed")
+            return
+        }
+        // Commands run on the interface's thread, and a core can be 100 MB.
+        Thread {
+            try {
+                AppFolder.put(
+                    activity.contentResolver,
+                    tree,
+                    args.getString("folder") ?: "",
+                    args.getString("name") ?: "",
+                    java.io.File(args.getString("path") ?: "")
+                )
+                invoke.resolve()
+            } catch (e: Exception) {
+                invoke.reject(e.message ?: "the file could not be copied")
+            }
+        }.start()
     }
 
     /** Launchable apps (phone and Android TV launchers), one entry per package. */

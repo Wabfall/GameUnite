@@ -131,11 +131,12 @@
     }
     if (what !== "tab" || focusContent) engine.focusFirst();
   };
-  ui.focusFirstIfNone = () => {
+  ui.focusFirstIfNone = (prefer) => {
     const c = engine.cur;
     if (!c || !c.isConnected || c.closest("[hidden]")) {
       engine.drop();
-      engine.focusFirst();
+      if (prefer) engine.set(prefer);
+      else engine.focusFirst();
     }
   };
   ui.focusGame = (id) => {

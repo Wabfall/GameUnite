@@ -57,15 +57,42 @@ fn ask_session(client: &reqwest::blocking::Client, info: &LocalInfo) -> anyhow::
         .json()?)
 }
 
-fn alive(client: &reqwest::blocking::Client, info: &LocalInfo) -> bool {
+/// Whether a requested game waits for this stream; `None`: GameUnite is gone.
+fn game_waiting(client: &reqwest::blocking::Client, info: &LocalInfo) -> Option<bool> {
     let url = format!("http://127.0.0.1:{}/local/alive", info.port);
-    client
+    let reply = client
         .get(url)
         .timeout(ALIVE_TIMEOUT)
         .header("x-gameunite-secret", &info.secret)
         .send()
-        .map(|r| r.status().is_success())
-        .unwrap_or(false)
+        .ok()?
+        .error_for_status()
+        .ok()?;
+    // An older GameUnite answers without a body.
+    let body: Value = reply.json().unwrap_or_default();
+    Some(body.get("waiting").and_then(Value::as_bool) == Some(true))
+}
+
+fn shows_interface(reply: &Value) -> bool {
+    reply.get("ui").and_then(Value::as_bool).unwrap_or(false)
+}
+
+/// The stream shows the interface until the player leaves it. A game asked for meanwhile, from
+/// this device or another, starts in this same stream, which then ends with it: the streamer
+/// runs one "GameUnite" app at a time, so no other session would come for it.
+fn browse(client: &reqwest::blocking::Client, info: &LocalInfo, every: Duration) {
+    let deadline = Instant::now() + UI_MAX;
+    while Instant::now() < deadline {
+        std::thread::sleep(every);
+        match game_waiting(client, info) {
+            None => break,
+            Some(false) => {}
+            Some(true) => match ask_session(client, info) {
+                Ok(reply) if shows_interface(&reply) => {}
+                _ => break,
+            },
+        }
+    }
 }
 
 /// Runs the session process; returns the exit code for `main`.
@@ -110,14 +137,8 @@ pub fn run(paths: &AppPaths) -> i32 {
             }
         }
     };
-    if reply.get("ui").and_then(Value::as_bool).unwrap_or(false) {
-        let deadline = Instant::now() + UI_MAX;
-        while Instant::now() < deadline {
-            std::thread::sleep(ALIVE_EVERY);
-            if !alive(&client, &info) {
-                break;
-            }
-        }
+    if shows_interface(&reply) {
+        browse(&client, &info, ALIVE_EVERY);
     }
     0
 }
@@ -126,6 +147,7 @@ pub fn run(paths: &AppPaths) -> i32 {
 mod tests {
     use super::*;
     use gu_link::local::{SessionApi, SessionReply};
+    use std::sync::atomic::{AtomicU32, Ordering};
     use std::sync::Arc;
 
     struct LongGame(Duration);
@@ -135,6 +157,37 @@ mod tests {
             std::thread::sleep(self.0);
             SessionReply::Played { played_s: 31 }
         }
+    }
+
+    /// The interface first, then a game asked for from the phone.
+    #[derive(Default)]
+    struct GameLater {
+        asked: AtomicU32,
+        played: AtomicU32,
+    }
+
+    impl SessionApi for GameLater {
+        fn session(&self) -> SessionReply {
+            self.played.fetch_add(1, Ordering::SeqCst);
+            SessionReply::Played { played_s: 5 }
+        }
+
+        fn waiting(&self) -> bool {
+            self.asked.fetch_add(1, Ordering::SeqCst) >= 2
+        }
+    }
+
+    #[test]
+    fn a_game_asked_for_while_the_interface_is_streamed_starts_and_ends_the_stream() {
+        let api = Arc::new(GameLater::default());
+        let server = local::start("s3cret", api.clone()).unwrap();
+        let info = LocalInfo {
+            port: server.port,
+            secret: "s3cret".into(),
+        };
+        browse(&client().unwrap(), &info, Duration::from_millis(10));
+        assert_eq!(api.played.load(Ordering::SeqCst), 1);
+        assert_eq!(api.asked.load(Ordering::SeqCst), 3);
     }
 
     /// Slow on purpose: the bug only shows past reqwest's default timeout of 30 seconds.

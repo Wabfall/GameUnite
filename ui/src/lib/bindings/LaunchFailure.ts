@@ -2,6 +2,7 @@
 import type { ArchMismatch } from "./ArchMismatch";
 import type { FailureKind } from "./FailureKind";
 import type { InstallOffer } from "./InstallOffer";
+import type { RemoteProblem } from "./RemoteProblem";
 
 export type LaunchFailure = { id: number, name: string, kind: FailureKind, message: string, 
 /**
@@ -16,4 +17,8 @@ alternatives: Array<string>,
 /**
  * GameUnite can install what is missing.
  */
-install: InstallOffer | null, arch: ArchMismatch | null, };
+install: InstallOffer | null, arch: ArchMismatch | null, 
+/**
+ * The game was asked of a host: trying again asks it again, never this device.
+ */
+remote: RemoteProblem | null, };

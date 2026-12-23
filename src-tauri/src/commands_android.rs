@@ -44,6 +44,7 @@ pub fn android_resumed(app: AppHandle) -> Result<(), String> {
         state.wake_scraper();
         state.resume_waiting_installs();
         crate::commands::rescan(app.clone());
+        complete_cores(app.clone());
         Ok(())
     }
     #[cfg(not(target_os = "android"))]
@@ -53,6 +54,13 @@ pub fn android_resumed(app: AppHandle) -> Result<(), String> {
     }
 }
 
+/// Asked for each command of each console: Android's answer is kept a moment.
+#[cfg(target_os = "android")]
+type KnownAccess = (std::time::Instant, String, Option<gu_launcher::AppAccess>);
+
+#[cfg(target_os = "android")]
+static ACCESS: std::sync::Mutex<Option<KnownAccess>> = std::sync::Mutex::new(None);
+
 /// Android's package manager behind `HostEnv`: `androidpackage` find rules.
 #[cfg(target_os = "android")]
 pub fn host_env(app: AppHandle) -> std::sync::Arc<dyn gu_launcher::HostEnv> {
@@ -60,12 +68,8 @@ pub fn host_env(app: AppHandle) -> std::sync::Arc<dyn gu_launcher::HostEnv> {
     use gu_launcher::HostEnv;
     use std::path::{Path, PathBuf};
 
-    /// Asked for each command of each console: Android's answer is kept a moment.
-    type Known = (std::time::Instant, String, Option<gu_launcher::AppAccess>);
-
     struct AndroidHostEnv {
         app: AppHandle,
-        access: std::sync::Mutex<Option<Known>>,
     }
 
     impl HostEnv for AndroidHostEnv {
@@ -106,7 +110,7 @@ pub fn host_env(app: AppHandle) -> std::sync::Arc<dyn gu_launcher::HostEnv> {
 
         fn app_access(&self, package: &str) -> Option<gu_launcher::AppAccess> {
             const KEPT: std::time::Duration = std::time::Duration::from_secs(2);
-            let mut known = self.access.lock().unwrap_or_else(|e| e.into_inner());
+            let mut known = ACCESS.lock().unwrap_or_else(|e| e.into_inner());
             if let Some((at, name, access)) = known.as_ref() {
                 if name == package && at.elapsed() < KEPT {
                     return access.clone();
@@ -131,10 +135,7 @@ pub fn host_env(app: AppHandle) -> std::sync::Arc<dyn gu_launcher::HostEnv> {
         }
     }
 
-    std::sync::Arc::new(AndroidHostEnv {
-        app,
-        access: std::sync::Mutex::default(),
-    })
+    std::sync::Arc::new(AndroidHostEnv { app })
 }
 
 /// The installed launchable apps with their exported icons (`<media>/android`).
@@ -328,11 +329,7 @@ pub fn android_open_retroarch(app: AppHandle) -> Result<(), String> {
     #[cfg(target_os = "android")]
     {
         use gu_android::GuAndroidExt;
-        let packages = app.gu_android().packages()?;
-        let package = packages
-            .into_iter()
-            .find(|p| p == "com.retroarch" || p.starts_with("com.retroarch."))
-            .ok_or("RetroArch is not installed")?;
+        let package = retroarch_package(&app)?;
         app.gu_android().launch_intent(&gu_launcher::IntentSpec {
             package,
             activity: None,
@@ -359,6 +356,147 @@ pub fn retroarch_core_ready(app: AppHandle, core: String) -> Result<(), String> 
     app.state::<crate::state::AppState>()
         .set_retroarch_core(&core, true)
         .map_err(|e| format!("{e:#}"))
+}
+
+#[cfg(target_os = "android")]
+fn retroarch_package(app: &AppHandle) -> Result<String, String> {
+    use gu_android::GuAndroidExt;
+    app.gu_android()
+        .packages()?
+        .into_iter()
+        .find(|p| p == "com.retroarch" || p.starts_with("com.retroarch."))
+        .ok_or_else(|| "RetroArch is not installed".into())
+}
+
+/// Whether GameUnite may add cores to RetroArch. `ask` shows Android's question for its folder,
+/// once: the answer is kept.
+#[tauri::command(async)]
+pub fn retroarch_allowed(app: AppHandle, ask: bool) -> Result<bool, String> {
+    #[cfg(target_os = "android")]
+    {
+        use gu_android::GuAndroidExt;
+        let package = retroarch_package(&app)?;
+        if app.gu_android().app_folder_allowed(&package)? {
+            return Ok(true);
+        }
+        if !ask {
+            return Ok(false);
+        }
+        let answer = app.gu_android().allow_app_folder(&package);
+        forget_access();
+        Ok(answer
+            .map_err(|e| tracing::info!("RetroArch's folder: {e}"))
+            .is_ok())
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (app, ask);
+        Err("this RetroArch is Android only".into())
+    }
+}
+
+/// Installs the core a game waits for, or every core the consoles with games lack. `true` once
+/// RetroArch has what was asked.
+#[tauri::command(async)]
+pub fn retroarch_install_cores(app: AppHandle, core: Option<String>) -> Result<bool, String> {
+    #[cfg(target_os = "android")]
+    {
+        let package = retroarch_package(&app)?;
+        let (tx, done) = std::sync::mpsc::channel();
+        // A thread of its own: the HTTP client may not be created on Tauri's runtime.
+        std::thread::spawn(move || {
+            // A game waits for its core: it starts now, and Android cuts the network meanwhile.
+            // The other cores come when GameUnite is back in front (`complete_cores`).
+            let cores =
+                core.map_or_else(|| crate::commands_setup::missing_cores(&app), |c| vec![c]);
+            let _ = tx.send(install_cores(&app, &package, &cores));
+        });
+        done.recv()
+            .map_err(|_| "the cores' installation stopped".into())
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (app, core);
+        Err("this RetroArch is Android only".into())
+    }
+}
+
+#[cfg(target_os = "android")]
+fn forget_access() {
+    *ACCESS.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
+/// Every console with games gets its core, without a word, once the player opened RetroArch's
+/// folder: on the way back from a game, and when an import brings a new console.
+#[cfg(target_os = "android")]
+pub(crate) fn complete_cores(app: AppHandle) {
+    use tauri::Emitter;
+    std::thread::spawn(move || {
+        let Ok(package) = retroarch_package(&app) else {
+            return;
+        };
+        if !retroarch_allowed(app.clone(), false).unwrap_or(false) {
+            return;
+        }
+        let missing = crate::commands_setup::missing_cores(&app);
+        if missing.is_empty() {
+            return;
+        }
+        install_cores(&app, &package, &missing);
+        if crate::commands_setup::missing_cores(&app).len() < missing.len() {
+            // The consoles that were not ready are shown again.
+            let _ = app.emit(
+                "library_changed",
+                crate::events::LibraryChanged::refreshed(),
+            );
+        }
+    });
+}
+
+/// One at a time: a core another call just installed is not downloaded again. `true` only once
+/// RetroArch's folder has them all.
+#[cfg(target_os = "android")]
+fn install_cores(app: &AppHandle, package: &str, cores: &[String]) -> bool {
+    use gu_android::GuAndroidExt;
+    use gu_app::retroarch_android::{has_core, install_core};
+    use tauri::Manager;
+    static BUSY: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = BUSY.lock().unwrap_or_else(|e| e.into_inner());
+    let state = app.state::<crate::state::AppState>();
+    let tmp = state.paths.cache_dir.join("cores");
+    let mut all = true;
+    for core in cores {
+        let installed = (|| -> Result<(), String> {
+            let view = app.gu_android().app_access(package)?;
+            let has = |cores| {
+                let access = gu_launcher::AppAccess {
+                    reads_files: false,
+                    cores,
+                };
+                has_core(Some(&access), core) == Some(true)
+            };
+            if has(view.cores) {
+                return Ok(());
+            }
+            let library = view.library.unwrap_or_default();
+            let http = state.http().map_err(|e| format!("{e:#}"))?;
+            install_core(http.as_ref(), &library, core, &tmp, &|name, file| {
+                let file = file.to_string_lossy();
+                app.gu_android().put_app_file(package, "cores", name, &file)
+            })?;
+            if has(app.gu_android().app_access(package)?.cores) {
+                Ok(())
+            } else {
+                Err("RetroArch does not list it".into())
+            }
+        })();
+        if let Err(e) = installed {
+            tracing::warn!("RetroArch core {core}: {e}");
+            all = false;
+        }
+        forget_access();
+    }
+    all
 }
 
 /// Android 17+: whether GameUnite may talk to the player's PC. Asked (`ask`) only on the

@@ -4,11 +4,21 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 
 ## 0.5.0-rc.6 (release candidate, 23 December 2026)
 
+### New
+
+- Android: GameUnite installs RetroArch's cores itself. Android asks once for access to RetroArch, from the setup or when a game needs a core; then every console with games gets its core, also the ones added later, and the game starts by itself.
+
 ### Fixed
 
+- Installing a RetroArch core works again, on every system: the download was compared with a checksum that is not its own, and always refused.
 - The setup opens by itself on a first start again: rc.5 took a new device for one already set up.
 - The setup no longer comes back at every start when no ROM folder was chosen, with PC or Android games only.
 - Setup: Android's and the stores' games are no longer counted as a console to prepare, nor as part of an ES-DE collection. On Android, a console whose core RetroArch does not have is no longer said to be ready: the core is named.
+- Android: games of a PC open in Artemis too, not only in Moonlight. With both installed, the one that works is kept. Neither has to be opened by hand first to know GameUnite's app.
+- Remote play: "Try again" after a failure asks the PC again; it started the game on this device when it could. The failure is said in the interface's language, with what to do.
+- Remote play: a game asked for while the PC already streams GameUnite's interface starts there; nothing happened.
+- Android: the pairing code closes as soon as the PC accepts it; the games and their images arrive afterwards. The PC lists the device under its own name.
+- Android: a sleeping PC is woken up before its streamer is looked for, and the settings stay on "Remote play" once Android has allowed the local network.
 - Android: a page's title is no longer under the Back button in landscape on phones with a camera in the screen's edge, and FullRoid, an emulator, is no longer listed as a game.
 
 ## 0.5.0-rc.5 (release candidate, 23 December 2026)

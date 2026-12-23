@@ -1,5 +1,6 @@
-//! RetroArch cores from the libretro buildbot. The buildbot publishes no SHA-256: integrity
-//! is TLS plus the CRC32 of its `.index-extended` (spec emulation §5.5).
+//! RetroArch cores from the libretro buildbot, which publishes no SHA-256: integrity is TLS plus
+//! the CRC32 the archive carries. The buildbot's `.index-extended` cannot check a download: it
+//! gives the CRC32 of the unpacked core, and lags behind the files (a day on Windows x86_64).
 
 use gu_core::arch::Arch;
 use gu_http::Http;
@@ -27,6 +28,21 @@ fn buildbot_on(os: &str, arch: Arch) -> Option<&'static str> {
         ("windows", Arch::X86) => "windows/x86",
         _ => return None,
     })
+}
+
+/// The buildbot folder of the cores for an Android RetroArch, from the name of its library
+/// folder (`arm64`), which is also the processor it runs as.
+pub fn android_buildbot(library: &str) -> Option<String> {
+    let abi = match library {
+        "arm64" => "arm64-v8a",
+        "arm" => "armeabi-v7a",
+        "x86_64" => "x86_64",
+        "x86" => "x86",
+        _ => return None,
+    };
+    Some(format!(
+        "https://buildbot.libretro.com/nightly/android/latest/{abi}/"
+    ))
 }
 
 /// Extension of a core on this platform.
@@ -62,27 +78,6 @@ pub fn cores_dir(installed_root: &Path) -> PathBuf {
     installed_root.join("cores")
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CoreFile {
-    pub file: String,
-    pub crc32: u32,
-}
-
-/// Lines `date crc32 file` of the buildbot's `.index-extended`.
-pub fn parse_index(text: &str) -> Vec<CoreFile> {
-    text.lines()
-        .filter_map(|l| {
-            let mut it = l.split_whitespace();
-            let _date = it.next()?;
-            let crc = u32::from_str_radix(it.next()?, 16).ok()?;
-            Some(CoreFile {
-                file: it.next()?.to_string(),
-                crc32: crc,
-            })
-        })
-        .collect()
-}
-
 /// Downloads `<core>.zip` from this platform's buildbot into `cores` (`core` in any platform's
 /// form: `snes9x_libretro.dll` becomes `snes9x_libretro.dylib` on macOS).
 pub fn install_core(
@@ -102,21 +97,13 @@ pub fn install_core_from(
     core: &str,
     cores: &Path,
 ) -> Result<PathBuf, String> {
-    let index = http.get(&format!("{base}.index-extended"))?;
-    if index.status != 200 {
-        return Err(format!("buildbot index: HTTP {}", index.status));
-    }
     let zip_name = format!("{core}.zip");
-    let expected = parse_index(&String::from_utf8_lossy(&index.body))
-        .into_iter()
-        .find(|c| c.file == zip_name)
-        .ok_or_else(|| format!("{core} is not on the buildbot"))?;
     let r = http.get(&format!("{base}{zip_name}"))?;
+    if r.status == 404 {
+        return Err(format!("{core} is not on the buildbot"));
+    }
     if r.status != 200 {
         return Err(format!("{zip_name}: HTTP {}", r.status));
-    }
-    if crc32fast::hash(&r.body) != expected.crc32 {
-        return Err(format!("{zip_name}: CRC32 differs from the buildbot index"));
     }
     std::fs::create_dir_all(cores).map_err(|e| e.to_string())?;
     let mut z = zip::ZipArchive::new(std::io::Cursor::new(r.body)).map_err(|e| e.to_string())?;
@@ -124,8 +111,13 @@ pub fn install_core_from(
     let out = cores.join(core);
     let tmp = cores.join(format!("{core}.gu-tmp"));
     let mut w = std::fs::File::create(&tmp).map_err(|e| e.to_string())?;
-    std::io::copy(&mut f, &mut w).map_err(|e| e.to_string())?;
+    // Reading to the end checks the CRC32 of the archive.
+    let copied = std::io::copy(&mut f, &mut w);
     drop(w);
+    if let Err(e) = copied {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(format!("{zip_name}: {e}"));
+    }
     std::fs::rename(&tmp, &out).map_err(|e| e.to_string())?;
     Ok(out)
 }
@@ -158,51 +150,68 @@ mod tests {
     }
 
     #[test]
-    fn parses_the_index() {
-        let idx = "2026-11-01 7b3a2c1f snes9x_libretro.dll.zip\n2026-11-01 00000001 mesen_libretro.dll.zip\n";
-        let list = parse_index(idx);
+    fn android_cores_match_the_processor_retroarch_runs_as() {
+        let url = |l| android_buildbot(l);
         assert_eq!(
-            list[0],
-            CoreFile {
-                file: "snes9x_libretro.dll.zip".into(),
-                crc32: 0x7b3a2c1f
-            }
+            url("arm64").unwrap(),
+            "https://buildbot.libretro.com/nightly/android/latest/arm64-v8a/"
         );
-        assert_eq!(list.len(), 2);
+        assert!(url("arm").unwrap().ends_with("/armeabi-v7a/"));
+        assert_eq!(url("mips"), None);
     }
 
     #[test]
-    fn installs_a_core_after_checking_its_crc() {
+    fn installs_a_core() {
         let d = tempfile::tempdir().unwrap();
-        let body = zipped_dll();
-        let crc = crc32fast::hash(&body);
         let h = FakeHttp::new();
-        h.on(
-            ".index-extended",
-            200,
-            format!("2026-11-01 {crc:08x} snes9x_libretro.dll.zip\n"),
-        );
-        h.on("snes9x_libretro.dll.zip", 200, body);
+        h.on("snes9x_libretro.dll.zip", 200, zipped_dll());
         let p = install_core_from(&h, BUILDBOT, "snes9x_libretro.dll", &d.path().join("cores"))
             .unwrap();
         assert_eq!(std::fs::read(p).unwrap(), b"dll");
     }
 
     #[test]
-    fn a_bad_crc_installs_nothing() {
+    fn a_damaged_download_installs_nothing() {
         let d = tempfile::tempdir().unwrap();
+        let cores = d.path().join("cores");
+        let mut body = zipped_dll();
+        // The core itself, stored right after its name.
+        let name = b"snes9x_libretro.dll";
+        let at = body.windows(name.len()).position(|w| w == name).unwrap() + name.len();
+        body[at + 1] ^= 0x10;
         let h = FakeHttp::new();
-        h.on(
-            ".index-extended",
-            200,
-            "2026-11-01 00000000 snes9x_libretro.dll.zip\n",
-        );
-        h.on("snes9x_libretro.dll.zip", 200, zipped_dll());
-        assert!(
-            install_core_from(&h, BUILDBOT, "snes9x_libretro.dll", &d.path().join("cores"))
-                .is_err()
-        );
-        assert!(!d.path().join("cores").join("snes9x_libretro.dll").exists());
+        h.on("snes9x_libretro.dll.zip", 200, body);
+        assert!(install_core_from(&h, BUILDBOT, "snes9x_libretro.dll", &cores).is_err());
+        assert_eq!(std::fs::read_dir(&cores).unwrap().count(), 0);
+        // A core that does not exist there.
+        let h = FakeHttp::new();
+        h.on("nope_libretro.dll.zip", 404, "");
+        let e = install_core_from(&h, BUILDBOT, "nope_libretro.dll", &cores).unwrap_err();
+        assert!(e.contains("not on the buildbot"), "{e}");
+    }
+
+    /// The real buildbot, for every kind of computer: `cargo test -- --ignored buildbot`.
+    #[test]
+    #[ignore = "downloads from buildbot.libretro.com"]
+    fn the_real_buildbot_serves_every_platform() {
+        let http = gu_http::ReqwestHttp::new().unwrap();
+        let on = |os, arch| {
+            let path = buildbot_on(os, arch).unwrap();
+            format!("https://buildbot.libretro.com/nightly/{path}/latest/")
+        };
+        for (base, file) in [
+            (on("windows", Arch::X86_64), "gambatte_libretro.dll"),
+            (on("macos", Arch::Arm64), "gambatte_libretro.dylib"),
+            (on("linux", Arch::X86_64), "gambatte_libretro.so"),
+            (
+                android_buildbot("arm64").unwrap(),
+                "gambatte_libretro_android.so",
+            ),
+        ] {
+            let d = tempfile::tempdir().unwrap();
+            let p = install_core_from(&http, &base, file, d.path()).unwrap();
+            assert!(std::fs::metadata(p).unwrap().len() > 100_000, "{base}");
+        }
     }
 
     #[test]

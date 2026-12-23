@@ -431,6 +431,8 @@ pub fn run() {
             commands_android::local_network,
             commands_android::android_open_app_settings,
             commands_android::retroarch_core_ready,
+            commands_android::retroarch_allowed,
+            commands_android::retroarch_install_cores,
             commands_android::android_open_usage_access,
             commands_android::android_move_to_back,
         ])

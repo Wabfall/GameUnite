@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { api } from "../../lib/api";
   import { t } from "../../lib/i18n";
   import { ui } from "../../lib/ui.svelte";
@@ -13,6 +14,8 @@
     emulator: string | null;
     note: string;
     channels: Channel[];
+    /** Android: the RetroArch core to add. */
+    core: string | null;
   };
   type BiosSystem = { system: string; state: string; missing: string[] };
 
@@ -23,6 +26,7 @@
     biosAnswers = $bindable({}),
     pickFolder,
     ontouch,
+    reload,
   }: {
     info: any;
     bios: any;
@@ -30,6 +34,7 @@
     biosAnswers: any;
     pickFolder: (done: (path: string) => void) => void;
     ontouch: () => void;
+    reload: () => Promise<void>;
   } = $props();
 
   const android = $derived(ui.capabilities?.platform === "android");
@@ -43,6 +48,22 @@
     ),
   ]);
   const allQueued = $derived(installable.length > 0 && installable.every((id) => (answers.install ?? []).includes(id)));
+
+  // Android: RetroArch is there, without the cores of these consoles.
+  const coreless = $derived(systems.filter((s) => s.core).length);
+  let addingCores = $state(false);
+  /** `ask`: Android's question for RetroArch's folder may be shown. */
+  async function addCores(ask: boolean) {
+    if (addingCores || !(await api.retroarchAllowed(ask).catch(() => false))) return;
+    addingCores = true;
+    await api.retroarchInstallCores(null).catch(() => false);
+    await reload();
+    addingCores = false;
+  }
+  // Already allowed: nothing to ask, again for the consoles found meanwhile.
+  $effect(() => {
+    if (coreless) void untrack(() => addCores(false));
+  });
 
   let names = $state<Record<string, string>>({});
   // Again after each import: a console found since then has its name too.
@@ -99,6 +120,8 @@
         ? { label: t("setup.consoles.bios_missing"), kind: "warn" }
         : { label: t("setup.consoles.ready"), kind: "ok" };
     }
+    if (android && s.core)
+      return { label: t(addingCores ? "setup.consoles.will_install" : "setup.consoles.later"), kind: "" };
     if (android) {
       const channel = channelOf(s);
       if (!s.channels.length)
@@ -137,6 +160,22 @@
           <small>{t("setup.consoles.all_help")}</small>
         </span>
         <i class="toggle" class:on={allQueued}></i>
+      </button>
+      <div class="set-sep"></div>
+    {/if}
+    {#if coreless}
+      <button
+        class="fx set-item all"
+        data-cores-all
+        tabindex="-1"
+        disabled={addingCores}
+        onclick={() => addCores(true)}
+      >
+        <span class="setup-row">
+          <span>{t("setup.consoles.all", { n: coreless })}</span>
+          <small>{t("launch.core.install_help")}</small>
+        </span>
+        <span class="pill">{addingCores ? "…" : "＋"}</span>
       </button>
       <div class="set-sep"></div>
     {/if}

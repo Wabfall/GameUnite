@@ -45,7 +45,8 @@
       last = { ctx, loaded };
     });
     await tick();
-    ui.focusFirstIfNone();
+    // Not the first section: the focus chooses the section, and would leave the open one.
+    ui.focusFirstIfNone(root?.querySelector<HTMLElement>(`[data-sec="${ui.settingsSection}"]`));
   }
 
   $effect(() => {

@@ -116,6 +116,13 @@ impl PendingPlays {
         (now.saturating_sub(pending.at) <= PENDING_TTL_S).then_some(pending)
     }
 
+    /// A fresh request waits for a stream; it stays there.
+    pub fn is_waiting(&self, now: i64) -> bool {
+        lock(&self.slot)
+            .as_ref()
+            .is_some_and(|p| now.saturating_sub(p.at) <= PENDING_TTL_S)
+    }
+
     pub fn clear(&self) {
         *lock(&self.slot) = None;
     }
@@ -245,8 +252,11 @@ mod tests {
                 at: 100
             })
         );
+        assert!(pending.is_waiting(220));
+        assert!(!pending.is_waiting(221), "too old for a stream");
         assert_eq!(pending.take_pending(220).map(|p| p.game), Some("7".into()));
         assert_eq!(pending.take_pending(221), None);
+        assert!(!pending.is_waiting(220), "taken");
 
         pending.request("8", 200);
         assert_eq!(pending.take_pending(321), None, "older than 120 s");

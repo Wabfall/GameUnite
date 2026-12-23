@@ -254,6 +254,10 @@ export const api = {
   localNetwork: (ask: boolean) => invoke<boolean>("local_network", { ask }),
   androidOpenAppSettings: () => invoke<void>("android_open_app_settings"),
   androidOpenRetroarch: () => invoke<void>("android_open_retroarch"),
+  /** Whether GameUnite may add cores to RetroArch; `ask` shows Android's question, once. */
+  retroarchAllowed: (ask: boolean) => invoke<boolean>("retroarch_allowed", { ask }),
+  /** The core a game waits for, or (null) every core the consoles lack. */
+  retroarchInstallCores: (core: string | null) => invoke<boolean>("retroarch_install_cores", { core }),
   retroarchCoreReady: (core: string) => invoke<void>("retroarch_core_ready", { core }),
   androidDropWaitingInstalls: () => invoke<void>("android_drop_waiting_installs"),
   androidOpenUnknownSources: () => invoke<void>("android_open_unknown_sources"),
