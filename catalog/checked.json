@@ -1,0 +1,344 @@
+{
+  "apollo": {
+    "windows-x64": {
+      "version": "0.4.6",
+      "on": "2026-12-23",
+      "contract": "5b282b6ba461"
+    }
+  },
+  "azahar": {
+    "windows-x64": {
+      "version": "2127.1.1",
+      "on": "2026-12-23",
+      "contract": "1569ef834356"
+    },
+    "macos-arm64": {
+      "version": "2127.1.1",
+      "on": "2026-12-23",
+      "contract": "1569ef834356"
+    },
+    "linux-x64": {
+      "version": "2127.1.1",
+      "on": "2026-12-23"
+    },
+    "android-arm64": {
+      "version": "2127.1.1",
+      "on": "2026-12-23",
+      "contract": "7a24ec7f48b4"
+    }
+  },
+  "cemu": {
+    "windows-x64": {
+      "version": "2.6",
+      "on": "2026-12-23",
+      "contract": "9a06795a892c",
+      "absent": [
+        "controller0.xml",
+        "controller1.xml",
+        "controller2.xml",
+        "controller3.xml"
+      ]
+    },
+    "macos-arm64": {
+      "version": "2.6",
+      "on": "2026-12-23",
+      "contract": "9a06795a892c",
+      "absent": [
+        "controller0.xml",
+        "controller1.xml",
+        "controller2.xml",
+        "controller3.xml"
+      ]
+    },
+    "linux-x64": {
+      "version": "2.6",
+      "on": "2026-12-23"
+    }
+  },
+  "dolphin": {
+    "windows-x64": {
+      "version": "2609b",
+      "on": "2026-12-23",
+      "contract": "7c1bbcb1b878"
+    },
+    "macos-arm64": {
+      "version": "2609b",
+      "on": "2026-12-23",
+      "contract": "7c1bbcb1b878",
+      "absent": [
+        "GFX.ini",
+        "GFXBackend",
+        "Rumble/Motor"
+      ]
+    },
+    "linux-x64": {
+      "version": "2609b",
+      "on": "2026-12-23"
+    },
+    "android-arm64": {
+      "version": "2603a",
+      "on": "2026-12-23",
+      "contract": "b6c813f8b99c"
+    }
+  },
+  "duckstation": {
+    "windows-x64": {
+      "version": "2026-12-18",
+      "on": "2026-12-23",
+      "contract": "828c091054ef",
+      "absent": [
+        "Analog",
+        "Circle",
+        "Display",
+        "Down",
+        "Enabled",
+        "Hotkeys",
+        "Pad*",
+        "Rewind",
+        "Right",
+        "Select",
+        "Start",
+        "Token"
+      ]
+    },
+    "linux-x64": {
+      "version": "0.1-12640",
+      "on": "2026-12-23"
+    }
+  },
+  "flycast": {
+    "windows-x64": {
+      "version": "2.7",
+      "on": "2026-12-23",
+      "contract": "e3b0c44298fc"
+    },
+    "macos-arm64": {
+      "version": "2.7",
+      "on": "2026-12-23",
+      "contract": "e3b0c44298fc"
+    },
+    "linux-x64": {
+      "version": "2.7",
+      "on": "2026-12-23"
+    },
+    "android-arm64": {
+      "version": "2.7",
+      "on": "2026-12-23",
+      "contract": "19640b8165b5"
+    }
+  },
+  "gogdl": {
+    "windows-x64": {
+      "version": "1.4.1",
+      "on": "2026-12-23"
+    }
+  },
+  "legendary": {
+    "windows-x64": {
+      "version": "0.21.1",
+      "on": "2026-12-23"
+    }
+  },
+  "mame": {
+    "windows-x64": {
+      "version": "mame0289",
+      "on": "2026-12-23",
+      "contract": "74aef688655b",
+      "absent": [
+        "-cartridge1",
+        "-cass1",
+        "-flop1",
+        "-flop2",
+        "-flop3",
+        "-nowindow"
+      ]
+    }
+  },
+  "melonds": {
+    "windows-x64": {
+      "version": "1.1",
+      "on": "2026-12-23",
+      "contract": "0e6503c1ece4"
+    },
+    "macos-arm64": {
+      "version": "1.1",
+      "on": "2026-12-23",
+      "contract": "0e6503c1ece4"
+    },
+    "linux-x64": {
+      "version": "1.1",
+      "on": "2026-12-23"
+    }
+  },
+  "moonlight": {
+    "windows-x64": {
+      "version": "6.2.0",
+      "on": "2026-12-23",
+      "contract": "3d5fa6600175"
+    },
+    "macos-arm64": {
+      "version": "6.2.0",
+      "on": "2026-12-23",
+      "contract": "3d5fa6600175"
+    },
+    "linux-x64": {
+      "version": "6.2.0",
+      "on": "2026-12-23"
+    },
+    "android-arm64": {
+      "version": "12.2",
+      "on": "2026-12-23",
+      "contract": "f40c1a26fd81",
+      "absent": [
+        "AppUUID"
+      ]
+    }
+  },
+  "pcsx2": {
+    "windows-x64": {
+      "version": "2.8.2",
+      "on": "2026-12-23",
+      "contract": "b2b51951723e",
+      "absent": [
+        "--nogui",
+        "Down",
+        "Enabled",
+        "Hotkeys",
+        "Right",
+        "Select",
+        "Start"
+      ]
+    },
+    "macos-arm64": {
+      "version": "2.8.2",
+      "on": "2026-12-23",
+      "contract": "b2b51951723e",
+      "absent": [
+        "--nogui"
+      ]
+    },
+    "linux-x64": {
+      "version": "2.8.2",
+      "on": "2026-12-23"
+    }
+  },
+  "ppsspp": {
+    "windows-x64": {
+      "version": "2.0.2",
+      "on": "2026-12-23",
+      "contract": "b7f2fc463f11",
+      "absent": [
+        "ppsspp_retroachievements.dat"
+      ]
+    },
+    "macos-arm64": {
+      "version": "2.0.2",
+      "on": "2026-12-23",
+      "contract": "b7f2fc463f11",
+      "absent": [
+        "ppsspp_retroachievements.dat"
+      ]
+    },
+    "linux-x64": {
+      "version": "2.0.2",
+      "on": "2026-12-23"
+    },
+    "android-arm64": {
+      "version": "v2.0",
+      "on": "2026-12-23",
+      "contract": "b730b84a2a2f"
+    }
+  },
+  "retroarch": {
+    "windows-x64": {
+      "version": "1.22.2",
+      "on": "2026-12-23",
+      "contract": "220e5123dee7"
+    },
+    "macos-arm64": {
+      "version": "1.22.2",
+      "on": "2026-12-23",
+      "contract": "220e5123dee7"
+    },
+    "linux-x64": {
+      "version": "1.22.2",
+      "on": "2026-12-23"
+    },
+    "android-arm64": {
+      "version": "1.22.2",
+      "on": "2026-12-23",
+      "contract": "9e52f4132b9f"
+    }
+  },
+  "retroarch-cores": {
+    "windows-x64": {
+      "version": "2026-12-23",
+      "on": "2026-12-23",
+      "contract": "ea13a649de12"
+    }
+  },
+  "rpcs3": {
+    "windows-x64": {
+      "version": "build-127867be7ace3eb40b2bdc0ac0b2e75bfedce18b",
+      "on": "2026-12-23",
+      "contract": "7401040fa536"
+    },
+    "macos-arm64": {
+      "version": "build-127867be7ace3eb40b2bdc0ac0b2e75bfedce18b",
+      "on": "2026-12-23",
+      "contract": "7401040fa536",
+      "absent": [
+        "Player * Input"
+      ]
+    },
+    "linux-x64": {
+      "version": "0.0.43-20376-1f2e2eb9",
+      "on": "2026-12-23"
+    }
+  },
+  "shadps4": {
+    "windows-x64": {
+      "version": "0.21.0",
+      "on": "2026-12-23",
+      "contract": "e34b6f1266cf"
+    }
+  },
+  "vita3k": {
+    "windows-x64": {
+      "version": "2026-12-22",
+      "on": "2026-12-23",
+      "contract": "17f32d34a8a4"
+    },
+    "android-arm64": {
+      "version": "4715",
+      "on": "2026-12-23",
+      "contract": "44991df060d5"
+    }
+  },
+  "xemu": {
+    "windows-x64": {
+      "version": "0.8.141",
+      "on": "2026-12-23",
+      "contract": "50198f8f7e9a"
+    },
+    "macos-arm64": {
+      "version": "0.8.141",
+      "on": "2026-12-23",
+      "contract": "50198f8f7e9a",
+      "absent": [
+        "quality"
+      ]
+    },
+    "linux-x64": {
+      "version": "0.8.136",
+      "on": "2026-12-23"
+    }
+  },
+  "xenia": {
+    "windows-x64": {
+      "version": "02d2cb5",
+      "on": "2026-12-23",
+      "contract": "343cf2938f40"
+    }
+  }
+}

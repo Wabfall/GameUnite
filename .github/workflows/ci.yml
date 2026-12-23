@@ -43,6 +43,8 @@ jobs:
       - run: npm run gallery:types
       # Every view is in the gallery, every promise of a feature sheet has its test.
       - run: npm run reference:check
+      # What GameUnite uses in the outside apps was looked for in them (docs/reference/apps.md).
+      - run: npm run contracts -- --offline
       - run: typos
       - run: taplo fmt --check
       - run: pipx run ruff==0.17.5 check .

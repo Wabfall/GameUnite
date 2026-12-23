@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { hasTest, problems, screenFiles } from "./reference/check.mjs";
 import { pair, summary } from "./reference/compare.mjs";
-import { readDecisions, readDevices, readFeature } from "./reference/sheets.mjs";
+import { readApps, readDecisions, readDevices, readFeature } from "./reference/sheets.mjs";
 
 const SHEET = `# Launching · Lancer
 
@@ -58,6 +58,25 @@ const DEVICES = `| Device | Level | What | FR |
 | Windows PC · PC Windows | guaranteed | All. | Tout. |
 `;
 
+const APPS = `# Outside apps
+
+## How a change is noticed
+
+Words.
+
+## \`retroarch\` RetroArch · RetroArch
+
+Its settings.
+
+FR: Ses réglages.
+
+Checked: sample
+Test: \`b.rs › it_runs\`
+
+If it changes: nothing starts.
+FR: Rien ne démarre.
+`;
+
 test("a sheet is read whole", () => {
   const f = readFeature("launching", SHEET);
   assert.deepEqual(f.title, { en: "Launching", fr: "Lancer" });
@@ -89,13 +108,37 @@ const files = {
   "b.rs": "fn it_runs() {}",
   "docs/manual.md": "",
 };
-const found = ({ sheet = SHEET, decisions = DECISIONS, views = ["views/Game"], screens } = {}) =>
+const found = ({ sheet = SHEET, decisions = DECISIONS, views = ["views/Game"], screens, apps = APPS } = {}) =>
   problems(
-    { features: [readFeature("launching", sheet)], decisions: readDecisions(decisions), devices: readDevices(DEVICES) },
+    {
+      features: [readFeature("launching", sheet)],
+      decisions: readDecisions(decisions),
+      devices: readDevices(DEVICES),
+      apps: readApps(apps),
+    },
     screens ?? [{ id: "game", shows: "views/Game" }],
     views,
     (f) => files[f] ?? null,
   );
+
+test("outside apps", () => {
+  assert.deepEqual(readApps(APPS), [
+    {
+      id: "retroarch",
+      name: { en: "RetroArch", fr: "RetroArch" },
+      uses: { en: "Its settings.", fr: "Ses réglages." },
+      checked: "sample",
+      tests: [{ file: "b.rs", name: "it_runs" }],
+      change: { en: "nothing starts.", fr: "Rien ne démarre." },
+    },
+  ]);
+  const good = SHEET.replace("  Decisions: D1", "  Decisions: D2");
+  const other = APPS.replace("`retroarch`", "`dolphin`");
+  assert.match(found({ sheet: good, apps: other }).join(), /depends on "retroarch", which apps\.md does not have/);
+  assert.match(found({ sheet: good, apps: other }).join(), /apps\.md dolphin: no feature sheet depends on it/);
+  assert.match(found({ sheet: good, apps: APPS.replace("it_runs", "it_walks") }).join(), /has no test "it_walks"/);
+  assert.match(found({ sheet: good, apps: APPS.replace("sample", "never") }).join(), /"never" is not a check/);
+});
 
 test("what the check refuses", () => {
   const good = SHEET.replace("  Decisions: D1", "  Decisions: D2");

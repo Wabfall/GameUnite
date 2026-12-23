@@ -3,11 +3,12 @@
 // - every view, setup screen and dialog of `ui/src` is in the gallery, and in a feature sheet;
 // - every promise of a sheet is checked by a test that exists, or by hand with a written procedure;
 // - every decision named exists and still stands, and a reversal is written on both sides;
+// - every app or service a sheet depends on is in apps.md, and the reverse;
 // - every text is there in English and in French.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { LEVELS, readReference } from "./sheets.mjs";
+import { CHECKED, LEVELS, readReference } from "./sheets.mjs";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 
@@ -29,7 +30,7 @@ export function hasTest(file, name, source) {
   return ['"', "'", "`"].some((q) => source.includes(`${q}${name}${q}`));
 }
 
-export function problems({ features, decisions, devices }, screens, files, read) {
+export function problems({ features, decisions, devices, apps }, screens, files, read) {
   const out = [];
   const say = (where, what) => out.push(`${where}: ${what}`);
 
@@ -54,6 +55,23 @@ export function problems({ features, decisions, devices }, screens, files, read)
       if (!known.get(r)?.replaces.includes(d.id)) say(at, `is replaced by ${r}, which does not say "replaces ${d.id}"`);
   });
 
+  const exists = (at, tests) => {
+    for (const t of tests) {
+      const source = read(t.file);
+      if (source === null) say(at, `${t.file} does not exist`);
+      else if (!hasTest(t.file, t.name, source)) say(at, `${t.file} has no test "${t.name}"`);
+    }
+  };
+  for (const a of apps) {
+    const at = `apps.md ${a.id}`;
+    if (!CHECKED[a.checked]) say(at, `"${a.checked}" is not a check (${Object.keys(CHECKED).join(", ")})`);
+    if (a.checked === "sample" && !a.tests.length) say(at, "names no test for its sample");
+    exists(at, a.tests);
+    if (!a.name.fr || !a.uses.en || !a.uses.fr || !a.change.en || !a.change.fr)
+      say(at, "needs its texts in both languages");
+    if (!features.some((f) => f.depends.includes(a.id))) say(at, "no feature sheet depends on it");
+  }
+
   const ids = new Set(screens.map((s) => s.id));
   const covered = new Set(features.flatMap((f) => f.screens));
   for (const s of screens) if (!covered.has(s.id)) say(`screen ${s.id}`, "is in no feature sheet");
@@ -76,13 +94,11 @@ export function problems({ features, decisions, devices }, screens, files, read)
             say(`${at} ${p.id}`, `rests on ${d}, replaced by ${known.get(d).replacedBy}`);
         }
       });
+    for (const d of f.depends)
+      if (!apps.some((a) => a.id === d)) say(at, `depends on "${d}", which apps.md does not have`);
     for (const p of f.promises) {
       if (!p.tests.length && !p.hand.length) say(`${at} ${p.id}`, "has neither a test nor a check by hand");
-      for (const t of p.tests) {
-        const source = read(t.file);
-        if (source === null) say(`${at} ${p.id}`, `${t.file} does not exist`);
-        else if (!hasTest(t.file, t.name, source)) say(`${at} ${p.id}`, `${t.file} has no test "${t.name}"`);
-      }
+      exists(`${at} ${p.id}`, p.tests);
       for (const h of p.hand) if (read(h) === null) say(`${at} ${p.id}`, `${h} does not exist`);
     }
   }
@@ -107,7 +123,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const promises = reference.features.flatMap((f) => f.promises);
   const tested = promises.filter((p) => p.tests.length).length;
   console.log(
-    `${SCREENS.length} screens, ${reference.features.length} features, ${promises.length} promises (${tested} tested, ${promises.length - tested} by hand only), ${reference.decisions.length} decisions`,
+    `${SCREENS.length} screens, ${reference.features.length} features, ${promises.length} promises (${tested} tested, ${promises.length - tested} by hand only), ${reference.decisions.length} decisions, ${reference.apps.length} outside apps`,
   );
   if (found.length) process.exit(1);
 }

@@ -361,3 +361,19 @@ FR: Un écran nouveau ou modifié commence toujours par une maquette et sa valid
 RetroArch shares its folder through Android's documents: allowed once, GameUnite adds the cores the consoles need. Turned down: showing the steps to follow in RetroArch's menus, which stays only for when the download fails.
 
 FR: RetroArch partage son dossier par les documents d'Android : une fois l'accès donné, GameUnite ajoute les cœurs dont les consoles ont besoin. Écarté : montrer les étapes à suivre dans les menus de RetroArch, ce qui ne reste que si le téléchargement échoue.
+
+## D46 · Outside apps are followed in their current version · Les apps extérieures sont suivies dans leur version actuelle
+
+2026-12-23 · Emulators
+
+GameUnite writes the names of the current version of each emulator. With an older one the game still starts, without the settings renamed since, and GameUnite offers the update. Turned down: one set of names per version, which nobody could test, and refusing old versions, which would break what works.
+
+FR: GameUnite écrit les noms de la version actuelle de chaque émulateur. Avec une plus ancienne, le jeu démarre quand même, sans les réglages renommés depuis, et GameUnite propose la mise à jour. Écarté : un jeu de noms par version, que personne ne pourrait tester, et le refus des anciennes versions, qui casserait ce qui marche.
+
+## D47 · New versions are read every week · Les nouvelles versions sont lues chaque semaine
+
+2026-12-23 · Emulators
+
+Every Monday the newest build of each app is downloaded and read: a name GameUnite uses that has gone opens an issue. The names come from the code, so the list is never out of date. Switch emulators are left out, since GameUnite never downloads them (D13). Turned down: waiting for a player to report it, and starting every emulator with a real game, which needs games we cannot publish.
+
+FR: Chaque lundi, la dernière version de chaque app est téléchargée et lue : un nom utilisé par GameUnite qui a disparu ouvre un ticket. Les noms viennent du code, la liste n'est donc jamais en retard. Les émulateurs Switch sont laissés de côté, puisque GameUnite ne les télécharge jamais (D13). Écarté : attendre qu'un joueur le signale, et lancer chaque émulateur avec un vrai jeu, ce qui demande des jeux qu'on ne peut pas publier.

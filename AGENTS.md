@@ -42,6 +42,7 @@ From `origin/main` and GitHub: for each milestone of the execution order, its st
 - a new view, setup screen or dialog has its entry in `e2e/gallery/screens.ts` and its id in a feature sheet;
 - a new or different behaviour has its promise in the sheet (`docs/reference/features/`), with the test that checks it;
 - a choice someone could question later, or a reversal, is a new entry at the end of `docs/reference/decisions.md`; an old one is never rewritten or removed;
+- a new setting, option or Android screen of an outside app is in its contract (`catalog/contracts.json`, written by the code) and was found in the app itself (`npm run contracts -- --accept`): a name that is not found is either put together by the app when it runs, or wrong;
 - the pictures that changed (`npm run gallery`, then `npm run gallery:compare`, or the `gallery` job's summary) are the ones that should have.
 
 A bug report starts there too: a broken promise is a bug, what a sheet puts out of scope is not, and when it says nothing, ask Wabfall and write the answer down. A new or changed screen is shown to him as a mockup before the code.

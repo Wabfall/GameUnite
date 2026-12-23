@@ -1,0 +1,940 @@
+{
+  "about": "Generated: UPDATE_CONTRACTS=1 cargo test -p gu-app --test contracts. See docs/reference/apps.md.",
+  "apps": {
+    "apollo": {
+      "name": "Apollo",
+      "files": {
+        "apps": [
+          "apps.json"
+        ]
+      },
+      "settings": {
+        "apps": {
+          "apps": [
+            "auto-detach",
+            "cmd",
+            "exit-timeout",
+            "image-path",
+            "name",
+            "wait-all"
+          ]
+        }
+      }
+    },
+    "azahar": {
+      "name": "Azahar",
+      "files": {
+        "main": [
+          "config/qt-config.ini"
+        ]
+      },
+      "settings": {
+        "main": {
+          "Controls": [
+            "profiles\\*\\button_a",
+            "profiles\\*\\button_a\\default",
+            "profiles\\*\\button_b",
+            "profiles\\*\\button_b\\default",
+            "profiles\\*\\button_down",
+            "profiles\\*\\button_down\\default",
+            "profiles\\*\\button_home",
+            "profiles\\*\\button_home\\default",
+            "profiles\\*\\button_l",
+            "profiles\\*\\button_l\\default",
+            "profiles\\*\\button_left",
+            "profiles\\*\\button_left\\default",
+            "profiles\\*\\button_r",
+            "profiles\\*\\button_r\\default",
+            "profiles\\*\\button_right",
+            "profiles\\*\\button_right\\default",
+            "profiles\\*\\button_select",
+            "profiles\\*\\button_select\\default",
+            "profiles\\*\\button_start",
+            "profiles\\*\\button_start\\default",
+            "profiles\\*\\button_up",
+            "profiles\\*\\button_up\\default",
+            "profiles\\*\\button_x",
+            "profiles\\*\\button_x\\default",
+            "profiles\\*\\button_y",
+            "profiles\\*\\button_y\\default",
+            "profiles\\*\\button_zl",
+            "profiles\\*\\button_zl\\default",
+            "profiles\\*\\button_zr",
+            "profiles\\*\\button_zr\\default",
+            "profiles\\*\\c_stick",
+            "profiles\\*\\c_stick\\default",
+            "profiles\\*\\circle_pad",
+            "profiles\\*\\circle_pad\\default",
+            "profiles\\*\\motion_device",
+            "profiles\\*\\motion_device\\default"
+          ],
+          "Layout": [
+            "layout_option",
+            "layout_option\\default"
+          ],
+          "Renderer": [
+            "graphics_api",
+            "graphics_api\\default",
+            "resolution_factor",
+            "resolution_factor\\default"
+          ],
+          "UI": [
+            "confirmClose",
+            "confirmClose\\default"
+          ]
+        }
+      },
+      "options": [
+        "-f"
+      ],
+      "android": {
+        "components": [
+          "org.azahar_emu.azahar/org.citra.citra_emu.activities.EmulationActivity",
+          "io.github.lime3ds.android/org.citra.citra_emu.activities.EmulationActivity",
+          "org.citra.citra_emu/.activities.EmulationActivity",
+          "org.citra.citra_emu/.ui.main.MainActivity",
+          "io.github.lime3ds.android/.activities.EmulationActivity"
+        ],
+        "actions": [],
+        "extras": []
+      }
+    },
+    "cemu": {
+      "name": "Cemu",
+      "files": {
+        "controller0": [
+          "controllerProfiles/controller0.xml"
+        ],
+        "controller1": [
+          "controllerProfiles/controller1.xml"
+        ],
+        "controller2": [
+          "controllerProfiles/controller2.xml"
+        ],
+        "controller3": [
+          "controllerProfiles/controller3.xml"
+        ],
+        "main": [
+          "settings.xml"
+        ]
+      },
+      "settings": {
+        "main": {
+          "content › Graphic": [
+            "AsyncCompile",
+            "api"
+          ]
+        }
+      },
+      "options": [
+        "-f",
+        "-g"
+      ],
+      "android": {
+        "components": [
+          "info.cemu.cemu/info.cemu.cemu.emulation.EmulationActivity",
+          "info.cemu.Cemu/info.cemu.Cemu.emulation.EmulationActivity"
+        ],
+        "actions": [],
+        "extras": []
+      }
+    },
+    "dolphin": {
+      "name": "Dolphin",
+      "files": {
+        "cheevos": [
+          "Config/RetroAchievements.ini"
+        ],
+        "game": [
+          "GameSettings/{GAME}.ini"
+        ],
+        "gcpad": [
+          "Config/GCPadNew.ini"
+        ],
+        "gfx": [
+          "Config/GFX.ini"
+        ],
+        "hotkeys": [
+          "Config/Hotkeys.ini"
+        ],
+        "main": [
+          "Config/Dolphin.ini"
+        ],
+        "wiimote": [
+          "Config/WiimoteNew.ini"
+        ]
+      },
+      "settings": {
+        "cheevos": {
+          "Achievements": [
+            "ApiToken",
+            "Enabled",
+            "HardcoreEnabled",
+            "Username"
+          ]
+        },
+        "gcpad": {
+          "GCPad*": [
+            "Buttons/A",
+            "Buttons/B",
+            "Buttons/Start",
+            "Buttons/X",
+            "Buttons/Y",
+            "Buttons/Z",
+            "C-Stick/Down",
+            "C-Stick/Left",
+            "C-Stick/Right",
+            "C-Stick/Up",
+            "D-Pad/Down",
+            "D-Pad/Left",
+            "D-Pad/Right",
+            "D-Pad/Up",
+            "Device",
+            "Main Stick/Down",
+            "Main Stick/Left",
+            "Main Stick/Right",
+            "Main Stick/Up",
+            "Rumble/Motor",
+            "Triggers/L",
+            "Triggers/L-Analog",
+            "Triggers/R",
+            "Triggers/R-Analog"
+          ]
+        },
+        "gfx": {
+          "Enhancements": [
+            "MaxAnisotropy"
+          ],
+          "Hardware": [
+            "VSync"
+          ],
+          "Settings": [
+            "InternalResolution",
+            "ShaderCompilationMode"
+          ]
+        },
+        "hotkeys": {
+          "Hotkeys": [
+            "Device",
+            "Emulation Speed/Disable Emulation Speed Limit",
+            "General/Take Screenshot",
+            "General/Toggle Pause",
+            "Load State/Load from Selected Slot",
+            "Other State Hotkeys/Decrease Selected State Slot",
+            "Other State Hotkeys/Increase Selected State Slot",
+            "Save State/Save to Selected Slot"
+          ]
+        },
+        "main": {
+          "Core": [
+            "GFXBackend",
+            "SIDevice*"
+          ],
+          "Input": [
+            "BackgroundInput"
+          ],
+          "Interface": [
+            "ConfirmStop"
+          ]
+        },
+        "wiimote": {
+          "Wiimote*": [
+            "Classic/Buttons/+",
+            "Classic/Buttons/-",
+            "Classic/Buttons/A",
+            "Classic/Buttons/B",
+            "Classic/Buttons/X",
+            "Classic/Buttons/Y",
+            "Classic/Buttons/ZL",
+            "Classic/Buttons/ZR",
+            "Classic/D-Pad/Down",
+            "Classic/D-Pad/Left",
+            "Classic/D-Pad/Right",
+            "Classic/D-Pad/Up",
+            "Classic/Left Stick/Down",
+            "Classic/Left Stick/Left",
+            "Classic/Left Stick/Right",
+            "Classic/Left Stick/Up",
+            "Classic/Right Stick/Down",
+            "Classic/Right Stick/Left",
+            "Classic/Right Stick/Right",
+            "Classic/Right Stick/Up",
+            "Classic/Triggers/L",
+            "Classic/Triggers/L-Analog",
+            "Classic/Triggers/R",
+            "Classic/Triggers/R-Analog",
+            "Device",
+            "Extension",
+            "Source"
+          ]
+        }
+      },
+      "options": [
+        "-C",
+        "-b",
+        "-e"
+      ],
+      "android": {
+        "components": [
+          "org.dolphinemu.dolphinemu/.ui.main.TvMainActivity"
+        ],
+        "actions": [
+          "android.intent.action.MAIN"
+        ],
+        "extras": [
+          "AutoStartFile"
+        ]
+      }
+    },
+    "duckstation": {
+      "name": "DuckStation",
+      "files": {
+        "main": [
+          "settings.ini"
+        ]
+      },
+      "settings": {
+        "main": {
+          "Cheevos": [
+            "ChallengeMode",
+            "Enabled",
+            "LoginTimestamp",
+            "Token",
+            "Username"
+          ],
+          "Display": [
+            "VSync"
+          ],
+          "GPU": [
+            "PGXPEnable",
+            "Renderer",
+            "ResolutionScale",
+            "TrueColor"
+          ],
+          "Hotkeys": [
+            "FastForward",
+            "LoadSelectedSaveState",
+            "OpenPauseMenu",
+            "Rewind",
+            "SaveSelectedSaveState",
+            "Screenshot",
+            "SelectNextSaveStateSlot",
+            "SelectPreviousSaveStateSlot",
+            "TogglePause"
+          ],
+          "Main": [
+            "ConfirmPowerOff"
+          ],
+          "Pad*": [
+            "Analog",
+            "Circle",
+            "Cross",
+            "Down",
+            "L1",
+            "L2",
+            "L3",
+            "LDown",
+            "LLeft",
+            "LRight",
+            "LUp",
+            "LargeMotor",
+            "Left",
+            "R1",
+            "R2",
+            "R3",
+            "RDown",
+            "RLeft",
+            "RRight",
+            "RUp",
+            "Right",
+            "Select",
+            "SmallMotor",
+            "Square",
+            "Start",
+            "Triangle",
+            "Type",
+            "Up"
+          ]
+        }
+      },
+      "options": [
+        "-batch",
+        "-fullscreen",
+        "-nofullscreen"
+      ],
+      "android": {
+        "components": [
+          "com.github.stenzek.duckstation/.EmulationActivity"
+        ],
+        "actions": [],
+        "extras": [
+          "bootPath",
+          "resumeState"
+        ]
+      }
+    },
+    "eden": {
+      "name": "Eden",
+      "files": {
+        "main": [
+          "config/qt-config.ini"
+        ]
+      },
+      "settings": {
+        "main": {
+          "Controls": [
+            "player_*_button_a",
+            "player_*_button_a\\default",
+            "player_*_button_b",
+            "player_*_button_b\\default",
+            "player_*_button_ddown",
+            "player_*_button_ddown\\default",
+            "player_*_button_dleft",
+            "player_*_button_dleft\\default",
+            "player_*_button_dright",
+            "player_*_button_dright\\default",
+            "player_*_button_dup",
+            "player_*_button_dup\\default",
+            "player_*_button_home",
+            "player_*_button_home\\default",
+            "player_*_button_l",
+            "player_*_button_l\\default",
+            "player_*_button_lstick",
+            "player_*_button_lstick\\default",
+            "player_*_button_minus",
+            "player_*_button_minus\\default",
+            "player_*_button_plus",
+            "player_*_button_plus\\default",
+            "player_*_button_r",
+            "player_*_button_r\\default",
+            "player_*_button_rstick",
+            "player_*_button_rstick\\default",
+            "player_*_button_screenshot",
+            "player_*_button_screenshot\\default",
+            "player_*_button_slleft",
+            "player_*_button_slleft\\default",
+            "player_*_button_slright",
+            "player_*_button_slright\\default",
+            "player_*_button_srleft",
+            "player_*_button_srleft\\default",
+            "player_*_button_srright",
+            "player_*_button_srright\\default",
+            "player_*_button_x",
+            "player_*_button_x\\default",
+            "player_*_button_y",
+            "player_*_button_y\\default",
+            "player_*_button_zl",
+            "player_*_button_zl\\default",
+            "player_*_button_zr",
+            "player_*_button_zr\\default",
+            "player_*_connected",
+            "player_*_connected\\default",
+            "player_*_lstick",
+            "player_*_lstick\\default",
+            "player_*_motionleft",
+            "player_*_motionleft\\default",
+            "player_*_motionright",
+            "player_*_motionright\\default",
+            "player_*_rstick",
+            "player_*_rstick\\default",
+            "player_*_type",
+            "player_*_type\\default"
+          ],
+          "Renderer": [
+            "resolution_setup",
+            "resolution_setup\\default"
+          ],
+          "UI": [
+            "Shortcuts\\Main%20Window\\Exit%20Eden\\Controller_KeySeq",
+            "Shortcuts\\Main%20Window\\Exit%20Eden\\Controller_KeySeq\\default",
+            "Shortcuts\\Main%20Window\\Restart%20Emulation\\Controller_KeySeq",
+            "Shortcuts\\Main%20Window\\Restart%20Emulation\\Controller_KeySeq\\default",
+            "Shortcuts\\Main%20Window\\Stop%20Emulation\\Controller_KeySeq",
+            "Shortcuts\\Main%20Window\\Stop%20Emulation\\Controller_KeySeq\\default",
+            "confirmStop",
+            "confirmStop\\default"
+          ]
+        }
+      },
+      "options": [
+        "-f",
+        "-g"
+      ],
+      "android": {
+        "components": [
+          "dev.eden.eden_emulator/org.yuzu.yuzu_emu.activities.EmulationActivity",
+          "dev.legacy.eden_emulator/org.yuzu.yuzu_emu.activities.EmulationActivity",
+          "com.miHoYo.Yuanshen/org.yuzu.yuzu_emu.activities.EmulationActivity"
+        ],
+        "actions": [
+          "android.nfc.action.TECH_DISCOVERED"
+        ],
+        "extras": []
+      }
+    },
+    "flycast": {
+      "name": "Flycast",
+      "android": {
+        "components": [
+          "com.flycast.emulator/com.flycast.emulator.MainActivity",
+          "com.flycast.emulator/com.reicast.emulator.MainActivity"
+        ],
+        "actions": [
+          "android.intent.action.VIEW"
+        ],
+        "extras": []
+      }
+    },
+    "mame": {
+      "name": "MAME",
+      "options": [
+        "-analogue",
+        "-artpath",
+        "-autoboot_command",
+        "-autoboot_delay",
+        "-cart",
+        "-cart1",
+        "-cartridge1",
+        "-cass",
+        "-cass1",
+        "-cdrm",
+        "-cdrom",
+        "-exp",
+        "-flop1",
+        "-flop2",
+        "-flop3",
+        "-gameio",
+        "-ioport",
+        "-nowindow",
+        "-rompath",
+        "-window"
+      ]
+    },
+    "melonds": {
+      "name": "melonDS",
+      "options": [
+        "-f"
+      ],
+      "android": {
+        "components": [
+          "me.magnum.melonds/.ui.emulator.EmulatorActivity",
+          "me.magnum.melondualds/me.magnum.melonds.ui.emulator.EmulatorActivity"
+        ],
+        "actions": [
+          "me.magnum.melonds.LAUNCH_ROM"
+        ],
+        "extras": [
+          "uri"
+        ]
+      }
+    },
+    "moonlight": {
+      "name": "Moonlight",
+      "options": [
+        "--bitrate",
+        "--csv",
+        "--fps",
+        "--pin",
+        "--resolution",
+        "list",
+        "pair",
+        "stream"
+      ],
+      "android": {
+        "components": [
+          "com.limelight/com.limelight.ShortcutTrampoline",
+          "com.limelight.noir/com.limelight.ShortcutTrampoline"
+        ],
+        "actions": [
+          "android.intent.action.VIEW"
+        ],
+        "extras": [
+          "AppId",
+          "AppName",
+          "AppUUID",
+          "Name",
+          "UUID"
+        ]
+      }
+    },
+    "pcsx2": {
+      "name": "PCSX2",
+      "files": {
+        "main": [
+          "inis/PCSX2.ini"
+        ]
+      },
+      "settings": {
+        "main": {
+          "Achievements": [
+            "ChallengeMode",
+            "Enabled",
+            "LoginTimestamp",
+            "Token",
+            "Username"
+          ],
+          "EmuCore": [
+            "EnableNoInterlacingPatches",
+            "EnableWideScreenPatches"
+          ],
+          "EmuCore/GS": [
+            "MaxAnisotropy",
+            "VsyncEnable",
+            "accurate_blending_unit",
+            "upscale_multiplier"
+          ],
+          "Hotkeys": [
+            "HoldTurbo",
+            "LoadStateFromSlot",
+            "NextSaveStateSlot",
+            "OpenPauseMenu",
+            "PreviousSaveStateSlot",
+            "SaveStateToSlot",
+            "Screenshot",
+            "TogglePause"
+          ],
+          "Pad*": [
+            "Circle",
+            "Cross",
+            "Down",
+            "L1",
+            "L2",
+            "L3",
+            "LDown",
+            "LLeft",
+            "LRight",
+            "LUp",
+            "LargeMotor",
+            "Left",
+            "R1",
+            "R2",
+            "R3",
+            "RDown",
+            "RLeft",
+            "RRight",
+            "RUp",
+            "Right",
+            "Select",
+            "SmallMotor",
+            "Square",
+            "Start",
+            "Triangle",
+            "Type",
+            "Up"
+          ],
+          "UI": [
+            "ConfirmShutdown"
+          ]
+        }
+      },
+      "options": [
+        "--nogui",
+        "-batch",
+        "-fullscreen",
+        "-nofullscreen"
+      ]
+    },
+    "ppsspp": {
+      "name": "PPSSPP",
+      "files": {
+        "cheevos-token": [
+          "PSP/SYSTEM/ppsspp_retroachievements.dat"
+        ],
+        "main": [
+          "PSP/SYSTEM/ppsspp.ini"
+        ]
+      },
+      "settings": {
+        "main": {
+          "Achievements": [
+            "AchievementsChallengeMode",
+            "AchievementsEnable",
+            "AchievementsUserName"
+          ],
+          "Graphics": [
+            "AnisotropyLevel",
+            "InternalResolution",
+            "VerticalSync"
+          ]
+        }
+      },
+      "options": [
+        "--fullscreen",
+        "--windowed"
+      ],
+      "android": {
+        "components": [
+          "org.ppsspp.ppssppgold/org.ppsspp.ppsspp.PpssppActivity",
+          "org.ppsspp.ppsspp/.PpssppActivity"
+        ],
+        "actions": [
+          "android.intent.action.VIEW"
+        ],
+        "extras": []
+      }
+    },
+    "retroarch": {
+      "name": "RetroArch",
+      "files": {
+        "core-options": [
+          "retroarch-core-options.cfg"
+        ],
+        "main": [
+          "retroarch.cfg"
+        ]
+      },
+      "settings": {
+        "main": {
+          "": [
+            "cheevos_enable",
+            "cheevos_hardcore_mode_enable",
+            "cheevos_password",
+            "cheevos_token",
+            "cheevos_username",
+            "global_core_options",
+            "input_enable_hotkey_btn",
+            "input_hold_fast_forward_axis",
+            "input_hold_fast_forward_btn",
+            "input_joypad_driver",
+            "input_load_state_axis",
+            "input_load_state_btn",
+            "input_menu_toggle_axis",
+            "input_menu_toggle_btn",
+            "input_pause_toggle_axis",
+            "input_pause_toggle_btn",
+            "input_player*_joypad_index",
+            "input_rewind_axis",
+            "input_rewind_btn",
+            "input_save_state_axis",
+            "input_save_state_btn",
+            "input_screenshot_axis",
+            "input_screenshot_btn",
+            "input_state_slot_decrease_axis",
+            "input_state_slot_decrease_btn",
+            "input_state_slot_increase_axis",
+            "input_state_slot_increase_btn",
+            "video_driver",
+            "video_vsync"
+          ]
+        }
+      },
+      "options": [
+        "--appendconfig",
+        "--subsystem",
+        "-L",
+        "-f"
+      ],
+      "android": {
+        "components": [
+          "com.retroarch.aarch64/com.retroarch.browser.retroactivity.RetroActivityFuture",
+          "com.retroarch.ra32/com.retroarch.browser.retroactivity.RetroActivityFuture",
+          "com.retroarch/com.retroarch.browser.retroactivity.RetroActivityFuture"
+        ],
+        "actions": [],
+        "extras": [
+          "CONFIGFILE",
+          "LIBRETRO",
+          "ROM"
+        ]
+      }
+    },
+    "retroarch-cores": {
+      "name": "RetroArch's cores",
+      "settings": {
+        "core-options": {
+          "": [
+            "beetle_psx_hw_internal_resolution",
+            "melonds_hybrid_ratio",
+            "melonds_hybrid_small_screen",
+            "melonds_number_of_screen_layouts",
+            "melonds_screen_layout1",
+            "melonds_screen_layout2",
+            "melonds_screen_layout3",
+            "mupen64plus-parallel-rdp-upscaling",
+            "mupen64plus-rdp-plugin",
+            "ppsspp_internal_resolution",
+            "reicast_internal_resolution"
+          ]
+        }
+      }
+    },
+    "rpcs3": {
+      "name": "RPCS3",
+      "files": {
+        "input": [
+          "config/input_configs/global/Default.yml",
+          "input_configs/global/Default.yml"
+        ],
+        "main": [
+          "config/config.yml",
+          "config.yml"
+        ],
+        "patches": [
+          "config/patch_config.yml",
+          "patch_config.yml"
+        ],
+        "patches-root": [
+          "patch_config.yml"
+        ]
+      },
+      "settings": {
+        "input": {
+          "Player * Input": [
+            "Device",
+            "Handler"
+          ]
+        },
+        "main": {
+          "Video": [
+            "Anisotropic Filter Override",
+            "Resolution Scale",
+            "Shader Mode"
+          ]
+        }
+      },
+      "options": [
+        "--fullscreen",
+        "--no-gui"
+      ]
+    },
+    "ryujinx": {
+      "name": "Ryujinx",
+      "files": {
+        "main": [
+          "Config.json"
+        ]
+      },
+      "settings": {
+        "main": {
+          "input_config › *": [
+            "backend",
+            "controller_type",
+            "deadzone_left",
+            "deadzone_right",
+            "id",
+            "player_index",
+            "range_left",
+            "range_right",
+            "trigger_threshold",
+            "version"
+          ],
+          "input_config › * › left_joycon": [
+            "button_l",
+            "button_minus",
+            "button_sl",
+            "button_sr",
+            "button_zl",
+            "dpad_down",
+            "dpad_left",
+            "dpad_right",
+            "dpad_up"
+          ],
+          "input_config › * › left_joycon_stick": [
+            "invert_stick_x",
+            "invert_stick_y",
+            "joystick",
+            "rotate90_cw",
+            "stick_button"
+          ],
+          "input_config › * › motion": [
+            "enable_motion",
+            "gyro_deadzone",
+            "motion_backend",
+            "sensitivity"
+          ],
+          "input_config › * › right_joycon": [
+            "button_a",
+            "button_b",
+            "button_plus",
+            "button_r",
+            "button_sl",
+            "button_sr",
+            "button_x",
+            "button_y",
+            "button_zr"
+          ],
+          "input_config › * › right_joycon_stick": [
+            "invert_stick_x",
+            "invert_stick_y",
+            "joystick",
+            "rotate90_cw",
+            "stick_button"
+          ],
+          "input_config › * › rumble": [
+            "enable_rumble",
+            "strong_rumble",
+            "weak_rumble"
+          ]
+        }
+      },
+      "options": [
+        "--fullscreen"
+      ]
+    },
+    "shadps4": {
+      "name": "shadPS4",
+      "options": [
+        "-g"
+      ]
+    },
+    "vita3k": {
+      "name": "Vita3K",
+      "options": [
+        "-F",
+        "-r"
+      ],
+      "android": {
+        "components": [
+          "org.vita3k.emulator/.Emulator",
+          "org.vita3k.emulator.ikhoeyZX/org.vita3k.emulator.Emulator"
+        ],
+        "actions": [],
+        "extras": [
+          "AppStartParameters"
+        ]
+      }
+    },
+    "xemu": {
+      "name": "xemu",
+      "files": {
+        "main": [
+          "xemu.toml"
+        ]
+      },
+      "settings": {
+        "main": {
+          "display › quality": [
+            "surface_scale"
+          ],
+          "input › bindings": [
+            "port*"
+          ]
+        }
+      },
+      "options": [
+        "-dvd_path",
+        "-full-screen"
+      ]
+    },
+    "xenia": {
+      "name": "Xenia Canary",
+      "files": {
+        "main": [
+          "xenia-canary.config.toml",
+          "xenia.config.toml"
+        ]
+      },
+      "settings": {
+        "main": {
+          "GPU": [
+            "draw_resolution_scale_x",
+            "draw_resolution_scale_y"
+          ]
+        }
+      },
+      "options": [
+        "--fullscreen"
+      ]
+    }
+  }
+}
