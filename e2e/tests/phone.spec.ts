@@ -258,7 +258,7 @@ test("the manual: a swipe turns the page, two fingers or two taps bring it close
   const hand = await Hand.on(gu, "narrow");
   await hand.tap(".nfeature .ncover-btn");
   await hand.tap('[data-gpage] [data-act="options"]');
-  await gu.pick("Manuel");
+  await hand.tap('#modal [data-opt="manual"]');
   const bar = gu.page.locator(".manual-bar");
   await expect(bar).toHaveText("Page 1 sur 3", { timeout: 15_000 });
   await expect(gu.page.locator(".hints .hint")).toHaveCount(0);
