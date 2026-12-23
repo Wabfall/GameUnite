@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { Action } from "./glyphs";
-import { isKeyboardKey, isTouchOnly, navForAction, touchHints } from "./touch";
+import { firstShown, isKeyboardKey, isTouchOnly, navForAction, touchHints } from "./touch";
 
 it("a tapped hint sends the command its button would", () => {
   expect(navForAction("accept")).toBe("accept");
@@ -24,8 +24,42 @@ it("touch: the last input decides, the primary pointer before any input", () => 
   // A mouse or a key on a phone or tablet.
   expect(isTouchOnly({ coarse: true, pad: false, lastInput: "mouse" })).toBe(false);
   expect(isTouchOnly({ coarse: true, pad: false, lastInput: "key" })).toBe(false);
-  // A pad plugged in: its buttons are shown.
-  expect(isTouchOnly({ coarse: true, pad: true, lastInput: "touch" })).toBe(false);
+  // A pad plugged in: its buttons are shown until the screen is touched, then at its next press.
+  expect(isTouchOnly({ coarse: true, pad: true, lastInput: null })).toBe(false);
+  expect(isTouchOnly({ coarse: true, pad: true, lastInput: "touch" })).toBe(true);
+  expect(isTouchOnly({ coarse: true, pad: true, lastInput: "pad" })).toBe(false);
+  // The pad is unplugged: back to the fingers on a phone, to the mouse on a PC.
+  expect(isTouchOnly({ coarse: true, pad: false, lastInput: "pad" })).toBe(true);
+  expect(isTouchOnly({ coarse: false, pad: false, lastInput: "pad" })).toBe(false);
+});
+
+it("the first press of a pad starts from what is on screen", () => {
+  const box = (top: number, left = 0) => ({ top, bottom: top + 100, left, right: left + 100 });
+  const free = { top: 60, bottom: 340, left: 0, right: 800 };
+  // The row scrolled under the bar is passed over, the first whole one is taken.
+  expect(
+    firstShown(
+      [
+        { item: "gone", box: box(-300) },
+        { item: "cut", box: box(20) },
+        { item: "whole", box: box(140) },
+      ],
+      free,
+    ),
+  ).toBe("whole");
+  // A lane slid sideways: its first whole cover.
+  expect(
+    firstShown(
+      [
+        { item: "cut", box: box(140, -40) },
+        { item: "whole", box: box(140, 80) },
+      ],
+      free,
+    ),
+  ).toBe("whole");
+  // Nothing whole: what shows a little; nothing at all: null.
+  expect(firstShown([{ item: "cut", box: box(300) }], free)).toBe("cut");
+  expect(firstShown([{ item: "gone", box: box(900) }], free)).toBeNull();
 });
 
 it("the phone's own keys (back gesture, volume) do not mean a keyboard", () => {

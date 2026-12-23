@@ -210,6 +210,16 @@ impl Library {
         Ok(())
     }
 
+    /// Where the player starts this game (`local`, `remote`), or `None` for the setting's choice.
+    pub fn set_play_from(&mut self, id: GameId, place: Option<&str>) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO game_user (game_id, play_from) VALUES (?1, ?2) \
+             ON CONFLICT(game_id) DO UPDATE SET play_from = excluded.play_from",
+            params![id, place],
+        )?;
+        Ok(())
+    }
+
     /// Counts a launch (ES-DE counts at launch too) and opens a session. Returns its id.
     pub fn session_start(&mut self, id: GameId, emulator: Option<&str>, now: i64) -> Result<i64> {
         let tx = self
@@ -519,6 +529,15 @@ mod tests {
             lib.game(a).unwrap().unwrap().disc_choice.as_deref(),
             Some("discs/A (Disc 2).cue")
         );
+
+        // Where to play it is kept beside, and forgotten on demand.
+        assert_eq!(lib.game(a).unwrap().unwrap().play_from, None);
+        lib.set_play_from(a, Some("remote")).unwrap();
+        let g = lib.game(a).unwrap().unwrap();
+        assert_eq!(g.play_from.as_deref(), Some("remote"));
+        assert!(g.disc_choice.is_some());
+        lib.set_play_from(a, None).unwrap();
+        assert_eq!(lib.game(a).unwrap().unwrap().play_from, None);
     }
 
     #[test]

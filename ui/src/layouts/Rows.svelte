@@ -3,19 +3,17 @@
   import { gamesCount } from "../lib/format";
   import { t } from "../lib/i18n";
   import { ui } from "../lib/ui.svelte";
-  import CollectionTile from "../components/CollectionTile.svelte";
   import GameLogo from "../components/GameLogo.svelte";
   import GameMeta from "../components/GameMeta.svelte";
-  import MoreTile from "../components/MoreTile.svelte";
-  import Poster from "../components/Poster.svelte";
-  import SystemTile from "../components/SystemTile.svelte";
-  import Wide from "../components/Wide.svelte";
+  import HomeLane from "../components/HomeLane.svelte";
   import type { LayoutProps } from "./types";
 
-  let { rows, hero, rowIndex, offset, track = $bindable(), rowTitle, continueSub }: LayoutProps = $props();
+  let { rows, hero, rowIndex, offset, free, track = $bindable(), rowTitle, continueSub }: LayoutProps = $props();
+  /** How far a finger scrolled: the game shown goes up with the rows. */
+  let y = $state(0);
 </script>
 
-<div class="hero" class:playing={ui.previewPlaying}>
+<div class="hero" class:playing={ui.previewPlaying} style:transform={free ? `translateY(${-y}px)` : undefined}>
   {#if hero?.kind === "game"}
     {#key hero.g.id}
       <GameLogo g={hero.g} />
@@ -42,46 +40,12 @@
   {/if}
 </div>
 
-<div class="shelf">
-  <div class="track" bind:this={track} style:transform="translateY({-offset}px)">
+<div class="shelf" class:free onscroll={(e) => (y = e.currentTarget.scrollTop)}>
+  <div class="track" bind:this={track} style:transform={free ? undefined : `translateY(${-offset}px)`}>
     {#each rows as r, i (`${r.kind}:${i}`)}
-      <section class="row" class:above={i < rowIndex} class:cur={i === rowIndex} data-k={r.kind}>
+      <section class="row" class:above={!free && i < rowIndex} class:cur={!free && i === rowIndex} data-k={r.kind}>
         <h2>{rowTitle(r)}</h2>
-        <div class="lane">
-          {#if r.kind === "systems"}
-            {#each r.systems as s (s.id)}<SystemTile {s} />{/each}
-          {:else if r.kind === "collections"}
-            {#each r.collections as c (c.id)}<CollectionTile {c} />{/each}
-          {:else}
-            {#each r.games as g (g.id)}
-              {#if r.shape === "wide"}
-                <Wide {g} sub={r.kind === "continue" ? continueSub(g) : undefined} />
-              {:else}
-                <Poster {g} />
-              {/if}
-            {/each}
-            {#if r.kind === "favorites" && r.total}
-              <MoreTile
-                label={t("tile.more.favorites", { n: r.total })}
-                onclick={() => ui.switchTab("favorites", true)}
-              />
-            {/if}
-            {#if r.collectionId !== null && (r.total ?? 0) > r.games.length}
-              {@const id = r.collectionId}
-              <MoreTile
-                label={t("tile.more.all", { n: r.total ?? 0 })}
-                onclick={() => ui.open({ kind: "collection", id })}
-              />
-            {/if}
-            {#if r.systemId !== null && (r.total ?? 0) > r.games.length}
-              {@const id = r.systemId}
-              <MoreTile
-                label={t("tile.more.all", { n: r.total ?? 0 })}
-                onclick={() => ui.open({ kind: "system", id })}
-              />
-            {/if}
-          {/if}
-        </div>
+        <HomeLane {r} {continueSub} />
       </section>
     {/each}
   </div>

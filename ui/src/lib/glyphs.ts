@@ -2,7 +2,7 @@ import type { Btn } from "./bindings/Btn";
 import type { PadKind } from "./bindings/PadKind";
 import { prettyKey, type KeyAction, type KeyMap } from "./keymap";
 
-export type Action = "accept" | "back" | "favorite" | "sound" | "tabs" | "menu" | "select" | "letters";
+export type Action = "accept" | "back" | "favorite" | "sound" | "tabs" | "menu" | "select" | "letters" | "adjust";
 
 /** What is printed on each button (by position) of each kind of pad. */
 const BUTTONS: Record<PadKind, Partial<Record<Btn, string>>> = {
@@ -98,6 +98,7 @@ const PAIRS: Partial<Record<Action, [string, string]>> = {
 
 /** Label of the button (or key) doing `action` now. */
 export function glyph(c: GlyphCtx, action: Action): string {
+  if (action === "adjust") return "◀ ▶";
   const ids = PAIRS[action] ?? [action];
   if (c.kind === "keyboard") return ids.map((a) => prettyKey(c.keys[a as KeyAction]?.[0] ?? "—")).join(" ");
   return ids

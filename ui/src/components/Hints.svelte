@@ -6,13 +6,57 @@
 
   const items = $derived.by(() => {
     const all = allItems();
+    if (ui.phone && ui.padOnly) return onPhone(all);
     if (!ui.touchOnly) return all;
+    // A phone's manual is read by its gestures: nothing over the page.
+    if (ui.phone && !ui.modal && ui.top?.kind === "manual") return [];
     return touchHints(all, {
       setup: !ui.modal && ui.top?.kind === "setup",
       special: !ui.modal && ["edit", "manual", "licenses", "scraper"].includes(ui.top?.kind ?? ""),
       own: ui.extraHints.map(([a]) => a),
     });
   });
+
+  /** A phone's bar holds four of them: the ones a player looks for on this screen. */
+  function onPhone(all: [Action, string][]): [Action, string][] {
+    const top = ui.top?.kind;
+    if (!ui.modal && top === "settings") {
+      if (ui.focus.adjust)
+        return [
+          ["adjust", t("hint.adjust")],
+          ["back", t("hint.list")],
+        ];
+      const list = ui.format === "narrow" && !ui.settingsIn;
+      return [
+        ["accept", t("hint.open")],
+        ["back", t("hint.back")],
+        ["tabs", t(list ? "hint.group" : "hint.sections")],
+      ];
+    }
+    if (!ui.modal && top === "manual") {
+      return [
+        ["tabs", t("hint.page")],
+        ["accept", t("hint.zoom")],
+        ["back", t("hint.close")],
+      ];
+    }
+    if (ui.modal?.kind === "choice") {
+      return [
+        ["accept", t("hint.choose")],
+        ["back", t("hint.close")],
+      ];
+    }
+    if (!ui.modal && ["setup", "edit", "licenses", "scraper"].includes(top ?? "")) return all;
+    const own = new Set<Action>(ui.extraHints.map(([a]) => a));
+    const drop = new Set<Action>(["letters"]);
+    if (!ui.focus.key && ui.modal?.kind !== "text") drop.add("sound");
+    if (!ui.modal && !ui.pages.length) drop.add("back").add("favorite");
+    const order: Action[] = ["accept", "favorite", "menu", "sound", "tabs", "back"];
+    return all
+      .filter(([a]) => own.has(a) || !drop.has(a))
+      .map(([a, label]): [Action, string] => [a, a === "accept" && ui.focus.plays ? t("game.play") : label])
+      .sort(([a], [b]) => order.indexOf(a) - order.indexOf(b));
+  }
 
   function allItems(): [Action, string][] {
     const g = (a: Action): Action => a;
@@ -58,7 +102,7 @@
       [g("accept"), t(ui.focus.key ? "hint.type" : "hint.open")],
       [g("back"), t("hint.back")],
     ];
-    if (ui.pad && (ui.focus.key || ui.modal?.kind === "text")) out.push([g("sound"), t("search.delete")]);
+    if (ui.padOnly && (ui.focus.key || ui.modal?.kind === "text")) out.push([g("sound"), t("search.delete")]);
     const onGamePage = ui.top?.kind === "game";
     if (ui.mode === "full" && (ui.focus.game !== undefined || onGamePage))
       out.push([g("favorite"), t("hint.favorite")]);
@@ -91,7 +135,9 @@
       tabindex="-1"
       onclick={() => ui.sendNav?.(navForAction(action))}
     >
-      {#if !ui.touchOnly}<b>{glyph(ui.glyphs, action)}</b>{/if}{label}
+      {#if !ui.touchOnly}{#if ui.phone}{#each glyph(ui.glyphs, action).split(" ") as key, i (i)}<b>
+              {key}
+            </b>{/each}{:else}<b>{glyph(ui.glyphs, action)}</b>{/if}{/if}{label}
     </button>
   {/each}
 </div>

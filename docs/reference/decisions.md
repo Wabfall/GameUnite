@@ -377,3 +377,19 @@ FR: GameUnite écrit les noms de la version actuelle de chaque émulateur. Avec 
 Every Monday the newest build of each app is downloaded and read: a name GameUnite uses that has gone opens an issue. The names come from the code, so the list is never out of date. Switch emulators are left out, since GameUnite never downloads them (D13). Turned down: waiting for a player to report it, and starting every emulator with a real game, which needs games we cannot publish.
 
 FR: Chaque lundi, la dernière version de chaque app est téléchargée et lue : un nom utilisé par GameUnite qui a disparu ouvre un ticket. Les noms viennent du code, la liste n'est donc jamais en retard. Les émulateurs Switch sont laissés de côté, puisque GameUnite ne les télécharge jamais (D13). Écarté : attendre qu'un joueur le signale, et lancer chaque émulateur avec un vrai jeu, ce qui demande des jeux qu'on ne peut pas publier.
+
+## D48 · Fingers or controller: the last one used decides · Doigt ou manette : le dernier utilisé décide
+
+2026-12-23 · Interface
+
+On a phone, touching the screen gives buttons to touch and lists that follow the finger, with nothing selected; pressing a button gives a selection and the buttons' names at the bottom. Nothing else moves. The first press after the fingers only shows the selection, so that it never starts something by surprise. Turned down: following whether a controller is plugged in, which made a phone in its grip hard to use by touch, and a setting to choose, which nobody would look for.
+
+FR: Sur un téléphone, toucher l'écran donne des boutons à toucher et des listes qui suivent le doigt, sans sélection ; appuyer sur un bouton donne une sélection et le nom des boutons en bas. Rien d'autre ne bouge. Le premier appui après le doigt montre seulement la sélection, pour ne jamais lancer quelque chose par surprise. Écarté : se fier à la manette branchée, ce qui rendait un téléphone dans son grip difficile à utiliser au doigt, et un réglage à choisir, que personne n'irait chercher.
+
+## D49 · Where to play is chosen on the game's page · D'où jouer se choisit sur la fiche du jeu
+
+2026-12-23 · Remote play
+
+A game that is both on this device and on a paired PC has one Play button, and below it where it plays; the choice is kept for that game. The general setting only serves games without a choice. Turned down: two Play buttons, and asking at each start.
+
+FR: Un jeu présent à la fois sur cet appareil et sur un PC associé a un seul bouton « Jouer », et dessous d'où il se joue ; le choix est gardé pour ce jeu. Le réglage général ne sert qu'aux jeux sans choix. Écarté : deux boutons « Jouer », et la question à chaque lancement.

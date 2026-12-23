@@ -1277,5 +1277,22 @@
   "edit.locked_note.touch": "A field changed by hand is locked: the scraper no longer overwrites it.",
   "code.help.touch": "Tap the 4 buttons of the code, in order. Three mistakes block the entry for 30 seconds.",
   "homeedit.help.touch": "Drag a row by its dots to move it. Tap it for its options.",
-  "set.systems.help.touch": "Drag a console by its dots to move it. Tap it to show or hide it."
+  "set.systems.help.touch": "Drag a console by its dots to move it. Tap it to show or hide it.",
+  "hint.adjust": "Adjust",
+  "hint.group": "Group",
+  "hint.list": "Back to the list",
+  "game.from.title": "Where to play",
+  "game.from.here": "This device",
+  "game.from.on_here": "On this device",
+  "game.from.on_host": "On {host}, remotely",
+  "game.from.kept": "Your choice is kept for this game.",
+  "game.from.installed": "Installed",
+  "game.from.to_install": "To install",
+  "game.from.owned": "In your library, not installed",
+  "game.empty.title": "This game's file is empty",
+  "game.empty.help": "Copy it again to this device, then check.",
+  "game.empty.check": "Check again",
+  "menu.emulator_now": "Emulator",
+  "menu.disc_now": "Disc",
+  "fact.last_played": "Last played"
 }

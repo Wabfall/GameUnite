@@ -66,6 +66,39 @@ pub enum PlayLocation {
     Remote,
 }
 
+impl PlayLocation {
+    /// As the library keeps it.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Local => "local",
+            Self::Remote => "remote",
+        }
+    }
+}
+
+/// Where Play starts a game when the screen does not say: the player's choice for this game, else
+/// the setting, as far as the game is there. `remote`: `None` for a game only on this device,
+/// `Some(false)` for one that is only on a host. `runner`: this device can run the host's game too.
+pub fn play_from(
+    chosen: Option<&str>,
+    prefer: PlayLocation,
+    remote: Option<bool>,
+    runner: bool,
+) -> PlayLocation {
+    let here = remote != Some(false) || runner;
+    let there = remote.is_some();
+    let want = match chosen {
+        Some("local") => PlayLocation::Local,
+        Some("remote") => PlayLocation::Remote,
+        _ => prefer,
+    };
+    match want {
+        PlayLocation::Remote if there => PlayLocation::Remote,
+        PlayLocation::Local if !here => PlayLocation::Remote,
+        _ => PlayLocation::Local,
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Target {
@@ -1649,5 +1682,20 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(err, IntentError::NeedsFileContent);
+    }
+
+    #[test]
+    fn play_starts_where_the_player_chose_as_far_as_the_game_is_there() {
+        use PlayLocation::{Local, Remote};
+        // Only on this device: here, whatever was chosen before the host left.
+        assert_eq!(play_from(Some("remote"), Remote, None, false), Local);
+        // Only on a host: there; here too once this device can run it.
+        assert_eq!(play_from(None, Local, Some(false), false), Remote);
+        assert_eq!(play_from(None, Local, Some(false), true), Local);
+        assert_eq!(play_from(Some("remote"), Local, Some(false), true), Remote);
+        // In both places: the choice, else the setting.
+        assert_eq!(play_from(None, Remote, Some(true), false), Remote);
+        assert_eq!(play_from(None, Local, Some(true), false), Local);
+        assert_eq!(play_from(Some("local"), Remote, Some(true), false), Local);
     }
 }

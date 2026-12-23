@@ -47,6 +47,10 @@ export type ChoiceOption = {
   disabled?: boolean;
   on?: boolean;
   heading?: boolean;
+  /** Outline drawn before the label (24 × 24). */
+  icon?: string;
+  /** Second line, under the label; `detail` stays at the end of the line. */
+  sub?: string;
 };
 
 export function isFailure(e: unknown): e is LaunchFailure {

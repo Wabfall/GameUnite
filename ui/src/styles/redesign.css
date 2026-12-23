@@ -739,3 +739,8 @@ body:has(.modal-wrap.drawer) .pad {
     display: none;
   }
 }
+
+/* The manual's page number is at the bottom, under the hints' shade: it was unreadable. */
+body[data-view="manual"] .bottom-shade {
+  display: none;
+}

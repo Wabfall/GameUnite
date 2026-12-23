@@ -8,6 +8,7 @@
 
   let { el = $bindable(), gone }: { el?: HTMLElement; gone: boolean } = $props();
   let now = $state(new Date());
+  const openSettings = () => (ui.top?.kind === "settings" ? undefined : ui.open({ kind: "settings" }));
   $effect(() => {
     const h = setInterval(() => (now = new Date()), 15000);
     return () => clearInterval(h);
@@ -39,7 +40,7 @@
         tabindex="-1"
         title={t("settings.title")}
         aria-label={t("settings.title")}
-        onclick={() => (ui.top?.kind === "settings" ? undefined : ui.open({ kind: "settings" }))}
+        onclick={openSettings}
       >
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d={GEAR} /></svg>
       </button>
@@ -63,6 +64,19 @@
       </button>
     {/if}
     <InstallProgress />
+    {#if ui.format === "narrow" && ui.mode === "full"}
+      <!-- Upright, the tabs are at the bottom: the gear stays up here. -->
+      <button
+        class="fx top-ib"
+        data-act="settings"
+        tabindex="-1"
+        title={t("settings.title")}
+        aria-label={t("settings.title")}
+        onclick={openSettings}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d={GEAR} /></svg>
+      </button>
+    {/if}
     {#if ui.touchOnly || ui.capabilities?.platform === "android" || (ui.format === "narrow" && !ui.pad)}
       <!-- Android's overflow button (⋮): the options of the screen; a long press on a game gives its own. -->
       <button

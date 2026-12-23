@@ -29,6 +29,10 @@ FR: Tout GameUnite à la manette, et la même manette prête dans chaque émulat
 - **P7** The controller plugged in first is player 1, and the order can be changed.
   FR: La première manette branchée est le joueur 1, et l'ordre se change.
   Test: `crates/gu-pads/src/players.rs › saved_order_first_then_connection_order`; `crates/gu-pads/src/players.rs › making_a_pad_player_one`
+- **P8** On a phone, the last thing used decides: fingers, and nothing is selected; the controller, and its buttons show. The first press after the fingers only shows where you are.
+  FR: Sur un téléphone, le dernier utilisé décide : le doigt, et rien n'est sélectionné ; la manette, et ses boutons s'affichent. Le premier appui après le doigt montre seulement où tu es.
+  Test: `e2e/tests/phone.spec.ts › a pad's first press shows the selection, the next one acts; a tap takes it away`; `e2e/tests/phone.spec.ts › the bar's tab touched after the pad opens that tab, not the game behind it`; `e2e/tests/phone.spec.ts › the pad starts from what the finger scrolled to, and nothing moves`; `e2e/tests/phone.spec.ts › Android's Back gesture goes back at once, a pad plugged in or not`
+  Decisions: D48
 
 ## Out of scope
 

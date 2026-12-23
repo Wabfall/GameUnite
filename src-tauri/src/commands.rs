@@ -223,8 +223,20 @@ pub fn launch(
     mode: Option<gu_app::save_state::LaunchMode>,
     location: Option<gu_app::resolve::PlayLocation>,
 ) -> Result<(), LaunchFailure> {
-    let prefer = location.unwrap_or_else(|| app.state::<AppState>().settings().remote.prefer);
-    if prefer == gu_app::resolve::PlayLocation::Remote {
+    let place = location.unwrap_or_else(|| {
+        let state = app.state::<AppState>();
+        let prefer = state.settings().remote.prefer;
+        match state.game(id).ok().flatten() {
+            Some(d) => gu_app::resolve::play_from(
+                d.play_from.as_deref(),
+                prefer,
+                d.remote.map(|r| r.alt),
+                d.local_runner.is_some(),
+            ),
+            None => prefer,
+        }
+    });
+    if place == gu_app::resolve::PlayLocation::Remote {
         return crate::session::launch_remote(&app, id);
     }
     crate::session::launch(&app, id, emulator, mode.unwrap_or_default())
@@ -314,6 +326,18 @@ pub fn discs(app: AppHandle, id: i64) -> CmdResult<Vec<String>> {
 pub fn set_disc(app: AppHandle, id: i64, disc: Option<String>) -> CmdResult<()> {
     app.state::<AppState>()
         .set_disc(id, disc.as_deref())
+        .map_err(err)
+}
+
+/// "Play from" on a game's page: kept for this game.
+#[tauri::command(async)]
+pub fn set_play_from(
+    app: AppHandle,
+    id: i64,
+    location: Option<gu_app::resolve::PlayLocation>,
+) -> CmdResult<()> {
+    app.state::<AppState>()
+        .set_play_from(id, location)
         .map_err(err)
 }
 

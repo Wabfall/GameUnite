@@ -1311,5 +1311,22 @@
   "edit.locked_note.touch": "Pole zmienione ręcznie jest zablokowane: scraper już go nie nadpisuje.",
   "code.help.touch": "Dotknij po kolei 4 przycisków kodu. Trzy błędy blokują wpisywanie na 30 sekund.",
   "homeedit.help.touch": "Przeciągnij wiersz za kropki, aby go przenieść. Dotknij go, aby zobaczyć opcje.",
-  "set.systems.help.touch": "Przeciągnij konsolę za kropki, aby ją przenieść. Dotknij jej, aby ją pokazać lub ukryć."
+  "set.systems.help.touch": "Przeciągnij konsolę za kropki, aby ją przenieść. Dotknij jej, aby ją pokazać lub ukryć.",
+  "hint.adjust": "Dostosuj",
+  "hint.group": "Grupa",
+  "hint.list": "Powrót do listy",
+  "game.from.title": "Skąd grać",
+  "game.from.here": "To urządzenie",
+  "game.from.on_here": "Na tym urządzeniu",
+  "game.from.on_host": "Na {host}, zdalnie",
+  "game.from.kept": "Twój wybór jest zapamiętany dla tej gry.",
+  "game.from.installed": "Zainstalowana",
+  "game.from.to_install": "Do zainstalowania",
+  "game.from.owned": "W twojej bibliotece, niezainstalowana",
+  "game.empty.title": "Plik tej gry jest pusty",
+  "game.empty.help": "Skopiuj go ponownie na to urządzenie, a potem sprawdź.",
+  "game.empty.check": "Sprawdź ponownie",
+  "menu.emulator_now": "Emulator",
+  "menu.disc_now": "Płyta",
+  "fact.last_played": "Ostatnia gra"
 }

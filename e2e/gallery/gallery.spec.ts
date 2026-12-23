@@ -31,7 +31,7 @@ const screens = SCREENS.filter((s) => !named.length || named.some((n) => s.id ==
 /** What the machine would answer, the same everywhere (answers.ts). */
 const common = (d: Device): Record<string, unknown> => ({
   capabilities: d.capabilities,
-  pad_state: d.touch ? null : { kind: "xbox", name: "Xbox Wireless Controller", connected: true },
+  pad_state: d.touch && !d.pad ? null : { kind: "xbox", name: "Xbox Wireless Controller", connected: true },
   emulators: d.capabilities.platform === "android" ? A.emulatorsAndroid : A.emulatorsPc,
   system_files: A.systemFiles,
   pads: A.players,
@@ -140,12 +140,14 @@ function interpose([first, folders]: [Record<string, unknown>, Record<string, st
 class Gallery implements Stage {
   readonly android: boolean;
   readonly touch: boolean;
+  readonly pad: boolean;
   constructor(
     private readonly page: Page,
     device: Device,
   ) {
     this.android = device.capabilities.platform === "android";
     this.touch = device.touch;
+    this.pad = device.pad ?? false;
   }
 
   private rule(command: string, rule: Record<string, unknown>): Promise<void> {
@@ -187,8 +189,13 @@ class Gallery implements Stage {
     await this.open({ kind: "settings" });
     await this.page.locator(`#views .view:not([hidden]) [data-sec="${id}"]`).waitFor({ state: "attached" });
     await this.page.evaluate((sec) => {
-      const ui = (window as unknown as { __gu: { settingsSection: string; focusEl: (e: HTMLElement) => void } }).__gu;
+      const ui = (
+        window as unknown as {
+          __gu: { settingsSection: string; settingsIn: boolean; focusEl: (e: HTMLElement) => void };
+        }
+      ).__gu;
       ui.settingsSection = sec;
+      ui.settingsIn = true;
       ui.focusEl(document.querySelector<HTMLElement>(`#views .view:not([hidden]) [data-sec="${sec}"]`)!);
     }, id);
   }
@@ -211,7 +218,10 @@ class Gallery implements Stage {
     await settle(this.page);
   }
   async click(selector: string): Promise<void> {
-    await this.page.locator(selector).first().click();
+    const el = this.page.locator(selector).first();
+    // The way the device is used decides what is drawn (a sheet's handle, a selection…).
+    if (this.touch && !this.pad) await el.tap();
+    else await el.click();
   }
   private invoke<T>(cmd: string, args: Record<string, unknown>): Promise<T> {
     return this.page.evaluate(
@@ -273,7 +283,10 @@ async function webp(painter: Page, png: Buffer): Promise<Buffer> {
   return Buffer.from(url.slice(url.indexOf(",") + 1), "base64");
 }
 
-const applies = (s: Screen, d: Device) => !s.only || (s.only === "android") === (d.capabilities.platform === "android");
+const applies = (s: Screen, d: Device) =>
+  (!s.only || (s.only === "android") === (d.capabilities.platform === "android")) &&
+  (!d.screens || d.screens.includes(s.id)) &&
+  (!s.phone || Math.min(d.width, d.height) < 480);
 
 test.describe("gallery", () => {
   test.skip(!BRIDGE, "needs the end-to-end bridge (macOS, Linux)");

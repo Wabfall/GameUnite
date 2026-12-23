@@ -6,7 +6,10 @@
 </script>
 
 <div class="panel" role="dialog" aria-label={m.title}>
-  <h2>{m.title}</h2>
+  <header class="pull">
+    {#if m.eyebrow}<div class="eyebrow soft">{m.eyebrow}</div>{/if}
+    <h2>{m.title}</h2>
+  </header>
   <div class="opts">
     {#each m.options as o (o.id)}
       {#if o.heading}
@@ -17,7 +20,11 @@
         </div>
       {:else}
         <button class="fx opt" class:on={o.on} data-opt={o.id} tabindex="-1" onclick={() => m.pick(o.id)}>
-          {#if o.image}<img class="opt-img" src={o.image} alt="" />{/if}<span>{o.label}</span>{#if o.detail}<small>
+          {#if o.image}<img class="opt-img" src={o.image} alt="" />{/if}{#if o.icon}<i class="opt-ico">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d={o.icon} /></svg>
+            </i>{/if}<span>
+            {o.label}{#if o.sub}<em>{o.sub}</em>{/if}
+          </span>{#if o.detail}<small>
               {o.detail}
             </small>{/if}
         </button>
@@ -29,4 +36,5 @@
       </button>
     {/each}
   </div>
+  {#if m.note}<p class="opts-note">{m.note}</p>{/if}
 </div>

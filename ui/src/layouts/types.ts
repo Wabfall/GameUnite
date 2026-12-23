@@ -13,6 +13,8 @@ export type LayoutProps = {
   hero: Hero | null;
   rowIndex: number;
   offset: number;
+  /** Used with the fingers: the rows scroll freely, none is lit. */
+  free: boolean;
   track?: HTMLElement;
   rowTitle: (r: HomeRow) => string;
   continueSub: (g: GameSummary) => string;

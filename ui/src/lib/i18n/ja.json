@@ -1277,5 +1277,22 @@
   "edit.locked_note.touch": "手動で変更した項目はロックされ、スクレイパーで上書きされなくなります。",
   "code.help.touch": "コードの 4 つのボタンを順番にタップしてください。3 回間違えると 30 秒間入力できません。",
   "homeedit.help.touch": "点の部分をドラッグして列を移動します。タップするとオプションが開きます。",
-  "set.systems.help.touch": "点の部分をドラッグして機種を移動します。タップすると表示と非表示を切り替えます。"
+  "set.systems.help.touch": "点の部分をドラッグして機種を移動します。タップすると表示と非表示を切り替えます。",
+  "hint.adjust": "調整",
+  "hint.group": "グループ",
+  "hint.list": "一覧に戻る",
+  "game.from.title": "どこでプレイするか",
+  "game.from.here": "このデバイス",
+  "game.from.on_here": "このデバイスで",
+  "game.from.on_host": "{host} で（リモート）",
+  "game.from.kept": "選んだ場所はこのゲームに保存されます。",
+  "game.from.installed": "インストール済み",
+  "game.from.to_install": "未インストール",
+  "game.from.owned": "ライブラリにあり、未インストール",
+  "game.empty.title": "このゲームのファイルは空です",
+  "game.empty.help": "このデバイスにもう一度コピーしてから確認してください。",
+  "game.empty.check": "もう一度確認",
+  "menu.emulator_now": "エミュレーター",
+  "menu.disc_now": "ディスク",
+  "fact.last_played": "最後にプレイ"
 }

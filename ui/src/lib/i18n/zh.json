@@ -1277,5 +1277,22 @@
   "edit.locked_note.touch": "手动修改的字段会被锁定：刮削器不再覆盖它。",
   "code.help.touch": "按顺序点按代码的 4 个按键。输错三次将锁定输入 30 秒。",
   "homeedit.help.touch": "拖动圆点可移动该行。点按可查看其选项。",
-  "set.systems.help.touch": "拖动圆点可移动主机。点按可显示或隐藏。"
+  "set.systems.help.touch": "拖动圆点可移动主机。点按可显示或隐藏。",
+  "hint.adjust": "调整",
+  "hint.group": "分组",
+  "hint.list": "返回列表",
+  "game.from.title": "在哪里玩",
+  "game.from.here": "此设备",
+  "game.from.on_here": "在此设备上",
+  "game.from.on_host": "在 {host} 上远程玩",
+  "game.from.kept": "你的选择会为这款游戏保留。",
+  "game.from.installed": "已安装",
+  "game.from.to_install": "待安装",
+  "game.from.owned": "在你的库中，未安装",
+  "game.empty.title": "这款游戏的文件是空的",
+  "game.empty.help": "请重新复制到此设备，然后再检查。",
+  "game.empty.check": "重新检查",
+  "menu.emulator_now": "模拟器",
+  "menu.disc_now": "光盘",
+  "fact.last_played": "上次游玩"
 }

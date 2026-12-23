@@ -282,6 +282,7 @@ pub fn run() {
             commands::set_system_emulator,
             commands::discs,
             commands::set_disc,
+            commands::set_play_from,
             commands::open_log,
             commands::settings_get,
             commands::settings_set,

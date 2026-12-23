@@ -30,6 +30,12 @@ FR: La même app sur un téléphone et sur une télé, dans la langue et les cou
 - **P7** Text size, density and margins fit the TV and the eyes.
   FR: La taille du texte, la densité et les marges s'adaptent à la télé et aux yeux.
   Test: `ui/src/lib/display.test.ts › text scale and safe margins`; `e2e/tests/settings.spec.ts › text size: the --fs variable follows`
+- **P8** On a phone, the settings are a list that says what each section is set to, then the section on its own page; sideways, the two are side by side.
+  FR: Sur un téléphone, les réglages sont une liste qui dit la valeur de chaque rubrique, puis la rubrique sur sa page ; couché, les deux sont côte à côte.
+  Test: `e2e/tests/formats.spec.ts › settings: the list of sections, then a section on its own page`; `ui/src/lib/settings/sections.test.ts › a phone's list says what a section is set to, by a line this section really has`
+- **P9** On a phone, a menu closes by pulling it down or by touching beside it; sideways it opens at the right and leaves the page in sight.
+  FR: Sur un téléphone, un menu se ferme en le tirant vers le bas ou en touchant à côté ; couché, il s'ouvre à droite et laisse voir la page.
+  Test: `e2e/tests/phone.spec.ts › pulling the options down by their top closes them; a small pull does not`; `e2e/tests/formats.spec.ts › sideways, the options open at the right: the page stays in sight`
 
 ## Out of scope
 
@@ -41,4 +47,4 @@ FR: La même app sur un téléphone et sur une télé, dans la langue et les cou
 
 ## Screens
 
-`screensaver`, `settings.interface`, `settings.theme`, `settings.saver`
+`screensaver`, `settings`, `settings.interface`, `settings.theme`, `settings.saver`

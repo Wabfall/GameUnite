@@ -18,7 +18,7 @@ FR: Une pression sur « Jouer », le jeu a tout l'écran, et les menus reviennen
   Test: `e2e/tests/launch.spec.ts › missing emulator: error screen with the paths tried`; `e2e/tests/launch.spec.ts › closing within 3 s: error screen with the exit code and the alternative emulator`; `ui/src/lib/launch.test.ts › offers to install the missing emulator`
 - **P4** An empty file or an encrypted 3DS dump is announced before the launch.
   FR: Un fichier vide ou une copie 3DS chiffrée est annoncé avant le lancement.
-  Test: `crates/gu-app/src/rom_check.rs › an_empty_file_cannot_start`; `crates/gu-app/src/rom_check.rs › an_encrypted_3ds_dump_is_told_apart_from_a_decrypted_one`
+  Test: `crates/gu-app/src/rom_check.rs › an_empty_file_cannot_start`; `crates/gu-app/src/rom_check.rs › an_encrypted_3ds_dump_is_told_apart_from_a_decrypted_one`; `e2e/tests/phone.spec.ts › an empty file: what is wrong and how to go on, instead of a Play that would fail`
 - **P5** The emulator can be chosen for one game or for a console, and the choice is kept.
   FR: L'émulateur se choisit pour un jeu ou pour une console, et le choix est gardé.
   Test: `e2e/tests/launch.spec.ts › choosing a game's emulator: saved, written as altemulator, then Default`; `crates/gu-app/tests/launch.rs › emulator_choice_lists_the_system_commands`

@@ -126,6 +126,9 @@ pub struct GameDetail {
     pub emulator_override: Option<String>,
     /// Disc chosen for a `.m3u` game.
     pub disc_choice: Option<String>,
+    /// Where the player starts it (`local`, `remote`), when they chose.
+    #[ts(type = "\"local\" | \"remote\" | null")]
+    pub play_from: Option<String>,
     pub collections: Vec<CollectionRef>,
     /// The host this game lives on, or the one that has an alternative copy.
     pub remote: Option<RemoteRef>,
@@ -704,7 +707,8 @@ impl Library {
             "SELECT g.path, g.is_dir, g.description, g.release_date, g.developer, g.publisher, g.players_min, \
              g.launch_uri, g.alt_emulator, g.folderlink, g.install_dir, u.emulator_override, u.disc_choice, g.install_uri, \
              g.remote_host, g.remote_game, g.remote_alt_host, g.remote_alt_game, \
-             CASE WHEN g.system_id = 'pcgames' AND g.remote_host IS NULL THEN g.path ELSE g.store_key END \
+             CASE WHEN g.system_id = 'pcgames' AND g.remote_host IS NULL THEN g.path ELSE g.store_key END, \
+             u.play_from \
              FROM games g LEFT JOIN game_user u ON u.game_id = g.id WHERE g.id = ?1",
             [id],
             |r| {
@@ -724,6 +728,7 @@ impl Library {
                     install_uri: r.get(13)?,
                     emulator_override: r.get(11)?,
                     disc_choice: r.get(12)?,
+                    play_from: r.get(19)?,
                     collections: Vec::new(),
                     remote: remote_ref(
                         r.get(14)?,

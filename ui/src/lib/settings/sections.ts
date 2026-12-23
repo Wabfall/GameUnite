@@ -34,7 +34,7 @@ import { hostLabel, hostState } from "../remote";
 import { textOn } from "../theme";
 import { ui } from "../ui.svelte";
 import type { Actions } from "./actions";
-import { seconds, visibleItems, type Item, type Need, type SectionId } from "./items";
+import { seconds, valueText, visibleItems, type Item, type Need, type SectionId } from "./items";
 
 /** What the sections show besides settings.json, read when the screen opens. */
 export type SectionCtx = {
@@ -207,6 +207,7 @@ function interfaceItems(_s: Settings, _c: SectionCtx, _a: Actions): Item[] {
     {
       kind: "choice",
       id: "previewDelay",
+      adjust: true,
       label: t("set.previewDelay"),
       path: "interface.previewDelayMs",
       options: [800, 1300, 2000, 3000].map((ms) => ({ value: ms, label: seconds(ms, loc) })),
@@ -223,6 +224,8 @@ function interfaceItems(_s: Settings, _c: SectionCtx, _a: Actions): Item[] {
     {
       kind: "choice",
       id: "uiSoundVolume",
+      adjust: true,
+      slider: true,
       label: t("set.uiSoundVolume"),
       path: "interface.uiSoundVolume",
       options: [20, 40, 60, 80, 100].map((v) => ({ value: v, label: `${v} %` })),
@@ -1332,4 +1335,25 @@ export function sectionItems(
   caps: Capabilities | null = ui.capabilities,
 ): Item[] {
   return visibleItems(BUILDERS[id]?.(s, c, a) ?? [], caps);
+}
+
+/** The line that sums a section up in a phone's list of sections. */
+export const SUMMARY: Partial<Record<SectionId, string>> = {
+  emulators: "perSystem",
+  quality: "forcedTier",
+  launch: "emulatorWindow",
+  cheevos: "account",
+  library: "roots",
+  interface: "language",
+  theme: "theme",
+  controls: "glyphs",
+  saver: "delay",
+  parental: "mode",
+  about: "version",
+};
+
+/** What a section is set to, in a word or two; empty when no line says it. */
+export function sectionSummary(id: SectionId, items: Item[], s: Settings): string {
+  const line = items.find((i) => i.id === SUMMARY[id]);
+  return line ? valueText(line, s, t("common.on"), t("common.off")) : "";
 }

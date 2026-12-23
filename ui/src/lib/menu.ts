@@ -4,6 +4,8 @@ export type Mode = "full" | "kiosk" | "kid";
 
 export type MenuAction =
   | "surprise"
+  | "manual"
+  | "disc"
   | "filter"
   | "letter"
   | "add_to_collection"
@@ -43,6 +45,8 @@ export type MenuCtx = {
     pc?: string;
     /** The game has quality settings (not a PC game). */
     quality?: boolean;
+    /** Shown on a phone's game page: what that page leaves to its options. */
+    phone?: { manual: boolean; discs: boolean };
   };
   /** System page shown. */
   system?: { id: string; name: string };
@@ -67,6 +71,7 @@ export type MenuGroup = { id: MenuGroupId; entries: MenuAction[] };
  * modes keep only those that change nothing (spec §8). Empty groups are dropped. */
 export function menuGroups(c: MenuCtx): MenuGroup[] {
   const full = c.mode === "full";
+  if (full && c.game?.phone) return phoneGame(c.game, c.game.phone, c);
   const groups: MenuGroup[] = [
     { id: "top", entries: c.playing ? ["stop_game", "surprise"] : ["surprise"] },
     { id: "list", entries: c.list ? ["filter", "letter"] : [] },
@@ -97,6 +102,25 @@ export function menuGroups(c: MenuCtx): MenuGroup[] {
   app.push("screensaver", "mode", "quit");
   groups.push({ id: "app", entries: app });
   return groups.filter((g) => g.entries.length);
+}
+
+/** A phone's game page: this game only, GameUnite's own entries are in its settings. */
+function phoneGame(
+  game: NonNullable<MenuCtx["game"]>,
+  has: { manual: boolean; discs: boolean },
+  c: MenuCtx,
+): MenuGroup[] {
+  const g: MenuAction[] = [];
+  if (c.playing) g.push("stop_game");
+  if (has.manual) g.push("manual");
+  g.push("emulator");
+  if (has.discs) g.push("disc");
+  if (game.quality) g.push("game_quality");
+  g.push("add_to_collection");
+  if (c.inCollection) g.push("remove_from_collection");
+  g.push("edit", "scrape_game", game.hidden ? "unhide_game" : "hide_game");
+  if (game.pc) g.push("exclude_pc");
+  return [{ id: "top", entries: g }];
 }
 
 /** The entries in order, without the groups. */

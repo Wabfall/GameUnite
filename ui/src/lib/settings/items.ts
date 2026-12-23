@@ -34,7 +34,19 @@ export type Need = keyof Capabilities;
  * runs something (sub-page, dialog); `info` only shows. */
 export type Item =
   | { kind: "toggle"; id: string; label: string; path: string; detail?: string; needs?: Need }
-  | { kind: "choice"; id: string; label: string; path: string; options: Opt[]; title?: string; needs?: Need }
+  | {
+      kind: "choice";
+      id: string;
+      label: string;
+      path: string;
+      options: Opt[];
+      title?: string;
+      needs?: Need;
+      /** Its options go from less to more: ◀ ▶ step through them on a phone. */
+      adjust?: boolean;
+      /** A percentage, set with a slider by touch. */
+      slider?: boolean;
+    }
   | {
       kind: "action";
       id: string;
@@ -73,7 +85,7 @@ export function valueText(item: Item, s: unknown, on: string, off: string): stri
       return getPath(s, item.path) ? on : off;
     case "choice": {
       const v = getPath(s, item.path);
-      return item.options.find((o) => same(o.value, v))?.label ?? String(v ?? "");
+      return item.options.find((o) => same(o.value, v))?.label ?? (item.slider ? `${v} %` : String(v ?? ""));
     }
     case "action":
       return item.value ?? "";
@@ -82,6 +94,14 @@ export function valueText(item: Item, s: unknown, on: string, off: string): stri
     default:
       return "";
   }
+}
+
+/** The value one step more or less; the same one at an end. */
+export function adjusted(item: Extract<Item, { kind: "choice" }>, s: unknown, step: number): unknown {
+  const v = Number(getPath(s, item.path));
+  const values = item.options.map((o) => Number(o.value));
+  const next = step > 0 ? values.find((x) => x > v) : values.reverse().find((x) => x < v);
+  return next ?? v;
 }
 
 /** The options of a choice, the current one ticked; ids are indexes. */

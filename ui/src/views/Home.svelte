@@ -1,6 +1,8 @@
 <script lang="ts">
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
   import Narrow from "../layouts/Narrow.svelte";
+  import Pocket from "../layouts/Pocket.svelte";
+  import { firstGame } from "../layouts/first";
   import { api } from "../lib/api";
   import type { EmulatorRow } from "../lib/bindings/EmulatorRow";
   import type { GameSummary } from "../lib/bindings/GameSummary";
@@ -14,13 +16,22 @@
   import { art, has, mediaUrl } from "../lib/media";
   import { ui } from "../lib/ui.svelte";
 
-  const Layout = $derived(ui.format === "narrow" ? Narrow : layoutFor(ui.theme?.theme.layout));
+  const Layout = $derived(
+    ui.format === "narrow" ? Narrow : ui.format === "pocket" ? Pocket : layoutFor(ui.theme?.theme.layout),
+  );
 
   let rows = $state<HomeRow[]>([]);
   let failed = $state(false);
-  let hero = $state<Hero | null>(null);
+  /** What the focus is on. */
+  let lit = $state<Hero | null>(null);
+  /** By touch nothing is selected: the last game played stays shown. */
+  const hero = $derived.by((): Hero | null => {
+    const first = ui.touchOnly ? firstGame(rows) : null;
+    return first ? { kind: "game", g: first.g } : lit;
+  });
   let rowIndex = $state(-1);
   let offset = $state(0);
+  let free = $state(false);
   let root = $state<HTMLElement>();
   let track = $state<HTMLElement>();
   let seenFav = 0;
@@ -127,20 +138,20 @@
     if (d.g) {
       const g = games.get(Number(d.g));
       if (!g) return;
-      hero = { kind: "game", g };
+      lit = { kind: "game", g };
       const a = art(g, "backdrop");
       if (a) ui.backdrop = a;
       ui.preview = ui.previewsOn && has(g, "video") ? { id: g.id, delay: ui.previewDelay } : null;
     } else if (d.sys) {
       const s = systems.get(d.sys);
       if (!s) return;
-      hero = { kind: "system", s };
+      lit = { kind: "system", s };
       ui.preview = null;
       if (s.artGame !== null) ui.backdrop = { url: mediaUrl(s.artGame, "art", "backdrop"), soft: true };
     } else if (d.col) {
       const c = cols.get(Number(d.col));
       if (!c) return;
-      hero = { kind: "collection", c };
+      lit = { kind: "collection", c };
       ui.preview = null;
       if (c.artGame !== null) ui.backdrop = { url: mediaUrl(c.artGame, "art", "backdrop"), soft: false };
     } else {
@@ -155,9 +166,47 @@
     const list = [...track.querySelectorAll<HTMLElement>(":scope > .row")];
     const row = el.closest<HTMLElement>(".row");
     const idx = row ? list.indexOf(row) : -1;
+    if (ui.phone) {
+      // One page that scrolls: the row goes under the bar, the first one keeps the game shown above.
+      if (el.closest(".bnav")) return;
+      const top = idx > 0 ? list[idx].offsetTop : 0;
+      const h = track.clientHeight;
+      const seen = idx > 0 && top > track.scrollTop + 60 && top + list[idx].offsetHeight < track.scrollTop + h - 120;
+      if (seen && ui.format === "narrow") return;
+      track.scrollTo({ top: Math.max(0, top - (ui.format === "narrow" ? h * 0.36 : 66)), behavior: "smooth" });
+      return;
+    }
+    if (free) return;
     offset = idx > 0 ? list[idx].offsetTop - list[0].offsetTop : 0;
     rowIndex = idx;
   }
+
+  // Fingers scroll the rows, a pad moves them one by one: at the change nothing moves on screen.
+  $effect(() => {
+    const on = ui.touchOnly;
+    void ui.format;
+    untrack(() => {
+      const shelf = track?.parentElement;
+      if (ui.phone || !shelf || on === free) return;
+      if (on) {
+        const at = offset;
+        free = true;
+        offset = 0;
+        void tick().then(() => (shelf.scrollTop = at));
+      } else {
+        offset = shelf.scrollTop;
+        shelf.scrollTop = 0;
+        free = false;
+      }
+    });
+  });
+
+  // By touch, the picture behind is the one of the game shown, not of the last one tapped.
+  $effect(() => {
+    if (!ui.touchOnly || hero?.kind !== "game" || ui.tab !== "home" || ui.pages.length) return;
+    const a = art(hero.g, "backdrop");
+    if (a) ui.backdrop = a;
+  });
 
   $effect(() => {
     const r = root;
@@ -182,8 +231,18 @@
       </div>
     </div>
   {/snippet}
-  {#if banner && ui.format !== "narrow"}{@render notice()}{/if}
-  <Layout {rows} {hero} {rowIndex} {offset} bind:track {rowTitle} {continueSub} notice={banner ? notice : undefined} />
+  {#if banner && !ui.phone}{@render notice()}{/if}
+  <Layout
+    {rows}
+    {hero}
+    {rowIndex}
+    {offset}
+    {free}
+    bind:track
+    {rowTitle}
+    {continueSub}
+    notice={banner ? notice : undefined}
+  />
 
   {#if !rows.length}
     <div class="home-empty">

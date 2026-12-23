@@ -1,11 +1,14 @@
 import { api } from "./api";
 import type { CollectionRow } from "./bindings/CollectionRow";
 import { collectionName } from "./collections";
+import { currentDisc, pickDisc } from "./disc";
 import { sortLabel } from "./filters";
 import { plural, t } from "./i18n";
-import type { ChoiceOption } from "./launch";
+import { MENU_ICONS } from "./icons";
+import { discName, type ChoiceOption } from "./launch";
 import { listOf, type ListCtl } from "./listctl";
-import { openGameQuality } from "./gamequality";
+import { biasLabel, hasQuality, openGameQuality } from "./gamequality";
+import { has } from "./media";
 import { menuGroups, type MenuAction, type MenuCtx } from "./menu";
 import { ui } from "./ui.svelte";
 
@@ -25,6 +28,23 @@ export async function openQuickMenu(target: MenuTarget): Promise<void> {
     target.game ? api.game(target.game.id).catch(() => null) : Promise.resolve(null),
     top?.kind === "system" ? api.systems().catch(() => []) : Promise.resolve([]),
   ]);
+  // A phone's game page leaves these to its options, with what they are set to.
+  const page = ui.phone && top?.kind === "game" && gameDetail?.summary.id === top.id ? gameDetail : null;
+  const id = page?.summary.id ?? 0;
+  const [emu, discs, quality] = page
+    ? await Promise.all([
+        api.emulatorChoice(id).catch(() => null),
+        api.discs(id).catch(() => [] as string[]),
+        hasQuality(page.summary.systemId) ? api.gameQuality(id).catch(() => null) : null,
+      ])
+    : [null, [] as string[], null];
+  const now: Partial<Record<MenuAction, string>> = page
+    ? {
+        emulator: emu?.current ?? undefined,
+        disc: discs.length ? discName(currentDisc(page, discs)) : undefined,
+        game_quality: quality ? biasLabel(quality.bias) : undefined,
+      }
+    : {};
   const isPc = gameDetail?.summary.systemId === "pcgames";
   const pageCol = top?.kind === "collection" ? cols.find((c) => c.id === top.id) : undefined;
   const focusedCol = target.colId !== undefined ? cols.find((c) => c.id === target.colId) : undefined;
@@ -38,7 +58,8 @@ export async function openQuickMenu(target: MenuTarget): Promise<void> {
           collections: gameCols.length,
           hidden: gameDetail?.summary.hidden ?? false,
           pc: gameDetail?.summary.systemId === "pcgames" ? gameDetail.path : undefined,
-          quality: !isPc,
+          quality: page ? quality !== null : !isPc,
+          phone: page ? { manual: has(page.summary, "manual"), discs: discs.length > 0 } : undefined,
         }
       : undefined,
     system:
@@ -60,15 +81,39 @@ export async function openQuickMenu(target: MenuTarget): Promise<void> {
   const title = target.game?.name ?? (collection ? collectionName(collection) : t("menu.title"));
   const options: ChoiceOption[] = menuGroups(ctx).flatMap((g) => [
     ...(g.id === "top" ? [] : [{ id: `h:${g.id}`, label: t(`menu.group.${g.id}`), heading: true }]),
-    ...g.entries.map((id) => ({ id, label: label(id, ctx), detail: hint(id, ctx) })),
+    ...g.entries
+      // Nothing to choose from: a store's game has no emulator.
+      .filter((id) => !page || id !== "emulator" || emu !== null)
+      .map((id) => ({
+        id,
+        label: page ? (NOW[id]?.() ?? label(id, ctx)) : label(id, ctx),
+        detail: now[id] ?? hint(id, ctx),
+        icon: page ? MENU_ICONS[id] : undefined,
+      })),
   ]);
   await ui.openModal({
     kind: "choice",
     title,
     options,
-    pick: (id) => run(id as MenuAction, ctx, ctl, collection),
+    pick: async (a) => {
+      if (page && a === "disc") {
+        await pickDisc(page, discs, () => {
+          ui.edited(id);
+        });
+        return;
+      }
+      await run(a as MenuAction, ctx, ctl, collection);
+    },
   });
 }
+
+/** Named after what they are, not after changing them: their value is beside. */
+const NOW: Partial<Record<MenuAction, () => string>> = {
+  manual: () => t("game.manual"),
+  emulator: () => t("menu.emulator_now"),
+  disc: () => t("menu.disc_now"),
+  game_quality: () => t("quality.game"),
+};
 
 function label(id: MenuAction, c: MenuCtx): string {
   if (id === "remove_from_collection") return t("menu.remove_from_collection", { name: c.inCollection?.name ?? "" });
@@ -100,6 +145,12 @@ async function edit(p: Promise<unknown>, ok?: string): Promise<boolean> {
 
 async function run(a: MenuAction, c: MenuCtx, ctl: ListCtl | null, col: CollectionRow | undefined): Promise<void> {
   switch (a) {
+    case "manual":
+      await ui.closeModal();
+      if (c.game) await ui.open({ kind: "manual", id: c.game.id });
+      return;
+    case "disc":
+      return;
     case "surprise":
       await ui.closeModal();
       if (ctl) ctl.surprise();

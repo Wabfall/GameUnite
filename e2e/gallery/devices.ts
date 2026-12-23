@@ -15,6 +15,10 @@ export interface Device {
   height: number;
   /** Used with the fingers: the hints are buttons and no pad is plugged in. */
   touch: boolean;
+  /** A touch screen with a pad plugged in: the pad is what was used last. */
+  pad?: boolean;
+  /** Only these screens (all of them by default). */
+  screens?: string[];
   capabilities: Capabilities;
 }
 
@@ -47,6 +51,9 @@ const ANDROID: Capabilities = {
   hasUsageAccess: true,
   stores: [],
 };
+
+/** The screens a pad changes on a phone (D48). */
+const WITH_PAD = ["home", "system", "game", "game.where", "game.options", "settings", "settings.interface", "manual"];
 
 export const DEVICES: Device[] = [
   {
@@ -87,6 +94,26 @@ export const DEVICES: Device[] = [
     width: 384,
     height: 832,
     touch: true,
+    capabilities: ANDROID,
+  },
+  {
+    id: "phone-wide-pad",
+    name: { en: "Phone, sideways, with a pad", fr: "Téléphone couché, manette" },
+    width: 832,
+    height: 384,
+    touch: true,
+    pad: true,
+    screens: WITH_PAD,
+    capabilities: ANDROID,
+  },
+  {
+    id: "phone-pad",
+    name: { en: "Phone, upright, with a pad", fr: "Téléphone debout, manette" },
+    width: 384,
+    height: 832,
+    touch: true,
+    pad: true,
+    screens: WITH_PAD,
     capabilities: ANDROID,
   },
 ];
