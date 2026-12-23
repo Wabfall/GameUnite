@@ -260,7 +260,7 @@ jobs:
       - name: Linux packages for Tauri
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libudev-dev libdbus-1-dev xvfb
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libudev-dev libdbus-1-dev dbus-daemon xvfb
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -277,8 +277,9 @@ jobs:
       - run: npm ci --prefix ui
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e:build:bridge
+      # A D-Bus of its own: on the runner's, GTK waits for a desktop portal that never answers.
       - name: Every screen on every device
-        run: xvfb-run -a npm run gallery
+        run: dbus-run-session -- xvfb-run -a npm run gallery
       - name: What changed since main
         if: github.event_name == 'pull_request'
         env:
