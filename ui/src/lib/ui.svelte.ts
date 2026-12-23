@@ -228,7 +228,7 @@ class Ui {
   /** Set by App: moves the focus once the DOM has changed. */
   afterChange: (what: "tab" | "push" | "pop" | "modal" | "unmodal", focusContent: boolean) => void = () => {};
   /** Set by App: focuses the active view when nothing visible has the focus. */
-  focusFirstIfNone: () => void = () => {};
+  focusFirstIfNone: (prefer?: HTMLElement | null) => void = () => {};
   /** Set by App: puts the focus on a game of the active view (after a game). */
   focusGame: (id: number) => void = () => {};
 
@@ -697,6 +697,7 @@ class Ui {
       await api.launchRemote(id);
     } catch (e) {
       if (!isFailure(e)) this.notify(t("toast.launch_failed", { name, error: String(e) }));
+      else if (e.kind === "already_running") this.notify(t("launch.already", { name: e.message }));
       else await this.launchFailed(e);
     }
   }

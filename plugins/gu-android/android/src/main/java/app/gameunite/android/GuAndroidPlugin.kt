@@ -359,6 +359,16 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
     private fun localNetworkAllowed(): Boolean = Build.VERSION.SDK_INT < 37 ||
         activity.checkSelfPermission(LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
 
+    /** The name its owner gave the device, else its model: what a paired PC lists. */
+    @Command
+    fun deviceName(invoke: Invoke) {
+        val given = android.provider.Settings.Global.getString(
+            activity.contentResolver,
+            android.provider.Settings.Global.DEVICE_NAME
+        )
+        invoke.resolveObject(given?.takeIf { it.isNotBlank() } ?: Build.MODEL)
+    }
+
     /** The screen in its natural resolution, held in landscape as games are. */
     @Command
     fun display(invoke: Invoke) {

@@ -1,6 +1,7 @@
 import type { EmulatorChoice } from "./bindings/EmulatorChoice";
 import type { Ended } from "./bindings/Ended";
 import type { LaunchFailure } from "./bindings/LaunchFailure";
+import type { RemoteProblem } from "./bindings/RemoteProblem";
 import { duration } from "./format";
 import { t } from "./i18n";
 
@@ -20,6 +21,8 @@ export type LaunchErrorView = {
   install: LaunchInstall | null;
   /** macOS Gatekeeper blocked the app: show the Privacy & Security steps. */
   gatekeeper?: boolean;
+  /** The game was asked of a host: "try again" asks it again. */
+  remote?: boolean;
 };
 
 /** Text macOS and `open` produce when Gatekeeper blocks a quarantined app. */
@@ -55,6 +58,28 @@ export function exitCode(code: number): string {
   return code < 0 || code > 0xffff ? "0x" + (code >>> 0).toString(16).toUpperCase().padStart(8, "0") : String(code);
 }
 
+/** What went wrong on the way to a host, and what the player can do about it. */
+function remoteText(p: RemoteProblem, message: string): string {
+  const { host, client } = p;
+  const next = p.next ? ` ${t("launch.remote.next", { next: p.next })}` : "";
+  switch (p.trouble) {
+    case "asleep":
+      return t("launch.remote.asleep", { host });
+    case "not_ready":
+      return t("launch.remote.not_ready", { host, action: t("set.remote.apollo.add") });
+    case "no_streamer":
+      return t("launch.remote.no_streamer", { host });
+    case "refused":
+      return t("launch.remote.refused", { host, message });
+    case "no_client":
+      return t("launch.remote.no_client", { host, client });
+    case "not_started":
+      return t("launch.remote.not_started", { host, client }) + next;
+    case "other":
+      return message;
+  }
+}
+
 export function failureView(f: LaunchFailure): LaunchErrorView {
   const gatekeeper = looksLikeGatekeeper(null, [f.message]);
   const text =
@@ -70,7 +95,9 @@ export function failureView(f: LaunchFailure): LaunchErrorView {
               ? t("launch.needs_path")
               : f.kind === "architecture" && f.arch
                 ? t("launch.arch", { emulator: f.arch.emulator, runs: f.arch.runs, core: f.arch.core })
-                : f.message;
+                : f.remote
+                  ? remoteText(f.remote, f.message)
+                  : f.message;
   return {
     id: f.id,
     name: f.name,
@@ -81,6 +108,7 @@ export function failureView(f: LaunchFailure): LaunchErrorView {
     alternatives: f.alternatives,
     hasLog: false,
     gatekeeper,
+    remote: !!f.remote,
     install: f.install
       ? {
           id: f.install.id,

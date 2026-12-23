@@ -315,31 +315,44 @@ pub fn new_pin() -> String {
 //   `EXTRA_APP_ID = "AppId"`, `EXTRA_APP_NAME = "AppName"` and `EXTRA_APP_HDR = "HDR"`.
 // - `ServerHelper.createAppShortcutIntent` is the reference payload Moonlight uses for its own
 //   pinned shortcuts.
-// - Sunshine/Apollo compute application ids as a CRC32 of name, image and index, so GameUnite
-//   does not reproduce them: it passes `AppName`, and Moonlight resolves it from its own cached
-//   app list. Moonlight must therefore be paired with the PC and the PC opened once in
-//   Moonlight.
+// - With `AppName` alone, Moonlight and Artemis look the app up in the list they cached when the
+//   PC was last opened in them: a "GameUnite" app added since is "not valid". The host therefore
+//   says its number (`AppId`, a string) and, on Apollo, its UUID (`AppUUID`, which only Artemis
+//   reads, and prefers). An older host says neither: the name is left.
+// - Artemis (`com.limelight.noir`, a fork made for Apollo) has the same activity, by the same
+//   class name.
 // - Decision: Android uses R2's `gu_link` unchanged, and the stream ends at the next
 //   `app-resumed`, exactly like an emulator intent.
 
-/// Where to get Moonlight Android when its intent cannot be started.
+/// Where to get Moonlight Android when neither it nor Artemis is there.
 pub const MOONLIGHT_ANDROID_HINT: &str = "install Moonlight from the Play Store, or from GitHub with Obtainium: https://github.com/moonlight-stream/moonlight-android";
 
-/// The intent Moonlight Android's own app shortcuts send: component, host UUID/name and app
-/// name. `ShortcutTrampoline` starts the app directly, or opens its app list without one.
-pub fn android_intent(host: &crate::android::MoonlightHost, app: &str) -> IntentSpec {
+/// The intent Moonlight Android's own app shortcuts send: component, host UUID/name and app.
+/// `ShortcutTrampoline` starts the app directly, or opens its app list without one.
+pub fn android_intent(
+    package: &str,
+    host: &crate::android::MoonlightHost,
+    app: &crate::android::StreamApp,
+) -> IntentSpec {
+    let mut extras = BTreeMap::from([
+        ("UUID".to_string(), Extra::Str(host.uuid.clone())),
+        ("Name".to_string(), Extra::Str(host.name.clone())),
+        ("AppName".to_string(), Extra::Str(app.name.clone())),
+    ]);
+    if let Some(id) = app.id {
+        extras.insert("AppId".into(), Extra::Str(id.to_string()));
+    }
+    if let Some(uuid) = &app.uuid {
+        extras.insert("AppUUID".into(), Extra::Str(uuid.clone()));
+    }
     IntentSpec {
-        package: crate::android::MOONLIGHT_PACKAGE.into(),
+        package: package.into(),
         activity: Some(crate::android::MOONLIGHT_SHORTCUT.into()),
         action: Some("android.intent.action.VIEW".into()),
         category: None,
         mime: None,
         data: None,
-        extras: BTreeMap::from([
-            ("UUID".to_string(), Extra::Str(host.uuid.clone())),
-            ("Name".to_string(), Extra::Str(host.name.clone())),
-            ("AppName".to_string(), Extra::Str(app.to_string())),
-        ]),
+        extras,
         flags: Vec::new(),
         grant_read: false,
     }
@@ -588,7 +601,8 @@ mod tests {
             uuid: "5D829413-FE2B-470A-DF0A-38C93E35FCA0".into(),
             name: "Wabfall-PC".into(),
         };
-        let spec = android_intent(&host, "GameUnite");
+        let mut app = crate::android::StreamApp::named("GameUnite");
+        let spec = android_intent("com.limelight", &host, &app);
         assert_eq!(spec.package, "com.limelight");
         assert_eq!(
             spec.activity.as_deref(),
@@ -611,6 +625,24 @@ mod tests {
         );
         assert!(spec.flags.is_empty());
         assert!(!spec.grant_read);
+
+        app.id = Some(1575735289);
+        app.uuid = Some("3E91F70B-DE04-4991-A8D8-4E42E6A712F1".into());
+        let spec = android_intent("com.limelight.noir", &host, &app);
+        assert_eq!(spec.package, "com.limelight.noir");
+        assert_eq!(
+            spec.activity.as_deref(),
+            Some("com.limelight.ShortcutTrampoline")
+        );
+        assert_eq!(
+            spec.extras.get("AppId"),
+            Some(&Extra::Str("1575735289".into())),
+            "both applications read it as text"
+        );
+        assert_eq!(
+            spec.extras.get("AppUUID"),
+            Some(&Extra::Str("3E91F70B-DE04-4991-A8D8-4E42E6A712F1".into()))
+        );
     }
 
     #[test]

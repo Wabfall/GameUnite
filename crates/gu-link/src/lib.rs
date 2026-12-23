@@ -114,6 +114,9 @@ pub struct Status {
     #[serde(default)]
     #[ts(type = "number | null")]
     pub stream_app_id: Option<i64>,
+    /// The same app's UUID (Apollo only): Artemis opens it without having listed the PC's apps.
+    #[serde(default)]
+    pub stream_app_uuid: Option<String>,
 }
 
 /// One download of the host, without its file paths.

@@ -35,6 +35,12 @@ pub enum SessionReply {
 pub trait SessionApi: Send + Sync + 'static {
     /// Blocks while the requested game runs.
     fn session(&self) -> SessionReply;
+
+    /// A game was asked for while the stream shows the interface: it must ask for a session
+    /// again, no other stream will.
+    fn waiting(&self) -> bool {
+        false
+    }
 }
 
 pub struct LocalHandle {
@@ -118,7 +124,7 @@ async fn session(State(state): State<Arc<State_>>, headers: HeaderMap) -> Respon
 
 async fn alive(State(state): State<Arc<State_>>, headers: HeaderMap) -> Response {
     if secret_ok(&headers, &state.secret) {
-        StatusCode::OK.into_response()
+        Json(serde_json::json!({"waiting": state.api.waiting()})).into_response()
     } else {
         StatusCode::UNAUTHORIZED.into_response()
     }

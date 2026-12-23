@@ -9,7 +9,9 @@
 
   async function again(emulator: string | null) {
     await ui.closeModal();
-    await ui.launch(view.id, view.name, emulator);
+    // Asked of a host: asked of it again, even when this device could play the game too.
+    if (view.remote) await ui.launchRemote(view.id, view.name);
+    else await ui.launch(view.id, view.name, emulator);
   }
 
   function openLog() {

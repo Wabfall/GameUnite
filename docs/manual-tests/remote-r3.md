@@ -10,8 +10,9 @@ could not run them.
 1. On the PC: GameUnite, Settings › Remote play, enable the host, then "Add GameUnite to Apollo"
    (one administrator prompt). Apollo or Sunshine must be installed and running.
 2. On the handheld: install Moonlight (Play Store, or the same APK from
-   `github.com/moonlight-stream/moonlight-android`), add the PC in Moonlight with its PIN and pair
-   it, then open the PC once so Moonlight caches its app list: GameUnite starts the app by name.
+   `github.com/moonlight-stream/moonlight-android`) or Artemis, add the PC in it with its PIN and
+   pair it. GameUnite uses the one that is installed; with both, Artemis first, then the one a game
+   has already run through.
 3. Still on the handheld: in GameUnite, Settings › Remote play, pair with the PC (the 6-digit code
    shown on the TV).
 

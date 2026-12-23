@@ -11,6 +11,7 @@ const failure: LaunchFailure = {
   tried: ["gambatte"],
   alternatives: ["mGBA"],
   arch: null,
+  remote: null,
   install: null,
 };
 

@@ -237,6 +237,17 @@ pub fn stream_app_id() -> Option<i64> {
     app_id_in(&text)
 }
 
+/// The UUID Apollo gives that app; Sunshine has none.
+pub fn stream_app_uuid() -> Option<String> {
+    app_uuid_in(&std::fs::read_to_string(locate()?.apps).ok()?)
+}
+
+fn app_uuid_in(apps_json: &str) -> Option<String> {
+    let root: Value = serde_json::from_str(apps_json).ok()?;
+    let uuid = root["apps"][app_index(apps_json)?].get("uuid")?.as_str()?;
+    (!uuid.is_empty()).then(|| uuid.to_string())
+}
+
 fn app_id_in(apps_json: &str) -> Option<i64> {
     let root: Value = serde_json::from_str(apps_json).ok()?;
     let image = root["apps"][app_index(apps_json)?]
@@ -293,6 +304,17 @@ pub fn ensure_app_with_icon(apps_json: &str, exe: &Path, icon: Option<&Path>) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_uuid_of_the_app_is_apollos_own() {
+        let apps = r#"{"apps":[{"name":"Desktop","uuid":"A"},{"name":"GameUnite","uuid":"B"}]}"#;
+        assert_eq!(app_uuid_in(apps).as_deref(), Some("B"));
+        assert_eq!(app_uuid_in(r#"{"apps":[{"name":"GameUnite"}]}"#), None);
+        assert_eq!(
+            app_uuid_in(r#"{"apps":[{"name":"Desktop","uuid":"A"}]}"#),
+            None
+        );
+    }
 
     const APPS: &str = r#"{
   "env": ["LANG=fr_FR"],

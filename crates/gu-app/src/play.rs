@@ -59,7 +59,7 @@ pub struct ArchMismatch {
 pub struct LaunchFailure {
     #[ts(type = "number")]
     pub id: GameId,
-    pub name: String,
+    pub name: Box<str>,
     pub kind: FailureKind,
     pub message: Box<str>,
     /// Paths tried for a missing emulator or core; the core alone, as its file is named, when
@@ -72,20 +72,29 @@ pub struct LaunchFailure {
     pub install: Option<Box<crate::emulators::InstallOffer>>,
     #[ts(as = "Option<ArchMismatch>")]
     pub arch: Option<Box<ArchMismatch>>,
+    /// The game was asked of a host: trying again asks it again, never this device.
+    #[ts(as = "Option<crate::remote_play::RemoteProblem>")]
+    pub remote: Option<Box<crate::remote_play::RemoteProblem>>,
 }
 
 impl LaunchFailure {
     pub fn new(id: GameId, name: &str, kind: FailureKind, message: impl Into<String>) -> Self {
         Self {
             id,
-            name: name.to_string(),
+            name: name.into(),
             kind,
             message: message.into().into_boxed_str(),
             tried: Vec::new(),
             alternatives: Vec::new(),
             install: None,
             arch: None,
+            remote: None,
         }
+    }
+
+    pub fn on_host(mut self, problem: crate::remote_play::RemoteProblem) -> Self {
+        self.remote = Some(Box::new(problem));
+        self
     }
 
     /// From a resolution error: a missing emulator or core gives the paths tried.

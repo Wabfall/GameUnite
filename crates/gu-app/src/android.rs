@@ -5,9 +5,11 @@
 //! emulator's foreground time from `UsageStatsManager` when the user granted usage access.
 
 use crate::play::{FailureKind, LaunchFailure};
-use crate::remote_play::{MoonlightStream, Streamer};
+use crate::remote_play::{MoonlightStream, RemoteTrouble, StartError, Streamer};
 use gu_core::GameId;
 use gu_launcher::IntentSpec;
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
@@ -69,10 +71,120 @@ impl IntentSignal {
     }
 }
 
-/// Moonlight Android's package and shortcut activity (see the Android section of
-/// `moonlight.rs`).
-pub const MOONLIGHT_PACKAGE: &str = "com.limelight";
+/// Exported by Moonlight Android and its forks, under this class name in all of them (see the
+/// Android section of `moonlight.rs`).
 pub const MOONLIGHT_SHORTCUT: &str = "com.limelight.ShortcutTrampoline";
+
+/// An application that streams a PC's games here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StreamClient {
+    pub package: &'static str,
+    pub name: &'static str,
+}
+
+/// Artemis first: who installs a fork made for Apollo beside Moonlight means to use it.
+pub const STREAM_CLIENTS: [StreamClient; 2] = [
+    StreamClient {
+        package: "com.limelight.noir",
+        name: "Artemis",
+    },
+    StreamClient {
+        package: "com.limelight",
+        name: "Moonlight",
+    },
+];
+
+/// The streaming application of the last launch, and whether a game ran through it. No
+/// application tells whether it is paired with the PC: with two of them, only trying does.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClientMemory {
+    package: String,
+    worked: bool,
+}
+
+impl ClientMemory {
+    fn path(remote_dir: &Path) -> PathBuf {
+        remote_dir.join("stream-client.json")
+    }
+
+    pub fn load(remote_dir: &Path) -> Self {
+        std::fs::read_to_string(Self::path(remote_dir))
+            .ok()
+            .and_then(|t| serde_json::from_str(&t).ok())
+            .unwrap_or_default()
+    }
+
+    pub fn save(&self, remote_dir: &Path) {
+        let written = serde_json::to_vec(self)
+            .map_err(anyhow::Error::from)
+            .and_then(|json| Ok(std::fs::write(Self::path(remote_dir), json)?));
+        if let Err(e) = written {
+            tracing::warn!("remembering the streaming application: {e:#}");
+        }
+    }
+
+    /// The application to use among the installed ones: the remembered one, else the first of
+    /// [`STREAM_CLIENTS`].
+    pub fn choose(&self, installed: &[String]) -> Option<StreamClient> {
+        let mut there = STREAM_CLIENTS
+            .into_iter()
+            .filter(|c| installed.iter().any(|p| p == c.package));
+        let first = there.next()?;
+        Some(
+            std::iter::once(first)
+                .chain(there)
+                .find(|c| c.package == self.package)
+                .unwrap_or(first),
+        )
+    }
+
+    pub fn worked(client: StreamClient) -> Self {
+        Self {
+            package: client.package.into(),
+            worked: true,
+        }
+    }
+
+    /// No game came through `client`: the other installed one is next, unless `client` has
+    /// worked before (then it is not the pairing).
+    pub fn after_failure(
+        &self,
+        client: StreamClient,
+        installed: &[String],
+    ) -> Option<StreamClient> {
+        if self.worked && self.package == client.package {
+            return None;
+        }
+        STREAM_CLIENTS
+            .into_iter()
+            .find(|c| c.package != client.package && installed.iter().any(|p| p == c.package))
+    }
+
+    pub fn next(client: StreamClient) -> Self {
+        Self {
+            package: client.package.into(),
+            worked: false,
+        }
+    }
+}
+
+/// The app the host's streamer opens, as far as the host said.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StreamApp {
+    pub name: String,
+    pub id: Option<i64>,
+    pub uuid: Option<String>,
+}
+
+impl StreamApp {
+    pub fn named(name: &str) -> Self {
+        Self {
+            name: name.into(),
+            id: None,
+            uuid: None,
+        }
+    }
+}
 
 /// A streaming host as Sunshine/Apollo's plain-HTTP `/serverinfo` describes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -112,42 +224,59 @@ fn xml_unescape(text: &str) -> String {
         .replace("&amp;", "&")
 }
 
-/// The intent Moonlight Android's own app shortcuts send: component, host UUID/name and app
-/// name. `ShortcutTrampoline` starts the app directly, or opens its app list without one.
-pub fn moonlight_intent(host: &MoonlightHost, app: &str) -> IntentSpec {
-    crate::moonlight::android_intent(host, app)
-}
+/// Finds the host's streamer; asked once the host is awake.
+pub type FindHost = Box<dyn Fn() -> Result<MoonlightHost, String>>;
 
-/// Starts Moonlight through the plugin; the stream ends at the next `app-resumed`.
+/// Starts Moonlight or Artemis through the plugin; the stream ends at the next `app-resumed`.
 pub struct MoonlightStreamer {
     plugin: Arc<dyn IntentHost>,
-    spec: IntentSpec,
+    client: Option<StreamClient>,
+    host: FindHost,
+    app: Mutex<StreamApp>,
     signal: Arc<IntentSignal>,
 }
 
 impl MoonlightStreamer {
+    /// `client`: none when this device has neither application.
     pub fn new(
         plugin: Arc<dyn IntentHost>,
-        host: &MoonlightHost,
+        client: Option<StreamClient>,
+        host: FindHost,
         app: &str,
         signal: Arc<IntentSignal>,
     ) -> Self {
         Self {
             plugin,
-            spec: moonlight_intent(host, app),
+            client,
+            host,
+            app: Mutex::new(StreamApp::named(app)),
             signal,
         }
     }
 }
 
 impl Streamer for MoonlightStreamer {
-    fn start(&self) -> Result<Box<dyn MoonlightStream>, String> {
-        self.plugin
-            .launch(&self.spec)
-            .map_err(|e| format!("{e} — {}", crate::moonlight::MOONLIGHT_ANDROID_HINT))?;
+    fn start(&self) -> Result<Box<dyn MoonlightStream>, StartError> {
+        let client = self.client.ok_or_else(|| StartError {
+            trouble: RemoteTrouble::NoClient,
+            detail: crate::moonlight::MOONLIGHT_ANDROID_HINT.into(),
+        })?;
+        let host = (self.host)().map_err(|detail| StartError {
+            trouble: RemoteTrouble::NoStreamer,
+            detail,
+        })?;
+        let app = self.app.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let spec = crate::moonlight::android_intent(client.package, &host, &app);
+        self.plugin.launch(&spec)?;
         Ok(Box::new(ResumeStream {
             signal: self.signal.clone(),
         }))
+    }
+
+    fn know_app(&self, id: Option<i64>, uuid: Option<&str>) {
+        let mut app = self.app.lock().unwrap_or_else(|e| e.into_inner());
+        app.id = id;
+        app.uuid = uuid.map(str::to_string);
     }
 }
 
@@ -364,6 +493,7 @@ mod tests {
             .collect();
         wanted.extend(json_packages(CATALOG_SYSTEMS));
         wanted.extend(json_packages(CATALOG_EMULATORS));
+        wanted.extend(STREAM_CLIENTS.iter().map(|c| c.package.to_string()));
         let queried = manifest_packages(APP_MANIFEST);
         let missing: Vec<&String> = wanted.difference(&queried).collect();
         assert!(
@@ -439,62 +569,97 @@ mod tests {
         );
     }
 
-    #[test]
-    fn the_moonlight_intent_matches_moonlight_androids_app_shortcut() {
-        let spec = moonlight_intent(
-            &MoonlightHost {
-                uuid: "5D829413-FE2B-470A-DF0A-38C93E35FCA0".into(),
-                name: "Wabfall-PC".into(),
-            },
-            "GameUnite",
-        );
-        assert_eq!(spec.package, "com.limelight");
-        assert_eq!(
-            spec.activity.as_deref(),
-            Some("com.limelight.ShortcutTrampoline")
-        );
-        assert_eq!(spec.action.as_deref(), Some("android.intent.action.VIEW"));
-        assert_eq!(
-            spec.extras.get("UUID"),
-            Some(&Extra::Str("5D829413-FE2B-470A-DF0A-38C93E35FCA0".into()))
-        );
-        assert_eq!(
-            spec.extras.get("Name"),
-            Some(&Extra::Str("Wabfall-PC".into()))
-        );
-        assert_eq!(
-            spec.extras.get("AppName"),
-            Some(&Extra::Str("GameUnite".into()))
-        );
-        assert!(!spec.grant_read);
+    fn pc() -> MoonlightHost {
+        MoonlightHost {
+            uuid: "uuid-1".into(),
+            name: "PC".into(),
+        }
     }
 
+    const ARTEMIS: StreamClient = STREAM_CLIENTS[0];
+    const MOONLIGHT: StreamClient = STREAM_CLIENTS[1];
+
     #[test]
-    fn the_android_streamer_starts_moonlight_and_ends_at_the_next_resume() {
+    fn the_android_streamer_opens_the_hosts_app_and_ends_at_the_next_resume() {
         let plugin = Arc::new(FakeHost::default());
         let signal = Arc::new(IntentSignal::default());
         let streamer = MoonlightStreamer::new(
             plugin.clone(),
-            &MoonlightHost {
-                uuid: "uuid-1".into(),
-                name: "PC".into(),
-            },
+            Some(ARTEMIS),
+            Box::new(|| Ok(pc())),
             "GameUnite",
             signal.clone(),
         );
+        streamer.know_app(Some(42), Some("app-uuid"));
         let mut stream = streamer.start().unwrap();
+        let app = StreamApp {
+            name: "GameUnite".into(),
+            id: Some(42),
+            uuid: Some("app-uuid".into()),
+        };
         assert_eq!(
             plugin.launched.lock().unwrap().as_slice(),
-            [moonlight_intent(
-                &MoonlightHost {
-                    uuid: "uuid-1".into(),
-                    name: "PC".into(),
-                },
-                "GameUnite"
+            [crate::moonlight::android_intent(
+                "com.limelight.noir",
+                &pc(),
+                &app
             )]
         );
-        assert!(!stream.exited(), "Moonlight was just started");
+        assert!(!stream.exited(), "Artemis was just started");
         signal.resume();
         assert!(stream.exited(), "coming back ends the stream");
+    }
+
+    #[test]
+    fn a_device_without_a_client_or_a_pc_without_a_streamer_says_which() {
+        let start = |client, host: FindHost| {
+            MoonlightStreamer::new(
+                Arc::new(FakeHost::default()),
+                client,
+                host,
+                "GameUnite",
+                Arc::new(IntentSignal::default()),
+            )
+            .start()
+            .err()
+            .map(|e| e.trouble)
+        };
+        assert_eq!(
+            start(None, Box::new(|| Ok(pc()))),
+            Some(RemoteTrouble::NoClient)
+        );
+        assert_eq!(
+            start(Some(MOONLIGHT), Box::new(|| Err("no answer".into()))),
+            Some(RemoteTrouble::NoStreamer)
+        );
+    }
+
+    #[test]
+    fn the_streaming_application_is_the_installed_one_then_the_one_that_works() {
+        let both: Vec<String> = STREAM_CLIENTS.iter().map(|c| c.package.into()).collect();
+        let only = |c: StreamClient| vec!["app.other".to_string(), c.package.to_string()];
+        let fresh = ClientMemory::default();
+        assert_eq!(fresh.choose(&[]), None);
+        assert_eq!(fresh.choose(&only(MOONLIGHT)), Some(MOONLIGHT));
+        assert_eq!(fresh.choose(&only(ARTEMIS)), Some(ARTEMIS));
+        assert_eq!(fresh.choose(&both), Some(ARTEMIS));
+
+        // Not paired: the other one is next, and back again.
+        assert_eq!(fresh.after_failure(ARTEMIS, &only(ARTEMIS)), None);
+        assert_eq!(fresh.after_failure(ARTEMIS, &both), Some(MOONLIGHT));
+        let second = ClientMemory::next(MOONLIGHT);
+        assert_eq!(second.choose(&both), Some(MOONLIGHT));
+        assert_eq!(second.after_failure(MOONLIGHT, &both), Some(ARTEMIS));
+
+        // One that has worked stays, unless it was removed.
+        let good = ClientMemory::worked(MOONLIGHT);
+        assert_eq!(good.after_failure(MOONLIGHT, &both), None);
+        assert_eq!(good.choose(&both), Some(MOONLIGHT));
+        assert_eq!(good.choose(&only(ARTEMIS)), Some(ARTEMIS));
+
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(ClientMemory::load(dir.path()), fresh);
+        good.save(dir.path());
+        assert_eq!(ClientMemory::load(dir.path()), good);
     }
 }
