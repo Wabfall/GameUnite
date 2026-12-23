@@ -55,6 +55,11 @@
     }
   }
 
+  /** An event for this page alone (the gallery): the core's go to every page it serves. */
+  window.__GU_EMIT__ = (event, payload) => {
+    for (const l of listeners.get(event) ?? []) runCallback(l.handler, { event, id: l.id, payload });
+  };
+
   const post = (path, body) =>
     fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 

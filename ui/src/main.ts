@@ -49,6 +49,8 @@ async function start(): Promise<void> {
       if (p?.connected) ui.pad = { kind: p.kind, name: p.name };
     }, 1000);
   ui.format = applyFormat();
+  // The gallery (e2e/gallery) opens the screens one by one: only the page it loads defines this.
+  (window as { __GU_GALLERY__?: (state: typeof ui) => void }).__GU_GALLERY__?.(ui);
   mount(App, { target: document.getElementById("app")! });
   hideSplash();
   if (theme?.warning) ui.notify(t("theme.broken"));
