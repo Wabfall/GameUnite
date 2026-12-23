@@ -111,6 +111,102 @@ impl Library {
         tx.commit()?;
         Ok(report)
     }
+
+    /// Takes out of the library what comes from a host that is not in `hosts` any more: its
+    /// games go missing (a new pairing brings them back) and local copies lose it as an
+    /// alternative. A game that stays under another pairing of the same host takes over what the
+    /// player did with the one that leaves. Returns how many games left.
+    pub fn keep_remote_hosts(&mut self, hosts: &[String], now: i64) -> Result<usize> {
+        let tx = self
+            .conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        let others = if hosts.is_empty() {
+            String::new()
+        } else {
+            format!(" NOT IN ({})", vec!["?"; hosts.len()].join(", "))
+        };
+        let gone = |column: &str| {
+            if others.is_empty() {
+                format!("{column} IS NOT NULL")
+            } else {
+                format!("{column}{others}")
+            }
+        };
+        let ids = || rusqlite::params_from_iter(hosts.iter());
+        hand_over(&tx, &gone("g.remote_host"), hosts)?;
+        let left = tx.execute(
+            &format!(
+                "UPDATE games SET missing_since = {now} WHERE missing_since IS NULL AND {}",
+                gone("remote_host")
+            ),
+            ids(),
+        )?;
+        let alts = tx.execute(
+            &format!(
+                "UPDATE games SET remote_alt_host = NULL, remote_alt_game = NULL WHERE {}",
+                gone("remote_alt_host")
+            ),
+            ids(),
+        )?;
+        if left + alts > 0 {
+            rebuild_fts(&tx)?;
+        }
+        tx.commit()?;
+        Ok(left)
+    }
+}
+
+/// Favourites, play time, sessions, collections and the hidden mark of the games that match
+/// `leaving` go to the same game of the same host under one of `hosts`.
+fn hand_over(tx: &Transaction, leaving: &str, hosts: &[String]) -> Result<()> {
+    if hosts.is_empty() {
+        return Ok(());
+    }
+    let marks = vec!["?"; hosts.len()].join(", ");
+    let pairs: Vec<(i64, i64)> = tx
+        .prepare(&format!(
+            "SELECT g.id, k.id FROM games g JOIN games k ON k.system_id = g.system_id \
+             AND k.remote_game = g.remote_game AND k.sort_name = g.sort_name \
+             WHERE g.missing_since IS NULL AND {leaving} \
+             AND k.missing_since IS NULL AND k.remote_host IN ({marks})"
+        ))?
+        .query_map(
+            rusqlite::params_from_iter(hosts.iter().chain(hosts.iter())),
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?
+        .collect::<rusqlite::Result<_>>()?;
+    for (from, to) in pairs {
+        tx.execute(
+            "INSERT INTO game_user (game_id, favorite, play_count, playtime_s, last_played, \
+             emulator_override, disc_choice) \
+             SELECT ?2, favorite, play_count, playtime_s, last_played, emulator_override, disc_choice \
+             FROM game_user WHERE game_id = ?1 \
+             ON CONFLICT(game_id) DO UPDATE SET favorite = MAX(favorite, excluded.favorite), \
+             play_count = play_count + excluded.play_count, \
+             playtime_s = MAX(playtime_s, excluded.playtime_s), \
+             last_played = NULLIF(MAX(COALESCE(last_played, 0), COALESCE(excluded.last_played, 0)), 0), \
+             emulator_override = COALESCE(emulator_override, excluded.emulator_override), \
+             disc_choice = COALESCE(disc_choice, excluded.disc_choice)",
+            params![from, to],
+        )?;
+        tx.execute(
+            "UPDATE play_sessions SET game_id = ?2 WHERE game_id = ?1",
+            params![from, to],
+        )?;
+        tx.execute(
+            "INSERT OR IGNORE INTO collection_games (collection_id, game_id, position) \
+             SELECT collection_id, ?2, position FROM collection_games WHERE game_id = ?1",
+            params![from, to],
+        )?;
+        tx.execute(
+            "UPDATE games SET hidden = 1 WHERE id = ?2 \
+             AND (SELECT hidden FROM games WHERE id = ?1) = 1",
+            params![from, to],
+        )?;
+        // Counted once: the game that leaves may come back.
+        tx.execute("DELETE FROM game_user WHERE game_id = ?1", params![from])?;
+    }
+    Ok(())
 }
 
 fn ensure_system(tx: &Transaction, g: &RemoteGame) -> Result<()> {
@@ -336,6 +432,117 @@ mod tests {
             .media_path(summary.id, MediaKind::Cover)
             .unwrap()
             .is_some());
+    }
+
+    #[test]
+    fn games_of_a_forgotten_host_leave_and_come_back_with_it() {
+        let mut lib = lib_with(&[("ps3", "Local.zip", "Local"), ("ps3", "Both.zip", "Both")]);
+        let shared = |host: &str| {
+            [
+                remote(host, "1", "ps3", "Remote"),
+                remote(host, "2", "ps3", "Both"),
+            ]
+        };
+        let names = |lib: &Library| {
+            let games = lib.list_games(&GameQuery::default()).unwrap();
+            let mut names: Vec<String> = games.iter().map(|g| g.name.clone()).collect();
+            names.sort();
+            names
+        };
+        lib.sync_remote("old", &shared("old"), 1).unwrap();
+        lib.sync_remote("new", &shared("new"), 2).unwrap();
+        assert_eq!(names(&lib), ["Both", "Local", "Remote", "Remote"]);
+
+        assert_eq!(lib.keep_remote_hosts(&["new".into()], 3).unwrap(), 1);
+        assert_eq!(names(&lib), ["Both", "Local", "Remote"]);
+        assert_eq!(lib.keep_remote_hosts(&["new".into()], 4).unwrap(), 0);
+        let alt = |lib: &Library| {
+            let games = lib.list_games(&GameQuery::default()).unwrap();
+            let both = games.iter().find(|g| g.name == "Both").unwrap();
+            both.remote_alt_host.clone()
+        };
+        assert_eq!(alt(&lib).as_deref(), Some("new"));
+
+        assert_eq!(lib.keep_remote_hosts(&[], 5).unwrap(), 1);
+        assert_eq!(names(&lib), ["Both", "Local"], "local games stay");
+        assert_eq!(alt(&lib), None);
+
+        lib.sync_remote("new", &shared("new"), 6).unwrap();
+        assert_eq!(names(&lib), ["Both", "Local", "Remote"]);
+    }
+
+    #[test]
+    fn what_the_player_did_with_a_game_listed_twice_goes_to_the_one_that_stays() {
+        let mut lib = Library::open_in_memory().unwrap();
+        let shared = |host: &str| {
+            let mut played = remote(host, "1", "ps3", "Played");
+            played.playtime_s = 120;
+            played.last_played = Some(50);
+            [
+                played,
+                remote(host, "2", "ps3", "Other"),
+                // Same number as another PC's game, but not the same game.
+                remote(host, "3", "ps3", if host == "pc-b" { "B" } else { "A" }),
+            ]
+        };
+        lib.sync_remote("stays", &shared("stays"), 1).unwrap();
+        lib.sync_remote("leaves", &shared("leaves"), 1).unwrap();
+        lib.sync_remote("pc-b", &shared("pc-b")[2..], 1).unwrap();
+        let id = |lib: &Library, host: &str, game: &str| -> i64 {
+            lib.conn
+                .query_row(
+                    "SELECT id FROM games WHERE remote_host = ?1 AND remote_game = ?2",
+                    params![host, game],
+                    |r| r.get(0),
+                )
+                .unwrap()
+        };
+        let (stays, leaves) = (id(&lib, "stays", "1"), id(&lib, "leaves", "1"));
+        let only_a = id(&lib, "leaves", "3");
+        lib.conn
+            .execute_batch(&format!(
+                "UPDATE game_user SET favorite = 1, play_count = 2, playtime_s = 300, \
+                 last_played = 90 WHERE game_id = {leaves}; \
+                 UPDATE game_user SET play_count = 1 WHERE game_id = {stays}; \
+                 UPDATE game_user SET favorite = 1 WHERE game_id = {only_a}; \
+                 INSERT INTO play_sessions (game_id, started_at) VALUES ({leaves}, 80); \
+                 INSERT INTO collections (id, name, kind) VALUES (900, 'Mine', 'custom'); \
+                 INSERT INTO collection_games (collection_id, game_id, position) \
+                 VALUES (900, {leaves}, 4);"
+            ))
+            .unwrap();
+
+        let hosts = ["stays".to_string(), "pc-b".to_string()];
+        assert_eq!(lib.keep_remote_hosts(&hosts, 100).unwrap(), 3);
+        let user = |lib: &Library, id: i64| -> (i64, i64, i64, Option<i64>) {
+            lib.conn
+                .query_row(
+                    "SELECT favorite, play_count, playtime_s, last_played FROM game_user \
+                     WHERE game_id = ?1",
+                    [id],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+                )
+                .unwrap()
+        };
+        assert_eq!(user(&lib, stays), (1, 3, 300, Some(90)));
+        let count = |lib: &Library, table: &str| -> i64 {
+            lib.conn
+                .query_row(
+                    &format!("SELECT COUNT(*) FROM {table} WHERE game_id = {stays}"),
+                    [],
+                    |r| r.get(0),
+                )
+                .unwrap()
+        };
+        assert_eq!(count(&lib, "play_sessions"), 1);
+        assert_eq!(count(&lib, "collection_games"), 1);
+        assert_eq!(user(&lib, id(&lib, "stays", "3")).0, 1);
+        let b = id(&lib, "pc-b", "3");
+        assert_eq!(user(&lib, b).0, 0, "another PC's game");
+
+        // Every sync cleans up: nothing is counted twice.
+        assert_eq!(lib.keep_remote_hosts(&hosts, 101).unwrap(), 0);
+        assert_eq!(user(&lib, stays), (1, 3, 300, Some(90)));
     }
 
     #[test]
