@@ -4,8 +4,13 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 
 ## 0.5.0-rc.6 (release candidate, 23 December 2026)
 
+### New
+
+- Android: GameUnite installs RetroArch's cores itself. Android asks once for access to RetroArch, from the setup or when a game needs a core; then every console with games gets its core, also the ones added later, and the game starts by itself.
+
 ### Fixed
 
+- Installing a RetroArch core works again, on every system: the download was compared with a checksum that is not its own, and always refused.
 - The setup opens by itself on a first start again: rc.5 took a new device for one already set up.
 - The setup no longer comes back at every start when no ROM folder was chosen, with PC or Android games only.
 - Setup: Android's and the stores' games are no longer counted as a console to prepare, nor as part of an ES-DE collection. On Android, a console whose core RetroArch does not have is no longer said to be ready: the core is named.

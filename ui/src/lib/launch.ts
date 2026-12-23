@@ -139,12 +139,15 @@ export function missingCore(f: LaunchFailure): string | null {
   return f.kind === "core_missing" || f.kind === "core_unknown" ? (f.tried[0] ?? null) : null;
 }
 
-/** RetroArch lacks a core: where to get it, then the game, or another emulator. */
-export function coreOptions(f: LaunchFailure): ChoiceOption[] {
+/** RetroArch lacks a core: GameUnite installs it, or another emulator. `byHand`: it could not,
+ * so where to get it in RetroArch comes instead. */
+export function coreOptions(f: LaunchFailure, byHand: boolean): ChoiceOption[] {
   return [
-    { id: "open", label: t("launch.core.open"), detail: t("launch.core.steps", { core: f.message }) },
+    ...(byHand
+      ? [{ id: "open", label: t("launch.core.open"), detail: t("launch.core.steps", { core: f.message }) }]
+      : [{ id: "install", label: t("launch.core.install"), detail: t("launch.core.install_help") }]),
     // GameUnite cannot see the cores of every RetroArch: the player says it once.
-    ...(f.kind === "core_unknown" ? [{ id: "ready", label: t("launch.core.ready", { name: f.name }) }] : []),
+    ...(byHand && f.kind === "core_unknown" ? [{ id: "ready", label: t("launch.core.ready", { name: f.name }) }] : []),
     ...f.alternatives.slice(0, 3).map((a) => ({ id: `with:${a}`, label: t("launch.try", { name: a }) })),
   ];
 }

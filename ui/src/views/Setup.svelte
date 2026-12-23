@@ -394,6 +394,7 @@
                 bind:biosAnswers={answers.bios}
                 {pickFolder}
                 ontouch={() => touch("emulators")}
+                reload={() => refresh(["emulators"])}
               />
             {:else if current === "remote"}
               <Remote info={infos.remote} reload={() => refresh(["remote"])} />
@@ -799,6 +800,8 @@
     max-width: 100%;
   }
   .setup :global(.pill) {
+    /* As wide as its word: a line's label keeps the room (salon.css gives every span 9em). */
+    min-width: 0;
     flex: none;
     padding: 4px 10px;
     border-radius: 999px;

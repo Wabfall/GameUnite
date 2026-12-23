@@ -895,6 +895,10 @@ fn import_in_background(app: AppHandle, quiet: bool) {
                 let _ = app.emit("toast", t);
             }
         }
+        #[cfg(target_os = "android")]
+        if payload.ok {
+            crate::commands_android::complete_cores(app.clone());
+        }
         if !quiet || !payload.ok || payload.added + payload.removed > 0 {
             let _ = app.emit("library_changed", payload);
         }

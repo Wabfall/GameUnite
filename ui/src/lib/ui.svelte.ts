@@ -743,15 +743,30 @@ class Ui {
     if (!(await api.stopGame().catch(() => false))) this.gameOver();
   }
 
-  /** The screen of a game that did not start; a missing RetroArch core gets its own steps. */
-  async launchFailed(f: LaunchFailure): Promise<void> {
+  /** The screen of a game that did not start. A missing RetroArch core is installed, then the game
+   * starts again with the same emulator. */
+  async launchFailed(f: LaunchFailure, emulator: string | null = null): Promise<void> {
     const core = missingCore(f);
     if (!core) return this.openModal({ kind: "launch_error", view: failureView(f) });
+    const got = await this.installCore(f, core, false);
+    if (got === "done") return this.launch(f.id, f.name, emulator);
+    await this.coreChoice(f, core, emulator, got === "failed");
+  }
+
+  private async coreChoice(f: LaunchFailure, core: string, emulator: string | null, byHand: boolean): Promise<void> {
     await this.openModal({
       kind: "choice",
       title: t("launch.core.title", { core: f.message }),
-      options: coreOptions(f),
+      options: coreOptions(f, byHand),
       pick: async (id) => {
+        if (id === "install") {
+          const got = await this.installCore(f, core, true);
+          // Refused: the question stays, with the other emulators.
+          if (got === "needs_access") return;
+          await this.closeModal();
+          if (got === "done") return this.launch(f.id, f.name, emulator);
+          return this.coreChoice(f, core, emulator, true);
+        }
         // Stays open meanwhile: back from RetroArch, the next step is "it is installed".
         if (id === "open") return api.androidOpenRetroarch();
         await this.closeModal();
@@ -762,6 +777,17 @@ class Ui {
         return this.launch(f.id, f.name, id.slice("with:".length));
       },
     });
+  }
+
+  /** `ask`: Android's question for RetroArch's folder may be shown. */
+  private async installCore(f: LaunchFailure, core: string, ask: boolean): Promise<"done" | "failed" | "needs_access"> {
+    const allowed = await api.retroarchAllowed(ask).catch(() => null);
+    if (allowed === null) return "failed";
+    if (!allowed) return "needs_access";
+    this.notify(t("launch.core.installing", { core: f.message }));
+    if (await api.retroarchInstallCores(core).catch(() => false)) return "done";
+    this.notify(t("launch.core.failed", { core: f.message }));
+    return "failed";
   }
 
   async launch(
@@ -777,7 +803,7 @@ class Ui {
     } catch (e) {
       if (!isFailure(e)) this.notify(t("toast.launch_failed", { name, error: String(e) }));
       else if (e.kind === "already_running") this.notify(t("launch.already", { name: e.message }));
-      else await this.launchFailed(e);
+      else await this.launchFailed(e, emulator);
     }
   }
 }

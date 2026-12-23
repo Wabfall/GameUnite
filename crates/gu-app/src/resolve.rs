@@ -586,9 +586,11 @@ pub struct AndroidEmulators {
     pub installed: Option<String>,
     /// RetroArch has a core for it that is worth using.
     pub retroarch: bool,
-    /// RetroArch is installed, but says it has none of the console's cores: the first one, by
-    /// its label.
+    /// RetroArch is installed, but without any of the console's cores, or without saying so:
+    /// the label of the first one.
     pub core_missing: Option<String>,
+    /// That core as its file is named, to install it.
+    pub core: Option<String>,
     /// The other apps, by name.
     pub apps: Vec<String>,
 }
@@ -618,14 +620,13 @@ pub fn android_emulators(src: &Sources, system: &str, env: &dyn HostEnv) -> Andr
             Some(app) => app,
             None => label,
         };
-        // RetroArch from the Play Store lists its cores: without this one, nothing starts.
-        let no_core = here
-            && core.is_some_and(|core| {
-                let access = command_access(&c.template, src, env);
-                crate::retroarch_android::has_core(access.as_ref(), core) == Some(false)
-            });
+        // Without its core, nothing starts: the same rule as when a game does.
+        let no_core = here && core_unsure(&c.template, src, env);
         if no_core {
-            out.core_missing.get_or_insert_with(|| label.to_string());
+            if out.core_missing.is_none() {
+                out.core_missing = Some(label.to_string());
+                out.core = core.map(str::to_string);
+            }
         } else if here && (out.installed.is_none() || !retroarch) {
             // An app made for the console goes first, as when a game starts.
             let better = out.installed.as_deref().is_none_or(|i| i == "RetroArch");
@@ -641,6 +642,7 @@ pub fn android_emulators(src: &Sources, system: &str, env: &dyn HostEnv) -> Andr
     }
     if out.installed.is_some() {
         out.core_missing = None;
+        out.core = None;
     }
     out
 }
@@ -1102,7 +1104,14 @@ mod tests {
     fn a_console_tells_which_android_apps_run_it() {
         let tmp = tempfile::tempdir().unwrap();
         // The fixture's system is the SNES: RetroArch counts there.
-        let (src, env) = android_gc(tmp.path(), &["com.retroarch"]);
+        let (mut src, env) = android_gc(tmp.path(), &["com.retroarch"]);
+        // It does not say which cores it has: the console is not promised to be ready.
+        let got = android_emulators(&src, "snes", &env);
+        assert_eq!(
+            (got.installed.as_deref(), got.core.as_deref()),
+            (None, Some("dolphin"))
+        );
+        src.retroarch_cores = vec!["dolphin".into()];
         let got = android_emulators(&src, "snes", &env);
         assert_eq!(got.installed.as_deref(), Some("RetroArch"));
         assert!(got.retroarch);
@@ -1127,6 +1136,7 @@ mod tests {
         let got = android_emulators(&src, "snes", &env);
         assert_eq!(got.installed, None);
         assert_eq!(got.core_missing.as_deref(), Some("Dolphin"));
+        assert_eq!(got.core.as_deref(), Some("dolphin"));
         env.cores = Some(vec!["dolphin".into()]);
         let got = android_emulators(&src, "snes", &env);
         assert_eq!(got.installed.as_deref(), Some("RetroArch"));
