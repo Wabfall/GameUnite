@@ -127,6 +127,10 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
         if (first != null) padChanged(first, true)
     }
 
+    /** For every command that waits for Android or a file: see [Background]. */
+    private fun inBackground(invoke: Invoke, ask: () -> Unit) =
+        Background.run({ invoke.reject(it ?: "Android did not answer") }, ask)
+
     /** The app's private files folder: the Rust side builds `AppPaths::in_dir` from it. */
     @Command
     fun filesDir(invoke: Invoke) {
@@ -281,7 +285,7 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
 
     /** Foreground time of `package` between two epoch seconds, in milliseconds. */
     @Command
-    fun usageTime(invoke: Invoke) {
+    fun usageTime(invoke: Invoke) = inBackground(invoke) {
         val args = invoke.getArgs()
         val packageName = args.getString("package")
         val from = args.getLong("from") * 1000L
@@ -295,12 +299,12 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
         )
         if (mode != AppOpsManager.MODE_ALLOWED) {
             invoke.reject("usage access is not granted to GameUnite")
-            return
+            return@inBackground
         }
         val manager = activity.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
         if (manager == null) {
             invoke.reject("usage access is not available on this device")
-            return
+            return@inBackground
         }
         val events = manager.queryEvents(from, to)
         val event = UsageEvents.Event()
@@ -328,7 +332,7 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
 
     /** Installed package names, limited to the manifest's `<queries>` on Android 11+. */
     @Command
-    fun packages(invoke: Invoke) {
+    fun packages(invoke: Invoke) = inBackground(invoke) {
         val names = activity.packageManager.getInstalledPackages(0)
             .map { it.packageName }
             .distinct()
@@ -410,7 +414,7 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
 
     /** Whether an app opens files by path, and the RetroArch cores its Play version ships. */
     @Command
-    fun appAccess(invoke: Invoke) {
+    fun appAccess(invoke: Invoke) = inBackground(invoke) {
         val name = invoke.getArgs().getString("package") ?: ""
         try {
             val info = activity.packageManager.getPackageInfo(name, PackageManager.GET_PERMISSIONS)
@@ -443,7 +447,7 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
 
     /** Whether the player already allowed the private folder of an emulator. */
     @Command
-    fun appFolderAllowed(invoke: Invoke) {
+    fun appFolderAllowed(invoke: Invoke) = inBackground(invoke) {
         val name = invoke.getArgs().getString("package") ?: ""
         val allowed = AppFolder.allowed(activity.contentResolver, name)?.let {
             runCatching { AppFolder.cores(activity.contentResolver, it) }.isSuccess
@@ -500,34 +504,27 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
 
     /** Copies a file of GameUnite into the private folder of an emulator. */
     @Command
-    fun putAppFile(invoke: Invoke) {
+    fun putAppFile(invoke: Invoke) = inBackground(invoke) {
         val args = invoke.getArgs()
         val name = args.getString("package") ?: ""
         val tree = AppFolder.allowed(activity.contentResolver, name)
         if (tree == null) {
             invoke.reject("the folder of $name is not allowed")
-            return
+            return@inBackground
         }
-        // Commands run on the interface's thread, and a core can be 100 MB.
-        Thread {
-            try {
-                AppFolder.put(
-                    activity.contentResolver,
-                    tree,
-                    args.getString("folder") ?: "",
-                    args.getString("name") ?: "",
-                    java.io.File(args.getString("path") ?: "")
-                )
-                invoke.resolve()
-            } catch (e: Exception) {
-                invoke.reject(e.message ?: "the file could not be copied")
-            }
-        }.start()
+        AppFolder.put(
+            activity.contentResolver,
+            tree,
+            args.getString("folder") ?: "",
+            args.getString("name") ?: "",
+            java.io.File(args.getString("path") ?: "")
+        )
+        invoke.resolve()
     }
 
     /** Launchable apps (phone and Android TV launchers), one entry per package. */
     @Command
-    fun apps(invoke: Invoke) {
+    fun apps(invoke: Invoke) = inBackground(invoke) {
         try {
             val pm = activity.packageManager
             val found = mutableListOf<Apps.Candidate>()
@@ -575,7 +572,7 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
 
     /** Writes the icon (256 px) and, when the app has one, its TV banner as PNG files. */
     @Command
-    fun appIcon(invoke: Invoke) {
+    fun appIcon(invoke: Invoke) = inBackground(invoke) {
         try {
             val args = invoke.getArgs()
             val packageName = args.getString("package")
@@ -650,7 +647,7 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
 
     /** Direct children of a document in a picked tree (name, document URI, size, date). */
     @Command
-    fun listTree(invoke: Invoke) {
+    fun listTree(invoke: Invoke) = inBackground(invoke) {
         val args = invoke.getArgs()
         try {
             val tree = Uri.parse(args.getString("tree"))
@@ -663,7 +660,7 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
 
     /** The first `n` bytes of a document, for content recognition. */
     @Command
-    fun readHead(invoke: Invoke) {
+    fun readHead(invoke: Invoke) = inBackground(invoke) {
         val args = invoke.getArgs()
         val n = args.optInt("n", 65536).coerceIn(0, 4 * 1024 * 1024)
         try {
@@ -685,7 +682,7 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
      * a disc image's folders need to read anywhere in the file.
      */
     @Command
-    fun openDocument(invoke: Invoke) {
+    fun openDocument(invoke: Invoke) = inBackground(invoke) {
         try {
             val document = Uri.parse(invoke.getArgs().getString("document"))
             val fd = activity.contentResolver.openFileDescriptor(document, "r")?.detachFd()
@@ -697,7 +694,7 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
 
     /** The local path behind a document, when the provider is internal or SD storage. */
     @Command
-    fun filePath(invoke: Invoke) {
+    fun filePath(invoke: Invoke) = inBackground(invoke) {
         val uri = Uri.parse(invoke.getArgs().getString("document"))
         invoke.resolveObject(mapOf("path" to Saf.localPath(uri)))
     }
