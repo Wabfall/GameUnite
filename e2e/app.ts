@@ -370,7 +370,8 @@ export async function start(
 
 export async function stop(r: Running): Promise<void> {
   await r.browser.close().catch(() => {});
-  if (r.child.exitCode === null) {
+  // A test that restarts GameUnite has stopped this one already.
+  if (r.child.exitCode === null && r.child.signalCode === null) {
     const ended = new Promise((res) => r.child.once("exit", res));
     r.child.kill();
     await Promise.race([ended, new Promise((res) => setTimeout(res, 5000))]);
@@ -388,8 +389,11 @@ export const test = base.extend<{
   env: Record<string, string>;
   /** Extra WebView2 switches (`--lang=pl`: the language Windows would give). */
   browserArgs: string[];
-  /** A clean PC: no settings.json, no setup.json, an empty library and its own home folder. */
+  /** A clean PC: an empty setup state, an empty library and its own home folder. */
   fresh: boolean;
+  /** The very first start: an empty data folder, nothing written for GameUnite to find. `fresh`
+   * writes the setup's file itself, so it cannot tell whether GameUnite decides to open it. */
+  untouched: boolean;
   gu: Gu;
 }>({
   settings: [{}, { option: true }],
@@ -402,10 +406,16 @@ export const test = base.extend<{
   browserArgs: [[], { option: true }],
   roms: [{}, { option: true }],
   fresh: [false, { option: true }],
-  gu: async ({ settings, files, roms, videos, env, browserArgs, fresh }, use, info) => {
+  untouched: [false, { option: true }],
+  gu: async ({ settings, files, roms, videos, env, browserArgs, fresh, untouched }, use, info) => {
     const root = mkdtempSync(join(tmpdir(), "gu-e2e-"));
     const fx = makeFixture(root, settings, videos);
     let home = "";
+    if (untouched) {
+      rmSync(fx.data, { recursive: true, force: true });
+      home = join(root, "home");
+      mkdirSync(home, { recursive: true });
+    }
     if (fresh) {
       // A clean PC: an empty setup state (never answered), no ES-DE, no store, no ROM folder.
       writeFileSync(join(fx.data, "setup.json"), JSON.stringify({ steps: {}, answers: {} }, null, 2));
@@ -455,10 +465,10 @@ export const test = base.extend<{
       writeFileSync(p, data);
     }
     const port = nextPort++;
-    const runEnv = fresh ? { ...env, GAMEUNITE_HOME: home } : env;
+    const runEnv = home ? { ...env, GAMEUNITE_HOME: home } : env;
     const running = await start(fx, port, runEnv, browserArgs);
     const gu = new Gu(running.page, fx, running.child);
-    if (fresh) {
+    if (fresh || untouched) {
       // A clean install opens on the setup, with the focus on its content.
       await expect(running.page.locator(".setup")).toBeVisible({ timeout: 20_000 });
     } else {
