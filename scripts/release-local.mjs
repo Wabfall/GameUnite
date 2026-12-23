@@ -2,8 +2,9 @@
 // Builds GameUnite for one platform on this machine and adds it to the GitHub release of a tag,
 // like `.github/workflows/release.yml`, without GitHub Actions. Each machine adds its platform
 // to a draft release (the PC for Windows, the Mac for macOS, Linux for the AppImage, any of them
-// for Android), then `--publish` makes the release public once every platform is on it: until
-// then no installed copy sees the new version.
+// for Android), then `--publish` checks the files, writes `latest.json` and makes the release
+// public once every platform is on it: until then no installed copy sees the new version. The
+// workflow ends with the same `--publish`, and a platform it could not build can be added here.
 //
 //   node scripts/release-local.mjs <tag> [--platform windows|macos|linux|android] [options]
 //   node scripts/release-local.mjs <tag> --publish
@@ -17,7 +18,8 @@
 //                       each user's own developer credentials)
 //   --pretty-dmg        macOS: lay the DMG window out with Finder (opens Finder windows and needs
 //                       the Automation permission); by default the DMG is built like on CI
-//   --publish           make the draft release public; refused while a platform is missing
+//   --publish           make the draft release public; refused while a platform is missing or a
+//                       signature is wrong
 //   --allow-missing     with --publish: publish anyway (those platforms get no update)
 //
 // Environment (never committed):
@@ -188,23 +190,41 @@ export function repoSlug(url) {
   return m ? `${m[1]}/${m[2]}` : null;
 }
 
-/** One platform's part of latest.json, the same shape as release.yml's `updater/<os>.json`. */
-export function updaterPart({ platform, version, repo, tag, asset, signature }) {
-  const entry = {
-    signature: signature.trim(),
-    url: `https://github.com/${repo}/releases/download/${tag}/${asset}`,
-  };
-  return {
-    version,
-    platforms: Object.fromEntries(UPDATER_KEYS[platform].map((k) => [k, entry])),
-  };
+const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** The file each platform's copies update from, among a release's assets. */
+const UPDATE_FILE = {
+  windows: (v) => new RegExp(`_${v}_x64-setup\\.exe$`),
+  macos: () => /\.app\.tar\.gz$/,
+  linux: (v) => new RegExp(`_${v}_amd64\\.AppImage$`),
+  android: (v) => new RegExp(`^GameUnite-${v}-arm64\\.apk$`),
+};
+
+/** What goes with it: the updater signature, or the APK's checksum. */
+const proofOf = (platform, name) => `${name}.${platform === "android" ? "sha256" : "sig"}`;
+
+/** Which file of a release each platform updates from, and the platforms that lack one (or its
+ * signature). */
+export function updateFiles(names, version) {
+  const files = {};
+  const missing = [];
+  for (const p of PLATFORMS) {
+    const name = names.find((n) => UPDATE_FILE[p](escape(version)).test(n));
+    if (name && names.includes(proofOf(p, name))) files[p] = name;
+    else missing.push(p);
+  }
+  return { files, missing };
 }
 
-/** The platforms of an existing latest.json other than `ownKeys`, as a part, or null. */
-export function otherPlatforms(latest, ownKeys) {
-  if (!latest) return null;
-  const platforms = Object.fromEntries(Object.entries(latest.platforms ?? {}).filter(([k]) => !ownKeys.includes(k)));
-  return Object.keys(platforms).length ? { version: latest.version, platforms } : null;
+/** The one `latest.json` tauri-plugin-updater reads, for every desktop platform.
+ * `signed`: `{ windows: { name, signature }, … }`. */
+export function latestJson({ version, repo, tag, signed, date = new Date() }) {
+  const platforms = {};
+  for (const [p, { name, signature }] of Object.entries(signed)) {
+    const url = `https://github.com/${repo}/releases/download/${tag}/${name}`;
+    for (const key of UPDATER_KEYS[p]) platforms[key] = { signature: signature.trim(), url };
+  }
+  return { version, notes: `GameUnite ${version}`, pub_date: date.toISOString(), platforms };
 }
 
 const SPKI_ED25519 = Buffer.from("302a300506032b6570032100", "hex");
@@ -411,8 +431,6 @@ function newest(dir, re) {
   return files[0] ?? null;
 }
 
-const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
 /** Builds the bundle and returns the files to upload and, for a desktop build, the updater file. */
 function build(opts, version) {
   const p = opts.platform;
@@ -546,7 +564,7 @@ function buildAndroid(env) {
 }
 
 /** Copies the files under target/release-local/<tag>/<platform>/ with their release names. */
-async function collect(opts, built, { version, pubkey, repo }) {
+async function collect(opts, built, { version, pubkey }) {
   step("Collect");
   const out = join(targetDir(), "release-local", opts.tag, opts.platform);
   rmSync(out, { recursive: true, force: true });
@@ -558,7 +576,6 @@ async function collect(opts, built, { version, pubkey, repo }) {
     copyFileSync(f, join(out, name));
     files.push(join(out, name));
   }
-  let part = null;
   let sha = null;
   if (built.updater) {
     const sig = readFileSync(`${built.updater}.sig`, "utf8");
@@ -566,15 +583,6 @@ async function collect(opts, built, { version, pubkey, repo }) {
     if (why && !opts.dryRun) stop(`updater signature: ${why}`);
     if (why) warn(`updater signature: ${why} (a real release stops here)`);
     else console.log("updater signature: matches tauri.conf.json's public key");
-    part = updaterPart({
-      platform: opts.platform,
-      version,
-      repo,
-      tag: opts.tag,
-      asset: basename(built.updater),
-      signature: sig,
-    });
-    writeFileSync(join(out, "updater-part.json"), JSON.stringify(part, null, 2) + "\n");
   } else {
     const apk = files[0];
     sha = await sha256(apk);
@@ -582,10 +590,10 @@ async function collect(opts, built, { version, pubkey, repo }) {
     files.push(`${apk}.sha256`);
   }
   for (const f of files) console.log(`  ${basename(f)}  ${(statSync(f).size / 1e6).toFixed(1)} MB`);
-  return { out, files, part, sha };
+  return { out, files, sha };
 }
 
-/** Uploads to the draft release (created if needed) and merges latest.json. */
+/** Uploads to the draft release, created if needed. `latest.json` comes with `--publish`. */
 export function publishPlatform(opts, collected, { version, repo }) {
   step(`Upload to ${repo} ${opts.tag}`);
   let rel = releaseInfo(repo, opts.tag);
@@ -601,27 +609,7 @@ export function publishPlatform(opts, collected, { version, repo }) {
   }
   gh(["release", "upload", opts.tag, "-R", repo, "--clobber", ...collected.files]);
 
-  if (collected.part) {
-    const tmp = mkdtempSync(join(tmpdir(), "gu-release-"));
-    try {
-      let latest = null;
-      if (rel.assets.some((a) => a.name === "latest.json")) {
-        gh(["release", "download", opts.tag, "-R", repo, "-p", "latest.json", "-D", tmp]);
-        latest = JSON.parse(readFileSync(join(tmp, "latest.json"), "utf8"));
-        rmSync(join(tmp, "latest.json"));
-      }
-      const parts = join(tmp, "parts");
-      mkdirSync(parts);
-      const others = otherPlatforms(latest, UPDATER_KEYS[opts.platform]);
-      if (others) writeFileSync(join(parts, "release.json"), JSON.stringify(others));
-      writeFileSync(join(parts, `${opts.platform}.json`), JSON.stringify(collected.part));
-      const latestFile = join(tmp, "latest.json");
-      run(process.execPath, [join(root, ".github/scripts/merge-latest.mjs"), parts, latestFile]);
-      gh(["release", "upload", opts.tag, "-R", repo, "--clobber", latestFile]);
-    } finally {
-      rmSync(tmp, { recursive: true, force: true });
-    }
-  } else {
+  if (collected.sha) {
     // Android: the APK's SHA-256 in the notes, as release.yml writes it.
     const name = basename(collected.files[0]);
     const line = `Android arm64 APK: \`${name}\` (SHA-256: \`${collected.sha}\`)`;
@@ -634,38 +622,46 @@ export function publishPlatform(opts, collected, { version, repo }) {
   }
 }
 
-/** Makes the draft public, after saying which platforms are on it. */
-export function publishRelease(opts, { repo }) {
+/** Why a downloaded release file must not be offered, or null. */
+export async function checkFile(platform, file, pubkey) {
+  const proof = readFileSync(proofOf(platform, file), "utf8");
+  if (platform !== "android") return checkSignature(file, proof, pubkey);
+  return proof.split(/\s+/)[0] === (await sha256(file)) ? null : "the SHA-256 does not match the file";
+}
+
+/** Checks every platform's file, writes latest.json and makes the draft public. */
+export async function publishRelease(opts, { version, pubkey, repo }) {
   step(`Publish ${repo} ${opts.tag}`);
+  if (opts.tag !== `v${version}`) stop(`this checkout is ${version}, not ${opts.tag}: git checkout ${opts.tag}`);
   const rel = releaseInfo(repo, opts.tag) ?? stop(`no release ${opts.tag} on ${repo}`);
-  const names = rel.assets.map((a) => a.name);
-  let latest = null;
-  if (names.includes("latest.json")) {
-    const tmp = mkdtempSync(join(tmpdir(), "gu-release-"));
-    gh(["release", "download", opts.tag, "-R", repo, "-p", "latest.json", "-D", tmp]);
-    latest = JSON.parse(readFileSync(join(tmp, "latest.json"), "utf8"));
-    rmSync(tmp, { recursive: true, force: true });
-  }
-  const missing = [];
-  for (const [p, keys] of Object.entries(UPDATER_KEYS)) {
-    const ok = keys.every((k) => latest?.platforms?.[k]);
-    console.log(`  ${p.padEnd(8)} ${ok ? "in latest.json" : "MISSING"}`);
-    if (!ok) missing.push(p);
-  }
-  const apk = names.some((n) => n.endsWith("-arm64.apk"));
-  console.log(`  ${"android".padEnd(8)} ${apk ? "APK attached" : "MISSING"}`);
-  if (!apk) missing.push("android");
-  if (!rel.isDraft) {
-    console.log(`${opts.tag} is already public.`);
-    return;
-  }
+  const { files, missing } = updateFiles(rel.assets.map((a) => a.name), version);
   if (missing.length && !opts.allowMissing) {
     stop(`not published: ${missing.join(", ")} missing (add them, or --allow-missing to publish anyway)`);
   }
   if (missing.length) {
     warn(`publishing without ${missing.join(", ")}: those copies get no update from this release`);
   }
-  gh(["release", "edit", opts.tag, "-R", repo, "--draft=false"]);
+
+  const tmp = mkdtempSync(join(tmpdir(), "gu-release-"));
+  try {
+    const signed = {};
+    const wrong = [];
+    for (const [p, name] of Object.entries(files)) {
+      const patterns = [name, proofOf(p, name)].flatMap((n) => ["-p", n]);
+      gh(["release", "download", opts.tag, "-R", repo, "-D", tmp, ...patterns]);
+      const why = await checkFile(p, join(tmp, name), pubkey);
+      console.log(`  ${p.padEnd(8)} ${why ?? "checked"}  ${name}`);
+      if (why) wrong.push(`${name}: ${why}`);
+      else if (p !== "android") signed[p] = { name, signature: readFileSync(join(tmp, `${name}.sig`), "utf8") };
+    }
+    if (wrong.length) stop(`not published:\n  - ${wrong.join("\n  - ")}`);
+    const latest = join(tmp, "latest.json");
+    writeFileSync(latest, JSON.stringify(latestJson({ version, repo, tag: opts.tag, signed }), null, 2) + "\n");
+    gh(["release", "upload", opts.tag, "-R", repo, "--clobber", latest]);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+  if (rel.isDraft) gh(["release", "edit", opts.tag, "-R", repo, "--draft=false"]);
   console.log(`${opts.tag} is public${rel.isPrerelease ? " (pre-release: offered to pre-release copies only)" : ""}.`);
 }
 
@@ -674,7 +670,7 @@ async function main() {
   const config = readConfig();
   if (opts.publish) {
     if (output("gh", ["auth", "status"]) === null) stop("the GitHub CLI is not signed in: gh auth login");
-    publishRelease(opts, config);
+    await publishRelease(opts, config);
     return;
   }
   opts.platform ??= hostPlatform();

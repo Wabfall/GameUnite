@@ -1,9 +1,14 @@
 name: Release
 
 # Windows NSIS installer, macOS universal DMG (M3.1), Linux AppImage (L3.4) and the signed
-# Android APK (A3.1), with updater artifacts. Each desktop job leaves its part of the updater
-# manifest as an artifact; the `updater-manifest` job merges them into one `latest.json` on the
-# release, so every platform finds itself in the same file (the jobs used to overwrite it).
+# Android APK (A3.1), with updater artifacts.
+#
+# All or nothing: `ready` checks the tagged code and creates a draft release, each job adds its
+# files to it, and `publish` makes it public once every platform is there and every signature
+# holds. Until then no installed copy sees the version (0.5.0-rc.5 went out without macOS nor
+# `latest.json`: GitHub had no Mac free). A job that found no machine runs again by itself
+# (rerun-no-runner.yml), or its platform is built on a machine of ours, onto the same draft:
+# `node scripts/release-local.mjs <tag> --platform macos`, then `--publish`.
 #
 # Secrets (never committed; same updater key as Windows):
 #   TAURI_SIGNING_PRIVATE_KEY          content of the updater private key file
@@ -24,7 +29,24 @@ permissions:
   contents: write
 
 jobs:
+  ready:
+    # On a manual run there is no tag and nothing to publish: it only lets the builds go.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    permissions:
+      contents: write
+      checks: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: The code is checked, the draft release is created
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release-ready.mjs "$GITHUB_REF_NAME"
+
   windows:
+    needs: ready
     # The per-user NSIS installer (no administrator rights) and its updater signature. Tauri 2
     # signs the installer itself (`createUpdaterArtifacts: true` in tauri.conf.json): the updater
     # downloads that same `-setup.exe` and runs it in passive mode.
@@ -55,24 +77,13 @@ jobs:
           GU_SS_DEVPASSWORD: ${{ secrets.GU_SS_DEVPASSWORD }}
         run: npm run tauri build
 
-      - name: Collect the installer and the updater manifest part
+      - name: Collect the installer
         shell: bash
         run: |
           set -euo pipefail
           SETUP=$(ls target/release/bundle/nsis/*-setup.exe | head -n1)
-          mkdir -p dist updater
+          mkdir -p dist
           cp "$SETUP" "$SETUP.sig" dist/
-          node - "$SETUP" <<'NODE'
-          const fs = require("fs");
-          const setup = process.argv[2];
-          const version = require("./src-tauri/tauri.conf.json").version;
-          const asset = setup.split(/[\\/]/).pop();
-          const entry = {
-            signature: fs.readFileSync(`${setup}.sig`, "utf8").trim(),
-            url: `https://github.com/${process.env.GITHUB_REPOSITORY}/releases/download/${process.env.GITHUB_REF_NAME}/${asset}`,
-          };
-          fs.writeFileSync("updater/windows.json", JSON.stringify({ version, platforms: { "windows-x86_64": entry } }, null, 2) + "\n");
-          NODE
           ls -l dist
 
       - uses: actions/upload-artifact@v7
@@ -81,31 +92,16 @@ jobs:
           path: dist/*
           if-no-files-found: error
           retention-days: 7
-      - uses: actions/upload-artifact@v7
-        if: startsWith(github.ref, 'refs/tags/')
-        with:
-          name: updater-windows
-          path: updater/windows.json
-          if-no-files-found: error
-          retention-days: 7
 
-      - name: Publish on the release
+      - name: Add to the draft release
         if: startsWith(github.ref, 'refs/tags/')
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          # A version with a suffix (0.5.0-rc.2) is a pre-release: never GitHub's "latest", so only
-          # copies of a pre-release are offered it (src-tauri/src/releases.rs).
-          PRE: ${{ contains(github.ref_name, '-') && '--prerelease' || '' }}
-        run: |
-          set -euo pipefail
-          VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || \
-            gh release create "$GITHUB_REF_NAME" $PRE --title "GameUnite $VERSION" --generate-notes || \
-            gh release view "$GITHUB_REF_NAME" >/dev/null
-          gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+        run: gh release upload "$GITHUB_REF_NAME" dist/* --clobber
 
   macos:
+    needs: ready
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
@@ -139,7 +135,7 @@ jobs:
           GU_SS_DEVPASSWORD: ${{ secrets.GU_SS_DEVPASSWORD }}
         run: npm run tauri build -- --target universal-apple-darwin --config '{"bundle":{"createUpdaterArtifacts":true}}'
 
-      - name: Collect artifacts and write latest.json
+      - name: Collect artifacts
         shell: bash
         run: |
           set -euo pipefail
@@ -149,25 +145,6 @@ jobs:
           SIG="${APP_TGZ}.sig"
           mkdir -p dist
           cp "$DMG" "$APP_TGZ" "$SIG" dist/
-          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
-            node - "$APP_TGZ" "$SIG" <<'NODE'
-          const fs = require("fs");
-          const [appTgz, sigPath] = process.argv.slice(2);
-          const version = require("./src-tauri/tauri.conf.json").version;
-          const asset = appTgz.split("/").pop();
-          // The updater looks for `darwin-aarch64` or `darwin-x86_64` (tauri-plugin-updater
-          // `target()`), never `darwin-universal`: the universal archive serves both.
-          const entry = {
-            signature: fs.readFileSync(sigPath, "utf8").trim(),
-            url: `https://github.com/${process.env.GITHUB_REPOSITORY}/releases/download/${process.env.GITHUB_REF_NAME}/${asset}`,
-          };
-          fs.mkdirSync("updater", { recursive: true });
-          fs.writeFileSync(
-            "updater/darwin.json",
-            JSON.stringify({ version, platforms: { "darwin-aarch64": entry, "darwin-x86_64": entry } }, null, 2) + "\n",
-          );
-          NODE
-          fi
           ls -lh dist
 
       # Also on tag runs, so a broken release can be diagnosed from the run itself.
@@ -177,35 +154,16 @@ jobs:
           path: dist/*
           if-no-files-found: error
           retention-days: 7
-      - uses: actions/upload-artifact@v7
-        if: startsWith(github.ref, 'refs/tags/')
-        with:
-          name: updater-darwin
-          path: updater/darwin.json
-          if-no-files-found: error
-          retention-days: 7
 
-      # A tag run publishes on the tag's release, creating it if it does not exist
-      # yet (Windows assets may be uploaded to the same release later).
-      - name: Publish GitHub release
+      - name: Add to the draft release
         if: startsWith(github.ref, 'refs/tags/')
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          # A version with a suffix (0.5.0-rc.2) is a pre-release: never GitHub's "latest", so only
-          # copies of a pre-release are offered it (src-tauri/src/releases.rs).
-          PRE: ${{ contains(github.ref_name, '-') && '--prerelease' || '' }}
-        run: |
-          set -euo pipefail
-          VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || \
-            gh release create "$GITHUB_REF_NAME" $PRE \
-              --title "GameUnite $VERSION" \
-              --notes "macOS universal DMG (ad-hoc signed, not notarized). First launch: System Settings > Privacy & Security > Open Anyway." || \
-            gh release view "$GITHUB_REF_NAME" >/dev/null
-          gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+        run: gh release upload "$GITHUB_REF_NAME" dist/* --clobber
 
   linux-appimage:
+    needs: ready
     # The oldest Ubuntu with WebKitGTK 4.1 packages: the AppImage runs on SteamOS and
     # older distributions (checked against SteamOS in L3.4 Step 1).
     runs-on: ubuntu-22.04
@@ -247,45 +205,16 @@ jobs:
             target/release/bundle/appimage/*.AppImage.sig
           if-no-files-found: error
           retention-days: 7
-      - name: Updater manifest part for Linux
-        if: startsWith(github.ref, 'refs/tags/')
-        run: |
-          python - <<'PY'
-          import glob, json, os, subprocess
-          version = subprocess.check_output(
-              ["node", "-p", "require('./src-tauri/tauri.conf.json').version"], text=True
-          ).strip()
-          appimage = glob.glob("target/release/bundle/appimage/*.AppImage")[0]
-          signature = open(appimage + ".sig", encoding="utf-8").read().strip()
-          tag = os.environ["GITHUB_REF_NAME"]
-          repo = os.environ["GITHUB_REPOSITORY"]
-          url = f"https://github.com/{repo}/releases/download/{tag}/{os.path.basename(appimage)}"
-          data = {"version": version, "platforms": {"linux-x86_64": {"signature": signature, "url": url}}}
-          os.makedirs("updater", exist_ok=True)
-          open("updater/linux.json", "w", encoding="utf-8").write(json.dumps(data, indent=2) + "\n")
-          PY
-      - uses: actions/upload-artifact@v7
-        if: startsWith(github.ref, 'refs/tags/')
-        with:
-          name: updater-linux
-          path: updater/linux.json
-          if-no-files-found: error
-          retention-days: 7
-      # A manual run has no tag: it must not create a release named after the branch.
-      - name: Publish the release
+      - name: Add to the draft release
         if: startsWith(github.ref, 'refs/tags/')
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # A version with a suffix (0.5.0-rc.2) is a pre-release: never GitHub's "latest", so only
-          # copies of a pre-release are offered it (src-tauri/src/releases.rs).
-          PRE: ${{ contains(github.ref_name, '-') && '--prerelease' || '' }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          tag="${GITHUB_REF_NAME}"
-          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" $PRE --generate-notes || gh release view "$tag" >/dev/null
-          gh release upload "$tag" target/release/bundle/appimage/*.AppImage \
+          gh release upload "$GITHUB_REF_NAME" target/release/bundle/appimage/*.AppImage \
             target/release/bundle/appimage/*.AppImage.sig --clobber
 
   android-apk:
+    needs: ready
     # arm64 only: every handheld, phone and TV box in the plan is arm64. The release build fails
     # without the keystore secrets when a tag is pushed, which is what we want: an unsigned APK
     # cannot update an installed one.
@@ -383,44 +312,32 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      # The other jobs may have created the release already; keep their notes and add ours.
-      - name: Publish the APK on the release
+      - name: Add the APK to the draft release, its SHA-256 to the notes
         if: startsWith(github.ref, 'refs/tags/')
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # A version with a suffix (0.5.0-rc.2) is a pre-release: never GitHub's "latest", so only
-          # copies of a pre-release are offered it (src-tauri/src/releases.rs).
-          PRE: ${{ contains(github.ref_name, '-') && '--prerelease' || '' }}
         run: |
           set -euo pipefail
           TAG="${GITHUB_REF_NAME}"
           OUT="${{ steps.apk.outputs.name }}"
           SHA=$(cut -d' ' -f1 "$OUT.sha256")
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" $PRE --generate-notes || gh release view "$TAG" >/dev/null
           gh release upload "$TAG" "$OUT" "$OUT.sha256" --clobber
           BODY=$(gh release view "$TAG" --json body -q .body)
           gh release edit "$TAG" --notes "$BODY
 
           Android arm64 APK: \`$OUT\` (SHA-256: \`$SHA\`)"
 
-  updater-manifest:
-    # One `latest.json` for every desktop platform, written once all three are on the release.
+  publish:
+    # Every platform is on the draft: its files are checked against their signatures, `latest.json`
+    # is written, and the release becomes public. Skipped while a job above has not passed.
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [windows, macos, linux-appimage]
+    needs: [windows, macos, linux-appimage, android-apk]
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: updater-*
-          path: updater
-          merge-multiple: true
-      - name: Merge and publish latest.json
+      - name: Check the files, write latest.json, publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          node .github/scripts/merge-latest.mjs updater latest.json
-          cat latest.json
-          gh release upload "$GITHUB_REF_NAME" latest.json --clobber
+        run: node scripts/release-local.mjs "$GITHUB_REF_NAME" --publish
