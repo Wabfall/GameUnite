@@ -288,6 +288,10 @@ jobs:
           NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
           ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
         run: npm run tauri android build -- --apk --debug
+      # After the build, which writes the list of Gradle projects.
+      - name: Unit tests of the Android plugin
+        working-directory: src-tauri/gen/android
+        run: ./gradlew :gu-android:testDebugUnitTest
       - uses: actions/upload-artifact@v7
         with:
           name: gameunite-android-debug

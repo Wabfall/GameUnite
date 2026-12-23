@@ -39,6 +39,8 @@ pub fn android_resumed(app: AppHandle) -> Result<(), String> {
     {
         use tauri::Manager;
         let state = app.state::<crate::state::AppState>();
+        // The player may have installed or removed an app meanwhile.
+        forget_apps();
         state.on_app_resumed();
         // Android cut the network while the app was away: postponed images are tried now.
         state.wake_scraper();
@@ -54,12 +56,12 @@ pub fn android_resumed(app: AppHandle) -> Result<(), String> {
     }
 }
 
-/// Asked for each command of each console: Android's answer is kept a moment.
+/// Both are asked for each command of each console, and Android is slow to list hundreds of apps:
+/// its answers are kept a moment.
 #[cfg(target_os = "android")]
-type KnownAccess = (std::time::Instant, String, Option<gu_launcher::AppAccess>);
-
+static PACKAGES: gu_app::android::Kept<Vec<String>> = gu_app::android::Kept::new();
 #[cfg(target_os = "android")]
-static ACCESS: std::sync::Mutex<Option<KnownAccess>> = std::sync::Mutex::new(None);
+static ACCESS: gu_app::android::Kept<gu_launcher::AppAccess> = gu_app::android::Kept::new();
 
 /// Android's package manager behind `HostEnv`: `androidpackage` find rules.
 #[cfg(target_os = "android")]
@@ -98,40 +100,26 @@ pub fn host_env(app: AppHandle) -> std::sync::Arc<dyn gu_launcher::HostEnv> {
         }
 
         fn installed_packages(&self) -> Vec<String> {
-            // No cache: an emulator installed through A2.2 must be seen without a restart.
-            match self.app.gu_android().packages() {
-                Ok(packages) => packages,
-                Err(e) => {
-                    tracing::warn!("installed packages: {e}");
-                    Vec::new()
-                }
-            }
+            let packages = PACKAGES.get("", || {
+                let packages = self.app.gu_android().packages();
+                packages
+                    .map_err(|e| tracing::warn!("installed packages: {e}"))
+                    .ok()
+            });
+            packages.unwrap_or_default()
         }
 
         fn app_access(&self, package: &str) -> Option<gu_launcher::AppAccess> {
-            const KEPT: std::time::Duration = std::time::Duration::from_secs(2);
-            let mut known = ACCESS.lock().unwrap_or_else(|e| e.into_inner());
-            if let Some((at, name, access)) = known.as_ref() {
-                if name == package && at.elapsed() < KEPT {
-                    return access.clone();
-                }
-            }
-            let access = self
-                .app
-                .gu_android()
-                .app_access(package)
-                .map(|v| gu_launcher::AppAccess {
-                    reads_files: v.reads_files,
-                    cores: v.cores,
-                })
-                .map_err(|e| tracing::warn!("access of {package}: {e}"))
-                .ok();
-            *known = Some((
-                std::time::Instant::now(),
-                package.to_string(),
-                access.clone(),
-            ));
-            access
+            ACCESS.get(package, || {
+                let access = self.app.gu_android().app_access(package);
+                access
+                    .map(|v| gu_launcher::AppAccess {
+                        reads_files: v.reads_files,
+                        cores: v.cores,
+                    })
+                    .map_err(|e| tracing::warn!("access of {package}: {e}"))
+                    .ok()
+            })
         }
     }
 
@@ -273,7 +261,10 @@ pub fn android_install_host(
         fn install_result(&self, package: &str) -> Option<InstallEnd> {
             let end = self.0.gu_android().install_state(package).ok()?.result?;
             Some(match end.as_str() {
-                "installed" => InstallEnd::Installed,
+                "installed" => {
+                    forget_apps();
+                    InstallEnd::Installed
+                }
                 "declined" => InstallEnd::Declined,
                 other => InstallEnd::Failed(other.trim_start_matches("failed: ").to_string()),
             })
@@ -383,7 +374,7 @@ pub fn retroarch_allowed(app: AppHandle, ask: bool) -> Result<bool, String> {
             return Ok(false);
         }
         let answer = app.gu_android().allow_app_folder(&package);
-        forget_access();
+        forget_apps();
         Ok(answer
             .map_err(|e| tracing::info!("RetroArch's folder: {e}"))
             .is_ok())
@@ -422,8 +413,9 @@ pub fn retroarch_install_cores(app: AppHandle, core: Option<String>) -> Result<b
 }
 
 #[cfg(target_os = "android")]
-fn forget_access() {
-    *ACCESS.lock().unwrap_or_else(|e| e.into_inner()) = None;
+fn forget_apps() {
+    PACKAGES.forget();
+    ACCESS.forget();
 }
 
 /// Every console with games gets its core, without a word, once the player opened RetroArch's
@@ -494,7 +486,7 @@ fn install_cores(app: &AppHandle, package: &str, cores: &[String]) -> bool {
             tracing::warn!("RetroArch core {core}: {e}");
             all = false;
         }
-        forget_access();
+        forget_apps();
     }
     all
 }

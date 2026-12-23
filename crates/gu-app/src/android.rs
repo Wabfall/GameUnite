@@ -17,6 +17,45 @@ use std::time::{Duration, Instant};
 pub const QUICK_EXIT: Duration = Duration::from_secs(5);
 pub const CLOSED_RIGHT_AWAY: &str = "The emulator closed right away";
 
+/// An answer of Android kept for a moment. Threads that ask together wait for one answer: the
+/// questions of an import and of a launch would otherwise follow each other without end.
+pub struct Kept<T>(Mutex<Option<(Instant, String, T)>>);
+
+impl<T: Clone> Kept<T> {
+    const FOR: Duration = Duration::from_secs(2);
+
+    pub const fn new() -> Self {
+        Self(Mutex::new(None))
+    }
+
+    /// The answer about `name`: the last one while it is fresh, else `ask`'s. No answer is not
+    /// kept.
+    pub fn get(&self, name: &str, ask: impl FnOnce() -> Option<T>) -> Option<T> {
+        let mut kept = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((at, about, answer)) = kept.as_ref() {
+            if about == name && at.elapsed() < Self::FOR {
+                return Some(answer.clone());
+            }
+        }
+        let answer = ask();
+        *kept = answer
+            .clone()
+            .map(|answer| (Instant::now(), name.to_string(), answer));
+        answer
+    }
+
+    /// Something was installed, removed or allowed.
+    pub fn forget(&self) {
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+}
+
+impl<T: Clone> Default for Kept<T> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// What only Android can do for a launch: start an intent and read usage stats.
 ///
 /// The Tauri plugin implements it; tests use a fake.
@@ -383,6 +422,39 @@ mod tests {
     use gu_launcher::{Extra, Flag};
     use std::collections::BTreeMap;
     use std::sync::Mutex;
+
+    #[test]
+    fn an_answer_is_asked_once_for_many_consoles() {
+        let kept = Kept::new();
+        let asked = std::sync::atomic::AtomicUsize::new(0);
+        let ask = || {
+            asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            std::thread::sleep(Duration::from_millis(20));
+            Some(vec!["com.retroarch".to_string()])
+        };
+        // An import and a launch look for the emulators of every console at the same time.
+        std::thread::scope(|s| {
+            for _ in 0..4 {
+                s.spawn(|| {
+                    for _ in 0..25 {
+                        assert_eq!(kept.get("", ask).unwrap(), ["com.retroarch"]);
+                    }
+                });
+            }
+        });
+        assert_eq!(asked.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn an_answer_is_asked_again_when_it_may_have_changed() {
+        let kept = Kept::new();
+        assert_eq!(kept.get("a", || None::<u8>), None);
+        assert_eq!(kept.get("a", || Some(1)), Some(1), "no answer is not kept");
+        assert_eq!(kept.get("a", || Some(2)), Some(1));
+        assert_eq!(kept.get("b", || Some(3)), Some(3), "another app");
+        kept.forget();
+        assert_eq!(kept.get("b", || Some(4)), Some(4));
+    }
 
     #[derive(Default)]
     struct FakeHost {
