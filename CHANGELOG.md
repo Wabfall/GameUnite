@@ -7,6 +7,7 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 ### Fixed
 
 - The setup opens by itself on a first start again: rc.5 took a new device for one already set up.
+- The setup no longer comes back at every start when no ROM folder was chosen, with PC or Android games only.
 
 ## 0.5.0-rc.5 (release candidate, 23 December 2026)
 
