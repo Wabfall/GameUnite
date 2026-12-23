@@ -92,6 +92,8 @@ test.describe("fingers or pad: the last one used decides", () => {
     await expect(gu.page.locator(".hints")).toBeVisible();
     await expect(gu.page.locator("[data-gpage]")).toHaveCount(0);
 
+    // Where emulators are missing (Windows' runners), the notice about them comes first.
+    for (let i = 0; i < 3 && !(await gu.focused.getAttribute("data-g")); i++) await gu.nav("down");
     await gu.nav("accept");
     await expect(gu.page.locator("[data-gpage]")).toHaveCount(1);
     await hand.tapAt([190, 700]);
