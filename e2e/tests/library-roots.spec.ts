@@ -45,12 +45,12 @@ test.describe("library roots", () => {
     await openLibrarySettings(gu);
     await expect(item(gu, "unrecognised")).toContainText("1");
     await item(gu, "unrecognised").click();
-    const row = gu.view.locator(".set-item[data-unknown]");
+    const row = gu.view.locator("[data-unknown]");
     await expect(row).toHaveCount(1);
     await expect(row).toHaveAttribute("data-unknown", /Divers$/);
-    await row.click();
+    await row.locator('[data-act="other"]').click();
     await gu.pick("Super Nintendo");
-    await expect(gu.view.locator(".set-item[data-unknown]")).toHaveCount(0, { timeout: 15_000 });
+    await expect(gu.view.locator("[data-unknown]")).toHaveCount(0, { timeout: 15_000 });
     await expect(gu.view.getByText("Tout a été reconnu")).toBeVisible();
 
     // Remembered in the settings, by folder name.

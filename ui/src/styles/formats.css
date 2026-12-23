@@ -57,7 +57,10 @@
 :root[data-format="pocket"] .set-sec,
 :root[data-format="pocket"] .set-item {
   padding: 9px 12px;
-  font-size: calc(13px * var(--fs));
+  font-size: calc(16px * var(--fs));
+}
+:root[data-format="pocket"] .set-item small {
+  font-size: calc(14px * var(--fs));
 }
 
 /* ---- medium: handhelds, Fold unfolded sideways (height 480-759) ---- */
@@ -359,6 +362,9 @@
 :root[data-format="narrow"] .set-sec,
 :root[data-format="narrow"] .set-item {
   padding: 11px 12px;
+  font-size: calc(16px * var(--fs));
+}
+:root[data-format="narrow"] .set-item small {
   font-size: calc(14px * var(--fs));
 }
 /* Game folders: path, then its details, one under the other. */
@@ -408,9 +414,6 @@
   gap: 14px;
   padding: 8px 12px;
   font-size: calc(15px * var(--fs));
-}
-:root:is([data-format="narrow"], [data-format="pocket"]) .mi .lock {
-  margin-left: 6px;
 }
 :root:is([data-format="narrow"], [data-format="pocket"]) .mi .toggle {
   width: 46px;
@@ -524,15 +527,6 @@
 /* The tile has the name on it: the caption keeps to the count. */
 :root[data-touch]:is([data-format="narrow"], [data-format="pocket"]) .tile.sys .cap-name {
   display: none;
-}
-/* The letters of a long list keep to the margin, off the covers. */
-:root:is([data-format="narrow"], [data-format="pocket"]) .ruler {
-  right: 2px;
-  width: 13px;
-  font-size: calc(9px * var(--fs));
-}
-:root:is([data-format="narrow"], [data-format="pocket"]) .ruler span.on {
-  padding: 1px 0;
 }
 /* Room for "Played just now" under the tiles: a lane cuts what goes past it. */
 :root[data-format="narrow"] .nrow .lane {

@@ -38,3 +38,21 @@ export function jumpFrom(marks: Mark[], index: number, dir: -1 | 1): number | nu
   const next = marks[i + dir];
   return next ? next.index : null;
 }
+
+const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+
+/** The letters of a phone's ruler: the alphabet, after `#` when some games start with no letter. */
+export function rulerLetters(marks: Mark[]): string[] {
+  return marks.some((m) => m.letter === "#") ? ["#", ...ALPHABET] : ALPHABET;
+}
+
+/** The mark for a place on the ruler (0 at its top, 1 at its bottom): its letter, else the next
+ * one that has games, else the last. */
+export function letterAt(marks: Mark[], letters: string[], ratio: number): Mark | null {
+  const i = Math.max(0, Math.min(letters.length - 1, Math.floor(ratio * letters.length)));
+  for (const l of letters.slice(i)) {
+    const m = marks.find((x) => x.letter === l);
+    if (m) return m;
+  }
+  return marks.at(-1) ?? null;
+}

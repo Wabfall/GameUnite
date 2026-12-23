@@ -178,24 +178,7 @@
   <div class="scroller" bind:this={root}>
     <div class="inner settings">
       <div class="p-head"><h1>{t("settings.title")}</h1></div>
-      <div class="set-cols withhero">
-        <aside class="set-hero" aria-hidden="true">
-          {#if ui.settingsSection === "theme"}
-            <div class="st-preview">
-              <div class="mini"><span><i></i><i></i><i></i><i></i><i></i></span></div>
-              <b class="pv-title">{ui.theme?.name ?? "Salon"}</b>
-              <div class="pv-row"><i></i><i></i><i></i><i></i></div>
-            </div>
-            <h2>{ui.theme?.name ?? "Salon"}</h2>
-            <p>{t("settings.desc.theme")}</p>
-          {:else}
-            <div class="tile-ico">
-              <svg viewBox="0 0 24 24"><path d={SECTION_ICONS[ui.settingsSection]} /></svg>
-            </div>
-            <h2>{t(`settings.sec.${ui.settingsSection}`)}</h2>
-            <p>{t(`settings.desc.${ui.settingsSection}`)}</p>
-          {/if}
-        </aside>
+      <div class="set-cols main">
         <nav class="set-nav">
           {#each sectionGroups(ui.capabilities?.platform) as g (g.id)}
             <div class="set-group">{t(`settings.group.${g.id}`)}</div>
@@ -215,6 +198,17 @@
           {/each}
         </nav>
         <div class="set-panel">
+          <header class="set-head">
+            <h2>{t(`settings.sec.${ui.settingsSection}`)}</h2>
+            <p>{t(`settings.desc.${ui.settingsSection}`)}</p>
+            {#if ui.settingsSection === "theme"}
+              <div class="st-preview" aria-hidden="true">
+                <div class="mini"><span><i></i><i></i><i></i><i></i><i></i></span></div>
+                <b class="pv-title">{ui.theme?.name ?? "Salon"}</b>
+                <div class="pv-row"><i></i><i></i><i></i><i></i></div>
+              </div>
+            {/if}
+          </header>
           {@render details()}
         </div>
       </div>

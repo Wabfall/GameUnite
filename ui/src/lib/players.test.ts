@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { memoLines } from "./players";
+import { memo } from "./players";
 
 describe("hotkeys memo", () => {
   it("lists the shortcuts with the modifier", () => {
-    const lines = memoLines(
+    const { held, keys } = memo(
       {
         modifier: "back",
         menu: "north",
@@ -18,7 +18,9 @@ describe("hotkeys memo", () => {
       },
       (b) => b.toUpperCase(),
     );
-    expect(lines[0]).toBe("BACK + RB · Save");
-    expect(lines).toHaveLength(9);
+    expect(held).toBe("BACK");
+    expect(keys[0]).toEqual(["RB", "Save"]);
+    expect(keys[2][0]).toBe("←");
+    expect(keys).toHaveLength(9);
   });
 });

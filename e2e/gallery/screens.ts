@@ -542,6 +542,14 @@ export const SCREENS: Screen[] = [
     ready: `${VIEW} .inner`,
     go: async (s) => {
       await s.answer("remote_downloads", A.hostDownloads);
+      // Their pages in the library, for the pictures.
+      const pages: Record<string, unknown[]> = {};
+      for (const d of [...A.downloads.items, ...A.downloads.completed]) {
+        const id = await s.game(d.name).catch(() => null);
+        pages[d.name] = id === null ? [] : [{ id, key: d.key, name: d.name, media: ["cover", "fanart"] }];
+      }
+      await s.answerBy("search", "text", pages);
+      await s.answer("install_target", { ...A.installTarget, free: 24 * 1024 ** 3 });
       await s.set({ downloads: s.android ? A.noDownloads : A.downloads, hostDownloads: A.hostDownloads });
       await s.open({ kind: "downloads" });
     },

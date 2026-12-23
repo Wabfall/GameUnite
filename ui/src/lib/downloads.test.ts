@@ -3,7 +3,7 @@ import type { Download } from "./bindings/Download";
 import type { GameSummary } from "./bindings/GameSummary";
 import type { HostDownloadsView } from "./bindings/HostDownloadsView";
 import type { RemoteDownload } from "./bindings/RemoteDownload";
-import { hostDownload, hostDownloadPlace, overall, ringDash, statusLine, tileState } from "./downloads";
+import { hostDownload, hostDownloadPlace, missingSpace, overall, ringDash, statusLine, tileState } from "./downloads";
 import { setLanguage } from "./i18n";
 
 const game = (over: Partial<GameSummary> = {}): GameSummary => ({
@@ -133,5 +133,30 @@ describe("host downloads", () => {
     const g = game({ remoteHost: "h1", remoteGame: "42", key: "remote:h1:42" });
     expect(hostDownloadPlace(g, [host([first, second])])).toBe(2);
     expect(hostDownloadPlace(game({ key: "epic:A" }), [host([first, second])])).toBe(0);
+  });
+});
+
+describe("a drive that is full", () => {
+  const full = {
+    key: "epic:a",
+    name: "Silksong",
+    backend: "legendary",
+    state: { kind: "failed", reason: "No space left on the drive" },
+    progress: { done: 1e9, total: 10e9, speedBps: null, etaS: null },
+    addedAt: 0,
+    finishedAt: null,
+    update: false,
+  } satisfies Download;
+
+  it("says how much is to free, and where", () => {
+    const target = { size: 10e9, folder: "d:\\Jeux", free: 4e9 };
+    expect(missingSpace(full, target)).toEqual({ bytes: 5e9, drive: "D:" });
+    expect(missingSpace(full, { ...target, folder: "/home/games" })?.drive).toBe("/home/games");
+  });
+
+  it("says nothing of it once there is room, or when something else went wrong", () => {
+    expect(missingSpace(full, { size: 10e9, folder: "D:\\", free: 40e9 })).toBeNull();
+    const other = { ...full, state: { kind: "failed", reason: "exit 1" } } satisfies Download;
+    expect(missingSpace(other, { size: 10e9, folder: "D:\\", free: 0 })).toBeNull();
   });
 });

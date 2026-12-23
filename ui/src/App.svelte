@@ -511,7 +511,8 @@
     ui.firstGesture();
     if (ui.modal?.kind === "code") {
       e.preventDefault();
-      if (e.key === "Escape" || e.key === "Backspace") void ui.closeModal();
+      if (e.key === "Escape" || (e.key === "Backspace" && !ui.code.length)) void ui.closeModal();
+      else if (e.key === "Backspace") ui.eraseCode();
       else {
         const k = codeKeyOf(e.key, e.shiftKey);
         if (k) void ui.codeKey(k);
@@ -866,6 +867,12 @@
       document.removeEventListener("contextmenu", onContextMenu);
       cancelPress();
     };
+  });
+
+  // Android: its navigation bar (Back) stays on screen while the fingers are used, out of a game (D51).
+  $effect(() => {
+    const on = !ui.touchOnly || ui.playing !== null;
+    if (ui.capabilities?.platform === "android") void api.setImmersive(on).catch(() => {});
   });
 
   // Android: the orientation setting, at start and whenever it changes.

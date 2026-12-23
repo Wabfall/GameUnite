@@ -5,6 +5,9 @@
   import { badgeUrl, ordered, summary } from "../lib/cheevos";
   import { formatDate } from "../lib/format";
   import { t } from "../lib/i18n";
+  import { ui } from "../lib/ui.svelte";
+
+  const CUP = "M8 4h8v6a4 4 0 01-8 0zM12 14v5M8 20h8M8 6H4.5v1.5A3.5 3.5 0 008 11M16 6h3.5v1.5A3.5 3.5 0 0116 11";
 
   let { progress }: { progress: GameProgress | null } = $props();
   let root = $state<HTMLElement>();
@@ -31,6 +34,24 @@
     });
   });
 
+  /** How far right the detail starts: right under the medal it speaks of. */
+  let under = $state(0);
+  let lane = $state<HTMLElement>();
+  let detail = $state<HTMLElement>();
+
+  function place() {
+    const medal = lane?.querySelector<HTMLElement>(`[data-ach="${selected?.id}"]`);
+    if (!lane || !medal || !detail) return;
+    const start = parseFloat(getComputedStyle(lane).paddingLeft) || 0;
+    const end = lane.clientWidth - start - detail.offsetWidth;
+    under = Math.max(start, Math.min(end, medal.offsetLeft - lane.offsetLeft - lane.scrollLeft));
+  }
+  $effect(() => {
+    void selected;
+    void ui.format;
+    place();
+  });
+
   $effect(() => {
     const el = root;
     if (!el) return;
@@ -43,6 +64,8 @@
   });
 </script>
 
+<svelte:window onresize={place} />
+
 {#if progress && progress.achievements.length}
   <section class="sect cheevos" bind:this={root}>
     <div class="head">
@@ -50,10 +73,11 @@
       <span class="sum">{summary(progress)}</span>
     </div>
     <div class="bar"><i style:width={`${progress.total ? (progress.earned / progress.total) * 100 : 0}%`}></i></div>
-    <div class="lane badges">
+    <div class="lane badges" bind:this={lane} onscroll={place}>
       {#each list as a (a.id)}
         <button
           class="fx ach-badge"
+          class:sel={selected?.id === a.id}
           class:locked={!a.earned}
           data-ach={a.id}
           tabindex="-1"
@@ -63,19 +87,18 @@
           {#if badges[a.id]}
             <img src={badgeUrl(badges[a.id])} alt="" />
           {:else}
-            <span class="badge-ph"></span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={CUP} /></svg>
           {/if}
         </button>
       {/each}
     </div>
     {#if selected}
-      <div class="detail">
-        <div class="top">
-          <strong>{selected.title}</strong>
-          <span class="pts">{selected.points} points</span>
-        </div>
+      <div class="detail" bind:this={detail} style:margin-left="{under}px">
+        <strong>{selected.title} · <span class="pts">{t("cheevos.points", { n: selected.points })}</span></strong>
         {#if selected.description}<p>{selected.description}</p>{/if}
-        <span class="date">{selected.earned ? formatDate(selected.earned) : t("cheevos.locked")}</span>
+        <span class="date">
+          {selected.earned ? t("cheevos.earned_on", { date: formatDate(selected.earned) }) : t("cheevos.locked")}
+        </span>
       </div>
     {/if}
   </section>
@@ -84,20 +107,21 @@
 <style>
   .cheevos {
     gap: 10px;
+    padding-bottom: 28px;
   }
   .head {
     display: flex;
     align-items: baseline;
-    justify-content: space-between;
-    gap: 16px;
+    gap: 20px;
     padding: 0 var(--gr) 0 var(--gl);
   }
   .head h2 {
     padding: 0;
+    font-size: calc(clamp(18px, 2.125vw, 46px) * var(--fs));
   }
   .sum {
     color: var(--fg-dim);
-    font-size: calc(13px * var(--fs));
+    font-size: calc(clamp(14px, 1.375vw, 30px) * var(--fs));
     font-variant-numeric: tabular-nums;
   }
   .bar {
@@ -120,12 +144,13 @@
   }
   .ach-badge {
     flex: none;
-    width: clamp(56px, 5.6vw, 80px);
-    height: clamp(56px, 5.6vw, 80px);
+    width: clamp(60px, 6.5vw, 140px);
+    height: clamp(60px, 6.5vw, 140px);
     padding: 0;
     border: 0;
-    border-radius: calc(12px * var(--rk));
+    border-radius: 21%;
     background: var(--glass);
+    color: var(--fg);
     cursor: pointer;
     outline: none;
     overflow: hidden;
@@ -151,41 +176,41 @@
     height: 100%;
     object-fit: cover;
   }
-  .badge-ph {
+  .ach-badge svg {
+    width: 50%;
+    height: 50%;
+    margin: 25%;
     display: block;
-    width: 100%;
-    height: 100%;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
   .detail {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 6px;
+    box-sizing: border-box;
+    width: min(56vw, 900px);
     min-height: 64px;
-    padding: 0 var(--gr) 0 var(--gl);
-  }
-  .detail .top {
-    display: flex;
-    align-items: baseline;
-    gap: 12px;
   }
   .detail strong {
-    font-family: var(--display);
-    font-size: calc(16px * var(--fs));
-  }
-  .detail .pts {
-    color: var(--fg-dim);
-    font-size: calc(13px * var(--fs));
-    font-variant-numeric: tabular-nums;
+    font: 700 calc(clamp(17px, 1.875vw, 40px) * var(--fs)) / 1.2 var(--display);
   }
   .detail p {
     margin: 0;
-    max-width: 70ch;
-    color: var(--fg-dim);
-    font-size: calc(13.5px * var(--fs));
+    font-size: calc(clamp(15px, 1.375vw, 30px) * var(--fs));
     line-height: 1.45;
+    color: rgba(var(--fg-rgb), 0.86);
   }
   .detail .date {
-    color: var(--fg-faint);
-    font-size: calc(12px * var(--fs));
+    font-size: calc(clamp(14px, 1.25vw, 26px) * var(--fs));
+    color: rgba(var(--fg-rgb), 0.72);
+  }
+  /* On a phone the whole width, wherever the medal is. */
+  :global(:root:is([data-format="narrow"], [data-format="pocket"])) .detail {
+    width: auto;
+    margin: 0 var(--gr) 0 var(--gl) !important;
   }
 </style>

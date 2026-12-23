@@ -19,6 +19,9 @@ real encryption is checked on the device below.
 - [ ] **Remote**: on the TV box, navigate with the direction keys, confirm with OK and go back
       with Back; the on-screen keyboard still accepts typing in a text field. *(for Wabfall)*
 - [ ] **Touch**: scroll the home rows and lists, tap a game, close a page. *(for Wabfall)*
+- [ ] **Android's bar** (D51): touch the screen: the navigation bar shows and the page stops above it
+      (beside it sideways); one Back gesture goes back. Press a button of the pad: the bar leaves and
+      the page takes the whole screen. The keyboard of a text field covers nothing. *(for Wabfall)*
 - [ ] **Home app on**: Settings > Interface > "Use GameUnite as home screen" > "Use GameUnite as
       home screen"; Android opens its home app screen, choose GameUnite there, press Home: it
       comes back to GameUnite. *(for Wabfall)*

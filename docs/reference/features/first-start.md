@@ -30,6 +30,9 @@ FR: D'un appareil vierge au premier jeu, avec la manette seule.
   FR: Sur un téléphone, l'assistant s'ouvre au premier démarrage, et seulement là.
   Test: `src-tauri/src/commands_setup.rs › a_setup_gone_through_without_a_folder_does_not_come_back`
   By hand: `docs/manual-tests/android-a0.md`
+- **P8** The button that goes on is on screen from the start, on a handheld and on a phone held sideways too.
+  FR: Le bouton pour continuer est à l'écran dès le début, sur une console portable et un téléphone couché aussi.
+  Test: `e2e/tests/setup.spec.ts › « Continuer » est à l'écran sur une console portable et un téléphone couché`
 
 ## Out of scope
 

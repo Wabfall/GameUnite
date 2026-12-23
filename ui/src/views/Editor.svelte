@@ -220,13 +220,13 @@
       <div class="panel form">
         {#each rows as r (r.field)}
           <button class="fx mi" class:locked={r.locked} data-field={r.field} tabindex="-1" onclick={() => change(r)}>
-            <span>{r.label}</span>
+            <span>
+              {r.label}{#if r.locked}<em>{t("edit.locked")}</em>{/if}
+            </span>
             {#if r.kind === "flag"}
               <span class="toggle" class:on={r.on}></span>
             {:else}
-              <span class="val">
-                {r.value}{#if r.locked}<span class="lock" title={t("edit.locked")}>✎</span>{/if}
-              </span>
+              <span class="val">{r.value}</span>
             {/if}
           </button>
         {/each}

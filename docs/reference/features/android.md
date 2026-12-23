@@ -28,6 +28,10 @@ FR: GameUnite comme accueil d'un téléphone ou d'une console portable.
 - **P6** GameUnite can be chosen as the device's home screen.
   FR: GameUnite peut être choisi comme écran d'accueil de l'appareil.
   By hand: `docs/manual-tests/android-a0.md`
+- **P7** By touch, Android's navigation bar stays on screen, so that its Back is one gesture away; with a controller and in a game, GameUnite takes the whole screen.
+  FR: Au doigt, la barre de navigation d'Android reste à l'écran : son geste « Retour » marche du premier coup ; à la manette et en jeu, GameUnite prend tout l'écran.
+  Decisions: D51
+  By hand: `docs/manual-tests/android-a0.md`
 
 ## Out of scope
 

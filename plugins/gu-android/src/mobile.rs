@@ -155,6 +155,17 @@ impl<R: Runtime> GuAndroid<R> {
             .map_err(|e| e.to_string())
     }
 
+    /// `true`: full screen; `false`: Android's navigation bar stays on screen.
+    pub fn set_immersive(&self, on: bool) -> Result<(), String> {
+        #[derive(Serialize)]
+        struct Args {
+            on: bool,
+        }
+        self.0
+            .run_mobile_plugin("setImmersive", Args { on })
+            .map_err(|e| e.to_string())
+    }
+
     /// `auto`, `landscape` or `portrait` (the activity's requested orientation).
     pub fn set_orientation(&self, mode: &str) -> Result<(), String> {
         #[derive(Serialize)]

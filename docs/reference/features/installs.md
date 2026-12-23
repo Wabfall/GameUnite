@@ -24,6 +24,9 @@ FR: Installer un jeu possédé depuis sa fiche et le suivre jusqu'à « Jouer »
 - **P5** The queue of a paired PC is shown and can be used from here.
   FR: La file d'un PC associé est affichée et s'utilise d'ici.
   Test: `crates/gu-app/src/remote_client.rs › a_host_queue_is_fetched_and_an_install_is_forwarded`
+- **P6** A download that stopped says why, with the room to free when the drive is full, and starts again with one button.
+  FR: Un téléchargement arrêté dit pourquoi, avec la place à libérer si le disque est plein, et repart avec un seul bouton.
+  Test: `src-tauri/src/downloads.rs › a_download_that_failed_starts_again`; `ui/src/lib/downloads.test.ts › says how much is to free, and where`
 
 ## Out of scope
 
