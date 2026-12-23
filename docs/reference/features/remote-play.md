@@ -27,7 +27,13 @@ FR: Jouer ici à un jeu qui tourne sur un PC de la maison.
   FR: Quand le jeu se termine, ou échoue, les menus reviennent et disent ce qui s'est passé ; un jeu qui n'a jamais commencé n'est pas compté.
   Test: `e2e/tests/remote.spec.ts › a streamed game has the whole screen until it ends, then the menus come back`; `crates/gu-app/src/remote_play.rs › a_game_that_never_began_is_not_counted_as_played`; `crates/gu-app/src/remote_play.rs › a_host_that_never_wakes_fails_with_a_fix`
   Decisions: D36
-- **P7** Closing the game here closes it on the PC.
+- **P7** When the PC cannot start the game, the screen says why and what to do; "Try again" asks the PC again, never this device.
+  FR: Quand le PC ne peut pas lancer le jeu, l'écran dit pourquoi et quoi faire ; « Réessayer » redemande au PC, jamais à cet appareil.
+  Test: `ui/src/lib/launch.test.ts › says in the player's language why a game did not start on its PC, and asks the PC again`
+- **P8** On Android, the game opens in Moonlight or Artemis, whichever is installed; with both, the one that works is kept.
+  FR: Sur Android, le jeu s'ouvre dans Moonlight ou Artemis, selon celui qui est installé ; avec les deux, celui qui marche est gardé.
+  Test: `crates/gu-app/src/android.rs › the_streaming_application_is_the_installed_one_then_the_one_that_works`; `crates/gu-app/src/android.rs › a_device_without_a_client_or_a_pc_without_a_streamer_says_which`
+- **P9** Closing the game here closes it on the PC.
   FR: Fermer le jeu ici le ferme sur le PC.
   Test: `crates/gu-app/src/remote_play.rs › closing_the_game_here_closes_it_on_the_host_and_keeps_its_time`
 
@@ -47,4 +53,4 @@ FR: Jouer ici à un jeu qui tourne sur un PC de la maison.
 
 ## Screens
 
-`game.remote`, `remote.connecting`, `remote.moonlight-pin`, `settings.remote`
+`game.remote`, `play.remote-failed`, `remote.connecting`, `remote.moonlight-pin`, `settings.remote`

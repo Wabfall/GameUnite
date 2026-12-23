@@ -454,6 +454,7 @@ export const failureNotFound: LaunchFailure = {
   alternatives: ["RetroArch (SwanStation)"],
   install: { id: "duckstation", name: "DuckStation", guided: true, core: null },
   arch: null,
+  remote: null,
 };
 export const failureCore: LaunchFailure = {
   id: 0,
@@ -464,6 +465,18 @@ export const failureCore: LaunchFailure = {
   alternatives: [],
   install: null,
   arch: null,
+  remote: null,
+};
+export const failureRemote: LaunchFailure = {
+  id: 0,
+  name: "Frost Line",
+  kind: "failed",
+  message: "",
+  tried: [],
+  alternatives: [],
+  install: null,
+  arch: null,
+  remote: { trouble: "asleep", host: "PC-SALON", client: "Moonlight", next: null },
 };
 export const endedCrash: Ended = {
   id: 0,
@@ -526,7 +539,14 @@ export const setupEmulators: EmulatorsInfo = {
     emulator: system === "psx" ? "duckstation" : "retroarch",
     note: "",
     channels: i >= 3 ? [{ channel: "apk", version: "1.22.2" }] : [],
+    core: null,
   })),
+};
+/** Android: RetroArch is there, without the cores of three consoles. */
+export const setupCores: EmulatorsInfo = {
+  systems: setupEmulators.systems.map((s) =>
+    s.install ? { ...s, install: false, channels: [], core: "mupen64plus_next_gles3" } : s,
+  ),
 };
 export const setupBios: BiosInfo = {
   systems: [

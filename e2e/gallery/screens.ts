@@ -80,7 +80,7 @@ async function setup(s: Stage, screen: string): Promise<void> {
       : A.setupExisting,
     stores: A.setupStores,
     roms: s.android ? { candidates: [], scratchSystems: [], pickSaf: true } : A.setupRoms,
-    emulators: A.setupEmulators,
+    emulators: s.android ? A.setupCores : A.setupEmulators,
     bios: A.setupBios,
     remote: { found: A.foundHosts, paired: [A.pairedHosts[0]] },
     host: A.setupHost,
@@ -384,6 +384,18 @@ export const SCREENS: Screen[] = [
       const id = await s.game("Echo Forge");
       await s.open({ kind: "game", id });
       await s.call("launchFailed", { ...A.failureNotFound, id });
+    },
+  },
+  {
+    id: "play.remote-failed",
+    shows: "components/LaunchError",
+    group: "play",
+    title: { en: "The PC did not wake up", fr: "Le PC ne s'est pas réveillé" },
+    ready: "#modal .panel",
+    go: async (s) => {
+      const id = await s.game("Echo Forge");
+      await s.open({ kind: "game", id });
+      await s.call("launchFailed", { ...A.failureRemote, id });
     },
   },
   {

@@ -353,3 +353,11 @@ FR: Les images des écrans sont prises dans l'app, et une vérification refuse u
 A new or changed screen still starts with a mockup and its approval. Once the app has it, the gallery is the reference and the mockup is archived: the design canvas holds only what is under discussion, so it stays quick to open.
 
 FR: Un écran nouveau ou modifié commence toujours par une maquette et sa validation. Une fois dans l'app, c'est la galerie qui fait référence et la maquette est archivée : la planche ne contient que ce qui est en discussion et reste rapide à ouvrir.
+
+## D45 · On Android, GameUnite installs RetroArch's cores · Sur Android, GameUnite installe les cœurs de RetroArch
+
+2026-12-23 · Android
+
+RetroArch shares its folder through Android's documents: allowed once, GameUnite adds the cores the consoles need. Turned down: showing the steps to follow in RetroArch's menus, which stays only for when the download fails.
+
+FR: RetroArch partage son dossier par les documents d'Android : une fois l'accès donné, GameUnite ajoute les cœurs dont les consoles ont besoin. Écarté : montrer les étapes à suivre dans les menus de RetroArch, ce qui ne reste que si le téléchargement échoue.
