@@ -73,21 +73,26 @@ fn present_emulators(state: &AppState) -> BTreeSet<String> {
     out
 }
 
-/// At start-up: an existing install is not sent to the setup, and a ROM folder that
-/// disappeared is asked again. A missing emulator is not: the player may have declined it, or
-/// it may not exist here (Xenia on a Mac), and the setup would open at every start.
-pub fn ensure_state(state: &AppState, had_settings: bool) {
-    let path = state.paths.setup_path();
-    let saved = path.is_file().then(|| load(&path));
-    // Android apps are games too, but they say nothing about the setup having been done.
-    let empty = state.library_roots().is_empty()
+/// No folder chosen and no ROM game. Android apps are games too, but they say nothing about the
+/// setup having been done.
+fn nothing_chosen(state: &AppState) -> bool {
+    state.settings().library.roots.is_empty()
         && !state
             .systems()
             .map(|rows| {
                 rows.iter()
                     .any(|s| s.game_count > 0 && s.id != gu_app::android_apps::SYSTEM)
             })
-            .unwrap_or(false);
+            .unwrap_or(false)
+}
+
+/// At start-up: an existing install is not sent to the setup, and a ROM folder that
+/// disappeared is asked again. A missing emulator is not: the player may have declined it, or
+/// it may not exist here (Xenia on a Mac), and the setup would open at every start.
+pub fn ensure_state(state: &AppState, had_settings: bool) {
+    let path = state.paths.setup_path();
+    let saved = path.is_file().then(|| load(&path));
+    let empty = nothing_chosen(state);
     if let Some(start) = SetupState::at_start(
         saved.as_ref(),
         had_settings,
@@ -598,5 +603,45 @@ pub fn setup_reset(app: AppHandle) -> CmdResult<()> {
         Ok(()) => Ok(()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
         Err(e) => Err(e.to_string()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn start(dir: &Path, had_settings: bool) -> (AppState, SetupState) {
+        let paths = gu_core::AppPaths::in_dir(dir);
+        paths.ensure_dirs().unwrap();
+        let state = AppState::load(paths).unwrap();
+        ensure_state(&state, had_settings);
+        let setup = load(&state.paths.setup_path());
+        (state, setup)
+    }
+
+    /// The default ROM folder is always in the list, chosen or not: it says nothing about
+    /// GameUnite having been used before.
+    #[test]
+    fn a_first_start_opens_the_setup_until_it_is_answered() {
+        let dir = tempfile::tempdir().unwrap();
+        let (state, setup) = start(dir.path(), false);
+        assert!(!state.library_roots().is_empty());
+        assert!(nothing_chosen(&state));
+        assert!(setup.needs_setup());
+        drop(state);
+        let (_, setup) = start(dir.path(), true);
+        assert!(setup.needs_setup(), "an interrupted setup opens again");
+    }
+
+    #[test]
+    fn a_chosen_folder_is_not_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut settings = gu_app::settings::Settings::default();
+        settings.library.roots = gu_app::roots::effective_roots(&settings, dir.path());
+        let paths = gu_core::AppPaths::in_dir(dir.path());
+        paths.ensure_dirs().unwrap();
+        gu_app::settings::save_settings(&paths.settings_path(), &settings).unwrap();
+        let (state, _) = start(dir.path(), true);
+        assert!(!nothing_chosen(&state));
     }
 }
