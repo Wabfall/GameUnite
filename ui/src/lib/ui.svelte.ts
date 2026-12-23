@@ -271,6 +271,12 @@ class Ui {
     this.afterChange("push", true);
   }
 
+  /** The page of a game shows another of its copies, the one that now stands for it (D50). */
+  showCopy(from: number, to: number): void {
+    this.pages = this.pages.map((p) => (p.kind === "game" && p.id === from ? { ...p, id: to } : p));
+    this.libraryVersion++;
+  }
+
   /** False when there was no page to close. */
   async back(): Promise<boolean> {
     if (!this.pages.length) return false;

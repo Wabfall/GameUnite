@@ -533,6 +533,9 @@ impl Library {
         if filled.iter().any(searchable) {
             refresh_fts(&tx, id)?;
         }
+        if filled.contains(&ScrapeField::Name) {
+            crate::copies::group(&tx)?;
+        }
         tx.commit()?;
         Ok(filled)
     }

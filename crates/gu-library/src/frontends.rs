@@ -333,6 +333,7 @@ impl Library {
             }
         }
         merge_collections(&tx, collections, &mut report)?;
+        crate::copies::group(&tx)?;
         if dry_run {
             tx.rollback()?;
         } else {

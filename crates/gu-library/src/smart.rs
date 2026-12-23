@@ -69,8 +69,8 @@ impl Library {
     fn wanted_smart(&self) -> Result<Vec<Smart>> {
         let mut stmt = self.conn.prepare(
             "SELECT g.genre, CAST(substr(g.release_date, 1, 4) AS INTEGER), g.developer, g.rating, \
-             COALESCE(u.play_count, 0), g.name FROM games g LEFT JOIN game_user u ON u.game_id = g.id \
-             WHERE g.hidden = 0 AND g.missing_since IS NULL",
+             COALESCE(u.play_count, 0), g.name FROM games g LEFT JOIN shared_user u ON u.game_id = g.id \
+             WHERE g.hidden = 0 AND g.missing_since IS NULL AND g.copy_of IS NULL",
         )?;
         let rows = stmt.query_map([], |r| {
             Ok((

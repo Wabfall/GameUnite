@@ -108,6 +108,7 @@ impl Library {
         clear_gone_alts(&tx, host_id, &merged)?;
         follow_names(&tx)?;
         rebuild_fts(&tx)?;
+        crate::copies::group(&tx)?;
         tx.commit()?;
         Ok(report)
     }
@@ -150,6 +151,7 @@ impl Library {
         )?;
         if left + alts > 0 {
             rebuild_fts(&tx)?;
+            crate::copies::group(&tx)?;
         }
         tx.commit()?;
         Ok(left)
@@ -452,7 +454,13 @@ mod tests {
         };
         lib.sync_remote("old", &shared("old"), 1).unwrap();
         lib.sync_remote("new", &shared("new"), 2).unwrap();
-        assert_eq!(names(&lib), ["Both", "Local", "Remote", "Remote"]);
+        // The same game on two PCs is one entry (D50), with both on its page.
+        assert_eq!(names(&lib), ["Both", "Local", "Remote"]);
+        let every = GameQuery {
+            every_copy: true,
+            ..GameQuery::default()
+        };
+        assert_eq!(lib.count_games(&every).unwrap(), 4);
 
         assert_eq!(lib.keep_remote_hosts(&["new".into()], 3).unwrap(), 1);
         assert_eq!(names(&lib), ["Both", "Local", "Remote"]);

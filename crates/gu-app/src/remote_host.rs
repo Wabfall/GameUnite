@@ -36,6 +36,8 @@ pub fn shared_items(
             installed_only: false,
             sort: SortBy::Name,
             limit: 10_000,
+            // The device that receives them puts the copies together, its own with them.
+            every_copy: true,
             ..GameQuery::default()
         };
         let Ok(games) = lib.list_games(&query) else {

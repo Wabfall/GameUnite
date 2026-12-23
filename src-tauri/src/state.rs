@@ -1309,6 +1309,9 @@ impl AppState {
         drop(lib);
         if let Some(d) = detail.as_mut() {
             d.local_runner = self.local_runner(d.store_key.as_deref());
+            for c in &mut d.copies {
+                c.local_runner = self.local_runner(c.store_key.as_deref());
+            }
         }
         Ok(detail)
     }
@@ -1888,7 +1891,10 @@ impl AppState {
         location: Option<resolve::PlayLocation>,
     ) -> anyhow::Result<()> {
         self.require_full()?;
-        Ok(locked(&self.lib).set_play_from(id, location.map(resolve::PlayLocation::key))?)
+        let mut lib = locked(&self.lib);
+        lib.set_play_from(id, location.map(resolve::PlayLocation::key))?;
+        // Of several copies, this one is played, and stands for the game in the lists.
+        Ok(lib.choose_copy(id, chrono::Utc::now().timestamp())?)
     }
 
     /// Replaces the credential store (Android's Keystore bridge, known once the plugin is up).
