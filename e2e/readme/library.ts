@@ -140,8 +140,13 @@ async function draw(browser: Browser, file: string, w: number, h: number, html: 
 }
 
 /** Writes the library under `root` and returns it as a fixture for `start()`. The games' genres and
- *  descriptions are in `lang` (i18n.ts; English for the README). */
-export async function makeReadmeLibrary(root: string, browser: Browser, lang = "en"): Promise<Fixture> {
+ *  descriptions are in `lang` (i18n.ts; English for the README), the dates before `now`. */
+export async function makeReadmeLibrary(
+  root: string,
+  browser: Browser,
+  lang = "en",
+  now = Date.now(),
+): Promise<Fixture> {
   const app = join(root, "esde-app");
   const esdeData = join(root, "ES-DE");
   const roms = join(root, "roms");
@@ -179,7 +184,6 @@ export async function makeReadmeLibrary(root: string, browser: Browser, lang = "
   );
 
   const r = rng(7);
-  const now = Date.now();
   for (const id of ids) {
     const media = (k: string) => join(esdeData, "downloaded_media", id, k);
     const gl = join(esdeData, "gamelists", id);
@@ -228,6 +232,7 @@ export async function makeReadmeLibrary(root: string, browser: Browser, lang = "
     esdeInstallDir: app,
     romDir: roms,
     language: "en",
+    // Every store off: the games really installed on this machine stay out of the pictures.
     pcGames: {
       steam: false,
       epic: false,
@@ -236,6 +241,18 @@ export async function makeReadmeLibrary(root: string, browser: Browser, lang = "
       ea: false,
       battlenet: false,
       xbox: false,
+      riot: false,
+      ankama: false,
+      minecraft: false,
+      amazon: false,
+      itch: false,
+      rockstar: false,
+      hoyoverse: false,
+      wargaming: false,
+      roblox: false,
+      lutris: false,
+      launchers: false,
+      local: false,
       showOwned: false,
     },
     screensaver: { delayMin: 0 },

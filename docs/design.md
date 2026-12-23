@@ -1,6 +1,8 @@
 # GameUnite design (v1)
 
-First written on 11 November 2026, then completed with the decisions taken while building each milestone (sections 17 to 22).
+First written on 11 November 2026, then completed with the decisions taken while building each milestone (sections 17 to 22). It explains how the first version was built and stops there.
+
+What is true today is in [`docs/reference/`](reference/README.md): the features and their limits, the decisions taken and reversed since, the supported devices, and pictures of every screen. Where the two disagree, the reference wins.
 
 Mockups:
 - interactive prototype (home, systems, collections, favorites, search, game page, videos): [`docs/mockups/prototype/`](mockups/prototype/);
@@ -23,13 +25,15 @@ v1 goals:
 - be adaptable: composable home screen, themes, controls, display density, event scripts.
 
 v1 non-goals:
-- macOS, Linux/Steam Deck (v2), Android (v3): the code stays portable (section 4.4), but only Windows is built and tested;
-- adding games (downloading, ROM management): GameUnite reads what exists;
+- macOS, Linux/Steam Deck (v2), Android (v3): the code stays portable (section 4.4), but only Windows is built and tested (reversed: every platform ships together, [D17](reference/decisions.md));
+- adding games (downloading, ROM management): GameUnite reads what exists (reversed for the stores' games, [D18](reference/decisions.md); ROMs are still never downloaded);
 - synchronising saves: that is the job of external tools, which can hook into events;
 - accounts, networking, telemetry: nothing leaves the machine except the scraper and on-demand Steam images;
 - ES-DE (XML) themes: not supported, GameUnite has its own theme format.
 
 ## 3. Decisions
+
+Those of the first day. The log kept since is [`docs/reference/decisions.md`](reference/decisions.md).
 
 | Topic | Decision |
 |---|---|
@@ -39,7 +43,7 @@ v1 non-goals:
 | Database | Local SQLite (`rusqlite`, bundled), source of truth for GameUnite's data |
 | ES-DE | Optional import (gamelists, media, collections, systems, emulator rules); write-back to gamelists, on by default when an ES-DE library is found |
 | Language | Code, identifiers, commits and docs in English; UI in French and English from v1 |
-| Platform v1 | Windows 10/11 x64 |
+| Platform v1 | Windows 10/11 x64 (then macOS, Linux and Android: [D17](reference/decisions.md)) |
 | Repository | GitHub `Wabfall/GameUnite`, licensed GPL-3.0-or-later (free, open, non-commercial) |
 | Work breakdown | 5 milestones, one implementation plan each (section 13) |
 

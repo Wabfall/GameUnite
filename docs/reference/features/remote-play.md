@@ -1,0 +1,56 @@
+# Remote play · Jouer à distance
+
+Play here a game that runs on a PC of the house.
+
+FR: Jouer ici à un jeu qui tourne sur un PC de la maison.
+
+## Promises
+
+- **P1** A PC on the same network is found alone, and pairs with a six-digit code shown on its screen.
+  FR: Un PC du même réseau est trouvé seul, et s'associe avec un code à six chiffres affiché sur son écran.
+  Test: `e2e/tests/remote.spec.ts › a pairing request shows its code on the host`; `crates/gu-link/src/pairing.rs › a_right_code_gives_a_token_once`; `crates/gu-link/src/mdns.rs › announce_and_browse_find_each_other`
+- **P2** Its games join the library, with their images, once each.
+  FR: Ses jeux rejoignent la bibliothèque, avec leurs images, une seule fois chacun.
+  Test: `crates/gu-app/src/remote_client.rs › a_host_library_lands_in_the_client_with_its_image`; `crates/gu-library/src/remote.rs › a_local_pc_game_with_the_same_store_key_is_not_duplicated`
+- **P3** Play wakes the PC, starts the game and shows it, with nothing to do on the PC.
+  FR: « Jouer » réveille le PC, lance le jeu et l'affiche, sans rien faire sur le PC.
+  Test: `crates/gu-app/src/remote_play.rs › a_sleeping_host_is_woken_and_probed_every_second`; `crates/gu-app/src/remote_play.rs › an_awake_host_connects_starts_and_streams`
+  By hand: `docs/manual-tests/remote-r3.md`
+- **P4** The Moonlight, Sunshine or Apollo already there is used; when there is none, one is installed and set up.
+  FR: Le Moonlight, Sunshine ou Apollo déjà présent est utilisé ; sinon, un est installé et réglé.
+  Test: `crates/gu-app/src/moonlight.rs › the_users_moonlight_wins_over_the_installed_copy`; `crates/gu-app/src/host_prep.rs › the_app_is_written_into_an_existing_streamer_only`; `crates/gu-app/src/host_prep.rs › installing_apollo_does_everything_else_too`
+  Decisions: D31
+- **P5** The picture has the size chosen in Moonlight, else the size of this screen.
+  FR: L'image a la taille choisie dans Moonlight, sinon celle de cet écran.
+  Test: `crates/gu-app/src/moonlight_settings.rs › the_resolution_chosen_in_moonlight_wins_over_the_screen`; `crates/gu-app/src/moonlight.rs › a_macbooks_camera_band_is_left_out_of_the_stream`
+- **P6** When the game ends, or fails, the menus come back and say what happened; a game that never began is not counted as played.
+  FR: Quand le jeu se termine, ou échoue, les menus reviennent et disent ce qui s'est passé ; un jeu qui n'a jamais commencé n'est pas compté.
+  Test: `e2e/tests/remote.spec.ts › a streamed game has the whole screen until it ends, then the menus come back`; `crates/gu-app/src/remote_play.rs › a_game_that_never_began_is_not_counted_as_played`; `crates/gu-app/src/remote_play.rs › a_host_that_never_wakes_fails_with_a_fix`
+  Decisions: D36
+- **P7** When the PC cannot start the game, the screen says why and what to do; "Try again" asks the PC again, never this device.
+  FR: Quand le PC ne peut pas lancer le jeu, l'écran dit pourquoi et quoi faire ; « Réessayer » redemande au PC, jamais à cet appareil.
+  Test: `ui/src/lib/launch.test.ts › says in the player's language why a game did not start on its PC, and asks the PC again`
+- **P8** On Android, the game opens in Moonlight or Artemis, whichever is installed; with both, the one that works is kept.
+  FR: Sur Android, le jeu s'ouvre dans Moonlight ou Artemis, selon celui qui est installé ; avec les deux, celui qui marche est gardé.
+  Test: `crates/gu-app/src/android.rs › the_streaming_application_is_the_installed_one_then_the_one_that_works`; `crates/gu-app/src/android.rs › a_device_without_a_client_or_a_pc_without_a_streamer_says_which`
+- **P9** Closing the game here closes it on the PC.
+  FR: Fermer le jeu ici le ferme sur le PC.
+  Test: `crates/gu-app/src/remote_play.rs › closing_the_game_here_closes_it_on_the_host_and_keeps_its_time`
+
+## Out of scope
+
+- **O1** Playing from outside the house without a VPN.
+  FR: Jouer depuis l'extérieur de la maison sans VPN.
+- **O2** Delay, picture and sound of the stream: Moonlight, Sunshine and the network make them.
+  FR: Le délai, l'image et le son de la diffusion : c'est l'affaire de Moonlight, de Sunshine et du réseau.
+  Decisions: D19
+- **O3** A console, or a PC without GameUnite, as the one that sends the game.
+  FR: Une console, ou un PC sans GameUnite, comme appareil qui envoie le jeu.
+
+## Depends on
+
+`moonlight`, `artemis`, `sunshine`, `apollo`
+
+## Screens
+
+`game.remote`, `play.remote-failed`, `remote.connecting`, `remote.moonlight-pin`, `settings.remote`

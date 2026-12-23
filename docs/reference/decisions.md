@@ -1,0 +1,363 @@
+# Decisions
+
+What was chosen, why, and what was turned down. Nothing here is erased: a decision that no longer holds stays, says which one replaced it, and the new one says which one it replaces. The next number goes at the end. How to write one: [README](README.md).
+
+## D1 · A light shell around the system's web view · Une coque légère autour du moteur web du système
+
+2026-11-11 · Foundation
+
+GameUnite is a Rust core and a Svelte interface shown by Tauri 2 in the web view the system already has. Turned down: Electron and an embedded Chromium, too heavy for an app that stays open behind games.
+
+FR: GameUnite est un cœur en Rust et une interface Svelte, affichée par Tauri 2 dans le moteur web déjà présent sur l'appareil. Écarté : Electron et un Chromium embarqué, trop lourds pour une app qui reste ouverte derrière les jeux.
+
+## D2 · GameUnite's own database is the truth · La base de GameUnite fait foi
+
+2026-11-11 · Library
+
+The library lives in GameUnite's SQLite database. ES-DE is an import and, if wanted, a copy kept up to date; it is never required.
+
+FR: La bibliothèque vit dans la base SQLite de GameUnite. ES-DE est un import et, au choix, une copie tenue à jour ; il n'est jamais nécessaire.
+
+## D3 · Windows only for the first version · Windows seulement pour la première version
+
+2026-11-11 · Platforms · replaced by D17
+
+macOS, Linux and Android come after the first version; the code only stays portable.
+
+FR: macOS, Linux et Android viennent après la première version ; le code reste seulement portable.
+
+## D4 · Controllers are read by the core · Les manettes sont lues par le cœur
+
+2026-11-11 · Controllers
+
+The core reads the controllers, also when GameUnite is behind a game: the exit combo and the glyphs depend on it. Turned down: the web page's own Gamepad API, which stops as soon as the window loses the focus.
+
+FR: Le cœur lit les manettes, même quand GameUnite est derrière un jeu : la combinaison pour quitter et les symboles des boutons en dépendent. Écarté : l'API Gamepad de la page web, qui s'arrête dès que la fenêtre perd le focus.
+
+## D5 · No account, no telemetry · Ni compte, ni télémétrie
+
+2026-11-11 · Privacy
+
+GameUnite has no account and sends no statistics. The network is used for what the player asks: descriptions and images, installs, updates, achievements, a store's own account, another device on the home network.
+
+FR: GameUnite n'a pas de compte et n'envoie aucune statistique. Le réseau sert à ce que le joueur demande : fiches et images, installations, mises à jour, succès, compte d'une boutique, autre appareil de la maison.
+
+## D6 · Personal set-ups plug in from outside · Les installations personnelles se branchent de l'extérieur
+
+2026-11-11 · Automation
+
+Saves on a NAS, a power plan, a helper program: event scripts and the command line serve them. Nothing about one player's installation is written in the code.
+
+FR: Sauvegardes sur un NAS, mode d'alimentation, programme d'appoint : les scripts d'événements et la ligne de commande servent à ça. Rien de propre à l'installation d'un joueur n'est écrit dans le code.
+
+## D7 · GameUnite only reads the games that are there · GameUnite lit seulement les jeux présents
+
+2026-11-11 · Library · replaced by D18
+
+No game is added or downloaded from GameUnite.
+
+FR: Aucun jeu n'est ajouté ni téléchargé depuis GameUnite.
+
+## D8 · A game that disappears keeps its data for a while · Un jeu disparu garde ses données un moment
+
+2026-11-11 · Library
+
+A game missing from its folder is hidden, and its play time, favourite and collections wait 30 days for it. Turned down: deleting at once, which a network drive that was off for an evening would have turned into a loss.
+
+FR: Un jeu absent de son dossier est caché, et son temps de jeu, son favori et ses collections l'attendent 30 jours. Écarté : effacer tout de suite, car un disque réseau éteint un soir aurait suffi à tout perdre.
+
+## D9 · ES-DE's files are changed with care · Les fichiers d'ES-DE sont modifiés avec précaution
+
+2026-11-11 · Library
+
+When ES-DE is kept up to date, only the fields changed in GameUnite are written, never while ES-DE runs, with a backup, and what GameUnite does not know is left as it was.
+
+FR: Quand ES-DE est tenu à jour, seuls les champs changés dans GameUnite sont écrits, jamais pendant qu'ES-DE tourne, avec une copie de secours, et ce que GameUnite ne connaît pas reste tel quel.
+
+## D10 · Scraping never overwrites what the player wrote · La récupération n'écrase jamais ce que le joueur a écrit
+
+2026-11-11 · Info and images
+
+A field edited by hand is locked against imports and online sources. By default they only fill what is empty.
+
+FR: Un champ modifié à la main est verrouillé face aux imports et aux sources en ligne. Par défaut, elles ne remplissent que ce qui est vide.
+
+## D11 · BIOS, firmware, keys and ROMs are never downloaded · BIOS, firmwares, clés et ROM ne sont jamais téléchargés
+
+2026-11-12 · Emulators
+
+GameUnite says which system files are missing, checks those that are there and puts in place the ones the player has. It never offers a link to get them.
+
+FR: GameUnite dit quels fichiers système manquent, vérifie ceux qui sont là et range ceux que le joueur possède. Il ne propose jamais de lien pour les obtenir.
+
+## D12 · Emulators come from their official source only · Les émulateurs viennent seulement de leur source officielle
+
+2026-11-12 · Emulators
+
+The catalogue pins a version and its SHA-256. Three policies: installed directly, guided (the player downloads, GameUnite installs) when the licence forbids redistribution, or only set up. Nothing is hosted by GameUnite.
+
+FR: Le catalogue fixe une version et son empreinte SHA-256. Trois cas : installation directe, guidée (le joueur télécharge, GameUnite installe) quand la licence interdit la redistribution, ou réglage seulement. GameUnite n'héberge rien.
+
+## D13 · Switch emulators are set up, never installed · Les émulateurs Switch sont réglés, jamais installés
+
+2026-11-12 · Emulators
+
+Their projects are sued and taken down. One that is already there is recognised and set up; none is offered.
+
+FR: Leurs projets sont poursuivis et retirés. Celui qui est déjà là est reconnu et réglé ; aucun n'est proposé.
+
+## D14 · An emulator's settings stay the player's · Les réglages d'un émulateur restent ceux du joueur
+
+2026-11-12 · Emulators
+
+Before each launch GameUnite writes only the keys it needs, after a backup, and never while the emulator runs. A key changed by hand since is left alone, and the original files can be given back.
+
+FR: Avant chaque lancement, GameUnite n'écrit que les réglages dont il a besoin, après une copie de secours, et jamais pendant que l'émulateur tourne. Un réglage changé à la main depuis n'est plus touché, et les fichiers d'origine peuvent être rendus.
+
+## D15 · Free, open, not for sale · Libre, ouvert, pas à vendre
+
+2026-11-12 · Project
+
+GPL-3.0-or-later, no paid version, no ads. Data whose terms forbid it is not redistributed.
+
+FR: Licence GPL-3.0-or-later, pas de version payante, pas de publicité. Les données dont les conditions l'interdisent ne sont pas redistribuées.
+
+## D16 · GameUnite works on a bare machine · GameUnite marche sur une machine vierge
+
+2026-11-12 · Library
+
+The consoles, their file types and their emulators are built in. The first version read them from ES-DE's files; those are now one import among others.
+
+FR: Les consoles, leurs types de fichiers et leurs émulateurs sont intégrés. La première version les lisait dans les fichiers d'ES-DE ; ce n'est plus qu'un import parmi d'autres.
+
+## D17 · Every platform from the first release · Toutes les plateformes dès la première sortie
+
+2026-11-12 · Platforms · replaces D3
+
+Windows, macOS, Linux (Steam Deck included) and Android ship together, from one code base and one interface. iPhone, iPad and Apple TV are out: an app cannot open another app's games there.
+
+FR: Windows, macOS, Linux (Steam Deck compris) et Android sortent ensemble, avec un seul code et une seule interface. iPhone, iPad et Apple TV sont exclus : une app ne peut pas y ouvrir les jeux d'une autre.
+
+## D18 · Store games are installed from GameUnite · Les jeux des boutiques s'installent depuis GameUnite
+
+2026-11-12 · Installs · replaces D7
+
+A game owned on Steam, Epic, GOG or another client is installed from its page, as far as each store allows. ROMs still are not downloaded (D11).
+
+FR: Un jeu possédé sur Steam, Epic, GOG ou un autre client s'installe depuis sa fiche, autant que chaque boutique le permet. Les ROM ne sont toujours pas téléchargées (D11).
+
+## D19 · Remote play goes through Moonlight · Le jeu à distance passe par Moonlight
+
+2026-11-12 · Remote play
+
+Moonlight shows the game, Sunshine or Apollo sends it; GameUnite wakes, pairs, starts and closes. Turned down: a streaming engine of its own.
+
+FR: Moonlight affiche le jeu, Sunshine ou Apollo l'envoie ; GameUnite réveille, associe, lance et ferme. Écarté : son propre moteur de diffusion.
+
+## D20 · No paid Apple account for now · Pas de compte Apple payant pour l'instant
+
+2026-11-12 · Distribution
+
+The Mac app is signed without Apple's approval: the player allows it once in the system's settings.
+
+FR: L'app Mac est signée sans l'approbation d'Apple : le joueur l'autorise une fois dans les réglages du système.
+
+## D21 · GitHub first, app stores later · GitHub d'abord, les magasins d'apps plus tard
+
+2026-11-12 · Distribution
+
+Every platform is released on GitHub (with Obtainium on Android). Android folders are opened with the system's picker, so that a Play Store version stays possible.
+
+FR: Chaque plateforme sort sur GitHub (avec Obtainium sur Android). Les dossiers Android s'ouvrent avec le sélecteur du système, pour qu'une version Play Store reste possible.
+
+## D22 · Widescreen by default, 60 fps on request · Écran large d'office, 60 images/s sur demande
+
+2026-11-12 · Picture quality
+
+A 60 fps patch can change a game's speed or break a scene, so it is offered on the game's page and never applied alone. Only patches shipped by the emulator or its project are used.
+
+FR: Un patch 60 images/s peut changer la vitesse d'un jeu ou casser une scène : il est proposé sur la fiche, jamais appliqué seul. Seuls les patchs fournis par l'émulateur ou son projet sont utilisés.
+
+## D23 · Achievements without hardcore mode · Des succès sans mode hardcore
+
+2026-11-12 · Achievements
+
+RetroAchievements' hardcore mode forbids save states: it is off unless the player turns it on. The password is used once to get a token and is never kept.
+
+FR: Le mode hardcore de RetroAchievements interdit les sauvegardes rapides : il est désactivé, sauf si le joueur l'active. Le mot de passe sert une fois à obtenir un jeton et n'est jamais gardé.
+
+## D24 · A theme is data, never code · Un thème est fait de données, jamais de code
+
+2026-11-13 · Interface
+
+Colours, sizes, style sheet, fonts, sounds and pictures. No JavaScript: a theme found on the internet cannot do anything else than change the look.
+
+FR: Couleurs, tailles, feuille de style, polices, sons et images. Pas de JavaScript : un thème trouvé sur internet ne peut rien faire d'autre que changer l'apparence.
+
+## D25 · The layout follows the space, not the device · L'affichage suit la place, pas l'appareil
+
+2026-11-14 · Interface
+
+Four formats (phone upright, phone sideways, handheld, TV and desktop) are chosen from the window's size. Turned down: a list of device models, which the next phone would have broken.
+
+FR: Quatre formats (téléphone debout, téléphone couché, console portable, télé et ordinateur) sont choisis d'après la taille de la fenêtre. Écarté : une liste de modèles d'appareils, que le prochain téléphone aurait cassée.
+
+## D26 · Each setting has one place · Chaque réglage a une seule place
+
+2026-11-14 · Interface
+
+Elsewhere there is only a shortcut that opens the same dialog. What only a tinkerer changes is under Advanced.
+
+FR: Ailleurs, il n'y a qu'un raccourci qui ouvre la même fenêtre. Ce que seul un bricoleur change est dans « Avancé ».
+
+## D27 · On Android, PC games go through GameNative or another PC · Sur Android, les jeux PC passent par GameNative ou un autre PC
+
+2026-11-14 · Android
+
+GameUnite does not run Windows games itself. It opens them in GameNative when it is installed, or streams them.
+
+FR: GameUnite ne fait pas tourner lui-même les jeux Windows. Il les ouvre dans GameNative s'il est installé, ou les diffuse depuis un PC.
+
+## D28 · The setup asks how you play first · L'assistant demande d'abord comment tu joues
+
+2026-11-17 · First start
+
+One question chooses the screens that follow: a PC player never sees ROMs or BIOS. Turned down: the same list of steps for everyone.
+
+FR: Une question choisit les écrans suivants : un joueur PC ne voit jamais ni ROM ni BIOS. Écarté : la même liste d'étapes pour tout le monde.
+
+## D29 · Fourteen languages, and "beta" where nobody has read them · Quatorze langues, et « bêta » là où personne n'a relu
+
+2026-11-18 · Interface
+
+Every text exists in every language. The twelve that no native speaker has read say "(beta)" in the list.
+
+FR: Chaque texte existe dans toutes les langues. Les douze qu'aucun natif n'a relues portent « (bêta) » dans la liste.
+
+## D30 · The mockups are the truth for screens · Les maquettes font foi pour les écrans
+
+2026-11-19 · Interface · replaced by D44
+
+A design canvas holds every screen of the app and is changed before the code.
+
+FR: Une planche de maquettes contient tous les écrans de l'app et change avant le code.
+
+## D31 · Use what is installed, else install it · Utiliser ce qui est installé, sinon l'installer
+
+2026-12-19 · Remote play
+
+The player's own Moonlight, Sunshine or Apollo is used and left as it is. When there is none, GameUnite installs one (Apollo on Windows, Sunshine elsewhere), sets it up, and only guides what cannot be done for the player. The rule is the same for emulators.
+
+FR: Le Moonlight, Sunshine ou Apollo du joueur est utilisé et laissé tel quel. S'il n'y en a pas, GameUnite en installe un (Apollo sur Windows, Sunshine ailleurs), le règle, et ne guide que ce qu'il ne peut pas faire à la place du joueur. La règle est la même pour les émulateurs.
+
+## D32 · Only games are listed · Seuls les jeux sont listés
+
+2026-12-22 · Library
+
+Updates, add-on content, system files, the parts of a disc, and on PC the tools, editors, servers and soundtracks, are left out completely. Turned down: showing them greyed out or grouped under their game.
+
+FR: Mises à jour, contenus additionnels, fichiers système, morceaux de disque et, sur PC, outils, éditeurs, serveurs et bandes-son sont complètement cachés. Écarté : les montrer grisés ou rangés sous leur jeu.
+
+## D33 · Two copies stay two games · Deux copies restent deux jeux
+
+2026-12-22 · Library
+
+Two versions of one game (region, revision, console) are two entries, told apart on screen. Turned down: merging them, since one of the two would become impossible to start.
+
+FR: Deux versions d'un même jeu (région, révision, console) sont deux entrées, qu'on distingue à l'écran. Écarté : les fusionner, car l'une des deux deviendrait impossible à lancer.
+
+## D34 · A ROM hack keeps its own name · Un hack garde son vrai nom
+
+2026-12-22 · Library
+
+Sources know the original game and would rename the hack after it. Its file's name wins.
+
+FR: Les sources connaissent le jeu d'origine et renommeraient le hack comme lui. Le nom de son fichier l'emporte.
+
+## D35 · A fix serves every device · Une correction sert à tous les appareils
+
+2026-12-22 · Platforms
+
+A problem met on one machine is fixed by looking at what the device can do (its processor, its screen, its permissions), never at its model or its owner. An emulator built for another processor is passed over for the right one.
+
+FR: Un problème vu sur une machine se corrige en regardant ce que l'appareil sait faire (processeur, écran, autorisations), jamais son modèle ni son propriétaire. Un émulateur prévu pour un autre processeur est écarté au profit du bon.
+
+## D36 · One screen at a time: the game or the menus · Un seul écran à la fois : le jeu ou les menus
+
+2026-12-22 · Launching
+
+While a game starts or runs it has the whole screen, and the menus come back when it ends. Turned down: a launch card over menus that still move behind it.
+
+FR: Tant qu'un jeu se lance ou tourne, il a tout l'écran ; les menus reviennent quand il se termine. Écarté : une carte de lancement posée sur des menus qui bougent encore derrière.
+
+## D37 · A misplaced disc is listed under its console · Un disque mal rangé apparaît sous sa console
+
+2026-12-22 · Library
+
+A PSP game in the PlayStation folder shows under PSP. The file does not move.
+
+FR: Un jeu PSP dans le dossier PlayStation apparaît sous PSP. Le fichier ne bouge pas.
+
+## D38 · PC games of no store are found alone · Les jeux PC sans boutique sont trouvés seuls
+
+2026-12-22 · PC games
+
+Games folders, shortcuts and installed programs are read. Adding one by hand remains for what is not found.
+
+FR: Les dossiers de jeux, les raccourcis et les programmes installés sont lus. L'ajout à la main reste pour ce qui n'est pas trouvé.
+
+## D39 · A series makes a collection from three games · Une série fait une collection dès trois jeux
+
+2026-12-22 · Collections
+
+Mario, Zelda, Pokémon… are made from the titles, and take in the games added later. A game removed by hand stays out.
+
+FR: Mario, Zelda, Pokémon… sont créées à partir des titres et accueillent les jeux ajoutés ensuite. Un jeu retiré à la main reste dehors.
+
+## D40 · A release is all or nothing · Une version sort en entier ou pas du tout
+
+2026-12-23 · Distribution
+
+The files wait in a draft until Windows, macOS, Linux and Android are all there, on code whose checks passed. Before that, an incomplete release could be offered to installed copies.
+
+FR: Les fichiers attendent dans un brouillon que Windows, macOS, Linux et Android soient tous là, sur un code dont les vérifications sont passées. Avant, une version incomplète pouvait être proposée aux copies installées.
+
+## D41 · Three levels of support for devices · Trois niveaux de prise en charge des appareils
+
+2026-12-23 · Platforms
+
+Guaranteed: tried for real before each release. Should work: built and tested automatically. Best effort: never tried on the device. The list is in [devices.md](devices.md). Turned down: promising the same everywhere, which nobody could check.
+
+FR: Garanti : essayé en vrai avant chaque sortie. Devrait marcher : construit et testé automatiquement. Au mieux : jamais essayé sur l'appareil. La liste est dans [devices.md](devices.md). Écarté : promettre la même chose partout, ce que personne ne pourrait vérifier.
+
+## D42 · The feature sheets say what is a bug · Les fiches disent ce qui est un bug
+
+2026-12-23 · Project
+
+A promise that does not hold is a bug. What a sheet puts out of scope is not. When it says nothing, the case is decided and written down.
+
+FR: Une promesse non tenue est un bug. Ce qu'une fiche met hors cadre n'en est pas un. Quand elle ne dit rien, on tranche et on l'écrit.
+
+## D43 · The reference is made from the code · La référence est faite à partir du code
+
+2026-12-23 · Project
+
+The pictures of the screens are taken from the app, and a check refuses a view without a picture or a promise without a test. Turned down: a document kept by hand, which would be wrong after a few weeks.
+
+FR: Les images des écrans sont prises dans l'app, et une vérification refuse une vue sans image ou une promesse sans test. Écarté : un document tenu à la main, qui serait faux au bout de quelques semaines.
+
+## D44 · Mockups to decide, the gallery to remember · Les maquettes pour décider, la galerie pour se souvenir
+
+2026-12-23 · Interface · replaces D30
+
+A new or changed screen still starts with a mockup and its approval. Once the app has it, the gallery is the reference and the mockup is archived: the design canvas holds only what is under discussion, so it stays quick to open.
+
+FR: Un écran nouveau ou modifié commence toujours par une maquette et sa validation. Une fois dans l'app, c'est la galerie qui fait référence et la maquette est archivée : la planche ne contient que ce qui est en discussion et reste rapide à ouvrir.
+
+## D45 · On Android, GameUnite installs RetroArch's cores · Sur Android, GameUnite installe les cœurs de RetroArch
+
+2026-12-23 · Android
+
+RetroArch shares its folder through Android's documents: allowed once, GameUnite adds the cores the consoles need. Turned down: showing the steps to follow in RetroArch's menus, which stays only for when the download fails.
+
+FR: RetroArch partage son dossier par les documents d'Android : une fois l'accès donné, GameUnite ajoute les cœurs dont les consoles ont besoin. Écarté : montrer les étapes à suivre dans les menus de RetroArch, ce qui ne reste que si le téléchargement échoue.

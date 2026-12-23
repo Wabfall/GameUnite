@@ -24,7 +24,7 @@ He does not run commands himself. Understand his prompt as one of these and act 
 5. **Respect the shared-file rules** of section 4 of the execution order (reserved migration numbers, new commands and settings in new files, i18n blocks per lane, regenerated bindings).
 6. **When a step needs Wabfall** (real files from his PC, an account, a key, a UAC prompt, a Mac, a Steam Deck, an Android device: section 6 of the execution order), prepare everything, ask him in one clear French message what to do or to give, and continue with the next task that does not depend on it. A secret he gives (Steam Web API key…) goes only where the plan says (the credential store at run time), never in a file, a commit, a fixture or a log.
 7. **Before the PR**, from the worktree:
-   `npm run lint` (ESLint, Prettier, typos, taplo, ruff, cargo-deny, cargo-machete; fix with `npm --prefix ui run format`, `taplo fmt`, `ruff format .`, `typos -w`), `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `npm --prefix ui run check`, `npm --prefix ui test`; when the interface changed, also `npm run e2e:build` then `npm run e2e` (`GU_EXE` as in `.github/workflows/ci.yml` if needed); on a Mac, `npm run e2e:build:bridge` then `npm run e2e` (README, "macOS and Linux"; run `cargo test` with `HOME` isolated). Regenerate the TypeScript bindings and commit them (`git diff --exit-code -- ui/src/lib/bindings` must be clean after the tests).
+   `npm run lint` (ESLint, Prettier, the reference check, typos, taplo, ruff, cargo-deny, cargo-machete; fix with `npm --prefix ui run format`, `taplo fmt`, `ruff format .`, `typos -w`), `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `npm --prefix ui run check`, `npm --prefix ui test`; when the interface changed, also `npm run gallery` (macOS and Linux, after `npm run e2e:build:bridge`), `npm run e2e:build` then `npm run e2e` (`GU_EXE` as in `.github/workflows/ci.yml` if needed); on a Mac, `npm run e2e:build:bridge` then `npm run e2e` (README, "macOS and Linux"; run `cargo test` with `HOME` isolated). Regenerate the TypeScript bindings and commit them (`git diff --exit-code -- ui/src/lib/bindings` must be clean after the tests).
 8. **Pull request**: rebase on `origin/main` (`git fetch && git rebase origin/main`), push the branch, open one PR to `main` with `gh pr create`: what it delivers, the tasks done, the last lines of each check command (GitHub Actions may not run: account billing), what was verified and how, what is left for Wabfall (manual test steps, hardware). Then tell him in French: the PR link, two or three lines of what changed, and what he has to do (review, merge, test on device).
 9. **Never**: push to `main`, merge a PR, force-push a branch that is not yours, rewrite merged history, delete branches or worktrees you did not create, commit secrets or personal data, work around a failing test by weakening it, change the design of a plan without saying so in the PR.
 
@@ -34,6 +34,19 @@ From `origin/main` and GitHub: for each milestone of the execution order, its st
 - what is in review (PR links) and what he must do;
 - what can start now, as prompts to paste, one per opencode session ("fais S1"), respecting the lanes and at most five sessions at once;
 - what waits for him (section 6 of the execution order).
+
+## The reference: every change keeps it true
+
+[`docs/reference/`](docs/reference/README.md) says what GameUnite shows, promises and decided. Read the sheet of a feature before changing it. In the same pull request:
+
+- a new view, setup screen or dialog has its entry in `e2e/gallery/screens.ts` and its id in a feature sheet;
+- a new or different behaviour has its promise in the sheet (`docs/reference/features/`), with the test that checks it;
+- a choice someone could question later, or a reversal, is a new entry at the end of `docs/reference/decisions.md`; an old one is never rewritten or removed;
+- the pictures that changed (`npm run gallery`, then `npm run gallery:compare`, or the `gallery` job's summary) are the ones that should have.
+
+A bug report starts there too: a broken promise is a bug, what a sheet puts out of scope is not, and when it says nothing, ask Wabfall and write the answer down. A new or changed screen is shown to him as a mockup before the code.
+
+A problem met on one device is fixed by what the device can do (`Capabilities`, the window's space, the processor), never by its model.
 
 ## Interface text: every language, every time
 

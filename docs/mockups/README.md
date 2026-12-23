@@ -1,5 +1,7 @@
 # Mockups
 
+The first ones, kept as they were. What the app looks like today is in the gallery ([`docs/reference/`](../reference/README.md)); mockups of screens under discussion are made outside this repository and archived once the app has them.
+
 Design references made before v1 was built. They show the **French** UI (GameUnite ships in French and English); the real interface lives in `ui/`.
 
 ## `screens-v1.html`
