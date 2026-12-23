@@ -520,6 +520,9 @@
   opacity: 0.5;
 }
 :root:is([data-format="narrow"], [data-format="pocket"]) .ps .set-item small {
+  /* The value keeps its width up to half the row and the label wraps: "Associer" stays whole. */
+  flex-shrink: 0;
+  max-width: 50%;
   font-size: calc(15px * var(--fs));
 }
 :root[data-format="pocket"] .ps .set-sec.on {
