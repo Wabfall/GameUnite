@@ -1882,6 +1882,15 @@ impl AppState {
         Ok(locked(&self.lib).set_disc_choice(id, disc)?)
     }
 
+    pub fn set_play_from(
+        &self,
+        id: GameId,
+        location: Option<resolve::PlayLocation>,
+    ) -> anyhow::Result<()> {
+        self.require_full()?;
+        Ok(locked(&self.lib).set_play_from(id, location.map(resolve::PlayLocation::key))?)
+    }
+
     /// Replaces the credential store (Android's Keystore bridge, known once the plugin is up).
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
     pub fn set_secrets(&self, s: Arc<dyn Secrets>) {

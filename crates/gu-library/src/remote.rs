@@ -178,15 +178,16 @@ fn hand_over(tx: &Transaction, leaving: &str, hosts: &[String]) -> Result<()> {
     for (from, to) in pairs {
         tx.execute(
             "INSERT INTO game_user (game_id, favorite, play_count, playtime_s, last_played, \
-             emulator_override, disc_choice) \
-             SELECT ?2, favorite, play_count, playtime_s, last_played, emulator_override, disc_choice \
+             emulator_override, disc_choice, play_from) \
+             SELECT ?2, favorite, play_count, playtime_s, last_played, emulator_override, disc_choice, play_from \
              FROM game_user WHERE game_id = ?1 \
              ON CONFLICT(game_id) DO UPDATE SET favorite = MAX(favorite, excluded.favorite), \
              play_count = play_count + excluded.play_count, \
              playtime_s = MAX(playtime_s, excluded.playtime_s), \
              last_played = NULLIF(MAX(COALESCE(last_played, 0), COALESCE(excluded.last_played, 0)), 0), \
              emulator_override = COALESCE(emulator_override, excluded.emulator_override), \
-             disc_choice = COALESCE(disc_choice, excluded.disc_choice)",
+             disc_choice = COALESCE(disc_choice, excluded.disc_choice), \
+             play_from = COALESCE(play_from, excluded.play_from)",
             params![from, to],
         )?;
         tx.execute(

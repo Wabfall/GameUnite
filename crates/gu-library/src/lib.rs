@@ -73,6 +73,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0013_collection_follow.sql"),
     include_str!("../migrations/0014_kept_info.sql"),
     include_str!("../migrations/0015_scrape_attempts.sql"),
+    include_str!("../migrations/0016_play_from.sql"),
 ];
 
 pub struct Library {

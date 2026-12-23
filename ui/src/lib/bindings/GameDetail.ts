@@ -15,7 +15,11 @@ emulatorOverride: string | null,
 /**
  * Disc chosen for a `.m3u` game.
  */
-discChoice: string | null, collections: Array<CollectionRef>, 
+discChoice: string | null, 
+/**
+ * Where the player starts it (`local`, `remote`), when they chose.
+ */
+playFrom: "local" | "remote" | null, collections: Array<CollectionRef>, 
 /**
  * The host this game lives on, or the one that has an alternative copy.
  */
