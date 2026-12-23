@@ -2,7 +2,7 @@
 
 What changes from one GameUnite release to the next. Versions follow [Semantic Versioning](https://semver.org/); a version with a suffix (`0.5.0-rc.1`) is a release candidate, published as a GitHub pre-release and offered as an update only to copies that are release candidates themselves.
 
-## Unreleased
+## 0.5.0-rc.5 (release candidate, 23 December 2026)
 
 ### New
 
@@ -30,6 +30,7 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 - Android: every Install button uses Android's own installer and asks for the permission first; a setup left half-way goes on where it stopped; RetroArch's missing core is said before the game starts; pairing works on Android 17.
 - Android: the game editor, the scraper and the lists fit a phone, the keyboard no longer hides the field being typed in, and settings that only make sense on a PC are gone.
 - Android: tools such as ES-DE, Artemis or Moonlight are no longer listed as games.
+- After a change of language, the settings open again on the language section.
 - Remote play: a game starts again after GameUnite was updated on the PC. The update changed the icon in Sunshine or Apollo, and with it the number Moonlight asks for: every launch failed until Moonlight had been opened by hand. The icon no longer changes, and a number that did is corrected before the launch.
 - Remote play: the stream has the resolution and frame rate chosen in Moonlight, else those of the screen. It had the size of GameUnite's window, which made games blurred or badly framed; on a MacBook the band around the camera is left out.
 - Remote play: a launch that failed says so. The time Moonlight's error message stayed open was counted as play time.
