@@ -1,0 +1,44 @@
+# Look, sounds and languages · Apparence, sons et langues
+
+The same app on a phone and on a TV, in the player's language and colours.
+
+FR: La même app sur un téléphone et sur une télé, dans la langue et les couleurs du joueur.
+
+## Promises
+
+- **P1** Every screen fits a phone held either way, a handheld and a TV; turning the phone keeps the place.
+  FR: Chaque écran tient sur un téléphone dans les deux sens, une console portable et une télé ; tourner le téléphone garde la place.
+  Test: `ui/src/lib/screen.test.ts › devices of the mockups`; `e2e/tests/formats.spec.ts › turning the phone keeps the focused game`; `e2e/gallery/gallery.spec.ts › every screen on every device`
+  Decisions: D25
+- **P2** Everything is written in the 14 languages, with their plurals, dates and numbers.
+  FR: Tout est écrit dans les 14 langues, avec leurs pluriels, dates et nombres.
+  Test: `ui/src/lib/i18n/coverage.test.ts › every key read with t() exists in English (else the key itself shows on screen)`; `ui/src/lib/i18n/coverage.test.ts › formats dates and numbers in the interface's locale, not the system's`; `e2e/tests/i18n.spec.ts › Welcome lists 14 languages; 日本語 reloads the setup in Japanese, every screen translated`
+  Decisions: D29
+- **P3** A theme changes colours, sizes, fonts, sounds and pictures; a broken one falls back to Salon.
+  FR: Un thème change couleurs, tailles, polices, sons et images ; un thème cassé laisse la place à Salon.
+  Test: `crates/gu-app/src/themes.rs › a_broken_theme_falls_back_to_salon`; `e2e/tests/theme-neon.spec.ts › loads as shipped: values, font and stylesheet`; `e2e/tests/settings.spec.ts › duplicate Salon then change the accent: the color applies`
+  Decisions: D24
+- **P4** The Salon theme does not change by accident.
+  FR: Le thème Salon ne change pas par accident.
+  Test: `e2e/tests/theme-look.spec.ts › home`; `e2e/tests/theme-look.spec.ts › game page`; `e2e/tests/theme-look.spec.ts › settings`
+- **P5** The video of the game in focus plays after a moment, and its sound is a choice.
+  FR: La vidéo du jeu sélectionné se lance après un instant, et son son est au choix.
+  Test: `ui/src/lib/preview.test.ts › starts after the delay, once per game`; `e2e/tests/console.spec.ts › on by default, configurable, and navigation goes on without sound`
+- **P6** The screensaver starts after the chosen delay, never during a game, and A starts the game shown.
+  FR: L'écran de veille démarre après le délai choisi, jamais pendant un jeu, et A lance le jeu affiché.
+  Test: `ui/src/lib/screensaver.test.ts › starts after the delay, never while a game runs`; `e2e/tests/manage.spec.ts › A launches the game shown`
+- **P7** Text size, density and margins fit the TV and the eyes.
+  FR: La taille du texte, la densité et les marges s'adaptent à la télé et aux yeux.
+  Test: `ui/src/lib/display.test.ts › text scale and safe margins`; `e2e/tests/settings.spec.ts › text size: the --fs variable follows`
+
+## Out of scope
+
+- **O1** Reading the screen aloud.
+  FR: La lecture de l'écran à voix haute.
+- **O2** A theme that adds functions.
+  FR: Un thème qui ajoute des fonctions.
+  Decisions: D24
+
+## Screens
+
+`screensaver`, `settings.interface`, `settings.theme`, `settings.saver`

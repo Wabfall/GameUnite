@@ -24,7 +24,7 @@ You don't need ES-DE or any games to work on GameUnite: `tests/fixtures/` and th
 CI runs the following on every pull request. Please run them locally before pushing:
 
 ```sh
-npm run lint                      # ESLint, Prettier, typos, taplo, ruff, cargo-deny, cargo-machete
+npm run lint                      # ESLint, Prettier, reference check, typos, taplo, ruff, cargo-deny, cargo-machete
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace            # also regenerates ui/src/lib/bindings/

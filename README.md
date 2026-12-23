@@ -249,6 +249,7 @@ The installers carry `THIRD-PARTY-LICENSES.txt`, the license texts of every libr
 | UI (Vitest, svelte-check) | `npm --prefix ui test` and `npm --prefix ui run check` |
 | End-to-end (Playwright) | `npm run e2e:build` then `npm run e2e` (macOS / Linux: `npm run e2e:build:bridge` then `npm run e2e`) |
 | First start on Android | `node scripts/android-first-start.mjs <debug apk>` (on an emulator only: it erases GameUnite's data) |
+| Every screen on every device | `npm run gallery` (macOS and Linux, after `npm run e2e:build:bridge`), then `npm run reference` for the page made from it ([`docs/reference/`](docs/reference/README.md)) |
 | Performance bench | `npm run perf:build` then `npm run perf` (macOS / Linux: `npm run perf:build:bridge` then `npm run perf`) |
 
 `e2e/` drives the real `gameunite.exe` (Rust core and WebView2) with Playwright, attached to the WebView2 debugging port. Each test generates a test library in ES-DE format (systems, metadata, box art, a collection, a manual, multi-disc games, and fake emulators that play, crash or are missing) and starts GameUnite on it, isolated by `GAMEUNITE_DATA_DIR` (it shares no single instance, start-with-Windows entry or WebView2 profile with your normal install). Controller input goes through the `nav` event emitted by the core; keyboard and mouse are Playwright's. The end-to-end suite runs the UI in French.

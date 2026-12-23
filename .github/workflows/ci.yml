@@ -39,6 +39,10 @@ jobs:
       - run: npm --prefix ui run lint
       - run: npm --prefix ui run format:check
       - run: node --test "scripts/*.test.mjs"
+      # The gallery's sample answers still have the types of the core.
+      - run: npm run gallery:types
+      # Every view is in the gallery, every promise of a feature sheet has its test.
+      - run: npm run reference:check
       - run: typos
       - run: taplo fmt --check
       - run: pipx run ruff==0.17.5 check .
@@ -238,6 +242,80 @@ jobs:
       - run: cargo test --workspace
       - name: The app builds on this platform
         run: npm run tauri build -- --no-bundle
+
+  # Every screen on every device, from the real interface and core (e2e/gallery): the run fails when
+  # one does not open. Pictures are compared with those of main; what changed is listed in the run's
+  # summary, to be looked at, never refused: a change may well be the point of the pull request.
+  gallery:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Linux packages for Tauri
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libudev-dev libdbus-1-dev xvfb
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            ui/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ci-gallery
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: npm ci
+      - run: npm ci --prefix ui
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e:build:bridge
+      - name: Every screen on every device
+        run: xvfb-run -a npm run gallery
+      - name: What changed since main
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for run in $(gh run list --workflow ci.yml --branch main --limit 15 --json databaseId --jq '.[].databaseId'); do
+            if gh run download "$run" --name gallery --dir target/gallery-main 2>/dev/null; then break; fi
+          done
+          if [ -d target/gallery-main ]; then
+            npm run --silent gallery:compare -- target/gallery-main target/gallery target/gallery-changes
+            cat target/gallery-changes/summary.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No gallery of main to compare with yet." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - run: npm run reference
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: gallery
+          path: |
+            target/gallery/shots
+            target/gallery/shots.json
+            target/gallery/failed
+          if-no-files-found: ignore
+          retention-days: 90
+      - uses: actions/upload-artifact@v7
+        with:
+          name: reference
+          path: target/reference
+          retention-days: 30
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'pull_request'
+        with:
+          name: gallery-changes
+          path: target/gallery-changes
+          if-no-files-found: ignore
+          retention-days: 30
 
   # Android is two jobs: the APK (`android-build`), then its first start on an emulator
   # (`android-start`). `check-android`, the check main requires, waits for both.
