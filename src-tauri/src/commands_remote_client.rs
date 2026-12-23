@@ -184,7 +184,12 @@ pub fn remote_forget(app: AppHandle, id: String) -> CmdResult<()> {
         tracing::warn!("forgetting a host: {e:#}");
         format!("{e:#}")
     })?;
+    state.drop_unpaired_games();
     let _ = app.emit("remote_hosts_changed", ());
+    let _ = app.emit(
+        "library_changed",
+        crate::events::LibraryChanged::refreshed(),
+    );
     Ok(())
 }
 

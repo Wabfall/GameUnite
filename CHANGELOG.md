@@ -19,6 +19,7 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 - Remote play: "Try again" after a failure asks the PC again; it started the game on this device when it could. The failure is said in the interface's language, with what to do.
 - Remote play: a game asked for while the PC already streams GameUnite's interface starts there; nothing happened.
 - Android: the pairing code closes as soon as the PC accepts it; the games and their images arrive afterwards. The PC lists the device under its own name.
+- Remote play: pairing the same PC again no longer lists it and its games twice, and "Forget" takes its games out of the library, as it says. Games already listed twice are cleaned up, and favourites, play time and collections stay.
 - Android: a sleeping PC is woken up before its streamer is looked for, and the settings stay on "Remote play" once Android has allowed the local network.
 - Android: a page's title is no longer under the Back button in landscape on phones with a camera in the screen's edge, and FullRoid, an emulator, is no longer listed as a game.
 

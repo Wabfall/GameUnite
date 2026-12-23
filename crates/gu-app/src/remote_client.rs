@@ -13,7 +13,7 @@ use std::time::Duration;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PairedHost {
-    /// Host id (its certificate fingerprint).
+    /// This device's name for the host, given at the first pairing: its games are stored under it.
     pub id: String,
     pub name: String,
     /// `ip:port` of its HTTPS server.
@@ -47,6 +47,15 @@ pub fn load_hosts(dir: &Path) -> Vec<PairedHost> {
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default()
+}
+
+/// The ids of the paired hosts, or `None` when their file is missing or cannot be read: only a
+/// list that was read may take games out of the library. Forgetting the last host leaves an
+/// empty list, not a missing file.
+pub fn paired_ids(dir: &Path) -> Option<Vec<String>> {
+    let text = std::fs::read_to_string(hosts_path(dir)).ok()?;
+    let hosts: Vec<PairedHost> = serde_json::from_str(&text).ok()?;
+    Some(hosts.into_iter().map(|h| h.id).collect())
 }
 
 pub fn save_hosts(dir: &Path, hosts: &[PairedHost]) -> anyhow::Result<()> {
@@ -86,7 +95,9 @@ pub fn pairing_client(addr: SocketAddr, fingerprint: &str) -> anyhow::Result<Lin
     LinkClient::new(addr, fingerprint, None)
 }
 
-/// Ends pairing with the code shown on the host and stores the host and its token.
+/// Ends pairing with the code shown on the host and stores the host and its token. Every pairing
+/// gives a new id: a host already here, known by its certificate, keeps its own, or its games
+/// would be listed twice.
 pub fn finish_pairing(
     dir: &Path,
     secrets: &dyn Secrets,
@@ -97,10 +108,12 @@ pub fn finish_pairing(
 ) -> anyhow::Result<PairedHost> {
     let info = client.info()?;
     let paired = client.finish_pairing(code)?;
-    let id = paired
-        .device
-        .as_ref()
-        .map(|d| d.id.clone())
+    let mut hosts = load_hosts(dir);
+    let id = hosts
+        .iter()
+        .find(|h| h.fingerprint == fingerprint)
+        .map(|h| h.id.clone())
+        .or_else(|| paired.device.as_ref().map(|d| d.id.clone()))
         .unwrap_or_else(|| info.id.clone());
     secrets.set(&token_entry(&id), &paired.token)?;
     let host = PairedHost {
@@ -110,11 +123,18 @@ pub fn finish_pairing(
         fingerprint: fingerprint.to_string(),
         macs: info.macs,
     };
-    let mut hosts = load_hosts(dir);
     match hosts.iter_mut().find(|h| h.id == id) {
         Some(existing) => *existing = host.clone(),
         None => hosts.push(host.clone()),
     }
+    // Listed twice by an earlier version.
+    for twin in hosts
+        .iter()
+        .filter(|h| h.id != id && h.fingerprint == fingerprint)
+    {
+        let _ = secrets.delete(&token_entry(&twin.id));
+    }
+    hosts.retain(|h| h.id == id || h.fingerprint != fingerprint);
     save_hosts(dir, &hosts)?;
     Ok(host)
 }
@@ -744,6 +764,69 @@ mod tests {
         forget(&tmp.path().join("remote"), &secrets, &host.id).unwrap();
         assert!(load_hosts(&tmp.path().join("remote")).is_empty());
         assert!(secrets.get(&token_entry(&host.id)).is_none());
+    }
+
+    #[test]
+    fn pairing_the_same_host_again_keeps_one_entry_and_the_new_token() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("remote");
+        let mut server = serve(tmp.path());
+        let (first, _, secrets) = paired(&tmp, &server);
+        let old_token = secrets.get(&token_entry(&first.id)).unwrap();
+        // What an earlier version left: the same host under a second id.
+        let twin = PairedHost {
+            id: "twin".into(),
+            ..first.clone()
+        };
+        let other = PairedHost {
+            id: "other".into(),
+            fingerprint: "another certificate".into(),
+            ..first.clone()
+        };
+        secrets.set(&token_entry("twin"), "t").unwrap();
+        save_hosts(&dir, &[first.clone(), twin, other.clone()]).unwrap();
+
+        // The same PC (same certificate) at another address: a second code right after the
+        // first is refused.
+        server.handle.stop();
+        let server = serve(tmp.path());
+        assert_eq!(server.handle.fingerprint, first.fingerprint);
+        let client = pairing_client(server.handle.addr, &first.fingerprint).unwrap();
+        client.start_pairing("Mac").unwrap();
+        let code = server.host.code.lock().unwrap().clone().unwrap();
+        let again = finish_pairing(
+            &dir,
+            &secrets,
+            &client,
+            server.handle.addr,
+            &server.handle.fingerprint,
+            &code,
+        )
+        .unwrap();
+        assert_eq!(again.id, first.id);
+        assert_eq!(again.addr, server.handle.addr.to_string());
+        assert_eq!(load_hosts(&dir), vec![again.clone(), other]);
+        assert_ne!(secrets.get(&token_entry(&first.id)).unwrap(), old_token);
+        assert!(secrets.get(&token_entry("twin")).is_none());
+        assert_eq!(probe(&again, &secrets), HostState::Online);
+    }
+
+    #[test]
+    fn an_unreadable_host_list_is_not_an_empty_one() {
+        let tmp = tempfile::tempdir().unwrap();
+        assert_eq!(paired_ids(tmp.path()), None, "missing");
+        std::fs::write(hosts_path(tmp.path()), "[{").unwrap();
+        assert_eq!(paired_ids(tmp.path()), None, "cut off");
+        std::fs::write(hosts_path(tmp.path()), "").unwrap();
+        assert_eq!(paired_ids(tmp.path()), None, "empty file");
+        let server = serve(tmp.path());
+        let (host, _, secrets) = paired(&tmp, &server);
+        let dir = tmp.path().join("remote");
+        // The token's store does not matter: a host without its token is still paired.
+        secrets.delete(&token_entry(&host.id)).unwrap();
+        assert_eq!(paired_ids(&dir), Some(vec![host.id.clone()]));
+        forget(&dir, &secrets, &host.id).unwrap();
+        assert_eq!(paired_ids(&dir), Some(Vec::new()));
     }
 
     #[test]

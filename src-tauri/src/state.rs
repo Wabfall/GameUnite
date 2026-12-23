@@ -570,8 +570,24 @@ impl AppState {
 
     /// Hosts paired from this client: their games enter the library; an unreachable host
     /// changes nothing.
+    /// Takes the games of the hosts that are not paired any more out of the library.
+    pub fn drop_unpaired_games(&self) {
+        let dir = self.paths.config_dir.join("remote");
+        let Some(hosts) = gu_app::remote_client::paired_ids(&dir) else {
+            return;
+        };
+        let now = chrono::Utc::now().timestamp();
+        match locked(&self.lib).keep_remote_hosts(&hosts, now) {
+            Ok(0) => {}
+            Ok(n) => tracing::info!("{n} games of hosts not paired any more left the library"),
+            Err(e) => tracing::warn!("games of hosts not paired any more: {e:#}"),
+        }
+    }
+
     pub fn sync_remote_hosts(&self) {
-        let hosts = gu_app::remote_client::load_hosts(&self.paths.config_dir.join("remote"));
+        self.drop_unpaired_games();
+        let dir = self.paths.config_dir.join("remote");
+        let hosts = gu_app::remote_client::load_hosts(&dir);
         if hosts.is_empty() {
             return;
         }
@@ -579,7 +595,14 @@ impl AppState {
         // The library is locked for each write only: held during the downloads, it left the
         // interface without a single game until every image of the host had arrived.
         let mut store = |id: &str, games: &[gu_library::RemoteGame]| {
-            Ok(locked(&self.lib).sync_remote(id, games, now)?)
+            let mut lib = locked(&self.lib);
+            // Forgotten while its images were on their way.
+            if gu_app::remote_client::paired_ids(&dir)
+                .is_some_and(|ids| !ids.iter().any(|h| h == id))
+            {
+                anyhow::bail!("not paired any more");
+            }
+            Ok(lib.sync_remote(id, games, now)?)
         };
         for out in gu_app::remote_client::sync_hosts(
             &mut store,
