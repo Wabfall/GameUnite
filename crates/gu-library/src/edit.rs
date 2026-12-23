@@ -376,6 +376,9 @@ impl Library {
         if field.searchable() {
             refresh_fts(&tx, id)?;
         }
+        if matches!(field, EditField::Name | EditField::Hidden) {
+            crate::copies::group(&tx)?;
+        }
         tx.commit()?;
         Ok(())
     }
@@ -408,12 +411,19 @@ impl Library {
         if field.searchable() {
             refresh_fts(&tx, id)?;
         }
+        if matches!(field, EditField::Name | EditField::Hidden) {
+            crate::copies::group(&tx)?;
+        }
         tx.commit()?;
         Ok(())
     }
 
     pub fn set_hidden(&mut self, id: GameId, hidden: bool) -> Result<()> {
-        self.edit_game(id, EditField::Hidden, EditValue::Flag(hidden))
+        // The game goes with all its copies, or another one would take its place.
+        for copy in self.copy_ids(id)? {
+            self.edit_game(copy, EditField::Hidden, EditValue::Flag(hidden))?;
+        }
+        Ok(())
     }
 
     /// A media file written by GameUnite (cover choice, scraper).

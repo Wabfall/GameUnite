@@ -344,7 +344,7 @@ impl Library {
         Ok(self
             .conn
             .query_row(
-                "SELECT g.id FROM games g JOIN game_user u ON u.game_id = g.id \
+                "SELECT g.id FROM games g JOIN shared_user u ON u.game_id = g.id \
                  WHERE u.last_played IS NOT NULL AND g.hidden = 0 AND g.missing_since IS NULL \
                  AND g.system_id IN (SELECT id FROM systems WHERE hidden = 0) \
                  ORDER BY u.last_played DESC LIMIT 1",

@@ -9,11 +9,11 @@
   import type { ResumeInfo } from "../lib/bindings/ResumeInfo";
   import { duration, formatDate, players } from "../lib/format";
   import { t } from "../lib/i18n";
-  import { HEART, PLAY } from "../lib/icons";
+  import { HEART } from "../lib/icons";
   import type { GameQuality } from "../lib/bindings/GameQuality";
   import { biasLabel, hasQuality, isNativeApp, openGameQuality } from "../lib/gamequality";
   import { currentDisc, pickDisc } from "../lib/disc";
-  import { discName, storeLabel } from "../lib/launch";
+  import { discName } from "../lib/launch";
   import { biosLines, preflight, type Preflight } from "../lib/preflight";
   import { art, has, mediaUrl } from "../lib/media";
   import { PreviewPlayer } from "../lib/preview";
@@ -23,9 +23,8 @@
   import GameLogo from "../components/GameLogo.svelte";
   import GamePhone from "../components/GamePhone.svelte";
   import GameMeta from "../components/GameMeta.svelte";
-  import InstallPanel from "../components/InstallPanel.svelte";
+  import GamePlay from "../components/GamePlay.svelte";
   import Poster from "../components/Poster.svelte";
-  import RemoteInstallPanel from "../components/RemoteInstallPanel.svelte";
 
   let { id, pkey, active }: { id: number; pkey: number; active: boolean } = $props();
   let d = $state<GameDetail | null>(null);
@@ -50,8 +49,6 @@
   const g = $derived(d?.summary);
   const bg = $derived(g ? art(g, "backdrop") : null);
   const fav = $derived(g ? ui.isFav(g) : false);
-  const dl = $derived(g ? ui.downloads.items.find((x) => x.key === g.key) : undefined);
-  const store = $derived(d ? storeLabel(d.path) : "");
   const remote = $derived(d?.remote ?? null);
   const remoteHost = $derived(remote ? (hosts.find((h) => h.id === remote.host)?.name ?? remote.host) : "");
   /** Opened while the home video of this game played: that video goes on behind the page. */
@@ -171,7 +168,7 @@
   {#if g && d}
     <div data-gpage data-g={g.id} data-name={g.name}>
       {#if ui.phone}
-        <GamePhone {d} {hosts} {choice} {resume} {warn} {facts} reload={load} />
+        <GamePhone {d} {hosts} {choice} {resume} {warn} {facts} {active} reload={load} />
       {:else}
         <div class="g-top">
           <div class="g-main">
@@ -184,62 +181,7 @@
               </span>
             {/if}
             <div class="actions">
-              {#if d.localRunner}
-                <button
-                  class="fx btn"
-                  data-act="gamenative"
-                  tabindex="-1"
-                  onclick={() => ui.launch(g.id, g.name, null, "play", "local")}
-                >
-                  <svg viewBox="0 0 16 16"><path d={PLAY} /></svg>{t("androidApps.play")}
-                </button>
-                {#if remote}
-                  <button class="fx btn" data-act="remote" tabindex="-1" onclick={() => ui.launchRemote(g.id, g.name)}>
-                    {t("game.play_on", { host: remoteHost })}
-                  </button>
-                {/if}
-              {:else if remote && !remote.alt}
-                {#if g.installed === false}
-                  <RemoteInstallPanel {g} {remote} hostName={remoteHost} />
-                {:else}
-                  <button class="fx btn" data-act="remote" tabindex="-1" onclick={() => ui.launchRemote(g.id, g.name)}>
-                    <svg viewBox="0 0 16 16"><path d={PLAY} /></svg>{t("game.play_on", { host: remoteHost })}
-                  </button>
-                {/if}
-              {:else if g.installed === false || dl || g.updateAvailable}
-                <InstallPanel {g} {store} />
-              {:else if resume}
-                <button
-                  class="fx btn"
-                  data-act="continue"
-                  tabindex="-1"
-                  onclick={() => ui.launch(g.id, g.name, null, "continue", "local")}
-                >
-                  <svg viewBox="0 0 16 16"><path d={PLAY} /></svg>{t("game.continue", { name: resume.emulatorName })}
-                </button>
-                <button
-                  class="fx btn"
-                  data-act="new"
-                  tabindex="-1"
-                  onclick={() => ui.launch(g.id, g.name, null, "new", "local")}
-                >
-                  {t("game.new_game")}
-                </button>
-              {:else}
-                <button
-                  class="fx btn"
-                  data-act="play"
-                  tabindex="-1"
-                  onclick={() => ui.launch(g.id, g.name, null, "play", "local")}
-                >
-                  <svg viewBox="0 0 16 16"><path d={PLAY} /></svg>{t("game.play", { store })}
-                </button>
-                {#if remote?.alt}
-                  <button class="fx btn" data-act="remote" tabindex="-1" onclick={() => ui.launchRemote(g.id, g.name)}>
-                    {t("game.play_on", { host: remoteHost })}
-                  </button>
-                {/if}
-              {/if}
+              <GamePlay {d} {hosts} {choice} {resume} {active} reload={load} />
               {#if ui.mode === "full"}
                 <button
                   class="fx btn"

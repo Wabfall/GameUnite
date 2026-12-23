@@ -301,18 +301,43 @@ export const SCREENS: Screen[] = [
   },
   {
     id: "game.where",
-    shows: "components/GamePhone",
+    shows: "components/GamePlay",
     group: "game",
     title: { en: "Where to play a game", fr: "D'où jouer à un jeu" },
-    phone: true,
     ready: "#modal button.opt",
     go: async (s) => {
       const id = await s.game(GAME);
       await s.answer("remote_hosts", A.pairedHosts);
-      await s.patch("game", { remote: { host: "pc-salon", game: "12", alt: true } });
+      const remote = { host: "pc-salon", game: "12", alt: true };
+      const copy = { installed: true, remote: null, storeKey: null, playFrom: null, localRunner: null };
+      await s.patch("game", {
+        remote,
+        copies: [
+          { ...copy, id, label: "Europe", remote },
+          { ...copy, id: id + 1, label: "USA" },
+        ],
+      });
       await s.open({ kind: "game", id });
       await s.shown(`${VIEW} [data-act="from"]`);
       await s.click(`${VIEW} [data-act="from"]`);
+    },
+  },
+  {
+    id: "game.copies",
+    shows: "components/GamePlay",
+    group: "game",
+    title: { en: "Game page, several copies", fr: "Page d'un jeu, plusieurs copies" },
+    ready: `${VIEW} [data-act="from"]`,
+    go: async (s) => {
+      const id = await s.game(GAME);
+      const copy = { installed: true, remote: null, storeKey: null, playFrom: null, localRunner: null };
+      await s.patch("game", {
+        copies: [
+          { ...copy, id, label: "Europe" },
+          { ...copy, id: id + 1, label: "USA" },
+        ],
+      });
+      await s.open({ kind: "game", id });
     },
   },
   {

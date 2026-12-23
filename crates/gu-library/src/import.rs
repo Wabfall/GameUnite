@@ -262,6 +262,7 @@ impl Library {
         sync_collections(&tx, &batch.collections)?;
         follow_names(&tx)?;
         rebuild_fts(&tx)?;
+        crate::copies::group(&tx)?;
         tx.commit()?;
         Ok(report)
     }

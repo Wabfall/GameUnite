@@ -111,7 +111,7 @@ impl Library {
         let visible = crate::query::visible_sql(self.restriction, false);
         let sql = format!(
             "SELECT g.id, g.system_id, COALESCE(g.genre, ''), COALESCE(g.rating, 0), COALESCE(u.favorite, 0) \
-             FROM games g LEFT JOIN game_user u ON u.game_id = g.id WHERE {visible}"
+             FROM games g LEFT JOIN shared_user u ON u.game_id = g.id WHERE {visible}"
         );
         let mut stmt = self.conn.prepare(&sql)?;
         let cands: Vec<Candidate> = stmt
@@ -128,7 +128,7 @@ impl Library {
         let mut member: HashMap<i64, HashSet<i64>> = HashMap::new();
         let mut stmt = self
             .conn
-            .prepare("SELECT game_id, collection_id FROM collection_games")?;
+            .prepare("SELECT COALESCE(g.copy_of, g.id), c.collection_id FROM collection_games c JOIN games g ON g.id = c.game_id")?;
         for row in stmt.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))? {
             let (g, c) = row?;
             member.entry(g).or_default().insert(c);

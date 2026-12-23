@@ -260,7 +260,7 @@ FR: Mises à jour, contenus additionnels, fichiers système, morceaux de disque 
 
 ## D33 · Two copies stay two games · Deux copies restent deux jeux
 
-2026-12-22 · Library
+2026-12-22 · Library · replaced by D50
 
 Two versions of one game (region, revision, console) are two entries, told apart on screen. Turned down: merging them, since one of the two would become impossible to start.
 
@@ -393,3 +393,11 @@ FR: Sur un téléphone, toucher l'écran donne des boutons à toucher et des lis
 A game that is both on this device and on a paired PC has one Play button, and below it where it plays; the choice is kept for that game. The general setting only serves games without a choice. Turned down: two Play buttons, and asking at each start.
 
 FR: Un jeu présent à la fois sur cet appareil et sur un PC associé a un seul bouton « Jouer », et dessous d'où il se joue ; le choix est gardé pour ce jeu. Le réglage général ne sert qu'aux jeux sans choix. Écarté : deux boutons « Jouer », et la question à chaque lancement.
+
+## D50 · One entry per game, its copies on its page · Une entrée par jeu, ses copies sur sa fiche
+
+2026-12-23 · Library · replaces D33
+
+Two regions, two stores or a PC of the house for one game make one entry: one tile, one favourite, one play time. The page says which copy plays and lets the player choose; the last one chosen is the one shown, and every copy can still be started, which was the reason for D33. Two games of the same name stay two when their console or their year differs. Turned down: a tile per copy, which filled the lists with doubles, and hiding all but one, which made the others impossible to start.
+
+FR: Deux régions, deux boutiques ou un PC de la maison pour un même jeu font une seule entrée : une tuile, un favori, un temps de jeu. La fiche dit quelle copie se joue et permet de choisir ; la dernière choisie est celle affichée, et chaque copie peut toujours être lancée, ce qui était la raison de D33. Deux jeux du même nom restent deux quand leur console ou leur année diffère. Écarté : une tuile par copie, qui remplissait les listes de doublons, et tout cacher sauf une, ce qui rendait les autres impossibles à lancer.

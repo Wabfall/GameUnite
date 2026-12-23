@@ -1,17 +1,14 @@
 <script lang="ts">
-  import { api } from "../lib/api";
   import type { ClientHostView } from "../lib/bindings/ClientHostView";
   import type { EmulatorChoice } from "../lib/bindings/EmulatorChoice";
   import type { GameDetail } from "../lib/bindings/GameDetail";
   import type { ResumeInfo } from "../lib/bindings/ResumeInfo";
   import { ago, players } from "../lib/format";
   import { t } from "../lib/i18n";
-  import { storeLabel } from "../lib/launch";
   import type { Preflight } from "../lib/preflight";
-  import { currentSource, sourceLabel, sourceOptions, sourcesOf, type Place } from "../lib/sources";
+  import { currentSource, sourcesOf } from "../lib/sources";
   import { ui } from "../lib/ui.svelte";
-  import InstallPanel from "./InstallPanel.svelte";
-  import RemoteInstallPanel from "./RemoteInstallPanel.svelte";
+  import GamePlay from "./GamePlay.svelte";
 
   /** A game's page on a phone: its name once, one Play, where it plays, then what it is. What is
    * rarely changed (emulator, quality, disc, manual) is in Options. */
@@ -22,6 +19,7 @@
     resume,
     warn,
     facts,
+    active,
     reload,
   }: {
     d: GameDetail;
@@ -30,55 +28,21 @@
     resume: ResumeInfo | null;
     warn: Preflight;
     facts: [string, string][];
+    active: boolean;
     reload: () => Promise<void>;
   } = $props();
 
   const g = $derived(d.summary);
   const fav = $derived(ui.isFav(g));
-  const dl = $derived(ui.downloads.items.find((x) => x.key === g.key));
-  const sources = $derived(sourcesOf(d, hosts, choice?.current ?? null));
-  const source = $derived(currentSource(sources, d.playFrom, ui.settings?.remote.prefer ?? "local"));
+  const sources = $derived(sourcesOf(d, hosts, () => choice?.current));
+  const source = $derived(currentSource(sources, g.id, d.playFrom, ui.settings?.remote.prefer ?? "local"));
   const there = $derived(source?.place === "remote");
-  const empty = $derived(d.romIssue === "empty" && !there);
   const line = $derived([g.genre, players(g.playersMax)].filter(Boolean));
   const list = $derived<[string, string][]>([
     ...facts.filter(([k]) => k !== t("fact.players")),
     ...(g.lastPlayed ? [[t("fact.last_played"), ago(g.lastPlayed)] as [string, string]] : []),
   ]);
-  let checking = $state(false);
-
-  async function check() {
-    checking = true;
-    await reload();
-    checking = false;
-  }
-
-  async function pickSource() {
-    await ui.openModal({
-      kind: "choice",
-      eyebrow: g.name,
-      title: t("game.from.title"),
-      note: t("game.from.kept"),
-      keep: source?.place,
-      options: sourceOptions(sources, source),
-      pick: async (id) => {
-        await ui.closeModal();
-        try {
-          await api.setPlayFrom(g.id, id as Place);
-          await reload();
-        } catch (e) {
-          ui.notify(ui.errorText(e));
-        }
-      },
-    });
-  }
 </script>
-
-{#snippet play(act: string, label: string, run: () => unknown)}
-  <button class="fx btn cta" data-act={act} tabindex="-1" onclick={() => void run()}>
-    <svg class="fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>{label}
-  </button>
-{/snippet}
 
 <div class="pg-in">
   <h1>{g.name}</h1>
@@ -91,52 +55,7 @@
     {/if}
   </div>
   <div class="pg-act">
-    {#if empty}
-      <!-- No Play that would only fail: what is wrong, and what to do about it. -->
-      <div class="pg-err" role="status" data-rom-issue={d.romIssue}>
-        <b>{t("game.empty.title")}</b>{t("game.empty.help")}
-      </div>
-      <button class="fx btn cta plain" data-act="check" tabindex="-1" disabled={checking} onclick={check}>
-        {t("game.empty.check")}
-      </button>
-    {:else if there && d.remote}
-      {#if source?.installed === false}
-        <RemoteInstallPanel {g} remote={d.remote} hostName={source.host} />
-      {:else}
-        {@render play("play", t("game.play"), () => ui.launchRemote(g.id, g.name))}
-      {/if}
-    {:else if d.localRunner}
-      {@render play("play", t("game.play"), () => ui.launch(g.id, g.name, null, "play", "local"))}
-    {:else if g.installed === false || dl || g.updateAvailable}
-      <InstallPanel {g} store={storeLabel(d.path)} />
-    {:else if resume}
-      {@render play("continue", t("game.continue", { name: resume.emulatorName }), () =>
-        ui.launch(g.id, g.name, null, "continue", "local"),
-      )}
-      <button
-        class="fx btn wide"
-        data-act="new"
-        tabindex="-1"
-        onclick={() => ui.launch(g.id, g.name, null, "new", "local")}
-      >
-        {t("game.new_game")}
-      </button>
-    {:else}
-      {@render play("play", t("game.play"), () => ui.launch(g.id, g.name, null, "play", "local"))}
-    {/if}
-    {#if sources.length > 1 && source && ui.mode === "full"}
-      <button
-        class="fx btn wide"
-        data-act="from"
-        tabindex="-1"
-        aria-label={`${t("game.from.title")} : ${sourceLabel(source)}`}
-        onclick={pickSource}
-      >
-        <span class="cut">{sourceLabel(source)}</span><svg class="after" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M6 9l6 6 6-6" />
-        </svg>
-      </button>
-    {/if}
+    <GamePlay {d} {hosts} {choice} {resume} {active} {reload} />
     {#if ui.mode === "full"}
       <button
         class="fx btn"

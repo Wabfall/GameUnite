@@ -2,6 +2,7 @@
 
 pub mod cheevos;
 pub mod collections;
+pub mod copies;
 pub mod edit;
 pub mod frontends;
 pub mod genre;
@@ -74,6 +75,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0014_kept_info.sql"),
     include_str!("../migrations/0015_scrape_attempts.sql"),
     include_str!("../migrations/0016_play_from.sql"),
+    include_str!("../migrations/0017_one_entry.sql"),
 ];
 
 pub struct Library {
@@ -150,7 +152,8 @@ impl Library {
             tx.pragma_update(None, "user_version", (i + 1) as i64)?;
             tx.commit()?;
         }
-        Ok(())
+        // A library from before D50 has its copies side by side until this.
+        self.group_copies()
     }
 
     pub fn schema_version(&self) -> Result<i64> {

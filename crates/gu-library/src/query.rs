@@ -22,6 +22,12 @@ pub struct Restriction {
 /// Conditions on `g` every listed game meets: present, allowed by the mode and, unless
 /// `include_hidden`, not hidden and on a shown system.
 pub(crate) fn visible_sql(r: Restriction, include_hidden: bool) -> String {
+    // One entry per game: its other copies are on its page.
+    format!("{} AND g.copy_of IS NULL", allowed_sql(r, include_hidden))
+}
+
+/// The same for a copy that another one stands for.
+fn allowed_sql(r: Restriction, include_hidden: bool) -> String {
     let mut s = String::from("g.missing_since IS NULL");
     if !include_hidden {
         if !r.show_hidden_games {
@@ -130,6 +136,8 @@ pub struct GameDetail {
     #[ts(type = "\"local\" | \"remote\" | null")]
     pub play_from: Option<String>,
     pub collections: Vec<CollectionRef>,
+    /// Its copies, itself included; empty when it is the only one.
+    pub copies: Vec<crate::copies::GameCopy>,
     /// The host this game lives on, or the one that has an alternative copy.
     pub remote: Option<RemoteRef>,
     /// Store key of a PC game (`steam:620`): its own path locally, the host's key for a remote row.
@@ -188,6 +196,8 @@ pub struct GameQuery {
     /// Only games that live on a host, or have a copy there.
     pub remote_only: bool,
     pub include_hidden: bool,
+    /// Every copy of a game, not only the one that stands for it (what a PC shares).
+    pub every_copy: bool,
     pub sort: SortBy,
     pub offset: u32,
     pub limit: u32,
@@ -213,6 +223,7 @@ impl Default for GameQuery {
             with_video: false,
             remote_only: false,
             include_hidden: false,
+            every_copy: false,
             sort: SortBy::Name,
             offset: 0,
             limit: 100,
@@ -347,8 +358,8 @@ pub(crate) const SUMMARY_SELECT: &str = "SELECT g.id, g.system_id, s.name, g.nam
     COALESCE(u.favorite, 0), u.last_played, COALESCE(u.playtime_s, 0), COALESCE(u.play_count, 0), \
     (SELECT group_concat(kind, ',') FROM media m WHERE m.game_id = g.id), \
     substr(g.description, 1, 400), g.hidden, g.installed, g.path, g.remote_host, g.remote_alt_host, g.update_available, \
-    g.remote_game \
-    FROM games g JOIN systems s ON s.id = g.system_id LEFT JOIN game_user u ON u.game_id = g.id";
+    g.remote_game, EXISTS (SELECT 1 FROM games c WHERE c.copy_of = g.id AND c.missing_since IS NULL) \
+    FROM games g JOIN systems s ON s.id = g.system_id LEFT JOIN shared_user u ON u.game_id = COALESCE(g.copy_of, g.id)";
 
 pub(crate) fn summary_from_row(r: &Row) -> rusqlite::Result<GameSummary> {
     let media: Option<String> = r.get(12)?;
@@ -363,7 +374,13 @@ pub(crate) fn summary_from_row(r: &Row) -> rusqlite::Result<GameSummary> {
         id: r.get(0)?,
         system_id: r.get(1)?,
         system_name: r.get(2)?,
-        name: r.get(3)?,
+        // Its region is one of the choices of its page.
+        name: if r.get(21)? {
+            let name: String = r.get(3)?;
+            crate::copies::shared_name(&name).to_string()
+        } else {
+            r.get(3)?
+        },
         year: r.get::<_, Option<i32>>(4)?.filter(|y| *y > 0),
         genre: r.get(5)?,
         rating: r.get(6)?,
@@ -386,7 +403,7 @@ pub(crate) fn summary_from_row(r: &Row) -> rusqlite::Result<GameSummary> {
     })
 }
 
-fn remote_ref(
+pub(crate) fn remote_ref(
     host: Option<String>,
     game: Option<String>,
     alt_host: Option<String>,
@@ -433,11 +450,17 @@ impl GameQuery {
         extra: Option<&str>,
     ) -> (String, String, Vec<Value>) {
         let mut join = String::new();
-        let mut conds: Vec<String> = vec![visible_sql(r, self.include_hidden)];
+        let mut conds: Vec<String> = vec![if self.every_copy {
+            allowed_sql(r, self.include_hidden)
+        } else {
+            visible_sql(r, self.include_hidden)
+        }];
         let mut params = Vec::new();
         if let Some(c) = custom {
             join.push_str(
-                " JOIN collection_games cg ON cg.game_id = g.id AND cg.collection_id = ?",
+                " JOIN (SELECT COALESCE(o.copy_of, o.id) AS game_id, MIN(c.position) AS position \
+                 FROM collection_games c JOIN games o ON o.id = c.game_id WHERE c.collection_id = ? \
+                 GROUP BY 1) cg ON cg.game_id = g.id",
             );
             params.push(Value::Integer(c));
         }
@@ -551,7 +574,7 @@ impl Library {
                 Some("recent") => {
                     own_sort = SortBy::LastPlayedDesc;
                     extra = Some(format!(
-                        "g.id IN (SELECT u2.game_id FROM game_user u2 JOIN games g2 ON g2.id = u2.game_id \
+                        "g.id IN (SELECT u2.game_id FROM shared_user u2 JOIN games g2 ON g2.id = u2.game_id \
                          WHERE u2.last_played IS NOT NULL AND g2.hidden = 0 AND g2.missing_since IS NULL \
                          ORDER BY u2.last_played DESC LIMIT {RECENT_MAX})"
                     ));
@@ -615,7 +638,7 @@ impl Library {
         let (join, cond, params) =
             e.q.filter_sql(self.restriction, e.custom, e.extra.as_deref());
         let sql = format!(
-            "SELECT COUNT(*) FROM games g LEFT JOIN game_user u ON u.game_id = g.id{join} WHERE {cond}"
+            "SELECT COUNT(*) FROM games g LEFT JOIN shared_user u ON u.game_id = g.id{join} WHERE {cond}"
         );
         Ok(self
             .conn
@@ -631,7 +654,7 @@ impl Library {
         base.genre = None;
         let (join, cond, params) = base.filter_sql(self.restriction, e.custom, e.extra.as_deref());
         let sql = format!(
-            "SELECT g.genre FROM games g LEFT JOIN game_user u ON u.game_id = g.id{join} \
+            "SELECT g.genre FROM games g LEFT JOIN shared_user u ON u.game_id = g.id{join} \
              WHERE {cond} AND g.genre IS NOT NULL"
         );
         let mut stmt = self.conn.prepare(&sql)?;
@@ -673,7 +696,7 @@ impl Library {
     pub fn is_visible(&self, id: GameId) -> Result<bool> {
         let sql = format!(
             "SELECT EXISTS (SELECT 1 FROM games g WHERE g.id = ?1 AND {})",
-            visible_sql(self.restriction, false)
+            allowed_sql(self.restriction, false)
         );
         Ok(self.conn.query_row(&sql, [id], |r| r.get(0))?)
     }
@@ -730,6 +753,7 @@ impl Library {
                     disc_choice: r.get(12)?,
                     play_from: r.get(19)?,
                     collections: Vec::new(),
+                    copies: Vec::new(),
                     remote: remote_ref(
                         r.get(14)?,
                         r.get(15)?,
@@ -743,8 +767,10 @@ impl Library {
             },
         )?;
         let mut stmt = self.conn.prepare(
-            "SELECT c.id, c.name FROM collection_games cg JOIN collections c ON c.id = cg.collection_id \
-             WHERE cg.game_id = ?1 ORDER BY c.sort_order",
+            "SELECT DISTINCT c.id, c.name FROM collection_games cg \
+             JOIN collections c ON c.id = cg.collection_id JOIN games g ON g.id = cg.game_id \
+             WHERE COALESCE(g.copy_of, g.id) = (SELECT COALESCE(copy_of, id) FROM games WHERE id = ?1) \
+             ORDER BY c.sort_order",
         )?;
         detail.collections = stmt
             .query_map([id], |r| {
@@ -754,6 +780,7 @@ impl Library {
                 })
             })?
             .collect::<rusqlite::Result<_>>()?;
+        detail.copies = self.copies(id)?;
         Ok(Some(detail))
     }
 
@@ -886,15 +913,31 @@ impl Library {
             .collect()
     }
 
-    /// Returns the new favorite state.
+    /// Returns the new favorite state, the same for every copy of the game.
     pub fn toggle_favorite(&mut self, id: GameId) -> Result<bool> {
-        let on = self.conn.query_row(
-            "INSERT INTO game_user (game_id, favorite) VALUES (?1, 1) \
-             ON CONFLICT(game_id) DO UPDATE SET favorite = 1 - favorite RETURNING favorite",
-            params![id],
-            |r| r.get(0),
-        )?;
-        self.mark_dirty(id, "favorite")?;
+        let copies = self.copy_ids(id)?;
+        let mut on = true;
+        for &c in &copies {
+            let was: Option<bool> = self
+                .conn
+                .query_row(
+                    "SELECT favorite FROM game_user WHERE game_id = ?1",
+                    [c],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            on &= !was.unwrap_or(false);
+        }
+        for c in copies {
+            let changed = self.conn.execute(
+                "INSERT INTO game_user (game_id, favorite) VALUES (?1, ?2) \
+                 ON CONFLICT(game_id) DO UPDATE SET favorite = ?2 WHERE favorite <> ?2",
+                params![c, on],
+            )?;
+            if changed > 0 {
+                self.mark_dirty(c, "favorite")?;
+            }
+        }
         Ok(on)
     }
 }

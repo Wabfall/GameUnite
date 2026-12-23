@@ -165,14 +165,17 @@ impl Library {
                 params![id, game],
             )?;
         } else {
-            self.conn.execute(
-                "DELETE FROM collection_games WHERE collection_id = ?1 AND game_id = ?2",
-                params![id, game],
-            )?;
-            self.conn.execute(
-                "INSERT OR IGNORE INTO collection_removed (collection_id, game_id) VALUES (?1, ?2)",
-                params![id, game],
-            )?;
+            // The game leaves the collection, whichever of its copies was in it.
+            for copy in self.copy_ids(game)? {
+                self.conn.execute(
+                    "DELETE FROM collection_games WHERE collection_id = ?1 AND game_id = ?2",
+                    params![id, copy],
+                )?;
+                self.conn.execute(
+                    "INSERT OR IGNORE INTO collection_removed (collection_id, game_id) VALUES (?1, ?2)",
+                    params![id, copy],
+                )?;
+            }
         }
         self.queue_collection(&name)
     }

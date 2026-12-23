@@ -744,3 +744,13 @@ body:has(.modal-wrap.drawer) .pad {
 body[data-view="manual"] .bottom-shade {
   display: none;
 }
+
+/* Where a game plays, beside its Play button: the arrow says it opens a choice. */
+.btn svg.after {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.7;
+}

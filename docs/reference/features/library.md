@@ -13,10 +13,10 @@ FR: Des dossiers deviennent une liste de jeux, chacun sous sa console, et rien d
   FR: Seuls les jeux sont listés : ni mise à jour, ni contenu additionnel, ni fichier système, ni morceau de disque.
   Test: `crates/gu-app/src/pipeline.rs › only_games_are_listed_and_copies_stay_apart`; `crates/gu-esde/src/extras.rs › switch_updates_and_dlc_by_title_id`; `crates/gu-esde/src/extras.rs › system_files_are_not_games`
   Decisions: D32
-- **P3** Two copies of a game stay two games, told apart on screen.
-  FR: Deux copies d'un jeu restent deux jeux, qu'on distingue à l'écran.
-  Test: `crates/gu-library/src/scrape.rs › copies_stay_apart_with_their_real_name`
-  Decisions: D33
+- **P3** A game has one entry, whatever its number of copies; its page says which copy plays and starts the one chosen.
+  FR: Un jeu a une seule entrée, quel que soit son nombre de copies ; sa fiche dit laquelle se joue et lance celle choisie.
+  Test: `crates/gu-library/src/copies.rs › the_copies_of_a_game_are_one_entry`; `crates/gu-library/src/copies.rs › the_copy_chosen_is_the_one_shown_and_what_was_done_is_shared`; `crates/gu-library/src/copies.rs › two_games_with_a_year_or_another_console_stay_two`; `e2e/tests/copies.spec.ts › are one game in the lists, and its page starts the copy chosen`
+  Decisions: D50
 - **P4** A ROM hack is shown under its own name.
   FR: Un hack est affiché sous son vrai nom.
   Test: `crates/gu-app/src/pipeline.rs › a_rom_hack_keeps_its_name`; `crates/gu-core/src/title.rs › hacks_show_their_own_name`
