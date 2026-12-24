@@ -143,8 +143,9 @@
     const c = engine.cur;
     if (!c || !c.isConnected || c.closest("[hidden]")) {
       engine.drop();
-      if (prefer) engine.set(prefer);
-      else engine.focusFirst();
+      // By touch nothing shows a selection: the page stays where the finger left it.
+      if (prefer) engine.set(prefer, false, !ui.touchOnly);
+      else engine.focusFirst(undefined, !ui.touchOnly);
     }
   };
   ui.focusGame = (id) => {

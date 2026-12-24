@@ -14,6 +14,7 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 ### Fixed
 
 - Turning a phone with a controller keeps the console that was selected.
+- By touch, the home no longer jumps back to its top when an import ends while it is scrolled.
 
 ## 0.5.0-rc.8 (release candidate, 24 December 2026)
 

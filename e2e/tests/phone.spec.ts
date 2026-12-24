@@ -323,6 +323,19 @@ test.describe("a tablet", () => {
     await expect(top.locator(".ncover-btn")).toHaveAttribute("data-name", name ?? "");
   });
 
+  test("the home read again while it is scrolled stays where the finger left it", async ({ gu }) => {
+    const hand = await Hand.on(gu, "salon");
+    await expect(root(gu)).toHaveAttribute("data-tablet", "");
+    await expect(gu.view.locator(".nstats")).toBeVisible();
+    await hand.drag([700, 700], [700, 300], 120);
+    await expect.poll(() => scrollTop(gu, ".paged-home")).toBeGreaterThan(300);
+    const at = await scrollTop(gu, ".paged-home");
+    // An import ends: the rows are read again, and what was selected is gone.
+    await gu.emit("home_changed", null);
+    await gu.page.waitForTimeout(800);
+    expect(await scrollTop(gu, ".paged-home")).toBe(at);
+  });
+
   test("a game's page has the other games of its console, and its options", async ({ gu }) => {
     const hand = await Hand.on(gu, "salon");
     await hand.tap(".nfeature .ncover-btn");

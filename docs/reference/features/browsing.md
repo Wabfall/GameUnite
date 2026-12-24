@@ -29,7 +29,7 @@ FR: Trouver un jeu dans une grande bibliothèque, depuis le canapé.
   By hand: `docs/performance.md`
 - **P8** On a phone or a tablet, the home is one page that follows the finger, and the game at the top stays the same while you look at the others.
   FR: Sur un téléphone ou une tablette, l'accueil est une seule page qui suit le doigt, et le jeu du haut reste le même pendant que tu regardes les autres.
-  Test: `e2e/tests/phone.spec.ts › sideways, the rows follow the finger and the game at the top stays the same`; `e2e/tests/phone.spec.ts › the home says more of the last game played, over rows that scroll with the page`; `ui/src/layouts/first.test.ts › the game on the card is not in the row under it`
+  Test: `e2e/tests/phone.spec.ts › sideways, the rows follow the finger and the game at the top stays the same`; `e2e/tests/phone.spec.ts › the home says more of the last game played, over rows that scroll with the page`; `e2e/tests/phone.spec.ts › the home read again while it is scrolled stays where the finger left it`; `ui/src/layouts/first.test.ts › the game on the card is not in the row under it`
   Decisions: D54
 - **P9** On a phone or a tablet, the title of a row opens all of what it shows a part of.
   FR: Sur un téléphone ou une tablette, le titre d'une rangée ouvre tout ce dont elle montre une partie.
