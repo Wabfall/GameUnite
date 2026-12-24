@@ -24,10 +24,12 @@ class Hand {
     return new Hand(gu, cdp);
   }
 
-  private send(type: "touchStart" | "touchMove" | "touchEnd", points: At[]): Promise<unknown> {
+  /** `at`: when it happened (seconds since 1970), for a gesture whose speed counts; else now. */
+  private send(type: "touchStart" | "touchMove" | "touchEnd", points: At[], at?: number): Promise<unknown> {
     return this.cdp.send("Input.dispatchTouchEvent", {
       type,
       touchPoints: points.map(([x, y], id) => ({ x, y, id })),
+      timestamp: at,
     });
   }
 
@@ -43,15 +45,22 @@ class Hand {
     await this.send("touchEnd", []);
   }
 
-  /** One finger from a point to another; `hold` keeps it still at the end, so that nothing is flung. */
+  /**
+   * One finger from a point to another; `hold` keeps it still at the end, so that nothing is flung.
+   * The gesture carries its own clock, a move every 16 ms: a busy machine takes up to 2 s to send
+   * what a hand does in 0.13 s, which the app would rightly not take for a swipe.
+   */
   async drag(from: At, to: At, hold = 0): Promise<void> {
-    await this.send("touchStart", [from]);
+    const began = Date.now();
+    const at = (ms: number) => (began + ms) / 1000;
+    await this.send("touchStart", [from], at(0));
     for (let i = 1; i <= 8; i++) {
-      await this.send("touchMove", [[from[0] + ((to[0] - from[0]) * i) / 8, from[1] + ((to[1] - from[1]) * i) / 8]]);
+      const point: At = [from[0] + ((to[0] - from[0]) * i) / 8, from[1] + ((to[1] - from[1]) * i) / 8];
+      await this.send("touchMove", [point], at(16 * i));
       await this.gu.page.waitForTimeout(16);
     }
     if (hold) await this.gu.page.waitForTimeout(hold);
-    await this.send("touchEnd", []);
+    await this.send("touchEnd", [], at(16 * 9 + hold));
   }
 
   /** One finger along a path, and what is on screen while it is still down. */
