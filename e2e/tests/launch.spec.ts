@@ -65,19 +65,20 @@ test.describe("launching", () => {
   test("closing within 3 s: error screen with the exit code and the alternative emulator", async ({ gu }) => {
     const name = SYSTEMS.find((s) => s.id === "n64")!.games[0].name;
     await openGame(gu, "n64", name);
-    await gu.page.locator('[data-act="play"]').click();
+    await gu.view.locator('[data-act="play"]').click();
     await expect(gu.modal).toContainText(`${name} n'a pas démarré`, { timeout: 15_000 });
     await expect(gu.modal).toContainText("Code de sortie 3");
     // "Try with" launches with the other command, without changing the saved choice.
     await gu.modal.locator("button", { hasText: "Essayer avec Joue 5 s" }).click();
     await expect(gu.page.locator(".session-end.on")).toContainText("Session terminée", { timeout: 20_000 });
-    await expect(gu.view.locator('[data-act="emu"]')).toContainText("Émulateur : Plante");
+    await gu.view.locator('[data-act="options"]').click();
+    await expect(gu.modal.locator('[data-opt="emulator"]')).toContainText("Plante");
   });
 
   test("missing emulator: what is wrong, in one line", async ({ gu }) => {
     const name = SYSTEMS.find((s) => s.id === "psx")!.games[0].name;
     await openGame(gu, "psx", name);
-    await gu.page.locator('[data-act="play"]').click();
+    await gu.view.locator('[data-act="play"]').click();
     await expect(gu.modal).toContainText(`${name} n'a pas pu démarrer`);
     await expect(gu.modal).toContainText(/ne le trouve pas|est introuvable/);
     // Nothing more to say of it: no button that would open nothing.
@@ -112,31 +113,43 @@ test.describe("launching", () => {
 
   test("choosing a game's emulator: saved, written as altemulator, then Default", async ({ gu }) => {
     await gu.nav("accept");
-    const emu = gu.view.locator('[data-act="emu"]');
-    await expect(emu).toContainText("Émulateur : Joue 5 s");
+    // The one in use is in the options of the game.
+    const options = gu.view.locator('[data-act="options"]');
+    const emu = gu.modal.locator('[data-opt="emulator"]');
+    await options.click();
+    await expect(emu).toContainText("Joue 5 s");
     await emu.click();
     // One entry per installed program: the missing emulator is not offered (since 14/11).
     await expect(gu.modal.locator("button.opt", { hasText: /^Joue 2 s/ })).toBeVisible();
     await expect(gu.modal.locator("button.opt", { hasText: "Absent" })).toHaveCount(0);
     await gu.pick(/^Joue 2 s/);
-    await expect(emu).toContainText("Émulateur : Joue 2 s");
+    await expect(gu.modal).toHaveCount(0);
+    await options.click();
+    await expect(emu).toContainText("Joue 2 s");
+    await gu.closeModals();
     await expect
       .poll(() => gu.gamelist("snes"), { timeout: 10_000 })
       .toMatch(/ActRaiser \(France\)[\s\S]*?<altemulator>Joue 2 s<\/altemulator>/);
+    await options.click();
     await emu.click();
     await gu.pick(/Par défaut/);
-    await expect(emu).toContainText("Émulateur : Joue 5 s");
+    await expect(gu.modal).toHaveCount(0);
+    await options.click();
+    await expect(emu).toContainText("Joue 5 s");
   });
 
-  test("the Quality chip opens the game's quality dialog and follows it", async ({ gu }) => {
+  test("the options open the game's quality dialog and follow it", async ({ gu }) => {
     await gu.nav("accept");
-    const chip = gu.view.locator('[data-act="quality"]');
-    await expect(chip).toContainText("Qualité : Automatique");
-    await chip.click();
+    const options = gu.view.locator('[data-act="options"]');
+    const quality = gu.modal.locator('[data-opt="game_quality"]');
+    await options.click();
+    await expect(quality).toContainText("Automatique");
+    await quality.click();
     await gu.pick(/^Qualité/);
     await gu.pick("Plus fluide");
     await gu.closeModals();
-    await expect(chip).toContainText("Qualité : Plus fluide");
+    await options.click();
+    await expect(quality).toContainText("Plus fluide");
   });
 });
 

@@ -16,10 +16,14 @@ test.describe("multi-disc", () => {
     await systemPage(gu, "segacd");
     await expect(gu.view.locator(".grid .fx")).toHaveCount(1);
     await gu.view.locator('.grid .fx[data-name="Snatcher"]').click();
-    const disc = gu.view.locator('[data-act="disc"]');
-    await expect(disc).toContainText("Disque : Tous (playlist)");
+    const options = gu.view.locator('[data-act="options"]');
+    const disc = gu.modal.locator('[data-opt="disc"]');
+    await options.click();
+    await expect(disc).toContainText("Tous (playlist)");
     await disc.click();
     await gu.pick(/Disc 2/);
+    await expect(gu.modal).toHaveCount(0);
+    await options.click();
     await expect(disc).toContainText("Disc 2");
     const id = Number(await gu.view.locator("[data-gpage]").getAttribute("data-g"));
     const plan = await gu.invoke<{ discChoice: string | null }>("game", { id });

@@ -1,3 +1,4 @@
+import { pageScale } from "../screen";
 import { best, type Dir } from "./spatial";
 
 export interface EngineHooks {
@@ -32,7 +33,7 @@ export class FocusEngine {
     return this.hooks
       .roots()
       .flatMap((r) => [...r.querySelectorAll<HTMLElement>(".fx")])
-      .filter((e) => e !== this.cur && e.getClientRects().length > 0 && !e.closest(".row.above, [hidden]"));
+      .filter((e) => e !== this.cur && e.getClientRects().length > 0 && !e.closest(".row.above, .past, [hidden]"));
   }
 
   /** `reveal` false: the page stays where it is (the element is already on screen). */
@@ -105,6 +106,9 @@ export class FocusEngine {
       const mem = this.laneMemory.get(lane);
       if (mem && lane.contains(mem)) next = mem;
     }
+    // Under the game shown at the top, up is for Play, whatever button is the nearest.
+    const acts = next.closest(".nact");
+    if (dir === "up" && acts && acts !== cur.closest(".nact")) next = acts.querySelector<HTMLElement>(".fx") ?? next;
     this.set(next);
     return true;
   }
@@ -151,7 +155,8 @@ export class FocusEngine {
     }
     const sr = scroller.getBoundingClientRect();
     const er = el.getBoundingClientRect();
-    if (er.top < sr.top + 120 || er.bottom > sr.bottom - 70) {
+    const k = pageScale();
+    if (er.top < sr.top + 120 * k || er.bottom > sr.bottom - 70 * k) {
       scroller.scrollTo({
         top: Math.max(0, scroller.scrollTop + er.top - sr.top - sr.height * 0.36),
         behavior: "smooth",

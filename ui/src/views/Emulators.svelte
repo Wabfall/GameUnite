@@ -26,6 +26,8 @@
   let rows = $state<EmulatorRow[]>([]);
   let systems = $state<SystemEntry[]>([]);
   let failed = $state(false);
+  /** The list is drawn whole: a pad starts on the first emulator, not on what is under them. */
+  let loaded = $state(false);
   let searching = $state(false);
   let checking = $state(false);
   const android = $derived(ui.capabilities?.platform === "android");
@@ -50,6 +52,7 @@
     } catch {
       failed = true;
     }
+    loaded = true;
     await tick();
     ui.focusFirstIfNone();
   }
@@ -386,7 +389,7 @@
           {t("error.load")}
           <button class="fx chipb" tabindex="-1" onclick={load}>{t("error.retry")}</button>
         </div>
-      {:else}
+      {:else if loaded}
         <div class="set-panel wide">
           <div class="set-items">
             {#if groups.here.length}

@@ -329,7 +329,7 @@
           left: 0,
           right: innerWidth,
           // On a phone's or a tablet's home, the picture of the last game goes up behind the bar.
-          top: ui.pages.length || (ui.paged && ui.tab === "home") ? 0 : (css(".top")?.bottom ?? 0),
+          top: ui.pages.length || (ui.homeScrolls && ui.tab === "home") ? 0 : (css(".top")?.bottom ?? 0),
           bottom: css(".bnav")?.top ?? innerHeight,
         };
     const list = [...root.querySelectorAll<HTMLElement>(".fx")].filter((e) => e.getClientRects().length > 0);
@@ -669,7 +669,7 @@
   let lastWheel = 0;
   function onWheel(e: WheelEvent) {
     if (wake()) return;
-    if (ui.paged || !activeView()?.classList.contains("home") || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
+    if (ui.homeScrolls || !activeView()?.classList.contains("home") || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
     e.preventDefault();
     const now = Date.now();
     if (now - lastWheel < 260) return;
@@ -962,7 +962,7 @@
 <Stage />
 <div class="veil" class:on={veilOn}></div>
 <TopBar bind:el={topEl} gone={ui.pages.length > 0} />
-{#if ui.pages.length && (!ui.pad || ui.coarsePointer || ui.touchOnly) && !ownBack}
+{#if ui.pages.length && (!ui.pad || ui.coarsePointer || ui.touchOnly || (ui.roomy && ui.top?.kind !== "setup")) && !ownBack}
   <!-- Like Android's toolbars, the same as B: always there on a touch screen, and without a pad. -->
   <button class="page-back" aria-label={t("hint.back")} title={t("hint.back")} onclick={() => ui.sendNav?.("back")}>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>

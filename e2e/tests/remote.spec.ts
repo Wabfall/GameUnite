@@ -109,7 +109,7 @@ test("a streamed game has the whole screen until it ends, then the menus come ba
   await expect(screen).toContainText("PC du salon");
   await expect(screen.locator("li.now .mark")).toHaveCSS("animation-play-state", "running");
   await expect
-    .poll(() => screen.locator(".art img").evaluate((i) => (i as HTMLImageElement).naturalWidth))
+    .poll(() => screen.locator("img.back").evaluate((i) => (i as HTMLImageElement).naturalWidth))
     .toBeGreaterThan(0);
   await shot("launching");
 

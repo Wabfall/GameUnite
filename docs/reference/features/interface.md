@@ -40,6 +40,14 @@ FR: La même app sur un téléphone et sur une télé, dans la langue et les cou
   FR: Sur une tablette, un menu s'ouvre dans le coin de son bouton, et la page reste visible.
   Test: `e2e/tests/phone.spec.ts › a game's page has the other games of its console, and its options`
   Decisions: D55
+- **P11** On a TV, the pages are a tablet's, drawn larger: they take the same part of the screen in 1080p and in 4K.
+  FR: Sur une télé, les pages sont celles d'une tablette, en plus grand : elles prennent la même part de l'écran en 1080p et en 4K.
+  Test: `e2e/tests/formats.spec.ts › a TV shows the page drawn for 1280 × 720, larger: the same part of the screen in 4K`; `ui/src/lib/screen.test.ts › a TV shows the page of 1280 × 720 larger, whatever its size`
+  Decisions: D56
+- **P12** With a controller, a page starts on the first thing to choose, and what is selected has a ring around it.
+  FR: À la manette, une page commence sur la première chose à choisir, et ce qui est sélectionné est entouré.
+  Test: `e2e/tests/tv.spec.ts › the emulators: the selection starts on the first one`; `e2e/tests/tv.spec.ts › the filter: a pad starts on the sort, and Clear is up from there`; `e2e/tests/tv.spec.ts › the selected game has a ring and does not move`
+  Decisions: D56
 
 ## Out of scope
 

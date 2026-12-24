@@ -36,10 +36,11 @@ test.describe("favorites", () => {
 
   test("the game page's Favorite button toggles and survives a reload", async ({ gu }) => {
     await gu.nav("right", "accept");
-    const fav = gu.page.locator('[data-act="fav"]');
-    await expect(fav).toContainText("Ajouter aux favoris");
+    const fav = gu.view.locator('[data-act="fav"]');
+    await expect(fav).toHaveAccessibleName("Favori");
+    await expect(fav).toHaveAttribute("aria-pressed", "false");
     await fav.click();
-    await expect(fav).toContainText("Dans tes favoris");
+    await expect(fav).toHaveAttribute("aria-pressed", "true");
     await gu.page.reload();
     await expect(gu.page.locator(".track > .row").first()).toBeVisible();
     await expect(gu.page.locator('.row[data-k="favorites"] .fx[data-name="Super Metroid"]')).toHaveCount(1);
@@ -57,9 +58,12 @@ test.describe("systems and lists", () => {
 
   test("a search suggestion leads to its first answer", async ({ gu }) => {
     await gu.tab("search");
-    await gu.view.locator(".chips .fx").last().click();
-    await expect(gu.view.locator(".chips")).toHaveCount(0);
-    await expect(gu.view.locator(".grid .fx.f")).toHaveCount(1);
+    // Collections and consoles, with their pictures: one leads to its games.
+    const browse = gu.view.locator(".browse");
+    await expect(browse.locator(".fx[data-sys]").first()).toBeVisible();
+    await browse.locator(".fx").last().click();
+    await expect(gu.view).toHaveClass(/\bsub\b/);
+    await expect(gu.view.locator(".grid .fx[data-g]").first()).toBeVisible();
   });
 
   test("chips: Top rated, Favorites, sort", async ({ gu }) => {

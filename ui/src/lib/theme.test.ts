@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { ThemeView } from "./bindings/ThemeView";
-import { applyTheme, averageLuminance, fontFaces, onImage, onImageRgb, systemAccent, textOn, themeFile } from "./theme";
+import {
+  applyTheme,
+  averageLuminance,
+  fontFaces,
+  hasRing,
+  onImage,
+  onImageRgb,
+  systemAccent,
+  textOn,
+  themeFile,
+} from "./theme";
 
 const view = (over: Partial<ThemeView> = {}): ThemeView =>
   ({
@@ -34,6 +44,15 @@ describe("theme", () => {
     expect(root.style.getPropertyValue("--k-tile")).toBe("");
     expect(document.getElementById("gu-theme-css")?.textContent).toBe("");
     expect(document.body.classList.contains("reduced")).toBe(true);
+  });
+
+  it("the ring is for a theme that draws no focus of its own", () => {
+    expect(hasRing({ "--accent": "#fff" })).toBe(true);
+    expect(hasRing({ "--focus-glow": "#ff00ff" })).toBe(false);
+    applyTheme(view({ vars: {} }));
+    expect(document.documentElement.hasAttribute("data-ring")).toBe(true);
+    applyTheme(view({ vars: { "--focus-anim": "gu-bounce" } }));
+    expect(document.documentElement.hasAttribute("data-ring")).toBe(false);
   });
 
   it("text on an accent: dark on light colors, white on dark ones", () => {

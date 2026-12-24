@@ -1189,30 +1189,6 @@ body:has(.setup) .bottom-shade {
 }
 
 /* ---------- from the couch ---------- */
-:root[data-format="salon"] .hints {
-  gap: clamp(18px, 1.75vw, 40px);
-  font-size: calc(clamp(16px, 1.25vw, 30px) * var(--fs));
-  color: rgba(var(--fg-rgb), 0.86);
-}
-:root[data-format="salon"] .hints:not(.touch) .hint {
-  display: inline-flex;
-  align-items: center;
-  white-space: nowrap;
-}
-:root[data-format="salon"] .hints b {
-  min-width: 1.7em;
-  height: 1.7em;
-  padding: 0 0.45em;
-  margin-right: 0.5em;
-  border: 1.5px solid rgba(var(--fg-rgb), 0.7);
-  border-radius: 0.85em;
-  font-size: 1em;
-  font-weight: 600;
-  line-height: 1;
-}
-:root[data-format="salon"] .pad {
-  font-size: calc(clamp(14px, 1.1vw, 26px) * var(--fs));
-}
 :root[data-format="salon"] :is(.settings, .downloads) .p-head h1 {
   font-size: calc(clamp(40px, 3.75vw, 84px) * var(--fs));
 }
@@ -1337,6 +1313,9 @@ body:has(.setup) .bottom-shade {
   font-weight: 500;
   font-size: 0.84em;
   color: #ffc266;
+}
+.mi.f {
+  background: var(--accent);
 }
 .mi.f,
 .mi.f .val {

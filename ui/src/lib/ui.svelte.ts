@@ -649,8 +649,19 @@ class Ui {
     return this.format === "salon" && this.coarsePointer;
   }
 
-  /** Phones and tablets: a home and a game's page that scroll as one page (D54). */
+  /** A tablet or a TV: the same pages, larger on a TV (D56). */
+  get roomy(): boolean {
+    return this.format === "salon";
+  }
+
+  /** The pages of D54 and D55: lists, grids, a game's page that goes on. A handheld keeps its own. */
   get paged(): boolean {
+    return this.format !== "medium";
+  }
+
+  /** Phones and tablets: a home that scrolls as one page. On a TV the game at the top follows the
+   * selection, with its video, and the rows go by under it. */
+  get homeScrolls(): boolean {
     return this.phone || this.tablet;
   }
 

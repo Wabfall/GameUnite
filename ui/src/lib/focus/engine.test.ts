@@ -87,6 +87,27 @@ describe("FocusEngine", () => {
     expect(engine.cur).toBe(tiles[0][2]);
   });
 
+  it("up from the rows reaches Play, not the button beside it that is nearer", () => {
+    const { view, tiles, engine } = setup();
+    const acts = document.createElement("div");
+    acts.className = "nact";
+    const [play, heart] = [0, 420].map((left) => {
+      const b = document.createElement("button");
+      b.className = "fx btn";
+      rect(b, left, -80, 100, 44);
+      acts.appendChild(b);
+      return b;
+    });
+    view.appendChild(acts);
+    engine.set(tiles[0][2]);
+    engine.move("up");
+    expect(engine.cur).toBe(play);
+    engine.move("right");
+    expect(engine.cur).toBe(heart);
+    engine.move("down");
+    expect(engine.cur).toBe(tiles[0][2]);
+  });
+
   it("restores the view memory and clicks on activate", () => {
     const { tiles, engine } = setup();
     engine.set(tiles[1][2]);

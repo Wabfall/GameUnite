@@ -92,8 +92,9 @@ test("a Steam install is followed from Install to Play", async ({ gu }) => {
   await gu.tab("home");
   await gu.nav("menu");
   await gu.pick(/Téléchargements/);
-  await expect(gu.page.locator(".downloads .dl-current")).toHaveAttribute("data-current", "steam:1145360");
-  await expect(gu.page.locator(".downloads .dl-current")).toContainText("Hades");
+  const now = gu.page.locator(".downloads .dl-row[data-current]");
+  await expect(now).toHaveAttribute("data-current", "steam:1145360");
+  await expect(now).toContainText("Hades");
 
   // On a phone, one line, and what can be done with it in its options.
   const size = gu.page.viewportSize()!;

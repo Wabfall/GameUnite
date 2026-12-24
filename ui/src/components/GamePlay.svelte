@@ -78,7 +78,7 @@
 
   // With a pad on a TV, X chooses too.
   $effect(() => {
-    if (!active || !choose || ui.paged) return;
+    if (!active || !choose || ui.phone || ui.tablet) return;
     const onNav = (n: string) => {
       if (n !== "sound") return false;
       void pickSource();

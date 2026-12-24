@@ -1,3 +1,4 @@
+import type { GameSummary } from "./bindings/GameSummary";
 import { locale, plural, t } from "./i18n";
 
 /** "Played 5 days ago"; `lastPlayed` in Unix seconds. */
@@ -40,6 +41,22 @@ export function formatDate(iso: string): string {
   if (!m) return iso;
   const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
   return d.toLocaleDateString(locale(), { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+}
+
+/** What is known of a list, on one line. */
+export function lineOf(parts: (string | null | undefined)[]): string {
+  return parts.filter(Boolean).join(" · ");
+}
+
+/** What a game is, on one line: its console, its year, its genre, how many play it, its rating. */
+export function gameLine(g: GameSummary): string {
+  return lineOf([
+    g.systemName,
+    g.year ? String(g.year) : "",
+    g.genre,
+    players(g.playersMax),
+    g.rating ? `★ ${stars(g.rating)}` : "",
+  ]);
 }
 
 export function statusLine(

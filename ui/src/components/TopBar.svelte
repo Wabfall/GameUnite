@@ -11,9 +11,9 @@
   const openSettings = () => (ui.top?.kind === "settings" ? undefined : ui.open({ kind: "settings" }));
   /** Android's overflow button (⋮): the options of the screen; a long press on a game gives its own. */
   const dots = $derived(
-    ui.touchOnly || ui.capabilities?.platform === "android" || (ui.format === "narrow" && !ui.pad) || ui.tablet,
+    ui.touchOnly || ui.capabilities?.platform === "android" || (ui.format === "narrow" && !ui.pad) || ui.roomy,
   );
-  /** It ends the bar of tabs where there is one, on phones and tablets. */
+  /** It ends the bar of tabs where there is one, on tablets, TVs and phones held sideways. */
   const inBar = $derived(ui.paged && ui.format !== "narrow");
   $effect(() => {
     const h = setInterval(() => (now = new Date()), 15000);

@@ -1,7 +1,7 @@
 import { expect, test, type Gu } from "../app";
 import { png } from "../fixture";
 
-// Salon must look exactly as it did before the theme extension work (spec 2026-11-13 §5).
+// Salon keeps the look of these pictures: a TV shows the pages of decision D56.
 // The reference images change only with a look changed on purpose; never update them to make a
 // test pass.
 const SHOT = { animations: "disabled" as const, maxDiffPixelRatio: 0.002 };
@@ -31,9 +31,8 @@ test.describe("salon look", () => {
 
   test("system page", async ({ gu }) => {
     await gu.tab("systems");
-    // "down" goes from the tab into the consoles: they must be there first.
-    await expect(gu.view.locator(".fx[data-sys]").first()).toBeVisible();
-    await gu.nav("down", "accept");
+    await gu.point(gu.view.locator('.fx[data-sys="snes"]'));
+    await gu.nav("accept");
     await expect(gu.view).toHaveClass(/\bsub\b/);
     await gu.page.waitForTimeout(1500);
     await expect(gu.page).toHaveScreenshot("salon-system.png", { ...SHOT, mask: dated(gu) });
@@ -82,7 +81,7 @@ test.describe("theme extension points", () => {
 
   test("system accent on the system page", async ({ gu }) => {
     await gu.tab("systems");
-    await gu.nav("down", "accept");
+    await gu.view.locator('.fx[data-sys="snes"]').click();
     await expect(gu.view).toHaveAttribute("data-system", "snes");
     await expect
       .poll(() => gu.view.evaluate((el) => getComputedStyle(el).getPropertyValue("--accent").trim()))
@@ -92,7 +91,7 @@ test.describe("theme extension points", () => {
 
   test("system accent on the game page", async ({ gu }) => {
     await gu.tab("systems");
-    await gu.nav("down", "accept");
+    await gu.view.locator('.fx[data-sys="snes"]').click();
     await expect(gu.view).toHaveAttribute("data-system", "snes");
     await gu.nav("down", "accept");
     const scroller = gu.view.locator(".scroller");
