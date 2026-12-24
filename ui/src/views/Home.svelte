@@ -1,7 +1,6 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import Narrow from "../layouts/Narrow.svelte";
-  import Pocket from "../layouts/Pocket.svelte";
+  import Paged from "../layouts/Paged.svelte";
   import { firstGame } from "../layouts/first";
   import { api } from "../lib/api";
   import type { EmulatorRow } from "../lib/bindings/EmulatorRow";
@@ -16,9 +15,7 @@
   import { art, has, mediaUrl } from "../lib/media";
   import { ui } from "../lib/ui.svelte";
 
-  const Layout = $derived(
-    ui.format === "narrow" ? Narrow : ui.format === "pocket" ? Pocket : layoutFor(ui.theme?.theme.layout),
-  );
+  const Layout = $derived(ui.paged ? Paged : layoutFor(ui.theme?.theme.layout));
 
   let rows = $state<HomeRow[]>([]);
   let failed = $state(false);
@@ -141,7 +138,8 @@
       lit = { kind: "game", g };
       const a = art(g, "backdrop");
       if (a) ui.backdrop = a;
-      ui.preview = ui.previewsOn && has(g, "video") ? { id: g.id, delay: ui.previewDelay } : null;
+      // On a phone or a tablet the page shows the last game played, not the one in focus: no video.
+      ui.preview = !ui.paged && ui.previewsOn && has(g, "video") ? { id: g.id, delay: ui.previewDelay } : null;
     } else if (d.sys) {
       const s = systems.get(d.sys);
       if (!s) return;
@@ -166,14 +164,17 @@
     const list = [...track.querySelectorAll<HTMLElement>(":scope > .row")];
     const row = el.closest<HTMLElement>(".row");
     const idx = row ? list.indexOf(row) : -1;
-    if (ui.phone) {
+    if (ui.paged) {
       // One page that scrolls: the row goes under the bar, the first one keeps the game shown above.
-      if (el.closest(".bnav")) return;
+      if (el.closest(".bnav, .top")) return;
       const top = idx > 0 ? list[idx].offsetTop : 0;
       const h = track.clientHeight;
       const seen = idx > 0 && top > track.scrollTop + 60 && top + list[idx].offsetHeight < track.scrollTop + h - 120;
-      if (seen && ui.format === "narrow") return;
-      track.scrollTo({ top: Math.max(0, top - (ui.format === "narrow" ? h * 0.36 : 66)), behavior: "smooth" });
+      if (seen) return;
+      track.scrollTo({
+        top: Math.max(0, top - (ui.format === "narrow" ? h * 0.36 : ui.tablet ? 96 : 60)),
+        behavior: "smooth",
+      });
       return;
     }
     if (free) return;
@@ -187,7 +188,7 @@
     void ui.format;
     untrack(() => {
       const shelf = track?.parentElement;
-      if (ui.phone || !shelf || on === free) return;
+      if (ui.paged || !shelf || on === free) return;
       if (on) {
         const at = offset;
         free = true;
@@ -231,7 +232,7 @@
       </div>
     </div>
   {/snippet}
-  {#if banner && !ui.phone}{@render notice()}{/if}
+  {#if banner && !ui.paged}{@render notice()}{/if}
   <Layout
     {rows}
     {hero}

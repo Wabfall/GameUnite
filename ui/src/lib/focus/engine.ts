@@ -64,11 +64,15 @@ export class FocusEngine {
     this.cur = null;
   }
 
-  /** The element last focused in the view, else its first focusable. */
-  focusFirst(view: Element | null = this.activeView()): void {
+  /** The element last focused in the view, else its first focusable; `reveal`: scrolls to it. */
+  focusFirst(view: Element | null = this.activeView(), reveal = true): void {
     if (!view) return;
     const mem = this.viewMemory.get(view);
-    this.set(mem && mem.isConnected && view.contains(mem) ? mem : view.querySelector<HTMLElement>(".fx"));
+    this.set(
+      mem && mem.isConnected && view.contains(mem) ? mem : view.querySelector<HTMLElement>(".fx"),
+      false,
+      reveal,
+    );
   }
 
   /** False when nothing was in that direction (the focus stayed). */

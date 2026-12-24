@@ -55,15 +55,15 @@ test.describe("narrow (phone upright)", () => {
     expect(await gu.view.locator(".nrow").count()).toBeGreaterThan(1);
   });
 
-  test("a system page is a 3-column grid", async ({ gu }) => {
+  test("a system page is a 4-column grid", async ({ gu }) => {
     await resize(gu, 384, 832, "narrow");
     await gu.page.locator('.bnav [data-tab="systems"]').click();
     await gu.view.locator('.fx[data-sys="snes"]').click();
     // The open view's grid, polled: read once from the whole page, it could be another view's
-    // grid, or this one before its layout settled (CI saw 1 column, the screenshot 3).
+    // grid, or this one before its layout settled (CI saw 1 column, the screenshot all).
     const grid = gu.view.locator(".grid.posters");
     await expect(grid).toBeVisible();
-    await expect.poll(() => grid.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length)).toBe(3);
+    await expect.poll(() => grid.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length)).toBe(4);
   });
 
   test("the game page stacks: cover, then a full-width Play", async ({ gu }) => {
@@ -97,6 +97,9 @@ test.describe("narrow (phone upright)", () => {
 
 test("narrow top bar: title and a menu button that opens the quick menu", async ({ gu }) => {
   await resize(gu, 384, 832, "narrow");
+  // Not on the home, where the picture of the last game played goes up to the top.
+  await expect(gu.page.locator(".top .ttl")).toBeHidden();
+  await gu.page.locator('.bnav [data-tab="systems"]').click();
   await expect(gu.page.locator(".top .ttl")).toBeVisible();
   await gu.page.locator('.top [data-act="menu"]').click();
   await expect(gu.modal).toContainText("Réglages…");
@@ -107,16 +110,24 @@ test("a format change on another tab keeps the tab and does not jump to a home g
   await gu.page.locator('.top [data-tab="systems"]').click();
   await gu.nav("down");
   await expect(gu.view.locator(".fx.f[data-sys]")).toHaveCount(1);
+  const sys = await gu.focused.getAttribute("data-sys");
   await resize(gu, 384, 832, "narrow");
+  await expect(gu.focused).toHaveAttribute("data-sys", sys!);
   await resize(gu, 832, 384, "pocket");
+  await expect(gu.focused).toHaveAttribute("data-sys", sys!);
   await expect(gu.page.locator('.top [data-tab="systems"]')).toHaveClass("fx tab on");
   await expect(gu.page.locator(".home .fx.f[data-g]")).toHaveCount(0);
 });
 
 test("turning the phone keeps the focused game", async ({ gu }) => {
   await resize(gu, 832, 384, "pocket");
-  await gu.nav("down", "right");
+  // Past the title and Play, a game of a row.
+  await gu.nav("down");
+  for (let i = 0; i < 4 && !(await gu.focused.getAttribute("class"))?.includes("tile"); i++) await gu.nav("down");
+  await gu.nav("right");
+  await expect(gu.focused).toHaveClass(/\btile\b/);
   const name = await gu.focused.getAttribute("data-name");
+  expect(name).toBeTruthy();
   await resize(gu, 384, 832, "narrow");
   await resize(gu, 832, 384, "pocket");
   await expect(gu.focused).toHaveAttribute("data-name", name ?? "");

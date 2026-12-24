@@ -13,6 +13,8 @@ export function displayVars(d: DisplaySettings, w: number, h: number): Record<st
   const os = Math.max(0, Math.min(5, d.overscan)) / 100;
   return {
     "--k": String(densityScale(d.density, h)),
+    // Phones and tablets have sizes of their own: only a density the player chose changes them.
+    "--k-page": String(d.density === "auto" ? 1 : SCALE[d.density]),
     "--fs": String(d.textScale / 100),
     "--os-x": `${Math.round(w * os)}px`,
     "--os-y": `${Math.round(h * os)}px`,

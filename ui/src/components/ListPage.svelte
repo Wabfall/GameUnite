@@ -322,5 +322,11 @@
       </div>
     {/if}
   </div>
+  {#if ui.format === "narrow" && !bySystem}
+    <!-- Last in the page: a pad starts on a game. -->
+    <button class="fx page-opts" tabindex="-1" aria-label={t("hint.menu")} onclick={() => ui.sendNav?.("menu")}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" /></svg>
+    </button>
+  {/if}
   <LetterJump {marks} {current} {big} pick={(m) => void slideTo(m)} />
 </div>

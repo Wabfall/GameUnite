@@ -1,0 +1,1086 @@
+/* Phones and tablets: a home and a game's page that scroll as one page, a picture at their top
+   (decision D54; mock-ups "Salon plus proche d'Apple TV", validated on 2026-12-24). Loaded last.
+   A tablet is `data-tablet` on the root: the salon format with a finger for pointer. */
+
+:root[data-tablet] {
+  --gl: max(44px, env(safe-area-inset-left, 0px));
+  --gr: max(44px, env(safe-area-inset-right, 0px));
+}
+:is(.paged-home, .view.game:has(.pg-in)) {
+  --lane-gap: 10px;
+  --row-gap: 20px;
+  --h2: 17px;
+}
+:root[data-format="narrow"] .view:is(.home, .game) {
+  --tile-w: calc(148px * var(--k-page, 1) * var(--k-tile));
+  --poster-w: calc(78px * var(--k-page, 1) * var(--k-poster));
+  --sys-w: calc(108px * var(--k-page, 1) * var(--k-sys));
+}
+:root[data-format="pocket"] .view:is(.home, .game) {
+  --tile-w: calc(130px * var(--k-page, 1) * var(--k-tile));
+  --poster-w: calc(76px * var(--k-page, 1) * var(--k-poster));
+  --sys-w: calc(110px * var(--k-page, 1) * var(--k-sys));
+}
+:root[data-tablet] .view:is(.home, .game) {
+  --tile-w: calc(196px * var(--k-page, 1) * var(--k-tile));
+  --poster-w: calc(106px * var(--k-page, 1) * var(--k-poster));
+  --sys-w: calc(150px * var(--k-page, 1) * var(--k-sys));
+}
+:root[data-format="pocket"] :is(.paged-home, .view.game:has(.pg-in)) {
+  --row-gap: 12px;
+  --h2: 15px;
+}
+:root[data-tablet] :is(.paged-home, .view.game:has(.pg-in)) {
+  --lane-gap: 14px;
+  --row-gap: 24px;
+  --h2: 19px;
+}
+
+/* ---------- behind the page: its picture, out of focus ---------- */
+:root:is([data-format="narrow"], [data-format="pocket"], [data-tablet]) body[data-view="home"] .stage {
+  opacity: 1;
+}
+:root:is([data-format="narrow"], [data-format="pocket"], [data-tablet]) body[data-view="home"] .stage img:not(.layer) {
+  filter: blur(60px) saturate(1.3);
+  transform: scale(1.3);
+}
+:root:is([data-format="narrow"], [data-format="pocket"], [data-tablet])
+  body[data-view="home"]
+  .stage
+  img.on:not(.layer) {
+  opacity: 0.3;
+}
+:root:is([data-format="narrow"], [data-format="pocket"], [data-tablet]) body[data-view="home"] .stage::after {
+  background: linear-gradient(180deg, rgba(var(--ink-rgb), 0.1), rgba(var(--ink-rgb), 0.62) 70%);
+}
+.view.game:has(.pg-in) {
+  background: var(--ink);
+}
+.g-amb {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.26;
+  filter: blur(60px) saturate(1.3);
+  transform: scale(1.3);
+  pointer-events: none;
+}
+
+/* ---------- the picture at the top, which fades into the page ---------- */
+.nfeature {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  min-height: calc(324px + env(safe-area-inset-top, 0px));
+  box-sizing: border-box;
+  padding: calc(68px + env(safe-area-inset-top, 0px)) var(--gr) 0 var(--gl);
+  text-align: center;
+  color: var(--on-image, var(--fg));
+}
+.nfeature > :not(.nart, .ncover-btn) {
+  position: relative;
+}
+.nfeature > :is(.hero-logo, .hero-name, .nline, .blurb) {
+  /* A press there opens the game, as anywhere on its picture. */
+  pointer-events: none;
+}
+.nart {
+  position: absolute;
+  inset: 0 0 -24px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(180deg, #000 48%, transparent);
+  mask-image: linear-gradient(180deg, #000 48%, transparent);
+}
+.nart img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.nart img.soft {
+  filter: blur(14px) saturate(1.2);
+  transform: scale(1.12);
+}
+.nart::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(var(--ink-rgb), 0.28),
+    rgba(var(--ink-rgb), 0) 26%,
+    rgba(var(--ink-rgb), 0) 42%,
+    rgba(var(--ink-rgb), 0.72) 92%
+  );
+}
+.ncover-btn {
+  position: absolute;
+  inset: 0 0 58px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  outline: none;
+}
+/* The picture has no edge to draw a ring on: its title has. */
+.nfeature:has(.ncover-btn.f) > :is(.hero-logo, .hero-name) {
+  outline: 3px solid var(--accent);
+  outline-offset: 8px;
+  border-radius: calc(8px * var(--rk));
+}
+.nfeature .hero-logo {
+  max-height: 78px;
+  max-width: 230px;
+  object-position: center bottom;
+  filter: drop-shadow(0 3px 12px rgba(0, 0, 0, 0.5));
+}
+.nfeature .hero-name {
+  font-size: calc(34px * var(--fs));
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.5);
+}
+.nline {
+  margin: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(14px * var(--fs));
+  line-height: 1.35;
+  color: rgba(var(--on-image-rgb, var(--fg-rgb)), 0.9);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+}
+.nact {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+:is(.nact, .pg-act) .btn {
+  min-height: 44px;
+  font-size: calc(15px * var(--fs));
+  font-weight: 700;
+}
+:is(.nact, .pg-act) .btn:is(.play, .cta) {
+  gap: 7px;
+  padding: 0 24px 0 18px;
+}
+:is(.nact, .pg-act) .btn svg {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  flex: none;
+}
+:is(.nact, .pg-act) .btn svg.fill {
+  fill: currentColor;
+}
+.btn.round {
+  flex: none;
+  width: 44px;
+  padding: 0;
+  background: color-mix(in srgb, var(--ink-2) 66%, transparent);
+  box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.09);
+}
+.btn.round svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.btn.round.lovd svg {
+  fill: var(--heart);
+  stroke: var(--heart);
+}
+/* By touch, the one button that plays is the light one; with a pad, the light one is the selected one. */
+:root[data-touch] :is(.nact, .pg-act) .btn:is(.play, .cta) {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+:root[data-pad][data-tablet] :is(.nact, .pg-act) .btn.f {
+  transform: none;
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* sideways: the title beside the bar, two whole rows under it */
+:root[data-format="pocket"] .nfeature {
+  align-items: flex-start;
+  gap: 8px;
+  min-height: calc(122px + env(safe-area-inset-top, 0px));
+  padding-top: calc(12px + env(safe-area-inset-top, 0px));
+  text-align: left;
+}
+:root[data-format="pocket"] .nart {
+  inset: 0 0 auto 18%;
+  height: 300px;
+  -webkit-mask-image: linear-gradient(180deg, #000 30%, transparent), linear-gradient(90deg, transparent, #000 46%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(180deg, #000 30%, transparent), linear-gradient(90deg, transparent, #000 46%);
+  mask-composite: intersect;
+}
+:root[data-format="pocket"] .nfeature .hero-logo {
+  max-height: 50px;
+  max-width: 210px;
+  object-position: left bottom;
+}
+:root[data-format="pocket"] .nfeature .hero-name {
+  max-width: 44vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(26px * var(--fs));
+  line-height: 1.2;
+}
+/* The line beside Play. */
+:root[data-format="pocket"] .nfeature {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: end;
+  align-items: center;
+  column-gap: 14px;
+}
+:root[data-format="pocket"] .nfeature > :is(.hero-logo, .hero-name) {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+:root[data-format="pocket"] .nfeature > .nact {
+  grid-area: 2 / 1;
+}
+:root[data-format="pocket"] .nfeature > .nline {
+  grid-area: 2 / 2;
+}
+:root[data-format="pocket"] .ncover-btn {
+  inset: 0 50% 52px 0;
+}
+:root[data-format="pocket"] .nfeature:has(.ncover-btn.f) > :is(.hero-logo, .hero-name) {
+  outline-offset: 3px;
+}
+
+/* tablet: the title at the left, and what is known of the game */
+:root[data-tablet] .nfeature {
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 324px;
+  padding-top: 92px;
+  text-align: left;
+}
+:root[data-tablet] .nart {
+  inset: 0 0 auto;
+  height: 600px;
+  -webkit-mask-image: linear-gradient(180deg, #000 40%, transparent);
+  mask-image: linear-gradient(180deg, #000 40%, transparent);
+}
+:root[data-tablet] .nart img {
+  object-position: center 30%;
+}
+:root[data-tablet] .nart::after,
+:root[data-tablet] .g-bg::after {
+  background:
+    linear-gradient(90deg, rgba(var(--ink-rgb), 0.8), rgba(var(--ink-rgb), 0.56) 36%, rgba(var(--ink-rgb), 0) 64%),
+    linear-gradient(180deg, rgba(var(--ink-rgb), 0.2), rgba(var(--ink-rgb), 0) 24%, rgba(var(--ink-rgb), 0.66) 74%);
+}
+:root[data-tablet] .nfeature .hero-logo {
+  max-height: 84px;
+  max-width: 360px;
+  object-position: left bottom;
+}
+:root[data-tablet] .nfeature .hero-name {
+  font-size: calc(44px * var(--fs));
+}
+:root[data-tablet] .nline {
+  font-size: calc(15px * var(--fs));
+}
+.nfeature .blurb {
+  max-width: 600px;
+  font-size: calc(15px * var(--fs));
+  line-height: 1.47;
+  color: rgba(var(--on-image-rgb, var(--fg-rgb)), 0.88);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
+}
+.nstats {
+  display: flex;
+  gap: 26px;
+  margin: 0 0 0 16px;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+}
+.nstats dt {
+  font-size: calc(12px * var(--fs));
+  line-height: 1.42;
+  color: rgba(var(--on-image-rgb, var(--fg-rgb)), 0.84);
+}
+.nstats dd {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: calc(15px * var(--fs));
+  line-height: 1.4;
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.nstats i {
+  width: 72px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(var(--fg-rgb), 0.3);
+  overflow: hidden;
+}
+.nstats b {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--fg);
+}
+
+/* ---------- rows ---------- */
+.paged-home {
+  overscroll-behavior: contain;
+  padding-bottom: calc(40px + var(--keys-h, 0px) + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+}
+:is(.paged-home, .g-more:has(.row-all)) .row {
+  position: relative;
+  padding-top: var(--row-gap);
+}
+:is(.paged-home, .g-more:has(.row-all)) .row h2 {
+  display: flex;
+  margin: 0 var(--gr) 0 var(--gl);
+  padding: 0 0 8px;
+  font-size: calc(var(--h2) * var(--fs));
+  line-height: 1.25;
+  color: var(--fg);
+}
+.row-all {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+}
+/* Tall enough for a finger. */
+.row-all::before {
+  content: "";
+  position: absolute;
+  inset: -12px -10px;
+}
+.row-all.f {
+  outline: 3px solid var(--accent);
+  outline-offset: 5px;
+  border-radius: 4px;
+}
+.row-all svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.5;
+}
+:is(.paged-home, .g-more:has(.row-all)) .lane {
+  gap: var(--lane-gap);
+  /* Room for the ring around the selected tile, taken back outside. */
+  padding: 6px var(--gr) 6px var(--gl);
+  margin: -6px 0;
+  overscroll-behavior-x: contain;
+}
+.paged-home .row[data-k="continue"] .lane {
+  padding-bottom: calc(5px + 1.5em * var(--fs));
+}
+:is(.paged-home, .g-more:has(.row-all)) .tile {
+  border-radius: calc(10px * var(--rk));
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.34);
+}
+:is(.paged-home, .g-more:has(.row-all)) .tile.poster {
+  border-radius: calc(8px * var(--rk));
+}
+:root[data-tablet] :is(.paged-home, .g-more:has(.row-all)) .tile {
+  border-radius: calc(12px * var(--rk));
+}
+.paged-home .tile.sys {
+  aspect-ratio: 16 / 9;
+}
+.paged-home .tile :is(.tname, .cname) {
+  left: 9px;
+  right: 6px;
+  bottom: 7px;
+  font-size: calc(13px * var(--fs));
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: 0;
+}
+:root[data-tablet] .paged-home .tile :is(.tname, .cname) {
+  left: 12px;
+  bottom: 10px;
+  font-size: calc(15px * var(--fs));
+}
+.paged-home .tile .ccount {
+  display: none;
+}
+.paged-home .tile .tlogo {
+  left: 9px;
+  bottom: 8px;
+  max-width: 54%;
+  max-height: 44%;
+}
+.paged-home .tile.more {
+  font-size: calc(13px * var(--fs));
+}
+/* Every one of them is a favourite. */
+.paged-home .row[data-k="favorites"] .heart {
+  display: none;
+}
+/* The covers say their name; under a game to go on with, when it was played. */
+:is(.paged-home, .g-more:has(.row-all)) .cap {
+  display: none;
+}
+.paged-home .row[data-k="continue"] .cap {
+  display: block;
+  right: 0;
+  top: calc(100% + 5px);
+  opacity: 1;
+  font-size: calc(12px * var(--fs));
+  font-weight: 400;
+  line-height: 1.25;
+  color: rgba(var(--fg-rgb), 0.74);
+}
+:root[data-format="pocket"] .paged-home .row[data-k="continue"] .cap {
+  display: none;
+}
+:root[data-format="pocket"] .paged-home .row[data-k="continue"] .lane {
+  padding-bottom: 6px;
+}
+:root[data-tablet] .tile.f {
+  transform: none;
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+/* The notice about missing emulators: in the page, between the picture and the rows. */
+.paged-home .emu-assistant {
+  position: static;
+  width: auto;
+  margin: 16px var(--gr) 0 var(--gl);
+}
+
+/* ---------- bars ---------- */
+:root[data-format="narrow"] {
+  --bnav-h: 76px;
+}
+.bnav {
+  position: fixed;
+  z-index: 7;
+  left: 0;
+  right: 0;
+  bottom: var(--keys-h, 0px);
+  display: flex;
+  gap: 8px;
+  height: calc(var(--bnav-h) + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+  padding: 0 var(--gr) calc(16px + env(safe-area-inset-bottom, 0px)) var(--gl);
+  pointer-events: none;
+}
+:root[data-pad] .bnav {
+  height: 70px;
+  padding-bottom: 10px;
+}
+/* What scrolls behind fades out under them. */
+.bnav::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -36px 0 0;
+  background: linear-gradient(0deg, rgba(var(--ink-rgb), 0.9), rgba(var(--ink-rgb), 0));
+}
+:is(.bcap, .bnav > button) {
+  height: 60px;
+  box-sizing: border-box;
+  border-radius: calc(30px * var(--rk));
+  background: color-mix(in srgb, var(--ink-2) 82%, rgba(var(--fg-rgb), 0.3));
+  box-shadow:
+    inset 0 0 0 1px rgba(var(--fg-rgb), 0.09),
+    0 8px 28px rgba(0, 0, 0, 0.3);
+  pointer-events: auto;
+}
+.bcap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  padding: 4px;
+}
+.bnav button {
+  border: 0;
+  color: rgba(var(--fg-rgb), 0.8);
+  cursor: pointer;
+  outline: none;
+}
+.bcap button {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0 2px;
+  border-radius: calc(26px * var(--rk));
+  background: none;
+  font: 600 calc(11px * var(--fs)) / 1.25 var(--text);
+}
+.bcap span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bnav > button {
+  flex: none;
+  width: 60px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.bnav > button span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.bnav svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.bcap button.on {
+  background: rgba(var(--fg-rgb), 0.16);
+  color: var(--fg);
+}
+.bnav > button.on {
+  background: color-mix(in srgb, var(--ink-2) 62%, var(--fg));
+  color: var(--fg);
+}
+.bnav button.f {
+  color: var(--fg);
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+/* The gear and ⋮ share one capsule. */
+:root[data-format="narrow"] .top-side {
+  right: 12px;
+}
+:root[data-format="narrow"] .top :is(.top-ib, .top-menu) {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  border-radius: calc(22px * var(--rk));
+  background: color-mix(in srgb, var(--ink-2) 70%, transparent);
+}
+:root[data-format="narrow"] .top .top-ib:has(+ .top-menu) {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+:root[data-format="narrow"] .top .top-ib + .top-menu {
+  margin-left: -10px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+:root[data-format="narrow"] .top :is(.top-ib, .top-menu).f {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+/* The home starts with its picture: nothing dark over it until the page moves. */
+:root[data-format="narrow"] body[data-view="home"] .top {
+  background: none;
+}
+/* Sideways and on a tablet, the options end the bar of tabs. */
+.tabs .top-set.dots svg {
+  stroke-width: 3.2;
+}
+:root[data-format="pocket"] .top {
+  height: calc(64px + env(safe-area-inset-top, 0px));
+  justify-content: flex-end;
+  gap: 10px;
+  padding-right: max(12px, env(safe-area-inset-right, 0px));
+}
+:root[data-format="pocket"] .top-side {
+  position: static;
+  order: -1;
+}
+:root[data-format="pocket"] .top .clock {
+  display: none;
+}
+:root[data-format="pocket"] .tabs {
+  gap: 2px;
+  padding: 4px;
+}
+:root[data-format="pocket"] :is(.tab, .top-set) {
+  width: 44px;
+  height: 40px;
+}
+:root[data-tablet] .tabs {
+  padding: 4px;
+}
+:root[data-tablet] .tab {
+  height: 44px;
+  padding: 0 15px;
+  gap: 8px;
+}
+:root[data-tablet] .tab svg {
+  width: 18px;
+  height: 18px;
+}
+:root[data-tablet] .top-set {
+  width: 48px;
+  height: 44px;
+  border-radius: calc(22px * var(--rk));
+}
+:root[data-tablet] .tabs .sep {
+  display: none;
+}
+@media (orientation: portrait) {
+  :root[data-tablet] .tab {
+    padding: 0 12px;
+  }
+  /* The bar takes the width. */
+  :root[data-tablet] .top .clock {
+    display: none;
+  }
+}
+
+/* ---------- lists of an upright phone: consoles three by three, covers four by four ---------- */
+:root[data-format="narrow"] .grid.systems {
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(calc((min(100vw, 480px) - var(--gl) - var(--gr) - 20px) / 3 - 1px), 1fr)
+  );
+  gap: 32px 10px;
+}
+:root[data-format="narrow"] .grid .tile.sys {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: calc(10px * var(--rk));
+}
+:root[data-format="narrow"] .grid .tile.sys .tname {
+  left: 9px;
+  right: 6px;
+  bottom: 7px;
+  font-size: calc(13px * var(--fs));
+  line-height: 1.12;
+}
+:root[data-format="narrow"] .grid .tile.sys .cap {
+  right: 0;
+  opacity: 1;
+  color: rgba(var(--fg-rgb), 0.74);
+  font-size: calc(12px * var(--fs));
+}
+:root[data-format="narrow"] .grid .tile.sys .cap-name {
+  display: none;
+}
+:root[data-format="narrow"] :is(.grid.posters, .lettered .grid.posters) {
+  grid-template-columns: repeat(auto-fill, minmax(calc((min(100vw, 480px) - var(--gl) - 34px - 27px) / 4 - 1px), 1fr));
+  gap: 10px 9px;
+}
+:root[data-format="narrow"] .grid.posters .tile {
+  border-radius: calc(8px * var(--rk));
+}
+/* A cover says its name. */
+:root[data-format="narrow"] .grid.posters .cap {
+  display: none;
+}
+:root[data-format="narrow"] .lettered .inner {
+  padding-right: calc(34px + env(safe-area-inset-right, 0px));
+}
+:root[data-format="narrow"] .page .inner {
+  gap: 16px;
+}
+:root[data-format="narrow"] .page.sub .inner:has(> .chips.line) {
+  padding-top: calc(68px + env(safe-area-inset-top, 0px));
+}
+:root[data-format="narrow"] .inner:has(> .chips.line) > .p-head {
+  gap: 4px;
+  padding-top: 0;
+}
+/* The count goes right under the name in the bar. */
+:root[data-format="narrow"] .page:not(.sub) .inner:is(:has(> .chips.line), :has(> .sect .systems)) {
+  padding-top: calc(56px + env(safe-area-inset-top, 0px));
+}
+:root[data-format="narrow"] .page:not(.sub) .inner:has(> .sect .systems) > .p-head {
+  padding-top: 0;
+}
+:root[data-format="narrow"] .inner > .p-head > .meta:last-child:not(:has(> :not(.sort-line))) {
+  display: none;
+}
+:root[data-format="narrow"] .chips.line .chipb {
+  position: relative;
+  height: 34px;
+  min-height: 0;
+  padding: 0 13px;
+  background: rgba(var(--fg-rgb), 0.1);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  color: var(--fg);
+  font-size: calc(13px * var(--fs));
+}
+:root[data-format="narrow"] .chips.line .chipb::before {
+  content: "";
+  position: absolute;
+  inset: -5px 0;
+}
+:root[data-format="narrow"] .chips.line .chipb:is(.on, .f) {
+  background: var(--fg);
+  color: var(--ink);
+}
+:root[data-format="narrow"] .chips.line .chipb small {
+  color: inherit;
+  opacity: 0.7;
+}
+:root[data-format="narrow"] .chips.line .chipb.f {
+  transform: none;
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+:root[data-format="narrow"] .chips.line {
+  gap: 8px;
+}
+.page-opts {
+  position: fixed;
+  z-index: 8;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  right: calc(env(safe-area-inset-right, 0px) + 12px);
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink-2) 70%, transparent);
+  color: var(--fg);
+  cursor: pointer;
+  outline: none;
+}
+.page-opts.f {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.page-opts svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+}
+/* The letters: thin, and 44 px wide for the thumb. */
+:root[data-format="narrow"] .ruler {
+  top: calc(190px + env(safe-area-inset-top, 0px));
+  width: 44px;
+  padding: 0;
+}
+:root[data-format="narrow"] .page:not(.sub) .ruler {
+  top: calc(140px + env(safe-area-inset-top, 0px));
+}
+/* Sideways, a tab has the bar over the edge where the letters are. */
+:root[data-format="pocket"] .page:not(.sub) .ruler {
+  top: calc(64px + env(safe-area-inset-top, 0px));
+}
+:root[data-format="narrow"] .ruler::before {
+  display: none;
+}
+:root[data-format="narrow"] .ruler span {
+  margin: 0 3px 0 auto;
+  font-size: calc(11px * min(var(--fs), 1.15));
+}
+:root[data-format="narrow"] .ruler span.on {
+  background: none;
+  color: var(--fg);
+  font-size: calc(13px * min(var(--fs), 1.15));
+  font-weight: 800;
+}
+:root[data-format="narrow"] .ruler span.none {
+  color: rgba(var(--fg-rgb), 0.34);
+}
+
+/* ---------- a game's page ---------- */
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.scroller > .g-bg {
+  inset: 0 0 auto;
+  height: calc(404px + env(safe-area-inset-top, 0px));
+  -webkit-mask-image: linear-gradient(180deg, #000 48%, transparent);
+  mask-image: linear-gradient(180deg, #000 48%, transparent);
+}
+:root:is([data-format="narrow"], [data-format="pocket"]) .scroller > .g-bg::after {
+  background: linear-gradient(
+    180deg,
+    rgba(var(--ink-rgb), 0.28),
+    rgba(var(--ink-rgb), 0) 26%,
+    rgba(var(--ink-rgb), 0) 42%,
+    rgba(var(--ink-rgb), 0.72) 92%
+  );
+}
+.pg-in {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 0 var(--gr) 0 var(--gl);
+}
+.pg-top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  min-height: calc(392px + env(safe-area-inset-top, 0px));
+  box-sizing: border-box;
+  padding-top: calc(68px + env(safe-area-inset-top, 0px));
+  text-align: center;
+}
+.pg-top .hero-logo {
+  max-height: 96px;
+  max-width: 260px;
+  object-position: center bottom;
+  filter: drop-shadow(0 3px 12px rgba(0, 0, 0, 0.5));
+}
+.pg-top .hero-name {
+  font-size: calc(36px * var(--fs));
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.5);
+}
+.pg-line {
+  margin: 0;
+  font-size: calc(14px * var(--fs));
+  line-height: 1.35;
+  color: rgba(var(--fg-rgb), 0.9);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+}
+.pg-top :is(.chip, .remote-chip) {
+  font-size: calc(13px * var(--fs));
+}
+.pg-act {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+/* Play, the heart and the options on one line; what else starts the game, or says why not, takes
+   lines of its own. */
+.pg-act > :not(.btn) {
+  flex: 1 1 100%;
+  min-width: 0;
+  text-align: left;
+}
+.pg-act > .btn.cta {
+  flex: 1;
+  min-width: 0;
+}
+.pg-act > .btn.wide {
+  order: 2;
+  flex: 1 1 40%;
+  min-width: 0;
+  padding: 0 16px;
+}
+:root[data-format="narrow"] .pg-act::after {
+  content: "";
+  order: 1;
+  flex: 0 0 100%;
+  height: 0;
+  margin-top: -10px;
+}
+.pg-act .cut {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-act .btn svg.after {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pg-txt {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 400 calc(14px * var(--fs)) / 1.45 var(--text);
+  text-align: left;
+  color: rgba(var(--fg-rgb), 0.86);
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  cursor: pointer;
+  outline: none;
+}
+.pg-txt.open {
+  display: block;
+  white-space: pre-line;
+}
+.pg-txt.f {
+  outline: 3px solid var(--accent);
+  outline-offset: 6px;
+  border-radius: 4px;
+}
+.pg-body {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+}
+.pg-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+  margin: 0;
+  font-size: calc(14px * var(--fs));
+  line-height: 1.35;
+}
+.pg-facts dt {
+  font-size: calc(12px * var(--fs));
+  color: rgba(var(--fg-rgb), 0.74);
+}
+.pg-facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+.view.game:has(.pg-in) .g-more {
+  position: relative;
+  z-index: 1;
+  gap: 0;
+  padding-bottom: calc(32px + var(--keys-h, 0px) + env(safe-area-inset-bottom, 0px));
+  background: none;
+}
+.g-more:has(.row-all) .chips {
+  padding: 0 var(--gr) 0 var(--gl);
+}
+.g-more:has(.row-all) .cheevos {
+  padding-top: var(--row-gap);
+  padding-bottom: 0;
+}
+:root[data-format="pocket"] .scroller > .g-bg {
+  height: 340px;
+}
+:root:is([data-format="pocket"], [data-tablet]) .pg-top {
+  align-items: flex-start;
+  text-align: left;
+}
+:root[data-format="pocket"] .pg-top {
+  min-height: calc(236px + env(safe-area-inset-top, 0px));
+}
+:root[data-format="pocket"] .pg-top .hero-logo {
+  max-height: 72px;
+  object-position: left bottom;
+}
+:root:is([data-format="pocket"], [data-tablet]) .pg-act > .btn.cta {
+  flex: none;
+  min-width: 190px;
+}
+:root:is([data-format="pocket"], [data-tablet]) .pg-act > .btn.wide {
+  flex: none;
+  max-width: 340px;
+}
+:root:is([data-format="pocket"], [data-tablet]) .pg-act > :not(.btn) {
+  max-width: 560px;
+}
+:root:is([data-format="pocket"], [data-tablet]) .pg-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 40px;
+}
+:root:is([data-format="pocket"], [data-tablet]) .pg-body > .pg-facts:only-child {
+  grid-column: 1 / -1;
+}
+:root[data-tablet] .scroller > .g-bg {
+  height: 640px;
+  -webkit-mask-image: linear-gradient(180deg, #000 40%, transparent);
+  mask-image: linear-gradient(180deg, #000 40%, transparent);
+}
+:root[data-tablet] .g-bg img {
+  object-position: center 30%;
+}
+:root[data-tablet] .pg-in {
+  gap: 18px;
+}
+:root[data-tablet] .pg-top {
+  min-height: 428px;
+  gap: 14px;
+}
+:root[data-tablet] .pg-top .hero-logo {
+  max-height: 136px;
+  max-width: 440px;
+  object-position: left bottom;
+}
+:root[data-tablet] .pg-top .hero-name {
+  font-size: calc(56px * var(--fs));
+}
+:root[data-tablet] :is(.pg-line, .pg-txt, .pg-facts) {
+  font-size: calc(15px * var(--fs));
+}
+:root[data-tablet] .pg-body {
+  gap: 64px;
+}
+:root[data-tablet] .pg-facts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+:root[data-tablet] body[data-view="game"] .page-back {
+  top: calc(env(safe-area-inset-top, 0px) + 24px);
+  left: calc(env(safe-area-inset-left, 0px) + 36px);
+}
+@media (orientation: portrait) {
+  :root[data-tablet] .nfeature {
+    min-height: 470px;
+  }
+  :root[data-tablet] .nfeature .hero-logo {
+    max-height: 112px;
+  }
+  :root[data-tablet] .nart {
+    height: 560px;
+    -webkit-mask-image: linear-gradient(180deg, #000 52%, transparent);
+    mask-image: linear-gradient(180deg, #000 52%, transparent);
+  }
+  :root[data-tablet] .pg-top {
+    min-height: 660px;
+  }
+  :root[data-tablet] .scroller > .g-bg {
+    height: 760px;
+  }
+  :root[data-tablet] .pg-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

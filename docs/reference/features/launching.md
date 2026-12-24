@@ -21,7 +21,7 @@ FR: Une pression sur « Jouer », le jeu a tout l'écran, et les menus reviennen
   Test: `crates/gu-app/src/rom_check.rs › an_empty_file_cannot_start`; `crates/gu-app/src/rom_check.rs › an_encrypted_3ds_dump_is_told_apart_from_a_decrypted_one`; `e2e/tests/phone.spec.ts › an empty file: what is wrong and how to go on, instead of a Play that would fail`
 - **P5** The emulator can be chosen for one game or for a console, and the choice is kept.
   FR: L'émulateur se choisit pour un jeu ou pour une console, et le choix est gardé.
-  Test: `e2e/tests/launch.spec.ts › choosing a game's emulator: saved, written as altemulator, then Default`; `crates/gu-app/tests/launch.rs › emulator_choice_lists_the_system_commands`
+  Test: `e2e/tests/launch.spec.ts › choosing a game's emulator: saved, written as altemulator, then Default`; `crates/gu-app/tests/launch.rs › emulator_choice_lists_the_system_commands`; `e2e/tests/phone.spec.ts › a console on a phone: its emulator is in the options, one button away`
 - **P6** Select + Start pressed twice closes the game, from any controller; the game's screen closes it too, after a question.
   FR: Select + Start deux fois ferme le jeu, depuis n'importe quelle manette ; l'écran du jeu le ferme aussi, après une question.
   Test: `crates/gu-input/src/combo.rs › two_presses_within_three_seconds_fire_on_release`; `e2e/tests/launch.spec.ts › the game screen closes the game, after a question`; `crates/gu-app/tests/play.rs › stop_request_closes_then_kills`

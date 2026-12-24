@@ -17,6 +17,7 @@ export type MenuAction =
   | "hide_game"
   | "unhide_game"
   | "scrape_system"
+  | "system_emulator"
   | "rename"
   | "delete"
   | "move_up"
@@ -45,11 +46,11 @@ export type MenuCtx = {
     pc?: string;
     /** The game has quality settings (not a PC game). */
     quality?: boolean;
-    /** Shown on a phone's game page: what that page leaves to its options. */
+    /** Shown on its page on a phone or a tablet: what that page leaves to its options. */
     phone?: { manual: boolean; discs: boolean };
   };
   /** System page shown. */
-  system?: { id: string; name: string };
+  system?: { id: string; name: string; emulator?: boolean };
   /** Custom collection whose page is shown and holds `game`. */
   inCollection?: { id: number; name: string };
   collection?: { id: number; kind: string; hidden: boolean; name?: string };
@@ -85,7 +86,12 @@ export function menuGroups(c: MenuCtx): MenuGroup[] {
     if (c.game.pc) g.push("exclude_pc");
     groups.push({ id: "game", entries: g });
   }
-  if (full && c.system) groups.push({ id: "system", entries: ["scrape_system"] });
+  if (full && c.system) {
+    groups.push({
+      id: "system",
+      entries: c.system.emulator ? ["system_emulator", "scrape_system"] : ["scrape_system"],
+    });
+  }
   if (full && (c.collection || c.collectionsTab)) {
     const col: MenuAction[] = [];
     if (c.collection) {
@@ -104,7 +110,7 @@ export function menuGroups(c: MenuCtx): MenuGroup[] {
   return groups.filter((g) => g.entries.length);
 }
 
-/** A phone's game page: this game only, GameUnite's own entries are in its settings. */
+/** A game's page on a phone or a tablet: this game only, GameUnite's own entries are in its settings. */
 function phoneGame(
   game: NonNullable<MenuCtx["game"]>,
   has: { manual: boolean; discs: boolean },

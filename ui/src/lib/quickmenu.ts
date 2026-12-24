@@ -23,13 +23,14 @@ export type MenuTarget = {
 export async function openQuickMenu(target: MenuTarget): Promise<void> {
   const ctl = listOf(target.view);
   const top = ui.top;
-  const [cols, gameDetail, systems] = await Promise.all([
+  const [cols, gameDetail, systems, sysEmu] = await Promise.all([
     api.collections(true).catch(() => [] as CollectionRow[]),
     target.game ? api.game(target.game.id).catch(() => null) : Promise.resolve(null),
     top?.kind === "system" ? api.systems().catch(() => []) : Promise.resolve([]),
+    top?.kind === "system" ? api.systemEmulatorChoice(top.id).catch(() => null) : Promise.resolve(null),
   ]);
-  // A phone's game page leaves these to its options, with what they are set to.
-  const page = ui.phone && top?.kind === "game" && gameDetail?.summary.id === top.id ? gameDetail : null;
+  // On a phone or a tablet a game's page leaves these to its options, with what they are set to.
+  const page = ui.paged && top?.kind === "game" && gameDetail?.summary.id === top.id ? gameDetail : null;
   const id = page?.summary.id ?? 0;
   const [emu, discs, quality] = page
     ? await Promise.all([
@@ -44,7 +45,7 @@ export async function openQuickMenu(target: MenuTarget): Promise<void> {
         disc: discs.length ? discName(currentDisc(page, discs)) : undefined,
         game_quality: quality ? biasLabel(quality.bias) : undefined,
       }
-    : {};
+    : { system_emulator: sysEmu?.current ?? undefined };
   const isPc = gameDetail?.summary.systemId === "pcgames";
   const pageCol = top?.kind === "collection" ? cols.find((c) => c.id === top.id) : undefined;
   const focusedCol = target.colId !== undefined ? cols.find((c) => c.id === target.colId) : undefined;
@@ -63,7 +64,13 @@ export async function openQuickMenu(target: MenuTarget): Promise<void> {
         }
       : undefined,
     system:
-      top?.kind === "system" ? { id: top.id, name: systems.find((s) => s.id === top.id)?.name ?? top.id } : undefined,
+      top?.kind === "system"
+        ? {
+            id: top.id,
+            name: systems.find((s) => s.id === top.id)?.name ?? top.id,
+            emulator: !!sysEmu?.current,
+          }
+        : undefined,
     inCollection:
       target.game && pageCol?.kind === "custom" && gameCols.includes(pageCol.id)
         ? { id: pageCol.id, name: pageCol.name }
@@ -118,6 +125,7 @@ const NOW: Partial<Record<MenuAction, () => string>> = {
 function label(id: MenuAction, c: MenuCtx): string {
   if (id === "remove_from_collection") return t("menu.remove_from_collection", { name: c.inCollection?.name ?? "" });
   if (id === "scrape_system") return t("menu.scrape_system", { name: c.system?.name ?? "" });
+  if (id === "system_emulator") return t("choice.emulator.title", { name: c.system?.name ?? "" });
   if (id === "stop_game") return t("menu.stop_game", { name: c.playing ?? "" });
   if (id === "downloads") return t("download.title");
   return t(`menu.${id}`);
@@ -200,6 +208,9 @@ async function run(a: MenuAction, c: MenuCtx, ctl: ListCtl | null, col: Collecti
     case "scrape_system":
       await ui.closeModal();
       if (c.system) await ui.scrape({ kind: "system", id: c.system.id }, c.system.name);
+      return;
+    case "system_emulator":
+      if (c.system) await ui.pickSystemEmulator(c.system.id, c.system.name);
       return;
     case "rename":
       if (col) await rename(col);

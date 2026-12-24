@@ -5,7 +5,6 @@
   import { gamesCount } from "../lib/format";
   import { SORTS } from "../lib/filters";
   import { t } from "../lib/i18n";
-  import { emulatorOptions } from "../lib/launch";
   import { mediaUrl } from "../lib/media";
   import { ui } from "../lib/ui.svelte";
   import ListPage from "../components/ListPage.svelte";
@@ -16,6 +15,8 @@
 
   $effect(() => {
     const want = id;
+    // The emulator can be changed from the options.
+    void ui.settingsVersion;
     void api.systems().then((list) => {
       sys = list.find((s) => s.id === want) ?? null;
       if (sys && sys.artGame !== null) ui.backdrop = { url: mediaUrl(sys.artGame, "art", "backdrop"), soft: true };
@@ -25,25 +26,6 @@
       .then((c) => (choice = c))
       .catch(() => (choice = null));
   });
-
-  async function pickEmulator() {
-    if (!choice) return;
-    const system = id;
-    await ui.openModal({
-      kind: "choice",
-      title: t("choice.emulator.title", { name: sys?.name ?? system }),
-      options: emulatorOptions(choice),
-      pick: async (label) => {
-        try {
-          await api.setSystemEmulator(system, label || null);
-          choice = await api.systemEmulatorChoice(system);
-        } catch (e) {
-          ui.notify(String(e));
-        }
-        await ui.closeModal();
-      },
-    });
-  }
 </script>
 
 <ListPage base={{ system: id }} sorts={SORTS} defaultSort="name">
@@ -54,10 +36,16 @@
       {#if sys?.year}<span class="dot">{sys.year}</span>{/if}
       <span class="dot">{gamesCount(total)}</span>
     </div>
-    <!-- Games of another device run there: no emulator to choose here. -->
-    {#if choice && !(list.length && list.every((g) => g.remoteHost !== null))}
+    <!-- Games of another device run there: no emulator to choose here. An upright phone keeps it in
+         the options. -->
+    {#if choice && ui.format !== "narrow" && !(list.length && list.every((g) => g.remoteHost !== null))}
       <div class="chips">
-        <button class="fx chipb" data-act="emu" tabindex="-1" onclick={pickEmulator}>
+        <button
+          class="fx chipb"
+          data-act="emu"
+          tabindex="-1"
+          onclick={() => ui.pickSystemEmulator(id, sys?.name ?? id)}
+        >
           {t("game.emulator", { name: choice.current ?? "?" })}
         </button>
       </div>

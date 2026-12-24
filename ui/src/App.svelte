@@ -143,8 +143,9 @@
     const c = engine.cur;
     if (!c || !c.isConnected || c.closest("[hidden]")) {
       engine.drop();
-      if (prefer) engine.set(prefer);
-      else engine.focusFirst();
+      // By touch nothing shows a selection: the page stays where the finger left it.
+      if (prefer) engine.set(prefer, false, !ui.touchOnly);
+      else engine.focusFirst(undefined, !ui.touchOnly);
     }
   };
   ui.focusGame = (id) => {
@@ -159,7 +160,7 @@
   };
 
   // The layout swaps with the screen format (turning the phone): give the focus back to the game
-  // it was on (home only), else to the current tab's button, else to the first thing.
+  // or the console it was on, else to the current tab's button, else to the first thing.
   let seenFormat = ui.format;
   $effect(() => {
     const f = ui.format;
@@ -168,15 +169,24 @@
     const cur = engine.cur;
     const id = ui.tab === "home" && !ui.pages.length && cur?.dataset.g ? Number(cur.dataset.g) : null;
     if (id !== null) {
-      void tick().then(() => ui.focusGame(id));
+      void tick().then(() => {
+        if (!cur?.isConnected) ui.focusGame(id);
+      });
       return;
     }
+    const sys = cur?.dataset.sys;
     void tick().then(() => {
       // Starting up (the window goes full screen before the games are there): Home gives the
       // first focus itself once it has loaded, a tab must not take it meanwhile.
       if (!cur && !engine.cur) return ui.focusFirstIfNone();
       const c = engine.cur;
       if (c && c.isConnected && !c.closest("[hidden]")) return;
+      const same = sys && activeView()?.querySelector<HTMLElement>(`.fx[data-sys="${CSS.escape(sys)}"]`);
+      if (same) {
+        engine.drop();
+        engine.set(same);
+        return;
+      }
       const bar = f === "narrow" ? ".bnav" : ".top";
       const btn = ui.pages.length ? null : document.querySelector<HTMLElement>(`${bar} [data-tab="${ui.tab}"]`);
       if (btn) {
@@ -318,7 +328,8 @@
       : {
           left: 0,
           right: innerWidth,
-          top: ui.pages.length ? 0 : (css(".top")?.bottom ?? 0),
+          // On a phone's or a tablet's home, the picture of the last game goes up behind the bar.
+          top: ui.pages.length || (ui.paged && ui.tab === "home") ? 0 : (css(".top")?.bottom ?? 0),
           bottom: css(".bnav")?.top ?? innerHeight,
         };
     const list = [...root.querySelectorAll<HTMLElement>(".fx")].filter((e) => e.getClientRects().length > 0);
@@ -658,7 +669,7 @@
   let lastWheel = 0;
   function onWheel(e: WheelEvent) {
     if (wake()) return;
-    if (ui.phone || !activeView()?.classList.contains("home") || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
+    if (ui.paged || !activeView()?.classList.contains("home") || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
     e.preventDefault();
     const now = Date.now();
     if (now - lastWheel < 260) return;
@@ -914,6 +925,7 @@
   $effect(() => {
     document.documentElement.toggleAttribute("data-touch", ui.touchOnly);
     document.documentElement.toggleAttribute("data-pad", ui.padOnly);
+    document.documentElement.toggleAttribute("data-tablet", ui.tablet);
     engine.mark(!ui.touchOnly);
   });
 
