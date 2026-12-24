@@ -192,14 +192,14 @@ test.describe("by touch (Android)", () => {
     await expect(dots).toBeVisible();
     await finger(gu, '.top [data-act="menu"]');
     await expect(gu.modal).toContainText("Réglages…");
-    // Anchored to the bottom edge, once its slide-in is over.
+    // At the bottom, a little off the edge, once its slide-in is over.
     const vh = gu.page.viewportSize()!.height;
     await expect
       .poll(async () => {
         const b = (await gu.modal.boundingBox())!;
         return Math.round(b.y + b.height);
       })
-      .toBe(vh);
+      .toBe(vh - 8);
     await gu.page.mouse.click(10, 10);
     await expect(gu.modal).toHaveCount(0);
   });

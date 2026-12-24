@@ -8,6 +8,10 @@
     androidChannels,
     candidateOption,
     candidateOrder,
+    groupRows,
+    quickInstall,
+    rowNote,
+    rowVersion,
     sheetActions,
     sortRows,
     statusLine,
@@ -15,7 +19,7 @@
     type AndroidInstallChannel,
     type SheetAction,
   } from "../lib/emulators";
-  import { plural, t } from "../lib/i18n";
+  import { t } from "../lib/i18n";
   import { ui } from "../lib/ui.svelte";
 
   let { id = null }: { id?: string | null } = $props();
@@ -34,7 +38,8 @@
   const DOMAINS = ["pads", "quality", "cheevos"] as const;
   const row = $derived(id ? (rows.find((r) => r.id === id) ?? null) : null);
   const pending = $derived(withUpdates(rows));
-  const systemCount = $derived(new Set(rows.flatMap((r) => r.systems)).size);
+  const groups = $derived(groupRows(rows));
+  const here = $derived(new Set(groups.here.map((r) => r.id)));
 
   async function load() {
     try {
@@ -223,6 +228,36 @@
   }
 </script>
 
+{#snippet line(r: EmulatorRow)}
+  {@const quick = quickInstall(r, android)}
+  {@const note = rowNote(r)}
+  {@const known = r.systems.map((s) => names.get(s) ?? s).join(", ")}
+  <div class="set-row">
+    <button class="fx set-item" data-emu={r.id} tabindex="-1" onclick={() => openRow(r)}>
+      <span class="two">
+        <b>{r.name}</b>
+        {#if known}<em>{known}</em>{/if}
+        {#if note}<em class="warn">{note}</em>{/if}
+      </span>
+      {#if !quick || here.has(r.id)}
+        <small>{rowVersion(r)}</small>
+        <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+      {/if}
+    </button>
+    {#if quick && !here.has(r.id)}
+      <button
+        class="fx pill"
+        data-emu-install={r.id}
+        tabindex="-1"
+        aria-label="{t('emu.action.install')} {r.name}"
+        onclick={() => (quick === "install" || quick === "guided" ? run(r, quick) : installAndroid(r, quick))}
+      >
+        {t("emu.action.install")}
+      </button>
+    {/if}
+  </div>
+{/snippet}
+
 {#if id}
   {#if row}
     <div class="scroller">
@@ -345,55 +380,54 @@
       <div class="p-head">
         <div class="eyebrow soft">{t("settings.title")} › {t("settings.sec.emulators")}</div>
         <h1>{t("emu.title")}</h1>
-        <div class="meta"><span>{plural("meta.systems", systemCount)}</span></div>
-      </div>
-      <div class="actions">
-        <button class="fx chipb" data-emu-action="discover" tabindex="-1" onclick={searchAgain} disabled={searching}>
-          {searching ? t("emu.found.searching") : t("emu.found.search")}
-        </button>
-        <button class="fx chipb" data-emu-action="add-dir" tabindex="-1" onclick={addDir}>
-          {t("emu.found.addDir")}
-        </button>
-        {#if !android}
-          <button
-            class="fx chipb"
-            data-emu-action="check-updates"
-            tabindex="-1"
-            onclick={checkUpdates}
-            disabled={checking}
-          >
-            {checking ? t("emu.updates.checking") : t("emu.updates.check")}
-          </button>
-          {#if pending.length}
-            <button class="fx chipb" data-emu-action="update-all" tabindex="-1" onclick={updateAll}>
-              {t("emu.updates.all", { count: pending.length })}
-            </button>
-          {/if}
-        {/if}
       </div>
       {#if failed}
         <div class="empty">
           {t("error.load")}
           <button class="fx chipb" tabindex="-1" onclick={load}>{t("error.retry")}</button>
         </div>
-      {:else if rows.length}
+      {:else}
         <div class="set-panel wide">
           <div class="set-items">
-            {#each rows as r (r.id)}
-              <button class="fx set-item" data-emu={r.id} tabindex="-1" onclick={() => openRow(r)}>
-                <span>{r.name}</span>
-                <small>
-                  <span>{statusLine(r)}</span>
-                  {#if r.systems.length}<span class="dot">
-                      · {r.systems.map((s) => names.get(s) ?? s).join(", ")}
-                    </span>{/if}
-                </small>
+            {#if groups.here.length}
+              <h3 class="set-label">{t("emu.group.here")}</h3>
+              {#each groups.here as r (r.id)}{@render line(r)}{/each}
+            {/if}
+            {#if groups.missing.length}
+              <h3 class="set-label">{t("emu.group.missing")}</h3>
+              {#each groups.missing as r (r.id)}{@render line(r)}{/each}
+            {/if}
+            {#if rows.length}<div class="set-sep"></div>{/if}
+            <button
+              class="fx set-item"
+              data-emu-action="discover"
+              tabindex="-1"
+              onclick={searchAgain}
+              disabled={searching}
+            >
+              <span>{searching ? t("emu.found.searching") : t("emu.found.search")}</span>
+            </button>
+            <button class="fx set-item" data-emu-action="add-dir" tabindex="-1" onclick={addDir}>
+              <span>{t("emu.found.addDir")}</span>
+            </button>
+            {#if !android}
+              <button
+                class="fx set-item"
+                data-emu-action="check-updates"
+                tabindex="-1"
+                onclick={checkUpdates}
+                disabled={checking}
+              >
+                <span>{checking ? t("emu.updates.checking") : t("emu.updates.check")}</span>
               </button>
-            {/each}
+              {#if pending.length}
+                <button class="fx set-item" data-emu-action="update-all" tabindex="-1" onclick={updateAll}>
+                  <span>{t("emu.updates.all", { count: pending.length })}</span>
+                </button>
+              {/if}
+            {/if}
           </div>
         </div>
-      {:else}
-        <p class="note">{t("set.none")}</p>
       {/if}
     </div>
   </div>

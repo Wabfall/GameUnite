@@ -24,10 +24,12 @@ class Hand {
     return new Hand(gu, cdp);
   }
 
-  private send(type: "touchStart" | "touchMove" | "touchEnd", points: At[]): Promise<unknown> {
+  /** `at`: when it happened (seconds since 1970), for a gesture whose speed counts; else now. */
+  private send(type: "touchStart" | "touchMove" | "touchEnd", points: At[], at?: number): Promise<unknown> {
     return this.cdp.send("Input.dispatchTouchEvent", {
       type,
       touchPoints: points.map(([x, y], id) => ({ x, y, id })),
+      timestamp: at,
     });
   }
 
@@ -43,15 +45,22 @@ class Hand {
     await this.send("touchEnd", []);
   }
 
-  /** One finger from a point to another; `hold` keeps it still at the end, so that nothing is flung. */
+  /**
+   * One finger from a point to another; `hold` keeps it still at the end, so that nothing is flung.
+   * The gesture carries its own clock, a move every 16 ms: a busy machine takes up to 2 s to send
+   * what a hand does in 0.13 s, which the app would rightly not take for a swipe.
+   */
   async drag(from: At, to: At, hold = 0): Promise<void> {
-    await this.send("touchStart", [from]);
+    const began = Date.now();
+    const at = (ms: number) => (began + ms) / 1000;
+    await this.send("touchStart", [from], at(0));
     for (let i = 1; i <= 8; i++) {
-      await this.send("touchMove", [[from[0] + ((to[0] - from[0]) * i) / 8, from[1] + ((to[1] - from[1]) * i) / 8]]);
+      const point: At = [from[0] + ((to[0] - from[0]) * i) / 8, from[1] + ((to[1] - from[1]) * i) / 8];
+      await this.send("touchMove", [point], at(16 * i));
       await this.gu.page.waitForTimeout(16);
     }
     if (hold) await this.gu.page.waitForTimeout(hold);
-    await this.send("touchEnd", []);
+    await this.send("touchEnd", [], at(16 * 9 + hold));
   }
 
   /** One finger along a path, and what is on screen while it is still down. */
@@ -286,15 +295,71 @@ test.describe("a game's page", () => {
   });
 });
 
-test("a phone's consoles: one grid, without a heading for each maker", async ({ gu }) => {
-  const hand = await Hand.on(gu, "narrow");
-  await hand.tap('.bnav [data-tab="systems"]');
+/** The left edges of the consoles: as many as there are columns. */
+const columns = async (gu: Gu) => {
   await expect(gu.view.locator('.fx[data-sys="snes"]')).toBeVisible();
   const lefts = await gu.view
     .locator(".fx[data-sys]")
     .evaluateAll((all) => all.map((el) => el.getBoundingClientRect().left));
   expect(lefts.length).toBeGreaterThan(1);
-  expect(new Set(lefts.map(Math.round)).size).toBe(Math.min(3, lefts.length));
+  return { columns: new Set(lefts.map(Math.round)).size, consoles: lefts.length };
+};
+
+test("a phone's consoles: one grid, without a heading for each maker", async ({ gu }) => {
+  const hand = await Hand.on(gu, "narrow");
+  await hand.tap('.bnav [data-tab="systems"]');
+  const c = await columns(gu);
+  expect(c.columns).toBe(Math.min(3, c.consoles));
+});
+
+test("a tablet's consoles: the same grid, wider", async ({ gu }) => {
+  const hand = await Hand.on(gu, "salon");
+  await hand.tap('.top [data-tab="systems"]');
+  const c = await columns(gu);
+  expect(c.columns).toBe(Math.min(6, c.consoles));
+});
+
+test("the search opens on pictures; the games found come before the places, unless a console is asked for", async ({
+  gu,
+}) => {
+  const hand = await Hand.on(gu, "narrow");
+  await hand.tap('.bnav [data-tab="search"]');
+  const tiles = gu.view.locator(".browse .fx");
+  await expect(tiles.first()).toBeVisible();
+  await expect(gu.view.locator(".browse .fx[data-sys]").first()).toBeVisible();
+  const field = gu.view.locator("input.query");
+  const first = gu.view.locator(".sect").first();
+  await field.fill("super");
+  await expect(gu.view.locator('.fx[data-sys="snes"]')).toBeVisible();
+  await expect(first.locator(".fx[data-g]").first()).toBeVisible();
+  await field.fill("snes");
+  await expect(first.locator('.fx[data-sys="snes"]')).toBeVisible();
+  await field.fill("");
+  await hand.tap(".view:not([hidden]) .browse .fx[data-sys]");
+  await expect(gu.view.locator(".page-opts, .grid.posters").first()).toBeVisible();
+});
+
+test("an emulator that is missing installs from its line, by touch and with a pad", async ({ gu }) => {
+  const hand = await Hand.on(gu, "narrow");
+  await gu.plugPad();
+  await hand.tap(".top .top-ib");
+  await hand.tap('.ps-list [data-sec="emulators"]');
+  await hand.tap('.view:not([hidden]) .set-item[data-item="list"]');
+  const line = gu.view.locator(".set-row", { has: gu.page.locator("[data-emu-install]") }).first();
+  await expect(line).toBeVisible();
+  const id = (await line.locator("[data-emu]").getAttribute("data-emu"))!;
+  // The line opens the emulator's page, its button is beside it.
+  // The first press shows the selection, the next ones move it.
+  await gu.nav("down");
+  await expect(gu.focused).toHaveCount(1);
+  for (let i = 0; i < 60 && (await gu.focused.getAttribute("data-emu")) !== id; i++) await gu.nav("down");
+  await expect(gu.focused).toHaveAttribute("data-emu", id);
+  await gu.nav("right");
+  await expect(gu.focused).toHaveAttribute("data-emu-install", id);
+  await gu.nav("left");
+  await expect(gu.focused).toHaveAttribute("data-emu", id);
+  await gu.nav("accept");
+  await expect(gu.view.locator('[data-emu-action="install"], [data-emu-action="guided"]').first()).toBeVisible();
 });
 
 test("a console on a phone: its emulator is in the options, one button away", async ({ gu }) => {
@@ -344,6 +409,10 @@ test.describe("a tablet", () => {
     await expect(page.locator("h2", { hasText: "Autres jeux" })).toBeVisible();
     await hand.tap('[data-gpage] [data-act="options"]');
     await expect(gu.modal.locator(".opt", { hasText: "Émulateur" })).toBeVisible();
+    // A menu in the corner of its button, over a page that stays in sight.
+    const b = (await gu.modal.boundingBox())!;
+    expect(b.width).toBeLessThan(400);
+    expect(b.x).toBeGreaterThan(640);
   });
 });
 

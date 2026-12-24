@@ -202,8 +202,8 @@ function interfaceItems(_s: Settings, _c: SectionCtx, _a: Actions): Item[] {
           },
         ]
       : []),
-    { kind: "sep", id: "sep2" },
-    toggle("previews", t("set.previews"), "interface.previews"),
+    { kind: "sep", id: "sep2", label: t("set.previews") },
+    toggle("previews", t("set.previews.play"), "interface.previews"),
     {
       kind: "choice",
       id: "previewDelay",
@@ -219,8 +219,8 @@ function interfaceItems(_s: Settings, _c: SectionCtx, _a: Actions): Item[] {
       path: "interface.previewSound",
       options: (["auto", "always", "never"] as const).map((v) => ({ value: v, label: t(`set.previewSound.${v}`) })),
     },
-    { kind: "sep", id: "sep3" },
-    toggle("uiSounds", t("set.uiSounds"), "interface.uiSounds"),
+    { kind: "sep", id: "sep3", label: t("set.uiSounds") },
+    toggle("uiSounds", t("set.uiSounds.on"), "interface.uiSounds"),
     {
       kind: "choice",
       id: "uiSoundVolume",

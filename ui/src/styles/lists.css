@@ -1,0 +1,915 @@
+/* The lists, the settings and the dialogs of phones and tablets, in the style of the home and of a
+   game's page (decision D55; mock-ups validated on 2026-12-24). Loaded last.
+   `data-paged` on the root: a phone held either way, or a tablet. */
+
+/* ---------- an emulator, a console, a download: its name over what is said of it ---------- */
+.set-item > .two {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.two > b {
+  display: block;
+  font-weight: 600;
+}
+.two > em {
+  display: block;
+  margin-top: 2px;
+  font-style: normal;
+  font-weight: 400;
+  font-size: 0.86em;
+  line-height: 1.35;
+  color: var(--fg-dim);
+}
+.two > em.warn {
+  color: #ffbf66;
+}
+.set-item.f .two > em {
+  color: inherit;
+  opacity: 0.72;
+}
+.two > .bar {
+  display: block;
+  height: 4px;
+  margin-top: 7px;
+  border-radius: 2px;
+  background: rgba(var(--fg-rgb), 0.2);
+}
+.two > .bar > i {
+  border-radius: 2px;
+  background: var(--fg);
+}
+.set-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.set-row > .set-item {
+  flex: 1;
+  min-width: 0;
+}
+.set-item > .chev {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-left: -6px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.5;
+}
+.set-item > .thumb {
+  flex: none;
+  min-width: 0;
+  width: 3.4em;
+  aspect-ratio: 26 / 15;
+  border-radius: calc(6px * var(--rk));
+  overflow: hidden;
+  background: rgba(var(--fg-rgb), 0.1);
+}
+.set-item > .thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pill {
+  position: relative;
+  flex: none;
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: calc(16px * var(--rk));
+  background: rgba(var(--fg-rgb), 0.16);
+  font: 700 calc(14px * var(--fs)) / 1 var(--text);
+  color: var(--fg);
+  cursor: pointer;
+  outline: none;
+}
+/* Tall enough for a finger. */
+.pill::after {
+  content: "";
+  position: absolute;
+  inset: -8px -6px;
+}
+.pill.f {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+/* The name of a group of lines. */
+.set-items > .set-label {
+  margin: 0;
+  padding: 18px 16px 6px;
+  font: 600 calc(14px * var(--fs)) / 1.3 var(--text);
+  letter-spacing: 0;
+  color: rgba(var(--fg-rgb), 0.72);
+}
+.set-items > .set-label:first-child {
+  padding-top: 4px;
+}
+
+/* ---------- search ---------- */
+.field {
+  position: relative;
+  display: block;
+  max-width: 560px;
+}
+.field svg {
+  position: absolute;
+  z-index: 1;
+  left: 14px;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  margin-top: -9px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.7;
+  pointer-events: none;
+}
+.field > input.query.native {
+  width: 100%;
+  height: 46px;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: 0 14px 0 42px;
+  border-radius: calc(14px * var(--rk));
+  background: rgba(var(--fg-rgb), 0.12);
+  font: 500 calc(16px * var(--fs)) / 1.2 var(--text);
+  letter-spacing: 0;
+}
+.field > input.query.native::placeholder {
+  color: rgba(var(--fg-rgb), 0.66);
+}
+
+/* ---------- grids: small pictures, many of them ---------- */
+:root[data-paged] {
+  --cell-gap: 10px;
+  --cell-w: calc(120px * var(--k-page, 1) * var(--k-sys));
+  --cover-w: calc(76px * var(--k-page, 1) * var(--k-poster));
+}
+:root[data-tablet] {
+  --cell-gap: 14px;
+  --cell-w: calc(150px * var(--k-page, 1) * var(--k-sys));
+  --cover-w: calc(106px * var(--k-page, 1) * var(--k-poster));
+}
+:root[data-format="narrow"] {
+  --cell-w: calc((min(100vw, 480px) - var(--gl) - var(--gr) - 20px) / 3 - 1px);
+  --cover-w: calc((min(100vw, 480px) - var(--gl) - var(--gr) - 27px) / 4 - 1px);
+}
+:root[data-paged] .grid:is(.systems, .colls, .browse) {
+  grid-template-columns: repeat(auto-fill, minmax(var(--cell-w), 1fr));
+  gap: 32px var(--cell-gap);
+  padding-bottom: 24px;
+}
+:root[data-paged] .grid.browse {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--cell-gap);
+}
+:root[data-paged] .grid:is(.systems, .colls, .browse) .tile {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: calc(10px * var(--rk));
+}
+:root[data-paged] .grid.browse .tile {
+  aspect-ratio: 16 / 7.6;
+}
+:root[data-paged] .grid .tile:is(.sys, .coll) :is(.tname, .cname) {
+  left: 9px;
+  right: 6px;
+  bottom: 7px;
+  font-size: calc(13px * var(--fs));
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: 0;
+}
+:root[data-tablet] .grid .tile:is(.sys, .coll) {
+  border-radius: calc(12px * var(--rk));
+}
+:root[data-tablet] .grid .tile:is(.sys, .coll) :is(.tname, .cname) {
+  left: 12px;
+  bottom: 10px;
+  font-size: calc(15px * var(--fs));
+}
+/* How many games, under the picture. */
+:root[data-paged] .grid .tile.sys .cap,
+:root[data-paged] .grid .tile.coll .ccount {
+  inset: calc(100% + 5px) 0 auto 0;
+  opacity: 1;
+  font-size: calc(12px * var(--fs));
+  font-weight: 400;
+  line-height: 1.25;
+  letter-spacing: 0;
+  text-transform: none;
+  color: rgba(var(--fg-rgb), 0.74);
+}
+:root[data-paged] .grid .tile.sys .cap-name,
+:root[data-paged] .grid.browse .tile:is(.sys, .coll) :is(.cap, .ccount) {
+  display: none;
+}
+:root[data-paged] :is(.grid.posters, .lettered .grid.posters) {
+  grid-template-columns: repeat(auto-fill, minmax(var(--cover-w), 1fr));
+  gap: calc(var(--cell-gap) + 1px) var(--cell-gap);
+}
+:root[data-format="narrow"] .lettered .grid.posters {
+  grid-template-columns: repeat(auto-fill, minmax(calc((min(100vw, 480px) - var(--gl) - 34px - 27px) / 4 - 1px), 1fr));
+}
+:root[data-format="narrow"] .grid.posters {
+  gap: 10px 9px;
+}
+:root[data-paged] .grid.posters .tile {
+  width: 100%;
+  border-radius: calc(8px * var(--rk));
+}
+/* A cover says its name, and every one of these is a favourite. */
+:root[data-paged] .grid.posters .cap,
+:root[data-paged] .favs .grid .heart {
+  display: none;
+}
+
+/* ---------- the top of a list ---------- */
+:root[data-paged] .page .p-head {
+  min-height: 0;
+  gap: 4px;
+  padding-top: 0;
+}
+:root[data-paged] .page .p-head .meta {
+  font-size: calc(13px * var(--fs));
+}
+:root[data-paged] .page .inner {
+  gap: 16px;
+}
+:root[data-paged] .sect {
+  gap: 10px;
+}
+:root[data-paged] .sect h2 {
+  margin: 0;
+  font-size: calc(17px * var(--fs));
+}
+:root[data-tablet] .sect h2 {
+  font-size: calc(19px * var(--fs));
+}
+:root[data-format="narrow"] .page:not(.sub) .inner {
+  padding-top: calc(56px + env(safe-area-inset-top, 0px));
+}
+:root[data-format="narrow"] .page:not(.sub) .inner:has(> .field) {
+  padding-top: calc(68px + env(safe-area-inset-top, 0px));
+}
+/* Sideways the name is beside the bar of tabs. */
+:root[data-format="pocket"] .top {
+  background: none;
+}
+:root[data-format="pocket"] .page:not(.sub) .inner {
+  padding-top: calc(14px + env(safe-area-inset-top, 0px));
+}
+:root[data-format="pocket"] .page:not(.sub) :is(.p-head, .field) {
+  max-width: calc(100vw - var(--gl) - 356px);
+}
+:root[data-format="pocket"] .page:not(.sub) .p-head {
+  min-height: 44px;
+}
+:root[data-format="pocket"] .page .p-head h1 {
+  font-size: calc(24px * var(--fs));
+}
+/* On a sub-page, beside Back: the name and its line are as tall as the button. */
+:root[data-format="pocket"] .page.sub .inner:has(> .chips.line) {
+  padding-top: calc(12px + env(safe-area-inset-top, 0px));
+  gap: 14px;
+}
+:root[data-format="pocket"] .page.sub .inner:has(> .chips.line) > .p-head {
+  min-height: 44px;
+  justify-content: center;
+  gap: 1px;
+  margin-left: calc(env(safe-area-inset-left, 0px) + 62px - var(--gl));
+}
+:root[data-format="pocket"] .page.sub .inner:has(> .chips.line) > .p-head > :is(h1, .eyebrow) {
+  margin-left: 0;
+  font-size: calc(20px * var(--fs));
+  line-height: 1.2;
+}
+:root[data-format="pocket"] .ruler::before {
+  display: none;
+}
+:root[data-tablet] .page .inner {
+  gap: 20px;
+  padding-top: calc(92px + env(safe-area-inset-top, 0px));
+}
+:root[data-tablet] .page .p-head h1 {
+  font-size: calc(36px * var(--fs));
+  line-height: 1.15;
+}
+:root[data-paged] .chips.line {
+  gap: 8px;
+}
+:root:is([data-format="pocket"], [data-tablet]) .chips.line .chipb {
+  position: relative;
+  height: 34px;
+  min-height: 0;
+  padding: 0 14px;
+  background: rgba(var(--fg-rgb), 0.1);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  color: var(--fg);
+  font-size: calc(13px * var(--fs));
+}
+:root[data-paged] .chips.line .chipb::before {
+  content: "";
+  position: absolute;
+  inset: -5px 0;
+}
+:root:is([data-format="pocket"], [data-tablet]) .chips.line .chipb:is(.on, .f) {
+  background: var(--fg);
+  color: var(--ink);
+}
+:root[data-paged] .chips.line .chipb small {
+  color: inherit;
+  opacity: 0.7;
+}
+:root[data-paged] .chips.line .chipb.f {
+  transform: none;
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+:root[data-tablet] .meta .sort-line,
+:root[data-tablet] .meta .sort-line + .dot::before {
+  display: none;
+}
+:root[data-tablet] .page-opts {
+  top: calc(env(safe-area-inset-top, 0px) + 24px);
+  right: calc(env(safe-area-inset-right, 0px) + 36px);
+}
+/* The letters start under the options. */
+:root:is([data-format="pocket"], [data-tablet]) .page.sub:has(.page-opts) .ruler {
+  top: calc(72px + env(safe-area-inset-top, 0px));
+}
+:root[data-tablet] .page-back {
+  top: calc(env(safe-area-inset-top, 0px) + 24px);
+  left: calc(env(safe-area-inset-left, 0px) + 36px);
+}
+
+/* The letters, thin, along the edge. */
+:root[data-tablet] .ruler {
+  right: env(safe-area-inset-right, 0px);
+  top: calc(96px + env(safe-area-inset-top, 0px));
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  width: 44px;
+  padding: 0;
+}
+:root[data-tablet] .ruler span {
+  margin: 0 12px 0 auto;
+  font-size: calc(12px * min(var(--fs), 1.15));
+}
+:root[data-tablet] .ruler span.on {
+  background: none;
+  color: var(--fg);
+  font-size: calc(14px * min(var(--fs), 1.15));
+  font-weight: 800;
+}
+:root[data-tablet] .ruler span.none {
+  color: rgba(var(--fg-rgb), 0.34);
+}
+
+/* ---------- a page of the settings: its name beside Back, then groups of lines ---------- */
+:root[data-paged] .page.sub .inner:is(.settings, .downloads) {
+  gap: 14px;
+  padding-top: calc(12px + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(40px + var(--keys-h, 0px) + env(safe-area-inset-bottom, 0px));
+}
+:root[data-tablet] .page.sub .inner:is(.settings, .downloads) {
+  padding-top: calc(24px + env(safe-area-inset-top, 0px));
+}
+:root[data-paged] .page.sub .inner:is(.settings, .downloads) > .p-head {
+  gap: 0;
+}
+:root[data-paged] .page.sub .inner:is(.settings, .downloads) > .p-head > .eyebrow {
+  display: none;
+}
+:root[data-paged] .page.sub .inner:is(.settings, .downloads) > .p-head > h1 {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0 0 0 calc(env(safe-area-inset-left, 0px) + 66px - var(--gl));
+  font: 700 calc(20px * var(--fs)) / 1.2 var(--display);
+  letter-spacing: -0.01em;
+}
+:root[data-tablet] .page.sub .inner:is(.settings, .downloads) > .p-head > h1 {
+  margin-left: calc(env(safe-area-inset-left, 0px) + 92px - var(--gl));
+  font-size: calc(26px * var(--fs));
+}
+:root[data-paged] .page.sub .inner:is(.settings, .downloads) > .p-head > :is(.meta, .note, .empty) {
+  width: 100%;
+  max-width: 760px;
+  margin: 8px auto 0;
+  box-sizing: border-box;
+  padding: 0 14px;
+  font-size: calc(13px * var(--fs));
+  line-height: 1.4;
+  color: var(--fg-dim);
+}
+:root[data-paged] .settings .set-panel,
+:root[data-paged] .downloads .set-panel {
+  box-sizing: border-box;
+  min-height: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+:root[data-paged] .set-panel.wide,
+:root[data-paged] :is(.unknowns, .settings > .sect, .settings > .empty, .settings > .actions) {
+  width: 100%;
+  max-width: 760px;
+  margin-inline: auto;
+}
+:root[data-paged] .settings > .sect .meta-row {
+  align-items: center;
+  margin: 0;
+  padding: 0 14px;
+}
+
+/* Lines that follow each other make one block; a separator or a name starts another. */
+:root[data-paged] .set-items {
+  gap: 0;
+}
+:root[data-paged] .set-items > .set-sep {
+  height: 22px;
+  margin: 0;
+  background: none;
+}
+:root[data-paged] .set-items > .set-label {
+  padding: 22px 14px 8px;
+  font-size: calc(13px * var(--fs));
+  color: rgba(var(--fg-rgb), 0.74);
+}
+:root[data-paged] .set-items > .set-label:first-child {
+  padding-top: 4px;
+}
+:root[data-paged] .set-items > .note {
+  margin: 8px 14px;
+}
+:root[data-paged] :is(.set-items, .ps-list) > :is(.set-item, .set-row, .set-sec) {
+  --block: calc(16px * var(--rk));
+  position: relative;
+  min-height: 54px;
+  border-radius: 0;
+  background: rgba(var(--fg-rgb), 0.085);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  color: var(--fg);
+  box-shadow: none;
+}
+:root[data-paged]
+  :is(.set-items, .ps-list)
+  > :is(.set-item, .set-row, .set-sec):is(:first-child, :not(.set-item, .set-row, .set-sec) + *) {
+  border-top-left-radius: var(--block);
+  border-top-right-radius: var(--block);
+}
+:root[data-paged]
+  :is(.set-items, .ps-list)
+  > :is(.set-item, .set-row, .set-sec):is(:last-child, :has(+ :not(.set-item, .set-row, .set-sec))) {
+  border-bottom-left-radius: var(--block);
+  border-bottom-right-radius: var(--block);
+}
+:root[data-paged]
+  :is(.set-items, .ps-list)
+  > :is(.set-item, .set-row, .set-sec)
+  + :is(.set-item, .set-row, .set-sec)::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 14px;
+  height: 1px;
+  background: rgba(var(--fg-rgb), 0.09);
+  pointer-events: none;
+}
+/* After its icon. */
+:root[data-paged] .ps-list > .set-sec + .set-sec::before {
+  left: 58px;
+}
+:root[data-paged] .set-item {
+  padding: 8px 14px;
+  gap: 12px;
+  font-size: calc(15px * var(--fs));
+}
+:root[data-paged] .set-item small {
+  font-size: calc(14px * var(--fs));
+  color: rgba(var(--fg-rgb), 0.74);
+}
+:root[data-paged] .set-item.info {
+  font-size: calc(14px * var(--fs));
+  color: rgba(var(--fg-rgb), 0.78);
+}
+:root[data-paged] .set-row {
+  gap: 0;
+  padding-right: 14px;
+}
+:root[data-paged] .set-row:not(:has(> .set-item + *)) {
+  padding-right: 0;
+}
+:root[data-paged] .set-row > .set-item {
+  min-height: 54px;
+  border-radius: inherit;
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  color: var(--fg);
+}
+:root[data-paged] .set-item > .thumb {
+  width: 52px;
+  height: 30px;
+  aspect-ratio: auto;
+}
+:root[data-paged] .set-item > .toggle {
+  width: 48px;
+  height: 28px;
+  border-radius: 14px;
+}
+:root[data-paged] .set-item > .toggle::after {
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+}
+:root[data-paged] .set-item > .toggle.on::after {
+  transform: translateX(20px);
+}
+:root[data-tablet] .settings .set-item {
+  min-height: 54px;
+  padding: 8px 14px;
+  gap: 12px;
+  font-size: calc(15px * var(--fs));
+}
+:root[data-tablet] .settings .set-item small {
+  font-size: calc(14px * var(--fs));
+}
+/* A folder and what is in it; what an emulator lets GameUnite do. */
+:root[data-paged] .set-item:is([data-root], [data-emu-config]) {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+:root[data-paged] .set-item:is([data-root], [data-emu-config]) small {
+  text-align: left;
+}
+
+/* With a pad: a ring around the line, which stays where it is. */
+:root[data-paged] :is(.set-items, .ps-list) :is(.set-item, .set-sec).f {
+  z-index: 1;
+  border-radius: calc(12px * var(--rk));
+  background: rgba(var(--fg-rgb), 0.16);
+  color: var(--fg);
+  outline: 3px solid var(--accent);
+  outline-offset: 0;
+}
+:root[data-paged] .set-item.f small {
+  color: rgba(var(--fg-rgb), 0.74);
+}
+:root[data-paged] .set-item.f.danger span {
+  color: var(--heart);
+}
+:root[data-paged] .set-item.f .toggle:not(.on) {
+  background: rgba(var(--fg-rgb), 0.24);
+}
+:root[data-paged] :is(.set-sec.f, .set-sec.on.f) .ico {
+  background: rgba(var(--fg-rgb), 0.1);
+}
+:root[data-paged] :is(.pill, .round-act).f {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The handle at the end of the line: three lines, and 44 px for the thumb. */
+.set-item > .grip {
+  order: 9;
+  width: 44px;
+  margin: -11px -12px -11px -4px;
+  padding: 0;
+  background: none;
+  opacity: 0.6;
+}
+.set-item > .grip::before {
+  content: "";
+  display: block;
+  width: 18px;
+  height: 100%;
+  margin: 0 auto;
+  background:
+    linear-gradient(currentColor 0 0) center calc(50% - 6px) / 100% 2px no-repeat,
+    linear-gradient(currentColor 0 0) center / 100% 2px no-repeat,
+    linear-gradient(currentColor 0 0) center calc(50% + 6px) / 100% 2px no-repeat;
+}
+
+/* ---------- the settings of a tablet: the sections, then the lines of one ---------- */
+:root[data-tablet] .settings .set-cols.main {
+  grid-template-columns: 340px minmax(0, 1fr);
+  gap: 44px;
+}
+:root[data-tablet] .set-nav {
+  gap: 2px;
+}
+:root[data-tablet] .settings .set-nav .set-sec {
+  min-height: 44px;
+  padding: 4px 14px 4px 8px;
+  gap: 12px;
+  border-radius: calc(12px * var(--rk));
+  font-size: calc(15px * var(--fs));
+}
+:root[data-tablet] .settings .set-nav .set-sec .ico {
+  width: 32px;
+  height: 32px;
+}
+:root[data-tablet] .settings .set-nav .set-sec .ico svg {
+  width: 17px;
+  height: 17px;
+}
+:root[data-tablet] .set-nav .set-sec small {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  font-size: calc(13px * var(--fs));
+  font-weight: 400;
+  color: rgba(var(--fg-rgb), 0.74);
+}
+:root[data-tablet] .set-nav .set-sec .t {
+  flex: 0 1 auto;
+}
+:root[data-tablet] .set-nav .set-sec.on {
+  background: rgba(var(--fg-rgb), 0.16);
+  color: var(--fg);
+}
+:root[data-tablet] .set-nav .set-sec.f {
+  box-shadow: none;
+  outline: 3px solid var(--accent);
+  outline-offset: 0;
+}
+:root[data-tablet] .settings .set-group {
+  padding: 14px 14px 4px;
+  font-size: calc(13px * var(--fs));
+  color: rgba(var(--fg-rgb), 0.74);
+}
+:root[data-tablet] .set-head h2 {
+  font: 700 calc(24px * var(--fs)) / 1.2 var(--display);
+}
+:root[data-tablet] .set-head p {
+  margin: 4px 0 14px;
+  font-size: calc(14px * var(--fs));
+}
+:root[data-tablet] .set-cols .set-panel {
+  /* Room for the ring, taken back outside. */
+  margin: -4px;
+  padding: 4px;
+}
+/* The volume on its line. */
+:root[data-tablet] .set-item.vol {
+  flex-wrap: nowrap;
+}
+:root[data-tablet] .set-item.vol > input[type="range"] {
+  flex: 0 1 220px;
+  order: 1;
+  margin-left: auto;
+}
+:root[data-tablet] .set-item.vol > small {
+  order: 2;
+  min-width: 3.4em;
+  margin-left: 0;
+}
+
+/* ---------- downloads ---------- */
+:root[data-paged] .dl-row {
+  min-height: 72px;
+  padding: 10px 12px;
+}
+:root[data-paged] .set-row > .dl-row {
+  min-height: 72px;
+}
+:root[data-paged] .dl-row > .dl-thumb {
+  flex: none;
+  min-width: 0;
+  width: 92px;
+  height: 52px;
+  aspect-ratio: auto;
+  border-radius: calc(8px * var(--rk));
+}
+:root[data-paged] .dl-row.still {
+  cursor: default;
+}
+:root[data-paged] .round-act {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  outline: none;
+}
+
+/* ---------- dialogs: the page stays clear behind them ---------- */
+:root[data-paged] .modal-wrap:not(:has(> .code-modal)) {
+  background: rgba(var(--ink-rgb), 0.52);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root[data-paged] .modal-wrap > .panel:not(.code-modal) {
+  background: color-mix(in srgb, var(--ink-2) 94%, rgba(var(--fg-rgb), 0.5));
+}
+:root[data-paged] .modal-wrap > .panel h2 {
+  font: 700 calc(19px * var(--fs)) / 1.25 var(--display);
+  letter-spacing: -0.01em;
+}
+/* A sheet floats a little over the edge. */
+:root:is([data-format="narrow"], [data-tablet]) .modal-wrap:not(:has(> .code-modal)),
+:root[data-format="pocket"] .modal-wrap:not(.drawer, :has(> .code-modal)) {
+  padding: 8px max(8px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px))
+    max(8px, env(safe-area-inset-left, 0px));
+}
+:root[data-pad][data-format="narrow"] .modal-wrap:not(:has(> .code-modal)) {
+  padding-bottom: calc(8px + var(--keys-h));
+}
+:root[data-paged] .modal-wrap:not(.drawer) > .panel:not(.code-modal) {
+  max-height: 100%;
+  padding: 24px 16px 16px;
+  border-radius: calc(28px * var(--rk));
+}
+:root:is([data-format="narrow"], [data-tablet]) .modal-wrap.drawer > .panel {
+  padding: 24px 8px 10px;
+  border-radius: calc(28px * var(--rk));
+}
+/* The options of a tablet: in the corner their button is in. */
+:root[data-tablet] .modal-wrap.corner {
+  place-items: start end;
+  padding: calc(84px + env(safe-area-inset-top, 0px)) calc(24px + env(safe-area-inset-right, 0px)) 24px 24px;
+}
+:root[data-tablet] .modal-wrap.corner > .panel {
+  place-self: start end;
+  width: 340px;
+  height: auto;
+  max-height: calc(100vh - 108px - env(safe-area-inset-top, 0px));
+  padding: 16px 8px 10px;
+  border-radius: calc(24px * var(--rk));
+  animation: none;
+}
+:root[data-tablet] .modal-wrap.corner > .panel::before {
+  display: none;
+}
+:root[data-tablet] .corner .opts {
+  gap: 0;
+}
+
+/* ---------- filter and sort ---------- */
+.filter-modal > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.chipb.plain:not(.f) {
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.launch-error > .actions:not(:has(> .btn)) {
+  display: none;
+}
+/* The groups scroll; the count stays in sight. */
+.filter-modal {
+  overflow: hidden;
+}
+.filter-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  /* Room for what is selected, taken back outside. */
+  margin: 0 -28px;
+  padding: 4px 28px;
+}
+.filter-modal > .cta {
+  flex: none;
+  align-self: flex-start;
+}
+:root[data-touch] .filter-modal > .cta,
+:root[data-touch] .launch-error > .actions > .cta {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+:root[data-paged] .filter-modal {
+  gap: 12px;
+}
+:root[data-paged] .filter-modal > header {
+  min-height: 28px;
+}
+:root[data-paged] .filter-modal > header .chipb {
+  margin: -8px 0;
+  padding: 0 6px;
+}
+:root[data-paged] .filter-modal h3 {
+  margin: 0 0 4px;
+  font: 600 calc(13px * var(--fs)) / 1.4 var(--text);
+  letter-spacing: 0;
+  text-transform: none;
+  color: rgba(var(--fg-rgb), 0.74);
+}
+:root[data-paged] .filter-modal .chips {
+  flex-wrap: nowrap;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  margin: 0 -16px;
+  padding: 5px 16px;
+}
+:root[data-paged] .filter-modal .chips > .chipb {
+  position: relative;
+  flex: none;
+  height: 34px;
+  min-height: 0;
+  background: rgba(var(--fg-rgb), 0.12);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  color: var(--fg);
+}
+:root[data-paged] .filter-modal .chips > .chipb::before {
+  content: "";
+  position: absolute;
+  inset: -5px 0;
+}
+:root[data-paged] .filter-modal .chips > .chipb.on {
+  background: var(--fg);
+  color: var(--ink);
+}
+:root[data-paged] .filter-modal .chips > .chipb.on small {
+  color: inherit;
+  opacity: 0.7;
+}
+:root[data-paged] .filter-modal .chips > .chipb.f {
+  transform: none;
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+:root[data-paged] .filter-body {
+  gap: 12px;
+  margin: 0 -16px;
+  padding: 0 16px;
+}
+:root[data-paged] .filter-modal > .cta {
+  align-self: stretch;
+}
+
+/* ---------- a game that did not start ---------- */
+.launch-error .minor {
+  margin-top: -4px;
+}
+:root[data-paged] .launch-error > .actions:not(.minor) {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+:root[data-paged] .launch-error > .actions:not(.minor):empty {
+  display: none;
+}
+:root[data-paged] .launch-error > .minor {
+  justify-content: space-between;
+  gap: 0;
+}
+:root[data-paged] .launch-error > .minor .btn {
+  min-height: 44px;
+  padding: 0 10px;
+  font-size: calc(15px * var(--fs));
+}
+:root[data-paged] .launch-error pre {
+  max-height: 30vh;
+  overflow: auto;
+}
+
+/* ---------- the end of a game, said in passing ---------- */
+.session-end {
+  width: max-content;
+  gap: 12px;
+  padding: 8px 20px 8px 12px;
+  border-radius: calc(28px * var(--rk));
+}
+.session-end:not(:has(img)) {
+  padding-left: 20px;
+}
+.session-end img {
+  width: 28px;
+  height: 39px;
+  object-fit: cover;
+}
+.session-end span {
+  color: var(--fg-dim);
+}
+:root[data-paged] .session-end {
+  top: calc(14px + env(safe-area-inset-top, 0px));
+}
+:root[data-paged] .session-end b {
+  font-size: calc(14px * var(--fs));
+}
+:root[data-paged] .session-end span {
+  font-size: calc(12px * var(--fs));
+}

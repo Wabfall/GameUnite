@@ -28,8 +28,8 @@
   });
 
   const groups = $derived.by((): [string, SystemRow[]][] => {
-    // On an upright phone a maker often has one console: a title and a line each left it alone.
-    if (ui.format === "narrow") return systems.length ? [["", systems]] : [];
+    // A maker often has one console: a title and a line each left it alone. A handheld keeps them.
+    if (ui.paged) return systems.length ? [["", systems]] : [];
     const m = new Map<string, SystemRow[]>();
     for (const s of systems) {
       const k = s.manufacturer ?? t("systems.other");

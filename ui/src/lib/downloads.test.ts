@@ -87,6 +87,11 @@ describe("downloads display", () => {
     ).toBe("Confirme dans Steam");
   });
 
+  it("leaves the speed out where the line is short", () => {
+    setLanguage("fr");
+    expect(statusLine(running, false)).toBe("4,5 / 7,2 Go · 1 min");
+  });
+
   it("writes the status line in English and German", () => {
     setLanguage("en");
     expect(statusLine(running)).toBe("4.5 / 7.2 GB · 38 MB/s · 1 min");

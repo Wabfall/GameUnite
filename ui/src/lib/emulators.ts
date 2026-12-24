@@ -101,6 +101,37 @@ export function statusLine(r: EmulatorRow): string {
   return t(`emu.state.${rowState(r)}`, { version: "" });
 }
 
+/** The list in two groups: what is here, then what is not (or cannot start anything). */
+export function groupRows(rows: EmulatorRow[]): { here: EmulatorRow[]; missing: EmulatorRow[] } {
+  const here = (r: EmulatorRow) => ["installed", "update", "found"].includes(rowState(r));
+  return { here: rows.filter(here), missing: rows.filter((r) => !here(r)) };
+}
+
+/** What the list says of an emulator when something is to know; its own page says the rest. */
+export function rowNote(r: EmulatorRow): string {
+  if (r.installed && r.update) return t("emu.updates.available", { version: r.update });
+  if (r.installed) return "";
+  if (r.broken) return t("emu.state.broken");
+  if (r.found && r.candidates.length > 1 && !r.userChoice) return t("emu.found.choose");
+  if (r.found && r.translated) return t("emu.found.translated", { arch: r.translated });
+  return rowState(r) === "configure_only" ? t("emu.state.configure_only") : "";
+}
+
+/** The version of the emulator here, when it is known. */
+export function rowVersion(r: EmulatorRow): string {
+  return r.installed ?? (r.candidates.find((c) => c.chosen) ?? candidateOrder(r.candidates)[0])?.version ?? "";
+}
+
+/** Installed from the list, in one press; null when its page has more than one way, or none. */
+export function quickInstall(r: EmulatorRow, android = false): "install" | "guided" | AndroidInstallChannel | null {
+  if (android) {
+    const channels = androidChannels(r);
+    return channels.length === 1 ? channels[0].channel : null;
+  }
+  if (r.installed) return null;
+  return r.policy === "direct" ? "install" : r.policy === "guided" ? "guided" : null;
+}
+
 /** Label and detail of one install in the choice dialog. */
 export function candidateOption(c: CandidateRow): { label: string; detail: string } {
   const detail = [c.version, t(`emu.found.source.${c.source}`), c.recommended ? t("emu.found.recommended") : ""]

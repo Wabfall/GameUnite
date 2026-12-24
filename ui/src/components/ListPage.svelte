@@ -42,6 +42,7 @@
 
   const CHUNK = 120;
   const MAX = 10000;
+  const FEW = 40;
   let list = $state<GameSummary[]>([]);
   let status = $state<"loading" | "ready" | "failed">("loading");
   let filter = $state<GameFilter>(emptyFilter());
@@ -61,6 +62,8 @@
   const preset = $derived(presetOf(filter));
   const custom = $derived(preset === null);
   const marks = $derived(sort === "name" ? letterMarks(list.map((g) => g.name)) : []);
+  /** The letters along the edge. The favourites on a phone are few: they take the whole width. */
+  const ruled = $derived(marks.length > 1 && !(ui.phone && bySystem && list.length <= FEW));
   const current = $derived(markAt(marks, focusIndex)?.letter ?? null);
   const sysNames = $derived(new Map(list.map((g) => [g.systemId, g.systemName] as const)));
   const total = $derived(counts.all ?? list.length);
@@ -258,7 +261,7 @@
   });
 </script>
 
-<div class="scroller" class:lettered={marks.length > 1} bind:this={root} onscroll={onScroll}>
+<div class="scroller" class:lettered={ruled} class:favs={bySystem} bind:this={root} onscroll={onScroll}>
   <div class="inner">
     <header class="p-head">
       {@render head(list, total)}
@@ -322,11 +325,11 @@
       </div>
     {/if}
   </div>
-  {#if ui.format === "narrow" && !bySystem}
+  {#if ui.paged && !bySystem}
     <!-- Last in the page: a pad starts on a game. -->
     <button class="fx page-opts" tabindex="-1" aria-label={t("hint.menu")} onclick={() => ui.sendNav?.("menu")}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" /></svg>
     </button>
   {/if}
-  <LetterJump {marks} {current} {big} pick={(m) => void slideTo(m)} />
+  <LetterJump marks={ruled ? marks : []} {current} {big} pick={(m) => void slideTo(m)} />
 </div>

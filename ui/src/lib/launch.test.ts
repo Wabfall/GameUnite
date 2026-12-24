@@ -56,7 +56,10 @@ describe("launch views", () => {
     expect(isFailure("text")).toBe(false);
     const v = failureView(f);
     expect(v.title).toBe("Zelda n'a pas pu démarrer");
-    expect(v.lines).toEqual(["C:\\a.exe"]);
+    expect(v.text).toBe("L'émulateur de ce jeu est introuvable.");
+    expect(v.lines).toEqual(["Chemins essayés :", "C:\\a.exe"]);
+    // Where it was looked for is a detail, behind a button.
+    expect(v.open).toBeFalsy();
     expect(v.alternatives).toEqual(["B"]);
     expect(failureView({ ...f, kind: "blocked", message: "NAS absent" }).text).toBe(
       "Lancement annulé par un script : NAS absent",
@@ -116,6 +119,8 @@ describe("launch views", () => {
       arch: null,
       remote: null,
     });
+    expect(v.text).toBe("Il lui faut PCSX2, et GameUnite ne le trouve pas.");
+    expect(v.lines).toEqual([]);
     expect(v.install).toEqual({ id: "pcsx2", label: "Installer PCSX2", core: null, guided: false });
   });
 
@@ -141,15 +146,17 @@ describe("launch views", () => {
   it("describes a quick exit", () => {
     const v = quickExitView(ended());
     expect(v.eyebrow).toBe("Le jeu s'est fermé au bout de 1 s");
-    expect(v.text).toBe("Code de sortie 0xC0000005. Dernières lignes de son journal :");
-    expect(v.lines).toEqual(["Device loss detected"]);
+    expect(v.text).toBe("Code de sortie 0xC0000005.");
+    expect(v.lines).toEqual(["Dernières lignes de son journal :", "Device loss detected"]);
+    expect(v.open).toBe(true);
+    expect(quickExitView(ended({ logTail: [] })).lines).toEqual([]);
     expect(v.hasLog).toBe(true);
   });
 
   it("session lines", () => {
     expect(sessionLines(ended({ durationS: 4320, playtimeS: 148200, messages: ["sauvegarde synchronisée"] }))).toEqual([
       "Session terminée · 1 h 12",
-      "Total 41 h · sauvegarde synchronisée",
+      "41 h au total · sauvegarde synchronisée",
     ]);
   });
 

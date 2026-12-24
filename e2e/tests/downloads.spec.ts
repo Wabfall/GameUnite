@@ -95,6 +95,18 @@ test("a Steam install is followed from Install to Play", async ({ gu }) => {
   await expect(gu.page.locator(".downloads .dl-current")).toHaveAttribute("data-current", "steam:1145360");
   await expect(gu.page.locator(".downloads .dl-current")).toContainText("Hades");
 
+  // On a phone, one line, and what can be done with it in its options.
+  const size = gu.page.viewportSize()!;
+  await gu.page.setViewportSize({ width: 384, height: 832 });
+  const line = gu.page.locator('.downloads .dl-row[data-current="steam:1145360"]');
+  await expect(line).toContainText("Hades");
+  await expect(line).toContainText("4,5 / 7,2 Go");
+  await line.click();
+  await expect(gu.modal.locator('[data-opt="see"]')).toBeVisible();
+  await expect(gu.modal.locator('[data-opt="remove"]')).toBeVisible();
+  await gu.closeModals();
+  await gu.page.setViewportSize(size);
+
   // The install finishes: the toast offers to play and the tile becomes a normal game.
   fs.writeFileSync(manifestPath, DONE);
   await expect(gu.page.locator(".toast.on")).toContainText("Prêt à jouer", { timeout: 20_000 });

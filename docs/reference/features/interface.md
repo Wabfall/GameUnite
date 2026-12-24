@@ -36,6 +36,10 @@ FR: La même app sur un téléphone et sur une télé, dans la langue et les cou
 - **P9** On a phone, a menu closes by pulling it down or by touching beside it; sideways it opens at the right and leaves the page in sight.
   FR: Sur un téléphone, un menu se ferme en le tirant vers le bas ou en touchant à côté ; couché, il s'ouvre à droite et laisse voir la page.
   Test: `e2e/tests/phone.spec.ts › pulling the options down by their top closes them; a small pull does not`; `e2e/tests/formats.spec.ts › sideways, the options open at the right: the page stays in sight`
+- **P10** On a tablet, a menu opens in the corner of its button, and the page stays in sight.
+  FR: Sur une tablette, un menu s'ouvre dans le coin de son bouton, et la page reste visible.
+  Test: `e2e/tests/phone.spec.ts › a game's page has the other games of its console, and its options`
+  Decisions: D55
 
 ## Out of scope
 

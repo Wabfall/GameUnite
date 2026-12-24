@@ -99,8 +99,8 @@ export function missingSpace(d: Download, target: InstallTarget | null): { bytes
   return bytes > 0 ? { bytes, drive: /^[a-z]:/i.exec(target.folder)?.[0].toUpperCase() ?? target.folder } : null;
 }
 
-/** The line under the bar, in the interface's language. */
-export function statusLine(d: Download): string {
+/** The line under the bar, in the interface's language; `rate` false leaves the speed out. */
+export function statusLine(d: Download, rate = true): string {
   switch (d.state.kind) {
     case "queued":
       return t("download.status.queued");
@@ -123,7 +123,7 @@ export function statusLine(d: Download): string {
       } else if (d.progress.done > 0) {
         parts.push(`${sizeText(d.progress.done)} ${unit}`);
       }
-      if (d.progress.speedBps !== null) parts.push(speed(d.progress.speedBps));
+      if (rate && d.progress.speedBps !== null) parts.push(speed(d.progress.speedBps));
       if (d.progress.etaS !== null) parts.push(etaText(d.progress.etaS));
       return parts.join(" · ") || t("download.status.running");
     }

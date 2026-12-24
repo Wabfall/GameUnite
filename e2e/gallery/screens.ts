@@ -544,7 +544,8 @@ export const SCREENS: Screen[] = [
       await s.answer("remote_downloads", A.hostDownloads);
       // Their pages in the library, for the pictures.
       const pages: Record<string, unknown[]> = {};
-      for (const d of [...A.downloads.items, ...A.downloads.completed]) {
+      const there = A.hostDownloads.flatMap((h) => h.downloads.items);
+      for (const d of [...A.downloads.items, ...A.downloads.completed, ...there]) {
         const id = await s.game(d.name).catch(() => null);
         pages[d.name] = id === null ? [] : [{ id, key: d.key, name: d.name, media: ["cover", "fanart"] }];
       }

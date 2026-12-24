@@ -4,14 +4,19 @@ import type { EmulatorRow } from "./bindings/EmulatorRow";
 import {
   androidChannels,
   candidateOrder,
+  groupRows,
   missingEmulators,
+  quickInstall,
   uncoveredSystems,
+  rowNote,
   rowState,
+  rowVersion,
   sheetActions,
   sortRows,
   statusLine,
   withUpdates,
 } from "./emulators";
+import { setLanguage } from "./i18n";
 
 const cand = (p: Partial<CandidateRow>): CandidateRow => ({
   exe: "C:\\x.exe",
@@ -151,5 +156,45 @@ describe("emulators view model", () => {
       cand({ exe: "R\\pcsx2.exe", version: "1.0.0", recommended: true }),
     ];
     expect(candidateOrder(list).map((c) => c.exe)).toEqual(["R\\pcsx2.exe", "A\\pcsx2.exe", "B\\pcsx2.exe"]);
+  });
+
+  it("two groups: what is here, then what cannot start a game", () => {
+    const { here, missing } = groupRows([
+      row({ id: "a" }),
+      row({ id: "b", installed: "1.0", update: "1.1" }),
+      row({ id: "c", found: "/x.app", broken: true }),
+      row({ id: "d", found: "/d" }),
+    ]);
+    expect(here.map((r) => r.id)).toEqual(["b", "d"]);
+    expect(missing.map((r) => r.id)).toEqual(["a", "c"]);
+  });
+
+  it("the list says only what is to know", () => {
+    setLanguage("fr");
+    expect(rowNote(row({ installed: "1.0" }))).toBe("");
+    expect(rowNote(row({ installed: "1.0", update: "1.1" }))).toBe("Mise à jour disponible · 1.1");
+    const two = [cand({ exe: "A", version: "1.0" }), cand({ exe: "B", version: "2.0" })];
+    expect(rowNote(row({ found: "A", candidates: two }))).toBe("Trouvé deux fois : choisir");
+    expect(rowNote(row({ found: "A", candidates: two, userChoice: "A" }))).toBe("");
+    expect(rowNote(row({}))).toBe("");
+  });
+
+  it("the version of the install in use, or of the best one", () => {
+    const two = [cand({ exe: "A", version: "1.0" }), cand({ exe: "B", version: "2.0" })];
+    expect(rowVersion(row({ found: "A", candidates: two }))).toBe("2.0");
+    expect(rowVersion(row({ found: "A", candidates: [{ ...two[0], chosen: true }, two[1]] }))).toBe("1.0");
+    expect(rowVersion(row({ installed: "3.0", candidates: two }))).toBe("3.0");
+    expect(rowVersion(row({}))).toBe("");
+  });
+
+  it("one press installs from the list only when there is one way to", () => {
+    const channels = (playStore: boolean, apk: string | null) => ({ package: "x", playStore, fdroid: null, apk });
+    expect(quickInstall(row({}))).toBe("install");
+    expect(quickInstall(row({ policy: "guided" }))).toBe("guided");
+    expect(quickInstall(row({ policy: "configure-only" }))).toBeNull();
+    expect(quickInstall(row({ installed: "1.0" }))).toBeNull();
+    expect(quickInstall(row({ android: channels(true, null) }), true)).toBe("playStore");
+    expect(quickInstall(row({ android: channels(true, "2.7") }), true)).toBeNull();
+    expect(quickInstall(row({}), true)).toBeNull();
   });
 });

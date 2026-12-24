@@ -15,7 +15,10 @@ export type LaunchErrorView = {
   eyebrow: string;
   title: string;
   text: string;
+  /** The paths tried, or the end of the log. */
   lines: string[];
+  /** They are the reason, and not only where it was looked for: shown at once. */
+  open?: boolean;
   alternatives: string[];
   hasLog: boolean;
   install: LaunchInstall | null;
@@ -90,7 +93,9 @@ export function failureView(f: LaunchFailure): LaunchErrorView {
   const gatekeeper = looksLikeGatekeeper(null, [f.message]);
   const text =
     f.kind === "emulator_not_found"
-      ? t("launch.not_found")
+      ? f.install
+        ? t("launch.needs", { emulator: f.install.name })
+        : t("launch.not_found")
       : f.kind === "blocked"
         ? t("launch.blocked", { message: f.message })
         : f.kind === "empty_file"
@@ -110,7 +115,7 @@ export function failureView(f: LaunchFailure): LaunchErrorView {
     eyebrow: "",
     title: gatekeeper ? t("emu.gatekeeper.title", { name: f.name }) : t("launch.failed.title", { name: f.name }),
     text: gatekeeper ? t("emu.gatekeeper.steps", { name: f.name }) : text,
-    lines: f.kind === "emulator_not_found" ? f.tried : [],
+    lines: f.kind === "emulator_not_found" && f.tried.length ? [t("launch.tried"), ...f.tried] : [],
     alternatives: f.alternatives,
     hasLog: false,
     gatekeeper,
@@ -130,17 +135,18 @@ export function failureView(f: LaunchFailure): LaunchErrorView {
 
 export function quickExitView(e: Ended): LaunchErrorView {
   const gatekeeper = looksLikeGatekeeper(e.exitCode, e.logTail);
-  const parts = [
-    e.exitCode === null ? "" : t("launch.quick.code", { code: exitCode(e.exitCode) }),
-    e.logTail.length ? t("launch.quick.log") : "",
-  ];
   return {
     id: e.id,
     name: e.name,
     eyebrow: t("launch.quick.eyebrow", { n: e.durationS }),
     title: gatekeeper ? t("emu.gatekeeper.title", { name: e.name }) : t("launch.quick.title", { name: e.name }),
-    text: gatekeeper ? t("emu.gatekeeper.steps", { name: e.name }) : parts.filter(Boolean).join(" "),
-    lines: gatekeeper ? [] : e.logTail,
+    text: gatekeeper
+      ? t("emu.gatekeeper.steps", { name: e.name })
+      : e.exitCode === null
+        ? ""
+        : t("launch.quick.code", { code: exitCode(e.exitCode) }),
+    lines: gatekeeper || !e.logTail.length ? [] : [t("launch.quick.log"), ...e.logTail],
+    open: true,
     alternatives: gatekeeper ? [] : e.alternatives,
     hasLog: gatekeeper ? false : e.logPath !== null,
     gatekeeper,

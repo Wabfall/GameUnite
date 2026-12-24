@@ -16,8 +16,8 @@
     pick: (m: Mark) => void;
   } = $props();
 
-  /** On a phone the whole alphabet, the letters without a game dimmed: each keeps its place. */
-  const letters = $derived(ui.phone ? rulerLetters(marks) : marks.map((m) => m.letter));
+  /** On a phone or a tablet the whole alphabet, the letters without a game dimmed: each keeps its place. */
+  const letters = $derived(ui.paged ? rulerLetters(marks) : marks.map((m) => m.letter));
   const known = $derived(new Set(marks.map((m) => m.letter)));
   /** The letter under the finger, and how high the finger is. */
   let held = $state<{ letter: string; y: number } | null>(null);

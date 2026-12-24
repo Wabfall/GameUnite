@@ -115,7 +115,7 @@ test("a streamed game has the whole screen until it ends, then the menus come ba
 
   // Moonlight is open, then the game runs: still one screen, and the menus do not move.
   await step({ step: "streaming" });
-  await expect(screen.locator("li.now")).toContainText("Ouverture du flux");
+  await expect(screen.locator("li.now")).toContainText("Ouverture de l'image");
   await step({ step: "playing" });
   await expect(screen).toContainText("Partie en cours");
   await gu.nav("back", "tab_next", "menu", "down");
