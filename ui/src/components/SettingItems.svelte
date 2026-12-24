@@ -53,7 +53,7 @@
 <div class="set-items">
   {#each items as it (it.id)}
     {#if it.kind === "sep"}
-      <div class="set-sep"></div>
+      {#if it.label}<h3 class="set-label">{it.label}</h3>{:else}<div class="set-sep"></div>{/if}
     {:else if it.kind === "info"}
       <div class="set-item info" data-item={it.id}><span>{it.label}</span><small>{it.value}</small></div>
     {:else if it.kind === "choice" && it.slider && ui.touchOnly}

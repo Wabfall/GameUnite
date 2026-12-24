@@ -1552,7 +1552,8 @@ body.ingame :not(.game-screen *) {
   }
 }
 .filter-modal {
-  width: min(940px, 100%);
+  /* Its padding and the page's margin fit beside it, on a handheld too. */
+  width: min(940px, calc(100vw - 88px));
 }
 .filter-modal section {
   display: flex;

@@ -65,106 +65,111 @@
 </script>
 
 <div class="panel filter-modal" role="dialog" aria-label={t("filter.title")}>
-  <h2>{t("filter.title")}</h2>
-  <p>{count === null ? "" : plural("meta.games", count)}</p>
+  <header>
+    <h2>{t("filter.title")}</h2>
+    <button class="fx chipb plain" data-act="clear" tabindex="-1" onclick={() => ctl.setFilter(emptyFilter())}>
+      {t("filter.reset")}
+    </button>
+  </header>
 
-  <section>
-    <h3>{t("filter.sort")}</h3>
-    <div class="chips">
-      {#each ctl.sorts as s (s)}
-        <button class="fx chipb" class:on={ctl.sort === s} tabindex="-1" onclick={() => ctl.setSort(s)}>
-          {sortLabel(s)}
-        </button>
-      {/each}
-    </div>
-  </section>
-
-  {#if genres.length}
+  <div class="filter-body">
     <section>
-      <h3>{t("filter.genres")}</h3>
+      <h3>{t("filter.sort")}</h3>
       <div class="chips">
-        {#each genres as g (g.name)}
-          <button
-            class="fx chipb"
-            class:on={f.genres.includes(g.name)}
-            tabindex="-1"
-            onclick={() => set({ genres: toggle(f.genres, g.name) })}
-          >
-            {g.name} <small>{g.count}</small>
+        {#each ctl.sorts as s (s)}
+          <button class="fx chipb" class:on={ctl.sort === s} tabindex="-1" onclick={() => ctl.setSort(s)}>
+            {sortLabel(s)}
           </button>
         {/each}
       </div>
     </section>
-  {/if}
 
-  <section>
-    <h3>{t("filter.players")}</h3>
-    <div class="chips">
-      {#each PLAYERS as p (p)}
-        <button class="fx chipb" class:on={f.minPlayers === p} tabindex="-1" onclick={() => set({ minPlayers: p })}>
-          {p === null ? t("filter.any") : t("filter.players_min", { n: p })}
-        </button>
-      {/each}
-    </div>
-  </section>
+    {#if genres.length}
+      <section>
+        <h3>{t("filter.genres")}</h3>
+        <div class="chips">
+          {#each genres as g (g.name)}
+            <button
+              class="fx chipb"
+              class:on={f.genres.includes(g.name)}
+              tabindex="-1"
+              onclick={() => set({ genres: toggle(f.genres, g.name) })}
+            >
+              {g.name} <small>{g.count}</small>
+            </button>
+          {/each}
+        </div>
+      </section>
+    {/if}
 
-  <section>
-    <h3>{t("filter.rating")}</h3>
-    <div class="chips">
-      {#each RATINGS as r (r)}
-        <button class="fx chipb" class:on={f.minRating === r} tabindex="-1" onclick={() => set({ minRating: r })}>
-          {r === null ? t("filter.any") : t("filter.rating_min", { n: stars(r) })}
-        </button>
-      {/each}
-    </div>
-  </section>
-
-  {#if systems.length}
     <section>
-      <h3>{t("filter.systems")}</h3>
+      <h3>{t("filter.players")}</h3>
       <div class="chips">
-        {#each systems as s (s.id)}
-          <button
-            class="fx chipb"
-            class:on={f.systems.includes(s.id)}
-            tabindex="-1"
-            onclick={() => set({ systems: toggle(f.systems, s.id) })}
-          >
-            {s.name}
+        {#each PLAYERS as p (p)}
+          <button class="fx chipb" class:on={f.minPlayers === p} tabindex="-1" onclick={() => set({ minPlayers: p })}>
+            {p === null ? t("filter.any") : t("filter.n_min", { n: p })}
           </button>
         {/each}
       </div>
     </section>
-  {/if}
 
-  <section>
-    <h3>{t("filter.other")}</h3>
-    <div class="chips">
-      <button
-        class="fx chipb"
-        class:on={f.favoritesOnly}
-        tabindex="-1"
-        onclick={() => set({ favoritesOnly: !f.favoritesOnly })}
-      >
-        {t("filter.favorites")}
-      </button>
-      <button
-        class="fx chipb"
-        class:on={f.neverPlayed}
-        tabindex="-1"
-        onclick={() => set({ neverPlayed: !f.neverPlayed })}
-      >
-        {t("filter.never")}
-      </button>
-      <button class="fx chipb" class:on={!!f.text} tabindex="-1" onclick={editText}>
-        {f.text ? t("filter.text", { text: f.text }) : t("filter.text.none")}
-      </button>
-    </div>
-  </section>
+    <section>
+      <h3>{t("filter.rating")}</h3>
+      <div class="chips">
+        {#each RATINGS as r (r)}
+          <button class="fx chipb" class:on={f.minRating === r} tabindex="-1" onclick={() => set({ minRating: r })}>
+            {r === null ? t("filter.any") : t("filter.rating_min", { n: stars(r) })}
+          </button>
+        {/each}
+      </div>
+    </section>
 
-  <div class="actions">
-    <button class="fx chipb" tabindex="-1" onclick={() => ctl.setFilter(emptyFilter())}>{t("filter.clear")}</button>
-    {#if ui.mode === "full"}<button class="fx chipb" tabindex="-1" onclick={save}>{t("filter.save")}</button>{/if}
-    <button class="fx chipb" tabindex="-1" onclick={() => ui.closeModal()}>{t("common.close")}</button>
+    {#if systems.length}
+      <section>
+        <h3>{t("filter.systems")}</h3>
+        <div class="chips">
+          {#each systems as s (s.id)}
+            <button
+              class="fx chipb"
+              class:on={f.systems.includes(s.id)}
+              tabindex="-1"
+              onclick={() => set({ systems: toggle(f.systems, s.id) })}
+            >
+              {s.name}
+            </button>
+          {/each}
+        </div>
+      </section>
+    {/if}
+
+    <section>
+      <h3>{t("filter.other")}</h3>
+      <div class="chips">
+        <button
+          class="fx chipb"
+          class:on={f.favoritesOnly}
+          tabindex="-1"
+          onclick={() => set({ favoritesOnly: !f.favoritesOnly })}
+        >
+          {t("filter.favorites")}
+        </button>
+        <button
+          class="fx chipb"
+          class:on={f.neverPlayed}
+          tabindex="-1"
+          onclick={() => set({ neverPlayed: !f.neverPlayed })}
+        >
+          {t("filter.never")}
+        </button>
+        <button class="fx chipb" class:on={!!f.text} tabindex="-1" onclick={editText}>
+          {f.text ? t("filter.text", { text: f.text }) : t("filter.text.none")}
+        </button>
+        {#if ui.mode === "full"}<button class="fx chipb" tabindex="-1" onclick={save}>{t("filter.save")}</button>{/if}
+      </div>
+    </section>
   </div>
+
+  <button class="fx btn cta" data-act="show" tabindex="-1" onclick={() => ui.closeModal()}>
+    {count === null ? t("common.close") : plural("filter.show", count)}
+  </button>
 </div>

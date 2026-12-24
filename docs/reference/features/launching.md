@@ -15,7 +15,7 @@ FR: Une pression sur « Jouer », le jeu a tout l'écran, et les menus reviennen
   Decisions: D36
 - **P3** A game that cannot start says why and offers what to do: install the emulator, try another one, choose the missing core.
   FR: Un jeu qui ne peut pas démarrer dit pourquoi et propose quoi faire : installer l'émulateur, en essayer un autre, choisir le cœur manquant.
-  Test: `e2e/tests/launch.spec.ts › missing emulator: error screen with the paths tried`; `e2e/tests/launch.spec.ts › closing within 3 s: error screen with the exit code and the alternative emulator`; `ui/src/lib/launch.test.ts › offers to install the missing emulator`
+  Test: `e2e/tests/launch.spec.ts › missing emulator: what is wrong, in one line`; `e2e/tests/launch.spec.ts › a game that closes at once: the end of its log is shown, and folds away`; `e2e/tests/launch.spec.ts › closing within 3 s: error screen with the exit code and the alternative emulator`; `ui/src/lib/launch.test.ts › offers to install the missing emulator`
 - **P4** An empty file or an encrypted 3DS dump is announced before the launch.
   FR: Un fichier vide ou une copie 3DS chiffrée est annoncé avant le lancement.
   Test: `crates/gu-app/src/rom_check.rs › an_empty_file_cannot_start`; `crates/gu-app/src/rom_check.rs › an_encrypted_3ds_dump_is_told_apart_from_a_decrypted_one`; `e2e/tests/phone.spec.ts › an empty file: what is wrong and how to go on, instead of a Play that would fail`

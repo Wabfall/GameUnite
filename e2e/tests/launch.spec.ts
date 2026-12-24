@@ -74,12 +74,40 @@ test.describe("launching", () => {
     await expect(gu.view.locator('[data-act="emu"]')).toContainText("Émulateur : Plante");
   });
 
-  test("missing emulator: error screen with the paths tried", async ({ gu }) => {
+  test("missing emulator: what is wrong, in one line", async ({ gu }) => {
     const name = SYSTEMS.find((s) => s.id === "psx")!.games[0].name;
     await openGame(gu, "psx", name);
     await gu.page.locator('[data-act="play"]').click();
     await expect(gu.modal).toContainText(`${name} n'a pas pu démarrer`);
-    await expect(gu.modal).toContainText("Émulateur introuvable");
+    await expect(gu.modal).toContainText(/ne le trouve pas|est introuvable/);
+    // Nothing more to say of it: no button that would open nothing.
+    await expect(gu.modal.locator('[data-launch-action="details"]')).toHaveCount(0);
+  });
+
+  test("a game that closes at once: the end of its log is shown, and folds away", async ({ gu }) => {
+    await gu.nav("accept");
+    const page = gu.page.locator("[data-gpage]");
+    await expect(page).toBeVisible();
+    await gu.emit("game_ended", {
+      id: Number(await page.getAttribute("data-g")),
+      name: "ActRaiser",
+      emulator: "Snes9x",
+      durationS: 1,
+      playtimeS: 1,
+      exitCode: 3,
+      quickExit: true,
+      logTail: ["Device loss detected"],
+      logPath: null,
+      messages: [],
+      alternatives: [],
+    });
+    const log = gu.modal.locator("pre");
+    await expect(log).toContainText("Device loss detected");
+    const details = gu.modal.locator('[data-launch-action="details"]');
+    await details.click();
+    await expect(log).toHaveCount(0);
+    await details.click();
+    await expect(log).toBeVisible();
   });
 
   test("choosing a game's emulator: saved, written as altemulator, then Default", async ({ gu }) => {

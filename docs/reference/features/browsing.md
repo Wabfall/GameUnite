@@ -34,13 +34,20 @@ FR: Trouver un jeu dans une grande bibliothèque, depuis le canapé.
 - **P9** On a phone or a tablet, the title of a row opens all of what it shows a part of.
   FR: Sur un téléphone ou une tablette, le titre d'une rangée ouvre tout ce dont elle montre une partie.
   Test: `e2e/tests/phone.spec.ts › the title of a row opens all of what it shows a part of`
-- **P10** On an upright phone, the consoles are one grid, whoever made them.
-  FR: Sur un téléphone debout, les consoles forment une seule grille, quel que soit leur constructeur.
-  Test: `e2e/tests/phone.spec.ts › a phone's consoles: one grid, without a heading for each maker`
-  Decisions: D54
+- **P10** On a phone or a tablet, the consoles are one grid, whoever made them.
+  FR: Sur un téléphone ou une tablette, les consoles forment une seule grille, quel que soit leur constructeur.
+  Test: `e2e/tests/phone.spec.ts › a phone's consoles: one grid, without a heading for each maker`; `e2e/tests/phone.spec.ts › a tablet's consoles: the same grid, wider`
+  Decisions: D54, D55
 - **P11** On a phone or a tablet, a game's page goes on with games like it and the others of its console.
   FR: Sur un téléphone ou une tablette, la fiche d'un jeu continue avec des jeux du même esprit et les autres de sa console.
   Test: `e2e/tests/phone.spec.ts › a game's page has the other games of its console, and its options`
+- **P12** On a phone or a tablet, the search opens on pictures to browse, and shows the games it finds before the places, unless a console is asked for by its name.
+  FR: Sur un téléphone ou une tablette, la recherche s'ouvre sur des images à parcourir, et montre les jeux trouvés avant les lieux, sauf si une console est demandée par son nom.
+  Test: `e2e/tests/phone.spec.ts › the search opens on pictures; the games found come before the places, unless a console is asked for`
+  Decisions: D55
+- **P13** The filter says how many games it leaves before it closes, and is cleared in one press.
+  FR: Le filtre dit combien de jeux il laisse avant de se fermer, et s'efface en une pression.
+  Test: `e2e/tests/library.spec.ts › the filter says how many games it leaves, and is cleared in one press`
 
 ## Out of scope
 

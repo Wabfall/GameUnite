@@ -82,6 +82,8 @@ export type Modal =
       pick: (id: string) => void | Promise<void>;
       /** Option to focus when the dialog opens (a list redrawn after a toggle). */
       keep?: string;
+      /** The options of what is on screen: in the corner of a tablet, with what they open. */
+      menu?: boolean;
     }
   | { kind: "launch_error"; view: LaunchErrorView }
   | {
@@ -339,6 +341,7 @@ class Ui {
 
   async openModal(m: Modal): Promise<void> {
     if (m.kind !== "capture" && m.kind !== "code") sfx.play(m.kind === "launch_error" ? "error" : "open");
+    if (m.kind === "choice" && this.modal?.kind === "choice" && this.modal.menu) m.menu = true;
     this.modal = m;
     await tick();
     this.afterChange("modal", true);

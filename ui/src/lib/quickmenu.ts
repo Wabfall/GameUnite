@@ -100,6 +100,7 @@ export async function openQuickMenu(target: MenuTarget): Promise<void> {
   ]);
   await ui.openModal({
     kind: "choice",
+    menu: true,
     title,
     options,
     pick: async (a) => {

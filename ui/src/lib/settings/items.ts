@@ -59,7 +59,8 @@ export type Item =
       needs?: Need;
     }
   | { kind: "info"; id: string; label: string; value: string; needs?: Need }
-  | { kind: "sep"; id: string; needs?: Need };
+  /** Between two groups of lines; `label` names the one under it. */
+  | { kind: "sep"; id: string; label?: string; needs?: Need };
 
 /** Keeps the lines the platform can do. Before the capabilities are read, everything is shown. */
 export function visibleItems(items: Item[], caps: Capabilities | null): Item[] {

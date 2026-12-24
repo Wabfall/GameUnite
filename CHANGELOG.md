@@ -8,12 +8,19 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 
 - Phones and tablets: the home is one page that scrolls, with the picture of the last game played at its top and more games in sight. Covers are smaller and four fit side by side on an upright phone, the bar floats over the page, and a tablet says more of the last game played.
 - Phones and tablets: a game's page has its picture up to the top, its description opens with a press, and it goes on with games like it and the others of its console.
-- Phones: the consoles are one grid. The emulator of a console moved to the Options button of its page.
+- Phones and tablets: the consoles are one grid. The emulator of a console moved to the Options button of its page.
+- Phones and tablets: settings, emulators, consoles and downloads are plain lists, grouped, with more lines in sight. A missing emulator installs from its line, and what can be done with a download is in its options.
+- Phones and tablets: the search opens on pictures to browse, and shows the games it finds before the consoles and collections.
+- Tablets: a menu opens in the corner of its button instead of over the whole page.
+- The filter says how many games it leaves, and is cleared with one button at its top.
+- A game that cannot start says why in one line; the paths tried are behind "See the details".
+- A game opened from a PC has its picture on the whole screen of a phone or a tablet while it starts.
 - Tablets a little lower than 760 points, such as 11-inch ones, have the tablet screens too.
 
 ### Fixed
 
 - Turning a phone with a controller keeps the console that was selected.
+- The filter fits the screen of a handheld.
 - By touch, the home no longer jumps back to its top when an import ends while it is scrolled.
 
 ## 0.5.0-rc.8 (release candidate, 24 December 2026)

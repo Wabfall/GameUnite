@@ -38,6 +38,10 @@ FR: Trouvés s'ils sont là, installés sinon, réglés dans les deux cas.
 - **P9** The version of each installed emulator is known and shown, on Windows, macOS and Linux; of several copies, the newest is preferred.
   FR: La version de chaque émulateur installé est connue et affichée, sur Windows, macOS et Linux ; de plusieurs copies, la plus récente est préférée.
   Test: `crates/gu-emu/src/version.rs › a_mac_app_says_its_version_in_its_info_plist`; `crates/gu-emu/src/version.rs › a_flatpak_says_its_version_in_its_metadata`; `crates/gu-emu/src/version.rs › an_appimage_says_its_version_in_its_name`; `crates/gu-emu/src/version.rs › reads_the_version_of_a_system_executable`; `crates/gu-emu/src/discover/pick.rs › versions_compare_as_numbers`
+- **P10** The list says what is here and what is missing; a missing one with a single way to be installed is installed from its line.
+  FR: La liste dit ce qui est là et ce qui manque ; un émulateur manquant qui n'a qu'une façon de s'installer s'installe depuis sa ligne.
+  Test: `ui/src/lib/emulators.test.ts › two groups: what is here, then what cannot start a game`; `ui/src/lib/emulators.test.ts › one press installs from the list only when there is one way to`; `e2e/tests/phone.spec.ts › an emulator that is missing installs from its line, by touch and with a pad`
+  Decisions: D55
 
 ## Out of scope
 

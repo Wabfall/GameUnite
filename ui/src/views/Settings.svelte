@@ -193,6 +193,7 @@
                 <span class="ico">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d={SECTION_ICONS[s]} /></svg>
                 </span><span class="t">{t(`settings.sec.${s}`)}</span>
+                {#if ui.tablet && ui.settings}<small>{sectionSummary(s, linesOf(s), ui.settings)}</small>{/if}
               </button>
             {/each}
           {/each}

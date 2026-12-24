@@ -19,7 +19,7 @@ describe("collections", () => {
     expect(collectionName({ kind: "auto", name: "smart:series:Pokémon" })).toBe("Pokémon");
     expect(groupLabel("smart:series")).toBe("Séries");
     expect(groupLabel("smart:themes")).toBe("Thèmes");
-    expect(groupLabel(null)).toBe("Collections");
+    expect(groupLabel(null)).toBe("À toi");
     expect(groupLabel("Mes jeux")).toBe("Mes jeux");
   });
 });

@@ -36,9 +36,9 @@
       {#if sys?.year}<span class="dot">{sys.year}</span>{/if}
       <span class="dot">{gamesCount(total)}</span>
     </div>
-    <!-- Games of another device run there: no emulator to choose here. An upright phone keeps it in
-         the options. -->
-    {#if choice && ui.format !== "narrow" && !(list.length && list.every((g) => g.remoteHost !== null))}
+    <!-- Games of another device run there: no emulator to choose here. Phones and tablets keep it
+         in the options. -->
+    {#if choice && !ui.paged && !(list.length && list.every((g) => g.remoteHost !== null))}
       <div class="chips">
         <button
           class="fx chipb"

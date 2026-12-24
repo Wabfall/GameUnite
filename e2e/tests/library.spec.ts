@@ -156,6 +156,26 @@ test.describe("systems and lists", () => {
   });
 });
 
+test("the filter says how many games it leaves, and is cleared in one press", async ({ gu }) => {
+  await gu.tab("systems");
+  await gu.view.locator('.fx[data-sys="snes"]').click();
+  const grid = gu.view.locator(".grid .fx");
+  await expect(grid).toHaveCount(30);
+  await gu.view.locator("button.chipb", { hasText: "Filtrer…" }).click();
+  const show = gu.modal.locator('[data-act="show"]');
+  await expect(show).toHaveText("Voir 30 jeux");
+  await gu.modal.locator("button.chipb", { hasText: /^RPG/ }).click();
+  await expect(show).not.toHaveText("Voir 30 jeux");
+  const n = Number((await show.innerText()).replace(/\D/g, ""));
+  await gu.modal.locator('[data-act="clear"]').click();
+  await expect(show).toHaveText("Voir 30 jeux");
+  await gu.modal.locator("button.chipb", { hasText: /^RPG/ }).click();
+  await expect(show).toHaveText(new RegExp(`^Voir ${n} jeu`));
+  await show.click();
+  await expect(gu.modal).toHaveCount(0);
+  await expect(grid).toHaveCount(n);
+});
+
 test.describe("search", () => {
   test("typed text: games found, then no result", async ({ gu }) => {
     await gu.tab("search");
