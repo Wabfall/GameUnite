@@ -27,7 +27,9 @@
     void load();
   });
 
-  const groups = $derived.by(() => {
+  const groups = $derived.by((): [string, SystemRow[]][] => {
+    // On an upright phone a maker often has one console: a title and a line each left it alone.
+    if (ui.format === "narrow") return systems.length ? [["", systems]] : [];
     const m = new Map<string, SystemRow[]>();
     for (const s of systems) {
       const k = s.manufacturer ?? t("systems.other");
@@ -64,7 +66,7 @@
     {/if}
     {#each groups as [maker, list] (maker)}
       <section class="sect">
-        <h2>{maker}</h2>
+        {#if maker}<h2>{maker}</h2>{/if}
         <div class="grid systems">
           {#each list as s (s.id)}<SystemTile {s} />{/each}
         </div>

@@ -2,6 +2,19 @@
 
 What changes from one GameUnite release to the next. Versions follow [Semantic Versioning](https://semver.org/); a version with a suffix (`0.5.0-rc.1`) is a release candidate, published as a GitHub pre-release and offered as an update only to copies that are release candidates themselves.
 
+## Unreleased
+
+### Changed
+
+- Phones and tablets: the home is one page that scrolls, with the picture of the last game played at its top and more games in sight. Covers are smaller and four fit side by side on an upright phone, the bar floats over the page, and a tablet says more of the last game played.
+- Phones and tablets: a game's page has its picture up to the top, its description opens with a press, and it goes on with games like it and the others of its console.
+- Phones: the consoles are one grid. The emulator of a console moved to the Options button of its page.
+- Tablets a little lower than 760 points, such as 11-inch ones, have the tablet screens too.
+
+### Fixed
+
+- Turning a phone with a controller keeps the console that was selected.
+
 ## 0.5.0-rc.8 (release candidate, 24 December 2026)
 
 ### Fixed

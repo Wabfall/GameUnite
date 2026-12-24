@@ -94,6 +94,15 @@ export const DEVICES: Device[] = [
     capabilities: ANDROID,
   },
   {
+    id: "tablet-tall",
+    name: { en: "Tablet, upright", fr: "Tablette debout" },
+    width: 800,
+    height: 1280,
+    touch: true,
+    screens: ["home", "systems", "system", "game"],
+    capabilities: ANDROID,
+  },
+  {
     id: "phone-wide",
     name: { en: "Phone, sideways", fr: "Téléphone couché" },
     width: 832,

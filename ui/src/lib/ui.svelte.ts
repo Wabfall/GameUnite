@@ -534,6 +534,26 @@ class Ui {
     });
   }
 
+  /** The emulator of every game of a console. */
+  async pickSystemEmulator(system: string, name: string): Promise<void> {
+    const choice = await api.systemEmulatorChoice(system).catch(() => null);
+    if (!choice) return;
+    await this.openModal({
+      kind: "choice",
+      title: t("choice.emulator.title", { name }),
+      options: emulatorOptions(choice),
+      pick: async (label) => {
+        try {
+          await api.setSystemEmulator(system, label || null);
+          this.settingsVersion++;
+        } catch (e) {
+          this.notify(this.errorText(e));
+        }
+        await this.closeModal();
+      },
+    });
+  }
+
   /** Mode picker (quick menu). */
   async changeMode(): Promise<void> {
     const modes: Mode[] = ["full", "kiosk", "kid"];
@@ -619,6 +639,16 @@ class Ui {
   /** The phone layouts, held either way: their game page, settings and manual are their own. */
   get phone(): boolean {
     return this.format === "narrow" || this.format === "pocket";
+  }
+
+  /** A tablet: the room of a TV, and a finger for pointer. A pad plugged in changes nothing (D48). */
+  get tablet(): boolean {
+    return this.format === "salon" && this.coarsePointer;
+  }
+
+  /** Phones and tablets: a home and a game's page that scroll as one page (D54). */
+  get paged(): boolean {
+    return this.phone || this.tablet;
   }
 
   /** A pad plugged in and used: its on-screen keyboard and its buttons. */

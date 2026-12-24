@@ -29,6 +29,8 @@
   let { id, pkey, active }: { id: number; pkey: number; active: boolean } = $props();
   let d = $state<GameDetail | null>(null);
   let sim = $state<GameSummary[]>([]);
+  /** The best rated of the same console, on a phone or a tablet. */
+  let others = $state<GameSummary[]>([]);
   let failed = $state(false);
   let video = $state<HTMLVideoElement>();
   let videoOn = $state(false);
@@ -61,6 +63,12 @@
     try {
       d = await api.game(id);
       sim = await api.similar(id);
+      others =
+        d && ui.paged
+          ? (await api.listGames({ system: d.summary.systemId, sort: "ratingDesc", limit: 24 })).filter(
+              (x) => x.id !== id,
+            )
+          : [];
       hosts = await api.remoteHosts().catch(() => []);
       [choice, discs, resume] = await Promise.all([
         api.emulatorChoice(id).catch(() => null),
@@ -158,16 +166,69 @@
     });
 </script>
 
-<div class="g-bg" class:through>
-  {#if bg}
-    <img src={bg.url} alt="" class:soft={bg.soft} class:ld={bgLoaded} onload={() => (bgLoaded = true)} />
+{#snippet picture()}
+  <div class="g-bg" class:through>
+    {#if bg}
+      <img src={bg.url} alt="" class:soft={bg.soft} class:ld={bgLoaded} onload={() => (bgLoaded = true)} />
+    {/if}
+    <video bind:this={video} class:on={videoOn} muted playsinline preload="auto"></video>
+  </div>
+{/snippet}
+
+{#snippet collections(d: GameDetail)}
+  {#each d.collections as c (c.id)}
+    <button class="fx chipb" data-col={c.id} tabindex="-1" onclick={() => ui.open({ kind: "collection", id: c.id })}>
+      {c.name}
+    </button>
+  {/each}
+{/snippet}
+
+{#snippet shelves()}
+  {#if sim.length}
+    <section class="row">
+      <h2>{t("game.similar")}</h2>
+      <div class="lane">
+        {#each sim as s (s.id)}<Poster g={s} />{/each}
+      </div>
+    </section>
   {/if}
-  <video bind:this={video} class:on={videoOn} muted playsinline preload="auto"></video>
-</div>
+  {#if g}
+    <section class="row">
+      <h2>
+        <button
+          class="fx row-all"
+          data-sys={g.systemId}
+          tabindex="-1"
+          onclick={() => ui.open({ kind: "system", id: g.systemId })}
+        >
+          {t(others.length ? "game.others_of" : "game.all_of", { name: g.systemName })}<svg
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <path d="M9 5l7 7-7 7" />
+          </svg>
+        </button>
+      </h2>
+      {#if others.length}<div class="lane">
+          {#each others as s (s.id)}<Poster g={s} />{/each}
+        </div>{/if}
+    </section>
+  {/if}
+  {#if d?.collections.length}
+    <section class="row">
+      <h2>{t("page.collections")}</h2>
+      <div class="chips">{@render collections(d)}</div>
+    </section>
+  {/if}
+{/snippet}
+
+{#if !ui.paged}{@render picture()}{:else if bg}<img class="g-amb" src={bg.url} alt="" />{/if}
 <div class="scroller" use:systemAccent={{ system: g?.systemId, accents: ui.theme?.theme.accents }}>
+  <!-- One page: the picture goes up with it. -->
+  {#if ui.paged}{@render picture()}{/if}
   {#if g && d}
     <div data-gpage data-g={g.id} data-name={g.name}>
-      {#if ui.phone}
+      {#if ui.paged}
         <GamePhone {d} {hosts} {choice} {resume} {warn} {facts} {active} reload={load} />
       {:else}
         <div class="g-top">
@@ -304,31 +365,22 @@
         </div>
       {/if}
       <div class="g-more">
-        <section class="row">
-          <h2>{t("game.see_also")}</h2>
-          <div class="chips">
-            <button
-              class="fx chipb"
-              data-sys={g.systemId}
-              tabindex="-1"
-              onclick={() => ui.open({ kind: "system", id: g.systemId })}
-            >
-              {t("game.all_of", { name: g.systemName })}
-            </button>
-            {#each d.collections as c (c.id)}
+        {#if ui.paged}{@render shelves()}{:else}<section class="row">
+            <h2>{t("game.see_also")}</h2>
+            <div class="chips">
               <button
                 class="fx chipb"
-                data-col={c.id}
+                data-sys={g.systemId}
                 tabindex="-1"
-                onclick={() => ui.open({ kind: "collection", id: c.id })}
+                onclick={() => ui.open({ kind: "system", id: g.systemId })}
               >
-                {c.name}
+                {t("game.all_of", { name: g.systemName })}
               </button>
-            {/each}
-          </div>
-        </section>
+              {@render collections(d)}
+            </div>
+          </section>{/if}
         <Achievements progress={cheevos} />
-        {#if sim.length}
+        {#if sim.length && !ui.paged}
           <section class="row">
             <h2>{t("game.similar")}</h2>
             <div class="lane">

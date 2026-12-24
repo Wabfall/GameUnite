@@ -27,9 +27,20 @@ FR: Trouver un jeu dans une grande bibliothèque, depuis le canapé.
 - **P7** 3,000 games scroll at 60 images per second.
   FR: 3 000 jeux défilent à 60 images par seconde.
   By hand: `docs/performance.md`
-- **P8** On a phone, the home's rows follow the finger, and the game at the top stays the same while you look at the others.
-  FR: Sur un téléphone, les rangées de l'accueil suivent le doigt, et le jeu du haut reste le même pendant que tu regardes les autres.
-  Test: `e2e/tests/phone.spec.ts › sideways, the rows follow the finger and the game at the top stays the same`; `ui/src/layouts/first.test.ts › the game on the card is not in the row under it`
+- **P8** On a phone or a tablet, the home is one page that follows the finger, and the game at the top stays the same while you look at the others.
+  FR: Sur un téléphone ou une tablette, l'accueil est une seule page qui suit le doigt, et le jeu du haut reste le même pendant que tu regardes les autres.
+  Test: `e2e/tests/phone.spec.ts › sideways, the rows follow the finger and the game at the top stays the same`; `e2e/tests/phone.spec.ts › the home says more of the last game played, over rows that scroll with the page`; `ui/src/layouts/first.test.ts › the game on the card is not in the row under it`
+  Decisions: D54
+- **P9** On a phone or a tablet, the title of a row opens all of what it shows a part of.
+  FR: Sur un téléphone ou une tablette, le titre d'une rangée ouvre tout ce dont elle montre une partie.
+  Test: `e2e/tests/phone.spec.ts › the title of a row opens all of what it shows a part of`
+- **P10** On an upright phone, the consoles are one grid, whoever made them.
+  FR: Sur un téléphone debout, les consoles forment une seule grille, quel que soit leur constructeur.
+  Test: `e2e/tests/phone.spec.ts › a phone's consoles: one grid, without a heading for each maker`
+  Decisions: D54
+- **P11** On a phone or a tablet, a game's page goes on with games like it and the others of its console.
+  FR: Sur un téléphone ou une tablette, la fiche d'un jeu continue avec des jeux du même esprit et les autres de sa console.
+  Test: `e2e/tests/phone.spec.ts › a game's page has the other games of its console, and its options`
 
 ## Out of scope
 

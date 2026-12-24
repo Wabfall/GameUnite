@@ -43,6 +43,15 @@ describe("quick menu", () => {
     expect(groups.at(-1)?.entries).toEqual(APP);
   });
 
+  it("a phone's console page: its emulator is there, since the page does not show it", () => {
+    const system = { id: "snes", name: "Super Nintendo", emulator: true };
+    expect(menuGroups({ ...base, system }).find((g) => g.id === "system")?.entries).toEqual([
+      "system_emulator",
+      "scrape_system",
+    ]);
+    expect(menuEntries({ ...base, system: { ...system, emulator: false } })).not.toContain("system_emulator");
+  });
+
   it("no entry has two homes: scraper, hidden games and code are gone", () => {
     const e = menuEntries({
       ...base,

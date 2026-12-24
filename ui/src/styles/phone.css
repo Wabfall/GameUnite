@@ -57,32 +57,6 @@
 :root[data-format="narrow"] .top {
   height: calc(68px + env(safe-area-inset-top, 0px));
 }
-:root[data-format="narrow"] .narrow-home {
-  padding-top: calc(env(safe-area-inset-top, 0px) + 72px);
-}
-:root[data-format="narrow"] .bnav {
-  bottom: var(--keys-h);
-}
-:root[data-format="narrow"][data-pad] .bnav {
-  height: 64px;
-  padding-bottom: 0;
-}
-:root[data-format="narrow"] .bnav button {
-  font-size: calc(12px * var(--fs));
-  min-width: 0;
-  padding: 0 2px;
-}
-:root[data-format="narrow"] .bnav span {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  line-height: 1.2;
-}
-:root[data-format="narrow"] .bnav button.f {
-  border-radius: calc(16px * var(--rk));
-  box-shadow: inset 0 0 0 3px var(--accent);
-}
 :root[data-format="narrow"] .top .ttl {
   font-size: calc(28px * var(--fs));
   letter-spacing: -0.02em;
@@ -188,10 +162,6 @@
 :root:is([data-format="narrow"], [data-format="pocket"]) .home .row h2 {
   color: var(--fg);
 }
-/* The tiles say their name, and the game shown says when it was played. */
-:root:is([data-format="narrow"], [data-format="pocket"]) .home .cap {
-  display: none;
-}
 :root[data-format="narrow"] body[data-view="home"] .stage {
   opacity: 0;
 }
@@ -202,141 +172,11 @@
 :root[data-format="narrow"][data-bnav] .home .scroller {
   padding-bottom: calc(var(--bnav-h) + var(--keys-h) + 12px + env(safe-area-inset-bottom, 0px));
 }
-:root[data-format="narrow"] .nrow {
-  padding-top: 16px;
-}
-:root[data-format="narrow"] .nrow h2 {
-  font-size: calc(18px * var(--fs));
-}
-:root[data-format="narrow"] .nrow .lane {
-  gap: 12px;
-  padding: 12px var(--gr) 8px var(--gl);
-}
-.nfeature {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: flex-end;
-  gap: 0;
-  height: 252px;
-  box-sizing: border-box;
-  margin: 0 var(--gr) 8px var(--gl);
-  padding: 16px;
-  border-radius: calc(24px * var(--rk));
-  background: var(--ink-2);
-  overflow: hidden;
-  isolation: isolate;
-  color: var(--on-image, var(--fg));
-}
-.nfeature::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(
-    0deg,
-    rgba(var(--ink-rgb), 0.94) 12%,
-    rgba(var(--ink-rgb), 0.5) 52%,
-    rgba(var(--ink-rgb), 0) 80%
-  );
-}
-.nfeature .nart {
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.nfeature .nart.soft {
-  filter: blur(14px) saturate(1.2);
-  transform: scale(1.12);
-}
-.nfeature:has(.ncover-btn.f) {
-  outline: 3px solid var(--accent);
-  outline-offset: 3px;
-}
-/* The whole card but its Play button opens the game. */
-.nfeature .ncover-btn {
-  position: absolute;
-  inset: 0 0 70px;
-}
-.nfeature .ntext {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  pointer-events: none;
-}
-.nfeature :is(.nresume, .nsys) {
-  font: 400 calc(14px * var(--fs)) / 1.3 var(--text);
-  letter-spacing: 0;
-  text-transform: none;
-  color: rgba(var(--fg-rgb), 0.82);
-}
-.nfeature .nsys {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.nfeature .nname {
-  font: 800 calc(32px * var(--fs)) / 1 var(--display);
-  letter-spacing: -0.03em;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  padding-bottom: 0.08em;
-}
-.nfeature .btn {
-  width: 100%;
-  min-height: 46px;
-  margin-top: 14px;
-}
 
 :root[data-format="pocket"] {
   --tile-w: calc(190px * var(--k) * var(--k-tile));
   --poster-w: calc(88px * var(--k) * var(--k-poster));
   --sys-w: calc(104px * var(--k) * var(--k-sys));
-}
-:root[data-format="pocket"] .pocket-home {
-  display: flex;
-  flex-direction: column;
-  padding-bottom: calc(28px + var(--keys-h));
-  box-sizing: border-box;
-}
-.phero {
-  order: -1;
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: flex-end;
-  gap: 7px;
-  height: calc(186px + env(safe-area-inset-top, 0px));
-  box-sizing: border-box;
-  padding: calc(60px + env(safe-area-inset-top, 0px)) var(--gr) 0 var(--gl);
-  color: var(--on-image, var(--fg));
-}
-.phero .hero-name {
-  font-size: calc(32px * var(--fs));
-  line-height: 1;
-  letter-spacing: -0.03em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 62vw;
-  padding-bottom: 0.08em;
-}
-.phero p {
-  margin: 0;
-  font-size: calc(14px * var(--fs));
-  line-height: 1.3;
-  opacity: 0.82;
-}
-.phero .btn {
-  min-height: 44px;
-  padding: 0 20px 0 16px;
 }
 /* In the page, between the game shown first and the rows: never over a row. */
 :root[data-format="pocket"] .emu-assistant {
@@ -346,20 +186,6 @@
   width: auto;
   margin: 12px var(--gr) 6px var(--gl);
   padding: 10px 14px 10px 18px;
-}
-:root[data-format="pocket"] .pocket-home .row {
-  flex: none;
-  padding-top: 10px;
-}
-:root[data-format="pocket"] .pocket-home .row + .row {
-  padding-top: 12px;
-}
-:root[data-format="pocket"] .pocket-home .row h2 {
-  font-size: calc(16px * var(--fs));
-}
-:root[data-format="pocket"] .pocket-home .lane {
-  gap: 12px;
-  padding: 8px var(--gr) 6px var(--gl);
 }
 
 /* ---------- a page's own header: Back, its name, what goes with it ---------- */
@@ -615,101 +441,11 @@
 :root[data-format="narrow"] .g-bg::after {
   background: linear-gradient(0deg, var(--ink) 0, rgba(var(--ink-rgb), 0) 46%);
 }
-.pg-in {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 0 20px 24px;
-}
-/* The picture stays, the page goes up over it. */
-:root[data-format="narrow"] .pg-in {
-  margin-top: calc(340px + env(safe-area-inset-top, 0px));
-  background: linear-gradient(0deg, var(--ink) calc(100% - 90px), rgba(var(--ink-rgb), 0));
-}
 :root[data-format="narrow"] .g-more {
   background: var(--ink);
 }
 :root[data-format="narrow"] .view.game .page-shade {
   display: none;
-}
-.pg-in h1 {
-  margin: 0;
-  font: 800 calc(40px * var(--fs)) / 1 var(--display);
-  letter-spacing: -0.035em;
-  text-wrap: balance;
-  overflow-wrap: anywhere;
-}
-.pg-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 12px;
-  font-size: calc(15px * var(--fs));
-  color: rgba(var(--fg-rgb), 0.8);
-}
-.pg-line .chip {
-  padding: 3px 7px;
-  border: 1px solid rgba(var(--fg-rgb), 0.5);
-  border-radius: calc(5px * var(--rk));
-  font-size: calc(12px * var(--fs));
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--fg);
-}
-.pg-act {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 10px;
-  margin-top: 4px;
-}
-.pg-act > * {
-  grid-column: 1 / -1;
-}
-.pg-act > :is([data-act="fav"], [data-act="options"]) {
-  grid-column: auto;
-}
-.pg-act > [data-act="options"]:nth-child(odd):last-child:not([data-act="fav"] + *) {
-  grid-column: 1 / -1;
-}
-.pg-act .btn {
-  width: 100%;
-  min-width: 0;
-  min-height: 50px;
-  padding: 0 14px;
-  gap: 10px;
-  font-size: calc(17px * var(--fs));
-}
-.pg-act .btn.cta {
-  min-height: 56px;
-  font-size: calc(19px * var(--fs));
-}
-:root[data-touch] .pg-act .btn.cta {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-.pg-act .btn svg {
-  width: 20px;
-  height: 20px;
-  flex: none;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.pg-act .btn svg.fill {
-  fill: currentColor;
-}
-.pg-act .btn.lovd svg {
-  color: var(--heart);
-}
-.pg-act .cut {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .pg-err {
   padding: 14px 16px;
@@ -724,50 +460,8 @@
   font-size: calc(17px * var(--fs));
   color: #ffc266;
 }
-.pg-txt {
-  margin: 6px 0 0;
-  max-width: 62ch;
-  font-size: calc(16px * var(--fs));
-  line-height: 1.55;
-  color: rgba(var(--fg-rgb), 0.8);
-  white-space: pre-line;
-}
-.pg-facts {
-  margin: 0;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 8px 20px;
-  font-size: calc(15px * var(--fs));
-}
-.pg-facts dt {
-  color: rgba(var(--fg-rgb), 0.66);
-}
-.pg-facts dd {
-  margin: 0;
-}
 :root:is([data-format="narrow"], [data-format="pocket"]) .view.game .g-more {
   padding-bottom: calc(28px + var(--keys-h) + env(safe-area-inset-bottom, 0px));
-}
-:root[data-format="pocket"] .pg-in {
-  padding: calc(108px + env(safe-area-inset-top, 0px)) var(--gr) 20px var(--gl);
-  gap: 12px;
-}
-:root[data-format="pocket"] .pg-act {
-  display: flex;
-  flex-wrap: wrap;
-}
-:root[data-format="pocket"] .pg-act .btn {
-  width: auto;
-  min-height: 48px;
-  padding: 0 20px;
-}
-:root[data-format="pocket"] .pg-act .btn.cta {
-  padding: 0 32px 0 26px;
-  font-size: calc(18px * var(--fs));
-}
-:root[data-format="pocket"] .pg-err {
-  flex: 1 1 100%;
-  max-width: 560px;
 }
 
 /* ---------- menus and choices ---------- */

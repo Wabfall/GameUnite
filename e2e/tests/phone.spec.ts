@@ -14,9 +14,9 @@ class Hand {
     private readonly cdp: CDPSession,
   ) {}
 
-  /** A phone held upright or sideways, and the hand that uses it. */
-  static async on(gu: Gu, format: "narrow" | "pocket"): Promise<Hand> {
-    const [width, height] = format === "narrow" ? [384, 832] : [832, 384];
+  /** A phone held upright or sideways, or a tablet, and the hand that uses it. */
+  static async on(gu: Gu, format: "narrow" | "pocket" | "salon"): Promise<Hand> {
+    const [width, height] = { narrow: [384, 832], pocket: [832, 384], salon: [1280, 800] }[format];
     await gu.page.setViewportSize({ width, height });
     await expect(gu.page.locator("html")).toHaveAttribute("data-format", format);
     const cdp = await gu.page.context().newCDPSession(gu.page);
@@ -125,9 +125,9 @@ test.describe("fingers or pad: the last one used decides", () => {
     const hand = await Hand.on(gu, "narrow");
     await gu.plugPad();
     await hand.drag([190, 650], [190, 250], 120);
-    await expect.poll(() => scrollTop(gu, ".narrow-home")).toBeGreaterThan(200);
+    await expect.poll(() => scrollTop(gu, ".paged-home")).toBeGreaterThan(200);
     await gu.page.waitForTimeout(300);
-    const at = await scrollTop(gu, ".narrow-home");
+    const at = await scrollTop(gu, ".paged-home");
     await gu.nav("down");
     await expect(gu.focused).toHaveCount(1);
     // Long enough for a smooth scroll to show.
@@ -135,7 +135,7 @@ test.describe("fingers or pad: the last one used decides", () => {
     const b = (await gu.focused.boundingBox())!;
     expect(b.y).toBeGreaterThan(0);
     expect(b.y + b.height).toBeLessThan(832);
-    expect(Math.abs((await scrollTop(gu, ".narrow-home")) - at)).toBeLessThanOrEqual(2);
+    expect(Math.abs((await scrollTop(gu, ".paged-home")) - at)).toBeLessThanOrEqual(2);
   });
 
   test("Android's Back gesture goes back at once, a pad plugged in or not", async ({ gu }) => {
@@ -151,31 +151,43 @@ test.describe("fingers or pad: the last one used decides", () => {
 test.describe("home", () => {
   test("sideways, the rows follow the finger and the game at the top stays the same", async ({ gu }) => {
     const hand = await Hand.on(gu, "pocket");
-    const name = gu.view.locator(".phero .hero-name, .phero img").first();
+    const name = gu.view.locator(".nfeature .hero-name, .nfeature img").first();
     await expect(name).toBeVisible();
-    const title = await gu.view.locator('.phero [data-act="play"]').getAttribute("data-name");
+    const title = await gu.view.locator('.nfeature [data-act="play"]').getAttribute("data-name");
     await hand.drag([400, 340], [400, 140], 120);
-    await expect.poll(() => scrollTop(gu, ".pocket-home")).toBeGreaterThan(100);
+    await expect.poll(() => scrollTop(gu, ".paged-home")).toBeGreaterThan(100);
     // A row longer than the screen, whichever it is.
-    const lanes = gu.view.locator(".pocket-home .lane");
+    const lanes = gu.view.locator(".paged-home .lane");
     const long = await lanes.evaluateAll((all) => all.findIndex((el) => el.scrollWidth > el.clientWidth + 150));
     const lane = lanes.nth(long);
     await lane.evaluate((el) => el.scrollIntoView({ block: "center" }));
     const b = (await lane.boundingBox())!;
     await hand.drag([600, b.y + b.height / 2], [250, b.y + b.height / 2], 120);
     await expect.poll(() => lane.evaluate((el) => el.scrollLeft)).toBeGreaterThan(100);
-    await expect(gu.view.locator('.phero [data-act="play"]')).toHaveAttribute("data-name", title ?? "");
+    await expect(gu.view.locator('.nfeature [data-act="play"]')).toHaveAttribute("data-name", title ?? "");
   });
 
   test("with a pad: up from the first row reaches Play, A starts the game", async ({ gu }) => {
     await Hand.on(gu, "pocket");
     await gu.plugPad();
-    await gu.nav("up");
-    if ((await gu.focused.getAttribute("data-act")) !== "play") await gu.nav("up");
+    // Where emulators are missing (Windows' runners), the notice about them is on the way.
+    const down = async (to: RegExp) => {
+      for (let i = 0; i < 4 && !to.test((await gu.focused.getAttribute("class")) ?? ""); i++) await gu.nav("down");
+      await expect(gu.focused).toHaveClass(to);
+    };
+    await down(/\btile\b/);
+    for (let i = 0; i < 3 && (await gu.focused.getAttribute("data-act")) !== "play"; i++) await gu.nav("up");
     await expect(gu.focused).toHaveAttribute("data-act", "play");
     await expect(gu.page.locator('.hints [data-hint="accept"]')).toContainText("Jouer");
-    await gu.nav("down");
-    await expect(gu.focused).toHaveClass(/\btile\b/);
+    await down(/\btile\b/);
+  });
+
+  test("the title of a row opens all of what it shows a part of", async ({ gu }) => {
+    const hand = await Hand.on(gu, "narrow");
+    const all = gu.view.locator('.nrow[data-k="systems"] .row-all');
+    await all.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await hand.tap('.view:not([hidden]) .nrow[data-k="systems"] .row-all');
+    await expect(gu.page.locator('.bnav [data-tab="systems"]')).toHaveClass(/\bon\b/);
   });
 
   test("the gear opens the settings", async ({ gu }) => {
@@ -271,6 +283,54 @@ test.describe("a game's page", () => {
     expect(await from()).toBe("remote");
     await gu.invoke("set_play_from", { id, location: "local" });
     expect(await from()).toBe("local");
+  });
+});
+
+test("a phone's consoles: one grid, without a heading for each maker", async ({ gu }) => {
+  const hand = await Hand.on(gu, "narrow");
+  await hand.tap('.bnav [data-tab="systems"]');
+  await expect(gu.view.locator('.fx[data-sys="snes"]')).toBeVisible();
+  const lefts = await gu.view
+    .locator(".fx[data-sys]")
+    .evaluateAll((all) => all.map((el) => el.getBoundingClientRect().left));
+  expect(lefts.length).toBeGreaterThan(1);
+  expect(new Set(lefts.map(Math.round)).size).toBe(Math.min(3, lefts.length));
+});
+
+test("a console on a phone: its emulator is in the options, one button away", async ({ gu }) => {
+  const hand = await Hand.on(gu, "narrow");
+  await hand.tap('.bnav [data-tab="systems"]');
+  await hand.tap('.view:not([hidden]) .fx[data-sys="snes"]');
+  await expect(gu.view.locator('[data-act="emu"]')).toHaveCount(0);
+  await hand.tap(".page-opts");
+  const line = gu.modal.locator('[data-opt="system_emulator"]');
+  await expect(line).toContainText("Joue 5 s");
+  await gu.page.waitForTimeout(300);
+  await hand.tap('#modal [data-opt="system_emulator"]');
+  await expect(gu.modal.locator("h2")).toContainText("Super Nintendo");
+});
+
+test.describe("a tablet", () => {
+  test("the home says more of the last game played, over rows that scroll with the page", async ({ gu }) => {
+    const hand = await Hand.on(gu, "salon");
+    await expect(root(gu)).toHaveAttribute("data-tablet", "");
+    const top = gu.view.locator(".nfeature");
+    await expect(top.locator(".nstats")).toBeVisible();
+    await expect(top.locator('[data-act="play"]')).toBeVisible();
+    const name = await top.locator(".ncover-btn").getAttribute("data-name");
+    await hand.drag([700, 700], [700, 400], 120);
+    await expect.poll(() => scrollTop(gu, ".paged-home")).toBeGreaterThan(100);
+    await expect(top.locator(".ncover-btn")).toHaveAttribute("data-name", name ?? "");
+  });
+
+  test("a game's page has the other games of its console, and its options", async ({ gu }) => {
+    const hand = await Hand.on(gu, "salon");
+    await hand.tap(".nfeature .ncover-btn");
+    const page = gu.page.locator("[data-gpage]");
+    await expect(page.locator('[data-act="play"]')).toBeVisible();
+    await expect(page.locator("h2", { hasText: "Autres jeux" })).toBeVisible();
+    await hand.tap('[data-gpage] [data-act="options"]');
+    await expect(gu.modal.locator(".opt", { hasText: "Émulateur" })).toBeVisible();
   });
 });
 

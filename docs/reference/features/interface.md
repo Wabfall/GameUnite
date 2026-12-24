@@ -8,7 +8,7 @@ FR: La même app sur un téléphone et sur une télé, dans la langue et les cou
 
 - **P1** Every screen fits a phone held either way, a handheld and a TV; turning the phone keeps the place.
   FR: Chaque écran tient sur un téléphone dans les deux sens, une console portable et une télé ; tourner le téléphone garde la place.
-  Test: `ui/src/lib/screen.test.ts › devices of the mockups`; `e2e/tests/formats.spec.ts › turning the phone keeps the focused game`; `e2e/gallery/gallery.spec.ts › every screen on every device`
+  Test: `ui/src/lib/screen.test.ts › devices of the mockups`; `ui/src/lib/screen.test.ts › a touched screen is a tablet a little sooner`; `e2e/tests/formats.spec.ts › turning the phone keeps the focused game`; `e2e/gallery/gallery.spec.ts › every screen on every device`
   Decisions: D25
 - **P2** Everything is written in the 14 languages, with their plurals, dates and numbers.
   FR: Tout est écrit dans les 14 langues, avec leurs pluriels, dates et nombres.

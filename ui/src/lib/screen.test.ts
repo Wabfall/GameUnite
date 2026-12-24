@@ -16,6 +16,14 @@ describe("screenFormat", () => {
     expect(screenFormat(1600, 900)).toBe("salon"); // PC, e2e
   });
 
+  it("a touched screen is a tablet a little sooner", () => {
+    expect(screenFormat(1205, 753, true)).toBe("salon"); // 11-inch tablet
+    expect(screenFormat(1205, 753)).toBe("medium"); // a window that low on a PC
+    expect(screenFormat(824, 708, true)).toBe("medium"); // Fold unfolded sideways
+    expect(screenFormat(960, 540, true)).toBe("medium"); // handheld with a touch screen
+    expect(screenFormat(384, 832, true)).toBe("narrow");
+  });
+
   it("boundaries: width 600, height 480 and 760", () => {
     expect(screenFormat(599, 1000)).toBe("narrow");
     expect(screenFormat(600, 1000)).toBe("salon");

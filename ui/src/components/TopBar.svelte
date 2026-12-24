@@ -9,14 +9,33 @@
   let { el = $bindable(), gone }: { el?: HTMLElement; gone: boolean } = $props();
   let now = $state(new Date());
   const openSettings = () => (ui.top?.kind === "settings" ? undefined : ui.open({ kind: "settings" }));
+  /** Android's overflow button (⋮): the options of the screen; a long press on a game gives its own. */
+  const dots = $derived(
+    ui.touchOnly || ui.capabilities?.platform === "android" || (ui.format === "narrow" && !ui.pad) || ui.tablet,
+  );
+  /** It ends the bar of tabs where there is one, on phones and tablets. */
+  const inBar = $derived(ui.paged && ui.format !== "narrow");
   $effect(() => {
     const h = setInterval(() => (now = new Date()), 15000);
     return () => clearInterval(h);
   });
 </script>
 
+{#snippet menu(cls: string)}
+  <button
+    class="fx {cls}"
+    data-act="menu"
+    tabindex="-1"
+    aria-label={t("hint.menu")}
+    onclick={() => ui.sendNav?.("menu")}
+  >
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5v.01M12 12v.01M12 18.5v.01" /></svg>
+  </button>
+{/snippet}
+
 <header class="top" class:gone bind:this={el}>
-  {#if ui.format === "narrow"}
+  {#if ui.format === "narrow" && ui.tab !== "home"}
+    <!-- The home needs no name: it starts with a picture. -->
     <h1 class="ttl">{t(`tabs.${ui.tab}`)}</h1>
   {/if}
   <nav class="tabs" aria-label={t("nav.sections")}>
@@ -45,6 +64,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d={GEAR} /></svg>
       </button>
     {/if}
+    {#if dots && inBar}{@render menu("top-set dots")}{/if}
   </nav>
   <!-- Out of the flow (position: absolute): what comes and goes here (scraper, downloads,
        installs) never moves the tabs, which stay centred. -->
@@ -77,19 +97,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d={GEAR} /></svg>
       </button>
     {/if}
-    {#if ui.touchOnly || ui.capabilities?.platform === "android" || (ui.format === "narrow" && !ui.pad)}
-      <!-- Android's overflow button (⋮): the options of the screen; a long press on a game gives its own. -->
-      <button
-        class="fx top-menu dots"
-        class:touch={ui.touchOnly}
-        data-act="menu"
-        tabindex="-1"
-        aria-label={t("hint.menu")}
-        onclick={() => ui.sendNav?.("menu")}
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5v.01M12 12v.01M12 18.5v.01" /></svg>
-      </button>
-    {/if}
+    {#if dots && !inBar}{@render menu(`top-menu dots${ui.touchOnly ? " touch" : ""}`)}{/if}
     <div class="clock">{now.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })}</div>
   </div>
 </header>
