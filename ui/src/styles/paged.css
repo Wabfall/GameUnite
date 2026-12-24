@@ -802,6 +802,10 @@
 :root[data-format="narrow"] .page:not(.sub) .ruler {
   top: calc(140px + env(safe-area-inset-top, 0px));
 }
+/* Sideways, a tab has the bar over the edge where the letters are. */
+:root[data-format="pocket"] .page:not(.sub) .ruler {
+  top: calc(64px + env(safe-area-inset-top, 0px));
+}
 :root[data-format="narrow"] .ruler::before {
   display: none;
 }
