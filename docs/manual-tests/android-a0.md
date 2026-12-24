@@ -21,7 +21,8 @@ real encryption is checked on the device below.
 - [ ] **Touch**: scroll the home rows and lists, tap a game, close a page. *(for Wabfall)*
 - [ ] **Android's bar** (D51): touch the screen: the navigation bar shows and the page stops above it
       (beside it sideways); one Back gesture goes back. Press a button of the pad: the bar leaves and
-      the page takes the whole screen. The keyboard of a text field covers nothing. *(for Wabfall)*
+      the page takes the whole screen. The keyboard of a text field covers nothing. Change
+      Android's font or navigation mode with GameUnite open: by touch, the bar is still there. *(for Wabfall)*
 - [ ] **Home app on**: Settings > Interface > "Use GameUnite as home screen" > "Use GameUnite as
       home screen"; Android opens its home app screen, choose GameUnite there, press Home: it
       comes back to GameUnite. *(for Wabfall)*

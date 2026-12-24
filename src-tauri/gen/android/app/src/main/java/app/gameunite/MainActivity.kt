@@ -32,7 +32,7 @@ class MainActivity : TauriActivity() {
     WindowCompat.setDecorFitsSystemWindows(window, false)
     window.decorView.setBackgroundColor(BACKGROUND)
     // Full screen until the interface says it is used by touch (`setImmersive`).
-    GuAndroidPlugin.showBars(window, navigation = false)
+    GuAndroidPlugin.attach(this)
     // Edge to edge, Android no longer makes room for the keyboard (it covered the text fields),
     // nor for its navigation bar when it is shown: the page stops above or beside them.
     ViewCompat.setOnApplyWindowInsetsListener(findViewById(android.R.id.content)) { view, insets ->

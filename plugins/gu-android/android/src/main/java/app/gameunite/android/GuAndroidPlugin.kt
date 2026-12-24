@@ -39,6 +39,7 @@ import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
+import java.lang.ref.WeakReference
 import org.json.JSONObject
 
 /** `Manifest.permission.ACCESS_LOCAL_NETWORK`, Android 17. */
@@ -103,8 +104,23 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
                     InputDevice.SOURCE_JOYSTICK
                 ) != 0
 
+        /** The activity on screen. Android makes a new one without ending the app (system font,
+         * navigation mode, wallpaper colours), and the plugin keeps the one it was loaded with. */
+        @Volatile
+        private var onScreen = WeakReference<Activity>(null)
+
+        /** Android's navigation bar as the interface last asked for it: hidden until then. */
+        @Volatile
+        private var navigationShown = false
+
+        /** Called by `MainActivity.onCreate`: a new window gets the bars of the one before. */
+        fun attach(activity: Activity) {
+            onScreen = WeakReference(activity)
+            showBars(activity.window, navigationShown)
+        }
+
         /** The status bar is never shown; a swipe brings a hidden bar back for a moment. */
-        fun showBars(window: Window, navigation: Boolean) {
+        private fun showBars(window: Window, navigation: Boolean) {
             WindowCompat.getInsetsController(window, window.decorView).apply {
                 systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                 hide(WindowInsetsCompat.Type.statusBars())
@@ -158,7 +174,8 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun setOrientation(invoke: Invoke) {
         val mode = invoke.getArgs().getString("mode") ?: "auto"
-        activity.requestedOrientation = when (mode) {
+        val shown = onScreen.get() ?: activity
+        shown.requestedOrientation = when (mode) {
             "landscape" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             "portrait" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
             else -> ActivityInfo.SCREEN_ORIENTATION_FULL_USER
@@ -169,8 +186,9 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
     /** With a pad or in a game: full screen. With the fingers: Android's Back stays at hand. */
     @Command
     fun setImmersive(invoke: Invoke) {
-        val on = invoke.getArgs().getBoolean("on")
-        activity.runOnUiThread { showBars(activity.window, navigation = !on) }
+        navigationShown = !invoke.getArgs().getBoolean("on")
+        val shown = onScreen.get() ?: activity
+        shown.runOnUiThread { showBars(shown.window, navigationShown) }
         invoke.resolve()
     }
 

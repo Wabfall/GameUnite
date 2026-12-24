@@ -2,6 +2,29 @@
 
 What changes from one GameUnite release to the next. Versions follow [Semantic Versioning](https://semver.org/); a version with a suffix (`0.5.0-rc.1`) is a release candidate, published as a GitHub pre-release and offered as an update only to copies that are release candidates themselves.
 
+## 0.5.0-rc.7 (release candidate, 24 December 2026)
+
+### New
+
+- Phones have screens of their own, held upright or sideways, that follow what is used. By touch nothing is selected, lists follow the finger, a menu is pulled down to close, and the manual turns with a swipe and zooms with two fingers. With a controller, the selection and a bar with its buttons come back. The last one used decides.
+- One entry per game: the regions of a game, its copies in several stores and the one on a paired PC share one tile. The game's page says where it plays, lets you choose, and keeps the choice. Favourites, play time and collections count for the game.
+- The Kiosk and Kid code is made of digits, touched, typed or pressed on the controller, where each digit has its button. Codes chosen before still work.
+- Long lists: the letters on the edge follow the finger.
+
+### Changed
+
+- Downloads show the picture of each game. One that stopped says why, with the space to free when the drive is full, and starts again with one button.
+- Settings are easier to read on a TV, and on a phone the list says what each section is set to.
+- Files GameUnite did not recognise, and the players' controllers, have clearer lists with a button for each action.
+- Two copies of the same game are no longer two games in the lists (they were in rc.5). ROM hacks keep their own entry.
+
+### Fixed
+
+- Android: by touch, the navigation bar stays on screen, so that going back takes one gesture instead of two. With a controller and in a game, GameUnite keeps the whole screen.
+- Setup: the button that goes on is on screen from the start on a handheld and on a phone held sideways.
+- A game whose file is empty says so and offers to look again, instead of a Play button that fails.
+- The button hints at the bottom of the screen are those of the open dialog, not of the page behind it.
+
 ## 0.5.0-rc.6 (release candidate, 23 December 2026)
 
 ### New
