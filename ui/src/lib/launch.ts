@@ -75,6 +75,8 @@ function remoteText(p: RemoteProblem, message: string): string {
       return t("launch.remote.no_streamer", { host });
     case "refused":
       return t("launch.remote.refused", { host, message });
+    case "busy":
+      return t("launch.remote.busy", { host, game: message });
     case "no_client":
       return t("launch.remote.no_client", { host, client });
     case "not_started":

@@ -117,6 +117,7 @@
   "launch.remote.not_ready": "{host} não está pronto para transmitir. Nele, nas definições do GameUnite, escolhe “{action}”.",
   "launch.remote.no_streamer": "O Sunshine ou o Apollo não responde em {host}. Verifica se está a funcionar nesse PC e tenta de novo.",
   "launch.remote.refused": "{host} recusou iniciar o jogo: {message}",
+  "launch.remote.busy": "{game} já está aberto em {host}. Inicia esse jogo para voltares a ele, fecha-o e tenta de novo.",
   "launch.remote.no_client": "{client} não está instalado neste dispositivo. Instala-o, associa-o a {host} e tenta de novo.",
   "launch.remote.not_started": "O jogo não começou em {host}. Abre {client} e verifica se este PC está associado (sem cadeado), e tenta de novo.",
   "launch.remote.next": "A próxima tentativa usará {next}.",

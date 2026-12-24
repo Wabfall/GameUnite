@@ -2,6 +2,15 @@
 
 What changes from one GameUnite release to the next. Versions follow [Semantic Versioning](https://semver.org/); a version with a suffix (`0.5.0-rc.1`) is a release candidate, published as a GitHub pre-release and offered as an update only to copies that are release candidates themselves.
 
+## 0.5.0-rc.8 (release candidate, 24 December 2026)
+
+### Fixed
+
+- Remote play works when GameUnite is closed on the PC: the stream opens it, then the game starts. Before, GameUnite said that the PC did not wake up.
+- GameUnite opened on the PC by a stream stays open afterwards. Apollo and Sunshine closed it with the stream, together with the game it was running, and the PC then seemed to be asleep.
+- When another game is already open on the PC, its name is given, with how to go back to it. Before, only "409 Conflict" was.
+- A game asked of the PC and cancelled, or taken back after a cut and then quit, no longer starts by itself in the next stream.
+
 ## 0.5.0-rc.7 (release candidate, 24 December 2026)
 
 ### New

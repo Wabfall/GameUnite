@@ -117,6 +117,7 @@
   "launch.remote.not_ready": "{host} yayına hazır değil. O PC'de GameUnite ayarlarından “{action}” seçeneğini seç.",
   "launch.remote.no_streamer": "{host} üzerinde Sunshine veya Apollo yanıt vermiyor. Orada çalıştığını kontrol et, sonra yeniden dene.",
   "launch.remote.refused": "{host} oyunu başlatmayı reddetti: {message}",
+  "launch.remote.busy": "{game} zaten {host} üzerinde açık. O oyuna dönmek için onu başlat, kapat, sonra yeniden dene.",
   "launch.remote.no_client": "{client} bu cihazda yüklü değil. Yükle, {host} ile eşleştir, sonra yeniden dene.",
   "launch.remote.not_started": "Oyun {host} üzerinde başlamadı. {client} uygulamasını aç ve bu PC'nin orada eşleştirildiğini (üzerinde kilit olmadığını) kontrol et, sonra yeniden dene.",
   "launch.remote.next": "Sonraki deneme {next} ile yapılacak.",

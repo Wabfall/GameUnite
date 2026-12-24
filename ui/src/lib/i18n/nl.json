@@ -117,6 +117,7 @@
   "launch.remote.not_ready": "{host} is niet klaar om te streamen. Kies daar in de instellingen van GameUnite “{action}”.",
   "launch.remote.no_streamer": "Sunshine of Apollo antwoordt niet op {host}. Controleer of het daar draait en probeer opnieuw.",
   "launch.remote.refused": "{host} weigerde het spel te starten: {message}",
+  "launch.remote.busy": "{game} is al open op {host}. Start dat spel om ernaar terug te gaan, sluit het af en probeer opnieuw.",
   "launch.remote.no_client": "{client} is niet geïnstalleerd op dit apparaat. Installeer het, koppel het met {host} en probeer opnieuw.",
   "launch.remote.not_started": "Het spel is niet gestart op {host}. Open {client} en controleer of deze pc daar gekoppeld is (geen slotje erop), en probeer opnieuw.",
   "launch.remote.next": "De volgende poging gebruikt {next}.",

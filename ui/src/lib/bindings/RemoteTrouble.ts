@@ -3,4 +3,4 @@
 /**
  * Why a game did not start on its host; the interface has a sentence for each.
  */
-export type RemoteTrouble = "asleep" | "not_ready" | "no_streamer" | "refused" | "no_client" | "not_started" | "other";
+export type RemoteTrouble = "asleep" | "not_ready" | "no_streamer" | "refused" | "busy" | "no_client" | "not_started" | "other";

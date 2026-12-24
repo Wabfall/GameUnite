@@ -243,7 +243,8 @@ pub fn downloads(hosts: &[PairedHost], secrets: &dyn Secrets) -> Vec<HostDownloa
                 error: None,
             },
             Err(e) => {
-                tracing::warn!("downloads of {}: {e:#}", host.name);
+                // Asked every few seconds: a PC that is off would fill the log.
+                tracing::debug!("downloads of {}: {e:#}", host.name);
                 HostDownloads {
                     host: host.clone(),
                     downloads: None,

@@ -1,5 +1,7 @@
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { request } from "node:https";
-import { expect, test } from "../app";
+import { BRIDGE, bridgeEnv, EXE, expect, test } from "../app";
 
 /** Free port of this worker for the host's HTTPS server (the bridge uses 9400 + 20 × index). */
 const HOST_PORT = 47900 + Number(process.env.TEST_PARALLEL_INDEX ?? 0);
@@ -46,6 +48,46 @@ test.describe("remote play host", () => {
     // A page that loads after the request: the event is gone, only the core still has the code.
     await gu.page.reload();
     await expect(code).toHaveText(before ?? "", { timeout: 20_000 });
+  });
+});
+
+/** Apollo starts `--stream-session` in a group of programs and ends the group with the stream. On
+ * Windows the group is a job: `stream_session.rs` tests it. */
+test.describe("a stream on a PC where GameUnite is closed", () => {
+  test.skip(!BRIDGE, "process groups");
+  test.use({ settings: { remote: { hostEnabled: true, port: HOST_PORT } } });
+
+  test("opens GameUnite, which stays when the stream ends", async ({ gu }) => {
+    const answers = () => pairStart("Mac de test").catch(() => 0);
+    await expect.poll(answers, { timeout: 20_000 }).toBeGreaterThan(0);
+    gu.quitting = true;
+    const gone = once(gu.child, "exit");
+    gu.child.kill("SIGKILL");
+    await gone;
+    expect(await answers()).toBe(0);
+
+    const port = 9700 + Number(process.env.TEST_PARALLEL_INDEX ?? 0);
+    const stream = spawn(EXE, ["--stream-session"], {
+      env: bridgeEnv(gu.fx, port),
+      detached: true,
+      stdio: "ignore",
+    });
+    let opened = 0;
+    try {
+      await expect.poll(answers, { timeout: 30_000 }).toBeGreaterThan(0);
+      expect(stream.exitCode, "the stream shows the interface until it is left").toBeNull();
+      opened = Number(await (await fetch(`http://127.0.0.1:${port}/__e2e/ping`)).text());
+      expect(opened).not.toBe(stream.pid);
+
+      const ended = once(stream, "exit");
+      process.kill(-stream.pid!, "SIGKILL");
+      await ended;
+      await gu.page.waitForTimeout(1_000);
+      expect(await answers(), "GameUnite still answers the other devices").toBeGreaterThan(0);
+    } finally {
+      if (stream.exitCode === null && stream.signalCode === null) process.kill(-stream.pid!, "SIGKILL");
+      if (opened) process.kill(opened, "SIGKILL");
+    }
   });
 });
 

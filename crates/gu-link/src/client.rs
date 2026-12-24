@@ -284,7 +284,15 @@ impl LinkClient {
             .json(&serde_json::json!({ "game": game }))
             .send()?;
         if !response.status().is_success() {
-            return Err(anyhow!("the host refused to play: {}", response.status()));
+            let status = response.status();
+            let said = response
+                .json::<serde_json::Value>()
+                .ok()
+                .and_then(|v| v["error"].as_str().map(str::to_string));
+            return Err(match said {
+                Some(message) => anyhow!(message),
+                None => anyhow!("the host refused to play: {status}"),
+            });
         }
         Ok(())
     }
@@ -412,7 +420,10 @@ mod tests {
             (game == "7" && kind == "cover").then(|| PathBuf::from("cover.png"))
         }
 
-        fn play(&self, _req: PlayRequest) -> Result<(), server::ApiError> {
+        fn play(&self, req: PlayRequest) -> Result<(), server::ApiError> {
+            if req.game == "8" {
+                return Err(server::ApiError::conflict("Celeste is already running"));
+            }
             Ok(())
         }
 
@@ -523,6 +534,12 @@ mod tests {
         with_token.install("7").unwrap();
         assert_eq!(host.installed.lock().unwrap().as_slice(), ["7"]);
 
+        with_token.play("7").unwrap();
+        assert_eq!(
+            with_token.play("8").unwrap_err().to_string(),
+            "Celeste is already running",
+            "the host's own words, which name the game"
+        );
         let refused = with_token.install("9").unwrap_err().to_string();
         assert!(refused.contains("unknown game"), "{refused}");
     }

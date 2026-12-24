@@ -151,7 +151,11 @@ pub fn run() {
     // Apollo/Sunshine starts this process first; GameUnite is usually already running.
     #[cfg(desktop)]
     if args.first().is_some_and(|a| a == "--stream-session") {
-        std::process::exit(stream_session::run(&paths));
+        // The streamer shows nothing of what it starts: only the log tells why a stream ended.
+        let log = init_logging(&paths.log_dir);
+        let code = stream_session::run(&paths);
+        drop(log);
+        std::process::exit(code);
     }
     #[cfg(desktop)]
     let cli = match gu_app::cli::parse_flags(&args) {

@@ -117,6 +117,7 @@
   "launch.remote.not_ready": "{host} 尚未准备好串流。请在该电脑的 GameUnite 设置中选择“{action}”。",
   "launch.remote.no_streamer": "{host} 上的 Sunshine 或 Apollo 没有响应。请确认它正在运行，然后重试。",
   "launch.remote.refused": "{host} 拒绝启动游戏：{message}",
+  "launch.remote.busy": "{game} 已在 {host} 上运行。启动该游戏即可返回，退出后再重试。",
   "launch.remote.no_client": "此设备未安装 {client}。请安装并与 {host} 配对，然后重试。",
   "launch.remote.not_started": "游戏没有在 {host} 上启动。请打开 {client}，确认这台电脑已配对（没有锁形图标），然后重试。",
   "launch.remote.next": "下次将使用 {next}。",

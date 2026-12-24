@@ -42,7 +42,16 @@ could not run them.
 8. [ ] **Apollo/Sunshine stopped** — stop Apollo or Sunshine on the PC, then press "Play on <host>":
    a clear error card says the streaming server did not answer, and GameUnite stays usable.
    *(for Wabfall: needs the handheld / the S24 and the PC)*
-9. [ ] **Repeat on the S24** — pair the S24 with the PC and repeat steps 2, 3, 5 and 6.
+9. [ ] **GameUnite closed on an awake PC** — quit GameUnite on the PC (tray icon too) and press
+   "Play on <host>": the stream opens, GameUnite starts there, then the game. Quit the game:
+   GameUnite is still open on the PC (task manager), and the next Play is as fast as in step 2.
+   *(for Wabfall: needs the handheld / the S24 and the PC)*
+10. [ ] **A session already open** — stream "Desktop" from Moonlight, leave it without quitting,
+   then press "Play on <host>": Moonlight asks once to quit it, then the game starts. The same with
+   a "GameUnite" session left open: no question. With another game left running on the PC: its name
+   is given and it goes on.
+   *(for Wabfall: needs the handheld / the S24 and the PC)*
+11. [ ] **Repeat on the S24** — pair the S24 with the PC and repeat steps 2, 3, 5, 6, 9 and 10.
    *(for Wabfall: needs the handheld / the S24 and the PC)*
 
 Known limits of this PR:

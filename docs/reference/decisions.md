@@ -417,3 +417,11 @@ FR: En plein écran, le premier balayage ne fait que ramener la barre d'Android,
 The nine digits are drawn as on a telephone, and each is also a button of the controller, placed like the digits: LB, ↑ and RB on the first row, ←, A and → on the second, X, ↓ and Y on the third. A code chosen with the fingers works with the controller, and the codes chosen before still work. Turned down: a code of buttons only, which nobody could type on a screen, and digits to reach one by one with the arrows, which show the code to the room.
 
 FR: Les neuf chiffres sont disposés comme sur un téléphone, et chacun est aussi un bouton de la manette, placé comme les chiffres : LB, ↑ et RB sur la première ligne, ←, A et → sur la deuxième, X, ↓ et Y sur la troisième. Un code choisi au doigt marche à la manette, et les codes déjà choisis marchent encore. Écarté : un code fait seulement de boutons, impossible à taper sur un écran, et des chiffres à atteindre un par un avec les flèches, ce qui montre le code à toute la pièce.
+
+## D53 · The stream opens a closed GameUnite · Le flux ouvre un GameUnite fermé
+
+2026-12-24 · Remote play
+
+A PC that is awake with GameUnite closed is not asleep: Moonlight opens the PC's streamer, the streamer opens GameUnite, and GameUnite is then asked for the game. GameUnite starts outside the streamer's group of programs, so that it does not close with the stream. Turned down: turning on "Start with Windows" for the player, which is theirs to choose and does not help after GameUnite was closed, and a message asking to open GameUnite on the PC, which nobody is in front of.
+
+FR: Un PC allumé où GameUnite est fermé n'est pas en veille : Moonlight ouvre le logiciel de diffusion du PC, celui-ci ouvre GameUnite, à qui le jeu est alors demandé. GameUnite démarre en dehors du groupe de programmes du logiciel de diffusion, pour ne pas se fermer avec le flux. Écarté : activer « Démarrer avec Windows » à la place du joueur, car c'est son choix et ça n'aide pas quand GameUnite a été fermé, et un message demandant d'ouvrir GameUnite sur le PC, devant lequel il n'y a personne.

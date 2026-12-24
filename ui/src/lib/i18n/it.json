@@ -117,6 +117,7 @@
   "launch.remote.not_ready": "{host} non è pronto per lo streaming. Su quel PC, nelle impostazioni di GameUnite, scegli “{action}”.",
   "launch.remote.no_streamer": "Sunshine o Apollo non risponde su {host}. Controlla che lì sia avviato, poi riprova.",
   "launch.remote.refused": "{host} ha rifiutato di avviare il gioco: {message}",
+  "launch.remote.busy": "{game} è già aperto su {host}. Avvia quel gioco per tornarci, chiudilo, poi riprova.",
   "launch.remote.no_client": "{client} non è installato su questo dispositivo. Installalo, associalo a {host}, poi riprova.",
   "launch.remote.not_started": "Il gioco non si è avviato su {host}. Apri {client} e controlla che questo PC sia associato (senza lucchetto), poi riprova.",
   "launch.remote.next": "Il prossimo tentativo userà {next}.",
