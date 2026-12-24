@@ -717,6 +717,22 @@
       width: 100%;
     }
   }
+  /* Its title is in the middle: no room kept for a Back button. */
+  :global(:root[data-format="salon"] .page) .setup-shell {
+    padding-top: 0;
+    gap: 0;
+  }
+  /* A TV: drawn for 1280 × 720, everything fits in sight. */
+  :global(:root[data-format="salon"]) .setup:not(.touch) .setup-body {
+    gap: 18px;
+    padding: 32px 72px 10px;
+  }
+  :global(:root[data-format="salon"]) .setup:not(.touch) .setup-actions {
+    padding-bottom: 64px;
+  }
+  :global(:root[data-format="salon"]) .setup:not(.touch) .setup-journey {
+    bottom: 28px;
+  }
   /* A phone with a pad: the bar of buttons says Back and Skip. */
   :global(:root[data-pad][data-format="narrow"]) .setup-actions .btn.ghost {
     display: none;
@@ -864,11 +880,13 @@
   .setup :global(.pill) {
     /* As wide as its word: a line's label keeps the room (salon.css gives every span 9em). */
     min-width: 0;
+    height: auto;
     flex: none;
     padding: 4px 10px;
     border-radius: 999px;
     font-size: calc(12px * var(--fs));
     font-weight: 600;
+    line-height: 1.4;
     background: rgba(var(--fg-rgb), 0.12);
     color: rgba(var(--fg-rgb), 0.86);
   }

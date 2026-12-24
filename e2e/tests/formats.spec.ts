@@ -25,9 +25,28 @@ test.describe("landscape formats", () => {
     expect(tab).toBeLessThan(15);
   });
 
-  test("salon is unchanged at 1600 × 900", async ({ gu }) => {
-    await expect(gu.page.locator("html")).toHaveAttribute("data-format", "salon");
-    expect(await px(gu, ".top .tab", "font-size")).toBe(15);
+  test("a TV shows the page drawn for 1280 × 720, larger: the same part of the screen in 4K", async ({ gu }) => {
+    const html = gu.page.locator("html");
+    const share = async (width: number, height: number) => {
+      await gu.page.setViewportSize({ width, height });
+      await expect(html).toHaveCSS("font-size", `${(16 * height) / 720}px`);
+      const tile = (await gu.view.locator(".lane .tile").first().boundingBox())!;
+      return { tab: (await px(gu, ".top .tab", "font-size")) / height, tile: tile.width / width };
+    };
+    await expect(html).toHaveAttribute("data-format", "salon");
+    const tv = await share(1600, 900);
+    expect(tv.tab).toBeCloseTo(15 / 720, 4);
+    const big = await share(3840, 2160);
+    expect(big.tab).toBeCloseTo(tv.tab, 4);
+    expect(big.tile).toBeCloseTo(tv.tile, 3);
+  });
+
+  test("a tablet keeps its sizes, whatever its screen", async ({ gu }) => {
+    const cdp = await gu.page.context().newCDPSession(gu.page);
+    await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 2 });
+    await gu.page.setViewportSize({ width: 1600, height: 1000 });
+    await expect(gu.page.locator("html")).toHaveAttribute("data-tablet", "");
+    await expect(gu.page.locator("html")).toHaveCSS("font-size", "16px");
   });
 });
 

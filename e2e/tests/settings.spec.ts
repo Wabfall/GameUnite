@@ -159,13 +159,18 @@ test.describe("controls", () => {
 
   test("glyphs: those of the connected controller", async ({ gu }) => {
     const hints = gu.page.locator(".hints");
+    await gu.tab("systems");
+    await gu.view.locator('.fx[data-sys="snes"]').click();
     await gu.emit("pad_changed", { kind: "playstation", name: "DualShock 4", connected: true });
-    await expect(gu.page.locator(".pad")).toContainText("DualShock 4");
     await expect(hints.locator(".hint", { hasText: "Ouvrir" }).locator("b")).toHaveText("✕");
     await expect(hints.locator(".hint", { hasText: "Retour" }).locator("b")).toHaveText("○");
     await gu.emit("pad_changed", { kind: "nintendo", name: "Pro Controller", connected: true });
     // Nintendo: A (right) confirms by default.
     await expect(hints.locator(".hint", { hasText: "Ouvrir" }).locator("b")).toHaveText("A");
+    // A handheld also says its name, a TV does not.
+    await expect(gu.page.locator(".pad")).toHaveCount(0);
+    await gu.page.setViewportSize({ width: 960, height: 540 });
+    await expect(gu.page.locator(".pad")).toContainText("Pro Controller");
     await gu.emit("pad_changed", { kind: "xbox", name: "Xbox", connected: false });
     await expect(gu.page.locator(".pad")).not.toContainText("Pro Controller");
   });
@@ -192,7 +197,8 @@ test.describe("third-party licenses", () => {
 test.describe("manual", () => {
   test("the PDF manual opens from the game page and closes with B", async ({ gu }) => {
     await gu.nav("accept");
-    await gu.view.locator('[data-act="manual"]').click();
+    await gu.view.locator('[data-act="options"]').click();
+    await gu.modal.locator('[data-opt="manual"]').click();
     await expect(gu.page.locator(".manual-bar")).toHaveText("Page 1 sur 1", { timeout: 15_000 });
     const drawn = await gu.page.locator(".manual canvas").evaluate((c) => (c as HTMLCanvasElement).width);
     expect(drawn).toBeGreaterThan(0);

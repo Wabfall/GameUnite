@@ -1,10 +1,12 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
+import { scaleWithTheScreen } from "./px-to-rem.ts";
 
 export default defineConfig({
   plugins: [svelte()],
   clearScreen: false,
+  css: { postcss: { plugins: [scaleWithTheScreen()] } },
   server: { port: 5173, strictPort: true },
   // Styles also for WebKit (macOS, Linux): with Chromium alone the minifier kept only one of
   // `backdrop-filter` and its `-webkit-` name. See also src/lib/blur.test.ts.

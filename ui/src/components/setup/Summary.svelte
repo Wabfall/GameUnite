@@ -201,6 +201,9 @@
     color: var(--fg-dim);
     text-align: center;
   }
+  :global(:root[data-format="salon"] .setup:not(.touch)) .fact b {
+    font-size: calc(38px * var(--fs));
+  }
   .fact.warn b {
     color: #ffc266;
   }

@@ -15,12 +15,17 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 - The filter says how many games it leaves, and is cleared with one button at its top.
 - A game that cannot start says why in one line; the paths tried are behind "See the details".
 - A game opened from a PC has its picture on the whole screen of a phone or a tablet while it starts.
+- TV and PC: the pages are the new ones of tablets, drawn larger, and fill a 1080p and a 4K screen the same way. What is selected has a ring around it, and there are fewer hints at the bottom.
+- TV and PC: the home has Play and the heart under the game selected, one press up from the first row, with when it was last played and for how long.
+- TV and PC: a game's emulator, quality, disc and manual moved to the Options button of its page.
 - Tablets a little lower than 760 points, such as 11-inch ones, have the tablet screens too.
 
 ### Fixed
 
 - Turning a phone with a controller keeps the console that was selected.
 - The filter fits the screen of a handheld.
+- With a controller, the filter opens on its first choice, and the emulators on the first emulator.
+- The line selected while editing a game can be read again on a TV.
 - By touch, the home no longer jumps back to its top when an import ends while it is scrolled.
 
 ## 0.5.0-rc.8 (release candidate, 24 December 2026)

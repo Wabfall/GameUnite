@@ -7,6 +7,7 @@
   const items = $derived.by(() => {
     const all = inDialog() ?? allItems();
     if (ui.phone && ui.padOnly) return inDialog() ?? onPhone(all);
+    if (ui.roomy && !ui.touchOnly) return inDialog() ?? fewer(all);
     if (!ui.touchOnly) return all;
     // A phone's manual is read by its gestures: nothing over the page.
     if (ui.phone && !ui.modal && ui.top?.kind === "manual") return [];
@@ -51,10 +52,18 @@
         ["back", t("hint.close")],
       ];
     }
-    if (!ui.modal && ["setup", "edit", "licenses", "scraper"].includes(top ?? "")) return all;
+    return fewer(all);
+  }
+
+  /** What a player looks for first. The rest is in the options, and its buttons still work. */
+  function fewer(all: [Action, string][]): [Action, string][] {
+    const top = ui.top?.kind;
+    if (!ui.modal && ["setup", "edit", "manual", "licenses", "scraper"].includes(top ?? "")) return all;
     const own = new Set<Action>(ui.extraHints.map(([a]) => a));
     const drop = new Set<Action>(["letters"]);
-    if (!ui.focus.key && ui.modal?.kind !== "text") drop.add("sound");
+    // On a TV the video of what is selected plays: its sound is one press away.
+    const heard = ui.roomy && (ui.focus.hasVideo || top === "game");
+    if (!ui.focus.key && ui.modal?.kind !== "text" && !heard) drop.add("sound");
     if (!ui.modal && !ui.pages.length) drop.add("back").add("favorite");
     const order: Action[] = ["accept", "favorite", "menu", "sound", "tabs", "back"];
     return all
@@ -127,7 +136,7 @@
 </script>
 
 {#if !ui.touchOnly || items.length}<div class="bottom-shade"></div>{/if}
-{#if !ui.touchOnly}
+{#if !ui.touchOnly && !ui.roomy}
   <div class="pad">{ui.pad ? t("pad.connected", { name: ui.pad.name }) : t("pad.keyboard")}</div>
 {/if}
 <!-- Each hint is also a button: a tap sends the same command as the gamepad (phones, tablets). -->
@@ -140,7 +149,7 @@
       tabindex="-1"
       onclick={() => ui.sendNav?.(navForAction(action))}
     >
-      {#if !ui.touchOnly}{#if ui.phone}{#each glyph(ui.glyphs, action).split(" ") as key, i (i)}<b>
+      {#if !ui.touchOnly}{#if ui.paged}{#each glyph(ui.glyphs, action).split(" ") as key, i (i)}<b>
               {key}
             </b>{/each}{:else}<b>{glyph(ui.glyphs, action)}</b>{/if}{/if}{label}
     </button>

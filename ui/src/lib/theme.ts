@@ -17,6 +17,21 @@ export function fontFaces(view: Pick<ThemeView, "fonts">, base = MEDIA_BASE): st
 
 let applied: string[] = [];
 
+/** The focus of a theme that says nothing of it: Salon's, a ring around what is selected. */
+const RING: Record<string, string> = {
+  "--focus-scale": "1.1",
+  "--focus-tilt": "1",
+  "--focus-glow": "transparent",
+  "--focus-outline": "0px",
+  "--focus-shadow": "0.6",
+  "--focus-anim": "none",
+};
+
+/** False when the theme draws its own focus (zoom, glow, outline, bounce): it keeps it. */
+export function hasRing(vars: ThemeView["vars"]): boolean {
+  return Object.entries(RING).every(([k, v]) => (vars[k] ?? v) === v);
+}
+
 function style(doc: Document, id: string, text: string): void {
   let el = doc.getElementById(id) as HTMLStyleElement | null;
   if (!el) {
@@ -40,6 +55,7 @@ export function applyTheme(view: ThemeView, doc: Document = document): void {
   }
   style(doc, "gu-theme-fonts", fontFaces(view));
   style(doc, "gu-theme-css", view.css ?? "");
+  root.toggleAttribute("data-ring", hasRing(view.vars));
   doc.body.classList.toggle("reduced", view.reducedMotion);
   doc.body.dataset.theme = view.id;
   doc.body.dataset.layout = view.theme.layout ?? "rows";

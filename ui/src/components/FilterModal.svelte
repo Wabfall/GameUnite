@@ -65,13 +65,6 @@
 </script>
 
 <div class="panel filter-modal" role="dialog" aria-label={t("filter.title")}>
-  <header>
-    <h2>{t("filter.title")}</h2>
-    <button class="fx chipb plain" data-act="clear" tabindex="-1" onclick={() => ctl.setFilter(emptyFilter())}>
-      {t("filter.reset")}
-    </button>
-  </header>
-
   <div class="filter-body">
     <section>
       <h3>{t("filter.sort")}</h3>
@@ -172,4 +165,12 @@
   <button class="fx btn cta" data-act="show" tabindex="-1" onclick={() => ui.closeModal()}>
     {count === null ? t("common.close") : plural("filter.show", count)}
   </button>
+
+  <!-- Shown at the top; last here, so that a pad starts on the first choice and not on "Clear". -->
+  <header>
+    <h2>{t("filter.title")}</h2>
+    <button class="fx chipb plain" data-act="clear" tabindex="-1" onclick={() => ctl.setFilter(emptyFilter())}>
+      {t("filter.reset")}
+    </button>
+  </header>
 </div>

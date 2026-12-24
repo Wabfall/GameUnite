@@ -151,7 +151,7 @@
   --cell-w: calc(120px * var(--k-page, 1) * var(--k-sys));
   --cover-w: calc(76px * var(--k-page, 1) * var(--k-poster));
 }
-:root[data-tablet] {
+:root[data-format="salon"] {
   --cell-gap: 14px;
   --cell-w: calc(150px * var(--k-page, 1) * var(--k-sys));
   --cover-w: calc(106px * var(--k-page, 1) * var(--k-poster));
@@ -186,10 +186,10 @@
   line-height: 1.12;
   letter-spacing: 0;
 }
-:root[data-tablet] .grid .tile:is(.sys, .coll) {
+:root[data-format="salon"] .grid .tile:is(.sys, .coll) {
   border-radius: calc(12px * var(--rk));
 }
-:root[data-tablet] .grid .tile:is(.sys, .coll) :is(.tname, .cname) {
+:root[data-format="salon"] .grid .tile:is(.sys, .coll) :is(.tname, .cname) {
   left: 12px;
   bottom: 10px;
   font-size: calc(15px * var(--fs));
@@ -249,7 +249,7 @@
   margin: 0;
   font-size: calc(17px * var(--fs));
 }
-:root[data-tablet] .sect h2 {
+:root[data-format="salon"] .sect h2 {
   font-size: calc(19px * var(--fs));
 }
 :root[data-format="narrow"] .page:not(.sub) .inner {
@@ -293,18 +293,18 @@
 :root[data-format="pocket"] .ruler::before {
   display: none;
 }
-:root[data-tablet] .page .inner {
+:root[data-format="salon"] .page .inner {
   gap: 20px;
   padding-top: calc(92px + env(safe-area-inset-top, 0px));
 }
-:root[data-tablet] .page .p-head h1 {
+:root[data-format="salon"] .page .p-head h1 {
   font-size: calc(36px * var(--fs));
   line-height: 1.15;
 }
 :root[data-paged] .chips.line {
   gap: 8px;
 }
-:root:is([data-format="pocket"], [data-tablet]) .chips.line .chipb {
+:root:is([data-format="pocket"], [data-format="salon"]) .chips.line .chipb {
   position: relative;
   height: 34px;
   min-height: 0;
@@ -320,7 +320,7 @@
   position: absolute;
   inset: -5px 0;
 }
-:root:is([data-format="pocket"], [data-tablet]) .chips.line .chipb:is(.on, .f) {
+:root:is([data-format="pocket"], [data-format="salon"]) .chips.line .chipb:is(.on, .f) {
   background: var(--fg);
   color: var(--ink);
 }
@@ -333,42 +333,42 @@
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
-:root[data-tablet] .meta .sort-line,
-:root[data-tablet] .meta .sort-line + .dot::before {
+:root[data-format="salon"] .meta .sort-line,
+:root[data-format="salon"] .meta .sort-line + .dot::before {
   display: none;
 }
-:root[data-tablet] .page-opts {
+:root[data-format="salon"] .page-opts {
   top: calc(env(safe-area-inset-top, 0px) + 24px);
   right: calc(env(safe-area-inset-right, 0px) + 36px);
 }
 /* The letters start under the options. */
-:root:is([data-format="pocket"], [data-tablet]) .page.sub:has(.page-opts) .ruler {
+:root:is([data-format="pocket"], [data-format="salon"]) .page.sub:has(.page-opts) .ruler {
   top: calc(72px + env(safe-area-inset-top, 0px));
 }
-:root[data-tablet] .page-back {
+:root[data-format="salon"] .page-back {
   top: calc(env(safe-area-inset-top, 0px) + 24px);
   left: calc(env(safe-area-inset-left, 0px) + 36px);
 }
 
 /* The letters, thin, along the edge. */
-:root[data-tablet] .ruler {
+:root[data-format="salon"] .ruler {
   right: env(safe-area-inset-right, 0px);
   top: calc(96px + env(safe-area-inset-top, 0px));
   bottom: calc(24px + env(safe-area-inset-bottom, 0px));
   width: 44px;
   padding: 0;
 }
-:root[data-tablet] .ruler span {
+:root[data-format="salon"] .ruler span {
   margin: 0 12px 0 auto;
   font-size: calc(12px * min(var(--fs), 1.15));
 }
-:root[data-tablet] .ruler span.on {
+:root[data-format="salon"] .ruler span.on {
   background: none;
   color: var(--fg);
   font-size: calc(14px * min(var(--fs), 1.15));
   font-weight: 800;
 }
-:root[data-tablet] .ruler span.none {
+:root[data-format="salon"] .ruler span.none {
   color: rgba(var(--fg-rgb), 0.34);
 }
 
@@ -378,7 +378,7 @@
   padding-top: calc(12px + env(safe-area-inset-top, 0px));
   padding-bottom: calc(40px + var(--keys-h, 0px) + env(safe-area-inset-bottom, 0px));
 }
-:root[data-tablet] .page.sub .inner:is(.settings, .downloads) {
+:root[data-format="salon"] .page.sub .inner:is(.settings, .downloads) {
   padding-top: calc(24px + env(safe-area-inset-top, 0px));
 }
 :root[data-paged] .page.sub .inner:is(.settings, .downloads) > .p-head {
@@ -395,7 +395,7 @@
   font: 700 calc(20px * var(--fs)) / 1.2 var(--display);
   letter-spacing: -0.01em;
 }
-:root[data-tablet] .page.sub .inner:is(.settings, .downloads) > .p-head > h1 {
+:root[data-format="salon"] .page.sub .inner:is(.settings, .downloads) > .p-head > h1 {
   margin-left: calc(env(safe-area-inset-left, 0px) + 92px - var(--gl));
   font-size: calc(26px * var(--fs));
 }
@@ -535,13 +535,13 @@
 :root[data-paged] .set-item > .toggle.on::after {
   transform: translateX(20px);
 }
-:root[data-tablet] .settings .set-item {
+:root[data-format="salon"] .settings .set-item {
   min-height: 54px;
   padding: 8px 14px;
   gap: 12px;
   font-size: calc(15px * var(--fs));
 }
-:root[data-tablet] .settings .set-item small {
+:root[data-format="salon"] .settings .set-item small {
   font-size: calc(14px * var(--fs));
 }
 /* A folder and what is in it; what an emulator lets GameUnite do. */
@@ -602,29 +602,29 @@
 }
 
 /* ---------- the settings of a tablet: the sections, then the lines of one ---------- */
-:root[data-tablet] .settings .set-cols.main {
+:root[data-format="salon"] .settings .set-cols.main {
   grid-template-columns: 340px minmax(0, 1fr);
   gap: 44px;
 }
-:root[data-tablet] .set-nav {
+:root[data-format="salon"] .set-nav {
   gap: 2px;
 }
-:root[data-tablet] .settings .set-nav .set-sec {
+:root[data-format="salon"] .settings .set-nav .set-sec {
   min-height: 44px;
   padding: 4px 14px 4px 8px;
   gap: 12px;
   border-radius: calc(12px * var(--rk));
   font-size: calc(15px * var(--fs));
 }
-:root[data-tablet] .settings .set-nav .set-sec .ico {
+:root[data-format="salon"] .settings .set-nav .set-sec .ico {
   width: 32px;
   height: 32px;
 }
-:root[data-tablet] .settings .set-nav .set-sec .ico svg {
+:root[data-format="salon"] .settings .set-nav .set-sec .ico svg {
   width: 17px;
   height: 17px;
 }
-:root[data-tablet] .set-nav .set-sec small {
+:root[data-format="salon"] .set-nav .set-sec small {
   flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
@@ -635,45 +635,45 @@
   font-weight: 400;
   color: rgba(var(--fg-rgb), 0.74);
 }
-:root[data-tablet] .set-nav .set-sec .t {
+:root[data-format="salon"] .set-nav .set-sec .t {
   flex: 0 1 auto;
 }
-:root[data-tablet] .set-nav .set-sec.on {
+:root[data-format="salon"] .set-nav .set-sec.on {
   background: rgba(var(--fg-rgb), 0.16);
   color: var(--fg);
 }
-:root[data-tablet] .set-nav .set-sec.f {
+:root[data-format="salon"] .set-nav .set-sec.f {
   box-shadow: none;
   outline: 3px solid var(--accent);
   outline-offset: 0;
 }
-:root[data-tablet] .settings .set-group {
+:root[data-format="salon"] .settings .set-group {
   padding: 14px 14px 4px;
   font-size: calc(13px * var(--fs));
   color: rgba(var(--fg-rgb), 0.74);
 }
-:root[data-tablet] .set-head h2 {
+:root[data-format="salon"] .set-head h2 {
   font: 700 calc(24px * var(--fs)) / 1.2 var(--display);
 }
-:root[data-tablet] .set-head p {
+:root[data-format="salon"] .set-head p {
   margin: 4px 0 14px;
   font-size: calc(14px * var(--fs));
 }
-:root[data-tablet] .set-cols .set-panel {
+:root[data-format="salon"] .set-cols .set-panel {
   /* Room for the ring, taken back outside. */
   margin: -4px;
   padding: 4px;
 }
 /* The volume on its line. */
-:root[data-tablet] .set-item.vol {
+:root[data-format="salon"] .set-item.vol {
   flex-wrap: nowrap;
 }
-:root[data-tablet] .set-item.vol > input[type="range"] {
+:root[data-format="salon"] .set-item.vol > input[type="range"] {
   flex: 0 1 220px;
   order: 1;
   margin-left: auto;
 }
-:root[data-tablet] .set-item.vol > small {
+:root[data-format="salon"] .set-item.vol > small {
   order: 2;
   min-width: 3.4em;
   margin-left: 0;
@@ -720,7 +720,7 @@
   letter-spacing: -0.01em;
 }
 /* A sheet floats a little over the edge. */
-:root:is([data-format="narrow"], [data-tablet]) .modal-wrap:not(:has(> .code-modal)),
+:root:is([data-format="narrow"], [data-format="salon"]) .modal-wrap:not(:has(> .code-modal)),
 :root[data-format="pocket"] .modal-wrap:not(.drawer, :has(> .code-modal)) {
   padding: 8px max(8px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px))
     max(8px, env(safe-area-inset-left, 0px));
@@ -733,16 +733,18 @@
   padding: 24px 16px 16px;
   border-radius: calc(28px * var(--rk));
 }
-:root:is([data-format="narrow"], [data-tablet]) .modal-wrap.drawer > .panel {
+:root:is([data-format="narrow"], [data-format="salon"]) .modal-wrap.drawer > .panel {
   padding: 24px 8px 10px;
   border-radius: calc(28px * var(--rk));
 }
-/* The options of a tablet: in the corner their button is in. */
-:root[data-tablet] .modal-wrap.corner {
+/* The options of a tablet: in the corner their button is in. A TV opens every choice there. */
+:root[data-format="salon"] .modal-wrap.corner,
+:root[data-format="salon"]:not([data-touch]) .modal-wrap.drawer {
   place-items: start end;
   padding: calc(84px + env(safe-area-inset-top, 0px)) calc(24px + env(safe-area-inset-right, 0px)) 24px 24px;
 }
-:root[data-tablet] .modal-wrap.corner > .panel {
+:root[data-format="salon"] .modal-wrap.corner > .panel,
+:root[data-format="salon"]:not([data-touch]) .modal-wrap.drawer > .panel {
   place-self: start end;
   width: 340px;
   height: auto;
@@ -751,19 +753,24 @@
   border-radius: calc(24px * var(--rk));
   animation: none;
 }
-:root[data-tablet] .modal-wrap.corner > .panel::before {
+:root[data-format="salon"] .modal-wrap.corner > .panel::before {
   display: none;
 }
-:root[data-tablet] .corner .opts {
+:root[data-format="salon"] .corner .opts {
   gap: 0;
 }
 
 /* ---------- filter and sort ---------- */
 .filter-modal > header {
+  order: -1;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+/* A sheet's handle stays over the title. */
+.filter-modal::before {
+  order: -2;
 }
 .chipb.plain:not(.f) {
   background: none;
@@ -792,10 +799,16 @@
   flex: none;
   align-self: flex-start;
 }
-:root[data-touch] .filter-modal > .cta,
-:root[data-touch] .launch-error > .actions > .cta {
+:root:is([data-touch], [data-format="salon"]) .filter-modal > .cta,
+:root:is([data-touch], [data-format="salon"]) .launch-error > .actions > .cta {
   background: var(--accent);
   color: var(--on-accent);
+}
+/* On a TV, the ring says which one is selected: the main one is light already. */
+:root[data-format="salon"]:not([data-touch]) .modal-wrap .btn.f {
+  transform: none;
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
 }
 :root[data-paged] .filter-modal {
   gap: 12px;

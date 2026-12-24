@@ -60,7 +60,7 @@ test.describe("néon theme", () => {
     await gu.page.waitForTimeout(1200);
     await shot(gu, "systems");
 
-    await gu.nav("down", "accept");
+    await gu.view.locator('.fx[data-sys="snes"]').click();
     await expect(gu.view).toHaveAttribute("data-system", "snes");
     await expect
       .poll(() => gu.view.evaluate((el) => getComputedStyle(el).getPropertyValue("--accent").trim()))

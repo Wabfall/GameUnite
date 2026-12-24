@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { screenFormat } from "./screen";
+import { rootSize, screenFormat } from "./screen";
 
 describe("screenFormat", () => {
   it("devices of the mockups", () => {
@@ -31,5 +31,24 @@ describe("screenFormat", () => {
     expect(screenFormat(1000, 480)).toBe("medium");
     expect(screenFormat(1000, 759)).toBe("medium");
     expect(screenFormat(1000, 760)).toBe("salon");
+  });
+});
+
+describe("rootSize", () => {
+  it("a TV shows the page of 1280 × 720 larger, whatever its size", () => {
+    expect(rootSize(1280, 760, true)).toBe(16);
+    expect(rootSize(1600, 900, true)).toBe(20);
+    expect(rootSize(1920, 1080, true)).toBe(24);
+    expect(rootSize(3840, 2160, true)).toBe(48);
+  });
+
+  it("the shorter side decides, and nothing gets smaller than drawn", () => {
+    expect(rootSize(3440, 1440, true)).toBe(32); // very wide screen
+    expect(rootSize(1000, 1600, true)).toBe(16); // window upright
+  });
+
+  it("what is held in the hands keeps its size", () => {
+    expect(rootSize(1280, 800, false)).toBe(16);
+    expect(rootSize(2560, 1600, false)).toBe(16);
   });
 });

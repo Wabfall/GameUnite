@@ -2,11 +2,11 @@
    (decision D54; mock-ups "Salon plus proche d'Apple TV", validated on 2026-12-24). Loaded last.
    A tablet is `data-tablet` on the root: the salon format with a finger for pointer. */
 
-:root[data-tablet] {
+:root[data-format="salon"] {
   --gl: max(44px, env(safe-area-inset-left, 0px));
   --gr: max(44px, env(safe-area-inset-right, 0px));
 }
-:is(.paged-home, .view.game:has(.pg-in)) {
+:is(.paged-home, .view.game:has(.pg-in), .tv-rows) {
   --lane-gap: 10px;
   --row-gap: 20px;
   --h2: 17px;
@@ -21,16 +21,16 @@
   --poster-w: calc(76px * var(--k-page, 1) * var(--k-poster));
   --sys-w: calc(110px * var(--k-page, 1) * var(--k-sys));
 }
-:root[data-tablet] .view:is(.home, .game) {
+:root[data-format="salon"] .view:is(.home, .game) {
   --tile-w: calc(196px * var(--k-page, 1) * var(--k-tile));
   --poster-w: calc(106px * var(--k-page, 1) * var(--k-poster));
   --sys-w: calc(150px * var(--k-page, 1) * var(--k-sys));
 }
-:root[data-format="pocket"] :is(.paged-home, .view.game:has(.pg-in)) {
+:root[data-format="pocket"] :is(.paged-home, .view.game:has(.pg-in), .tv-rows) {
   --row-gap: 12px;
   --h2: 15px;
 }
-:root[data-tablet] :is(.paged-home, .view.game:has(.pg-in)) {
+:root[data-format="salon"] :is(.paged-home, .view.game:has(.pg-in), .tv-rows) {
   --lane-gap: 14px;
   --row-gap: 24px;
   --h2: 19px;
@@ -194,12 +194,13 @@
   fill: var(--heart);
   stroke: var(--heart);
 }
-/* By touch, the one button that plays is the light one; with a pad, the light one is the selected one. */
-:root[data-touch] :is(.nact, .pg-act) .btn:is(.play, .cta) {
+/* By touch and on a TV, the one button that plays is the light one; on a small screen with a pad, the
+   light one is the selected one. */
+:root:is([data-touch], [data-format="salon"]) :is(.nact, .pg-act) .btn:is(.play, .cta) {
   background: var(--accent);
   color: var(--on-accent);
 }
-:root[data-pad][data-tablet] :is(.nact, .pg-act) .btn.f {
+:root[data-format="salon"]:not([data-touch]) :is(.nact, .pg-act) .btn.f {
   transform: none;
   outline: 3px solid var(--accent);
   outline-offset: 3px;
@@ -260,37 +261,37 @@
 }
 
 /* tablet: the title at the left, and what is known of the game */
-:root[data-tablet] .nfeature {
+:root[data-format="salon"] .nfeature {
   align-items: flex-start;
   gap: 12px;
   min-height: 324px;
   padding-top: 92px;
   text-align: left;
 }
-:root[data-tablet] .nart {
+:root[data-format="salon"] .nart {
   inset: 0 0 auto;
   height: 600px;
   -webkit-mask-image: linear-gradient(180deg, #000 40%, transparent);
   mask-image: linear-gradient(180deg, #000 40%, transparent);
 }
-:root[data-tablet] .nart img {
+:root[data-format="salon"] .nart img {
   object-position: center 30%;
 }
-:root[data-tablet] .nart::after,
-:root[data-tablet] .g-bg::after {
+:root[data-format="salon"] .nart::after,
+:root[data-format="salon"] .g-bg::after {
   background:
     linear-gradient(90deg, rgba(var(--ink-rgb), 0.8), rgba(var(--ink-rgb), 0.56) 36%, rgba(var(--ink-rgb), 0) 64%),
     linear-gradient(180deg, rgba(var(--ink-rgb), 0.2), rgba(var(--ink-rgb), 0) 24%, rgba(var(--ink-rgb), 0.66) 74%);
 }
-:root[data-tablet] .nfeature .hero-logo {
+:root[data-format="salon"] .nfeature .hero-logo {
   max-height: 84px;
   max-width: 360px;
   object-position: left bottom;
 }
-:root[data-tablet] .nfeature .hero-name {
+:root[data-format="salon"] .nfeature .hero-name {
   font-size: calc(44px * var(--fs));
 }
-:root[data-tablet] .nline {
+:root[data-format="salon"] .nline {
   font-size: calc(15px * var(--fs));
 }
 .nfeature .blurb {
@@ -336,17 +337,57 @@
   background: var(--fg);
 }
 
+/* ---------- the home of a TV: the same, over the picture or the video of what is selected ---------- */
+:root[data-format="salon"] {
+  /* The rows start right under Play. */
+  --anchor: calc(var(--anchor-base) - 6.7vh);
+}
+:root[data-format="salon"] .hero {
+  height: calc(var(--anchor) - 12px);
+  max-width: none;
+}
+:root[data-format="salon"] .hero > .nact > .btn {
+  pointer-events: auto;
+}
+:root[data-format="salon"] .hero .hero-logo {
+  max-height: 84px;
+  max-width: 360px;
+}
+:root[data-format="salon"] .hero .hero-name {
+  font-size: calc(44px * var(--fs));
+}
+:root[data-format="salon"] .hero .nline {
+  font-size: calc(15px * var(--fs));
+}
+:root[data-format="salon"] .hero .blurb {
+  max-width: 600px;
+  font-size: calc(15px * var(--fs));
+  line-height: 1.47;
+  color: rgba(var(--on-image-rgb, var(--fg-rgb)), 0.88);
+}
+.hero.past > .nact > .btn {
+  display: none;
+}
+.hero.past .nstats {
+  margin-left: 0;
+}
+:where(:root[data-format="salon"] body[data-view="home"]) .stage::after {
+  background:
+    linear-gradient(90deg, rgba(var(--ink-rgb), 0.8), rgba(var(--ink-rgb), 0.5) 34%, rgba(var(--ink-rgb), 0) 62%),
+    linear-gradient(0deg, var(--ink) 4%, rgba(var(--ink-rgb), 0.8) 40%, rgba(var(--ink-rgb), 0) 66%);
+}
+
 /* ---------- rows ---------- */
 .paged-home {
   overscroll-behavior: contain;
   padding-bottom: calc(40px + var(--keys-h, 0px) + env(safe-area-inset-bottom, 0px));
   box-sizing: border-box;
 }
-:is(.paged-home, .g-more:has(.row-all)) .row {
+:is(.paged-home, .tv-rows, .g-more:has(.row-all)) .row {
   position: relative;
   padding-top: var(--row-gap);
 }
-:is(.paged-home, .g-more:has(.row-all)) .row h2 {
+:is(.paged-home, .tv-rows, .g-more:has(.row-all)) .row h2 {
   display: flex;
   margin: 0 var(--gr) 0 var(--gl);
   padding: 0 0 8px;
@@ -392,30 +433,34 @@
   stroke-linejoin: round;
   opacity: 0.5;
 }
-:is(.paged-home, .g-more:has(.row-all)) .lane {
+:is(.paged-home, .tv-rows, .g-more:has(.row-all)) .lane {
   gap: var(--lane-gap);
   /* Room for the ring around the selected tile, taken back outside. */
   padding: 6px var(--gr) 6px var(--gl);
   margin: -6px 0;
   overscroll-behavior-x: contain;
 }
-.paged-home .row[data-k="continue"] .lane {
+:is(.paged-home, .tv-rows) .row[data-k="continue"] .lane {
   padding-bottom: calc(5px + 1.5em * var(--fs));
 }
-:is(.paged-home, .g-more:has(.row-all)) .tile {
+:is(.paged-home, .tv-rows, .g-more:has(.row-all)) .tile {
   border-radius: calc(10px * var(--rk));
+}
+/* The selected one too, unless the theme draws a focus of its own. */
+:is(.paged-home, .tv-rows, .g-more:has(.row-all)) .tile:not(.f),
+:root[data-ring] :is(.paged-home, .tv-rows, .g-more:has(.row-all)) .tile {
   box-shadow: 0 3px 12px rgba(0, 0, 0, 0.34);
 }
-:is(.paged-home, .g-more:has(.row-all)) .tile.poster {
+:is(.paged-home, .tv-rows, .g-more:has(.row-all)) .tile.poster {
   border-radius: calc(8px * var(--rk));
 }
-:root[data-tablet] :is(.paged-home, .g-more:has(.row-all)) .tile {
+:root[data-format="salon"] :is(.paged-home, .tv-rows, .g-more:has(.row-all)) .tile {
   border-radius: calc(12px * var(--rk));
 }
-.paged-home .tile.sys {
+:is(.paged-home, .tv-rows) .tile.sys {
   aspect-ratio: 16 / 9;
 }
-.paged-home .tile :is(.tname, .cname) {
+:is(.paged-home, .tv-rows) .tile :is(.tname, .cname) {
   left: 9px;
   right: 6px;
   bottom: 7px;
@@ -424,32 +469,32 @@
   line-height: 1.12;
   letter-spacing: 0;
 }
-:root[data-tablet] .paged-home .tile :is(.tname, .cname) {
+:root[data-format="salon"] :is(.paged-home, .tv-rows) .tile :is(.tname, .cname) {
   left: 12px;
   bottom: 10px;
   font-size: calc(15px * var(--fs));
 }
-.paged-home .tile .ccount {
+:is(.paged-home, .tv-rows) .tile .ccount {
   display: none;
 }
-.paged-home .tile .tlogo {
+:is(.paged-home, .tv-rows) .tile .tlogo {
   left: 9px;
   bottom: 8px;
   max-width: 54%;
   max-height: 44%;
 }
-.paged-home .tile.more {
+:is(.paged-home, .tv-rows) .tile.more {
   font-size: calc(13px * var(--fs));
 }
 /* Every one of them is a favourite. */
-.paged-home .row[data-k="favorites"] .heart {
+:is(.paged-home, .tv-rows) .row[data-k="favorites"] .heart {
   display: none;
 }
 /* The covers say their name; under a game to go on with, when it was played. */
-:is(.paged-home, .g-more:has(.row-all)) .cap {
+:is(.paged-home, .tv-rows, .g-more:has(.row-all)) .cap {
   display: none;
 }
-.paged-home .row[data-k="continue"] .cap {
+:is(.paged-home, .tv-rows) .row[data-k="continue"] .cap {
   display: block;
   right: 0;
   top: calc(100% + 5px);
@@ -465,7 +510,8 @@
 :root[data-format="pocket"] .paged-home .row[data-k="continue"] .lane {
   padding-bottom: 6px;
 }
-:root[data-tablet] .tile.f {
+/* A ring, and nothing moves: a theme that draws its own focus keeps it. */
+:root[data-format="salon"][data-ring] .tile.f {
   transform: none;
   outline: 3px solid var(--accent);
   outline-offset: 3px;
@@ -639,34 +685,68 @@
   width: 44px;
   height: 40px;
 }
-:root[data-tablet] .tabs {
+:root[data-format="salon"] .tabs {
   padding: 4px;
 }
-:root[data-tablet] .tab {
+:root[data-format="salon"] .tab {
   height: 44px;
   padding: 0 15px;
   gap: 8px;
 }
-:root[data-tablet] .tab svg {
+:root[data-format="salon"] .tab svg {
   width: 18px;
   height: 18px;
 }
-:root[data-tablet] .top-set {
+:root[data-format="salon"] .top-set {
   width: 48px;
   height: 44px;
   border-radius: calc(22px * var(--rk));
 }
-:root[data-tablet] .tabs .sep {
+:root[data-format="salon"] .tabs .sep {
   display: none;
 }
 @media (orientation: portrait) {
-  :root[data-tablet] .tab {
+  :root[data-format="salon"] .tab {
     padding: 0 12px;
   }
   /* The bar takes the width. */
-  :root[data-tablet] .top .clock {
+  :root[data-format="salon"] .top .clock {
     display: none;
   }
+}
+
+/* ---------- the pad's buttons on a TV: small, over what fades out at the bottom ---------- */
+:root[data-format="salon"]:not([data-touch]) {
+  --keys-h: 44px;
+}
+:root[data-format="salon"] .hints:not(.touch) {
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  gap: 18px;
+  font-size: calc(14px * var(--fs));
+  color: rgba(var(--fg-rgb), 0.86);
+}
+:root[data-format="salon"] .hints:not(.touch) .hint {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+:root[data-format="salon"] .hints:not(.touch) b {
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  margin-right: 7px;
+  border: 0;
+  border-radius: calc(12px * var(--rk));
+  background: rgba(var(--fg-rgb), 0.16);
+  font-size: calc(12px * var(--fs));
+  font-weight: 600;
+  line-height: 1;
+}
+:root[data-format="salon"] .hints:not(.touch) b + b {
+  margin-left: -3px;
+}
+:root[data-format="salon"] .bottom-shade {
+  height: 96px;
 }
 
 /* ---------- lists of an upright phone: consoles three by three, covers four by four ---------- */
@@ -995,7 +1075,7 @@
 :root[data-format="pocket"] .scroller > .g-bg {
   height: 340px;
 }
-:root:is([data-format="pocket"], [data-tablet]) .pg-top {
+:root:is([data-format="pocket"], [data-format="salon"]) .pg-top {
   align-items: flex-start;
   text-align: left;
 }
@@ -1006,81 +1086,103 @@
   max-height: 72px;
   object-position: left bottom;
 }
-:root:is([data-format="pocket"], [data-tablet]) .pg-act > .btn.cta {
+:root:is([data-format="pocket"], [data-format="salon"]) .pg-act > .btn.cta {
   flex: none;
   min-width: 190px;
 }
-:root:is([data-format="pocket"], [data-tablet]) .pg-act > .btn.wide {
+:root:is([data-format="pocket"], [data-format="salon"]) .pg-act > .btn.wide {
   flex: none;
   max-width: 340px;
 }
-:root:is([data-format="pocket"], [data-tablet]) .pg-act > :not(.btn) {
+:root:is([data-format="pocket"], [data-format="salon"]) .pg-act > :not(.btn) {
   max-width: 560px;
 }
-:root:is([data-format="pocket"], [data-tablet]) .pg-body {
+/* The heart and the options are level with the button beside them, not with the middle of the panel. */
+:root:is([data-format="pocket"], [data-format="salon"]) .pg-act:has(> .install-panel) {
+  align-items: flex-start;
+}
+:root:is([data-format="pocket"], [data-format="salon"]) .pg-act:has(> .install-panel.downloading) {
+  align-items: flex-end;
+}
+:root:is([data-format="pocket"], [data-format="salon"]) .pg-act > .install-panel:not(.downloading) {
+  flex: none;
+}
+:root:is([data-format="pocket"], [data-format="salon"]) .pg-act > .install-panel:not(.downloading) > .btn {
+  align-self: flex-start;
+}
+:root[data-paged] .pg-act .ip-target {
+  color: rgba(var(--fg-rgb), 0.78);
+}
+:root:is([data-format="pocket"], [data-format="salon"]) .pg-body {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
   align-items: start;
   gap: 40px;
 }
-:root:is([data-format="pocket"], [data-tablet]) .pg-body > .pg-facts:only-child {
+:root:is([data-format="pocket"], [data-format="salon"]) .pg-body > .pg-facts:only-child {
   grid-column: 1 / -1;
 }
-:root[data-tablet] .scroller > .g-bg {
+:root[data-format="salon"] .scroller > .g-bg {
   height: 640px;
   -webkit-mask-image: linear-gradient(180deg, #000 40%, transparent);
   mask-image: linear-gradient(180deg, #000 40%, transparent);
 }
-:root[data-tablet] .g-bg img {
+:root[data-format="salon"] .g-bg img {
   object-position: center 30%;
 }
-:root[data-tablet] .pg-in {
+:root[data-format="salon"] .pg-in {
   gap: 18px;
 }
-:root[data-tablet] .pg-top {
+:root[data-format="salon"] .pg-top {
   min-height: 428px;
   gap: 14px;
 }
-:root[data-tablet] .pg-top .hero-logo {
+:root[data-format="salon"] .pg-top .hero-logo {
   max-height: 136px;
   max-width: 440px;
   object-position: left bottom;
 }
-:root[data-tablet] .pg-top .hero-name {
+:root[data-format="salon"] .pg-top .hero-name {
   font-size: calc(56px * var(--fs));
 }
-:root[data-tablet] :is(.pg-line, .pg-txt, .pg-facts) {
+:root[data-format="salon"] :is(.pg-line, .pg-txt, .pg-facts) {
   font-size: calc(15px * var(--fs));
 }
-:root[data-tablet] .pg-body {
+:root[data-format="salon"] .pg-body {
   gap: 64px;
 }
-:root[data-tablet] .pg-facts {
+:root[data-format="salon"] .pg-facts {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-:root[data-tablet] body[data-view="game"] .page-back {
+:root[data-format="salon"] body[data-view="game"] .page-back {
   top: calc(env(safe-area-inset-top, 0px) + 24px);
   left: calc(env(safe-area-inset-left, 0px) + 36px);
 }
 @media (orientation: portrait) {
-  :root[data-tablet] .nfeature {
+  :root[data-format="salon"] .nfeature {
     min-height: 470px;
   }
-  :root[data-tablet] .nfeature .hero-logo {
+  :root[data-format="salon"] .nfeature .hero-logo {
     max-height: 112px;
   }
-  :root[data-tablet] .nart {
+  :root[data-format="salon"] .nart {
     height: 560px;
     -webkit-mask-image: linear-gradient(180deg, #000 52%, transparent);
     mask-image: linear-gradient(180deg, #000 52%, transparent);
   }
-  :root[data-tablet] .pg-top {
+  :root[data-format="salon"] .pg-top {
     min-height: 660px;
   }
-  :root[data-tablet] .scroller > .g-bg {
+  :root[data-format="salon"] .scroller > .g-bg {
     height: 760px;
   }
-  :root[data-tablet] .pg-facts {
+  :root[data-format="salon"] .pg-facts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+/* ---------- a game's card, the scraper: under the Back button ---------- */
+:root[data-format="salon"] :is(.editor, .scraper) {
+  padding: calc(84px + env(safe-area-inset-top, 0px)) 52px calc(28px + var(--keys-h, 0px));
+  gap: 24px;
 }

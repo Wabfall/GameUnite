@@ -115,7 +115,7 @@
 
 <div class="scroller" bind:this={root}>
   <div class="inner">
-    {#if ui.tablet}
+    {#if ui.roomy}
       <header class="p-head"><h1>{t("tabs.search")}</h1></header>
     {/if}
     {#if ui.padOnly}

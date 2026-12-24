@@ -13,11 +13,11 @@
   const [dash, circumference] = $derived(ringDash(fraction ?? 0, r));
 </script>
 
-<span class="dl-ring-wrap" style="width: {size}px; height: {size}px">
+<span class="dl-ring-wrap" style="width: {size / 16}rem; height: {size / 16}rem">
   <svg
     class="dl-ring"
-    width={size}
-    height={size}
+    width="100%"
+    height="100%"
     viewBox="0 0 {size} {size}"
     role="img"
     aria-label={label || "download"}

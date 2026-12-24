@@ -170,7 +170,7 @@
   <div class="set-row">
     <button
       class="fx set-item dl-row"
-      data-key={d.key}
+      data-dl={d.key}
       data-current={d === current ? d.key : undefined}
       data-queued={d !== current && items.includes(d) ? d.key : undefined}
       tabindex="-1"
@@ -303,7 +303,7 @@
             <h2>{t("download.queue")}</h2>
             {#each items.slice(1) as d (d.key)}
               <div class="dl-line">
-                <button class="fx dl-hit" data-key={d.key} data-queued={d.key} tabindex="-1" onclick={() => open(d)}>
+                <button class="fx dl-hit" data-dl={d.key} data-queued={d.key} tabindex="-1" onclick={() => open(d)}>
                   {@render picture(d)}{@render words(d, line(d))}
                 </button>
                 {#if ui.touchOnly}
@@ -329,7 +329,7 @@
             {#each done as d (d.key)}
               <div class="dl-line still">
                 {@render picture(d)}{@render words(d, statusLine(d))}
-                <button class="fx btn small" data-key={d.key} tabindex="-1" onclick={() => play(d)}>
+                <button class="fx btn small" data-dl={d.key} tabindex="-1" onclick={() => play(d)}>
                   {t("download.play")}
                 </button>
               </div>
