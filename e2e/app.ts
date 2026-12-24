@@ -253,6 +253,21 @@ function logTail(fx: Fixture): string {
     : "(no log folder)";
 }
 
+/** The surroundings of a core with its bridge, cut off from the machine's own GameUnite. */
+export function bridgeEnv(fx: Fixture, port: number): NodeJS.ProcessEnv {
+  return {
+    ...process.env,
+    GAMEUNITE_DATA_DIR: fx.data,
+    GU_TEST_NO_PADS: "1",
+    GAMEUNITE_STEAM_DIR: join(fx.data, "steam"),
+    GAMEUNITE_E2E_BRIDGE: String(port),
+    GAMEUNITE_E2E_UI: UI_DIST,
+    // A home of its own: on a Mac the emulators' settings live under ~/Library, and a test
+    // must never write into the real ones.
+    HOME: join(fx.root, "home"),
+  };
+}
+
 /** macOS / Linux: the core with its bridge, the interface in Playwright's Chromium. */
 async function startBridge(
   fx: Fixture,
@@ -265,18 +280,7 @@ async function startBridge(
   const home = join(fx.root, "home");
   mkdirSync(home, { recursive: true });
   const child = spawn(EXE, [], {
-    env: {
-      ...process.env,
-      GAMEUNITE_DATA_DIR: fx.data,
-      GU_TEST_NO_PADS: "1",
-      GAMEUNITE_STEAM_DIR: join(fx.data, "steam"),
-      GAMEUNITE_E2E_BRIDGE: String(port),
-      GAMEUNITE_E2E_UI: UI_DIST,
-      // A home of its own: on a Mac the emulators' settings live under ~/Library, and a test
-      // must never write into the real ones.
-      HOME: home,
-      ...extraEnv,
-    },
+    env: { ...bridgeEnv(fx, port), ...extraEnv },
     stdio: ["ignore", "ignore", "pipe"],
   });
   let stderr = "";

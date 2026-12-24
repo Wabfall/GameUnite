@@ -78,11 +78,14 @@ pub fn shared_items(
     out
 }
 
+/// How the refusal ends, after the running game's name; the client looks for it.
+pub const ALREADY_RUNNING: &str = " is already running";
+
 /// A play request is refused while another game runs (the client sees 409 with its name).
 /// Asking for the running game is fine: the stream goes back to it. `running` is `(id, name)`.
 pub fn ensure_idle(running: Option<(&str, &str)>, wanted: &str) -> Result<(), String> {
     match running {
-        Some((id, name)) if id != wanted => Err(format!("{name} is already running")),
+        Some((id, name)) if id != wanted => Err(format!("{name}{ALREADY_RUNNING}")),
         _ => Ok(()),
     }
 }
@@ -125,8 +128,9 @@ impl PendingPlays {
             .is_some_and(|p| now.saturating_sub(p.at) <= PENDING_TTL_S)
     }
 
-    pub fn clear(&self) {
-        *lock(&self.slot) = None;
+    /// Forgets the request; `true` when there was one.
+    pub fn clear(&self) -> bool {
+        lock(&self.slot).take().is_some()
     }
 
     pub fn peek(&self) -> Option<PendingPlay> {

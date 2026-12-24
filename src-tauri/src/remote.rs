@@ -247,7 +247,10 @@ impl HostApi for RemoteHost {
     }
 
     fn quit(&self) -> Result<(), ApiError> {
-        if self.app.state::<AppState>().request_stop() {
+        let state = self.app.state::<AppState>();
+        // Asked for and not started yet: the next stream must not start it.
+        let forgotten = state.pending_plays.clear();
+        if state.request_stop() || forgotten {
             Ok(())
         } else {
             Err(ApiError::conflict("no game is running"))
@@ -406,12 +409,16 @@ impl gu_link::local::SessionApi for LocalSession {
                     std::thread::sleep(std::time::Duration::from_millis(500));
                 }
                 let played_s = since.elapsed().as_secs();
+                state.pending_plays.clear();
                 return SessionReply::Played { played_s };
             }
             let played_s = id
                 .and_then(|id| crate::session::launch_blocking(&self.app, id).ok())
                 .map(|ended| ended.duration_s.max(0) as u64)
                 .unwrap_or(0);
+            // A device that came back to this game asked for it again: it has just ended, and
+            // must not start by itself in the next stream.
+            state.pending_plays.clear();
             return SessionReply::Played { played_s };
         }
         // No game asked: the stream shows the interface, which stays until the user quits it.

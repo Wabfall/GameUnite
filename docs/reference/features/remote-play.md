@@ -40,6 +40,11 @@ FR: Jouer ici à un jeu qui tourne sur un PC de la maison.
   FR: La fiche d'un jeu présent ici et sur un PC dit d'où il se joue, et le choix est gardé pour ce jeu.
   Test: `ui/src/lib/sources.test.ts › the player's choice wins, then the setting, then what is there`; `e2e/tests/phone.spec.ts › where to play is kept for each game`; `crates/gu-app/src/resolve.rs › play_starts_where_the_player_chose_as_far_as_the_game_is_there`
   Decisions: D49, D50
+- **P11** Whatever the PC is doing, Play goes to the game: GameUnite closed there opens by itself and stays open afterwards, a session left open is taken back, the same game goes on where it was. Another game already open there is never closed; its name is given.
+  FR: Quoi que fasse le PC, « Jouer » mène au jeu : GameUnite fermé là-bas s'ouvre tout seul et reste ouvert ensuite, une session laissée ouverte est reprise, le même jeu continue où il en était. Un autre jeu déjà ouvert là-bas n'est jamais fermé ; son nom est donné.
+  Test: `crates/gu-app/tests/remote_cases.rs › gameunite_closed_on_the_pc`; `crates/gu-app/tests/remote_cases.rs › a_gameunite_session_left_paused`; `crates/gu-app/tests/remote_cases.rs › another_game_runs_already`; `src-tauri/src/stream_session.rs › a_gameunite_started_by_the_stream_does_not_close_with_it`
+  By hand: `docs/manual-tests/remote-r3.md`
+  Decisions: D53
 
 ## Out of scope
 

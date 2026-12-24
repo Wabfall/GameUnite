@@ -225,6 +225,27 @@ impl StreamApp {
     }
 }
 
+/// What each paired host said of its "GameUnite" app the last time it answered
+/// (`stream-apps.json`): the stream that opens a closed GameUnite asks for the same app, and
+/// Artemis and Moonlight do not find it by its name alone in an old list.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+struct KnownApps(std::collections::BTreeMap<String, KnownApp>);
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+struct KnownApp {
+    id: Option<i64>,
+    uuid: Option<String>,
+}
+
+impl KnownApps {
+    fn load(path: &Path) -> Self {
+        std::fs::read_to_string(path)
+            .ok()
+            .and_then(|t| serde_json::from_str(&t).ok())
+            .unwrap_or_default()
+    }
+}
+
 /// A streaming host as Sunshine/Apollo's plain-HTTP `/serverinfo` describes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MoonlightHost {
@@ -272,6 +293,8 @@ pub struct MoonlightStreamer {
     client: Option<StreamClient>,
     host: FindHost,
     app: Mutex<StreamApp>,
+    /// Where the host's app is remembered, and the host's id there.
+    known: Option<(PathBuf, String)>,
     signal: Arc<IntentSignal>,
 }
 
@@ -289,8 +312,21 @@ impl MoonlightStreamer {
             client,
             host,
             app: Mutex::new(StreamApp::named(app)),
+            known: None,
             signal,
         }
+    }
+
+    /// Starts from what `host` said of its app before, and keeps what it says next.
+    pub fn remembering(mut self, remote_dir: &Path, host: &str) -> Self {
+        let path = remote_dir.join("stream-apps.json");
+        if let Some(known) = KnownApps::load(&path).0.remove(host) {
+            let app = self.app.get_mut().unwrap_or_else(|e| e.into_inner());
+            app.id = known.id;
+            app.uuid = known.uuid;
+        }
+        self.known = Some((path, host.to_string()));
+        self
     }
 }
 
@@ -312,10 +348,32 @@ impl Streamer for MoonlightStreamer {
         }))
     }
 
+    fn answers(&self) -> bool {
+        (self.host)().is_ok()
+    }
+
     fn know_app(&self, id: Option<i64>, uuid: Option<&str>) {
         let mut app = self.app.lock().unwrap_or_else(|e| e.into_inner());
         app.id = id;
         app.uuid = uuid.map(str::to_string);
+        let Some((path, host)) = &self.known else {
+            return;
+        };
+        let mut known = KnownApps::load(path);
+        let said = KnownApp {
+            id: app.id,
+            uuid: app.uuid.clone(),
+        };
+        if known.0.get(host) == Some(&said) {
+            return;
+        }
+        known.0.insert(host.clone(), said);
+        let written = serde_json::to_vec(&known)
+            .map_err(anyhow::Error::from)
+            .and_then(|json| Ok(std::fs::write(path, json)?));
+        if let Err(e) = written {
+            tracing::warn!("remembering the host's streamer app: {e:#}");
+        }
     }
 }
 
@@ -650,6 +708,34 @@ mod tests {
 
     const ARTEMIS: StreamClient = STREAM_CLIENTS[0];
     const MOONLIGHT: StreamClient = STREAM_CLIENTS[1];
+
+    /// GameUnite closed on the PC tells nothing: the app is asked for as it was the last time.
+    #[test]
+    fn the_hosts_app_is_remembered_for_when_gameunite_is_closed_there() {
+        let tmp = tempfile::tempdir().unwrap();
+        let sent = |known: Option<(Option<i64>, Option<&str>)>, host: &str| {
+            let plugin = Arc::new(FakeHost::default());
+            let streamer = MoonlightStreamer::new(
+                plugin.clone(),
+                Some(ARTEMIS),
+                Box::new(|| Ok(pc())),
+                "GameUnite",
+                Arc::new(IntentSignal::default()),
+            )
+            .remembering(tmp.path(), host);
+            if let Some((id, uuid)) = known {
+                streamer.know_app(id, uuid);
+            }
+            streamer.start().unwrap();
+            let app = streamer.app.lock().unwrap().clone();
+            (app.id, app.uuid)
+        };
+        assert_eq!(sent(None, "pc"), (None, None));
+        sent(Some((Some(42), Some("u-42"))), "pc");
+        sent(Some((Some(7), None)), "attic");
+        assert_eq!(sent(None, "pc"), (Some(42), Some("u-42".into())));
+        assert_eq!(sent(None, "attic"), (Some(7), None));
+    }
 
     #[test]
     fn the_android_streamer_opens_the_hosts_app_and_ends_at_the_next_resume() {

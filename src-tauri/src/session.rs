@@ -229,6 +229,17 @@ impl Streamer for MoonlightAdapter {
         Ok(Box::new(MoonlightProcess { child }))
     }
 
+    fn answers(&self) -> bool {
+        use std::net::ToSocketAddrs;
+        (self.host.as_str(), GAMESTREAM_HTTP_PORT)
+            .to_socket_addrs()
+            .ok()
+            .and_then(|mut found| found.next())
+            .is_some_and(|addr| {
+                std::net::TcpStream::connect_timeout(&addr, Duration::from_secs(2)).is_ok()
+            })
+    }
+
     fn refresh_app(&self, expected: Option<i64>) -> bool {
         moonlight_settings::refresh_app(
             &self.moonlight,
@@ -257,7 +268,6 @@ impl MoonlightStream for MoonlightProcess {
 }
 
 /// Sunshine/Apollo's default GameStream HTTP port, where `/serverinfo` gives the host UUID.
-#[cfg(target_os = "android")]
 pub const GAMESTREAM_HTTP_PORT: u16 = 47989;
 
 /// The Moonlight host behind a paired GameUnite host: its UUID and name, from `/serverinfo`.
@@ -319,7 +329,7 @@ fn remote_failed(app: &AppHandle, id: i64, name: &str, problem: RemoteProblem, f
         },
     );
     // The host's own words complete a sentence of the interface; the rest stands alone.
-    let message = if f.trouble == RemoteTrouble::Refused {
+    let message = if matches!(f.trouble, RemoteTrouble::Refused | RemoteTrouble::Busy) {
         f.fix
     } else {
         format!("{}. {}", f.reason, f.fix)
@@ -495,6 +505,7 @@ fn start_remote(app: &AppHandle, id: i64) -> Result<(), LaunchFailure> {
                     gu_app::remote_host::MOONLIGHT_APP,
                     signal,
                 )
+                .remembering(&remote_dir, &paired.id)
             };
             let ip = paired
                 .socket_addr()

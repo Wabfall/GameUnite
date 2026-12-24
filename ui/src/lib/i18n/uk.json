@@ -127,6 +127,7 @@
   "launch.remote.not_ready": "{host} не готовий до трансляції. На ньому в налаштуваннях GameUnite вибери «{action}».",
   "launch.remote.no_streamer": "Sunshine або Apollo не відповідає на {host}. Перевір, що він там працює, і спробуй ще раз.",
   "launch.remote.refused": "{host} відмовився запускати гру: {message}",
+  "launch.remote.busy": "{game} вже запущено на {host}. Запусти цю гру, щоб повернутися до неї, закрий її і спробуй ще раз.",
   "launch.remote.no_client": "{client} не встановлено на цьому пристрої. Встанови його, зв'яжи з {host} і спробуй ще раз.",
   "launch.remote.not_started": "Гра не запустилася на {host}. Відкрий {client} і перевір, що цей ПК там зв'язаний (без замка на значку), і спробуй ще раз.",
   "launch.remote.next": "Наступна спроба — через {next}.",
