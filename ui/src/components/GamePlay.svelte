@@ -34,7 +34,7 @@
   const sources = $derived(sourcesOf(d, hosts, (id) => (id === g.id ? choice?.current : null)));
   const source = $derived(currentSource(sources, g.id, d.playFrom, ui.settings?.remote.prefer ?? "local"));
   const there = $derived(source?.place === "remote");
-  const empty = $derived(ui.paged && d.romIssue === "empty" && !there);
+  const empty = $derived(d.romIssue === "empty" && !there);
   const choose = $derived(sources.length > 1 && !!source && ui.mode === "full");
   let checking = $state(false);
 
@@ -60,7 +60,7 @@
       title: t("game.from.title"),
       note: t("game.from.kept"),
       keep: now && sourceId(now),
-      options: sourceOptions(list, now, ui.paged),
+      options: sourceOptions(list, now, ui.phone || ui.tablet),
       pick: async (id) => {
         await ui.closeModal();
         const to = list.find((s) => sourceId(s) === id);
@@ -112,9 +112,7 @@
   {#if !source.installed}
     <RemoteInstallPanel {g} remote={d.remote} hostName={source.host} />
   {:else}
-    {@render play("play", ui.paged ? t("game.play") : t("game.play_on", { host: source.host }), () =>
-      ui.launchRemote(g.id, g.name),
-    )}
+    {@render play("play", t("game.play"), () => ui.launchRemote(g.id, g.name))}
   {/if}
 {:else if d.localRunner}
   {@render play("play", t("game.play"), () => ui.launch(g.id, g.name, null, "play", "local"))}

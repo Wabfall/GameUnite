@@ -9,6 +9,7 @@
   import { currentSource, sourcesOf } from "../lib/sources";
   import { ui } from "../lib/ui.svelte";
   import FavButton from "./FavButton.svelte";
+  import GameLine from "./GameLine.svelte";
   import GameLogo from "./GameLogo.svelte";
   import GamePlay from "./GamePlay.svelte";
 
@@ -39,9 +40,7 @@
   const source = $derived(currentSource(sources, g.id, d.playFrom, ui.settings?.remote.prefer ?? "local"));
   const there = $derived(source?.place === "remote");
   const line = $derived(
-    [g.systemName, g.year ? String(g.year) : "", g.genre, g.rating ? `★ ${stars(g.rating)}` : ""]
-      .filter(Boolean)
-      .join(" · "),
+    [g.year ? String(g.year) : "", g.genre, g.rating ? `★ ${stars(g.rating)}` : ""].filter(Boolean).join(" · "),
   );
   let open = $state(false);
   const list = $derived<[string, string][]>([
@@ -54,7 +53,7 @@
   <div class="pg-top">
     {#key g.id}<GameLogo {g} trim />{/key}
     <h1 class="sr">{g.name}</h1>
-    <p class="pg-line">{line}</p>
+    <GameLine {g} rest={line} kind="pg-line" />
     {#if g.hidden}<span class="chip hidden-chip">{t("game.hidden")}</span>{/if}
     {#if sources.length === 1 && there && source}
       <span class="remote-chip">{t("game.remote.on", { host: source.host })}</span>

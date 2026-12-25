@@ -27,16 +27,6 @@
     void load();
   });
 
-  const groups = $derived.by((): [string, SystemRow[]][] => {
-    // A maker often has one console: a title and a line each left it alone. A handheld keeps them.
-    if (ui.paged) return systems.length ? [["", systems]] : [];
-    const m = new Map<string, SystemRow[]>();
-    for (const s of systems) {
-      const k = s.manufacturer ?? t("systems.other");
-      m.set(k, [...(m.get(k) ?? []), s]);
-    }
-    return [...m];
-  });
   const total = $derived(systems.reduce((a, s) => a + s.gameCount, 0));
 
   $effect(() => {
@@ -64,13 +54,12 @@
         {t("error.load")} <button class="fx chipb" tabindex="-1" onclick={load}>{t("error.retry")}</button>
       </div>
     {/if}
-    {#each groups as [maker, list] (maker)}
+    {#if systems.length}
       <section class="sect">
-        {#if maker}<h2>{maker}</h2>{/if}
         <div class="grid systems">
-          {#each list as s (s.id)}<SystemTile {s} />{/each}
+          {#each systems as s (s.id)}<SystemTile {s} />{/each}
         </div>
       </section>
-    {/each}
+    {/if}
   </div>
 </div>

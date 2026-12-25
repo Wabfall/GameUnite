@@ -3,6 +3,7 @@
   import { art } from "../lib/media";
   import { ui } from "../lib/ui.svelte";
   import FavButton from "../components/FavButton.svelte";
+  import GameLine from "../components/GameLine.svelte";
   import GameLogo from "../components/GameLogo.svelte";
   import GameStats from "../components/GameStats.svelte";
   import HomeLane from "../components/HomeLane.svelte";
@@ -21,7 +22,7 @@
   // It is not said twice.
   const below = $derived(withoutFirst(rows));
 
-  const line = $derived(g ? (ui.tablet ? gameLine(g) : lineOf([g.systemName, ago(g.lastPlayed) || g.genre])) : "");
+  const line = $derived(g ? (ui.tablet ? gameLine(g) : lineOf([ago(g.lastPlayed) || g.genre])) : "");
 </script>
 
 <div class="scroller paged-home" bind:this={track}>
@@ -37,7 +38,7 @@
         onclick={() => ui.open({ kind: "game", id: g.id })}
       ></button>
       {#key g.id}<GameLogo {g} trim />{/key}
-      <p class="nline">{line}</p>
+      <GameLine {g} rest={line} />
       {#if ui.tablet && g.excerpt}<p class="blurb">{g.excerpt}</p>{/if}
       <div class="nact">
         <PlayButton {g} />
@@ -50,7 +51,7 @@
   {#each below as r, i (`${r.kind}:${i}`)}
     <section class="row nrow" data-k={r.kind}>
       <RowTitle {r} title={rowTitle(r)} />
-      <HomeLane {r} continueSub={(x) => ago(x.lastPlayed)} />
+      <HomeLane {r} />
     </section>
   {/each}
 </div>

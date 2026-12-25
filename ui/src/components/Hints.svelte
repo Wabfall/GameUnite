@@ -136,9 +136,6 @@
 </script>
 
 {#if !ui.touchOnly || items.length}<div class="bottom-shade"></div>{/if}
-{#if !ui.touchOnly && !ui.roomy}
-  <div class="pad">{ui.pad ? t("pad.connected", { name: ui.pad.name }) : t("pad.keyboard")}</div>
-{/if}
 <!-- Each hint is also a button: a tap sends the same command as the gamepad (phones, tablets). -->
 <div class="hints" class:touch={ui.touchOnly}>
   {#each items as [action, label] (label)}
@@ -149,9 +146,9 @@
       tabindex="-1"
       onclick={() => ui.sendNav?.(navForAction(action))}
     >
-      {#if !ui.touchOnly}{#if ui.paged}{#each glyph(ui.glyphs, action).split(" ") as key, i (i)}<b>
-              {key}
-            </b>{/each}{:else}<b>{glyph(ui.glyphs, action)}</b>{/if}{/if}{label}
+      {#if !ui.touchOnly}{#each glyph(ui.glyphs, action).split(" ") as key, i (i)}<b>
+            {key}
+          </b>{/each}{/if}{label}
     </button>
   {/each}
 </div>

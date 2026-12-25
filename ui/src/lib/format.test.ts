@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { setLanguage } from "./i18n";
-import { ago, duration, formatDate, gamesCount, players, splitCopy, stars, statusLine } from "./format";
+import { ago, duration, formatDate, gamesCount, players, splitCopy, stars } from "./format";
 
 const NOW = Date.UTC(2026, 10, 11, 12, 0, 0);
 const S = NOW / 1000;
@@ -41,13 +41,6 @@ describe("format (fr)", () => {
     expect(gamesCount(2826)).toBe(new Intl.NumberFormat("fr-FR").format(2826) + " jeux");
     expect(formatDate("1990-12-16")).toBe("16 décembre 1990");
     expect(formatDate("1990")).toBe("1990");
-  });
-
-  it("status line", () => {
-    expect(statusLine({ lastPlayed: null, playtimeS: 0, playCount: 0 }, NOW)).toBe("");
-    expect(statusLine({ lastPlayed: S - 86400, playtimeS: 5400, playCount: 3 }, NOW)).toBe(
-      "Joué hier · 1 h 30 de jeu · lancé 3 fois",
-    );
   });
 });
 

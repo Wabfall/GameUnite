@@ -14,7 +14,7 @@
     ui.touchOnly || ui.capabilities?.platform === "android" || (ui.format === "narrow" && !ui.pad) || ui.roomy,
   );
   /** It ends the bar of tabs where there is one, on tablets, TVs and phones held sideways. */
-  const inBar = $derived(ui.paged && ui.format !== "narrow");
+  const inBar = $derived(ui.format !== "narrow");
   $effect(() => {
     const h = setInterval(() => (now = new Date()), 15000);
     return () => clearInterval(h);

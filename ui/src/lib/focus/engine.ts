@@ -126,8 +126,8 @@ export class FocusEngine {
   }
 
   reveal(el: HTMLElement): void {
-    // The settings' details stay put (sticky) and scroll on their own.
-    const panel = el.closest<HTMLElement>(".set-panel");
+    // The settings' columns stay put (sticky) and scroll on their own.
+    const panel = el.closest<HTMLElement>(".set-panel, .set-nav");
     if (this.hooks.marks?.() === false && this.inSight(el)) return;
     if (el.closest("#modal") || (panel && getComputedStyle(panel).position === "sticky")) {
       el.scrollIntoView?.({ block: "nearest" });

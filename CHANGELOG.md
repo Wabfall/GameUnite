@@ -2,7 +2,7 @@
 
 What changes from one GameUnite release to the next. Versions follow [Semantic Versioning](https://semver.org/); a version with a suffix (`0.5.0-rc.1`) is a release candidate, published as a GitHub pre-release and offered as an update only to copies that are release candidates themselves.
 
-## Unreleased
+## 0.5.0-rc.9 (release candidate, 25 December 2026)
 
 ### Changed
 
@@ -18,7 +18,9 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 - TV and PC: the pages are the new ones of tablets, drawn larger, and fill a 1080p and a 4K screen the same way. What is selected has a ring around it, and there are fewer hints at the bottom.
 - TV and PC: the home has Play and the heart under the game selected, one press up from the first row, with when it was last played and for how long.
 - TV and PC: a game's emulator, quality, disc and manual moved to the Options button of its page.
-- Tablets a little lower than 760 points, such as 11-inch ones, have the tablet screens too.
+- Every screen has the new pages: a Steam Deck, a small laptop, a window, a handheld, an 11-inch tablet. A low window shows them a little smaller.
+- Screens wider than 21:9: the page stays in the middle, and the picture fills the screen.
+- Settings on a large screen: the list of sections and the lines scroll apart, and the page's name and Back stay in sight.
 
 ### Fixed
 
@@ -26,6 +28,7 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 - The filter fits the screen of a handheld.
 - With a controller, the filter opens on its first choice, and the emulators on the first emulator.
 - The line selected while editing a game can be read again on a TV.
+- Back pressed right after making a collection closes the menu for good: its list no longer comes back.
 - By touch, the home no longer jumps back to its top when an import ends while it is scrolled.
 
 ## 0.5.0-rc.8 (release candidate, 24 December 2026)

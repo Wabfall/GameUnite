@@ -254,6 +254,27 @@ test.describe("collections", () => {
     await expect(gu.view.locator(".grid .fx")).toHaveCount(1);
   });
 
+  test("B pressed as soon as the collection is made: its list does not come back", async ({ gu }) => {
+    await gu.nav("menu");
+    await gu.pick("Ajouter à une collection…");
+    await gu.pick("Nouvelle collection…");
+    // Escape in the very moment the notification shows, before the list has been read again.
+    await gu.page.evaluate(() => {
+      const seen = new MutationObserver(() => {
+        if (!document.querySelector(".toast.on")?.textContent?.includes("Soirées")) return;
+        seen.disconnect();
+        const key = { key: "Escape", bubbles: true, cancelable: true };
+        document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", key));
+        document.activeElement!.dispatchEvent(new KeyboardEvent("keyup", key));
+      });
+      seen.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+    });
+    await gu.typeText("Soirées");
+    await expect(gu.toast).toContainText("ajouté à Soirées");
+    await gu.page.waitForTimeout(700);
+    await expect(gu.modal).toHaveCount(0);
+  });
+
   test("AltGr types a character (@ on a French keyboard) in a name", async ({ gu }) => {
     await gu.nav("menu");
     await gu.pick("Ajouter à une collection…");

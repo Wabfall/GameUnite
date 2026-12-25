@@ -6,7 +6,7 @@ On the S24 (adb over the VPN, see the ref-configs notes): install the APK, then
 - [ ] Landscape: two rows of covers on the home, hero name about 24 pt, hints small.
 - [ ] Turn the phone: bottom tab bar, Continue card, rows; turn back: same game focused.
 - [ ] Settings › Interface › Orientation: Landscape locks, Portrait locks, Automatic follows the phone.
-- [ ] Fold unfolded: `adb shell wm size 1812x2176` and `wm density 420`, restart GameUnite: salon upright, medium sideways. `wm size reset`, `wm density reset`.
+- [ ] Fold unfolded: `adb shell wm size 1812x2176` and `wm density 420`, restart GameUnite: salon both ways. `wm size reset`, `wm density reset`.
 - [ ] Tablet: `wm size 1600x2560`, `wm density 320`: salon both ways. Reset.
 - [ ] A game launched in portrait still opens in its emulator's orientation.
 

@@ -198,11 +198,12 @@ GameUnite sets `data-format` on `<html>` from the viewport size (CSS px, first m
 |---|---|---|
 | `narrow` | width < 600 | phone upright |
 | `pocket` | height < 480 | phone sideways |
-| `medium` | height < 760 | handheld 960 × 540, foldable unfolded sideways |
-| `salon` | otherwise | PC, TV, tablet, foldable unfolded upright |
+| `salon` | otherwise | PC, TV, tablet, handheld, foldable unfolded |
 
 A theme adjusts one format with a rule such as `:root[data-format="pocket"] .row { … }`. `salon` is the default look: write your theme for it, and add rules only for the smaller formats.
 
-On a TV, GameUnite draws its pages for 1280 × 720 and shows them larger: `1rem` is 16 px there, 24 px in 1080p and 48 px in 4K. A size in `rem` in your `theme.css` follows the screen, a size in `px` does not. Phones, tablets and handhelds keep 16 px.
+On a TV, GameUnite draws its pages for 1280 × 720 and shows them larger: `1rem` is 16 px there, 24 px in 1080p and 48 px in 4K. A size in `rem` in your `theme.css` follows the screen, a size in `px` does not. A low window has a smaller rem, down to 14 px. Phones, tablets and other touch screens keep 16 px.
+
+On a screen wider than 21:9, `--side` is the room left on each side of the page. It is part of `--gl` and `--gr`, the page's margins.
 
 `data-ring` is on `<html>` when the theme leaves `focus` as it is: the selected tile then has a ring in the accent color and does not grow. As soon as the theme changes one of its values (zoom, tilt, glow, outline, shadow, bounce), its own focus is drawn instead.

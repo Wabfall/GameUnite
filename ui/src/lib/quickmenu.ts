@@ -29,8 +29,8 @@ export async function openQuickMenu(target: MenuTarget): Promise<void> {
     top?.kind === "system" ? api.systems().catch(() => []) : Promise.resolve([]),
     top?.kind === "system" ? api.systemEmulatorChoice(top.id).catch(() => null) : Promise.resolve(null),
   ]);
-  // On a phone or a tablet a game's page leaves these to its options, with what they are set to.
-  const page = ui.paged && top?.kind === "game" && gameDetail?.summary.id === top.id ? gameDetail : null;
+  // A game's page leaves these to its options, with what they are set to.
+  const page = top?.kind === "game" && gameDetail?.summary.id === top.id ? gameDetail : null;
   const id = page?.summary.id ?? 0;
   const [emu, discs, quality] = page
     ? await Promise.all([
@@ -298,7 +298,10 @@ async function pickLetter(ctl: ListCtl): Promise<void> {
 /** The custom collections, ticked when they hold the game; A adds or removes it. */
 async function addToCollection(gameId: number, gameName: string): Promise<void> {
   const show = async (keep?: string): Promise<void> => {
+    const from = ui.modal;
     const [cols, d] = await Promise.all([api.collections(true).catch(() => [] as CollectionRow[]), api.game(gameId)]);
+    // Closed while the list was read: it stays closed.
+    if (ui.modal !== from) return;
     const inIds = new Set(d?.collections.map((c) => c.id) ?? []);
     await ui.openModal({
       kind: "choice",

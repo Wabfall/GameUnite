@@ -596,7 +596,7 @@
     margin: 0;
     font-family: var(--display);
     font-weight: 800;
-    font-size: calc(clamp(28px, 3.1vw, 44px) * var(--fs));
+    font-size: calc(clamp(28px, 3.1vw, 40px) * var(--fs));
     letter-spacing: -0.025em;
     line-height: 1.04;
     text-wrap: balance;

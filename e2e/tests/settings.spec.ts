@@ -167,12 +167,6 @@ test.describe("controls", () => {
     await gu.emit("pad_changed", { kind: "nintendo", name: "Pro Controller", connected: true });
     // Nintendo: A (right) confirms by default.
     await expect(hints.locator(".hint", { hasText: "Ouvrir" }).locator("b")).toHaveText("A");
-    // A handheld also says its name, a TV does not.
-    await expect(gu.page.locator(".pad")).toHaveCount(0);
-    await gu.page.setViewportSize({ width: 960, height: 540 });
-    await expect(gu.page.locator(".pad")).toContainText("Pro Controller");
-    await gu.emit("pad_changed", { kind: "xbox", name: "Xbox", connected: false });
-    await expect(gu.page.locator(".pad")).not.toContainText("Pro Controller");
   });
 });
 
