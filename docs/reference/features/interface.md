@@ -8,7 +8,7 @@ FR: La même app sur un téléphone et sur une télé, dans la langue et les cou
 
 - **P1** Every screen fits a phone held either way, a handheld and a TV; turning the phone keeps the place.
   FR: Chaque écran tient sur un téléphone dans les deux sens, une console portable et une télé ; tourner le téléphone garde la place.
-  Test: `ui/src/lib/screen.test.ts › devices of the mockups`; `ui/src/lib/screen.test.ts › a touched screen is a tablet a little sooner`; `e2e/tests/formats.spec.ts › turning the phone keeps the focused game`; `e2e/gallery/gallery.spec.ts › every screen on every device`
+  Test: `ui/src/lib/screen.test.ts › devices of the mockups`; `e2e/tests/formats.spec.ts › turning the phone keeps the focused game`; `e2e/gallery/gallery.spec.ts › every screen on every device`
   Decisions: D25
 - **P2** Everything is written in the 14 languages, with their plurals, dates and numbers.
   FR: Tout est écrit dans les 14 langues, avec leurs pluriels, dates et nombres.
@@ -48,6 +48,17 @@ FR: La même app sur un téléphone et sur une télé, dans la langue et les cou
   FR: À la manette, une page commence sur la première chose à choisir, et ce qui est sélectionné est entouré.
   Test: `e2e/tests/tv.spec.ts › the emulators: the selection starts on the first one`; `e2e/tests/tv.spec.ts › the filter: a pad starts on the sort, and Clear is up from there`; `e2e/tests/tv.spec.ts › the selected game has a ring and does not move`
   Decisions: D56
+- **P13** On a computer too, the pages fit the screen: a Steam Deck, a laptop or a small window has the same ones as a TV, and on a 32:9 screen they stay in the middle while the picture fills it.
+  FR: Sur un ordinateur aussi, les pages s'adaptent à l'écran : un Steam Deck, un portable ou une petite fenêtre a les mêmes qu'une télé, et sur un écran 32:9 elles restent au milieu pendant que l'image le remplit.
+  Test: `ui/src/lib/screen.test.ts › computers: a Steam Deck, a laptop, 21:9 and 32:9 screens have the same pages`; `e2e/tests/formats.spec.ts › a low window (laptop, handheld) shows the page of a TV, a little smaller`; `e2e/tests/formats.spec.ts › on a 32:9 screen the page stays in the middle, on a 21:9 one it takes the whole width`
+  Decisions: D57
+- **P14** The console of a game is in a box beside its year and its genre, on the home and on the game's page.
+  FR: La console d'un jeu est dans un cadre à côté de son année et de son genre, sur l'accueil et sur la fiche du jeu.
+  Test: `e2e/tests/formats.spec.ts › a game's console is in a box, on the home and on its page`
+  Decisions: D57
+- **P15** In the settings, the page's name and Back stay on screen while the list of sections scrolls.
+  FR: Dans les réglages, le nom de la page et « Retour » restent à l'écran pendant que la liste des rubriques défile.
+  Test: `e2e/tests/formats.spec.ts › the settings: the page's name and Back stay while the list of sections scrolls`
 
 ## Out of scope
 

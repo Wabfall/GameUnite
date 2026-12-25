@@ -1,5 +1,5 @@
-// The devices the gallery shows every screen on: the four formats of `ui/src/lib/screen.ts`, plus a
-// tablet (the salon format used with the fingers). Plain data, no runtime import: the reference
+// The devices the gallery shows every screen on: the formats of `ui/src/lib/screen.ts`, the salon
+// one on a TV, a tablet (used with the fingers), a handheld and the screens of computers. Plain data, no runtime import: the reference
 // scripts (`scripts/reference/`) load it with Node.
 import type { Capabilities } from "../../ui/src/lib/bindings/Capabilities";
 
@@ -37,6 +37,12 @@ const WINDOWS: Capabilities = {
   hasUsageAccess: false,
   stores: ["steam", "epic", "ubisoft", "gog", "ea", "battlenet", "xbox", "riot", "ankama", "minecraft", "itch"],
 };
+const LINUX: Capabilities = {
+  ...WINDOWS,
+  platform: "linux",
+  canAddToSteam: true,
+  stores: ["steam", "heroic", "ankama", "minecraft", "itch", "lutris"],
+};
 const ANDROID: Capabilities = {
   platform: "android",
   canKillGame: false,
@@ -51,6 +57,9 @@ const ANDROID: Capabilities = {
   hasUsageAccess: true,
   stores: [],
 };
+
+/** The pages the shape of a computer's screen changes (D57). */
+const DESKTOP = ["home", "system", "game", "settings.interface", "dialog.filter"];
 
 /** The screens a pad changes on a phone (D48). */
 const WITH_PAD = [
@@ -82,8 +91,36 @@ export const DEVICES: Device[] = [
     name: { en: "Handheld", fr: "Console portable" },
     width: 960,
     height: 540,
-    touch: false,
+    touch: true,
+    pad: true,
     capabilities: ANDROID,
+  },
+  {
+    id: "deck",
+    name: { en: "Steam Deck", fr: "Steam Deck" },
+    width: 1280,
+    height: 800,
+    touch: false,
+    screens: DESKTOP,
+    capabilities: LINUX,
+  },
+  {
+    id: "window",
+    name: { en: "PC, small window", fr: "PC, petite fenêtre" },
+    width: 960,
+    height: 540,
+    touch: false,
+    screens: DESKTOP,
+    capabilities: WINDOWS,
+  },
+  {
+    id: "superwide",
+    name: { en: "PC, 32:9 screen", fr: "PC, écran 32:9" },
+    width: 5120,
+    height: 1440,
+    touch: false,
+    screens: DESKTOP,
+    capabilities: WINDOWS,
   },
   {
     id: "tablet",

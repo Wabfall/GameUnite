@@ -4,13 +4,11 @@
   import { firstGame } from "../layouts/first";
   import { api } from "../lib/api";
   import type { EmulatorRow } from "../lib/bindings/EmulatorRow";
-  import type { GameSummary } from "../lib/bindings/GameSummary";
   import type { HomeRow } from "../lib/bindings/HomeRow";
   import type { Hero } from "../layouts/types";
   import { layoutFor } from "../layouts";
   import { collectionName } from "../lib/collections";
   import { missingEmulators, uncoveredSystems } from "../lib/emulators";
-  import { ago, duration } from "../lib/format";
   import { plural, t } from "../lib/i18n";
   import { art, has, mediaUrl } from "../lib/media";
   import { ui } from "../lib/ui.svelte";
@@ -115,12 +113,6 @@
     seenFav = v;
     void load();
   });
-
-  function continueSub(g: GameSummary): string {
-    return [ago(g.lastPlayed), g.playtimeS ? t("playtime", { d: duration(g.playtimeS) }) : ""]
-      .filter(Boolean)
-      .join(" · ");
-  }
 
   function rowTitle(r: HomeRow): string {
     if (r.kind === "collection" && r.collectionId !== null) {
@@ -233,17 +225,7 @@
     </div>
   {/snippet}
   {#if banner && !ui.homeScrolls}{@render notice()}{/if}
-  <Layout
-    {rows}
-    {hero}
-    {rowIndex}
-    {offset}
-    {free}
-    bind:track
-    {rowTitle}
-    {continueSub}
-    notice={banner ? notice : undefined}
-  />
+  <Layout {rows} {hero} {rowIndex} {offset} {free} bind:track {rowTitle} notice={banner ? notice : undefined} />
 
   {#if !rows.length}
     <div class="home-empty">

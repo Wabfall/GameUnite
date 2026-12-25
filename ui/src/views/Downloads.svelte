@@ -27,10 +27,6 @@
   const hosts = $derived(
     ui.hostDownloads.filter((h) => h.online && (h.downloads.items.length || h.downloads.completed.length)),
   );
-  const fraction = $derived(
-    current?.state.kind === "running" && current.progress.total ? current.progress.done / current.progress.total : null,
-  );
-
   /** The library's game of each download: its picture, its page. */
   let games = $state<Record<string, GameSummary>>({});
   /** Where a stopped download goes: how much is to free there. */
@@ -57,12 +53,12 @@
     }
   });
 
-  /** The status, with the space to free when the drive is full. */
+  /** On one line, the speed left out, with the space to free when the drive is full. */
   function line(d: Download): string {
     const need = missingSpace(d, targets[d.key] ?? null);
     return need
       ? t("download.status.no_space_need", { n: sizeText(need.bytes), unit: t("unit.gb"), drive: need.drive })
-      : statusLine(d);
+      : statusLine(d, false);
   }
 
   async function queue(change: Promise<Queue>) {
@@ -90,10 +86,7 @@
     }
   }
 
-  /** On one line, the speed left out. */
-  const line1 = (d: Download) => (missingSpace(d, targets[d.key] ?? null) ? line(d) : statusLine(d, false));
-
-  /** What can be done with a download, on a phone or a tablet. */
+  /** What can be done with a download. */
   async function more(d: Download) {
     const first = d === current;
     const options: ChoiceOption[] = [];
@@ -176,7 +169,7 @@
       tabindex="-1"
       onclick={() => (items.includes(d) ? more(d) : open(d))}
     >
-      {@render picture(d)}{@render body(d, line1(d))}
+      {@render picture(d)}{@render body(d, line(d))}
     </button>
     {@render act?.()}
   </div>
@@ -223,130 +216,42 @@
   </span>
 {/snippet}
 
-{#snippet words(d: Download | RemoteDownload, status: string)}
-  <span class="dl-txt">
-    <span class="dl-name">{d.name}</span>
-    <span class="dl-status" class:bad={d.state.kind === "failed"}>{status}</span>
-  </span>
-{/snippet}
-
 <div class="scroller">
   <div class="inner downloads">
     <div class="p-head">
       <h1>{t("download.title")}</h1>
     </div>
 
-    {#if ui.paged}
-      <!-- Phones and tablets: one list, what is done with a download is in its options. -->
-      <div class="set-panel wide" hidden={!current && !done.length && !hosts.length}>
-        <div class="set-items">
-          {#if current}
-            <h3 class="set-label">{t("download.now")}</h3>
-            {@render entry(current, isTool(current) ? pause : undefined)}
-          {/if}
-          {#if items.length > 1}
-            <h3 class="set-label">{t("download.queue")}</h3>
-            {#each items.slice(1) as d (d.key)}{@render entry(d)}{/each}
-          {/if}
-          {#if done.length}
-            <h3 class="set-label">{t("download.completed")}</h3>
-            {#each done as d (d.key)}
-              {#snippet go()}
-                <button class="fx pill" data-play={d.key} tabindex="-1" onclick={() => play(d)}>
-                  {t("download.play")}
-                </button>
-              {/snippet}
-              {@render entry(d, go)}
-            {/each}
-          {/if}
-          {#each hosts as h (h.host)}
-            <h3 class="set-label">{t("download.on_host", { host: h.name })}</h3>
-            {#each [...h.downloads.items, ...h.downloads.completed] as d (d.key)}
-              <div class="set-item dl-row still">{@render picture(d)}{@render body(d, statusLine(d, false))}</div>
-            {/each}
-          {/each}
-        </div>
-      </div>
-    {:else if current}
-      <section class="dl-current" data-current={current.key}>
-        {@render picture(current)}
-        <div class="dl-info">
-          <h2>{current.name}</h2>
-          {#if fraction !== null}
-            <div class="bar"><i style="width: {percent(fraction)}%"></i></div>
-          {/if}
-          <p class="dl-figures" class:bad={current.state.kind === "failed"}>{line(current)}</p>
-          <div class="actions">
-            {#if current.backend === "steam"}
-              <button class="fx btn" tabindex="-1" onclick={() => manage(current)}>{t("download.manage")}</button>
-            {:else if isTool(current)}
-              <button class="fx btn" tabindex="-1" onclick={() => togglePause(current)}>
-                {t(
-                  current.state.kind === "failed"
-                    ? "error.retry"
-                    : current.state.kind === "paused"
-                      ? "download.resume"
-                      : "download.pause",
-                )}
-              </button>
-            {/if}
-            <button class="fx btn" tabindex="-1" onclick={() => forget(current.key)}>{t("download.remove")}</button>
-          </div>
-        </div>
-      </section>
-    {/if}
-
-    {#if !ui.paged}
-      <div class="dl-cols">
+    <!-- One list: what is done with a download is in its options. -->
+    <div class="set-panel wide" hidden={!current && !done.length && !hosts.length}>
+      <div class="set-items">
+        {#if current}
+          <h3 class="set-label">{t("download.now")}</h3>
+          {@render entry(current, isTool(current) ? pause : undefined)}
+        {/if}
         {#if items.length > 1}
-          <section class="dl-block">
-            <h2>{t("download.queue")}</h2>
-            {#each items.slice(1) as d (d.key)}
-              <div class="dl-line">
-                <button class="fx dl-hit" data-dl={d.key} data-queued={d.key} tabindex="-1" onclick={() => open(d)}>
-                  {@render picture(d)}{@render words(d, line(d))}
-                </button>
-                {#if ui.touchOnly}
-                  {@const label = t(canRetry(d) ? "error.retry" : "download.move_top")}
-                  <button
-                    class="round-act"
-                    tabindex="-1"
-                    aria-label={label}
-                    title={label}
-                    onclick={() => (canRetry(d) ? resume(d.key) : moveTop(d.key))}
-                  >
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d={canRetry(d) ? AGAIN : TOP} /></svg>
-                  </button>
-                {/if}
-              </div>
-            {/each}
-          </section>
+          <h3 class="set-label">{t("download.queue")}</h3>
+          {#each items.slice(1) as d (d.key)}{@render entry(d)}{/each}
         {/if}
-
         {#if done.length}
-          <section class="dl-block">
-            <h2>{t("download.completed")}</h2>
-            {#each done as d (d.key)}
-              <div class="dl-line still">
-                {@render picture(d)}{@render words(d, statusLine(d))}
-                <button class="fx btn small" data-dl={d.key} tabindex="-1" onclick={() => play(d)}>
-                  {t("download.play")}
-                </button>
-              </div>
-            {/each}
-          </section>
+          <h3 class="set-label">{t("download.completed")}</h3>
+          {#each done as d (d.key)}
+            {#snippet go()}
+              <button class="fx pill" data-play={d.key} tabindex="-1" onclick={() => play(d)}>
+                {t("download.play")}
+              </button>
+            {/snippet}
+            {@render entry(d, go)}
+          {/each}
         {/if}
-
         {#each hosts as h (h.host)}
-          <section class="dl-block">
-            <h2>{t("download.on_host", { host: h.name })}</h2>
-            {#each [...h.downloads.items, ...h.downloads.completed] as d (d.key)}
-              <div class="dl-line still">{@render picture(d)}{@render words(d, statusLine(d))}</div>
-            {/each}
-          </section>
+          <h3 class="set-label">{t("download.on_host", { host: h.name })}</h3>
+          {#each [...h.downloads.items, ...h.downloads.completed] as d (d.key)}
+            <div class="set-item dl-row still">{@render picture(d)}{@render body(d, statusLine(d, false))}</div>
+          {/each}
         {/each}
       </div>
-    {/if}
+    </div>
 
     {#if !current && !done.length && !hosts.length}
       <div class="dl-none">

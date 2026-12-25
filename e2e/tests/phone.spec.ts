@@ -414,6 +414,17 @@ test.describe("a tablet", () => {
     expect(b.width).toBeLessThan(400);
     expect(b.x).toBeGreaterThan(640);
   });
+
+  test("the filter is a sheet in the middle, not across the whole screen", async ({ gu }) => {
+    const hand = await Hand.on(gu, "salon");
+    await hand.tap('.tabs [data-tab="systems"]');
+    await hand.tap('.view:not([hidden]) .fx[data-sys="snes"]');
+    await hand.tap('.view:not([hidden]) button.chipb:has-text("Filtrer…")');
+    await expect(gu.modal).toBeVisible();
+    const b = (await gu.modal.boundingBox())!;
+    expect(b.width).toBeLessThanOrEqual(640);
+    expect(Math.abs(b.x + b.width / 2 - 640)).toBeLessThan(2);
+  });
 });
 
 test("the letters follow the finger along the edge of a long list", async ({ gu }) => {

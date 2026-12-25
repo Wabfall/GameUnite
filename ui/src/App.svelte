@@ -926,7 +926,6 @@
     document.documentElement.toggleAttribute("data-touch", ui.touchOnly);
     document.documentElement.toggleAttribute("data-pad", ui.padOnly);
     document.documentElement.toggleAttribute("data-tablet", ui.tablet);
-    document.documentElement.toggleAttribute("data-paged", ui.paged);
     engine.mark(!ui.touchOnly);
   });
 

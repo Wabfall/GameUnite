@@ -17,7 +17,6 @@ export type LayoutProps = {
   free: boolean;
   track?: HTMLElement;
   rowTitle: (r: HomeRow) => string;
-  continueSub: (g: GameSummary) => string;
   /** Said at the top of a layout that scrolls; elsewhere Home shows it over the page. */
   notice?: Snippet;
 };

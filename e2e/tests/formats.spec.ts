@@ -18,11 +18,48 @@ test.describe("landscape formats", () => {
     expect(await px(gu, ".lane .poster", "width")).toBeLessThanOrEqual(96);
   });
 
-  test("medium (handheld): between pocket and salon", async ({ gu }) => {
-    await resize(gu, 960, 540, "medium");
-    const tab = await px(gu, ".top .tab", "font-size");
-    expect(tab).toBeGreaterThan(12.5);
-    expect(tab).toBeLessThan(15);
+  test("a low window (laptop, handheld) shows the page of a TV, a little smaller", async ({ gu }) => {
+    await resize(gu, 1280, 720, "salon");
+    await expect(gu.page.locator("html")).toHaveCSS("font-size", "16px");
+    await resize(gu, 960, 540, "salon");
+    await expect(gu.page.locator("html")).toHaveCSS("font-size", "14px");
+    // The logo of the game stays under the tabs, and Play over the first row.
+    const box = async (sel: string) => (await gu.page.locator(sel).first().boundingBox())!;
+    const tabs = await box(".tabs");
+    const logo = await box(".home .hero :is(.hero-logo.ld, .hero-name:visible)");
+    const play = await box(".home .hero .nact .btn");
+    const lane = await box(".home .row.cur .lane .tile");
+    expect(logo.y).toBeGreaterThanOrEqual(tabs.y + tabs.height);
+    expect(play.y + play.height).toBeLessThan(lane.y);
+  });
+
+  test("on a 32:9 screen the page stays in the middle, on a 21:9 one it takes the whole width", async ({ gu }) => {
+    await resize(gu, 5120, 1440, "salon");
+    // 1 rem is 32 px: a page of 1720 points is 3440 px wide, 840 px from each side.
+    await expect.poll(async () => (await gu.page.locator(".home .hero").boundingBox())!.x).toBe(840 + 88);
+    const clock = (await gu.page.locator(".top .clock").boundingBox())!;
+    expect(clock.x + clock.width).toBeCloseTo(5120 - 840 - 88, 0);
+    await resize(gu, 3440, 1440, "salon");
+    await expect.poll(async () => (await gu.page.locator(".home .hero").boundingBox())!.x).toBe(88);
+  });
+
+  test("a game's console is in a box, on the home and on its page", async ({ gu }) => {
+    const home = gu.view.locator(".hero .sys-box");
+    await expect(home).toHaveCSS("border-top-style", "solid");
+    const name = await home.textContent();
+    await gu.view.locator(".lane .tile.f").click();
+    await expect(gu.view.locator(".pg-line .sys-box")).toHaveText(name!);
+  });
+
+  test("the settings: the page's name and Back stay while the list of sections scrolls", async ({ gu }) => {
+    await resize(gu, 960, 540, "salon");
+    await gu.nav("menu");
+    await gu.pick("Réglages…");
+    await expect(gu.view.locator(".settings")).toBeVisible();
+    const last = gu.view.locator(".set-nav .set-sec").last();
+    for (let i = 0; i < 20 && !(await last.evaluate((el) => el.classList.contains("f"))); i++) await gu.nav("down");
+    await expect(last).toBeInViewport({ ratio: 1 });
+    await expect(gu.view.locator(".p-head h1")).toBeInViewport({ ratio: 1 });
   });
 
   test("a TV shows the page drawn for 1280 × 720, larger: the same part of the screen in 4K", async ({ gu }) => {

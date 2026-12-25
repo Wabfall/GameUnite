@@ -27,9 +27,9 @@
   --anchor-base: 55vh;
   --os-x: 0px;
   --os-y: 0px;
-  --tile-w: calc(clamp(210px, 21vw, 380px) * var(--k) * var(--k-tile));
-  --poster-w: calc(clamp(112px, 10.2vw, 190px) * var(--k) * var(--k-poster));
-  --sys-w: calc(clamp(132px, 12vw, 220px) * var(--k) * var(--k-sys));
+  --tile-w: calc(clamp(210px, 21vw, 269px) * var(--k) * var(--k-tile));
+  --poster-w: calc(clamp(112px, 10.2vw, 131px) * var(--k) * var(--k-poster));
+  --sys-w: calc(clamp(132px, 12vw, 154px) * var(--k) * var(--k-sys));
   --anchor: var(--anchor-base);
   color-scheme: dark;
 }
@@ -337,7 +337,7 @@ body.handoff .stage::after {
 .hero-name {
   font-family: var(--display);
   font-weight: 800;
-  font-size: calc(clamp(30px, 4.4vw, 62px) * var(--fs));
+  font-size: calc(clamp(30px, 4.4vw, 56px) * var(--fs));
   line-height: 1.02;
   letter-spacing: -0.02em;
   text-wrap: balance;
@@ -428,7 +428,7 @@ body.handoff .stage::after {
 }
 .lane {
   display: flex;
-  gap: clamp(14px, 1.5vw, 26px);
+  gap: clamp(14px, 1.5vw, 19px);
   overflow-x: auto;
   scrollbar-width: none;
   padding: 16px var(--gr) 42px var(--gl);
@@ -547,7 +547,7 @@ body.handoff .stage::after {
   bottom: calc(9% + 1.1em);
   font-family: var(--display);
   font-weight: 800;
-  font-size: calc(clamp(20px, 1.9vw, 32px) * var(--fs));
+  font-size: calc(clamp(20px, 1.9vw, 24px) * var(--fs));
   line-height: 1;
   letter-spacing: -0.02em;
   text-wrap: balance;
@@ -708,7 +708,7 @@ body.handoff .stage::after {
   margin: 0;
   font-family: var(--display);
   font-weight: 800;
-  font-size: calc(clamp(34px, 4.6vw, 66px) * var(--fs));
+  font-size: calc(clamp(34px, 4.6vw, 59px) * var(--fs));
   letter-spacing: -0.025em;
   line-height: 1;
 }
@@ -726,7 +726,7 @@ body.handoff .stage::after {
 }
 .grid {
   display: grid;
-  gap: 50px clamp(14px, 1.5vw, 26px);
+  gap: 50px clamp(14px, 1.5vw, 19px);
   padding-bottom: 20px;
 }
 .grid.posters {
@@ -794,7 +794,7 @@ body.handoff .stage::after {
 .query {
   font-family: var(--display);
   font-weight: 700;
-  font-size: calc(clamp(28px, 3.6vw, 52px) * var(--fs));
+  font-size: calc(clamp(28px, 3.6vw, 46px) * var(--fs));
   letter-spacing: -0.02em;
   min-height: 1.2em;
   display: flex;
@@ -832,7 +832,7 @@ body.handoff .stage::after {
   backdrop-filter: blur(20px);
   font-family: var(--display);
   font-weight: 600;
-  font-size: calc(clamp(14px, 1.3vw, 20px) * var(--fs));
+  font-size: calc(clamp(14px, 1.3vw, 17px) * var(--fs));
   color: var(--fg);
   cursor: pointer;
   outline: none;
@@ -917,9 +917,6 @@ body.handoff .stage::after {
   max-width: 740px;
   min-width: 0;
 }
-.g-main .hero-logo {
-  max-height: 17vh;
-}
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -993,41 +990,6 @@ body.handoff .stage::after {
 }
 .chipb.warn.f {
   color: var(--on-accent);
-}
-.g-side {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  width: clamp(150px, 14vw, 240px);
-}
-.g-cover {
-  width: 100%;
-  border-radius: calc(10px * var(--rk));
-  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.6);
-  opacity: 0;
-  transition: opacity 0.4s;
-}
-.g-cover.ld {
-  opacity: 1;
-}
-.facts {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 2px;
-  margin: 0;
-  font-size: calc(13px * var(--fs));
-}
-.facts dt {
-  color: var(--fg-faint);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-size: calc(10.5px * var(--fs));
-  font-weight: 600;
-}
-.facts dd {
-  margin: 0 0 9px;
-  color: var(--fg);
-  font-weight: 500;
 }
 .g-more {
   display: flex;
@@ -1111,16 +1073,6 @@ body.handoff .stage::after {
   font-size: calc(15px * var(--fs));
   text-shadow: none;
 }
-.pad {
-  position: fixed;
-  z-index: 11;
-  left: var(--gl);
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-  font-size: calc(12px * var(--fs));
-  color: var(--fg-dim);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
-  pointer-events: none;
-}
 .toast {
   position: fixed;
   z-index: 20;
@@ -1174,7 +1126,6 @@ body.handoff .stage::after {
   }
   .clock,
   .hints,
-  .pad,
   .bottom-shade {
     display: none;
   }
@@ -1191,9 +1142,6 @@ body.handoff .stage::after {
   }
   .g-top {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .g-side {
-    display: none;
   }
   .kbd {
     grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -1623,7 +1571,7 @@ body.ingame :not(.game-screen *) {
 .saver-name {
   font-family: var(--display);
   font-weight: 800;
-  font-size: calc(clamp(28px, 3vw, 54px) * var(--fs));
+  font-size: calc(clamp(28px, 3vw, 38px) * var(--fs));
   letter-spacing: -0.02em;
 }
 .saver-clock {
@@ -1667,46 +1615,49 @@ body.ingame :not(.game-screen *) {
 .scraper {
   position: absolute;
   inset: 0;
-  padding: 5vw 4.5vw 7vw;
+  padding: 64px var(--gr) 90px var(--gl);
   display: flex;
   flex-direction: column;
-  gap: 2.2vw;
+  gap: 28px;
 }
 .editor-head h1,
 .scraper-head h1 {
-  font: 700 3.2vw/1.05 var(--display);
-  margin: 0.6vw 0 0;
+  font: 700 calc(36px * var(--fs)) / 1.05 var(--display);
+  margin: 8px 0 0;
 }
 .editor-body,
 .scraper-body {
   display: flex;
-  gap: 2.5vw;
+  gap: 32px;
   min-height: 0;
   flex: 1;
 }
 .editor .form {
-  width: 50vw;
+  flex: 1.6 1 0;
+  min-width: 0;
   max-height: none;
 }
 .editor .images,
 .scraper .recent {
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 0;
   max-height: none;
 }
 .scraper .now {
-  width: 36vw;
+  flex: 0.85 1 0;
+  min-width: 0;
   max-height: none;
 }
 .mi {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 1.5vw;
-  padding: 0.9vw 1.3vw;
+  gap: 19px;
+  padding: 12px 17px;
   border-radius: calc(14px * var(--rk));
   background: transparent;
   color: var(--fg);
-  font: 500 1.05vw/1.3 var(--text);
+  font: 500 calc(15px * var(--fs)) / 1.3 var(--text);
   text-align: left;
   border: 0;
 }
@@ -1721,9 +1672,9 @@ body.ingame :not(.game-screen *) {
   color: var(--fg);
 }
 .toggle {
-  width: 2.6vw;
-  height: 1.4vw;
-  border-radius: 1vw;
+  width: 33px;
+  height: 18px;
+  border-radius: 13px;
   background: rgba(255, 255, 255, 0.18);
   position: relative;
   flex: none;
@@ -1731,10 +1682,10 @@ body.ingame :not(.game-screen *) {
 .toggle::after {
   content: "";
   position: absolute;
-  top: 0.15vw;
-  left: 0.15vw;
-  width: 1.1vw;
-  height: 1.1vw;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
   background: #fff;
   transition: transform 0.15s;
@@ -1743,21 +1694,23 @@ body.ingame :not(.game-screen *) {
   background: var(--heart);
 }
 .toggle.on::after {
-  transform: translateX(1.2vw);
+  transform: translateX(15px);
 }
 .images .thumbs {
   display: flex;
-  gap: 1.2vw;
+  gap: 15px;
   align-items: flex-end;
 }
 .images .poster-img {
-  width: 9vw;
+  flex: 0 1 115px;
+  min-width: 0;
   aspect-ratio: 2/3;
   object-fit: cover;
   border-radius: calc(12px * var(--rk));
 }
 .images .wide-img {
-  width: 16vw;
+  flex: 0 1 205px;
+  min-width: 0;
   aspect-ratio: 16/9;
   object-fit: cover;
   border-radius: calc(12px * var(--rk));
@@ -1765,7 +1718,7 @@ body.ingame :not(.game-screen *) {
 .images .note,
 .scraper .note {
   color: var(--fg-faint);
-  font-size: 0.9vw;
+  font-size: calc(13px * var(--fs));
   line-height: 1.5;
 }
 .text-modal.long .query {
@@ -1803,8 +1756,8 @@ body.ingame :not(.game-screen *) {
   background: rgba(255, 255, 255, 0.12);
 }
 .bar {
-  height: 0.5vw;
-  border-radius: 0.3vw;
+  height: 6px;
+  border-radius: 4px;
   background: rgba(255, 255, 255, 0.12);
   overflow: hidden;
 }
@@ -1862,19 +1815,19 @@ body.ingame :not(.game-screen *) {
 }
 .manual-bar {
   text-align: center;
-  padding: 0.6vw;
+  padding: 8px;
   color: var(--fg-dim);
-  font-size: 0.95vw;
+  font-size: calc(13px * var(--fs));
 }
 .meta-row {
   display: flex;
   justify-content: space-between;
   color: var(--fg-dim);
-  margin-bottom: 0.6vw;
+  margin-bottom: 8px;
 }
 .scrape-dot {
   color: var(--fg-faint);
-  font-size: 0.85vw;
+  font-size: calc(13px * var(--fs));
 }
 
 /* ---------- jalon 5 : affichage, thème ---------- */

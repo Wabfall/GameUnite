@@ -4,25 +4,25 @@
   import PlayButton from "../components/PlayButton.svelte";
   import RowTitle from "../components/RowTitle.svelte";
   import { collectionName } from "../lib/collections";
-  import { ago, gameLine, gamesCount } from "../lib/format";
+  import { gameLine, gamesCount } from "../lib/format";
   import { t } from "../lib/i18n";
   import { ui } from "../lib/ui.svelte";
+  import GameLine from "../components/GameLine.svelte";
   import GameLogo from "../components/GameLogo.svelte";
-  import GameMeta from "../components/GameMeta.svelte";
   import HomeLane from "../components/HomeLane.svelte";
   import type { LayoutProps } from "./types";
 
-  let { rows, hero, rowIndex, offset, free, track = $bindable(), rowTitle, continueSub }: LayoutProps = $props();
+  let { rows, hero, rowIndex, offset, free, track = $bindable(), rowTitle }: LayoutProps = $props();
   /** How far a finger scrolled: the game shown goes up with the rows. */
   let y = $state(0);
 </script>
 
-<div class="shelf" class:tv-rows={ui.roomy} class:free onscroll={(e) => (y = e.currentTarget.scrollTop)}>
+<div class="shelf tv-rows" class:free onscroll={(e) => (y = e.currentTarget.scrollTop)}>
   <div class="track" bind:this={track} style:transform={free ? undefined : `translateY(${-offset}px)`}>
     {#each rows as r, i (`${r.kind}:${i}`)}
       <section class="row" class:above={!free && i < rowIndex} class:cur={!free && i === rowIndex} data-k={r.kind}>
-        {#if ui.roomy}<RowTitle {r} title={rowTitle(r)} />{:else}<h2>{rowTitle(r)}</h2>{/if}
-        <HomeLane {r} continueSub={ui.roomy ? (g) => ago(g.lastPlayed) : continueSub} />
+        <RowTitle {r} title={rowTitle(r)} />
+        <HomeLane {r} />
       </section>
     {/each}
   </div>
@@ -39,17 +39,15 @@
 >
   {#if hero?.kind === "game"}
     {#key hero.g.id}
-      <GameLogo g={hero.g} trim={ui.roomy} />
-      {#if ui.roomy}<p class="nline">{gameLine(hero.g)}</p>{:else}<GameMeta g={hero.g} />{/if}
+      <GameLogo g={hero.g} trim />
+      <GameLine g={hero.g} rest={gameLine(hero.g)} />
       {#if hero.g.excerpt}<p class="blurb">{hero.g.excerpt}</p>{/if}
     {/key}
-    {#if ui.roomy}
-      <div class="nact">
-        <PlayButton g={hero.g} />
-        {#if ui.mode === "full"}<FavButton g={hero.g} />{/if}
-        <GameStats g={hero.g} wait={400} />
-      </div>
-    {/if}
+    <div class="nact">
+      <PlayButton g={hero.g} />
+      {#if ui.mode === "full"}<FavButton g={hero.g} />{/if}
+      <GameStats g={hero.g} wait={400} />
+    </div>
   {:else if hero?.kind === "system"}
     {#key hero.s.id}
       <div class="hero-name">{hero.s.name}</div>

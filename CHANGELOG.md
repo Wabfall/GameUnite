@@ -18,7 +18,9 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 - TV and PC: the pages are the new ones of tablets, drawn larger, and fill a 1080p and a 4K screen the same way. What is selected has a ring around it, and there are fewer hints at the bottom.
 - TV and PC: the home has Play and the heart under the game selected, one press up from the first row, with when it was last played and for how long.
 - TV and PC: a game's emulator, quality, disc and manual moved to the Options button of its page.
-- Tablets a little lower than 760 points, such as 11-inch ones, have the tablet screens too.
+- Every screen has the new pages: a Steam Deck, a small laptop, a window, a handheld, an 11-inch tablet. A low window shows them a little smaller.
+- Screens wider than 21:9: the page stays in the middle, and the picture fills the screen.
+- Settings on a large screen: the list of sections and the lines scroll apart, and the page's name and Back stay in sight.
 
 ### Fixed
 

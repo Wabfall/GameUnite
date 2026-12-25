@@ -29,8 +29,8 @@ export async function openQuickMenu(target: MenuTarget): Promise<void> {
     top?.kind === "system" ? api.systems().catch(() => []) : Promise.resolve([]),
     top?.kind === "system" ? api.systemEmulatorChoice(top.id).catch(() => null) : Promise.resolve(null),
   ]);
-  // On a phone or a tablet a game's page leaves these to its options, with what they are set to.
-  const page = ui.paged && top?.kind === "game" && gameDetail?.summary.id === top.id ? gameDetail : null;
+  // A game's page leaves these to its options, with what they are set to.
+  const page = top?.kind === "game" && gameDetail?.summary.id === top.id ? gameDetail : null;
   const id = page?.summary.id ?? 0;
   const [emu, discs, quality] = page
     ? await Promise.all([

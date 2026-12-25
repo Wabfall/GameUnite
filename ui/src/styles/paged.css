@@ -3,8 +3,11 @@
    A tablet is `data-tablet` on the root: the salon format with a finger for pointer. */
 
 :root[data-format="salon"] {
-  --gl: max(44px, env(safe-area-inset-left, 0px));
-  --gr: max(44px, env(safe-area-inset-right, 0px));
+  /* A page is as wide as on a 21:9 screen; wider (32:9), it stays in the middle and only the pictures
+     and the rows reach the edges. */
+  --side: max(0px, (100vw - 1720px) / 2);
+  --gl: calc(max(44px, env(safe-area-inset-left, 0px)) + var(--side));
+  --gr: calc(max(44px, env(safe-area-inset-right, 0px)) + var(--side));
 }
 :is(.paged-home, .view.game:has(.pg-in), .tv-rows) {
   --lane-gap: 10px;
@@ -364,6 +367,19 @@
   font-size: calc(15px * var(--fs));
   line-height: 1.47;
   color: rgba(var(--on-image-rgb, var(--fg-rgb)), 0.88);
+}
+/* A low window: the game's logo stays under the tabs. */
+@media (max-height: 640px) {
+  :root[data-format="salon"] .hero .hero-logo {
+    max-height: calc(var(--anchor) - 224px);
+  }
+  :root[data-format="salon"] .hero .hero-name {
+    font-size: calc(34px * var(--fs));
+  }
+  :root[data-format="salon"] .hero .blurb {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
 }
 .hero.past > .nact > .btn {
   display: none;
@@ -959,6 +975,20 @@
   overflow-wrap: anywhere;
   text-shadow: 0 2px 14px rgba(0, 0, 0, 0.5);
 }
+/* The console, in a box of its own. */
+.sys-box {
+  display: inline-block;
+  padding: 0.2em 0.6em;
+  margin-right: 0.35em;
+  border: 1px solid rgba(var(--on-image-rgb, var(--fg-rgb)), 0.45);
+  border-radius: calc(5px * var(--rk));
+  font-size: 0.78em;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  vertical-align: 0.08em;
+}
 .pg-line {
   margin: 0;
   font-size: calc(14px * var(--fs));
@@ -1110,7 +1140,7 @@
 :root:is([data-format="pocket"], [data-format="salon"]) .pg-act > .install-panel:not(.downloading) > .btn {
   align-self: flex-start;
 }
-:root[data-paged] .pg-act .ip-target {
+:root[data-format] .pg-act .ip-target {
   color: rgba(var(--fg-rgb), 0.78);
 }
 :root:is([data-format="pocket"], [data-format="salon"]) .pg-body {
@@ -1156,7 +1186,7 @@
 }
 :root[data-format="salon"] body[data-view="game"] .page-back {
   top: calc(env(safe-area-inset-top, 0px) + 24px);
-  left: calc(env(safe-area-inset-left, 0px) + 36px);
+  left: calc(env(safe-area-inset-left, 0px) + 36px + var(--side));
 }
 @media (orientation: portrait) {
   :root[data-format="salon"] .nfeature {
@@ -1183,6 +1213,20 @@
 
 /* ---------- a game's card, the scraper: under the Back button ---------- */
 :root[data-format="salon"] :is(.editor, .scraper) {
-  padding: calc(84px + env(safe-area-inset-top, 0px)) 52px calc(28px + var(--keys-h, 0px));
+  padding: calc(84px + env(safe-area-inset-top, 0px)) var(--gr) calc(64px + var(--keys-h, 0px)) var(--gl);
   gap: 24px;
+}
+/* A low screen: beside it, to leave the room to the lines. */
+@media (max-height: 640px) {
+  :root[data-format="salon"] :is(.editor, .scraper) {
+    padding-top: calc(20px + env(safe-area-inset-top, 0px));
+    gap: 16px;
+  }
+  :root[data-format="salon"] :is(.editor-head, .scraper-head) {
+    margin-left: 52px;
+  }
+  :root[data-format="salon"] :is(.editor-head, .scraper-head) h1 {
+    margin-top: 0;
+    font-size: calc(28px * var(--fs));
+  }
 }

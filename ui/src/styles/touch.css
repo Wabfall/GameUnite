@@ -82,16 +82,6 @@
   -webkit-user-select: none;
 }
 
-/* The game page's own ⋮ Options button, by touch only. */
-.btn.opts-btn svg {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 3.2;
-  stroke-linecap: round;
-}
-
 /* The handle that moves a row with a finger: as tall as the row, no scroll starts from it. */
 .set-item > .grip {
   align-self: stretch;

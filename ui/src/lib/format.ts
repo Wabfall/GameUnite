@@ -48,29 +48,9 @@ export function lineOf(parts: (string | null | undefined)[]): string {
   return parts.filter(Boolean).join(" · ");
 }
 
-/** What a game is, on one line: its console, its year, its genre, how many play it, its rating. */
+/** What a game is, on one line after its console: its year, its genre, how many play it, its rating. */
 export function gameLine(g: GameSummary): string {
-  return lineOf([
-    g.systemName,
-    g.year ? String(g.year) : "",
-    g.genre,
-    players(g.playersMax),
-    g.rating ? `★ ${stars(g.rating)}` : "",
-  ]);
-}
-
-export function statusLine(
-  g: { lastPlayed: number | null; playtimeS: number; playCount: number },
-  nowMs = Date.now(),
-): string {
-  if (!g.lastPlayed) return "";
-  return [
-    ago(g.lastPlayed, nowMs),
-    g.playtimeS ? t("playtime", { d: duration(g.playtimeS) }) : "",
-    g.playCount > 1 ? t("launched", { n: g.playCount }) : "",
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  return lineOf([g.year ? String(g.year) : "", g.genre, players(g.playersMax), g.rating ? `★ ${stars(g.rating)}` : ""]);
 }
 
 /** A game's name and, apart, the region or version that tells its copies apart: a caption cut

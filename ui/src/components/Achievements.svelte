@@ -117,11 +117,11 @@
   }
   .head h2 {
     padding: 0;
-    font-size: calc(clamp(18px, 2.125vw, 46px) * var(--fs));
+    font-size: calc(clamp(18px, 2.125vw, 27px) * var(--fs));
   }
   .sum {
     color: var(--fg-dim);
-    font-size: calc(clamp(14px, 1.375vw, 30px) * var(--fs));
+    font-size: calc(clamp(14px, 1.375vw, 18px) * var(--fs));
     font-variant-numeric: tabular-nums;
   }
   .bar {
@@ -144,8 +144,8 @@
   }
   .ach-badge {
     flex: none;
-    width: clamp(60px, 6.5vw, 140px);
-    height: clamp(60px, 6.5vw, 140px);
+    width: clamp(60px, 6.5vw, 83px);
+    height: clamp(60px, 6.5vw, 83px);
     padding: 0;
     border: 0;
     border-radius: 21%;
@@ -196,16 +196,16 @@
     min-height: 64px;
   }
   .detail strong {
-    font: 700 calc(clamp(17px, 1.875vw, 40px) * var(--fs)) / 1.2 var(--display);
+    font: 700 calc(clamp(17px, 1.875vw, 24px) * var(--fs)) / 1.2 var(--display);
   }
   .detail p {
     margin: 0;
-    font-size: calc(clamp(15px, 1.375vw, 30px) * var(--fs));
+    font-size: calc(clamp(15px, 1.375vw, 18px) * var(--fs));
     line-height: 1.45;
     color: rgba(var(--fg-rgb), 0.86);
   }
   .detail .date {
-    font-size: calc(clamp(14px, 1.25vw, 26px) * var(--fs));
+    font-size: calc(clamp(14px, 1.25vw, 16px) * var(--fs));
     color: rgba(var(--fg-rgb), 0.72);
   }
   /* On a phone the whole width, wherever the medal is. */

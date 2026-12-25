@@ -46,7 +46,7 @@
   background: rgba(var(--fg-rgb), 0.16);
   font-size: calc(12px * var(--fs));
 }
-:root:is([data-format="narrow"], [data-format="pocket"]) :is(.pad, .bottom-shade) {
+:root:is([data-format="narrow"], [data-format="pocket"]) .bottom-shade {
   display: none;
 }
 

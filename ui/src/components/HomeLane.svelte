@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { GameSummary } from "../lib/bindings/GameSummary";
   import type { HomeRow } from "../lib/bindings/HomeRow";
+  import { ago } from "../lib/format";
   import { t } from "../lib/i18n";
   import { ui } from "../lib/ui.svelte";
   import CollectionTile from "./CollectionTile.svelte";
@@ -10,7 +10,7 @@
   import Wide from "./Wide.svelte";
 
   /** The tiles of one row of the home, the same in every layout. */
-  let { r, continueSub }: { r: HomeRow; continueSub: (g: GameSummary) => string } = $props();
+  let { r }: { r: HomeRow } = $props();
 </script>
 
 <div class="lane">
@@ -21,7 +21,7 @@
   {:else}
     {#each r.games as g (g.id)}
       {#if r.shape === "wide"}
-        <Wide {g} sub={r.kind === "continue" ? continueSub(g) : undefined} />
+        <Wide {g} sub={r.kind === "continue" ? ago(g.lastPlayed) : undefined} />
       {:else}
         <Poster {g} />
       {/if}

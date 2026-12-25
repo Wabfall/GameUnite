@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { tick } from "svelte";
   import { api } from "../lib/api";
   import type { CollectionRow } from "../lib/bindings/CollectionRow";
   import type { GameSummary } from "../lib/bindings/GameSummary";
@@ -18,23 +17,6 @@
   let systems = $state<SystemRow[]>([]);
   let cols = $state<CollectionRow[]>([]);
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let root = $state<HTMLElement>();
-  /** A suggestion was chosen: its button goes away, the focus goes to the first answer. */
-  let toResults = false;
-
-  function choose(s: string): void {
-    toResults = true;
-    ui.query = s;
-  }
-
-  async function focusResults(): Promise<void> {
-    if (!toResults) return;
-    toResults = false;
-    await tick();
-    const first = root?.querySelector<HTMLElement>(".grid .fx");
-    if (first) ui.focusEl(first);
-  }
-
   $effect(() => {
     void ui.libraryVersion;
     void ui.collectionsVersion;
@@ -56,7 +38,6 @@
       } catch {
         results = [];
       }
-      void focusResults();
     }, 120);
   });
 
@@ -75,10 +56,7 @@
   const asked = $derived(sysHits.some((s) => s.id === nq || norm(s.name) === nq || norm(s.fullName) === nq));
   const most = <T extends { gameCount: number }>(list: T[], n: number): T[] =>
     [...list].sort((a, b) => b.gameCount - a.gameCount).slice(0, n);
-  const suggestions = $derived([
-    ...new Set([...most(cols, 8).map((c) => collectionName(c)), ...most(systems, 4).map((s) => s.name)]),
-  ]);
-  /** Phones and tablets: the same with their pictures, without the two lists that have a tab. */
+  /** What to look at before typing, without the two lists that have a tab. */
   const browse = $derived({
     cols: most(
       cols.filter((c) => c.name !== "auto:all" && c.name !== "auto:favorites"),
@@ -113,7 +91,7 @@
   </section>
 {/snippet}
 
-<div class="scroller" bind:this={root}>
+<div class="scroller">
   <div class="inner">
     {#if ui.roomy}
       <header class="p-head"><h1>{t("tabs.search")}</h1></header>
@@ -143,20 +121,12 @@
     {#if !ui.query.trim()}
       <section class="sect">
         <h2>{t("search.suggestions")}</h2>
-        {#if ui.paged}
-          <div class="grid browse">
-            {#each browse.cols as c (c.id)}<CollectionTile {c} />{/each}
-            {#each browse.systems as s (s.id)}<SystemTile {s} />{/each}
-          </div>
-        {:else}
-          <div class="chips">
-            {#each suggestions as s (s)}
-              <button class="fx chipb" tabindex="-1" onclick={() => choose(s)}>{s}</button>
-            {/each}
-          </div>
-        {/if}
+        <div class="grid browse">
+          {#each browse.cols as c (c.id)}<CollectionTile {c} />{/each}
+          {#each browse.systems as s (s.id)}<SystemTile {s} />{/each}
+        </div>
       </section>
-    {:else if !ui.paged || asked}
+    {:else if asked}
       {@render places()}{@render games()}
     {:else}
       {@render games()}{@render places()}
