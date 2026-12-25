@@ -298,7 +298,10 @@ async function pickLetter(ctl: ListCtl): Promise<void> {
 /** The custom collections, ticked when they hold the game; A adds or removes it. */
 async function addToCollection(gameId: number, gameName: string): Promise<void> {
   const show = async (keep?: string): Promise<void> => {
+    const from = ui.modal;
     const [cols, d] = await Promise.all([api.collections(true).catch(() => [] as CollectionRow[]), api.game(gameId)]);
+    // Closed while the list was read: it stays closed.
+    if (ui.modal !== from) return;
     const inIds = new Set(d?.collections.map((c) => c.id) ?? []);
     await ui.openModal({
       kind: "choice",

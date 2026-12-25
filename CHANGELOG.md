@@ -28,6 +28,7 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 - The filter fits the screen of a handheld.
 - With a controller, the filter opens on its first choice, and the emulators on the first emulator.
 - The line selected while editing a game can be read again on a TV.
+- Back pressed right after making a collection closes the menu for good: its list no longer comes back.
 - By touch, the home no longer jumps back to its top when an import ends while it is scrolled.
 
 ## 0.5.0-rc.8 (release candidate, 24 December 2026)
