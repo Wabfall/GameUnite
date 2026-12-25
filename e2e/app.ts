@@ -75,6 +75,30 @@ export class Gu {
     );
   }
 
+  /** Once an event comes back here, the interface hears them too: it asked to before this did. Its
+   * rows can be on screen a little earlier, and a test's first press was then lost. */
+  async listening(): Promise<void> {
+    await this.page.evaluate(async () => {
+      const tauri = (
+        window as unknown as {
+          __TAURI_INTERNALS__: {
+            invoke: (c: string, a: unknown) => Promise<unknown>;
+            transformCallback: (f: () => void) => number;
+          };
+        }
+      ).__TAURI_INTERNALS__;
+      const event = "e2e_ready";
+      let heard = false;
+      const handler = tauri.transformCallback(() => (heard = true));
+      await tauri.invoke("plugin:event|listen", { event, target: { kind: "Any" }, handler });
+      for (let i = 0; i < 100 && !heard; i++) {
+        await tauri.invoke("plugin:event|emit", { event, payload: null });
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      if (!heard) throw new Error("no event reaches the page");
+    });
+  }
+
   /** A core command, straight; rejects with the core's error value. */
   async invoke<T = unknown>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
     const r = (await this.page.evaluate(
@@ -486,6 +510,7 @@ export const test = base.extend<{
     // Chromium joins the moves of one frame: on a slow machine, the test's first hover would be
     // the ignored one.
     await running.page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    await gu.listening();
     await use(gu);
     const failed = info.status !== info.expectedStatus;
     if (failed) await running.page.screenshot({ path: info.outputPath("failure.png") }).catch(() => {});
