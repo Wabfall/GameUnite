@@ -2,7 +2,7 @@
 
 What changes from one GameUnite release to the next. Versions follow [Semantic Versioning](https://semver.org/); a version with a suffix (`0.5.0-rc.1`) is a release candidate, published as a GitHub pre-release and offered as an update only to copies that are release candidates themselves.
 
-## Unreleased
+## 0.5.0-rc.9 (release candidate, 25 December 2026)
 
 ### Changed
 
