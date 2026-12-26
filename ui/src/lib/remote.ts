@@ -2,15 +2,16 @@
 import type { ClientHostView } from "./bindings/ClientHostView";
 import type { FoundHostView } from "./bindings/FoundHostView";
 import type { HostDownloadsView } from "./bindings/HostDownloadsView";
+import { t } from "./i18n";
 
 /** A host found now that is not in the paired list. */
 export function unpairedHosts(found: FoundHostView[], paired: ClientHostView[]): FoundHostView[] {
   return found.filter((f) => !paired.some((p) => p.id === f.id));
 }
 
-/** "Online" or "Asleep": what the two-second probe said. */
-export function hostState(host: ClientHostView): "online" | "asleep" {
-  return host.online ? "online" : "asleep";
+/** What the two-second probe said, in words. A silent PC may be asleep or off: nobody can tell. */
+export function hostState(host: ClientHostView): string {
+  return t(`set.remote.client.${host.state}`);
 }
 
 /** `name (address)`, how hosts are listed in Settings. */

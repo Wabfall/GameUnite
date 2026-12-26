@@ -544,7 +544,7 @@ describe("settings sections", () => {
   it("remote play: client and host are two sections; removing lines say so", () => {
     const ctx: SectionCtx = {
       ...emptyContext(),
-      remoteClientHosts: [{ id: "h1", name: "Salon", addr: "192.168.1.5", online: true, macs: [] }],
+      remoteClientHosts: [{ id: "h1", name: "Salon", addr: "192.168.1.5", state: "online", macs: [] }],
       remoteDevices: [{ id: "d1", name: "iPhone", pairedAt: 0, lastSeen: null }],
     };
     const client = sectionItems("remote", every, ctx, noActions);

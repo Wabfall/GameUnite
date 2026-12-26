@@ -873,7 +873,6 @@
   "set.remote.client.address": "アドレスで PC を追加",
   "set.remote.client.paired": "マイ PC",
   "set.remote.client.online": "オンライン",
-  "set.remote.client.asleep": "スリープ中",
   "set.remote.client.forget": "削除",
   "set.remote.client.forget.confirm": "{name} を削除しますか? そのゲームはライブラリから消え、再度ペアリングが必要になります。",
   "set.remote.client.forgot": "{name} を削除しました",
@@ -1303,5 +1302,8 @@
   "game.empty.check": "もう一度確認",
   "menu.emulator_now": "エミュレーター",
   "menu.disc_now": "ディスク",
-  "fact.last_played": "最後にプレイ"
+  "fact.last_played": "最後にプレイ",
+  "set.remote.client.no_answer": "応答なし",
+  "set.remote.client.away": "別のネットワーク",
+  "launch.remote.away": "この端末は {host} と同じネットワークに接続されていません。自宅のネットワークに接続するか、外出先では VPN を有効にしてから、もう一度お試しください。"
 }

@@ -1,13 +1,18 @@
 //! Pairing with remote-play hosts and the hosts' libraries on this client (R2).
 
 use crate::credentials::Secrets;
+use crate::network::Networks;
 use gu_link::client::LinkClient;
 use gu_link::mdns::FoundHost;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
+use ts_rs::TS;
+
+/// Sunshine/Apollo's default GameStream HTTP port, where `/serverinfo` gives the host UUID.
+pub const GAMESTREAM_HTTP_PORT: u16 = 47989;
 
 /// A host this client paired with. Its token lives in the credential manager, never here.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -31,11 +36,17 @@ impl PairedHost {
     }
 }
 
-/// How a paired host answers the two-second probe.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// How a paired host answers the two-second probe. Asleep and off look the same from here: a
+/// silent host is never said to be one or the other.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
 pub enum HostState {
+    /// GameUnite answers there, or only the streamer: Play opens GameUnite then.
     Online,
-    Asleep,
+    NoAnswer,
+    /// This device is not on a network that leads to the host.
+    Away,
 }
 
 pub fn hosts_path(dir: &Path) -> PathBuf {
@@ -143,7 +154,9 @@ pub fn forget(dir: &Path, secrets: &dyn Secrets, id: &str) -> anyhow::Result<()>
     secrets.delete(&token_entry(id))?;
     let mut hosts = load_hosts(dir);
     hosts.retain(|h| h.id != id);
-    save_hosts(dir, &hosts)
+    save_hosts(dir, &hosts)?;
+    Networks::of_this_computer(dir).forget(id);
+    Ok(())
 }
 
 /// Hosts announced on the network that are not paired yet.
@@ -155,27 +168,48 @@ pub fn unpaired(found: &[FoundHost], hosts: &[PairedHost]) -> Vec<FoundHost> {
         .collect()
 }
 
-/// Online when `/v1/info` answers within two seconds.
-pub fn probe(host: &PairedHost, secrets: &dyn Secrets) -> HostState {
-    with_token(host, secrets)
-        .and_then(|token| {
-            LinkClient::with_timeout(
-                host.socket_addr()?,
-                &host.fingerprint,
-                Some(&token),
-                Duration::from_secs(2),
-            )
-        })
-        .ok()
-        .and_then(|c| c.info().ok())
-        .map(|_| HostState::Online)
-        .unwrap_or(HostState::Asleep)
+/// The streamer of a host answers: the PC is on, whether GameUnite is open there or not.
+pub fn streamer_answers(host: IpAddr) -> bool {
+    let addr = SocketAddr::new(host, GAMESTREAM_HTTP_PORT);
+    TcpStream::connect_timeout(&addr, Duration::from_secs(2)).is_ok()
 }
 
-fn with_token(host: &PairedHost, secrets: &dyn Secrets) -> anyhow::Result<String> {
-    secrets
-        .get(&token_entry(&host.id))
-        .ok_or_else(|| anyhow::anyhow!("no token for {}", host.name))
+/// Asks the host, for two seconds at most, and remembers the network it answered on.
+pub fn probe(host: &PairedHost, secrets: &dyn Secrets, networks: &Networks) -> HostState {
+    let Ok(ip) = host.socket_addr().map(|a| a.ip()) else {
+        return HostState::NoAnswer;
+    };
+    let open = || {
+        let open = client_for_timeout(host, secrets, Duration::from_secs(2))
+            .and_then(|c| c.info())
+            .is_ok();
+        if open {
+            // Its certificate says it is this host; the streamer could be another PC's.
+            networks.answered(&host.id, ip);
+        }
+        open
+    };
+    state_of(
+        open,
+        move || streamer_answers(ip),
+        || networks.elsewhere(&host.id, ip),
+    )
+}
+
+/// Both questions at once: a silent host costs two seconds, not four.
+fn state_of(
+    open: impl FnOnce() -> bool,
+    streamer: impl FnOnce() -> bool + Send + 'static,
+    elsewhere: impl FnOnce() -> bool,
+) -> HostState {
+    let on = std::thread::spawn(streamer);
+    if open() || on.join().unwrap_or(false) {
+        HostState::Online
+    } else if elsewhere() {
+        HostState::Away
+    } else {
+        HostState::NoAnswer
+    }
 }
 
 /// What one host brought to the library.
@@ -761,7 +795,8 @@ mod tests {
         assert!(!json.contains("token"));
         assert!(!json.contains(&secrets.get(&token_entry(&host.id)).unwrap()));
         assert_eq!(load_hosts(&tmp.path().join("remote")), vec![host.clone()]);
-        assert_eq!(probe(&host, &secrets), HostState::Online);
+        let networks = Networks::of_this_computer(tmp.path());
+        assert_eq!(probe(&host, &secrets, &networks), HostState::Online);
         forget(&tmp.path().join("remote"), &secrets, &host.id).unwrap();
         assert!(load_hosts(&tmp.path().join("remote")).is_empty());
         assert!(secrets.get(&token_entry(&host.id)).is_none());
@@ -809,7 +844,8 @@ mod tests {
         assert_eq!(load_hosts(&dir), vec![again.clone(), other]);
         assert_ne!(secrets.get(&token_entry(&first.id)).unwrap(), old_token);
         assert!(secrets.get(&token_entry("twin")).is_none());
-        assert_eq!(probe(&again, &secrets), HostState::Online);
+        let networks = Networks::of_this_computer(tmp.path());
+        assert_eq!(probe(&again, &secrets, &networks), HostState::Online);
     }
 
     #[test]
@@ -831,13 +867,21 @@ mod tests {
     }
 
     #[test]
-    fn a_host_that_stopped_answering_is_asleep() {
+    fn a_silent_host_is_not_said_to_be_asleep() {
         let tmp = tempfile::tempdir().unwrap();
         let mut server = serve(tmp.path());
         let (host, _, secrets) = paired(&tmp, &server);
-        assert_eq!(probe(&host, &secrets), HostState::Online);
+        let open = || {
+            client_for_timeout(&host, &secrets, Duration::from_secs(2))
+                .and_then(|c| c.info())
+                .is_ok()
+        };
+        let state = |streamer: bool, away: bool| state_of(open, move || streamer, || away);
+        assert_eq!(state(false, true), HostState::Online);
         server.handle.stop();
-        assert_eq!(probe(&host, &secrets), HostState::Asleep);
+        assert_eq!(state(false, false), HostState::NoAnswer);
+        assert_eq!(state(true, true), HostState::Online, "GameUnite is closed");
+        assert_eq!(state(false, true), HostState::Away, "the VPN is off");
     }
 
     #[test]

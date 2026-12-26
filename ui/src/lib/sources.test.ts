@@ -4,7 +4,7 @@ import type { GameDetail } from "./bindings/GameDetail";
 import { currentSource, sourceLabel, sourceOptions, sourcesOf } from "./sources";
 import { setLanguage } from "./i18n";
 
-const hosts = [{ id: "h1", name: "PC-Salon", addr: "x", online: true, macs: [] }] as ClientHostView[];
+const hosts = [{ id: "h1", name: "PC-Salon", addr: "x", state: "online", macs: [] }] as ClientHostView[];
 const game = (over: Record<string, unknown>, summary: Record<string, unknown> = {}) =>
   ({
     summary: { id: 1, name: "Game", systemId: "pcgames", installed: true, ...summary },

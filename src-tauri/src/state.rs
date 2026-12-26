@@ -232,6 +232,8 @@ pub struct AppState {
     android_install_host: Mutex<Option<Arc<dyn AndroidInstallHost>>>,
     /// Android: lists the installed apps (icons exported under the given media folder).
     android_apps: Mutex<Option<AppsSource>>,
+    /// Android: how it sees the network towards a paired host.
+    network_look: Mutex<Option<gu_app::network::Look>>,
     /// Where ROM folders are read: local files, or the Android SAF bridge.
     storage: Mutex<Arc<dyn Storage>>,
 }
@@ -324,6 +326,7 @@ impl AppState {
             rom_watch: Mutex::new(None),
             host_env: Mutex::new(None),
             android_apps: Mutex::new(None),
+            network_look: Mutex::new(None),
             intent_host: Mutex::new(None),
             android_install_host: Mutex::new(None),
             storage: Mutex::new(Arc::new(FsStorage)),
@@ -410,6 +413,21 @@ impl AppState {
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
     pub fn set_host_env(&self, env: Arc<dyn HostEnv>) {
         *locked(&self.host_env) = Some(env);
+    }
+
+    /// Android: how it sees the network towards a paired host.
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    pub fn set_network_look(&self, look: gu_app::network::Look) {
+        *locked(&self.network_look) = Some(look);
+    }
+
+    /// The networks where the paired hosts answered.
+    pub fn networks(&self) -> gu_app::network::Networks {
+        let dir = self.paths.config_dir.join("remote");
+        match locked(&self.network_look).clone() {
+            Some(look) => gu_app::network::Networks::new(&dir, look),
+            None => gu_app::network::Networks::of_this_computer(&dir),
+        }
     }
 
     /// Android: the plugin that lists the installed apps.
@@ -604,12 +622,17 @@ impl AppState {
             }
             Ok(lib.sync_remote(id, games, now)?)
         };
-        for out in gu_app::remote_client::sync_hosts(
+        let networks = self.networks();
+        let synced = gu_app::remote_client::sync_hosts(
             &mut store,
             &self.paths.media_dir(),
             &hosts,
             self.secrets.as_ref(),
-        ) {
+        );
+        for (host, out) in hosts.iter().zip(synced) {
+            if let (None, Ok(addr)) = (&out.error, host.socket_addr()) {
+                networks.answered(&host.id, addr.ip());
+            }
             match out.error {
                 Some(e) => tracing::warn!("remote host {}: {e}", out.host),
                 None => tracing::info!(

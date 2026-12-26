@@ -45,6 +45,18 @@ FR: Jouer ici à un jeu qui tourne sur un PC de la maison.
   Test: `crates/gu-app/tests/remote_cases.rs › gameunite_closed_on_the_pc`; `crates/gu-app/tests/remote_cases.rs › a_gameunite_session_left_paused`; `crates/gu-app/tests/remote_cases.rs › another_game_runs_already`; `src-tauri/src/stream_session.rs › a_gameunite_started_by_the_stream_does_not_close_with_it`
   By hand: `docs/manual-tests/remote-r3.md`
   Decisions: D53
+- **P12** A PC that does not answer is said not to answer, never to be asleep; one that is on is said to be on, also with GameUnite closed there.
+  FR: Un PC qui ne répond pas est dit « Ne répond pas », jamais « En veille » ; un PC allumé est dit allumé, même si GameUnite y est fermé.
+  Test: `crates/gu-app/src/remote_client.rs › a_silent_host_is_not_said_to_be_asleep`; `ui/src/lib/remote.test.ts › says what a paired host answered, and never that a silent one is asleep`
+  Decisions: D58
+- **P13** On a network that does not lead to the PC (another house, a VPN that is off), Play says so at once instead of waiting for the PC to wake up.
+  FR: Sur un réseau qui ne mène pas au PC (une autre maison, un VPN coupé), « Jouer » le dit tout de suite au lieu d'attendre le réveil du PC.
+  Test: `crates/gu-app/tests/remote_cases.rs › this_device_is_on_another_network`; `crates/gu-app/tests/remote_cases.rs › the_wrong_house_wakes_the_pc_for_the_next_try`; `crates/gu-app/src/network.rs › another_house_with_the_same_addresses_is_elsewhere`; `crates/gu-app/src/network.rs › mobile_data_is_elsewhere_and_the_vpn_is_not`
+  By hand: `docs/manual-tests/remote-r3.md`
+  Decisions: D58
+- **P14** The steps of a launch are ticked when they are done: a PC being woken is not connected yet.
+  FR: Les étapes d'un lancement sont cochées quand elles sont faites : un PC qu'on réveille n'est pas encore connecté.
+  Test: `crates/gu-app/tests/remote_cases.rs › waking_up_comes_before_the_connection`; `e2e/tests/remote.spec.ts › a PC being woken is not said to be connected`
 
 ## Out of scope
 
@@ -62,4 +74,4 @@ FR: Jouer ici à un jeu qui tourne sur un PC de la maison.
 
 ## Screens
 
-`game.remote`, `game.where`, `game.copies`, `play.remote-failed`, `remote.connecting`, `remote.moonlight-pin`, `settings.remote`
+`game.remote`, `game.where`, `game.copies`, `play.remote-failed`, `play.remote-away`, `remote.connecting`, `remote.moonlight-pin`, `settings.remote`

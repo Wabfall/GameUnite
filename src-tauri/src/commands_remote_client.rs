@@ -26,7 +26,7 @@ pub struct ClientHostView {
     pub id: String,
     pub name: String,
     pub addr: String,
-    pub online: bool,
+    pub state: HostState,
     pub macs: Vec<String>,
 }
 
@@ -41,12 +41,12 @@ pub struct HostDownloadsView {
 }
 
 impl ClientHostView {
-    fn new(host: &PairedHost, secrets: &dyn gu_app::credentials::Secrets) -> Self {
+    fn new(host: &PairedHost, state: &AppState) -> Self {
         Self {
             id: host.id.clone(),
             name: host.name.clone(),
             addr: host.addr.clone(),
-            online: remote_client::probe(host, secrets) == HostState::Online,
+            state: remote_client::probe(host, state.secrets(), &state.networks()),
             macs: host.macs.clone(),
         }
     }
@@ -82,15 +82,19 @@ pub fn remote_discovered(app: AppHandle) -> Vec<FoundHostView> {
         .collect()
 }
 
-/// Paired hosts with a two-second liveness probe.
+/// Paired hosts with a two-second liveness probe, all asked at once.
 #[tauri::command(async)]
 pub fn remote_hosts(app: AppHandle) -> Vec<ClientHostView> {
     let state = app.state::<AppState>();
-    let secrets = state.secrets();
-    remote_client::load_hosts(&remote_dir(&app))
-        .iter()
-        .map(|h| ClientHostView::new(h, secrets))
-        .collect()
+    let state: &AppState = &state;
+    let hosts = remote_client::load_hosts(&remote_dir(&app));
+    std::thread::scope(|s| {
+        let asked: Vec<_> = hosts
+            .iter()
+            .map(|h| s.spawn(move || ClientHostView::new(h, state)))
+            .collect();
+        asked.into_iter().filter_map(|t| t.join().ok()).collect()
+    })
 }
 
 /// The certificate fingerprint of a host given by address (networks without multicast).
@@ -156,7 +160,7 @@ pub fn remote_pair_finish(
     })?;
     let _ = app.emit("remote_hosts_changed", ());
     sync_in_background(&app)?;
-    Ok(ClientHostView::new(&host, state.secrets()))
+    Ok(ClientHostView::new(&host, &state))
 }
 
 /// Reads the hosts' libraries without keeping the caller: their images take as long as the

@@ -72,6 +72,8 @@ function remoteText(p: RemoteProblem, message: string): string {
   switch (p.trouble) {
     case "asleep":
       return t("launch.remote.asleep", { host });
+    case "away":
+      return t("launch.remote.away", { host });
     case "not_ready":
       return t("launch.remote.not_ready", { host, action: t("set.remote.apollo.add") });
     case "no_streamer":

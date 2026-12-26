@@ -75,6 +75,18 @@ pub struct DisplaySize {
     pub hz: u32,
 }
 
+/// The network behind one of this device's addresses.
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct NetworkAround {
+    pub routers: Vec<String>,
+    pub tunnel: bool,
+}
+
+#[derive(Serialize)]
+struct SourceArgs<'a> {
+    source: &'a str,
+}
+
 #[derive(Serialize)]
 struct AskArgs {
     ask: bool,
@@ -317,6 +329,13 @@ impl<R: Runtime> GuAndroid<R> {
     pub fn device_name(&self) -> Result<String, String> {
         self.0
             .run_mobile_plugin("deviceName", ())
+            .map_err(|e| e.to_string())
+    }
+
+    /// The router of the network this device has the address `source` on, and whether it is a VPN.
+    pub fn network(&self, source: &str) -> Result<NetworkAround, String> {
+        self.0
+            .run_mobile_plugin("network", SourceArgs { source })
             .map_err(|e| e.to_string())
     }
 

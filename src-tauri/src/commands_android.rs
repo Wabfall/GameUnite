@@ -147,6 +147,24 @@ pub fn apps_source(app: AppHandle) -> crate::state::AppsSource {
     std::sync::Arc::new(move |media_dir| crate::android_apps::collect(&app, media_dir))
 }
 
+/// How Android sees the network towards a paired host.
+#[cfg(target_os = "android")]
+pub fn network_look(app: AppHandle) -> gu_app::network::Look {
+    use gu_android::GuAndroidExt;
+    std::sync::Arc::new(
+        move |_host, source| match app.gu_android().network(&source.to_string()) {
+            Ok(n) => gu_app::network::Surroundings {
+                routers: n.routers,
+                tunnel: n.tunnel,
+            },
+            Err(e) => {
+                tracing::warn!("reading the network: {e}");
+                gu_app::network::Surroundings::default()
+            }
+        },
+    )
+}
+
 /// The plugin behind `IntentHost`: starts intents and reads usage stats.
 #[cfg(target_os = "android")]
 pub fn intent_host(app: AppHandle) -> std::sync::Arc<dyn gu_app::android::IntentHost> {

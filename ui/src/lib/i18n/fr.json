@@ -873,7 +873,6 @@
   "set.remote.client.address": "Ajouter un PC par adresse",
   "set.remote.client.paired": "Mes PC",
   "set.remote.client.online": "Allumé",
-  "set.remote.client.asleep": "En veille",
   "set.remote.client.forget": "Oublier",
   "set.remote.client.forget.confirm": "Oublier {name} ? Ses jeux quittent la bibliothèque et il faudra s'associer à nouveau.",
   "set.remote.client.forgot": "{name} oublié",
@@ -1303,5 +1302,8 @@
   "game.empty.check": "Vérifier à nouveau",
   "menu.emulator_now": "Émulateur",
   "menu.disc_now": "Disque",
-  "fact.last_played": "Dernière partie"
+  "fact.last_played": "Dernière partie",
+  "set.remote.client.no_answer": "Ne répond pas",
+  "set.remote.client.away": "Pas sur ce réseau",
+  "launch.remote.away": "Cet appareil n'est pas sur le même réseau que {host}. Connecte-toi au réseau de la maison, ou active ton VPN si tu es ailleurs, puis relance."
 }

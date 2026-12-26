@@ -895,7 +895,6 @@
   "set.remote.client.address": "Dodaj komputer po adresie",
   "set.remote.client.paired": "Moje komputery",
   "set.remote.client.online": "Online",
-  "set.remote.client.asleep": "Uśpiony",
   "set.remote.client.forget": "Zapomnij",
   "set.remote.client.forget.confirm": "Zapomnieć {name}? Jego gry znikną z biblioteki i trzeba będzie sparować ponownie.",
   "set.remote.client.forgot": "Zapomniano {name}",
@@ -1339,5 +1338,8 @@
   "game.empty.check": "Sprawdź ponownie",
   "menu.emulator_now": "Emulator",
   "menu.disc_now": "Płyta",
-  "fact.last_played": "Ostatnia gra"
+  "fact.last_played": "Ostatnia gra",
+  "set.remote.client.no_answer": "Nie odpowiada",
+  "set.remote.client.away": "Nie w tej sieci",
+  "launch.remote.away": "To urządzenie nie jest w tej samej sieci co {host}. Połącz się z siecią domową albo włącz VPN, jeśli jesteś poza domem, i spróbuj ponownie."
 }

@@ -135,6 +135,22 @@ test("a streamed game has the whole screen until it ends, then the menus come ba
   await expect(page).toHaveCount(0);
 });
 
+test("a PC being woken is not said to be connected", async ({ gu }) => {
+  const state = (s: Record<string, unknown>) =>
+    gu.emit("remote_launch_step", { id: 1, name: "Zelda", host: "PC", state: s });
+  const steps = gu.page.locator(".game-screen li");
+  await state({ step: "connecting" });
+  await expect(steps).toHaveText(["Connexion à PC", "Lancement du jeu", "Ouverture de l'image"]);
+  await expect(steps.nth(0)).toHaveClass(/now/);
+  await state({ step: "waking" });
+  await expect(steps).toHaveText(["Réveil de PC", "Connexion à PC", "Lancement du jeu", "Ouverture de l'image"]);
+  await expect(steps.nth(0)).toHaveClass(/now/);
+  await expect(gu.page.locator(".game-screen li.done")).toHaveCount(0);
+  await state({ step: "connecting" });
+  await expect(steps.nth(0)).toHaveClass(/done/);
+  await expect(steps.nth(1)).toHaveClass(/now/);
+});
+
 for (const step of ["cancelled", "failed"]) {
   test(`a launch that ends "${step}" gives the menus back`, async ({ gu }) => {
     const state = (s: Record<string, unknown>) =>

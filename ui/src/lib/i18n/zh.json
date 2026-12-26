@@ -873,7 +873,6 @@
   "set.remote.client.address": "通过地址添加电脑",
   "set.remote.client.paired": "我的电脑",
   "set.remote.client.online": "在线",
-  "set.remote.client.asleep": "睡眠中",
   "set.remote.client.forget": "忘记",
   "set.remote.client.forget.confirm": "忘记 {name}？其游戏会从游戏库中移除，你需要重新配对。",
   "set.remote.client.forgot": "已忘记 {name}",
@@ -1303,5 +1302,8 @@
   "game.empty.check": "重新检查",
   "menu.emulator_now": "模拟器",
   "menu.disc_now": "光盘",
-  "fact.last_played": "上次游玩"
+  "fact.last_played": "上次游玩",
+  "set.remote.client.no_answer": "无响应",
+  "set.remote.client.away": "不在此网络中",
+  "launch.remote.away": "此设备与 {host} 不在同一网络中。请连接家中的网络，若不在家请打开 VPN，然后重试。"
 }

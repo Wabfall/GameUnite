@@ -9,6 +9,7 @@ use gu_app::cli::{parse_flags, CliCommand};
 use gu_app::moonlight::{self, Screen};
 #[cfg(not(target_os = "android"))]
 use gu_app::moonlight_settings;
+use gu_app::network::Networks;
 use gu_app::play::{Ended, FailureKind, LaunchFailure, Started};
 use gu_app::remote_client;
 use gu_app::remote_play::{
@@ -161,23 +162,39 @@ pub struct RemoteLaunchEvent {
     pub state: Step,
 }
 
-struct LinkAdapter(LinkClient);
+struct LinkAdapter {
+    client: LinkClient,
+    networks: Networks,
+    /// The host's id, and its address.
+    id: String,
+    ip: std::net::IpAddr,
+    /// The network was remembered: once is enough for a launch.
+    noted: std::cell::Cell<bool>,
+}
 
 impl RemoteLink for LinkAdapter {
     fn is_up(&self) -> bool {
-        self.0.info().is_ok()
+        let up = self.client.info().is_ok();
+        if up && !self.noted.replace(true) {
+            self.networks.answered(&self.id, self.ip);
+        }
+        up
     }
 
     fn play(&self, game: &str) -> Result<(), String> {
-        self.0.play(game).map_err(|e| format!("{e:#}"))
+        self.client.play(game).map_err(|e| format!("{e:#}"))
     }
 
     fn status(&self) -> Option<Status> {
-        self.0.status().ok()
+        self.client.status().ok()
+    }
+
+    fn elsewhere(&self) -> bool {
+        self.networks.elsewhere(&self.id, self.ip)
     }
 
     fn quit(&self) {
-        if let Err(e) = self.0.quit() {
+        if let Err(e) = self.client.quit() {
             tracing::info!("closing the game on the host: {e:#}");
         }
     }
@@ -230,14 +247,7 @@ impl Streamer for MoonlightAdapter {
     }
 
     fn answers(&self) -> bool {
-        use std::net::ToSocketAddrs;
-        (self.host.as_str(), GAMESTREAM_HTTP_PORT)
-            .to_socket_addrs()
-            .ok()
-            .and_then(|mut found| found.next())
-            .is_some_and(|addr| {
-                std::net::TcpStream::connect_timeout(&addr, Duration::from_secs(2)).is_ok()
-            })
+        self.host.parse().is_ok_and(remote_client::streamer_answers)
     }
 
     fn refresh_app(&self, expected: Option<i64>) -> bool {
@@ -267,13 +277,14 @@ impl MoonlightStream for MoonlightProcess {
     }
 }
 
-/// Sunshine/Apollo's default GameStream HTTP port, where `/serverinfo` gives the host UUID.
-pub const GAMESTREAM_HTTP_PORT: u16 = 47989;
-
 /// The Moonlight host behind a paired GameUnite host: its UUID and name, from `/serverinfo`.
 #[cfg(target_os = "android")]
 fn moonlight_host(addr: std::net::SocketAddr) -> Result<gu_app::android::MoonlightHost, String> {
-    let url = format!("http://{}:{GAMESTREAM_HTTP_PORT}/serverinfo", addr.ip());
+    let url = format!(
+        "http://{}:{}/serverinfo",
+        addr.ip(),
+        remote_client::GAMESTREAM_HTTP_PORT
+    );
     let client = reqwest::blocking::Client::builder()
         .timeout(Duration::from_secs(3))
         .build()
@@ -515,6 +526,13 @@ fn start_remote(app: &AppHandle, id: i64) -> Result<(), LaunchFailure> {
                 macs: paired.macs.clone(),
                 ip,
             };
+            let link = LinkAdapter {
+                client,
+                networks: state.networks(),
+                id: paired.id.clone(),
+                ip,
+                noted: std::cell::Cell::new(false),
+            };
             let clock = RealClock(Instant::now());
             let cancel = Arc::clone(&stop);
             let mut on_step = |step: &Step| {
@@ -530,7 +548,7 @@ fn start_remote(app: &AppHandle, id: i64) -> Result<(), LaunchFailure> {
             };
             let outcome = remote_play::run(
                 remote_play::RemoteRun {
-                    link: &LinkAdapter(client),
+                    link: &link,
                     waker: &waker,
                     streamer: &streamer,
                     clock: &clock,

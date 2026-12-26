@@ -417,6 +417,12 @@ class GuAndroidPlugin(private val activity: Activity) : Plugin(activity) {
         invoke.resolveObject(given?.takeIf { it.isNotBlank() } ?: Build.MODEL)
     }
 
+    /** The router of the network this device has the address `source` on, and whether it is a VPN. */
+    @Command
+    fun network(invoke: Invoke) {
+        invoke.resolveObject(Networks.around(activity, invoke.getArgs().optString("source")))
+    }
+
     /** The screen in its natural resolution, held in landscape as games are. */
     @Command
     fun display(invoke: Invoke) {

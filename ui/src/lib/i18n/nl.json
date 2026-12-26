@@ -873,7 +873,6 @@
   "set.remote.client.address": "Pc toevoegen via adres",
   "set.remote.client.paired": "Mijn pc's",
   "set.remote.client.online": "Online",
-  "set.remote.client.asleep": "Slaapstand",
   "set.remote.client.forget": "Vergeten",
   "set.remote.client.forget.confirm": "{name} vergeten? De games verdwijnen uit de bibliotheek en je moet opnieuw koppelen.",
   "set.remote.client.forgot": "{name} vergeten",
@@ -1303,5 +1302,8 @@
   "game.empty.check": "Opnieuw controleren",
   "menu.emulator_now": "Emulator",
   "menu.disc_now": "Disc",
-  "fact.last_played": "Laatst gespeeld"
+  "fact.last_played": "Laatst gespeeld",
+  "set.remote.client.no_answer": "Reageert niet",
+  "set.remote.client.away": "Niet op dit netwerk",
+  "launch.remote.away": "Dit apparaat zit niet op hetzelfde netwerk als {host}. Maak verbinding met je thuisnetwerk, of zet onderweg je VPN aan, en probeer het opnieuw."
 }

@@ -1,7 +1,7 @@
 # Manual checks — remote play R2 (desktop clients)
 
 Automated coverage: `cargo test -p gu-link` (pinned certificate, pairing against the test server),
-`cargo test -p gu-app` (pairing storage, hosts online/asleep, host library sync, Moonlight
+`cargo test -p gu-app` (pairing storage, host states, host library sync, Moonlight
 detection, Remote launch state machine, local/remote `prepare`), `cargo test -p gu-library`
 (remote rows, merging with local copies, missing games, host play time), `cargo test -p gameunite`
 (bindings and state). The steps below need two real machines and a real Moonlight install: the
