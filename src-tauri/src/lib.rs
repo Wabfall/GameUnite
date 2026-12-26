@@ -138,6 +138,7 @@ fn android_boot(app: &tauri::App) -> anyhow::Result<()> {
     state.set_android_install_host(commands_android::android_install_host(app.handle().clone()));
     state.set_storage(commands_android::storage(app.handle().clone()));
     state.set_android_apps_source(commands_android::apps_source(app.handle().clone()));
+    state.set_network_look(commands_android::network_look(app.handle().clone()));
     app.manage(state);
     Ok(())
 }

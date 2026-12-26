@@ -790,11 +790,14 @@ pub fn run_console(
         CliCommand::RemoteHosts => {
             let dir = paths.config_dir.join("remote");
             let hosts = crate::remote_client::load_hosts(&dir);
+            let networks = crate::network::Networks::of_this_computer(&dir);
             let mut out = String::new();
             for h in hosts {
-                let state = match crate::remote_client::probe(&h, remote_secrets(paths).as_ref()) {
+                let secrets = remote_secrets(paths);
+                let state = match crate::remote_client::probe(&h, secrets.as_ref(), &networks) {
                     crate::remote_client::HostState::Online => "online",
-                    crate::remote_client::HostState::Asleep => "asleep",
+                    crate::remote_client::HostState::NoAnswer => "no answer",
+                    crate::remote_client::HostState::Away => "another network",
                 };
                 out.push_str(&format!("{}\t{}\t{}\n", h.name, h.addr, state));
             }

@@ -232,12 +232,12 @@ const HOST: ClientHostView = {
   id: "pc-salon",
   name: "PC-Salon",
   addr: "192.168.1.20:47800",
-  online: true,
+  state: "online",
   macs: ["02:00:00:00:00:01"],
 };
 export const pairedHosts: ClientHostView[] = [
   HOST,
-  { id: "pc-bureau", name: "PC-Bureau", addr: "192.168.1.21:47800", online: false, macs: [] },
+  { id: "pc-bureau", name: "PC-Bureau", addr: "192.168.1.21:47800", state: "no_answer", macs: [] },
 ];
 export const foundHosts: FoundHostView[] = [
   { id: "pc-chambre", name: "PC-Chambre", addr: "192.168.1.22:47800", fingerprint: "A1:B2:C3:D4" },
@@ -477,6 +477,10 @@ export const failureRemote: LaunchFailure = {
   install: null,
   arch: null,
   remote: { trouble: "asleep", host: "PC-SALON", client: "Moonlight", next: null },
+};
+export const failureAway: LaunchFailure = {
+  ...failureRemote,
+  remote: { trouble: "away", host: "PC-Salon", client: "Moonlight", next: null },
 };
 export const endedCrash: Ended = {
   id: 0,

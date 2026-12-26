@@ -873,7 +873,6 @@
   "set.remote.client.address": "Adresle bilgisayar ekle",
   "set.remote.client.paired": "Bilgisayarlarım",
   "set.remote.client.online": "Çevrimiçi",
-  "set.remote.client.asleep": "Uykuda",
   "set.remote.client.forget": "Unut",
   "set.remote.client.forget.confirm": "{name} unutulsun mu? Oyunları kütüphaneden çıkar ve yeniden eşleştirmen gerekir.",
   "set.remote.client.forgot": "{name} unutuldu",
@@ -1303,5 +1302,8 @@
   "game.empty.check": "Yeniden kontrol et",
   "menu.emulator_now": "Emülatör",
   "menu.disc_now": "Disk",
-  "fact.last_played": "Son oynama"
+  "fact.last_played": "Son oynama",
+  "set.remote.client.no_answer": "Yanıt vermiyor",
+  "set.remote.client.away": "Bu ağda değil",
+  "launch.remote.away": "Bu cihaz {host} ile aynı ağda değil. Ev ağına bağlan ya da dışarıdaysan VPN'ini aç, sonra yeniden dene."
 }

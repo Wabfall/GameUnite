@@ -49,6 +49,8 @@ pub enum Step {
 #[ts(export)]
 pub enum RemoteTrouble {
     Asleep,
+    /// This device is not on a network that leads to the host.
+    Away,
     /// The streamer has no "GameUnite" app.
     NotReady,
     /// Sunshine or Apollo does not answer.
@@ -116,6 +118,12 @@ pub trait RemoteLink {
     fn status(&self) -> Option<Status>;
     /// Closes the game on the host, if it runs.
     fn quit(&self);
+
+    /// Asked when nothing answers: this device is on a network that does not lead to the host
+    /// (another house, mobile data without the VPN), where no magic packet can wake it.
+    fn elsewhere(&self) -> bool {
+        false
+    }
 }
 
 /// Wake-on-LAN for the host's MAC addresses.
@@ -201,6 +209,16 @@ fn reach(run: &RemoteRun<'_>, on_step: &mut dyn FnMut(&Step)) -> Reach {
             Reach::Closed
         };
     }
+    if link.elsewhere() {
+        // Sent all the same: after a new router, the PC of this very house looks out of reach,
+        // and it is awake by the time the player tries again.
+        let _ = run.waker.wake();
+        return Reach::Failed(RemoteFailure {
+            trouble: RemoteTrouble::Away,
+            reason: format!("this device is not on the network of {host_name}"),
+            fix: "Join the same network, or turn on the VPN that leads to it.".into(),
+        });
+    }
     on_step(&Step::Waking);
     if let Err(fix) = run.waker.wake() {
         return Reach::Failed(RemoteFailure {
@@ -217,9 +235,16 @@ fn reach(run: &RemoteRun<'_>, on_step: &mut dyn FnMut(&Step)) -> Reach {
         }
         clock.sleep(Duration::from_secs(1));
         if link.is_up() {
+            if awake == 0 {
+                on_step(&Step::Connecting);
+            }
             return Reach::Open;
         }
         awake = if streamer.answers() { awake + 1 } else { 0 };
+        if awake == 1 {
+            // It woke up; only GameUnite is still awaited.
+            on_step(&Step::Connecting);
+        }
         if awake >= RESUME_S {
             return Reach::Closed;
         }

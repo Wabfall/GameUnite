@@ -10,7 +10,8 @@
   import { ui } from "../lib/ui.svelte";
   import GameLogo from "./GameLogo.svelte";
 
-  const order = ["connecting", "waking", "starting", "streaming"];
+  /** A PC that does not answer is woken first: nothing is ticked before it is there. */
+  const order = ["waking", "connecting", "starting", "streaming"];
   const game = $derived(ui.playing);
   const current = $derived(order.indexOf(game?.step ?? ""));
   /** Id of a game without any picture. */
@@ -57,14 +58,14 @@
         <p class="now-playing">{t("playing.now")}</p>
       {:else}
         <ol>
-          <li class={progress("connecting")}>
-            <span class="mark"></span>{t("remote.launch.connecting", { host: game.host ?? "" })}
-          </li>
-          {#if current >= order.indexOf("waking") && ui.woken}
+          {#if ui.woken}
             <li class={progress("waking")}>
               <span class="mark"></span>{t("remote.launch.waking", { host: game.host ?? "" })}
             </li>
           {/if}
+          <li class={progress("connecting")}>
+            <span class="mark"></span>{t("remote.launch.connecting", { host: game.host ?? "" })}
+          </li>
           <li class={progress("starting")}>
             <span class="mark"></span>{t("remote.launch.starting", { name: game.name })}
           </li>

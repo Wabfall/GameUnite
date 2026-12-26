@@ -51,7 +51,11 @@ could not run them.
    a "GameUnite" session left open: no question. With another game left running on the PC: its name
    is given and it goes on.
    *(for Wabfall: needs the handheld / the S24 and the PC)*
-11. [ ] **Repeat on the S24** — pair the S24 with the PC and repeat steps 2, 3, 5, 6, 9 and 10.
+11. [ ] **Another network** — play once at home, then turn the Wi-Fi off (mobile data, VPN off) and press
+   "Play on <host>": within about five seconds, the card says that this device is not on the PC's
+   network. Settings › Remote play says it too. Turn the VPN on and try again: the game starts.
+   *(for Wabfall: needs the handheld / the S24 and the PC)*
+12. [ ] **Repeat on the S24** — pair the S24 with the PC and repeat steps 2, 3, 5, 6, 9, 10 and 11.
    *(for Wabfall: needs the handheld / the S24 and the PC)*
 
 Known limits of this PR:

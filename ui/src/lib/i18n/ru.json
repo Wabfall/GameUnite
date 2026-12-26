@@ -895,7 +895,6 @@
   "set.remote.client.address": "Добавить ПК по адресу",
   "set.remote.client.paired": "Мои ПК",
   "set.remote.client.online": "В сети",
-  "set.remote.client.asleep": "В спящем режиме",
   "set.remote.client.forget": "Забыть",
   "set.remote.client.forget.confirm": "Забыть {name}? Его игры исчезнут из библиотеки, и сопряжение придётся повторить.",
   "set.remote.client.forgot": "{name} забыт",
@@ -1339,5 +1338,8 @@
   "game.empty.check": "Проверить снова",
   "menu.emulator_now": "Эмулятор",
   "menu.disc_now": "Диск",
-  "fact.last_played": "Последний запуск"
+  "fact.last_played": "Последний запуск",
+  "set.remote.client.no_answer": "Не отвечает",
+  "set.remote.client.away": "Не в этой сети",
+  "launch.remote.away": "Это устройство не в одной сети с {host}. Подключитесь к домашней сети или, если вы не дома, включите VPN и попробуйте снова."
 }

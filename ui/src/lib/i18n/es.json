@@ -873,7 +873,6 @@
   "set.remote.client.address": "Añadir un PC por dirección",
   "set.remote.client.paired": "Mis PC",
   "set.remote.client.online": "En línea",
-  "set.remote.client.asleep": "En suspensión",
   "set.remote.client.forget": "Olvidar",
   "set.remote.client.forget.confirm": "¿Olvidar {name}? Sus juegos salen de la biblioteca y tendrás que emparejarlo de nuevo.",
   "set.remote.client.forgot": "{name} olvidado",
@@ -1303,5 +1302,8 @@
   "game.empty.check": "Comprobar de nuevo",
   "menu.emulator_now": "Emulador",
   "menu.disc_now": "Disco",
-  "fact.last_played": "Última partida"
+  "fact.last_played": "Última partida",
+  "set.remote.client.no_answer": "No responde",
+  "set.remote.client.away": "No está en esta red",
+  "launch.remote.away": "Este dispositivo no está en la misma red que {host}. Conéctate a la red de tu casa, o activa tu VPN si estás fuera, y vuelve a intentarlo."
 }

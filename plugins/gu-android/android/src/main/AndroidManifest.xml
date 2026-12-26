@@ -8,6 +8,9 @@
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
 
+    <!-- Whether this device is on the network of the player's PC, or somewhere else. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
     <application>
         <!-- The PackageInstaller session's PendingIntent result (package and status). -->
         <receiver

@@ -39,6 +39,8 @@ struct House {
     wakes: bool,
     woken: Cell<u32>,
     streamer: bool,
+    /// This device is in another house: nothing sent reaches the PC.
+    elsewhere: Cell<bool>,
     /// When GameUnite answers there.
     open: Cell<Option<u64>>,
     /// The stream can open it (`false`: no user has logged in).
@@ -69,6 +71,7 @@ impl House {
             wakes: true,
             woken: Cell::new(0),
             streamer: true,
+            elsewhere: Cell::new(false),
             open: Cell::new(Some(0)),
             can_open: true,
             shares: true,
@@ -222,6 +225,10 @@ impl RemoteLink for House {
         self.pending.clear();
         *self.running.borrow_mut() = None;
     }
+
+    fn elsewhere(&self) -> bool {
+        self.elsewhere.get()
+    }
 }
 
 impl Waker for House {
@@ -341,6 +348,64 @@ fn a_pc_that_does_not_wake_up() {
     house.wakes = false;
     let (reason, _) = Rc::new(house).fails(RemoteTrouble::Asleep);
     assert_eq!(reason, "PC did not wake up");
+}
+
+/// Another house, or a VPN that is off: said at once, not after the time a PC takes to wake up.
+#[test]
+fn this_device_is_on_another_network() {
+    let mut house = House::asleep();
+    house.wakes = false;
+    house.elsewhere.set(true);
+    let start = house.now.get();
+    let h = Rc::new(house);
+    let (out, steps) = h.play();
+    let Outcome::Failed(f) = out else {
+        panic!("{out:?}");
+    };
+    assert_eq!(f.trouble, RemoteTrouble::Away);
+    assert_eq!(
+        steps,
+        ["connecting", "failed"],
+        "never said to be waking up"
+    );
+    assert_eq!(h.now.get(), start, "no waiting");
+}
+
+/// A new router at home looks like another house: the PC is woken all the same.
+#[test]
+fn the_wrong_house_wakes_the_pc_for_the_next_try() {
+    let house = House::asleep();
+    house.elsewhere.set(true);
+    let h = Rc::new(house);
+    h.fails(RemoteTrouble::Away);
+    h.sleep(Duration::from_secs(25));
+    h.plays();
+    assert_eq!(h.woken.get(), 1);
+}
+
+/// The steps say what is true: no connection before the PC answers.
+#[test]
+fn waking_up_comes_before_the_connection() {
+    let (_, steps) = Rc::new(House::asleep()).play();
+    assert_eq!(
+        steps,
+        [
+            "connecting",
+            "waking",
+            "connecting",
+            "starting",
+            "streaming",
+            "playing",
+            "ended"
+        ]
+    );
+    let house = House::asleep();
+    house.open.set(None);
+    let (_, steps) = Rc::new(house).play();
+    assert_eq!(
+        steps[..4],
+        ["connecting", "waking", "connecting", "starting"]
+    );
 }
 
 /// Left by this device or by another one: the same session either way.

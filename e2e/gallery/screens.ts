@@ -442,6 +442,18 @@ export const SCREENS: Screen[] = [
     },
   },
   {
+    id: "play.remote-away",
+    shows: "components/LaunchError",
+    group: "play",
+    title: { en: "The PC is on another network", fr: "Le PC est sur un autre réseau" },
+    ready: "#modal .panel",
+    go: async (s) => {
+      const id = await s.game("Echo Forge");
+      await s.open({ kind: "game", id });
+      await s.call("launchFailed", { ...A.failureAway, id });
+    },
+  },
+  {
     id: "play.crash",
     shows: "components/LaunchError",
     group: "play",

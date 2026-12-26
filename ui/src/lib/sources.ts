@@ -72,9 +72,7 @@ export function sourcesOf(
         place: "remote",
         copy,
         installed,
-        detail: [installed ? "" : t("game.from.owned"), h ? t(`set.remote.client.${hostState(h)}`) : ""]
-          .filter(Boolean)
-          .join(" · "),
+        detail: [installed ? "" : t("game.from.owned"), h ? hostState(h) : ""].filter(Boolean).join(" · "),
         host: h?.name ?? c.remote.host,
       });
     }

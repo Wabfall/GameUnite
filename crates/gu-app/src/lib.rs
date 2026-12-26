@@ -23,6 +23,7 @@ pub mod misplaced;
 pub mod modes;
 pub mod moonlight;
 pub mod moonlight_settings;
+pub mod network;
 pub mod organise;
 pub mod pads;
 pub mod pc_library;

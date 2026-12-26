@@ -102,6 +102,8 @@ describe("launch views", () => {
     expect(failureView({ ...f, message: "Celeste", remote: busy }).text).toBe(
       "Celeste est déjà ouvert sur PC. Lance ce jeu pour y revenir, quitte-le, puis réessaie.",
     );
+    const away = { trouble: "away", host: "PC", client: "Moonlight", next: null } as const;
+    expect(failureView({ ...f, remote: away }).text).toContain("n'est pas sur le même réseau que PC");
     const other = { trouble: "other", host: "PC", client: "Moonlight", next: null } as const;
     expect(failureView({ ...f, remote: other }).text).toBe(f.message);
     expect(failureView({ ...f, remote: null }).remote).toBe(false);

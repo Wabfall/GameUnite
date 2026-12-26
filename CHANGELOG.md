@@ -2,6 +2,14 @@
 
 What changes from one GameUnite release to the next. Versions follow [Semantic Versioning](https://semver.org/); a version with a suffix (`0.5.0-rc.1`) is a release candidate, published as a GitHub pre-release and offered as an update only to copies that are release candidates themselves.
 
+## Unreleased
+
+### Fixed
+
+- Remote play: a PC that does not answer is no longer said to be asleep, and a PC that is on with GameUnite closed is said to be on.
+- Remote play: away from the PC's network, or with the VPN off, Play says so within a few seconds. It used to try to wake the PC for a minute and a half, then spoke of its BIOS.
+- Remote play: "Connecting" is ticked once the PC answers, and no longer while it is being woken.
+
 ## 0.5.0-rc.9 (release candidate, 25 December 2026)
 
 ### Changed

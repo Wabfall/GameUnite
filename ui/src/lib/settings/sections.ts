@@ -636,7 +636,7 @@ function remoteItems(s: Settings, c: SectionCtx, a: Actions): Item[] {
         kind: "action",
         id: `remoteHost:${h.id}`,
         label: hostLabel(h),
-        value: `${t(`set.remote.client.${hostState(h)}`)} · ${t("set.remote.client.forget")}`,
+        value: `${hostState(h)} · ${t("set.remote.client.forget")}`,
         run: () => a.forgetRemoteHost(h),
       });
     }

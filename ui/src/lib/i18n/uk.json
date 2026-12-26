@@ -895,7 +895,6 @@
   "set.remote.client.address": "Додати ПК за адресою",
   "set.remote.client.paired": "Мої ПК",
   "set.remote.client.online": "У мережі",
-  "set.remote.client.asleep": "У режимі сну",
   "set.remote.client.forget": "Забути",
   "set.remote.client.forget.confirm": "Забути {name}? Його ігри зникнуть із бібліотеки, і спарювання доведеться повторити.",
   "set.remote.client.forgot": "{name} забуто",
@@ -1339,5 +1338,8 @@
   "game.empty.check": "Перевірити знову",
   "menu.emulator_now": "Емулятор",
   "menu.disc_now": "Диск",
-  "fact.last_played": "Останній запуск"
+  "fact.last_played": "Останній запуск",
+  "set.remote.client.no_answer": "Не відповідає",
+  "set.remote.client.away": "Не в цій мережі",
+  "launch.remote.away": "Цей пристрій не в одній мережі з {host}. Підключіться до домашньої мережі або, якщо ви не вдома, увімкніть VPN і спробуйте ще раз."
 }

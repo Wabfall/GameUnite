@@ -873,7 +873,6 @@
   "set.remote.client.address": "주소로 PC 추가",
   "set.remote.client.paired": "내 PC",
   "set.remote.client.online": "온라인",
-  "set.remote.client.asleep": "절전 중",
   "set.remote.client.forget": "삭제",
   "set.remote.client.forget.confirm": "{name}을(를) 삭제할까요? 해당 게임이 라이브러리에서 사라지고 다시 페어링해야 합니다.",
   "set.remote.client.forgot": "{name} 삭제됨",
@@ -1303,5 +1302,8 @@
   "game.empty.check": "다시 확인",
   "menu.emulator_now": "에뮬레이터",
   "menu.disc_now": "디스크",
-  "fact.last_played": "마지막 플레이"
+  "fact.last_played": "마지막 플레이",
+  "set.remote.client.no_answer": "응답 없음",
+  "set.remote.client.away": "다른 네트워크에 있음",
+  "launch.remote.away": "이 기기는 {host}와(과) 같은 네트워크에 있지 않습니다. 집 네트워크에 연결하거나, 밖에 있다면 VPN을 켠 뒤 다시 시도하세요."
 }
