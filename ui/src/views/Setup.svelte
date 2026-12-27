@@ -358,7 +358,7 @@
         <p class="note">{t("setup.loading")}</p>
       {:else}
         <div class="setup-body" data-screen={current}>
-          <div class="setup-intro" aria-live="polite" aria-atomic="true">
+          <div class="setup-intro" aria-live="polite">
             <h1 id="setup-title">{t(`setup.screen.${current}.title`)}</h1>
             <p class="lede" id="setup-lede">
               {t(

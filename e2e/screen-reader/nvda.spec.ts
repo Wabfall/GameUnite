@@ -57,8 +57,8 @@ test("the settings say their name and their state", async ({ gu }) => {
 test.describe("the first start", () => {
   test.use({ fresh: true });
   test("the setup is read from its first screen", async ({ gu }) => {
-    nvda.skip();
     await nvda.front(gu.child.pid!);
+    // Said as the window opened, before the test had its turn.
     expect(await hear("setup", nvda.heard())).toMatch(/Bienvenue dans GameUnite.*C'est parti/);
     expect(await hear("↑", nvda.press("up"))).toMatch(/Langue/);
     await nvda.press("down");
