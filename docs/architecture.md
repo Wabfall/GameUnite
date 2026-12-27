@@ -225,7 +225,7 @@ A PC shares its games, another device plays them. GameUnite carries the library 
 
 - **Discovery**: mDNS, service `_gameunite._tcp`.
 - **Transport**: HTTPS with a certificate the PC makes for itself; the device remembers its fingerprint when pairing and refuses any other.
-- **Pairing**: a six-digit code shown on the PC, valid for two minutes and five tries, with a limit on wrong codes per hour. The device receives a token; the PC keeps only its SHA-256.
+- **Pairing**: a six-digit code shown on the PC, valid for two minutes and five tries, with a limit on wrong codes per hour. The code is typed on the device and never sent: SPAKE2 (`proof.rs`) lets each side prove to the other that it has the same code and sees the same certificate, so a computer in between, which has a certificate of its own, gets nothing. The device receives a token; the PC keeps only its SHA-256.
 - **Routes** (`server.rs`): `/v1/info`, `/v1/pair/*`, `/v1/library`, `/v1/image/…`, `/v1/play`, `/v1/quit`, `/v1/status`, `/v1/downloads`, `/v1/install`, `/v1/moonlight/pin`.
 
 `gu_app::remote_play` runs a session: reach the PC, wake it if needed (Wake-on-LAN), ask for the game, open the stream, wait for the end. The streaming server starts `gameunite --stream-session` on the PC, which talks to the running GameUnite through a local address protected by a secret (`local.rs`).

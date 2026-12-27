@@ -23,6 +23,10 @@ FR: Laisser un autre appareil de la maison jouer aux jeux de celui-ci.
 - **P5** The PC games and the consoles that have an emulator are shared; consoles can be left out.
   FR: Les jeux PC et les consoles qui ont un émulateur sont partagés ; on peut en exclure.
   Test: `crates/gu-app/src/remote_host.rs › shares_owned_pc_games_and_systems_with_an_emulator`; `e2e/tests/settings.spec.ts › the shared consoles and an empty list open and close`
+- **P6** The code never leaves the device where it is typed, and another computer of the network cannot pair in its place.
+  FR: Le code ne quitte jamais l'appareil où il est tapé, et un autre ordinateur du réseau ne peut pas s'associer à sa place.
+  Test: `crates/gu-link/src/client.rs › a_computer_that_relays_the_pairing_gets_no_token`; `crates/gu-link/src/client.rs › the_code_is_never_sent_to_a_host_that_only_knows_the_old_way`
+  Decisions: D60
 
 ## Out of scope
 

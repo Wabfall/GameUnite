@@ -1169,6 +1169,8 @@
   "error.pairing_paused": "Too many wrong codes: pairing is paused for an hour",
   "error.pairing_wrong_code": "Wrong code: check the six digits on the other PC",
   "error.pairing_new_code": "This code no longer works: ask for a new one",
+  "error.pairing_update_host": "This PC has an older GameUnite: update it there, then pair again",
+  "error.pairing_not_proven": "This PC could not prove that it shows this code. Nothing was paired: try again on a network you trust",
   "set.updates.official": "Official (GitHub)",
   "settings.desc.emulators": "Install, update and pick the emulator for each console.",
   "settings.desc.quality": "Resolution, filters and speed used by default in games.",

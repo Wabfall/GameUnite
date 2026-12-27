@@ -1169,6 +1169,8 @@
   "error.pairing_paused": "Zu viele falsche Codes: Die Kopplung ist für eine Stunde pausiert",
   "error.pairing_wrong_code": "Falscher Code: Prüfe die sechs Ziffern auf dem anderen PC",
   "error.pairing_new_code": "Dieser Code gilt nicht mehr: Fordere einen neuen an",
+  "error.pairing_update_host": "Auf diesem PC läuft ein älteres GameUnite: Aktualisiere es dort und koppele dann erneut",
+  "error.pairing_not_proven": "Dieser PC konnte nicht beweisen, dass er diesen Code anzeigt. Nichts wurde gekoppelt: Versuche es in einem vertrauenswürdigen Netzwerk erneut",
   "set.updates.official": "Offiziell (GitHub)",
   "settings.desc.emulators": "Emulator für jede Konsole installieren, aktualisieren und auswählen.",
   "settings.desc.quality": "Auflösung, Filter und Tempo, die Spiele standardmäßig nutzen.",

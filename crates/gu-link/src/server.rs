@@ -71,6 +71,8 @@ impl ApiError {
 }
 
 pub struct ServerState {
+    /// Of the certificate this server presents: what a device proves it saw.
+    pub fingerprint: String,
     pub api: Arc<dyn HostApi>,
     pub pairing: Arc<Mutex<Pairing>>,
     pub devices_path: Option<PathBuf>,
@@ -160,8 +162,14 @@ struct PairStart {
 }
 
 #[derive(Deserialize)]
+struct PairExchange {
+    message: String,
+}
+
+#[derive(Deserialize)]
 struct PairFinish {
-    code: String,
+    /// Missing from a version that still sends the code itself.
+    proof: Option<String>,
 }
 
 async fn info(State(state): State<Arc<ServerState>>) -> Json<Info> {
@@ -236,22 +244,44 @@ async fn pair_start(
     (StatusCode::ACCEPTED, Json(json!({"expiresIn": CODE_TTL_S}))).into_response()
 }
 
+async fn pair_exchange(
+    State(state): State<Arc<ServerState>>,
+    Json(body): Json<PairExchange>,
+) -> Response {
+    let answer = lock(&state.pairing).exchange(&body.message, &state.fingerprint, unix_now());
+    match answer {
+        Ok(message) => Json(json!({"message": message})).into_response(),
+        Err(e) => pairing_refused(e),
+    }
+}
+
 async fn pair_finish(
     State(state): State<Arc<ServerState>>,
     Json(body): Json<PairFinish>,
 ) -> Response {
+    let Some(proof) = body.proof else {
+        // Shown as it is by the versions this is for: they do not know the code below.
+        return (
+            StatusCode::UPGRADE_REQUIRED,
+            Json(json!({
+                "error": "update GameUnite on this device, then pair again",
+                "code": "pairing_update_device",
+            })),
+        )
+            .into_response();
+    };
     let result = {
         let mut pairing = lock(&state.pairing);
-        pairing.finish(&body.code, unix_now(), &mut rand::rng())
+        pairing.finish(&proof, unix_now(), &mut rand::rng())
     };
     match result {
-        Ok(token) => {
+        Ok((token, proof)) => {
             persist(&state);
             let device = lock(&state.pairing).devices().last().cloned();
             state.api.devices_changed(lock(&state.pairing).devices());
             (
                 StatusCode::OK,
-                Json(json!({"token": token, "device": device})),
+                Json(json!({"token": token, "device": device, "proof": proof})),
             )
                 .into_response()
         }
@@ -360,6 +390,7 @@ fn router(state: Arc<ServerState>) -> Router {
     Router::new()
         .route("/v1/info", get(info))
         .route("/v1/pair/start", post(pair_start))
+        .route("/v1/pair/exchange", post(pair_exchange))
         .route("/v1/pair/finish", post(pair_finish))
         .route("/v1/library", get(library))
         .route("/v1/image/{game}/{kind}", get(image))
@@ -387,6 +418,7 @@ pub fn start(
     let key_path = cert.key.clone();
     let fingerprint = cert.fingerprint.clone();
     let state = Arc::new(ServerState {
+        fingerprint: fingerprint.clone(),
         api,
         pairing,
         devices_path,
@@ -562,6 +594,33 @@ mod tests {
         (host, dir)
     }
 
+    /// The device's side of a pairing: its token, or the status of the refusal.
+    async fn pair(
+        client: &reqwest::Client,
+        base: &str,
+        fingerprint: &str,
+        code: &str,
+    ) -> Result<String, reqwest::StatusCode> {
+        let post = async |path: &str, body: serde_json::Value| {
+            let response = client
+                .post(format!("{base}/v1/pair/{path}"))
+                .json(&body)
+                .send()
+                .await
+                .unwrap();
+            match response.status() {
+                reqwest::StatusCode::OK => Ok(response.json::<serde_json::Value>().await.unwrap()),
+                status => Err(status),
+            }
+        };
+        let (half, message) = crate::proof::Exchange::device(code, fingerprint);
+        let answer = post("exchange", json!({"message": message})).await?;
+        let proofs = half.finish(answer["message"].as_str().unwrap()).unwrap();
+        let paired = post("finish", json!({"proof": proofs.device})).await?;
+        assert_eq!(paired["proof"], proofs.host);
+        Ok(paired["token"].as_str().unwrap().to_string())
+    }
+
     #[tokio::test]
     async fn serves_info_pairing_library_images_play_and_quit() {
         let (host, dir) = fake();
@@ -612,25 +671,20 @@ mod tests {
         assert_eq!(code.len(), 6);
 
         assert_eq!(
-            client
-                .post(format!("{base}/v1/pair/finish"))
-                .json(&json!({"code": "000000"}))
-                .send()
-                .await
-                .unwrap()
-                .status(),
-            reqwest::StatusCode::FORBIDDEN
+            pair(&client, &base, &server.fingerprint, "a wrong code").await,
+            Err(reqwest::StatusCode::FORBIDDEN)
         );
-        let paired: serde_json::Value = client
+        // A version that still sends the code itself, even the right one.
+        let old = client
             .post(format!("{base}/v1/pair/finish"))
             .json(&json!({"code": code}))
             .send()
             .await
-            .unwrap()
-            .json()
+            .unwrap();
+        assert_eq!(old.status(), reqwest::StatusCode::UPGRADE_REQUIRED);
+        let token = pair(&client, &base, &server.fingerprint, &code)
             .await
             .unwrap();
-        let token = paired["token"].as_str().unwrap().to_string();
         assert_eq!(token.len(), 64);
         assert_eq!(pairing.lock().unwrap().devices().len(), 1);
 
@@ -741,16 +795,9 @@ mod tests {
             .await
             .unwrap();
         let code = host.code.lock().unwrap().clone().expect("a code was shown");
-        let paired: serde_json::Value = client
-            .post(format!("{base}/v1/pair/finish"))
-            .json(&json!({"code": code}))
-            .send()
-            .await
-            .unwrap()
-            .json()
+        let token = pair(&client, &base, &server.fingerprint, &code)
             .await
             .unwrap();
-        let token = paired["token"].as_str().unwrap().to_string();
 
         let downloads: serde_json::Value = client
             .get(format!("{base}/v1/downloads"))
@@ -827,16 +874,9 @@ mod tests {
             .await
             .unwrap();
         let code = host.code.lock().unwrap().clone().expect("a code was shown");
-        let paired: serde_json::Value = client
-            .post(format!("{base}/v1/pair/finish"))
-            .json(&json!({"code": code}))
-            .send()
-            .await
-            .unwrap()
-            .json()
+        let token = pair(&client, &base, &server.fingerprint, &code)
             .await
             .unwrap();
-        let token = paired["token"].as_str().unwrap().to_string();
         assert_eq!(
             pin(Some(token.clone()), "12a4").await.unwrap().status(),
             reqwest::StatusCode::BAD_REQUEST

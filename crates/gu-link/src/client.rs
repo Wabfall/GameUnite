@@ -1,5 +1,6 @@
 //! The client side of the link: a host's HTTPS API, with its certificate pinned at pairing.
 
+use crate::proof::{constant_eq, Exchange};
 use crate::{DownloadsView, Info, InstallRequest, LibraryItem, Status};
 use anyhow::{anyhow, Context};
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
@@ -25,6 +26,9 @@ pub struct PairedDevice {
 pub struct PairResult {
     pub token: String,
     pub device: Option<PairedDevice>,
+    /// That the host has the code too, checked before anything is kept.
+    #[serde(default)]
+    proof: String,
 }
 
 /// Refuses a server whose certificate is not the one pinned at pairing.
@@ -176,6 +180,8 @@ pub fn fetch_fingerprint(addr: SocketAddr, timeout: Duration) -> anyhow::Result<
 #[derive(Clone)]
 pub struct LinkClient {
     base: String,
+    /// Of the certificate this client accepts.
+    fingerprint: String,
     token: Option<String>,
     http: reqwest::blocking::Client,
 }
@@ -211,6 +217,7 @@ impl LinkClient {
             .build()?;
         Ok(Self {
             base: format!("https://{addr}"),
+            fingerprint: hex::encode(expected),
             token: token.map(str::to_string),
             http,
         })
@@ -244,15 +251,42 @@ impl LinkClient {
         Ok(())
     }
 
+    /// Ends pairing with the code typed on this device. The code stays here: the host only gets
+    /// the proof that both have the same one and that this client sees the host's certificate.
     pub fn finish_pairing(&self, code: &str) -> anyhow::Result<PairResult> {
+        #[derive(Deserialize)]
+        struct Answer {
+            message: String,
+        }
+        let (half, message) = Exchange::device(code, &self.fingerprint);
+        let response = self
+            .request(reqwest::Method::POST, "/v1/pair/exchange")
+            .json(&serde_json::json!({ "message": message }))
+            .send()?;
+        if response.status() == reqwest::StatusCode::NOT_FOUND {
+            // Never the code instead: a computer in between would only have to answer this.
+            return Err(anyhow!(
+                "pairing_update_host: this host has a version of GameUnite that is too old"
+            ));
+        }
+        if !response.status().is_success() {
+            return Err(pairing_refused(response));
+        }
+        let proofs = half
+            .finish(&response.json::<Answer>()?.message)
+            .ok_or_else(not_proven)?;
         let response = self
             .request(reqwest::Method::POST, "/v1/pair/finish")
-            .json(&serde_json::json!({ "code": code }))
+            .json(&serde_json::json!({ "proof": proofs.device }))
             .send()?;
         if !response.status().is_success() {
             return Err(pairing_refused(response));
         }
-        Ok(response.json()?)
+        let paired: PairResult = response.json()?;
+        if !constant_eq(paired.proof.as_bytes(), proofs.host.as_bytes()) {
+            return Err(not_proven());
+        }
+        Ok(paired)
     }
 
     pub fn library(&self) -> anyhow::Result<Vec<LibraryItem>> {
@@ -360,6 +394,11 @@ impl LinkClient {
         }
         Ok(())
     }
+}
+
+/// Something answered in the host's place.
+fn not_proven() -> anyhow::Error {
+    anyhow!("pairing_not_proven: the host did not prove that it shows this code")
 }
 
 /// `pairing_wait: …`: the host's code first, which the interface translates.
@@ -502,6 +541,94 @@ mod tests {
         let with_token =
             LinkClient::new(server.addr, &server.fingerprint, Some(&paired.token)).unwrap();
         assert_eq!(with_token.library().unwrap()[0].name, "Game");
+    }
+
+    /// Another computer of the network, with a certificate of its own, that passes everything on
+    /// to the host at `to`.
+    fn relay(dir: &std::path::Path, to: SocketAddr) -> (SocketAddr, String) {
+        let cert = cert::ensure(&dir.join("relay"), "Test PC").unwrap();
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let fingerprint = cert.fingerprint.clone();
+        std::thread::spawn(move || {
+            let rt = tokio::runtime::Runtime::new().unwrap();
+            rt.block_on(async move {
+                let forward = move |request: axum::extract::Request| async move {
+                    let (head, body) = request.into_parts();
+                    let body = axum::body::to_bytes(body, 1 << 20).await.unwrap();
+                    let answer = reqwest::Client::builder()
+                        .danger_accept_invalid_certs(true)
+                        .build()
+                        .unwrap()
+                        .request(head.method, format!("https://{to}{}", head.uri.path()))
+                        .header("content-type", "application/json")
+                        .body(body)
+                        .send()
+                        .await
+                        .unwrap();
+                    let status = answer.status();
+                    (status, answer.bytes().await.unwrap())
+                };
+                let tls = axum_server::tls_rustls::RustlsConfig::from_pem_file(cert.cert, cert.key)
+                    .await
+                    .unwrap();
+                axum_server::from_tcp_rustls(listener, tls)
+                    .unwrap()
+                    .serve(axum::Router::new().fallback(forward).into_make_service())
+                    .await
+                    .unwrap();
+            });
+        });
+        (addr, fingerprint)
+    }
+
+    #[test]
+    fn a_computer_that_relays_the_pairing_gets_no_token() {
+        let dir = tempfile::tempdir().unwrap();
+        let (server, host) = serve(dir.path());
+        let (addr, fingerprint) = relay(dir.path(), server.addr);
+        // The device found the relay first: same name, the host's own answers, another certificate.
+        let device = LinkClient::new(addr, &fingerprint, None).unwrap();
+        assert_eq!(device.info().unwrap().id, "host-1");
+        device.start_pairing("Mac").unwrap();
+        let code = host.code.lock().unwrap().clone().expect("a code was shown");
+        let refused = device.finish_pairing(&code).unwrap_err().to_string();
+        assert!(refused.starts_with("pairing_wrong_code: "), "{refused}");
+        // The same code, straight to the host.
+        let device = LinkClient::new(server.addr, &server.fingerprint, None).unwrap();
+        assert_eq!(device.finish_pairing(&code).unwrap().token.len(), 64);
+    }
+
+    #[test]
+    fn the_code_is_never_sent_to_a_host_that_only_knows_the_old_way() {
+        let dir = tempfile::tempdir().unwrap();
+        let cert = cert::ensure(&dir.path().join("old"), "Old PC").unwrap();
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let fingerprint = cert.fingerprint.clone();
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let seen = asked.clone();
+        std::thread::spawn(move || {
+            let rt = tokio::runtime::Runtime::new().unwrap();
+            rt.block_on(async move {
+                let answer = move |uri: axum::http::Uri| {
+                    seen.lock().unwrap().push(uri.path().to_string());
+                    async { axum::http::StatusCode::NOT_FOUND }
+                };
+                let tls = axum_server::tls_rustls::RustlsConfig::from_pem_file(cert.cert, cert.key)
+                    .await
+                    .unwrap();
+                axum_server::from_tcp_rustls(listener, tls)
+                    .unwrap()
+                    .serve(axum::Router::new().fallback(answer).into_make_service())
+                    .await
+                    .unwrap();
+            });
+        });
+        let device = LinkClient::new(addr, &fingerprint, None).unwrap();
+        let refused = device.finish_pairing("482913").unwrap_err().to_string();
+        assert!(refused.starts_with("pairing_update_host: "), "{refused}");
+        assert_eq!(asked.lock().unwrap().as_slice(), ["/v1/pair/exchange"]);
     }
 
     #[test]
