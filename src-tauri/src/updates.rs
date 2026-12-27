@@ -8,10 +8,13 @@ use crate::events::UpdateInfo;
 use crate::releases;
 use crate::state::AppState;
 use gu_http::{Http, ReqwestHttp};
+use std::path::Path;
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 const MANIFEST: &str = "latest.json";
+/// Left in the cache by an update the player asked for, taken by the version it starts.
+const SHOW_AFTER: &str = "show-after-update";
 
 /// The `latest.json` a pre-release at version `current` reads; `None` when no published version
 /// has one.
@@ -59,14 +62,33 @@ pub async fn check(app: &AppHandle) -> Result<Option<UpdateInfo>, String> {
     }))
 }
 
+/// The new version is started with the arguments of the one before. When that one had been started
+/// hidden (with the computer, by a stream), `--hidden` came along and the player who had just
+/// pressed Install saw nothing come back.
+fn ask_to_show(cache: &Path) {
+    if let Err(e) = std::fs::write(cache.join(SHOW_AFTER), "") {
+        tracing::warn!("update: {e}");
+    }
+}
+
+/// Whether this start follows an update the player asked for: its window shows whatever the
+/// arguments say. True once.
+pub fn takes_the_screen_after_update(cache: &Path) -> bool {
+    std::fs::remove_file(cache.join(SHOW_AFTER)).is_ok()
+}
+
 /// Downloads, installs (NSIS, passive) and restarts.
 pub async fn install(app: &AppHandle) -> Result<(), String> {
     let Some(u) = find(app).await? else {
         return Err("update_none".into());
     };
-    u.download_and_install(|_, _| {}, || {})
-        .await
-        .map_err(|e| e.to_string())?;
+    let cache = app.state::<AppState>().paths.cache_dir.clone();
+    // Before the installer: on Windows it ends this process itself.
+    ask_to_show(&cache);
+    if let Err(e) = u.download_and_install(|_, _| {}, || {}).await {
+        takes_the_screen_after_update(&cache);
+        return Err(e.to_string());
+    }
     tracing::info!("update {} installed, restarting", u.version);
     app.restart()
 }
@@ -89,6 +111,15 @@ pub fn check_at_startup(app: AppHandle) {
 mod tests {
     use super::*;
     use gu_http::FakeHttp;
+
+    #[test]
+    fn the_version_an_update_starts_shows_its_window_once() {
+        let cache = tempfile::tempdir().unwrap();
+        assert!(!takes_the_screen_after_update(cache.path()));
+        ask_to_show(cache.path());
+        assert!(takes_the_screen_after_update(cache.path()));
+        assert!(!takes_the_screen_after_update(cache.path()));
+    }
 
     #[test]
     fn a_pre_release_reads_the_manifest_of_the_newest_version() {

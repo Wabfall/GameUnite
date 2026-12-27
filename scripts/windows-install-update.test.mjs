@@ -26,6 +26,11 @@ test("the newest published version, from the one before it that has an installer
   });
 });
 
+test("the installer of a Mac", () => {
+  const dmg = (v) => release(v, { assets: [{ name: `GameUnite_${v}_universal.dmg`, browser_download_url: `${v}.dmg` }] });
+  assert.equal(pick([dmg("0.5.0"), dmg("0.4.0")], parseArgs([]), "_universal.dmg").setup, "0.4.0.dmg");
+});
+
 test("two chosen versions", () => {
   assert.equal(pick(LIST, parseArgs(["--from", "v0.5.0-rc.8", "--to", "0.5.0-rc.9"])).from, "0.5.0-rc.8");
 });

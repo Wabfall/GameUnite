@@ -20,6 +20,10 @@ FR: Une nouvelle version est proposée, vérifiée et installée depuis l'app.
   FR: Une mise à jour garde la bibliothèque, les réglages, les émulateurs et les appareils associés.
   Test: `crates/gu-library/src/lib.rs › migrating_an_old_database_makes_a_backup`; `crates/gu-app/src/settings.rs › partial_file_keeps_defaults`
   By hand: `docs/manual-tests/milestone-5.md`
+- **P5** After an update, GameUnite starts again by itself, with its window.
+  FR: Après une mise à jour, GameUnite se rouvre tout seul, avec sa fenêtre.
+  Test: `src-tauri/src/updates.rs › the_version_an_update_starts_shows_its_window_once`
+  By hand: `docs/building.md`
 
 ## Out of scope
 
