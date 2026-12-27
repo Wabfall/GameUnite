@@ -21,6 +21,12 @@
   --k-poster: 1;
   --k-sys: 1;
   --fs: 1;
+  /* What every text size becomes (px-to-rem.ts): as written here, larger on a TV (paged.css). */
+  --type-min: 0px;
+  --type-from: 0px;
+  --type-share: 1;
+  /* What a column of texts gains with them. */
+  --type-room: 0px;
   --rk: 1;
   --bg-blur: 18px;
   --bg-dim: 0.75;
@@ -1137,6 +1143,10 @@ body.handoff .stage::after {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  /* The page's scale is its font size: what is measured right after a change must see the new one. */
+  :root {
+    transition: none !important;
+  }
   *,
   *::before,
   *::after {

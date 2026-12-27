@@ -117,17 +117,17 @@
   .eyebrow {
     text-transform: uppercase;
     letter-spacing: 0.12em;
-    font-size: 0.78rem;
+    font-size: calc(12.48px * var(--fs));
     opacity: 0.7;
     margin: 0 0 0.4rem;
   }
   h2 {
     margin: 0 0 1.4rem;
-    font-size: 2rem;
+    font-size: calc(32px * var(--fs));
   }
   .now-playing {
     margin: 0 0 1.6rem;
-    font-size: 1.05rem;
+    font-size: calc(16.8px * var(--fs));
     opacity: 0.8;
   }
   ol {
@@ -136,7 +136,7 @@
     padding: 0;
     display: grid;
     gap: 0.7rem;
-    font-size: 1.05rem;
+    font-size: calc(16.8px * var(--fs));
   }
   li {
     display: flex;
@@ -185,17 +185,17 @@
     filter: drop-shadow(0 3px 12px rgba(0, 0, 0, 0.5));
   }
   .game-screen :global(.hero-name) {
-    font-size: 34px;
+    font-size: calc(34px * var(--fs));
   }
   .where {
     margin: 0 0 18px;
-    font-size: 14px;
+    font-size: calc(14px * var(--fs));
     opacity: 0.9;
   }
   .game-screen ol {
     gap: 12px;
     margin-bottom: 22px;
-    font-size: 15px;
+    font-size: calc(15px * var(--fs));
     text-align: left;
   }
   .game-screen li.now {

@@ -2,6 +2,16 @@
 
 What changes from one GameUnite release to the next. Versions follow [Semantic Versioning](https://semver.org/); a version with a suffix (`0.5.0-rc.1`) is a release candidate, published as a GitHub pre-release and offered as an update only to copies that are release candidates themselves.
 
+## Unreleased
+
+### Changed
+
+- TVs and computers: texts are larger, to be read from a couch. None is under 24 pixels on a 1080p TV, and most are 29. Phones and tablets keep their sizes, and the text size in the settings still applies.
+
+### Fixed
+
+- With the system's animations reduced, a page could open at the wrong scale for a moment, and the description of an achievement stay away from its medal.
+
 ## 0.5.0-rc.11 (release candidate, 28 December 2026)
 
 ### Changed

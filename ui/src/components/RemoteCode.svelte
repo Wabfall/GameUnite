@@ -35,7 +35,7 @@
   p {
     margin: 0 0 1.2rem;
     color: var(--muted, #a7b0c0);
-    font-size: 1.2rem;
+    font-size: calc(19.2px * var(--fs));
   }
   strong {
     display: block;
@@ -49,6 +49,6 @@
     display: block;
     margin-top: 1.4rem;
     color: var(--muted, #a7b0c0);
-    font-size: 1rem;
+    font-size: calc(16px * var(--fs));
   }
 </style>
