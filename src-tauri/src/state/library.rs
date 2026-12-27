@@ -410,6 +410,19 @@ impl AppState {
         Ok(list)
     }
 
+    /// The name of every console GameUnite knows, by id, with games or not: a folder just found
+    /// or a first start has consoles the library does not list yet. PC and Android games are only
+    /// in the library.
+    pub fn system_names(&self) -> anyhow::Result<std::collections::BTreeMap<String, String>> {
+        let src = self.sources();
+        let known = src.catalog.iter().map(|s| (&s.id, &s.full_name));
+        let mut names: std::collections::BTreeMap<_, _> =
+            known.map(|(id, name)| (id.clone(), name.clone())).collect();
+        let listed = self.readers.get().all_systems()?;
+        names.extend(listed.into_iter().map(|e| (e.id, e.full_name)));
+        Ok(names)
+    }
+
     /// What the mode hides from every list (kid mode, hidden games).
     pub(super) fn restrict(&self, r: gu_library::Restriction) {
         locked(&self.lib).set_restriction(r);

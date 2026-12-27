@@ -261,3 +261,14 @@ export function startWithSystemKey(caps: Capabilities | null): string {
       return "set.startWithWindows";
   }
 }
+
+/** The emulator of a console by its name (never its id in the catalogue), then the system files
+ * still missing. On Android, `note` names the apps that run it, in the catalogue or not. */
+export function emulatorLine(
+  s: { emulatorName: string | null; note: string },
+  android: boolean,
+  missing: string[] = [],
+): string {
+  const name = (android && s.note) || s.emulatorName || "—";
+  return [name, ...(missing.length ? [missing.join(", ")] : [])].join(" · ");
+}

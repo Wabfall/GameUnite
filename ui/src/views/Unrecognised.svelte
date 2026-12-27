@@ -4,6 +4,7 @@
   import type { SystemEntry } from "../lib/bindings/SystemEntry";
   import type { UnrecognisedRow } from "../lib/bindings/UnrecognisedRow";
   import { t } from "../lib/i18n";
+  import { loadSystemNames, systemName } from "../lib/names.svelte";
   import { sortUnrecognised, systemsForGuess } from "../lib/roots";
   import { actions } from "../lib/settings/actions";
   import { ui } from "../lib/ui.svelte";
@@ -15,11 +16,14 @@
   let failed = $state(false);
   let ready = $state(false);
 
-  const nameOf = (id: string) => systems.find((s) => s.id === id)?.fullName ?? id;
-
   async function load() {
     try {
-      const [found, all, roots] = await Promise.all([api.unrecognisedList(), api.systemList(), api.rootsList()]);
+      const [found, all, roots] = await Promise.all([
+        api.unrecognisedList(),
+        api.systemList(),
+        api.rootsList(),
+        loadSystemNames(),
+      ]);
       [rows, systems] = [found, all];
       folders = Object.fromEntries(roots.map((r) => [r.id, r.path]));
       rows = sortUnrecognised(rows);
@@ -94,7 +98,7 @@
           <div class="unknown-acts">
             {#if r.guess}
               <button class="fx btn guess" data-act="guess" tabindex="-1" onclick={() => settle(r, r.guess)}>
-                {t("roots.unrecognised.is", { system: nameOf(r.guess) })}
+                {t("roots.unrecognised.is", { system: systemName(r.guess) })}
               </button>
             {/if}
             <button class="fx btn" data-act="other" tabindex="-1" onclick={() => choose(r)}>

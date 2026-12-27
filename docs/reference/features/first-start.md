@@ -33,6 +33,9 @@ FR: D'un appareil vierge au premier jeu, avec la manette seule.
 - **P8** The button that goes on is on screen from the start, on a handheld and on a phone held sideways too.
   FR: Le bouton pour continuer est à l'écran dès le début, sur une console portable et un téléphone couché aussi.
   Test: `e2e/tests/setup.spec.ts › « Continuer » est à l'écran sur une console portable et un téléphone couché`
+- **P9** Consoles and emulators are said by their name, never by the id GameUnite uses for them, even before the first import.
+  FR: Les consoles et les émulateurs sont dits par leur nom, jamais par l'identifiant que GameUnite leur donne, même avant le premier import.
+  Test: `e2e/tests/setup.spec.ts › les consoles trouvées ont leur nom avant même le premier import`; `crates/gu-app/src/setup/steps.rs › an_emulator_is_named_whoever_installs_it`; `src-tauri/src/state/tests.rs › a_console_without_games_has_its_name`; `ui/src/lib/setup.test.ts › is said by its name, with the system files still missing`
 
 ## Out of scope
 
