@@ -1,13 +1,12 @@
 //! Remote-play client commands (R2): hosts on the network, pairing, paired hosts.
 
+use super::CmdResult;
 use crate::state::AppState;
 use gu_app::remote_client::{self, HostState, PairedHost};
 use serde::Serialize;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 use ts_rs::TS;
-
-type CmdResult<T> = Result<T, String>;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -250,6 +249,7 @@ pub struct MoonlightSetupView {
 
 /// Sent while pairing Moonlight when the host asks its player (a streamer GameUnite did not
 /// install): the client says to answer on the host.
+#[cfg(desktop)]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]

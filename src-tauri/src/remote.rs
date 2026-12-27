@@ -2,6 +2,7 @@
 
 use crate::state::AppState;
 use gu_app::remote_host::MOONLIGHT_APP;
+use gu_core::locked;
 use gu_link::cert::{self, CertPaths};
 use gu_link::mdns::Mdns;
 use gu_link::pairing::{Device, Pairing};
@@ -73,14 +74,9 @@ fn devices_path(app: &AppHandle) -> PathBuf {
 /// Paired devices, from the running server or from `devices.json`.
 pub fn devices(app: &AppHandle) -> Vec<Device> {
     let state = app.state::<AppState>();
-    let running = state.remote.lock().unwrap_or_else(|e| e.into_inner());
+    let running = locked(&state.hosting.server);
     if let Some(r) = running.as_ref() {
-        return r
-            .pairing
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .devices()
-            .to_vec();
+        return locked(&r.pairing).devices().to_vec();
     }
     drop(running);
     Pairing::load(&devices_path(app))
@@ -91,12 +87,8 @@ pub fn devices(app: &AppHandle) -> Vec<Device> {
 /// The pairing code still waiting, for an interface that was not listening when it was made.
 pub fn pending_code(app: &AppHandle) -> Option<PairingCode> {
     let state = app.state::<AppState>();
-    let running = state.remote.lock().unwrap_or_else(|e| e.into_inner());
-    let pairing = running
-        .as_ref()?
-        .pairing
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
+    let running = locked(&state.hosting.server);
+    let pairing = locked(&running.as_ref()?.pairing);
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs() as i64)
@@ -109,9 +101,9 @@ pub fn pending_code(app: &AppHandle) -> Option<PairingCode> {
 
 pub fn revoke(app: &AppHandle, id: &str) -> anyhow::Result<()> {
     let state = app.state::<AppState>();
-    let running = state.remote.lock().unwrap_or_else(|e| e.into_inner());
+    let running = locked(&state.hosting.server);
     if let Some(r) = running.as_ref() {
-        let mut pairing = r.pairing.lock().unwrap_or_else(|e| e.into_inner());
+        let mut pairing = locked(&r.pairing);
         pairing.revoke(id);
         return pairing.save(&r.devices_path);
     }
@@ -124,7 +116,7 @@ pub fn revoke(app: &AppHandle, id: &str) -> anyhow::Result<()> {
 
 pub fn fingerprint(app: &AppHandle) -> Option<String> {
     let state = app.state::<AppState>();
-    let running = state.remote.lock().unwrap_or_else(|e| e.into_inner());
+    let running = locked(&state.hosting.server);
     running.as_ref().map(|r| r.fingerprint().to_string())
 }
 
@@ -137,7 +129,7 @@ pub fn sync(app: &AppHandle) {
         settings.port,
         settings.shared_systems.clone(),
     );
-    let mut running = state.remote.lock().unwrap_or_else(|e| e.into_inner());
+    let mut running = locked(&state.hosting.server);
     if !settings.host_enabled {
         if running.is_some() {
             tracing::info!("remote host stopped");
@@ -249,7 +241,7 @@ impl HostApi for RemoteHost {
     fn quit(&self) -> Result<(), ApiError> {
         let state = self.app.state::<AppState>();
         // Asked for and not started yet: the next stream must not start it.
-        let forgotten = state.pending_plays.clear();
+        let forgotten = state.hosting.pending_plays.clear();
         if state.request_stop() || forgotten {
             Ok(())
         } else {
@@ -396,7 +388,11 @@ impl gu_link::local::SessionApi for LocalSession {
     fn session(&self) -> gu_link::local::SessionReply {
         use gu_link::local::SessionReply;
         let state = self.app.state::<AppState>();
-        if let Some(pending) = state.pending_plays.take_pending(gu_core::time::now()) {
+        if let Some(pending) = state
+            .hosting
+            .pending_plays
+            .take_pending(gu_core::time::now())
+        {
             let id = pending.game.parse::<i64>().ok();
             // Left running by a stream that stopped: this one goes back to it until it ends.
             let is_running = || id.is_some() && state.running_game().map(|(r, _)| r) == id;
@@ -406,7 +402,7 @@ impl gu_link::local::SessionApi for LocalSession {
                     std::thread::sleep(std::time::Duration::from_millis(500));
                 }
                 let played_s = since.elapsed().as_secs();
-                state.pending_plays.clear();
+                state.hosting.pending_plays.clear();
                 return SessionReply::Played { played_s };
             }
             let played_s = id
@@ -415,7 +411,7 @@ impl gu_link::local::SessionApi for LocalSession {
                 .unwrap_or(0);
             // A device that came back to this game asked for it again: it has just ended, and
             // must not start by itself in the next stream.
-            state.pending_plays.clear();
+            state.hosting.pending_plays.clear();
             return SessionReply::Played { played_s };
         }
         // No game asked: the stream shows the interface, which stays until the user quits it.
@@ -435,6 +431,7 @@ impl gu_link::local::SessionApi for LocalSession {
     fn waiting(&self) -> bool {
         self.app
             .state::<AppState>()
+            .hosting
             .pending_plays
             .is_waiting(gu_core::time::now())
     }
@@ -443,10 +440,7 @@ impl gu_link::local::SessionApi for LocalSession {
 /// Starts the local endpoint and writes `local.json` for `--stream-session`.
 pub fn start_local(app: &AppHandle) {
     let state = app.state::<AppState>();
-    let mut slot = state
-        .local_session
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
+    let mut slot = locked(&state.hosting.local_session);
     if slot.is_some() {
         return;
     }
@@ -474,11 +468,7 @@ pub fn start_local(app: &AppHandle) {
 
 pub fn stop_local(app: &AppHandle) {
     let state = app.state::<AppState>();
-    let handle = state
-        .local_session
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .take();
+    let handle = locked(&state.hosting.local_session).take();
     drop(handle);
     gu_link::local::remove_info(&remote_dir(app));
 }

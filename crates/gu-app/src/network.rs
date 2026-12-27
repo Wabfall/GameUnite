@@ -4,6 +4,7 @@
 //! The networks where a host answered are remembered. Two houses often use the same addresses
 //! (`192.168.1.x`), so a network is known by its router, not by its addresses alone.
 
+use gu_core::locked;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::io::ErrorKind;
@@ -189,7 +190,7 @@ impl Networks {
     }
 
     fn remember(&self, id: &str, here: Seen) {
-        let _file = FILE.lock().unwrap_or_else(|e| e.into_inner());
+        let _file = locked(&FILE);
         let mut all = self.load();
         let seen = all.entry(id.to_string()).or_default();
         if seen.iter().any(|s| here.within(s)) {
@@ -203,7 +204,7 @@ impl Networks {
     }
 
     pub fn forget(&self, id: &str) {
-        let _file = FILE.lock().unwrap_or_else(|e| e.into_inner());
+        let _file = locked(&FILE);
         let mut all = self.load();
         if all.remove(id).is_some() {
             self.save(&all);

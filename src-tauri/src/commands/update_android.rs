@@ -1,14 +1,13 @@
 //! Android updates (A3.3): Tauri's updater has no Android backend, so the commands read the
 //! GitHub release and hand the downloaded APK to the system installer through the plugin.
 
+use super::CmdResult;
 use crate::android_update;
 use crate::events::UpdateInfo;
 use crate::state::AppState;
 use gu_android::GuAndroidExt;
 use gu_http::ReqwestHttp;
 use tauri::{AppHandle, Emitter, Manager};
-
-type CmdResult<T> = Result<T, String>;
 
 /// Blocking HTTP on a plain thread: reqwest's blocking client must not run inside Tauri's
 /// asynchronous runtime.

@@ -1,5 +1,7 @@
 //! Commands that only do something on Android; the interface hides them elsewhere.
 
+#[cfg(target_os = "android")]
+use gu_core::locked;
 use tauri::AppHandle;
 
 /// Enables or disables the home-screen alias, then opens Android's home app setting.
@@ -60,7 +62,7 @@ pub fn android_resumed(app: AppHandle) -> Result<(), String> {
         // Android cut the network while the app was away: postponed images are tried now.
         state.wake_scraper();
         state.resume_waiting_installs();
-        crate::commands::rescan(app.clone());
+        crate::commands::library::rescan(app.clone());
         complete_cores(app.clone());
         Ok(())
     }
@@ -432,7 +434,7 @@ pub fn retroarch_install_cores(app: AppHandle, core: Option<String>) -> Result<b
             // A game waits for its core: it starts now, and Android cuts the network meanwhile.
             // The other cores come when GameUnite is back in front (`complete_cores`).
             let cores =
-                core.map_or_else(|| crate::commands_setup::missing_cores(&app), |c| vec![c]);
+                core.map_or_else(|| crate::commands::setup::missing_cores(&app), |c| vec![c]);
             let _ = tx.send(install_cores(&app, &package, &cores));
         });
         done.recv()
@@ -463,12 +465,12 @@ pub(crate) fn complete_cores(app: AppHandle) {
         if !retroarch_allowed(app.clone(), false).unwrap_or(false) {
             return;
         }
-        let missing = crate::commands_setup::missing_cores(&app);
+        let missing = crate::commands::setup::missing_cores(&app);
         if missing.is_empty() {
             return;
         }
         install_cores(&app, &package, &missing);
-        if crate::commands_setup::missing_cores(&app).len() < missing.len() {
+        if crate::commands::setup::missing_cores(&app).len() < missing.len() {
             // The consoles that were not ready are shown again.
             let _ = app.emit(
                 "library_changed",
@@ -486,7 +488,7 @@ fn install_cores(app: &AppHandle, package: &str, cores: &[String]) -> bool {
     use gu_app::retroarch_android::{has_core, install_core};
     use tauri::Manager;
     static BUSY: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _one = BUSY.lock().unwrap_or_else(|e| e.into_inner());
+    let _one = locked(&BUSY);
     let state = app.state::<crate::state::AppState>();
     let tmp = state.paths.cache_dir.join("cores");
     let mut all = true;

@@ -1,16 +1,10 @@
 //! Tauri commands of the installs lane (D1/D2): the queue, install and uninstall.
 
+use super::{err, CmdResult};
 use crate::downloads::InstallTarget;
 use crate::state::AppState;
 use gu_downloads::Queue;
 use tauri::{AppHandle, Emitter, Manager};
-
-type CmdResult<T> = Result<T, String>;
-
-fn err(e: anyhow::Error) -> String {
-    tracing::warn!("{e:#}");
-    format!("{e:#}")
-}
 
 fn changed(app: &AppHandle, q: Queue) {
     let _ = app.emit("downloads-changed", q);

@@ -393,6 +393,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: stable
+          components: clippy
           targets: aarch64-linux-android, armv7-linux-androideabi, i686-linux-android, x86_64-linux-android
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - uses: nttld/setup-ndk@ed92fe6cadad69be94a966a7ee3271275e62f779 # v1.6.0
@@ -401,11 +402,11 @@ jobs:
           ndk-version: r27c
       - run: npm ci
       - run: npm ci --prefix ui
-      - name: cargo check for Android
+      - name: Clippy for Android
         env:
           CC_aarch64_linux_android: ${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang
           AR_aarch64_linux_android: ${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar
-        run: cargo check --target aarch64-linux-android --workspace
+        run: cargo clippy --target aarch64-linux-android --workspace --lib -- -D warnings
       - name: Build debug APK
         id: apk
         env:

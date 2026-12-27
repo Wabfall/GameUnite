@@ -7,10 +7,10 @@ use regex::Regex;
 use std::sync::LazyLock;
 
 static RE_EMU: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"%EMULATOR_([A-Za-z0-9_\-!]+)%").unwrap());
+    LazyLock::new(|| Regex::new(r"%EMULATOR_([A-Za-z0-9_\-!]+)%").expect("a valid pattern"));
 static RE_CORE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"%CORE_RETROARCH%[\\/]([A-Za-z0-9_\-]+)_libretro(?:_android)?\.(?:dll|dylib|so)")
-        .unwrap()
+        .expect("a valid pattern")
 });
 
 fn emulator_of(template: &str) -> Option<String> {

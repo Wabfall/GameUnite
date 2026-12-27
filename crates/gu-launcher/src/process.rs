@@ -297,14 +297,27 @@ mod unix_tests {
         assert!(processes().iter().any(|(p, _)| *p == pid));
     }
 
+    /// What the next test runs as a game.
+    #[test]
+    #[ignore = "a program for the test of the install folders"]
+    fn stays_open() {
+        std::thread::sleep(Duration::from_secs(30));
+    }
+
     #[test]
     fn store_games_are_found_by_their_install_folder() {
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path().join("steamapps/common/My Game");
         std::fs::create_dir_all(&dir).unwrap();
         let exe = dir.join("MyGame");
-        std::fs::copy("/bin/sleep", &exe).unwrap();
-        let mut child = std::process::Command::new(&exe).arg("30").spawn().unwrap();
+        // This program, not a copy of `/bin/sleep`: macOS 27 freezes a copied system program for
+        // good, not even killed by `kill -9`.
+        std::fs::copy(std::env::current_exe().unwrap(), &exe).unwrap();
+        let mut child = std::process::Command::new(&exe)
+            .args(["--ignored", "--exact", "process::unix_tests::stays_open"])
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
         let folder = tmp.path().join("steamapps/common/My Game");
         assert!(until(
             || pids_under(&folder).contains(&child.id()),

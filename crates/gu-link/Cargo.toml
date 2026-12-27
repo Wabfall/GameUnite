@@ -31,3 +31,6 @@ ts-rs.workspace = true
 reqwest = { workspace = true, features = ["rustls-tls", "json"] }
 tempfile.workspace = true
 tokio = { version = "1", features = ["full"] }
+
+[lints]
+workspace = true

@@ -3,7 +3,7 @@
 //! §6.1).
 
 use crate::model::{Pad, PadType};
-use std::ffi::{c_char, c_int, CStr, CString};
+use std::ffi::{c_char, c_int, CStr};
 use std::path::PathBuf;
 
 /// SDL's shared library name on this platform.
@@ -159,12 +159,9 @@ impl Sdl3 {
                 unsafe extern "C" fn(*mut std::ffi::c_void, c_int) -> bool,
             > = lib.get(b"SDL_GamepadHasSensor\0").ok()?;
 
-            let hint = |k: &str, v: &str| {
-                let (k, v) = (CString::new(k).unwrap(), CString::new(v).unwrap());
-                set_hint(k.as_ptr(), v.as_ptr());
-            };
-            hint("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1");
-            hint("SDL_JOYSTICK_RAWINPUT", if rawinput { "1" } else { "0" });
+            let hint = |k: &CStr, v: &CStr| set_hint(k.as_ptr(), v.as_ptr());
+            hint(c"SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", c"1");
+            hint(c"SDL_JOYSTICK_RAWINPUT", if rawinput { c"1" } else { c"0" });
             const SDL_INIT_GAMEPAD: u32 = 0x2000;
             if !init(SDL_INIT_GAMEPAD) {
                 return None;

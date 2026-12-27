@@ -5,6 +5,7 @@ use crate::android::{IntentEnd, IntentHost, IntentSession};
 use crate::resolve::{Plan, Target};
 use crate::save_state::LaunchMode;
 use crate::settings::Settings;
+use gu_core::locked;
 use gu_core::{AppPaths, GameId};
 use gu_events::{Event, GameArgs};
 use gu_launcher::logs::{default_logs, find_log, tail};
@@ -15,7 +16,7 @@ use serde::Serialize;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use ts_rs::TS;
 
@@ -269,10 +270,6 @@ pub struct Ended {
     /// Messages of the game-end scripts.
     pub messages: Vec<String>,
     pub alternatives: Vec<String>,
-}
-
-fn locked(lib: &Mutex<Library>) -> MutexGuard<'_, Library> {
-    lib.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 fn script_env(t: &Target, label: Option<&str>) -> Vec<(String, String)> {

@@ -6,6 +6,7 @@
 
 use crate::play::{FailureKind, LaunchFailure};
 use crate::remote_play::{MoonlightStream, RemoteTrouble, StartError, Streamer};
+use gu_core::locked;
 use gu_core::GameId;
 use gu_launcher::IntentSpec;
 use serde::{Deserialize, Serialize};
@@ -31,7 +32,7 @@ impl<T: Clone> Kept<T> {
     /// The answer about `name`: the last one while it is fresh, else `ask`'s. No answer is not
     /// kept.
     pub fn get(&self, name: &str, ask: impl FnOnce() -> Option<T>) -> Option<T> {
-        let mut kept = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let mut kept = locked(&self.0);
         if let Some((at, about, answer)) = kept.as_ref() {
             if about == name && at.elapsed() < Self::FOR {
                 return Some(answer.clone());
@@ -46,7 +47,7 @@ impl<T: Clone> Kept<T> {
 
     /// Something was installed, removed or allowed.
     pub fn forget(&self) {
-        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        *locked(&self.0) = None;
     }
 }
 
@@ -80,18 +81,18 @@ pub struct IntentSignal {
 impl IntentSignal {
     /// The app came back to the front: the intent session can end.
     pub fn resume(&self) {
-        let mut resumed = self.resumed.lock().unwrap_or_else(|e| e.into_inner());
+        let mut resumed = locked(&self.resumed);
         *resumed = true;
         self.waiters.notify_all();
     }
 
     pub fn is_resumed(&self) -> bool {
-        *self.resumed.lock().unwrap_or_else(|e| e.into_inner())
+        *locked(&self.resumed)
     }
 
     /// Blocks until the app resumes; true when it did, false on timeout.
     pub fn wait_timeout(&self, timeout: Duration) -> bool {
-        let resumed = self.resumed.lock().unwrap_or_else(|e| e.into_inner());
+        let resumed = locked(&self.resumed);
         let (resumed, result) = self
             .waiters
             .wait_timeout_while(resumed, timeout, |resumed| !*resumed)
@@ -100,7 +101,7 @@ impl IntentSignal {
     }
 
     pub fn wait(&self) {
-        let mut resumed = self.resumed.lock().unwrap_or_else(|e| e.into_inner());
+        let mut resumed = locked(&self.resumed);
         while !*resumed {
             resumed = self
                 .waiters
@@ -340,7 +341,7 @@ impl Streamer for MoonlightStreamer {
             trouble: RemoteTrouble::NoStreamer,
             detail,
         })?;
-        let app = self.app.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let app = locked(&self.app).clone();
         let spec = crate::moonlight::android_intent(client.package, &host, &app);
         self.plugin.launch(&spec)?;
         Ok(Box::new(ResumeStream {
@@ -353,7 +354,7 @@ impl Streamer for MoonlightStreamer {
     }
 
     fn know_app(&self, id: Option<i64>, uuid: Option<&str>) {
-        let mut app = self.app.lock().unwrap_or_else(|e| e.into_inner());
+        let mut app = locked(&self.app);
         app.id = id;
         app.uuid = uuid.map(str::to_string);
         let Some((path, host)) = &self.known else {
@@ -522,10 +523,7 @@ mod tests {
 
     impl IntentHost for FakeHost {
         fn launch(&self, spec: &IntentSpec) -> Result<(), String> {
-            self.launched
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .push(spec.clone());
+            locked(&self.launched).push(spec.clone());
             Ok(())
         }
 

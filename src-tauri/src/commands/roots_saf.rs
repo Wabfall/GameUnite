@@ -1,17 +1,13 @@
 //! Library roots on Android: the Storage Access Framework folder picker (spec §7.3).
 //!
-//! Kept apart from `commands_roots.rs` so adding the Android-only commands touches no hotspot.
+//! Kept apart from `commands::roots.rs` so adding the Android-only commands touches no hotspot.
 
+use super::err;
 use crate::state::AppState;
 use serde::Serialize;
 use std::path::PathBuf;
 use tauri::{AppHandle, Manager};
 use ts_rs::TS;
-
-fn err(e: anyhow::Error) -> String {
-    tracing::warn!("{e:#}");
-    format!("{e:#}")
-}
 
 /// A folder chosen in the system picker: its tree URI and a readable path.
 #[derive(Debug, Clone, Serialize, TS)]
@@ -56,6 +52,6 @@ pub fn root_add_saf(
         })
         .map_err(err)?;
     crate::rom_watch::restart(&app);
-    crate::commands::start_import(app);
+    crate::commands::library::start_import(app);
     Ok(id)
 }

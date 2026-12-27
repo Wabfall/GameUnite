@@ -1,5 +1,6 @@
 //! First-run setup commands (standalone S3): state, per-step information and actions.
 
+use super::{err, CmdResult};
 use crate::state::AppState;
 use gu_app::setup::probe;
 use gu_app::setup::scratch;
@@ -13,13 +14,6 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use std::time::{Duration, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager};
-
-type CmdResult<T> = Result<T, String>;
-
-fn err(e: anyhow::Error) -> String {
-    tracing::warn!("{e:#}");
-    format!("{e:#}")
-}
 
 fn now() -> i64 {
     gu_core::time::now()
@@ -66,7 +60,7 @@ fn present_emulators(state: &AppState) -> BTreeSet<String> {
     for c in gu_app::discover::chosen(&state.paths, &settings) {
         out.insert(c.id);
     }
-    let mut src = gu_app::pipeline::load_sources(
+    let src = gu_app::pipeline::load_sources(
         &settings,
         &std::env::var_os("GAMEUNITE_HOME")
             .map(std::path::PathBuf::from)
@@ -74,15 +68,7 @@ fn present_emulators(state: &AppState) -> BTreeSet<String> {
             .unwrap_or_else(|| std::path::PathBuf::from(".")),
         &state.paths.systems_dir(),
     );
-    gu_app::emulators::add_installed(
-        &mut src.rules,
-        &gu_app::emulators::installed(&state.paths),
-        &state.paths.emulators_dir(),
-    );
-    gu_app::discover::add_found(
-        &mut src.rules,
-        &gu_app::discover::chosen(&state.paths, &settings),
-    );
+    let src = gu_app::emulators::with_all(src, &state.paths, &settings);
     let env = state.host_env();
     out.extend(steps::android_present(
         &gu_app::emulators::catalog(),
@@ -207,7 +193,7 @@ fn summary_facts(app: &AppHandle) -> SummaryFacts {
             .count() as u32,
         stores,
         installing: state.install_progress().job.is_some(),
-        hosts: crate::commands_remote_client::remote_hosts(app.clone())
+        hosts: crate::commands::remote_client::remote_hosts(app.clone())
             .into_iter()
             .map(|h| h.name)
             .collect(),
@@ -252,7 +238,7 @@ fn step_info(app: &AppHandle, step: Step) -> anyhow::Result<serde_json::Value> {
                 .map(|s| s.game_count as u32)
                 .sum();
             let used = location.as_deref().and_then(last_used);
-            let frontends = crate::commands_frontends::detect_frontends(state)
+            let frontends = crate::commands::frontends::detect_frontends(state)
                 .into_iter()
                 .map(|row| ExistingFrontend {
                     kind: row.kind,
@@ -333,16 +319,7 @@ fn step_info(app: &AppHandle, step: Step) -> anyhow::Result<serde_json::Value> {
             let info = if cfg!(target_os = "android") {
                 steps::bios_info(&systems, &table, &|_| None)
             } else {
-                let mut src = src;
-                gu_app::emulators::add_installed(
-                    &mut src.rules,
-                    &gu_app::emulators::installed(&state.paths),
-                    &state.paths.emulators_dir(),
-                );
-                gu_app::discover::add_found(
-                    &mut src.rules,
-                    &gu_app::discover::chosen(&state.paths, &settings),
-                );
+                let src = gu_app::emulators::with_all(src, &state.paths, &settings);
                 let present = gu_app::emulators::present(&src, state.host_env().as_ref());
                 let folder = |system: &str| {
                     gu_app::emulators::bios_folder(table.get(system)?, &|id| {
@@ -355,8 +332,8 @@ fn step_info(app: &AppHandle, step: Step) -> anyhow::Result<serde_json::Value> {
         }
         // Hosts on the network (two seconds of mDNS) and the ones already paired.
         Step::Remote => serde_json::json!({
-            "found": crate::commands_remote_client::remote_discovered(app.clone()),
-            "paired": crate::commands_remote_client::remote_hosts(app.clone()),
+            "found": crate::commands::remote_client::remote_discovered(app.clone()),
+            "paired": crate::commands::remote_client::remote_hosts(app.clone()),
         }),
         Step::Host => serde_json::to_value(HostInfo {
             enabled: settings.remote.host_enabled,
@@ -419,7 +396,7 @@ fn apply_step(app: &AppHandle, step: Step, answers: &serde_json::Value) -> anyho
                 if let Some(sync) = bool_at(answers, "sync") {
                     state.settings_set("esde.writeBack", serde_json::json!(sync))?;
                 }
-                crate::commands::start_import(app.clone());
+                crate::commands::library::start_import(app.clone());
             }
             // Other frontends picked in the setup: same import as the Import screen, after
             // the ES-DE import. A failure is reported once and never blocks the setup.
@@ -443,7 +420,7 @@ fn apply_step(app: &AppHandle, step: Step, answers: &serde_json::Value) -> anyho
                 else {
                     continue;
                 };
-                if let Err(e) = crate::commands_frontends::import(app, kind, dir, false) {
+                if let Err(e) = crate::commands::frontends::import(app, kind, dir, false) {
                     tracing::warn!("frontend import: {e:#}");
                     if !warned {
                         warned = true;
@@ -454,7 +431,7 @@ fn apply_step(app: &AppHandle, step: Step, answers: &serde_json::Value) -> anyho
         }
         Step::Stores => {
             if let Some(map) = value_at(answers, "stores").and_then(|v| v.as_object()) {
-                for key in crate::commands::capabilities().stores {
+                for key in crate::commands::app::capabilities().stores {
                     // Heroic's games follow the Epic and GOG switches.
                     if key == "heroic" {
                         continue;
@@ -527,7 +504,7 @@ fn apply_step(app: &AppHandle, step: Step, answers: &serde_json::Value) -> anyho
                 })?;
             }
             crate::rom_watch::restart(app);
-            crate::commands::start_import(app.clone());
+            crate::commands::library::start_import(app.clone());
         }
         Step::Emulators => {
             state.run_discovery()?;
@@ -587,7 +564,7 @@ fn apply_step(app: &AppHandle, step: Step, answers: &serde_json::Value) -> anyho
             // Android: choose GameUnite as the home app; Android itself asks the user to
             // confirm (A0.3). Turning it off stays in Settings › Interface.
             if cfg!(target_os = "android") && bool_at(answers, "homeApp") == Some(true) {
-                crate::commands_android::set_home_app(app.clone(), true)
+                crate::commands::android::set_home_app(app.clone(), true)
                     .map_err(anyhow::Error::msg)?;
             }
             state.sync_autostart();

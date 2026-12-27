@@ -10,6 +10,11 @@ repository = "https://github.com/Wabfall/GameUnite"
 authors = ["Wabfall", "GameUnite contributors"]
 publish = false
 
+# A value that is missing says why it cannot be (`expect("…")`) or is handled: a bare `unwrap`
+# stops the app without a word. Tests may use it (clippy.toml).
+[workspace.lints.clippy]
+unwrap_used = "warn"
+
 [workspace.dependencies]
 gu-core = { path = "crates/gu-core" }
 gu-esde = { path = "crates/gu-esde" }

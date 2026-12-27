@@ -3,7 +3,7 @@
 //! before each build). Built into the binary rather than read from the installed resources: the
 //! Android APK has no resource folder, and the text is the same everywhere.
 
-const LICENSES: &str = include_str!("../resources/THIRD-PARTY-LICENSES.txt");
+const LICENSES: &str = include_str!("../../resources/THIRD-PARTY-LICENSES.txt");
 
 #[tauri::command(async)]
 pub fn third_party_licenses() -> &'static str {

@@ -57,6 +57,13 @@ fn cstr(bytes: &[u8], at: &mut usize) -> Result<String, String> {
     String::from_utf8(bytes[start..end].to_vec()).map_err(|e| e.to_string())
 }
 
+/// The next `N` bytes, for a number.
+fn fixed<const N: usize>(bytes: &[u8], at: &mut usize) -> Option<[u8; N]> {
+    let raw = bytes.get(*at..*at + N)?.try_into().ok()?;
+    *at += N;
+    Some(raw)
+}
+
 fn map(bytes: &[u8], at: &mut usize) -> Result<Vec<(String, Value)>, String> {
     let mut out = Vec::new();
     loop {
@@ -74,22 +81,14 @@ fn map(bytes: &[u8], at: &mut usize) -> Result<Vec<(String, Value)>, String> {
             }
             0x02 => {
                 let key = cstr(bytes, at)?;
-                let raw = bytes.get(*at..*at + 4).ok_or("truncated int")?;
-                *at += 4;
-                out.push((key, Value::Int(i32::from_le_bytes(raw.try_into().unwrap()))));
+                let raw = fixed(bytes, at).ok_or("truncated int")?;
+                out.push((key, Value::Int(i32::from_le_bytes(raw))));
             }
             0x07 => {
                 // uint64: read as two int32 to keep it untouched when writing is not needed.
                 let key = cstr(bytes, at)?;
-                let raw = bytes.get(*at..*at + 8).ok_or("truncated uint64")?;
-                *at += 8;
-                out.push((
-                    key,
-                    Value::Str(format!(
-                        "u64:{}",
-                        u64::from_le_bytes(raw.try_into().unwrap())
-                    )),
-                ));
+                let raw = fixed(bytes, at).ok_or("truncated uint64")?;
+                out.push((key, Value::Str(format!("u64:{}", u64::from_le_bytes(raw)))));
             }
             other => return Err(format!("unknown binary VDF type 0x{other:02x}")),
         }

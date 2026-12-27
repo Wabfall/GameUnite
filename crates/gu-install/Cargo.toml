@@ -35,3 +35,6 @@ path = "src/bin/catalog-refresh.rs"
 [package.metadata.cargo-machete]
 # The `md-5` package is imported as `md5`.
 ignored = ["md-5"]
+
+[lints]
+workspace = true

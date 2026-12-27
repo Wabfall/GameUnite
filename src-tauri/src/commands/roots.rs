@@ -1,16 +1,12 @@
 //! Library roots, the "Not recognised" list and the folder picker (standalone S1).
 
+use super::err;
 use crate::state::AppState;
 use serde::Serialize;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager};
 use ts_rs::TS;
-
-fn err(e: anyhow::Error) -> String {
-    tracing::warn!("{e:#}");
-    format!("{e:#}")
-}
 
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -83,7 +79,7 @@ pub fn root_add(app: AppHandle, path: String, system: Option<String>) -> Result<
             .map_err(err)?;
     }
     crate::rom_watch::restart(&app);
-    crate::commands::start_import(app);
+    crate::commands::library::start_import(app);
     Ok(id)
 }
 
@@ -93,7 +89,7 @@ pub fn root_remove(app: AppHandle, id: String) -> Result<(), String> {
         .change_settings(|s| s.library.roots.retain(|r| r.id != id))
         .map_err(err)?;
     crate::rom_watch::restart(&app);
-    crate::commands::start_import(app);
+    crate::commands::library::start_import(app);
     Ok(())
 }
 
@@ -156,7 +152,7 @@ pub fn unrecognised_fix(
         })
         .map_err(err)?;
     crate::rom_watch::restart(&app);
-    crate::commands::start_import(app);
+    crate::commands::library::start_import(app);
     Ok(())
 }
 
@@ -169,7 +165,7 @@ pub fn unrecognised_ignore(app: AppHandle, path: String) -> Result<(), String> {
             }
         })
         .map_err(err)?;
-    crate::commands::start_import(app);
+    crate::commands::library::start_import(app);
     Ok(())
 }
 
@@ -315,7 +311,7 @@ pub fn organise_apply(app: AppHandle, root_id: String) -> Result<(), String> {
     let root = root_of(&app, &root_id)?;
     let p = gu_app::organise::plan(&root, gu_systems::catalog());
     gu_app::organise::apply(&p, &undo_file(&root)).map_err(|e| e.to_string())?;
-    crate::commands::start_import(app);
+    crate::commands::library::start_import(app);
     Ok(())
 }
 
@@ -327,6 +323,6 @@ pub fn organise_undo(app: AppHandle, root_id: String) -> Result<bool, String> {
         return Ok(false);
     }
     gu_app::organise::undo_from(&file).map_err(|e| e.to_string())?;
-    crate::commands::start_import(app);
+    crate::commands::library::start_import(app);
     Ok(true)
 }

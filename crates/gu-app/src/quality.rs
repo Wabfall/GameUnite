@@ -2,6 +2,7 @@
 
 use crate::prepare::{IntentSource, PrepareCtx};
 use crate::settings::QualitySettings;
+use gu_core::locked;
 use gu_emu::{Detected, Domain, Intent, KeyPath, Value};
 use gu_http::Http;
 use gu_quality::games::{self, Kind};
@@ -77,7 +78,7 @@ fn per_game(
     let mut out = Vec::new();
     if qctx.det.def.id == "dolphin" {
         let id = {
-            let mut cache = ids.lock().unwrap_or_else(|e| e.into_inner());
+            let mut cache = locked(ids);
             if let Some(id) = cache.get(ctx.game_path) {
                 id.clone()
             } else {

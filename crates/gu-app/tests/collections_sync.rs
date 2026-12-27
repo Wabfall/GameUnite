@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)] // The helpers of the tests, as the tests.
+
 use gu_app::esde_sync::flush_collections;
 use gu_app::pipeline::{build_batch, load_sources};
 use gu_app::settings::Settings;

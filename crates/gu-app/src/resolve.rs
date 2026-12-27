@@ -392,7 +392,7 @@ pub fn prepare_at(
             content.as_deref(),
         )
         .with_context(context)?;
-        return Ok(Target {
+        Ok(Target {
             id,
             name: p.name.clone(),
             system_id: p.system_id.clone(),
@@ -400,7 +400,7 @@ pub fn prepare_at(
             script_path,
             game_path: started,
             plan: Plan::Intent(spec),
-        });
+        })
     }
     #[cfg(not(target_os = "android"))]
     {

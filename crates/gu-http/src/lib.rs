@@ -150,22 +150,26 @@ impl FakeHttp {
     }
 
     pub fn on(&self, part: &str, status: u16, body: impl Into<Vec<u8>>) -> &Self {
-        self.routes
-            .lock()
-            .unwrap()
-            .push((part.to_string(), status, body.into()));
+        self.routes.lock().expect("no test panicked here").push((
+            part.to_string(),
+            status,
+            body.into(),
+        ));
         self
     }
 
     pub fn calls(&self) -> Vec<String> {
-        self.calls.lock().unwrap().clone()
+        self.calls.lock().expect("no test panicked here").clone()
     }
 }
 
 impl Http for FakeHttp {
     fn get(&self, url: &str) -> Result<Response, String> {
-        self.calls.lock().unwrap().push(url.to_string());
-        let routes = self.routes.lock().unwrap();
+        self.calls
+            .lock()
+            .expect("no test panicked here")
+            .push(url.to_string());
+        let routes = self.routes.lock().expect("no test panicked here");
         // Status 0: the network is cut.
         if routes
             .iter()
@@ -193,9 +197,9 @@ impl Http for FakeHttp {
         let body: Vec<String> = form.iter().map(|(k, v)| format!("{k}={v}")).collect();
         self.calls
             .lock()
-            .unwrap()
+            .expect("no test panicked here")
             .push(format!("POST {url} {}", body.join("&")));
-        let routes = self.routes.lock().unwrap();
+        let routes = self.routes.lock().expect("no test panicked here");
         // Status 0: the network is cut.
         if routes
             .iter()

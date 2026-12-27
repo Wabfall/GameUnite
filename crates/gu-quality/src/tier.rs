@@ -58,7 +58,8 @@ impl Tier {
     const ALL: [Tier; 4] = [Tier::Light, Tier::Medium, Tier::High, Tier::VeryHigh];
 
     pub fn biased(self, bias: i8) -> Self {
-        let i = Self::ALL.iter().position(|t| *t == self).unwrap() as i32 + bias as i32;
+        let at = Self::ALL.iter().position(|t| *t == self).unwrap_or(0);
+        let i = at as i32 + bias as i32;
         Self::ALL[i.clamp(0, 3) as usize]
     }
 

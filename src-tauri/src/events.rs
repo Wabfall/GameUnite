@@ -149,6 +149,7 @@ pub struct InputMap {
 }
 
 /// Capture mode: a button pressed.
+#[cfg(desktop)]
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]

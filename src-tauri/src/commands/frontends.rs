@@ -1,5 +1,6 @@
 //! Importing another frontend's library (standalone S5): detection and the merge command.
 
+use super::err;
 use crate::events::LibraryChanged;
 use crate::state::{frontend_snapshot, AppState};
 use gu_app::frontends::FrontendReport;
@@ -23,11 +24,6 @@ pub struct FrontendRow {
     /// Most recent modification of the frontend's data files, in Unix seconds (0: unknown).
     #[ts(type = "number")]
     pub modified: i64,
-}
-
-fn err(e: anyhow::Error) -> String {
-    tracing::warn!("{e:#}");
-    format!("{e:#}")
 }
 
 /// Every frontend installed on this PC: the usual install folders, the library roots for

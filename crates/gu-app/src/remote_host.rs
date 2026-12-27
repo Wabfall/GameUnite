@@ -2,6 +2,7 @@
 
 use crate::pipeline::PC_SYSTEM;
 use crate::settings::RemoteSettings;
+use gu_core::locked;
 use gu_library::{GameQuery, Library, SortBy};
 use gu_link::LibraryItem;
 use std::collections::HashSet;
@@ -104,7 +105,7 @@ pub struct PendingPlays {
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
-    m.lock().unwrap_or_else(|e| e.into_inner())
+    locked(m)
 }
 
 impl PendingPlays {

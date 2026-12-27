@@ -4,6 +4,7 @@
 
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 use chacha20poly1305::{ChaCha20Poly1305, Nonce};
+use gu_core::locked;
 pub use gu_scraper::screenscraper::Credentials;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -269,19 +270,19 @@ impl FileSecrets {
 
 impl Secrets for FileSecrets {
     fn get(&self, entry: &str) -> Option<String> {
-        let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = locked(&self.lock);
         self.read_all().get(entry).cloned()
     }
 
     fn set(&self, entry: &str, value: &str) -> anyhow::Result<()> {
-        let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = locked(&self.lock);
         let mut map = self.read_all();
         map.insert(entry.into(), value.into());
         self.write_all(&map)
     }
 
     fn delete(&self, entry: &str) -> anyhow::Result<()> {
-        let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = locked(&self.lock);
         let mut map = self.read_all();
         map.remove(entry);
         self.write_all(&map)
@@ -394,16 +395,16 @@ pub struct MemSecrets(Mutex<HashMap<String, String>>);
 
 impl Secrets for MemSecrets {
     fn get(&self, entry: &str) -> Option<String> {
-        self.0.lock().unwrap().get(entry).cloned()
+        locked(&self.0).get(entry).cloned()
     }
 
     fn set(&self, entry: &str, value: &str) -> anyhow::Result<()> {
-        self.0.lock().unwrap().insert(entry.into(), value.into());
+        locked(&self.0).insert(entry.into(), value.into());
         Ok(())
     }
 
     fn delete(&self, entry: &str) -> anyhow::Result<()> {
-        self.0.lock().unwrap().remove(entry);
+        locked(&self.0).remove(entry);
         Ok(())
     }
 }

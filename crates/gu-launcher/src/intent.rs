@@ -5,7 +5,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
-static RE_VAR: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"%[A-Za-z0-9_\-!]+%").unwrap());
+static RE_VAR: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"%[A-Za-z0-9_\-!]+%").expect("a valid pattern"));
 
 /// `%EXTERNALDATA%` for the primary Android user, as documented by ES-DE (`/storage/emulated/<userid>`).
 const PRIMARY_USER_EXTERNAL: &str = "/storage/emulated/0";

@@ -11,6 +11,8 @@
 //! `scripts/contracts/check.mjs` then looks for each of these names in the apps themselves, and
 //! tells which ones a new version no longer has (`docs/reference/apps.md`).
 
+#![allow(clippy::unwrap_used)] // The helpers of the tests, as the tests.
+
 use gu_app::android::{StreamApp, STREAM_CLIENTS};
 use gu_app::moonlight::{Moonlight, MoonlightKind, Screen};
 use gu_cheevos::emulators::Account;

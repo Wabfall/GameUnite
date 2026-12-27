@@ -7,6 +7,7 @@ pub mod probe;
 pub mod scratch;
 pub mod steps;
 
+use gu_core::locked;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -234,7 +235,7 @@ static RECORD_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 /// Load, mark and save the setup file as one step, serialised process-wide: concurrent
 /// callers (the interface skips several steps at once) must not lose each other's writes.
 pub fn record(path: &Path, step: Step, status: StepStatus, at: i64) -> std::io::Result<()> {
-    let _guard = RECORD_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = locked(&RECORD_LOCK);
     let mut setup = load(path);
     setup.mark(step, status, at);
     save(path, &setup)
@@ -242,7 +243,7 @@ pub fn record(path: &Path, step: Step, status: StepStatus, at: i64) -> std::io::
 
 /// Keeps an answer (`profile`…) in the setup file, serialised like [`record`].
 pub fn remember(path: &Path, key: &str, value: serde_json::Value) -> std::io::Result<()> {
-    let _guard = RECORD_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = locked(&RECORD_LOCK);
     let mut setup = load(path);
     setup.answers.insert(key.to_string(), value);
     save(path, &setup)

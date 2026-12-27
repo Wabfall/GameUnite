@@ -1,12 +1,11 @@
 //! Remote play commands (R1): paired devices and the host server state.
 
+use super::CmdResult;
 use crate::remote;
 use crate::state::AppState;
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 use ts_rs::TS;
-
-type CmdResult<T> = Result<T, String>;
 
 /// One device paired with this host, for Settings › Remote play.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]

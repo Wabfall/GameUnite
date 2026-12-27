@@ -2,15 +2,15 @@
 //! key, painful to type with a controller. GameUnite opens a one-time form on the local network
 //! (`gu_link::phone`), shows its address as a QR code, and the phone fills it in.
 
+use super::CmdResult;
 use crate::state::AppState;
+use gu_core::locked;
 use gu_link::phone::{PhoneApi, PhoneHandle, PhonePage};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Emitter, Manager as _};
 use ts_rs::TS;
-
-type CmdResult<T> = Result<T, String>;
 
 /// What the phone signs in to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -95,7 +95,7 @@ impl PhoneApi for Api {
         .map_err(|_| "background task failed".to_string())??;
         tracing::info!("{} signed in from a phone", kind.id());
         if kind == Kind::Steam {
-            crate::commands::start_import(self.app.clone());
+            crate::commands::library::start_import(self.app.clone());
         }
         let _ = self.app.emit(
             "phone_form_done",
@@ -130,7 +130,7 @@ pub fn phone_form_start(app: AppHandle, kind: String, page: PhonePage) -> CmdRes
     let ip = gu_link::mdns::local_ip()
         .filter(|ip| !ip.is_loopback() && !ip.is_unspecified())
         .ok_or_else(|| "no_network".to_string())?;
-    let mut open = OPEN.lock().unwrap_or_else(|e| e.into_inner());
+    let mut open = locked(&OPEN);
     if let Some(mut old) = open.take() {
         old.stop();
     }
@@ -148,7 +148,7 @@ pub fn phone_form_start(app: AppHandle, kind: String, page: PhonePage) -> CmdRes
 /// Closes the form (the dialog closed, or the answer was accepted).
 #[tauri::command(async)]
 pub fn phone_form_stop() {
-    if let Some(mut h) = OPEN.lock().unwrap_or_else(|e| e.into_inner()).take() {
+    if let Some(mut h) = locked(&OPEN).take() {
         h.stop();
     }
 }

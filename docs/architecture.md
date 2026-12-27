@@ -4,6 +4,7 @@ How GameUnite works inside, for someone about to change it. It describes the cod
 
 - [Overview](#overview)
 - [The crates](#the-crates)
+- [The application](#the-application)
 - [Between the interface and the core](#between-the-interface-and-the-core)
 - [Data on disk](#data-on-disk)
 - [From a folder to a library](#from-a-folder-to-a-library)
@@ -72,9 +73,24 @@ Three rules hold it together:
 
 `plugins/gu-android` is the Android side (Kotlin and Rust): controllers, intents, credential store, system installer.
 
+## The application
+
+`src-tauri/src/` joins the crates to the window. Three folders and files hold most of it:
+
+| Where | What |
+|---|---|
+| `state/` | `AppState`, what lives as long as the application, one file per subject: `playing` (sources, launch), `controls` (pads, keyboard), `emulators`, `scraping`, `stores`, `remote`… A group of fields that belong together is a struct (`Hosting`, `Scraping`, `Import`) |
+| `commands/` | What the interface can ask, one file per subject. A command checks its arguments, calls `AppState` or a crate, and turns an error into text |
+| `session.rs` | A game from Play to the end screen |
+| `protocol.rs` | Images and videos (`gu://`) |
+
+Everything that takes time runs outside the main thread: a command that reads a disk or a network is `(async)` or goes through `commands::blocking`. One connection writes in the library (`AppState::lib`, behind a lock); the screens read through three others (`state/readers.rs`), so a list never waits for an import. A connection of a reader sees what was written as soon as it is committed. Kid mode's limits are set on all of them at once (`AppState::restrict`).
+
+A lock is taken with `gu_core::locked`, and held for as short as possible: what is slow (a folder, the network, an image) is read before or after. A missing value says why it cannot be missing (`expect("…")`): Clippy refuses `unwrap()` outside tests.
+
 ## Between the interface and the core
 
-**Commands** go from the interface to the core. They are the `#[tauri::command]` functions of `src-tauri/src/commands*.rs`, called from `ui/src/lib/api.ts`.
+**Commands** go from the interface to the core. They are the `#[tauri::command]` functions of `src-tauri/src/commands/`, called from `ui/src/lib/api.ts`.
 
 **Types** exchanged are Rust structs with `#[derive(TS)]`. `cargo test` writes their TypeScript version in `ui/src/lib/bindings/`; CI fails when the committed files are out of date, so both sides cannot drift apart.
 
@@ -255,7 +271,7 @@ On Windows, the end-to-end tests drive the real web view. On macOS and Linux it 
 
 **…add a console.** `catalog/systems.json`: name, extensions, launch commands for each system.
 
-**…add a command.** A function in `src-tauri/src/commands*.rs`, registered in `lib.rs`; its logic in a crate; its call in `ui/src/lib/api.ts`. Then `cargo test`, to write the types.
+**…add a command.** A function in the file of its subject in `src-tauri/src/commands/`, registered in `lib.rs`; its logic in a crate; its call in `ui/src/lib/api.ts`. Then `cargo test`, to write the types.
 
 **…add a screen.** A view in `ui/src/views/`, its texts in every file of `ui/src/lib/i18n/`, its entry in `e2e/gallery/screens.ts` and its promise in a sheet of `docs/reference/features/`. Screens are discussed as a mockup before the code: open an issue first.
 

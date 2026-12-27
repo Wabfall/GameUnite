@@ -8,7 +8,7 @@ FR: D'un appareil vierge au premier jeu, avec la manette seule.
 
 - **P1** The setup opens by itself on a first start, comes back if it was interrupted, and never again once finished.
   FR: L'assistant s'ouvre seul au premier démarrage, revient s'il a été interrompu, et plus jamais une fois terminé.
-  Test: `e2e/tests/setup.spec.ts › l'assistant s'ouvre, revient s'il est interrompu, puis ne revient plus`; `src-tauri/src/commands_setup.rs › a_first_start_opens_the_setup_until_it_is_answered`
+  Test: `e2e/tests/setup.spec.ts › l'assistant s'ouvre, revient s'il est interrompu, puis ne revient plus`; `src-tauri/src/commands/setup.rs › a_first_start_opens_the_setup_until_it_is_answered`
 - **P2** It asks how you play, then shows only the screens that serve it.
   FR: Il demande comment tu joues, puis ne montre que les écrans utiles.
   Test: `ui/src/lib/setup.test.ts › shows only the screens of the ways chosen`
@@ -28,7 +28,7 @@ FR: D'un appareil vierge au premier jeu, avec la manette seule.
   Test: `e2e/tests/setup.spec.ts › A jusqu'au bout installe la collection et ouvre le jeu`
 - **P7** On a phone, the setup opens on a first start and only then.
   FR: Sur un téléphone, l'assistant s'ouvre au premier démarrage, et seulement là.
-  Test: `src-tauri/src/commands_setup.rs › a_setup_gone_through_without_a_folder_does_not_come_back`
+  Test: `src-tauri/src/commands/setup.rs › a_setup_gone_through_without_a_folder_does_not_come_back`
   By hand: `docs/manual-tests/android-a0.md`
 - **P8** The button that goes on is on screen from the start, on a handheld and on a phone held sideways too.
   FR: Le bouton pour continuer est à l'écran dès le début, sur une console portable et un téléphone couché aussi.

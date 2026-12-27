@@ -1,6 +1,8 @@
 //! The home rows of a large library (D50 made each count read the whole play history again for
 //! every game: 0.2 s per collection with 3,000 games, before anything showed).
 
+#![allow(clippy::unwrap_used)] // The helpers of the tests, as the tests.
+
 use gu_app::home::default_home;
 use gu_core::{MediaKind, SystemInfo};
 use gu_library::{ImportBatch, ImportGame, ImportSystem, Library, SeedUser};

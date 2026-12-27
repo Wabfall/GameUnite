@@ -1,6 +1,7 @@
 //! Emulators installed by GameUnite, as seen by the rest of the application (spec emulation
 //! §5.6): find rules in front of ES-DE's, install offers for launch errors.
 
+use crate::pipeline::Sources;
 use gu_core::arch::Arch;
 use gu_core::AppPaths;
 use gu_esde::find_rules::{FindRules, Rule, RuleKind};
@@ -132,6 +133,19 @@ pub struct InstallOffer {
 
 pub fn installs_path(paths: &AppPaths) -> std::path::PathBuf {
     paths.emulators_dir().join("installs.json")
+}
+
+/// `src`, the emulators GameUnite installed in front of the others.
+pub fn with_installed(mut src: Sources, paths: &AppPaths) -> Sources {
+    add_installed(&mut src.rules, &installed(paths), &paths.emulators_dir());
+    src
+}
+
+/// Same, with those found on the computer or chosen by the player.
+pub fn with_all(src: Sources, paths: &AppPaths, settings: &crate::settings::Settings) -> Sources {
+    let mut src = with_installed(src, paths);
+    crate::discover::add_found(&mut src.rules, &crate::discover::chosen(paths, settings));
+    src
 }
 
 /// Puts GameUnite's installs in front of the rules of every ES-DE name of the emulator, and
@@ -734,9 +748,8 @@ pub fn bios_lines(
     home: &Path,
     only: Option<&str>,
 ) -> Vec<BiosLine> {
-    let mut src = crate::pipeline::load_sources(settings, home, &paths.systems_dir());
-    add_installed(&mut src.rules, &installed(paths), &paths.emulators_dir());
-    crate::discover::add_found(&mut src.rules, &crate::discover::chosen(paths, settings));
+    let src = crate::pipeline::load_sources(settings, home, &paths.systems_dir());
+    let src = with_all(src, paths, settings);
     let exe = exe_of(&src);
     let mut out = Vec::new();
     for (sys, def) in gu_install::bios::table_embedded() {
@@ -829,9 +842,8 @@ fn bios_copied(
     home: &Path,
     from: &Path,
 ) -> Vec<(String, String)> {
-    let mut src = crate::pipeline::load_sources(settings, home, &paths.systems_dir());
-    add_installed(&mut src.rules, &installed(paths), &paths.emulators_dir());
-    crate::discover::add_found(&mut src.rules, &crate::discover::chosen(paths, settings));
+    let src = crate::pipeline::load_sources(settings, home, &paths.systems_dir());
+    let src = with_all(src, paths, settings);
     let exe = exe_of(&src);
     let table = gu_install::bios::table_embedded();
     let folder_of = |sys: &str| table.get(sys).and_then(|d| bios_folder(d, &exe));
