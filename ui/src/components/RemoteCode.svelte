@@ -5,7 +5,7 @@
   const shown = $derived(code.length === 6 ? `${code.slice(0, 3)} ${code.slice(3)}` : code);
 </script>
 
-<div class="remote-code" role="alertdialog" aria-label={t("set.remote.code.title", { client })}>
+<div class="remote-code" role="alertdialog" aria-modal="true" aria-label={t("set.remote.code.title", { client })}>
   <div class="panel">
     <p>{t("set.remote.code.title", { client })}</p>
     <strong>{shown}</strong>

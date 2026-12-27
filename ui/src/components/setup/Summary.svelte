@@ -113,6 +113,8 @@
   {#if android}
     {#if ui.capabilities?.hasHomeApp}
       <button
+        role="switch"
+        aria-checked={!!startup.homeApp}
         class="fx set-item"
         data-startup="home"
         tabindex="-1"
@@ -134,6 +136,8 @@
   {:else}
     {#if ui.capabilities?.canAutostart !== false}
       <button
+        role="switch"
+        aria-checked={!!startup.startWithWindows}
         class="fx set-item"
         data-startup="system"
         tabindex="-1"
@@ -144,6 +148,8 @@
       </button>
     {/if}
     <button
+      role="switch"
+      aria-checked={!!startup.fullscreen}
       class="fx set-item"
       data-startup="fullscreen"
       tabindex="-1"

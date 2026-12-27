@@ -41,7 +41,7 @@
   }
 </script>
 
-<div class="panel launch-error" role="alertdialog" aria-label={view.title}>
+<div class="panel launch-error" role="alertdialog" aria-modal="true" aria-label={view.title}>
   {#if view.eyebrow}<div class="eyebrow">{view.eyebrow}</div>{/if}
   <h2>{view.title}</h2>
   {#if view.text}<p>{view.text}</p>{/if}

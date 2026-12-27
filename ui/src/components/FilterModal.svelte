@@ -64,13 +64,19 @@
   }
 </script>
 
-<div class="panel filter-modal" role="dialog" aria-label={t("filter.title")}>
+<div class="panel filter-modal" role="dialog" aria-modal="true" aria-label={t("filter.title")}>
   <div class="filter-body">
     <section>
       <h3>{t("filter.sort")}</h3>
       <div class="chips">
         {#each ctl.sorts as s (s)}
-          <button class="fx chipb" class:on={ctl.sort === s} tabindex="-1" onclick={() => ctl.setSort(s)}>
+          <button
+            class="fx chipb"
+            class:on={ctl.sort === s}
+            aria-pressed={ctl.sort === s}
+            tabindex="-1"
+            onclick={() => ctl.setSort(s)}
+          >
             {sortLabel(s)}
           </button>
         {/each}
@@ -85,6 +91,7 @@
             <button
               class="fx chipb"
               class:on={f.genres.includes(g.name)}
+              aria-pressed={f.genres.includes(g.name)}
               tabindex="-1"
               onclick={() => set({ genres: toggle(f.genres, g.name) })}
             >
@@ -99,7 +106,13 @@
       <h3>{t("filter.players")}</h3>
       <div class="chips">
         {#each PLAYERS as p (p)}
-          <button class="fx chipb" class:on={f.minPlayers === p} tabindex="-1" onclick={() => set({ minPlayers: p })}>
+          <button
+            class="fx chipb"
+            class:on={f.minPlayers === p}
+            aria-pressed={f.minPlayers === p}
+            tabindex="-1"
+            onclick={() => set({ minPlayers: p })}
+          >
             {p === null ? t("filter.any") : t("filter.n_min", { n: p })}
           </button>
         {/each}
@@ -110,7 +123,13 @@
       <h3>{t("filter.rating")}</h3>
       <div class="chips">
         {#each RATINGS as r (r)}
-          <button class="fx chipb" class:on={f.minRating === r} tabindex="-1" onclick={() => set({ minRating: r })}>
+          <button
+            class="fx chipb"
+            class:on={f.minRating === r}
+            aria-pressed={f.minRating === r}
+            tabindex="-1"
+            onclick={() => set({ minRating: r })}
+          >
             {r === null ? t("filter.any") : t("filter.rating_min", { n: stars(r) })}
           </button>
         {/each}
@@ -125,6 +144,7 @@
             <button
               class="fx chipb"
               class:on={f.systems.includes(s.id)}
+              aria-pressed={f.systems.includes(s.id)}
               tabindex="-1"
               onclick={() => set({ systems: toggle(f.systems, s.id) })}
             >
@@ -141,6 +161,7 @@
         <button
           class="fx chipb"
           class:on={f.favoritesOnly}
+          aria-pressed={f.favoritesOnly}
           tabindex="-1"
           onclick={() => set({ favoritesOnly: !f.favoritesOnly })}
         >
@@ -149,12 +170,13 @@
         <button
           class="fx chipb"
           class:on={f.neverPlayed}
+          aria-pressed={f.neverPlayed}
           tabindex="-1"
           onclick={() => set({ neverPlayed: !f.neverPlayed })}
         >
           {t("filter.never")}
         </button>
-        <button class="fx chipb" class:on={!!f.text} tabindex="-1" onclick={editText}>
+        <button class="fx chipb" class:on={!!f.text} aria-pressed={!!f.text} tabindex="-1" onclick={editText}>
           {f.text ? t("filter.text", { text: f.text }) : t("filter.text.none")}
         </button>
         {#if ui.mode === "full"}<button class="fx chipb" tabindex="-1" onclick={save}>{t("filter.save")}</button>{/if}

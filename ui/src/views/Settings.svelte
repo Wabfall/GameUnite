@@ -102,6 +102,7 @@
         <button
           class="fx st-theme"
           class:on={ui.settings?.display.theme === th.id}
+          aria-pressed={ui.settings?.display.theme === th.id}
           data-theme-card={th.id}
           tabindex="-1"
           onclick={() => void ui.setSetting("display.theme", th.id)}
@@ -112,7 +113,9 @@
               <span class="st-draw" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
             {/if}
             {#if ui.settings?.display.theme === th.id}
-              <span class="gu-check on"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></span>
+              <span class="gu-check on">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+              </span>
             {/if}
           </span>
           <b>{th.name}</b>
@@ -140,13 +143,14 @@
         <h1>{t("settings.title")}</h1>
       </header>
       <div class="ps-body">
-        <nav class="scroller ps-list">
+        <nav class="scroller ps-list" aria-label={t("hint.sections")}>
           {#each sectionGroups(ui.capabilities?.platform) as g (g.id)}
             <div class="set-group">{t(`settings.group.${g.id}`)}</div>
             {#each g.sections as s (s)}
               <button
                 class="fx set-sec"
                 class:on={ui.format === "pocket" && ui.settingsSection === s}
+                aria-current={ui.format === "pocket" && ui.settingsSection === s ? "true" : undefined}
                 data-sec={s}
                 tabindex="-1"
                 onclick={() => void openSection(s)}
@@ -179,13 +183,14 @@
     <div class="inner settings">
       <div class="p-head"><h1>{t("settings.title")}</h1></div>
       <div class="set-cols main">
-        <nav class="set-nav">
+        <nav class="set-nav" aria-label={t("hint.sections")}>
           {#each sectionGroups(ui.capabilities?.platform) as g (g.id)}
             <div class="set-group">{t(`settings.group.${g.id}`)}</div>
             {#each g.sections as s (s)}
               <button
                 class="fx set-sec"
                 class:on={ui.settingsSection === s}
+                aria-current={ui.settingsSection === s ? "true" : undefined}
                 data-sec={s}
                 tabindex="-1"
                 onclick={() => void openSection(s)}

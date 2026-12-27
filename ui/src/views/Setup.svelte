@@ -431,7 +431,9 @@
       </div>
       <ol class="setup-journey" aria-label={t("setup.progress", { n: pos.index, total: pos.total })}>
         {#each screens as s, i (s)}
-          <li class:on={s === current} class:done={i < pos.index - 1}>{t(`setup.journey.${s}`)}</li>
+          <li aria-current={s === current ? "step" : undefined} class:on={s === current} class:done={i < pos.index - 1}>
+            {t(`setup.journey.${s}`)}
+          </li>
         {/each}
       </ol>
     </div>

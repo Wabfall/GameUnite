@@ -12,6 +12,7 @@
   data-act="play"
   data-g={g.id}
   data-name={g.name}
+  aria-label="{t('game.play')}, {g.name}"
   tabindex="-1"
   onclick={() => ui.playGame(g)}
 >

@@ -79,6 +79,8 @@
         class:danger={it.kind === "action" && it.danger}
         aria-busy={it.kind === "action" && it.busy ? "true" : undefined}
         data-item={it.id}
+        role={it.kind === "toggle" ? "switch" : undefined}
+        aria-checked={it.kind === "toggle" ? !!getPath(data, it.path) : undefined}
         tabindex="-1"
         onclick={() => activate(it)}
       >

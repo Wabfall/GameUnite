@@ -219,7 +219,15 @@
     <div class="editor-body">
       <div class="panel form">
         {#each rows as r (r.field)}
-          <button class="fx mi" class:locked={r.locked} data-field={r.field} tabindex="-1" onclick={() => change(r)}>
+          <button
+            role={r.kind === "flag" ? "switch" : undefined}
+            aria-checked={r.kind === "flag" ? !!r.on : undefined}
+            class="fx mi"
+            class:locked={r.locked}
+            data-field={r.field}
+            tabindex="-1"
+            onclick={() => change(r)}
+          >
             <span>
               {r.label}{#if r.locked}<em>{t("edit.locked")}</em>{/if}
             </span>

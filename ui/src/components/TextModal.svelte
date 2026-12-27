@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { takesFocus } from "../lib/a11y";
   import { t } from "../lib/i18n";
   import { ui, type Modal } from "../lib/ui.svelte";
   import OnScreenKeyboard from "./OnScreenKeyboard.svelte";
@@ -18,7 +19,7 @@
   }
 </script>
 
-<div class="panel text-modal" class:long={m.multiline} role="dialog" aria-label={m.title}>
+<div class="panel text-modal" class:long={m.multiline} role="dialog" aria-modal="true" aria-label={m.title}>
   <h2>{m.title}</h2>
   {#if m.hint}<p class="hint">{m.hint}</p>{/if}
   {#if ui.padOnly}
@@ -30,14 +31,13 @@
     <OnScreenKeyboard value={ui.text} onchange={(v) => (ui.text = v)} max={m.max ?? 60} shift {ok} />
   {:else}
     <!-- No pad: the system's keyboard types here, Enter confirms. -->
-    <!-- svelte-ignore a11y_autofocus -->
     <input
       class="query native"
       type={m.secret ? "password" : "text"}
       enterkeyhint="done"
       autocomplete="off"
       spellcheck="false"
-      autofocus
+      use:takesFocus
       maxlength={m.max ?? 60}
       placeholder={t("text.placeholder")}
       aria-label={m.title}

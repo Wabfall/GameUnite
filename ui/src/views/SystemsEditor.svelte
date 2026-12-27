@@ -113,7 +113,15 @@
     <div class="set-panel wide">
       <div class="set-items">
         {#each list as s, i (s.id)}
-          <button class="fx set-item" class:grab={grab === i} data-sys-row={i} tabindex="-1" onclick={() => toggle(i)}>
+          <button
+            role="switch"
+            aria-checked={!hidden.includes(s.id)}
+            class="fx set-item"
+            class:grab={grab === i}
+            data-sys-row={i}
+            tabindex="-1"
+            onclick={() => toggle(i)}
+          >
             <span class="thumb">
               {#if art.get(s.id) !== undefined}<img
                   src={mediaUrl(art.get(s.id)!, "art", "wide")}

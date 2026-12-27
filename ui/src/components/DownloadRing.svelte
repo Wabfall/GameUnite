@@ -1,5 +1,6 @@
 <script lang="ts">
   import { percent as pct, ringDash } from "../lib/downloads";
+  import { t } from "../lib/i18n";
 
   let {
     fraction = null,
@@ -20,7 +21,7 @@
     height="100%"
     viewBox="0 0 {size} {size}"
     role="img"
-    aria-label={label || "download"}
+    aria-label={label || t("download.title")}
   >
     <circle class="bg" cx={size / 2} cy={size / 2} {r} fill="none" stroke-width={stroke} />
     {#if fraction === null}

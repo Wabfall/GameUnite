@@ -11,7 +11,7 @@
 <button
   class="fx tile sys"
   data-sys={s.id}
-  aria-label={s.name}
+  aria-label="{s.name}, {gamesCount(s.gameCount)}"
   tabindex="-1"
   onclick={() => ui.open({ kind: "system", id: s.id })}
 >

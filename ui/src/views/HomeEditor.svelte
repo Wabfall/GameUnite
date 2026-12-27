@@ -310,6 +310,7 @@
               class="fx set-item"
               class:grab={grab === i}
               class:sel={sel === i}
+              aria-pressed={grab === i}
               data-row={i}
               tabindex="-1"
               onclick={() => press(i)}

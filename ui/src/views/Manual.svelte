@@ -3,6 +3,7 @@
   import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
   import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
   import type { Nav } from "../lib/bindings/Nav";
+  import { takesFocus } from "../lib/a11y";
   import { t } from "../lib/i18n";
   import { CLOSER, keepUnder, ManualNav, swipe } from "../lib/manual";
   import { mediaUrl } from "../lib/media";
@@ -246,6 +247,18 @@
       <span class="manual-bar" aria-live="polite">{label}</span>
     </header>
   {/if}
-  <div class="manual-scroll" bind:this={scroller} use:gestures><canvas bind:this={canvas}></canvas></div>
+  <!-- What a screen reader stops on: the page number is all it can say of a picture. -->
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+  <div
+    class="manual-scroll"
+    role="region"
+    aria-label="{t('game.manual')}, {label}"
+    tabindex="0"
+    bind:this={scroller}
+    use:takesFocus
+    use:gestures
+  >
+    <canvas bind:this={canvas}></canvas>
+  </div>
   {#if !ui.phone}<div class="manual-bar">{label}</div>{/if}
 </div>

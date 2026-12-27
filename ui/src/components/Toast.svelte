@@ -18,7 +18,7 @@
   }
 </script>
 
-<div class="toast" class:on>
+<div class="toast" class:on role="status">
   {#if ui.toast}
     <span>{ui.toast.text}</span>
     {#if ui.toast.action}

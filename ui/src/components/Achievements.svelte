@@ -81,7 +81,10 @@
           class:locked={!a.earned}
           data-ach={a.id}
           tabindex="-1"
-          aria-label={a.title}
+          aria-label="{a.title}, {a.earned
+            ? t('cheevos.earned_on', { date: formatDate(a.earned) })
+            : t('cheevos.locked')}"
+          aria-pressed={selected?.id === a.id}
           onclick={() => (selectedId = a.id)}
         >
           {#if badges[a.id]}

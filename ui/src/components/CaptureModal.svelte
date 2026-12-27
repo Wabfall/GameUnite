@@ -41,7 +41,7 @@
   });
 </script>
 
-<div class="panel capture-modal" role="dialog" aria-label={m.title}>
+<div class="panel capture-modal" role="dialog" aria-modal="true" aria-label={m.title}>
   <h2>{m.title}</h2>
   <p>{t(m.target === "pad" ? "capture.pad.help" : "capture.key.help", { n: left })}</p>
   <div class="actions">

@@ -7,7 +7,7 @@
   const long = (detail: string | undefined) => (detail?.length ?? 0) > 28;
 </script>
 
-<div class="panel" role="dialog" aria-label={m.title}>
+<div class="panel" role="dialog" aria-modal="true" aria-label={m.title}>
   <header class="pull">
     {#if m.eyebrow}<div class="eyebrow soft">{m.eyebrow}</div>{/if}
     <h2>{m.title}</h2>
@@ -24,6 +24,7 @@
         <button
           class="fx opt"
           class:on={o.on}
+          aria-current={o.on ? "true" : undefined}
           class:long={long(o.detail)}
           data-opt={o.id}
           tabindex="-1"

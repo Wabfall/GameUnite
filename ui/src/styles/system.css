@@ -1,0 +1,48 @@
+/* What the system asks for: its focus, its high contrast colours. The themes know nothing of it. */
+
+/* The system's focus is on what is selected (lib/focus/engine.ts). The themes draw the selection:
+   the browser's own ring would be a second one. No weight, so that any theme's rule wins. */
+:where(.fx:focus-visible, .btn:focus-visible, .manual-scroll:focus-visible) {
+  outline: none;
+}
+
+/* More contrast (macOS, Android, Windows): the grey texts become nearly white. */
+@media (prefers-contrast: more) {
+  :root {
+    --fg-dim: rgba(var(--fg-rgb), 0.92);
+    --fg-faint: rgba(var(--fg-rgb), 0.8);
+  }
+  .hero {
+    --fg-dim: rgba(var(--on-image-rgb, var(--fg-rgb)), 0.92);
+    --fg-faint: rgba(var(--on-image-rgb, var(--fg-rgb)), 0.8);
+  }
+}
+
+/* High contrast (Windows' contrast themes): the browser drops the backgrounds and the shadows,
+   which draw the selection, the switches and the bars. */
+@media (forced-colors: active) {
+  .fx.f,
+  .btn.f {
+    outline: 3px solid Highlight !important;
+    outline-offset: 2px !important;
+  }
+  .fx.on:not(.f),
+  .fx[aria-pressed="true"]:not(.f),
+  .fx[aria-current]:not(.f) {
+    outline: 2px dashed CanvasText;
+    outline-offset: -2px;
+  }
+  .toggle,
+  .bar {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+    background: Canvas !important;
+  }
+  .toggle::after,
+  .bar > i {
+    background: CanvasText !important;
+  }
+  .toggle.on {
+    background: Highlight !important;
+  }
+}

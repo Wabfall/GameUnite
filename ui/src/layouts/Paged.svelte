@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { gameLabel } from "../lib/a11y";
   import { ago, gameLine, lineOf } from "../lib/format";
   import { art } from "../lib/media";
   import { ui } from "../lib/ui.svelte";
@@ -34,7 +35,7 @@
         data-g={g.id}
         data-name={g.name}
         tabindex="-1"
-        aria-label={g.name}
+        aria-label={gameLabel(g, ui.isFav(g))}
         onclick={() => ui.open({ kind: "game", id: g.id })}
       ></button>
       {#key g.id}<GameLogo {g} trim />{/key}
@@ -49,7 +50,7 @@
   {/if}
   {@render notice?.()}
   {#each below as r, i (`${r.kind}:${i}`)}
-    <section class="row nrow" data-k={r.kind}>
+    <section class="row nrow" data-k={r.kind} aria-label={rowTitle(r)}>
       <RowTitle {r} title={rowTitle(r)} />
       <HomeLane {r} />
     </section>

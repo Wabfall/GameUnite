@@ -29,7 +29,7 @@
   }
 </script>
 
-<div class="panel phone-modal" role="dialog" aria-label={m.title}>
+<div class="panel phone-modal" role="dialog" aria-modal="true" aria-label={m.title}>
   <h2>{m.title}</h2>
   <div class="phone-body">
     <!-- The SVG comes from the core (qrcode crate), built from our own URL. -->
