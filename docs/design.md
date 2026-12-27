@@ -330,7 +330,7 @@ Sections in four titled groups (spec `2026-11-14-menus-reorganisation-design.md`
 
 ## 13. Milestones
 
-Each milestone has its own implementation plan (`docs/superpowers/plans/`, written in French during development) and ends with a usable version and a manual test checklist ([`docs/manual-tests/`](manual-tests/)).
+Each milestone has its own implementation plan (`docs/archive/plans/`, written in French during development) and ends with a usable version and a manual test checklist ([`docs/manual-tests/`](manual-tests/)).
 
 1. **Library and UI**: Cargo workspace and Tauri project; `gu-core`, `gu-library` (schema, migrations, FTS), `gu-esde` (read only), `gu-pcgames` (Steam, Epic, Ubisoft), `gu-media` (thumbnail cache, protocol), `gu-input` (controller navigation); UI: focus engine, Home (default `home.json` rows), Systems, Collections, Favorites, Search, system and collection pages with quick filters, game page, video previews, Salon theme, French and English; simple launching: first part of `gu-launcher` (system default command, emulator rules and variables resolved), without alternative emulators, monitoring or play time; favorites saved to the database. *Criterion: a real library of about 3,000 games displays in full and smoothly, and one game per system launches.*
 2. **Full launching**: `gu-launcher` (all variables, alternative emulators, multi-disc, folders, PC games), monitoring and play time, exit combo, return to the front, error and back-from-game screens, `gu-events`, command line, ES-DE write-back (favorites, plays, play time, emulator). *Criterion: a week of use without ES-DE, both locally and over game streaming; `--continue` replaces ad-hoc "resume last game" scripts.*
@@ -371,7 +371,7 @@ GameUnite/
     design.md                this document
     manual-tests/            one checklist per milestone
     mockups/                 prototype and screens
-    superpowers/             implementation plans and later specs
+    archive/                 the plans GameUnite was built from, kept as history
   .github/workflows/ci.yml
 ```
 

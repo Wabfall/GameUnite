@@ -4,7 +4,7 @@
 [files]
 extend-exclude = [
     # French documents and translations: typos only knows English (en.json stays checked).
-    "docs/superpowers/",
+    "docs/archive/",
     "docs/manual-tests/",
     "docs/mockups/",
     "docs/reference/",

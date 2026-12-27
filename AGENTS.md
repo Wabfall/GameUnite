@@ -9,14 +9,14 @@ He decides what to build, approves the mockups and tries the result; you take ca
 | He says (examples) | You do |
 |---|---|
 | "fais S4", "lance D1", "implémente M1" | Section 1 for that milestone. |
-| "ligne B", "suite de la ligne A", "suivant" | Pick the next milestone of that lane (or of the lane you worked on in this session) whose dependencies are merged and that is not done or in progress, per `docs/superpowers/plans/2026-11-12-execution-order.md`; tell him which one in one line, then section 1. |
+| "ligne B", "suite de la ligne A", "suivant" | Pick the next milestone of that lane (or of the lane you worked on in this session) whose dependencies are merged and that is not done or in progress, per `docs/archive/plans/2026-11-12-execution-order.md`; tell him which one in one line, then section 1. |
 | "vague 2", "qu'est-ce que je lance ?" | Section 2: list what can start now, one line per milestone, ready-to-paste prompts ("fais S1"), at most five. |
 | "où on en est", "état" | Section 2, plus open PRs and what waits for him. |
 | "corrige la PR #N", "il y a un retour sur la PR" | Read the PR's comments and review (`gh pr view N --comments`), fix in that PR's worktree, push, answer briefly. |
 
 ## 1. Implementing a milestone
 
-1. **Find the plan.** The table of section 1 of `docs/superpowers/plans/2026-11-12-execution-order.md` maps ids (S0–S5, D1–D2, R1–R4, P0, M1–M3, L1–L3, A0–A3, V1) to plan files and dependencies. Read the execution order file and the milestone's plan completely before anything else.
+1. **Find the plan.** The table of section 1 of `docs/archive/plans/2026-11-12-execution-order.md` maps ids (S0–S5, D1–D2, R1–R4, P0, M1–M3, L1–L3, A0–A3, V1) to plan files and dependencies. Read the execution order file and the milestone's plan completely before anything else.
 2. **Check it can start.** `git fetch origin`, then: every dependency is merged into `origin/main` (its PR is merged: `gh pr list --state merged --search "<id>"`, or its plan's checkboxes are ticked on `main`), and nobody else works on it (no open PR and no remote branch for it: `gh pr list --state open`, `git branch -r`). If a dependency is missing, stop and tell Wabfall which one and the prompt that starts it.
 3. **Your own worktree.** Never work in the main checkout, never switch its branch: other sessions use it. Create, or reuse if it exists for the same branch, a worktree next to it:
    `git worktree add ../GameUnite-<branch> -b <branch> origin/main` (branch names are in each plan: `stores-s4`, `standalone-s0`, `installs-d1`, `remote-r1`, `platforms-p0`, `macos-m1`…). Run every command inside that folder (`cd` into it, or `git -C` / absolute paths) and edit only files under it. Install dependencies there once: `npm ci` and `npm ci --prefix ui`.
@@ -63,5 +63,5 @@ The interface ships in 14 languages (`ui/src/lib/i18n/languages.ts`: en, fr, de,
 - Toolchain: Rust (see `rust-toolchain.toml`), Node 24, Windows with MSVC; `src-tauri` is the app (`gameunite`).
 - Quality tools (installed on Wabfall's PC): typos, taplo, ruff, cargo-deny, cargo-machete, cargo-nextest, cargo-llvm-cov. `npm ci` at the root installs the lefthook pre-commit hook, which formats and lints the staged files; never bypass it with `--no-verify` or `LEFTHOOK=0` to commit code that fails it. Policies live in `deny.toml`, `_typos.toml`, `.taplo.toml`, `ruff.toml`, `.prettierrc.json`, `ui/eslint.config.js`. A formatting-only commit goes into `.git-blame-ignore-revs`.
 - Tests use fakes (`FakeHttp`, `MemSecrets`, fake environments): no test touches the network, the registry or the real Steam folder.
-- The emulation work (E0–E4), its spec and plans are done and merged; current work is in `docs/superpowers/plans/2026-11-12-*` and the specs in `docs/superpowers/specs/`.
-- `docs/superpowers/plans/2026-11-12-reste-a-faire-v1.md` is in French (older plan); the others are in English.
+- Documentation starts at `docs/README.md`. Every plan is in `docs/archive/plans/` and every specification in `docs/archive/specs/`, done or not: the code and `docs/reference/` say how things are today, a plan only says what was intended.
+- The plans 1a to 5, and what remained for version 1, are in French; new ones are in English.

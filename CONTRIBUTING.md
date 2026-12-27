@@ -36,7 +36,7 @@ You don't need ES-DE or any games to work on GameUnite: `tests/fixtures/` and th
 RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}" HOME="$(mktemp -d)" cargo test --workspace
 ```
 
-Keep code that depends on the system (registry, window focus, folders) in the `platform` module of its crate. How it works inside, and how to add an emulator, a console or a screen, is in the [technical documentation](docs/architecture.md); the rest in [building, testing and releasing](docs/building.md).
+Keep code that depends on the system (registry, window focus, folders) in the `platform` module of its crate. Where to start in the documentation: [its front page](docs/README.md). How it works inside, and how to add an emulator, a console or a screen, is in the [technical documentation](docs/architecture.md); the rest in [building, testing and releasing](docs/building.md).
 
 ## Checks
 
