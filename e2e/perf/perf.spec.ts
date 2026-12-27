@@ -1,5 +1,5 @@
 // Performance bench (spec §2 and §7.5): startup, frames while browsing, memory, on a large
-// generated library. Not part of `npm run e2e`: `npm run perf` (README, "Performance bench").
+// generated library. Not part of `npm run e2e`: `npm run perf` (docs/building.md, "Performance bench").
 //
 // It measures through the same harness as the end-to-end suite: on Windows the real WebView2
 // (DevTools port), on macOS and Linux the end-to-end bridge with Playwright's Chromium, which
@@ -330,7 +330,7 @@ function coreLog(lib: BigLibrary): string[] {
 
 test("performance on a large library", async () => {
   test.setTimeout(15 * 60_000);
-  if (!existsSync(EXE)) throw new Error(`${EXE} is missing: build it first (README, "Performance bench")`);
+  if (!existsSync(EXE)) throw new Error(`${EXE} is missing: build it first (docs/building.md, "Performance bench")`);
   const root = mkdtempSync(join(tmpdir(), "gu-perf-"));
   const lib = makeBigLibrary(root, GAMES);
   const big = lib.systems[0];

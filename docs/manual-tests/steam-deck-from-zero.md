@@ -5,9 +5,9 @@ template, Gaming Mode behaviour, SD cards and EmuDeck layouts, and the AppImage 
 
 The agent ran the Windows tests and the new unit tests (binary VDF round-trip on an
 anonymised fixture, shortcut fields and backup, XDG/Steam Input paths, Linux mounts and
-discovery with a fake machine). Everything below is **for Wabfall on a Deck** (or SteamOS
-in a VM for the first steps; the final run needs a real Deck), per section 6 of the
-execution order.
+discovery with a fake machine). Everything below needs a real Deck (SteamOS in a VM is enough for
+the first steps), and nobody has done it yet. If you have one, any part of this list helps:
+tell us how far you got in a [device report](https://github.com/Wabfall/GameUnite/issues/new/choose).
 
 Start with a Deck (or a new SteamOS user after a factory reset) with **no emulator** and an
 SD card holding ROMs in a random layout.
