@@ -9,6 +9,7 @@
     "build": "vite build",
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "test": "vitest run --passWithNoTests",
+    "coverage": "vitest run --coverage",
     "lint": "eslint .",
     "format": "prettier --write . ../e2e ../scripts/reference ../scripts/contracts",
     "format:check": "prettier --check . ../e2e ../scripts/reference ../scripts/contracts"
@@ -17,6 +18,7 @@
     "@eslint/js": "^10.0.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.2",
     "@tsconfig/svelte": "^5.0.9",
+    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.9",
     "eslint-plugin-svelte": "^3.24.1",

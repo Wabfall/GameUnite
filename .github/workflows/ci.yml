@@ -62,7 +62,7 @@ jobs:
   # Windows is five kinds of jobs side by side, since the end-to-end tests alone take over nine
   # minutes on one runner: the checks (`windows`), the exe under test (`e2e-build`), the tests in
   # equal parts (`e2e`), the start on a large library (`startup`), and `build`, the one check main
-  # requires, which waits for them all.
+  # requires, which waits for them all and for the end-to-end tests of the other systems (`e2e-unix`).
   windows:
     # Draft PRs do not run.
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -236,19 +236,83 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
+  # The same end-to-end tests on Linux and macOS, through the bridge (docs/building.md). On Linux the
+  # program is also built to count the lines the tests run (scripts/coverage.mjs).
+  e2e-unix:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+      - name: Linux packages for Tauri
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libudev-dev libdbus-1-dev dbus-daemon xvfb
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            ui/package-lock.json
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+          components: llvm-tools
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: ci-e2e-unix
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          workspaces: |
+            . -> target
+            . -> target/coverage
+      - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
+        if: runner.os == 'Linux'
+        with:
+          tool: cargo-llvm-cov@0.9.4
+      - run: npm ci
+      - run: npm ci --prefix ui
+      - run: npx playwright install --with-deps chromium
+      - name: End-to-end tests, and the lines all the tests run
+        if: runner.os == 'Linux'
+        # A D-Bus of its own: on the runner's, GTK waits for a desktop portal that never answers.
+        run: dbus-run-session -- xvfb-run -a npm run coverage
+      - name: End-to-end tests
+        if: runner.os == 'macOS'
+        run: |
+          npm run e2e:build:bridge
+          npm run e2e
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: e2e-report-${{ matrix.os }}
+          path: |
+            target/e2e-report
+            target/e2e-results
+            target/coverage/rust.lcov
+          if-no-files-found: ignore
+          retention-days: 7
+
   build:
     # `always`: a skipped required check counts as passed, so a failure above must fail here.
     if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
-    needs: [windows, e2e-build, e2e, startup]
+    needs: [windows, e2e-build, e2e, startup, e2e-unix]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Every Windows job passed
+      - name: Every Windows job and the end-to-end tests passed
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
           echo "$RESULTS"
-          [ "$RESULTS" = "success success success success" ]
+          [ "$RESULTS" = "success success success success success" ]
 
   check-unix:
     strategy:

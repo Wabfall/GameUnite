@@ -15,5 +15,12 @@ export default defineConfig({
     environment: "jsdom",
     include: ["src/**/*.test.ts"],
     setupFiles: ["src/lib/i18n/all-languages.test-setup.ts"],
+    // The logic; the views are tested by the end-to-end tests, which this does not count.
+    coverage: {
+      include: ["src/lib/**/*.ts"],
+      exclude: ["src/lib/bindings/**", "**/*.test.ts", "**/*.test-setup.ts"],
+      reporter: ["text-summary", "json-summary"],
+      reportsDirectory: "../target/coverage-ui",
+    },
   },
 });

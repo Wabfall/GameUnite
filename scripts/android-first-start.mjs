@@ -81,7 +81,7 @@ async function evaluate({ adb, must }, expression) {
 }
 
 /** What is on screen: `setup`, `summary` (its last screen), `home` or `other`. */
-const SCREEN = `(() => {
+export const SCREEN = `(() => {
   const view = document.querySelector("#views > .view:not([hidden])");
   if (!view) return "other";
   if (view.querySelector('[data-screen="summary"]')) return "summary";
@@ -89,7 +89,7 @@ const SCREEN = `(() => {
   return view.classList.contains("home") ? "home" : "other";
 })()`;
 
-const press = (nav) =>
+export const press = (nav) =>
   `window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event: "nav", payload: "${nav}" }).then(() => true)`;
 
 /** Waits for the setup or the home, whichever comes first, and for it to stay. */

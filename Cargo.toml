@@ -12,6 +12,10 @@ publish = false
 
 # A value that is missing says why it cannot be (`expect("…")`) or is handled: a bare `unwrap`
 # stops the app without a word. Tests may use it (clippy.toml).
+[workspace.lints.rust]
+# Set by cargo-llvm-cov (`npm run coverage`).
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(coverage)"] }
+
 [workspace.lints.clippy]
 unwrap_used = "warn"
 
