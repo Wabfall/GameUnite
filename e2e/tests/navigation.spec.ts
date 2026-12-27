@@ -48,6 +48,12 @@ test.describe("home and navigation", () => {
   });
 
   test("B from a tab goes to the tab bar, then to Home", async ({ gu }) => {
+    // The banner of the missing emulators, between the tabs and the games, depends on the programs
+    // of the machine, and shows whenever they have been looked for.
+    await gu.page.evaluate(() => localStorage.setItem("gu.emu.assistant", "1"));
+    await gu.page.reload();
+    await gu.expectFocusName("ActRaiser");
+    await gu.listening();
     await gu.nav("tab_next");
     await expect(gu.page.locator(".top .tab.on")).toHaveAttribute("data-tab", "systems");
     await expect(gu.focused).toHaveAttribute("data-sys", /.+/);

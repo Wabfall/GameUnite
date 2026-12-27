@@ -288,6 +288,51 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # What NVDA, a real screen reader, says of GameUnite (e2e/screen-reader). Not among the checks main
+  # requires: it depends on NVDA's download and on the window in front of the runner's desktop.
+  screen-reader:
+    needs: e2e-build
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: e2e-exe
+          path: target/debug
+      - name: NVDA, a portable copy
+        shell: pwsh
+        env:
+          VERSION: 2026.3.3
+          SHA256: 30825468ff67afa161c7be0ba28560faa5a93a16a99f7e374a0f966612aeeb8e
+        run: |
+          $exe = "$env:RUNNER_TEMP\nvda.exe"
+          Invoke-WebRequest "https://github.com/nvaccess/nvda/releases/download/release-$env:VERSION/nvda_$env:VERSION.exe" -OutFile $exe -MaximumRetryCount 3 -RetryIntervalSec 10
+          if ((Get-FileHash $exe).Hash -ne $env:SHA256) { throw "not the NVDA $env:VERSION expected" }
+          $p = Start-Process $exe -PassThru -ArgumentList '--create-portable-silent', "--portable-path=$env:RUNNER_TEMP\nvda"
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); throw 'NVDA made no portable copy in 3 minutes' }
+      - name: The home, a game, the settings and the first start, by ear
+        run: npm run screen-reader
+        env:
+          GU_NVDA: ${{ runner.temp }}\nvda
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: screen-reader
+          path: |
+            target/e2e-results
+            ${{ runner.temp }}/gu-nvda-*/nvda.log
+          if-no-files-found: ignore
+          retention-days: 7
+
   build:
     # `always`: a skipped required check counts as passed, so a failure above must fail here.
     if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
