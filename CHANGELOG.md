@@ -14,6 +14,7 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 ### Fixed
 
 - The command line answers in English everywhere.
+- The home: down pressed right after up goes to the next row again, no longer to the heart of the game shown at the top.
 - Consoles and emulators are shown by their name everywhere. The first start listed the games it found under "SNES" or "N3DS", and some missing emulators under their internal name.
 
 ### Security

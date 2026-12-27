@@ -52,6 +52,29 @@ describe("FocusEngine", () => {
     expect(focused).toEqual([tiles[0][0], tiles[0][1], tiles[1][1]]);
   });
 
+  it("a second press while the rows still slide goes where they will be", () => {
+    const { view, tiles, engine } = setup();
+    // Up just went back to the first row: it still slides down from above, and the button of the
+    // game shown at the top, which does not move, is under it for now.
+    const track = document.createElement("div");
+    track.className = "track";
+    track.append(...view.querySelectorAll(".row"));
+    const fav = document.createElement("button");
+    fav.className = "fx";
+    rect(fav, 0, 40, 180, 50);
+    view.append(track, fav);
+    [0, 1].forEach((r) => tiles[r].forEach((b, c) => rect(b, c * 200, r * 300 - 200, 180, 250)));
+    track.style.transform = "translateY(0px)";
+    const style = vi.spyOn(window, "getComputedStyle").mockReturnValue({
+      transform: "matrix(1, 0, 0, 1, 0, -300)",
+      paddingLeft: "0px",
+    } as CSSStyleDeclaration);
+    engine.set(tiles[0][0]);
+    engine.move("down");
+    expect(engine.cur).toBe(tiles[1][0]);
+    style.mockRestore();
+  });
+
   it("the system's focus goes with the selection, not with the mouse", () => {
     const { tiles, engine } = setup();
     engine.set(tiles[0][0]);
