@@ -90,7 +90,7 @@ GameUnite is one person's project, built with AI coding agents (Claude Code), an
 - **A person decides.** What GameUnite does, what it refuses to do and how it looks are the maintainer's choices, written down with their reasons in the [decisions](docs/reference/decisions.md). A screen is approved as a mockup before it is coded.
 - **Every change is tested.** About 1,400 Rust tests, 280 interface tests and end-to-end tests on the real Windows app run before a change is merged. Each promise of the [reference](docs/reference/README.md) names the test, or the manual check, behind it.
 - **Releases are tried on real devices**: the maintainer's PC, Mac and phone.
-- **The emulators are watched.** GameUnite writes settings in programs it does not control. Every Monday a job downloads the newest builds of 20 apps and looks for the 487 names GameUnite relies on; one that is gone opens an issue. How it works, and what it cannot see: [outside apps](docs/reference/apps.md).
+- **The emulators are watched.** GameUnite writes settings in programs it does not control. Every Monday a job downloads the newest builds of 18 apps and looks for the 400 or so names GameUnite relies on; one that is gone opens an issue. How it works, and what it cannot see: [outside apps](docs/reference/apps.md).
 
 ## Privacy
 
