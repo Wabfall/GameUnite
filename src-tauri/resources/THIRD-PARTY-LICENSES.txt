@@ -120,7 +120,7 @@ cssparser 0.37.0 | MPL-2.0 | T84
 cssparser 0.38.0 | MPL-2.0 | T84
 ctor 1.0.13 | Apache-2.0 OR MIT | T15, T85
 ctutils 0.4.8 | Apache-2.0 OR MIT | T39, T86
-curve25519-dalek 5.0.0 | BSD-3-Clause | T87
+curve25519-dalek 5.1.1 | BSD-3-Clause | T87
 curve25519-dalek-derive 0.1.1 | MIT/Apache-2.0 | T18, T3
 darling 0.24.1 | MIT | T88
 darling_core 0.24.1 | MIT | T88
@@ -213,7 +213,9 @@ heck 0.5.0 | MIT OR Apache-2.0 | T18, T147
 hermit-abi 0.5.3 | MIT OR Apache-2.0 | T18, T3
 hex 0.4.3 | MIT OR Apache-2.0 | T15, T148
 hkdf 0.12.4 | MIT OR Apache-2.0 | T4, T149
+hkdf 0.13.0 | MIT OR Apache-2.0 | T4, T149
 hmac 0.12.1 | MIT OR Apache-2.0 | T4, T96
+hmac 0.13.0 | MIT OR Apache-2.0 | T4, T96
 html5ever 0.39.0 | MIT OR Apache-2.0 | T18, T150
 html5ever 0.40.1 | MIT OR Apache-2.0 | T18, T150
 http 1.5.0 | MIT OR Apache-2.0 | T151, T152
@@ -254,9 +256,13 @@ itoa 1.0.19 | MIT OR Apache-2.0 | T17, T3
 javascriptcore-rs 1.1.2 | MIT | T177
 javascriptcore-rs-sys 1.1.1 | MIT | T178
 jiff 0.2.43 | Unlicense OR MIT | T8, T9, T10
+jiff 1.1.1 | Unlicense OR MIT | T8, T9, T10
 jiff-core 0.1.5 | Unlicense OR MIT | T8, T9, T10
+jiff-core 1.1.1 | Unlicense OR MIT | T8, T9, T10
 jiff-tzdb 0.1.9 | Unlicense OR MIT | T8, T9, T10
+jiff-tzdb 1.0.0 | Unlicense OR MIT | T8, T9, T10
 jiff-tzdb-platform 0.1.3 | Unlicense OR MIT | T8, T9, T10
+jiff-tzdb-platform 1.0.0 | Unlicense OR MIT | T8, T9, T10
 jni 0.21.1 | MIT/Apache-2.0 | T18, T179
 jni 0.22.4 | MIT OR Apache-2.0 (standard MIT text: the package ships no license file) | T180
 jni-macros 0.22.4 | MIT OR Apache-2.0 (standard MIT text: the package ships no license file) | T181
@@ -374,7 +380,7 @@ phf_generator 0.13.1 | MIT | T260
 phf_generator 0.14.0 | MIT | T260
 phf_shared 0.13.1 | MIT | T260
 phf_shared 0.14.0 | MIT | T260
-pin-project-lite 0.2.17 | Apache-2.0 OR MIT | T119, T3
+pin-project-lite 0.2.19 | Apache-2.0 OR MIT | T119, T3
 piper 0.2.5 | MIT OR Apache-2.0 | T18, T3
 plist 1.10.5 | MIT | T261
 png 0.18.1 | MIT OR Apache-2.0 | T18, T262
@@ -447,10 +453,10 @@ security-framework-sys 2.17.0 | MIT OR Apache-2.0 | T18, T309
 selectors 0.38.0 | MPL-2.0 (standard MPL-2.0 text: the package ships no license file) | T255
 selectors 0.41.0 | MPL-2.0 (standard MPL-2.0 text: the package ships no license file) | T255
 semver 1.0.28 | MIT OR Apache-2.0 | T17, T3
-serde 1.0.229 | MIT OR Apache-2.0 | T17, T3
-serde_core 1.0.229 | MIT OR Apache-2.0 | T17, T3
+serde 1.0.230 | MIT OR Apache-2.0 | T17, T3
+serde_core 1.0.230 | MIT OR Apache-2.0 | T17, T3
 serde_derive_internals 0.29.1 | MIT OR Apache-2.0 | T17, T3
-serde_json 1.0.154 | MIT OR Apache-2.0 | T17, T3
+serde_json 1.0.157 | MIT OR Apache-2.0 | T17, T3
 serde_path_to_error 0.1.20 | MIT OR Apache-2.0 | T17, T3
 serde_repr 0.1.21 | MIT OR Apache-2.0 | T17, T3
 serde_spanned 1.1.3 | MIT OR Apache-2.0 | T64, T16
@@ -481,52 +487,53 @@ socket2 0.6.5 | MIT OR Apache-2.0 | T18, T58
 softbuffer 0.4.8 | MIT OR Apache-2.0 | T322, T323
 soup3 0.5.0 | MIT | T178
 soup3-sys 0.5.0 | MIT | T178
-spin 0.9.9 | MIT | T324
-sqlite-wasm-rs 0.6.3 | MIT | T325
-stable_deref_trait 1.2.1 | MIT OR Apache-2.0 | T18, T326
-static_assertions 1.1.0 | MIT OR Apache-2.0 | T39, T327
+spake2 0.5.0-pre.0 | MIT OR Apache-2.0 | T4, T324
+spin 0.9.9 | MIT | T325
+sqlite-wasm-rs 0.6.3 | MIT | T326
+stable_deref_trait 1.2.1 | MIT OR Apache-2.0 | T18, T327
+static_assertions 1.1.0 | MIT OR Apache-2.0 | T39, T328
 string_cache 0.11.0 | MIT OR Apache-2.0 | T18, T72
 string_cache 0.9.0 | MIT OR Apache-2.0 | T18, T72
-strsim 0.11.1 | MIT | T328
-substring 1.4.5 | MIT OR Apache-2.0 | T39, T329
-subtle 2.6.1 | BSD-3-Clause | T330
-swift-rs 1.0.9 | MIT OR Apache-2.0 | T331, T332
-symlink 0.1.0 | MIT/Apache-2.0 | T333, T18, T334
+strsim 0.11.1 | MIT | T329
+substring 1.4.5 | MIT OR Apache-2.0 | T39, T330
+subtle 2.6.1 | BSD-3-Clause | T331
+swift-rs 1.0.9 | MIT OR Apache-2.0 | T332, T333
+symlink 0.1.0 | MIT/Apache-2.0 | T334, T18, T335
 syn 1.0.109 | MIT OR Apache-2.0 | T18, T3
 syn 2.0.119 | MIT OR Apache-2.0 | T17, T3
 syn 3.0.10 | MIT OR Apache-2.0 | T17, T3
 sync_wrapper 1.0.2 | Apache-2.0 | T119
-synstructure 0.13.2 | MIT | T335
-synstructure 0.14.0 | MIT | T335
-sysinfo 0.40.5 | MIT | T336
-system-configuration 0.7.0 | MIT OR Apache-2.0 | T18, T337
-system-configuration-sys 0.6.0 | MIT OR Apache-2.0 | T18, T337
-tao 0.37.2 | Apache-2.0 | T15, T338
-tao-macros 0.1.4 | MIT OR Apache-2.0 | T18, T339, T340
-tar 0.4.46 | MIT OR Apache-2.0 | T18, T341
-tauri 2.12.7 | Apache-2.0 OR MIT | T119, T342
-tauri-codegen 2.7.6 | Apache-2.0 OR MIT | T119, T342
-tauri-plugin-notification 2.8.1 | Apache-2.0 OR MIT | T343, T119, T342
-tauri-plugin-single-instance 2.5.5 | Apache-2.0 OR MIT | T343, T119, T344
-tauri-plugin-updater 2.14.1 | Apache-2.0 OR MIT | T343, T119, T342
-tauri-runtime 2.12.4 | Apache-2.0 OR MIT | T119, T342
-tauri-runtime-wry 2.12.5 | Apache-2.0 OR MIT | T119, T342
-tauri-utils 2.10.4 | Apache-2.0 OR MIT | T119, T342
-tauri-winrt-notification 0.8.1 | MIT OR Apache-2.0 | T345, T119, T342
-tempfile 3.27.0 | MIT OR Apache-2.0 | T18, T346
-tendril 0.5.1 | MIT OR Apache-2.0 | T18, T347
+synstructure 0.13.2 | MIT | T336
+synstructure 0.14.0 | MIT | T336
+sysinfo 0.40.5 | MIT | T337
+system-configuration 0.7.0 | MIT OR Apache-2.0 | T18, T338
+system-configuration-sys 0.6.0 | MIT OR Apache-2.0 | T18, T338
+tao 0.37.2 | Apache-2.0 | T15, T339
+tao-macros 0.1.4 | MIT OR Apache-2.0 | T18, T340, T341
+tar 0.4.46 | MIT OR Apache-2.0 | T18, T342
+tauri 2.12.7 | Apache-2.0 OR MIT | T119, T343
+tauri-codegen 2.7.6 | Apache-2.0 OR MIT | T119, T343
+tauri-plugin-notification 2.8.1 | Apache-2.0 OR MIT | T344, T119, T343
+tauri-plugin-single-instance 2.5.5 | Apache-2.0 OR MIT | T344, T119, T345
+tauri-plugin-updater 2.14.1 | Apache-2.0 OR MIT | T344, T119, T343
+tauri-runtime 2.12.4 | Apache-2.0 OR MIT | T119, T343
+tauri-runtime-wry 2.12.5 | Apache-2.0 OR MIT | T119, T343
+tauri-utils 2.10.4 | Apache-2.0 OR MIT | T119, T343
+tauri-winrt-notification 0.8.1 | MIT OR Apache-2.0 | T346, T119, T343
+tempfile 3.27.0 | MIT OR Apache-2.0 | T18, T347
+tendril 0.5.1 | MIT OR Apache-2.0 | T18, T348
 termcolor 1.4.1 | Unlicense OR MIT | T8, T9, T10
-text_io 0.1.13 | MIT OR Apache-2.0 | T348, T349
+text_io 0.1.13 | MIT OR Apache-2.0 | T349, T350
 thiserror 1.0.69 | MIT OR Apache-2.0 | T17, T3
 thiserror 2.0.21 | MIT OR Apache-2.0 | T17, T3
 thread_local 1.1.10 | MIT OR Apache-2.0 | T18, T201
-time 0.3.55 | MIT OR Apache-2.0 | T119, T350
-time-core 0.1.9 | MIT OR Apache-2.0 | T119, T350
+time 0.3.55 | MIT OR Apache-2.0 | T119, T351
+time-core 0.1.9 | MIT OR Apache-2.0 | T119, T351
 tinystr 0.8.5 | Unicode-3.0 | T164
 tinyvec 1.13.3 | Zlib OR Apache-2.0 OR MIT | T39, T85, T52
-tokio 1.54.1 | MIT | T351
-tokio-rustls 0.26.6 | MIT OR Apache-2.0 | T352, T353
-tokio-util 0.7.20 | MIT | T351
+tokio 1.54.1 | MIT | T352
+tokio-rustls 0.26.6 | MIT OR Apache-2.0 | T353, T354
+tokio-util 0.7.20 | MIT | T352
 toml 1.2.3+spec-1.1.0 | MIT OR Apache-2.0 | T64, T16
 toml_datetime 0.6.11 | MIT OR Apache-2.0 | T15, T16
 toml_datetime 1.1.3+spec-1.1.0 | MIT OR Apache-2.0 | T64, T16
@@ -535,37 +542,37 @@ toml_edit 0.20.2 | MIT OR Apache-2.0 | T15, T16
 toml_edit 0.25.21+spec-1.1.0 | MIT OR Apache-2.0 | T64, T16
 toml_parser 1.1.7+spec-1.1.0 | MIT OR Apache-2.0 | T64, T16
 toml_writer 1.2.0+spec-1.1.0 | MIT OR Apache-2.0 | T64, T16
-tower 0.5.3 | MIT | T354
-tower-http 0.6.11 | MIT | T355
-tower-layer 0.3.3 | MIT | T354
-tower-service 0.3.3 | MIT | T354
-tracing 0.1.44 | MIT | T356
-tracing-appender 0.2.5 | MIT | T356
-tracing-attributes 0.1.31 | MIT | T356
-tracing-core 0.1.36 | MIT | T356
-tracing-log 0.2.0 | MIT | T356
-tracing-subscriber 0.3.23 | MIT | T356
-tray-icon 0.25.1 | MIT OR Apache-2.0 | T18, T220, T357
-try-lock 0.2.5 | MIT | T358
-ts-rs 12.0.1 | MIT (standard MIT text: the package ships no license file) | T359
+tower 0.5.3 | MIT | T355
+tower-http 0.6.11 | MIT | T356
+tower-layer 0.3.3 | MIT | T355
+tower-service 0.3.3 | MIT | T355
+tracing 0.1.44 | MIT | T357
+tracing-appender 0.2.5 | MIT | T357
+tracing-attributes 0.1.31 | MIT | T357
+tracing-core 0.1.36 | MIT | T357
+tracing-log 0.2.0 | MIT | T357
+tracing-subscriber 0.3.23 | MIT | T357
+tray-icon 0.25.1 | MIT OR Apache-2.0 | T18, T220, T358
+try-lock 0.2.5 | MIT | T359
+ts-rs 12.0.1 | MIT (standard MIT text: the package ships no license file) | T360
 typed-path 0.13.0 | MIT OR Apache-2.0 | T17, T3
 typeid 1.0.3 | MIT OR Apache-2.0 | T17, T3
-typenum 1.20.1 | MIT OR Apache-2.0 | T360, T361, T362
-uds_windows 1.2.1 | MIT | T363
-unicode-ident 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 | T17, T3, T364
-unicode-segmentation 1.13.3 | MIT OR Apache-2.0 | T365, T18, T147
-universal-hash 0.6.1 | MIT OR Apache-2.0 | T4, T366
-untrusted 0.9.0 | ISC | T367
+typenum 1.20.1 | MIT OR Apache-2.0 | T361, T362, T363
+uds_windows 1.2.1 | MIT | T364
+unicode-ident 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 | T17, T3, T365
+unicode-segmentation 1.13.3 | MIT OR Apache-2.0 | T366, T18, T147
+universal-hash 0.6.1 | MIT OR Apache-2.0 | T4, T367
+untrusted 0.9.0 | ISC | T368
 url 2.5.9 | MIT OR Apache-2.0 | T18, T166
-urlpattern 0.6.0 | MIT | T368
-utf_types 1.0.0 | Apache-2.0 OR MIT | T369, T39, T111
-utf8_iter 1.1.0 | Apache-2.0 OR MIT | T370, T39, T111
-utf8parse 0.2.2 | Apache-2.0 OR MIT | T17, T371
-uuid 1.29.2 | Apache-2.0 OR MIT | T18, T372
-valuable 0.1.1 | MIT (standard MIT text: the package ships no license file) | T373
+urlpattern 0.6.0 | MIT | T369
+utf_types 1.0.0 | Apache-2.0 OR MIT | T370, T39, T111
+utf8_iter 1.1.0 | Apache-2.0 OR MIT | T371, T39, T111
+utf8parse 0.2.2 | Apache-2.0 OR MIT | T17, T372
+uuid 1.29.2 | Apache-2.0 OR MIT | T18, T373
+valuable 0.1.1 | MIT (standard MIT text: the package ships no license file) | T374
 vec_map 0.8.2 | MIT/Apache-2.0 | T36, T147
 walkdir 2.5.0 | Unlicense/MIT | T8, T9, T10
-want 0.3.2 | MIT | T374
+want 0.3.2 | MIT | T375
 wasi 0.11.1+wasi-snapshot-preview1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | T18, T199, T3
 wasip2 1.0.4+wasi-0.2.12 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | T18, T199, T3
 wasm-bindgen 0.2.130 | MIT OR Apache-2.0 | T18, T58
@@ -576,109 +583,112 @@ wasm-streams 0.5.0 | MIT OR Apache-2.0 | T17, T3
 web_atoms 0.2.6 | MIT OR Apache-2.0 | T18, T150
 web_atoms 0.3.0 | MIT OR Apache-2.0 | T18, T150
 web-sys 0.3.107 | MIT OR Apache-2.0 | T18, T58
-web-time 1.1.0 | MIT OR Apache-2.0 | T375, T376
-webkit2gtk 2.0.2 | MIT | T377
-webkit2gtk-sys 2.0.2 | MIT | T378
-webpki-root-certs 1.0.12 | CDLA-Permissive-2.0 | T379
-webpki-roots 1.0.12 | CDLA-Permissive-2.0 | T379
-webview2-com 0.39.1 | MIT (standard MIT text: the package ships no license file) | T380
-webview2-com-sys 0.39.1 | MIT (standard MIT text: the package ships no license file) | T381
-winapi 0.3.9 | MIT/Apache-2.0 | T15, T382
-winapi-i686-pc-windows-gnu 0.4.0 | MIT/Apache-2.0 (standard MIT text: the package ships no license file) | T383
+web-time 1.1.0 | MIT OR Apache-2.0 | T376, T377
+webkit2gtk 2.0.2 | MIT | T378
+webkit2gtk-sys 2.0.2 | MIT | T379
+webpki-root-certs 1.0.12 | CDLA-Permissive-2.0 | T380
+webpki-roots 1.0.12 | CDLA-Permissive-2.0 | T380
+webview2-com 0.39.1 | MIT (standard MIT text: the package ships no license file) | T381
+webview2-com-sys 0.39.1 | MIT (standard MIT text: the package ships no license file) | T382
+winapi 0.3.9 | MIT/Apache-2.0 | T15, T383
+winapi-i686-pc-windows-gnu 0.4.0 | MIT/Apache-2.0 (standard MIT text: the package ships no license file) | T384
 winapi-util 0.1.11 | Unlicense OR MIT | T8, T305, T10
-winapi-x86_64-pc-windows-gnu 0.4.0 | MIT/Apache-2.0 (standard MIT text: the package ships no license file) | T383
-window-vibrancy 0.8.1 | Apache-2.0 OR MIT | T18, T384, T385
-windows 0.62.2 | MIT OR Apache-2.0 | T386, T387
-windows_aarch64_gnullvm 0.42.2 | MIT OR Apache-2.0 | T386, T387
-windows_aarch64_gnullvm 0.52.6 | MIT OR Apache-2.0 | T386, T387
-windows_aarch64_gnullvm 0.53.1 | MIT OR Apache-2.0 | T386, T387
-windows_aarch64_msvc 0.42.2 | MIT OR Apache-2.0 | T386, T387
-windows_aarch64_msvc 0.52.6 | MIT OR Apache-2.0 | T386, T387
-windows_aarch64_msvc 0.53.1 | MIT OR Apache-2.0 | T386, T387
-windows_i686_gnu 0.42.2 | MIT OR Apache-2.0 | T386, T387
-windows_i686_gnu 0.52.6 | MIT OR Apache-2.0 | T386, T387
-windows_i686_gnu 0.53.1 | MIT OR Apache-2.0 | T386, T387
-windows_i686_gnullvm 0.52.6 | MIT OR Apache-2.0 | T386, T387
-windows_i686_gnullvm 0.53.1 | MIT OR Apache-2.0 | T386, T387
-windows_i686_msvc 0.42.2 | MIT OR Apache-2.0 | T386, T387
-windows_i686_msvc 0.52.6 | MIT OR Apache-2.0 | T386, T387
-windows_i686_msvc 0.53.1 | MIT OR Apache-2.0 | T386, T387
-windows_x86_64_gnu 0.42.2 | MIT OR Apache-2.0 | T386, T387
-windows_x86_64_gnu 0.52.6 | MIT OR Apache-2.0 | T386, T387
-windows_x86_64_gnu 0.53.1 | MIT OR Apache-2.0 | T386, T387
-windows_x86_64_gnullvm 0.42.2 | MIT OR Apache-2.0 | T386, T387
-windows_x86_64_gnullvm 0.52.6 | MIT OR Apache-2.0 | T386, T387
-windows_x86_64_gnullvm 0.53.1 | MIT OR Apache-2.0 | T386, T387
-windows_x86_64_msvc 0.42.2 | MIT OR Apache-2.0 | T386, T387
-windows_x86_64_msvc 0.52.6 | MIT OR Apache-2.0 | T386, T387
-windows_x86_64_msvc 0.53.1 | MIT OR Apache-2.0 | T386, T387
-windows-collections 0.3.2 | MIT OR Apache-2.0 | T386, T387
-windows-core 0.62.2 | MIT OR Apache-2.0 | T386, T387
-windows-future 0.3.2 | MIT OR Apache-2.0 | T386, T387
-windows-link 0.2.1 | MIT OR Apache-2.0 | T386, T387
-windows-numerics 0.3.1 | MIT OR Apache-2.0 | T386, T387
-windows-registry 0.6.1 | MIT OR Apache-2.0 | T386, T387
-windows-result 0.4.1 | MIT OR Apache-2.0 | T386, T387
-windows-strings 0.5.1 | MIT OR Apache-2.0 | T386, T387
-windows-sys 0.45.0 | MIT OR Apache-2.0 | T386, T387
-windows-sys 0.52.0 | MIT OR Apache-2.0 | T386, T387
-windows-sys 0.59.0 | MIT OR Apache-2.0 | T386, T387
-windows-sys 0.60.2 | MIT OR Apache-2.0 | T386, T387
-windows-sys 0.61.2 | MIT OR Apache-2.0 | T386, T387
-windows-targets 0.42.2 | MIT OR Apache-2.0 | T386, T387
-windows-targets 0.52.6 | MIT OR Apache-2.0 | T386, T387
-windows-targets 0.53.5 | MIT OR Apache-2.0 | T386, T387
-windows-threading 0.2.1 | MIT OR Apache-2.0 | T386, T387
-windows-version 0.1.7 | MIT OR Apache-2.0 | T386, T387
-winnow 0.5.40 | MIT | T388
-winnow 1.0.5 | MIT | T388
-winreg 0.56.0 | MIT | T389
+winapi-x86_64-pc-windows-gnu 0.4.0 | MIT/Apache-2.0 (standard MIT text: the package ships no license file) | T384
+window-vibrancy 0.8.1 | Apache-2.0 OR MIT | T18, T385, T386
+windows 0.62.2 | MIT OR Apache-2.0 | T387, T388
+windows_aarch64_gnullvm 0.42.2 | MIT OR Apache-2.0 | T387, T388
+windows_aarch64_gnullvm 0.52.6 | MIT OR Apache-2.0 | T387, T388
+windows_aarch64_gnullvm 0.53.1 | MIT OR Apache-2.0 | T387, T388
+windows_aarch64_msvc 0.42.2 | MIT OR Apache-2.0 | T387, T388
+windows_aarch64_msvc 0.52.6 | MIT OR Apache-2.0 | T387, T388
+windows_aarch64_msvc 0.53.1 | MIT OR Apache-2.0 | T387, T388
+windows_i686_gnu 0.42.2 | MIT OR Apache-2.0 | T387, T388
+windows_i686_gnu 0.52.6 | MIT OR Apache-2.0 | T387, T388
+windows_i686_gnu 0.53.1 | MIT OR Apache-2.0 | T387, T388
+windows_i686_gnullvm 0.52.6 | MIT OR Apache-2.0 | T387, T388
+windows_i686_gnullvm 0.53.1 | MIT OR Apache-2.0 | T387, T388
+windows_i686_msvc 0.42.2 | MIT OR Apache-2.0 | T387, T388
+windows_i686_msvc 0.52.6 | MIT OR Apache-2.0 | T387, T388
+windows_i686_msvc 0.53.1 | MIT OR Apache-2.0 | T387, T388
+windows_x86_64_gnu 0.42.2 | MIT OR Apache-2.0 | T387, T388
+windows_x86_64_gnu 0.52.6 | MIT OR Apache-2.0 | T387, T388
+windows_x86_64_gnu 0.53.1 | MIT OR Apache-2.0 | T387, T388
+windows_x86_64_gnullvm 0.42.2 | MIT OR Apache-2.0 | T387, T388
+windows_x86_64_gnullvm 0.52.6 | MIT OR Apache-2.0 | T387, T388
+windows_x86_64_gnullvm 0.53.1 | MIT OR Apache-2.0 | T387, T388
+windows_x86_64_msvc 0.42.2 | MIT OR Apache-2.0 | T387, T388
+windows_x86_64_msvc 0.52.6 | MIT OR Apache-2.0 | T387, T388
+windows_x86_64_msvc 0.53.1 | MIT OR Apache-2.0 | T387, T388
+windows-collections 0.3.2 | MIT OR Apache-2.0 | T387, T388
+windows-core 0.62.2 | MIT OR Apache-2.0 | T387, T388
+windows-future 0.3.2 | MIT OR Apache-2.0 | T387, T388
+windows-link 0.101.0 | MIT OR Apache-2.0 | T387, T388
+windows-link 0.2.1 | MIT OR Apache-2.0 | T387, T388
+windows-numerics 0.3.1 | MIT OR Apache-2.0 | T387, T388
+windows-registry 0.6.1 | MIT OR Apache-2.0 | T387, T388
+windows-result 0.4.1 | MIT OR Apache-2.0 | T387, T388
+windows-strings 0.5.1 | MIT OR Apache-2.0 | T387, T388
+windows-sys 0.101.0 | MIT OR Apache-2.0 | T387, T388
+windows-sys 0.45.0 | MIT OR Apache-2.0 | T387, T388
+windows-sys 0.52.0 | MIT OR Apache-2.0 | T387, T388
+windows-sys 0.59.0 | MIT OR Apache-2.0 | T387, T388
+windows-sys 0.60.2 | MIT OR Apache-2.0 | T387, T388
+windows-sys 0.61.2 | MIT OR Apache-2.0 | T387, T388
+windows-targets 0.42.2 | MIT OR Apache-2.0 | T387, T388
+windows-targets 0.52.6 | MIT OR Apache-2.0 | T387, T388
+windows-targets 0.53.5 | MIT OR Apache-2.0 | T387, T388
+windows-threading 0.2.1 | MIT OR Apache-2.0 | T387, T388
+windows-version 0.1.7 | MIT OR Apache-2.0 | T387, T388
+winnow 0.5.40 | MIT | T389
+winnow 1.0.5 | MIT | T389
+winreg 0.56.0 | MIT | T390
 winstructs 0.3.2 | MIT/Apache-2.0 | T15
 wit-bindgen 0.57.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | T18, T199, T3
 writeable 0.6.4 | Unicode-3.0 | T164
-wry 0.57.2 | Apache-2.0 OR MIT | T18, T390, T391
+wry 0.57.2 | Apache-2.0 OR MIT | T18, T391, T392
 x11 2.21.0 | MIT | T3
 x11-dl 2.21.0 | MIT | T3
 x509-parser 0.18.1 | MIT OR Apache-2.0 | T18, T23
-xattr 1.7.0 | MIT OR Apache-2.0 | T18, T346
+xattr 1.7.0 | MIT OR Apache-2.0 | T18, T347
 xdg-home 1.3.0 | MIT | T3
 xxhash-rust 0.8.21 | BSL-1.0 | T304
-yasna 0.6.0 | MIT OR Apache-2.0 | T18, T392
+yasna 0.6.0 | MIT OR Apache-2.0 | T18, T393
 yoke 0.8.4 | Unicode-3.0 | T164
 yoke-derive 0.8.4 | Unicode-3.0 | T164
-zbus 4.4.0 | MIT | T393
-zbus 5.19.0 | MIT | T393
-zbus 6.2.1 | MIT | T393
-zbus_macros 4.4.0 | MIT | T393
-zbus_macros 5.19.0 | MIT | T393
-zbus_macros 6.2.1 | MIT | T393
+zbus 4.4.0 | MIT | T394
+zbus 5.19.0 | MIT | T394
+zbus 6.9.0 | MIT | T394
+zbus_macros 4.4.0 | MIT | T394
+zbus_macros 5.19.0 | MIT | T394
+zbus_macros 6.9.0 | MIT | T394
 zbus_names 3.0.0 | MIT | T3
-zbus_names 4.3.5 | MIT | T393
-zbus_utils 6.1.0 | MIT | T393
-zcheapstr 1.2.0 | MIT | T394
-zerocopy 0.8.63 | BSD-2-Clause OR Apache-2.0 OR MIT | T395, T396, T397
-zerocopy-derive 0.8.63 | BSD-2-Clause OR Apache-2.0 OR MIT | T395, T396, T397
+zbus_names 4.3.5 | MIT | T394
+zbus_utils 6.2.0 | MIT | T394
+zcheapstr 1.4.0 | MIT | T395
+zerocopy 0.8.63 | BSD-2-Clause OR Apache-2.0 OR MIT | T396, T397, T398
+zerocopy-derive 0.8.63 | BSD-2-Clause OR Apache-2.0 OR MIT | T396, T397, T398
 zerofrom 0.1.8 | Unicode-3.0 | T164
 zerofrom-derive 0.1.8 | Unicode-3.0 | T164
-zeroize 1.9.1 | Apache-2.0 OR MIT | T39, T398
+zeroize 1.9.1 | Apache-2.0 OR MIT | T39, T399
 zerotrie 0.2.5 | Unicode-3.0 | T164
 zerovec 0.11.9 | Unicode-3.0 | T164
 zerovec-derive 0.11.7 | Unicode-3.0 | T164
-zip 9.9.0 | MIT | T324
-zlib-rs 0.6.8 | Zlib | T399
+zip 9.9.0 | MIT | T325
+zlib-rs 0.6.8 | Zlib | T400
 zmij 1.0.23 | MIT | T3
-zopfli 0.8.4 | Apache-2.0 | T400
-zrip 0.8.16 | MIT | T401
-zrip-core 0.11.1 | MIT (standard MIT text: the package ships no license file) | T402
-zrip-decode 0.8.13 | MIT (standard MIT text: the package ships no license file) | T403
-zrip-encode 0.9.4 | MIT (standard MIT text: the package ships no license file) | T404
-zruntime 0.2.2 | MIT | T405
-zune-core 0.5.3 | MIT OR Apache-2.0 OR Zlib | T39, T406, T407
-zune-jpeg 0.5.15 | MIT OR Apache-2.0 OR Zlib | T39, T406, T407
-zvariant 4.2.0 | MIT | T393
-zvariant 5.15.1 | MIT | T393
-zvariant_derive 4.2.0 | MIT | T393
-zvariant_derive 5.15.1 | MIT | T393
+zocket 0.2.2 | MIT | T401
+zopfli 0.8.4 | Apache-2.0 | T402
+zrip 0.8.16 | MIT | T403
+zrip-core 0.11.1 | MIT (standard MIT text: the package ships no license file) | T404
+zrip-decode 0.8.13 | MIT (standard MIT text: the package ships no license file) | T405
+zrip-encode 0.9.4 | MIT (standard MIT text: the package ships no license file) | T406
+zruntime 0.2.5 | MIT | T407
+zune-core 0.5.3 | MIT OR Apache-2.0 OR Zlib | T39, T408, T409
+zune-jpeg 0.5.15 | MIT OR Apache-2.0 OR Zlib | T39, T408, T409
+zvariant 4.2.0 | MIT | T394
+zvariant 5.15.1 | MIT | T394
+zvariant_derive 4.2.0 | MIT | T394
+zvariant_derive 5.15.1 | MIT | T394
 zvariant_utils 2.1.0 | MIT | T3
 zvariant_utils 4.2.0 | MIT | T3
 
@@ -686,38 +696,38 @@ zvariant_utils 4.2.0 | MIT | T3
 Interface (npm packages)
 ==============================================================================
 
-@fontsource/inter 5.3.0 | OFL-1.1 | T408
-@fontsource/inter-tight 5.3.0 | OFL-1.1 | T409
-@jridgewell/gen-mapping 0.3.13 | MIT | T410
-@jridgewell/remapping 2.3.5 | MIT | T410
-@jridgewell/resolve-uri 3.1.2 | MIT | T411
-@jridgewell/sourcemap-codec 1.6.0 | MIT | T410
-@jridgewell/trace-mapping 0.3.31 | MIT | T410
-@sveltejs/acorn-typescript 1.0.13 | MIT | T412
-@tauri-apps/api 2.12.5 | Apache-2.0 OR MIT | T119, T342
-@types/estree 1.0.10 | MIT | T387
-acorn 8.19.0 | MIT | T413
-aria-query 5.3.1 | Apache-2.0 | T414
-axobject-query 4.1.0 | Apache-2.0 | T414
-clsx 2.1.1 | MIT | T415
-devalue 6.0.4 | MIT | T416
-esm-env 1.2.2 | MIT | T417
-esrap 2.4.2 | MIT | T418
-is-reference 3.0.3 | MIT (standard MIT text: the package ships no license file) | T419
-locate-character 3.0.0 | MIT (standard MIT text: the package ships no license file) | T419
-magic-string 1.4.5 | MIT | T420
+@fontsource/inter 5.3.0 | OFL-1.1 | T410
+@fontsource/inter-tight 5.3.0 | OFL-1.1 | T411
+@jridgewell/gen-mapping 0.3.13 | MIT | T412
+@jridgewell/remapping 2.3.5 | MIT | T412
+@jridgewell/resolve-uri 3.1.2 | MIT | T413
+@jridgewell/sourcemap-codec 1.6.0 | MIT | T412
+@jridgewell/trace-mapping 0.3.31 | MIT | T412
+@sveltejs/acorn-typescript 1.0.13 | MIT | T414
+@tauri-apps/api 2.12.5 | Apache-2.0 OR MIT | T119, T343
+@types/estree 1.0.10 | MIT | T388
+acorn 8.19.0 | MIT | T415
+aria-query 5.3.1 | Apache-2.0 | T416
+axobject-query 4.1.0 | Apache-2.0 | T416
+clsx 2.1.1 | MIT | T417
+devalue 6.0.4 | MIT | T418
+esm-env 1.2.2 | MIT | T419
+esrap 2.4.2 | MIT | T420
+is-reference 3.0.3 | MIT (standard MIT text: the package ships no license file) | T421
+locate-character 3.0.0 | MIT (standard MIT text: the package ships no license file) | T421
+magic-string 1.4.5 | MIT | T422
 pdfjs-dist 4.10.38 | Apache-2.0 | T119
-svelte 5.59.2 | MIT | T421
-zimmerframe 1.1.5 | MIT | T422
+svelte 5.59.2 | MIT | T423
+zimmerframe 1.1.5 | MIT | T424
 
 ==============================================================================
 Other components
 ==============================================================================
 
-Barlow Condensed font (Néon theme) | OFL-1.1 | T423
-ES-DE system definitions and find rules (catalog/) 3.5.0 | MIT | T424
-rcheevos submodule | MIT | T425
-SDL 3 bundled library | Zlib | T426
+Barlow Condensed font (Néon theme) | OFL-1.1 | T425
+ES-DE system definitions and find rules (catalog/) 3.5.0 | MIT | T426
+rcheevos submodule | MIT | T427
+SDL 3 bundled library | Zlib | T428
 
 ==============================================================================
 License texts
@@ -7031,6 +7041,9 @@ DEALINGS IN THE SOFTWARE.
 
 Copyright (c) 2016-2021 isis agora lovecruft. All rights reserved.
 Copyright (c) 2016-2021 Henry de Valence. All rights reserved.
+Copyright (c) 2022-2026 Tony Arcieri. All rights reserved.
+Copyright (c) 2022-2026 Michael Rosenberg. All rights reserved.
+Copyright (c) 2025-2026 The Beneficial AI Foundation. All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -18784,6 +18797,30 @@ SOFTWARE.
 
 ----- T324 ----------------------------------------------------------------------
 
+MIT License
+
+Copyright (c) 2017-2023 Brian Warner
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+----- T325 ----------------------------------------------------------------------
+
 The MIT License (MIT)
 
 Copyright (c) 2014 Mathijs van de Nes
@@ -18806,7 +18843,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ T325 ----------------------------------------------------------------------
+----- T326 ----------------------------------------------------------------------
 
 MIT License
 
@@ -18830,7 +18867,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ T326 ----------------------------------------------------------------------
+----- T327 ----------------------------------------------------------------------
 
 Copyright (c) 2017 Robert Grosse
 
@@ -18858,7 +18895,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
------ T327 ----------------------------------------------------------------------
+----- T328 ----------------------------------------------------------------------
 
 MIT License
 
@@ -18882,7 +18919,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ T328 ----------------------------------------------------------------------
+----- T329 ----------------------------------------------------------------------
 
 The MIT License (MIT)
 
@@ -18908,7 +18945,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ T329 ----------------------------------------------------------------------
+----- T330 ----------------------------------------------------------------------
 
 MIT License
 
@@ -18932,7 +18969,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ T330 ----------------------------------------------------------------------
+----- T331 ----------------------------------------------------------------------
 
 Copyright (c) 2016-2017 Isis Agora Lovecruft, Henry de Valence. All rights reserved.
 Copyright (c) 2016-2024 Isis Agora Lovecruft. All rights reserved.
@@ -18964,7 +19001,7 @@ LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
 NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
------ T331 ----------------------------------------------------------------------
+----- T332 ----------------------------------------------------------------------
 
 Apache License
                            Version 2.0, January 2004
@@ -19168,7 +19205,7 @@ Apache License
    See the License for the specific language governing permissions and
    limitations under the License.
 
------ T332 ----------------------------------------------------------------------
+----- T333 ----------------------------------------------------------------------
 
 Copyright (c) 2023 The swift-rs Developers
 
@@ -19190,13 +19227,13 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ T333 ----------------------------------------------------------------------
+----- T334 ----------------------------------------------------------------------
 
 This project is dual-licensed under the terms of the MIT and Apache (version 2.0) licenses.
 
 Copyright (c) 2014 Chris Morgan and the Teepee project developers
 
------ T334 ----------------------------------------------------------------------
+----- T335 ----------------------------------------------------------------------
 
 Copyright (c) 2014 Chris Morgan and the Teepee project developers
 
@@ -19224,7 +19261,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
------ T335 ----------------------------------------------------------------------
+----- T336 ----------------------------------------------------------------------
 
 Copyright 2016 Nika Layzell
 
@@ -19234,7 +19271,7 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
------ T336 ----------------------------------------------------------------------
+----- T337 ----------------------------------------------------------------------
 
 The MIT License (MIT)
 
@@ -19258,7 +19295,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ T337 ----------------------------------------------------------------------
+----- T338 ----------------------------------------------------------------------
 
 Copyright (c) 2024 Mullvad VPN AB
 
@@ -19286,7 +19323,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
------ T338 ----------------------------------------------------------------------
+----- T339 ----------------------------------------------------------------------
 
 SPDXVersion: SPDX-2.1
 DataLicense: CC0-1.0
@@ -19307,7 +19344,7 @@ PackageDownloadLocation: git+https://github.com/tauri-apps/tao.git
 PackageDownloadLocation: git+ssh://github.com/tauri-apps/tao.git
 Creator: Person: Daniel Thompson-Yvetot
 
------ T339 ----------------------------------------------------------------------
+----- T340 ----------------------------------------------------------------------
 
 MIT License
 
@@ -19331,7 +19368,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ T340 ----------------------------------------------------------------------
+----- T341 ----------------------------------------------------------------------
 
 SPDXVersion: SPDX-2.1
 DataLicense: CC0-1.0
@@ -19353,7 +19390,7 @@ PackageDownloadLocation: git+https://github.com/tauri-apps/tao.git
 PackageDownloadLocation: git+ssh://github.com/tauri-apps/tao.git
 Creator: Person: Daniel Thompson-Yvetot
 
------ T341 ----------------------------------------------------------------------
+----- T342 ----------------------------------------------------------------------
 
 Copyright (c) The tar-rs Project Contributors
 
@@ -19381,7 +19418,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
------ T342 ----------------------------------------------------------------------
+----- T343 ----------------------------------------------------------------------
 
 MIT License
 
@@ -19405,7 +19442,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ T343 ----------------------------------------------------------------------
+----- T344 ----------------------------------------------------------------------
 
 SPDXVersion: SPDX-2.1
 DataLicense: CC0-1.0
@@ -19428,7 +19465,7 @@ PackageDownloadLocation: git+https://github.com/tauri-apps/tauri.git
 PackageDownloadLocation: git+ssh://github.com/tauri-apps/tauri.git
 Creator: Person: Daniel Thompson-Yvetot
 
------ T344 ----------------------------------------------------------------------
+----- T345 ----------------------------------------------------------------------
 
 MIT License
 
@@ -19452,7 +19489,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ T345 ----------------------------------------------------------------------
+----- T346 ----------------------------------------------------------------------
 
 SPDXVersion: SPDX-2.1
 DataLicense: CC0-1.0
@@ -19474,7 +19511,7 @@ PackageDownloadLocation: git+https://github.com/tauri-apps/winrt-notification.gi
 PackageDownloadLocation: git+ssh://github.com/tauri-apps/winrt-notification.git
 Creator: Person: Daniel Thompson-Yvetot
 
------ T346 ----------------------------------------------------------------------
+----- T347 ----------------------------------------------------------------------
 
 Copyright (c) 2015 Steven Allen
 
@@ -19502,7 +19539,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
------ T347 ----------------------------------------------------------------------
+----- T348 ----------------------------------------------------------------------
 
 Copyright (c) 2015 Keegan McAllister
 
@@ -19530,7 +19567,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
------ T348 ----------------------------------------------------------------------
+----- T349 ----------------------------------------------------------------------
 
 Copyright (c) 2015-2021 Oliver Schneider
 
@@ -19546,7 +19583,7 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 
------ T349 ----------------------------------------------------------------------
+----- T350 ----------------------------------------------------------------------
 
 Copyright (c) 2015-2021 Oliver Schneider
 
@@ -19556,7 +19593,7 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
------ T350 ----------------------------------------------------------------------
+----- T351 ----------------------------------------------------------------------
 
 Copyright (c) Jacob Pratt et al.
 
@@ -19578,7 +19615,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ T351 ----------------------------------------------------------------------
+----- T352 ----------------------------------------------------------------------
 
 MIT License
 
@@ -19602,7 +19639,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ T352 ----------------------------------------------------------------------
+----- T353 ----------------------------------------------------------------------
 
 Apache License
                         Version 2.0, January 2004
@@ -19806,7 +19843,7 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 
------ T353 ----------------------------------------------------------------------
+----- T354 ----------------------------------------------------------------------
 
 Copyright (c) 2017 quininer kel
 
@@ -19834,7 +19871,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
------ T354 ----------------------------------------------------------------------
+----- T355 ----------------------------------------------------------------------
 
 Copyright (c) 2019 Tower Contributors
 
@@ -19862,7 +19899,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
------ T355 ----------------------------------------------------------------------
+----- T356 ----------------------------------------------------------------------
 
 Copyright (c) 2019-2021 Tower Contributors
 
@@ -19890,7 +19927,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
------ T356 ----------------------------------------------------------------------
+----- T357 ----------------------------------------------------------------------
 
 Copyright (c) 2019 Tokio Contributors
 
@@ -19918,7 +19955,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
------ T357 ----------------------------------------------------------------------
+----- T358 ----------------------------------------------------------------------
 
 SPDXVersion: SPDX-2.1
 DataLicense: CC0-1.0
@@ -19940,7 +19977,7 @@ PackageDownloadLocation: git+https://github.com/tauri-apps/tray-icon.git
 PackageDownloadLocation: git+ssh://github.com/tauri-apps/tray-icon.git
 Creator: Person: Daniel Thompson-Yvetot
 
------ T358 ----------------------------------------------------------------------
+----- T359 ----------------------------------------------------------------------
 
 Copyright (c) 2018-2023 Sean McArthur
 Copyright (c) 2016 Alex Crichton
@@ -19963,7 +20000,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
------ T359 ----------------------------------------------------------------------
+----- T360 ----------------------------------------------------------------------
 
 MIT License
 
@@ -19987,11 +20024,11 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ T360 ----------------------------------------------------------------------
+----- T361 ----------------------------------------------------------------------
 
 MIT OR Apache-2.0
 
------ T361 ----------------------------------------------------------------------
+----- T362 ----------------------------------------------------------------------
 
 Apache License
                         Version 2.0, January 2004
@@ -20195,7 +20232,7 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 
------ T362 ----------------------------------------------------------------------
+----- T363 ----------------------------------------------------------------------
 
 The MIT License (MIT)
 
@@ -20219,7 +20256,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ T363 ----------------------------------------------------------------------
+----- T364 ----------------------------------------------------------------------
 
 MIT License
 
@@ -20243,7 +20280,7 @@ MIT License
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE
 
------ T364 ----------------------------------------------------------------------
+----- T365 ----------------------------------------------------------------------
 
 UNICODE LICENSE V3
 
@@ -20285,7 +20322,7 @@ not be used in advertising or otherwise to promote the sale, use or other
 dealings in these Data Files or Software without prior written
 authorization of the copyright holder.
 
------ T365 ----------------------------------------------------------------------
+----- T366 ----------------------------------------------------------------------
 
 Licensed under the Apache License, Version 2.0
 <LICENSE-APACHE or
@@ -20295,7 +20332,7 @@ at your option. All files in the project carrying such
 notice may not be copied, modified, or distributed except
 according to those terms.
 
------ T366 ----------------------------------------------------------------------
+----- T367 ----------------------------------------------------------------------
 
 Copyright (c) 2019-2025 RustCrypto Developers
 
@@ -20323,7 +20360,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
------ T367 ----------------------------------------------------------------------
+----- T368 ----------------------------------------------------------------------
 
 // Copyright 2015-2016 Brian Smith.
 //
@@ -20339,7 +20376,7 @@ DEALINGS IN THE SOFTWARE.
 // ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 // OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
------ T368 ----------------------------------------------------------------------
+----- T369 ----------------------------------------------------------------------
 
 MIT License
 
@@ -20363,7 +20400,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ T369 ----------------------------------------------------------------------
+----- T370 ----------------------------------------------------------------------
 
 Copyright Mozilla Foundation
 
@@ -20386,7 +20423,7 @@ limitations under the Licenses.
 Test code is dedicated to the Public Domain when so designated (see
 the individual files for PD/CC0-dedicated sections).
 
------ T370 ----------------------------------------------------------------------
+----- T371 ----------------------------------------------------------------------
 
 Copyright Mozilla Foundation
 
@@ -20431,7 +20468,7 @@ licensed under the Apache License, Version 2.0 <LICENSE-APACHE> or
 <http://www.apache.org/licenses/LICENSE-2.0> or the MIT license
 <LICENSE-MIT> or <http://opensource.org/licenses/MIT>, at your option.
 
------ T371 ----------------------------------------------------------------------
+----- T372 ----------------------------------------------------------------------
 
 Copyright (c) 2016 Joe Wilm
 
@@ -20459,7 +20496,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
------ T372 ----------------------------------------------------------------------
+----- T373 ----------------------------------------------------------------------
 
 Copyright (c) 2014 The Rust Project Developers
 Copyright (c) 2018 Ashley Mannix, Christopher Armstrong, Dylan DPC, Hunar Roop Kahlon
@@ -20488,7 +20525,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
------ T373 ----------------------------------------------------------------------
+----- T374 ----------------------------------------------------------------------
 
 MIT License
 
@@ -20512,7 +20549,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ T374 ----------------------------------------------------------------------
+----- T375 ----------------------------------------------------------------------
 
 Copyright (c) 2018-2019 Sean McArthur
 
@@ -20534,7 +20571,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
------ T375 ----------------------------------------------------------------------
+----- T376 ----------------------------------------------------------------------
 
 Apache License
                            Version 2.0, January 2004
@@ -20738,7 +20775,7 @@ Apache License
    See the License for the specific language governing permissions and
    limitations under the License.
 
------ T376 ----------------------------------------------------------------------
+----- T377 ----------------------------------------------------------------------
 
 MIT License
 
@@ -20762,7 +20799,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ T377 ----------------------------------------------------------------------
+----- T378 ----------------------------------------------------------------------
 
 Copyright (c) 2016 Boucher, Antoni <bouanto@zoho.com>
 Copyright (c) 2017-2021, The Gtk-rs Project Developers.
@@ -20785,7 +20822,7 @@ COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
------ T378 ----------------------------------------------------------------------
+----- T379 ----------------------------------------------------------------------
 
 Copyright (c) 2016 Boucher, Antoni <bouanto@zoho.com>
 
@@ -20806,7 +20843,7 @@ COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
------ T379 ----------------------------------------------------------------------
+----- T380 ----------------------------------------------------------------------
 
 # Community Data License Agreement - Permissive - Version 2.0
 
@@ -20870,7 +20907,7 @@ agreement.
 of Data, including for example machine learning models and models'
 insights.
 
------ T380 ----------------------------------------------------------------------
+----- T381 ----------------------------------------------------------------------
 
 MIT License
 
@@ -20894,7 +20931,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ T381 ----------------------------------------------------------------------
+----- T382 ----------------------------------------------------------------------
 
 MIT License
 
@@ -20918,33 +20955,9 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ T382 ----------------------------------------------------------------------
-
-Copyright (c) 2015-2018 The winapi-rs Developers
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
 ----- T383 ----------------------------------------------------------------------
 
-MIT License
-
-Copyright (c) Peter Atashian
+Copyright (c) 2015-2018 The winapi-rs Developers
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -20968,7 +20981,7 @@ SOFTWARE.
 
 MIT License
 
-Copyright (c) 2020-2022 Tauri Programme within The Commons Conservancy
+Copyright (c) Peter Atashian
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -20990,6 +21003,30 @@ SOFTWARE.
 
 ----- T385 ----------------------------------------------------------------------
 
+MIT License
+
+Copyright (c) 2020-2022 Tauri Programme within The Commons Conservancy
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+----- T386 ----------------------------------------------------------------------
+
 SPDXVersion: SPDX-2.1
 DataLicense: CC0-1.0
 PackageName: window-vibrancy
@@ -21010,7 +21047,7 @@ PackageDownloadLocation: git+https://github.com/tauri-apps/window-vibrancy.git
 PackageDownloadLocation: git+ssh://github.com/tauri-apps/window-vibrancy.git
 Creator: Person: Daniel Thompson-Yvetot
 
------ T386 ----------------------------------------------------------------------
+----- T387 ----------------------------------------------------------------------
 
 Apache License
                            Version 2.0, January 2004
@@ -21214,7 +21251,7 @@ Apache License
    See the License for the specific language governing permissions and
    limitations under the License.
 
------ T387 ----------------------------------------------------------------------
+----- T388 ----------------------------------------------------------------------
 
 MIT License
 
@@ -21238,7 +21275,7 @@ MIT License
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE
 
------ T388 ----------------------------------------------------------------------
+----- T389 ----------------------------------------------------------------------
 
 Permission is hereby granted, free of charge, to any person obtaining
 a copy of this software and associated documentation files (the
@@ -21259,7 +21296,7 @@ LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
------ T389 ----------------------------------------------------------------------
+----- T390 ----------------------------------------------------------------------
 
 Copyright (c) 2015 Igor Shaula
 
@@ -21281,7 +21318,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
------ T390 ----------------------------------------------------------------------
+----- T391 ----------------------------------------------------------------------
 
 MIT License
 
@@ -21305,7 +21342,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ T391 ----------------------------------------------------------------------
+----- T392 ----------------------------------------------------------------------
 
 SPDXVersion: SPDX-2.1
 DataLicense: CC0-1.0
@@ -21328,7 +21365,7 @@ PackageDownloadLocation: git+https://github.com/tauri-apps/wry.git
 PackageDownloadLocation: git+ssh://github.com/tauri-apps/wry.git
 Creator: Person: Daniel Thompson-Yvetot
 
------ T392 ----------------------------------------------------------------------
+----- T393 ----------------------------------------------------------------------
 
 Copyright (c) 2016 Masaki Hara
 
@@ -21338,7 +21375,7 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
------ T393 ----------------------------------------------------------------------
+----- T394 ----------------------------------------------------------------------
 
 Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors
 
@@ -21366,7 +21403,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
------ T394 ----------------------------------------------------------------------
+----- T395 ----------------------------------------------------------------------
 
 Copyright (c) 2026 Zeeshan Ali Khan & zcheapstr contributors
 
@@ -21394,7 +21431,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
------ T395 ----------------------------------------------------------------------
+----- T396 ----------------------------------------------------------------------
 
 Apache License
                            Version 2.0, January 2004
@@ -21598,7 +21635,7 @@ Apache License
    See the License for the specific language governing permissions and
    limitations under the License.
 
------ T396 ----------------------------------------------------------------------
+----- T397 ----------------------------------------------------------------------
 
 Copyright 2019 The Fuchsia Authors.
 
@@ -21625,7 +21662,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
------ T397 ----------------------------------------------------------------------
+----- T398 ----------------------------------------------------------------------
 
 Copyright 2023 The Fuchsia Authors
 
@@ -21653,7 +21690,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
------ T398 ----------------------------------------------------------------------
+----- T399 ----------------------------------------------------------------------
 
 Copyright (c) 2018-2026 The RustCrypto Project Developers
 
@@ -21681,7 +21718,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
------ T399 ----------------------------------------------------------------------
+----- T400 ----------------------------------------------------------------------
 
 (C) 2024 Trifecta Tech Foundation 
 
@@ -21703,7 +21740,35 @@ freely, subject to the following restrictions:
 
 3. This notice may not be removed or altered from any source distribution.
 
------ T400 ----------------------------------------------------------------------
+----- T401 ----------------------------------------------------------------------
+
+Copyright (c) 2026 Zeeshan Ali Khan & zocket contributors
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+----- T402 ----------------------------------------------------------------------
 
 Apache License
                            Version 2.0, January 2004
@@ -21907,7 +21972,7 @@ Apache License
    See the License for the specific language governing permissions and
    limitations under the License.
 
------ T401 ----------------------------------------------------------------------
+----- T403 ----------------------------------------------------------------------
 
 MIT License
 
@@ -21931,7 +21996,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ T402 ----------------------------------------------------------------------
+----- T404 ----------------------------------------------------------------------
 
 MIT License
 
@@ -21955,7 +22020,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ T403 ----------------------------------------------------------------------
+----- T405 ----------------------------------------------------------------------
 
 MIT License
 
@@ -21979,7 +22044,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ T404 ----------------------------------------------------------------------
+----- T406 ----------------------------------------------------------------------
 
 MIT License
 
@@ -22003,7 +22068,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ T405 ----------------------------------------------------------------------
+----- T407 ----------------------------------------------------------------------
 
 Copyright (c) 2026 Zeeshan Ali Khan & zruntime contributors
 
@@ -22037,7 +22102,7 @@ benchmark (`benches/broadcast.rs`) come from the async-broadcast crate
 
 Copyright (c) 2020 Yoshua Wuyts, Stjepan Glavina & Zeeshan Ali Khan
 
------ T406 ----------------------------------------------------------------------
+----- T408 ----------------------------------------------------------------------
 
 MIT License
 
@@ -22061,7 +22126,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ T407 ----------------------------------------------------------------------
+----- T409 ----------------------------------------------------------------------
 
 zlib License
 
@@ -22083,7 +22148,7 @@ freely, subject to the following restrictions:
    misrepresented as being the original software.
 3. This notice may not be removed or altered from any source distribution.
 
------ T408 ----------------------------------------------------------------------
+----- T410 ----------------------------------------------------------------------
 
 Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter) Inter-Italic[opsz,wght].ttf: Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
 
@@ -22179,7 +22244,7 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
------ T409 ----------------------------------------------------------------------
+----- T411 ----------------------------------------------------------------------
 
 Copyright 2022 The Inter Project Authors (https://github.com/rsms/inter-tight) InterTight-Italic[wght].ttf: Copyright 2022 The Inter Project Authors (https://github.com/rsms/inter-tight)
 
@@ -22275,7 +22340,7 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
------ T410 ----------------------------------------------------------------------
+----- T412 ----------------------------------------------------------------------
 
 Copyright 2024 Justin Ridgewell <justin@ridgewell.name>
 
@@ -22297,7 +22362,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ T411 ----------------------------------------------------------------------
+----- T413 ----------------------------------------------------------------------
 
 Copyright 2019 Justin Ridgewell <jridgewell@google.com>
 
@@ -22319,7 +22384,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ T412 ----------------------------------------------------------------------
+----- T414 ----------------------------------------------------------------------
 
 MIT License
 
@@ -22344,7 +22409,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ T413 ----------------------------------------------------------------------
+----- T415 ----------------------------------------------------------------------
 
 MIT License
 
@@ -22368,7 +22433,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
------ T414 ----------------------------------------------------------------------
+----- T416 ----------------------------------------------------------------------
 
 Apache License
 Version 2.0, January 2004
@@ -22572,7 +22637,7 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 
------ T415 ----------------------------------------------------------------------
+----- T417 ----------------------------------------------------------------------
 
 MIT License
 
@@ -22584,7 +22649,7 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
------ T416 ----------------------------------------------------------------------
+----- T418 ----------------------------------------------------------------------
 
 Copyright (c) 2018-19 [these people](https://github.com/rich-harris/devalue/graphs/contributors)
 
@@ -22594,7 +22659,7 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
------ T417 ----------------------------------------------------------------------
+----- T419 ----------------------------------------------------------------------
 
 Copyright 2022 Benjamin McCann
 
@@ -22604,7 +22669,7 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
------ T418 ----------------------------------------------------------------------
+----- T420 ----------------------------------------------------------------------
 
 Copyright (c) 2023-2025 [these people](https://github.com/sveltejs/esrap/graphs/contributors)
 
@@ -22614,7 +22679,7 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
------ T419 ----------------------------------------------------------------------
+----- T421 ----------------------------------------------------------------------
 
 MIT License
 
@@ -22638,7 +22703,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ T420 ----------------------------------------------------------------------
+----- T422 ----------------------------------------------------------------------
 
 Copyright 2018 Rich Harris
 
@@ -22648,7 +22713,7 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
------ T421 ----------------------------------------------------------------------
+----- T423 ----------------------------------------------------------------------
 
 Copyright (c) 2016-2026 [Svelte Contributors](https://github.com/sveltejs/svelte/graphs/contributors)
 
@@ -22658,7 +22723,7 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
------ T422 ----------------------------------------------------------------------
+----- T424 ----------------------------------------------------------------------
 
 MIT License
 
@@ -22682,7 +22747,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ T423 ----------------------------------------------------------------------
+----- T425 ----------------------------------------------------------------------
 
 Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
 
@@ -22778,7 +22843,7 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
------ T424 ----------------------------------------------------------------------
+----- T426 ----------------------------------------------------------------------
 
 `catalog/systems.json` (the launch commands, labels and extensions) and
 `catalog/find_rules/{windows,macos,linux,android}.xml` are derived from ES-DE 3.5.0's system
@@ -22806,7 +22871,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
------ T425 ----------------------------------------------------------------------
+----- T427 ----------------------------------------------------------------------
 
 MIT License
 
@@ -22830,7 +22895,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ T426 ----------------------------------------------------------------------
+----- T428 ----------------------------------------------------------------------
 
 Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
   

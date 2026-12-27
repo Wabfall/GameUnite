@@ -49,9 +49,28 @@ The main script went from 1.75 to 0.50 MB: each language and the manual reader (
 
 ### Seen, not changed
 
-- The grid is drawn at 50 to 53 images a second where November had 60, with the main thread as free as before: the time goes into drawing, by the processor in this bench. To look at on a PC with a graphics card first.
+- The grid is drawn at 50 to 53 images a second where November had 60, with the main thread as free as before: the time goes into drawing, by the processor in this bench. A PC with a graphics card keeps 60 (below).
 - Each start resolves the library roots three times (`roots:` lines in the log, under a millisecond each here). On a network share or Android's storage access framework, each one lists folders again.
 - The home's backdrops (1280 px) add up in the compositor's image cache while browsing, purgeable.
+
+## 27 December 2026, Windows with a graphics card
+
+Ryzen 9 9950X, GeForce RTX 5070, 32 GB, Windows 11, a 2500×1600 screen at 60 Hz. The real WebView2, the same generated library. "After" is the code of rc.11; one run each, three warm starts in it.
+
+| Measure | rc.10 | After | Budget |
+|---|---|---|---|
+| Cold start → covers on screen | 14.3 s | 11.8 s | — |
+| Warm start → covers on screen, second and third | 1.95 s | 0.66 s | < 2 s ✓ |
+| Home, every row at the pad's repeat rate | 59 fps, 5 frames over 33 ms | 59 fps, 7 frames over 33 ms | 60 fps ✓ |
+| 1,000-game grid held down to the end | 60 fps, longest frame 17 ms | 60 fps, longest frame 18 ms | 60 fps ✓ |
+| Same, back to the top | 60 fps | 60 fps | 60 fps ✓ |
+| Core at rest | 57 MB | 59 MB | — |
+| Renderer, home at rest | 142 MB | 146 MB | < 400 MB ✓ |
+| Renderer, bottom of the grid | 279 MB | 261 MB | < 400 MB ✓ |
+
+With a graphics card the grid keeps every frame, and its covers live in the card's memory: the renderer stays under its budget to the bottom of the list. The grid's slower frames above and below are those of machines that draw with their processor.
+
+The cold start is the very first one: it reads 3,000 games and makes their thumbnails.
 
 ## 17 November 2026, macOS (bridge)
 
@@ -94,7 +113,7 @@ So the 400 MB budget holds at rest and while browsing the home; a deep scroll in
 
 ### Still to measure
 
-- Windows on a real PC (`npm run perf:build` then `npm run perf`), on the RTX 5070 and on a UHD 630: the frame times and memory that the budget is about. The run below is on a machine without a graphics card. The measurement of 12 November (416 MB for the renderer at rest on the home) predates the fixed thumbnail sizes and this layer fix.
+- Windows with a modest graphics chip (UHD 630): between the RTX 5070 above and the machine without a graphics card below.
 - macOS's WKWebView and Linux's WebKitGTK: not reachable by the bench (no DevTools protocol); Activity Monitor on the real app while browsing.
 - Window creation and WebView start, which the bridge does not include in the startup times.
 
