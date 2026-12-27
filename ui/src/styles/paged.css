@@ -1199,6 +1199,10 @@
   gap: 64px;
 }
 :root[data-format="salon"] .pg-facts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+/* Larger texts: each column as wide as what it says. */
+:root[data-format="salon"]:where(:not([data-tablet])) .pg-facts {
   grid-template-columns: repeat(3, auto);
 }
 :root[data-format="salon"] body[data-view="game"] .page-back {
