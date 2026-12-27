@@ -541,6 +541,7 @@ export const setupEmulators: EmulatorsInfo = {
     guided: false,
     configureOnly: false,
     emulator: system === "psx" ? "duckstation" : "retroarch",
+    emulatorName: system === "psx" ? "DuckStation" : "RetroArch",
     note: "",
     channels: i >= 3 ? [{ channel: "apk", version: "1.22.2" }] : [],
     core: null,

@@ -140,6 +140,11 @@ pub fn system_list(app: AppHandle) -> CmdResult<Vec<SystemEntry>> {
 }
 
 #[tauri::command(async)]
+pub fn system_names(app: AppHandle) -> CmdResult<std::collections::BTreeMap<String, String>> {
+    app.state::<AppState>().system_names().map_err(err)
+}
+
+#[tauri::command(async)]
 pub fn import_warnings(app: AppHandle) -> Vec<String> {
     app.state::<AppState>().import_warnings()
 }

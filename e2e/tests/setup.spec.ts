@@ -64,6 +64,20 @@ test.describe("première installation", () => {
     }
   });
 
+  test("les consoles trouvées ont leur nom avant même le premier import", async ({ gu }) => {
+    await expect(gu.view.locator(".setup-intro h1")).toHaveText(/\S/, { timeout: 20_000 });
+    const roms = gu.view.locator('[data-screen="roms"]');
+    for (let i = 0; i < 20 && !(await roms.count()); i++) {
+      await gu.nav("accept");
+      await expect(gu.view.locator("[data-setup-next]:not([disabled])")).toHaveCount(1, { timeout: 60_000 });
+    }
+    // The library is empty: the names do not come from its games.
+    expect(await gu.invoke("systems")).toEqual([]);
+    const found = roms.locator("[data-rom] small").first();
+    await expect(found).toContainText("Nintendo SNES (Super Nintendo) · 1");
+    await expect(found).toContainText("Nintendo Game Boy Advance · 1");
+  });
+
   test("un clic sur « Continuer » avance d'un écran, sans Options ni Surprends-moi", async ({ gu }) => {
     const title = gu.view.locator(".setup-intro h1");
     await expect(title).toHaveText(/\S/, { timeout: 20_000 });

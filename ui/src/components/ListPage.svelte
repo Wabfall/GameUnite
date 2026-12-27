@@ -19,6 +19,7 @@
   import { jumpFrom, letterMarks, markAt, type Mark } from "../lib/letters";
   import { registerList, unregisterList, type ListCtl } from "../lib/listctl";
   import { art } from "../lib/media";
+  import { loadSystemNames, systemName } from "../lib/names.svelte";
   import { ui } from "../lib/ui.svelte";
   import LetterJump from "./LetterJump.svelte";
   import Poster from "./Poster.svelte";
@@ -66,6 +67,10 @@
   const ruled = $derived(marks.length > 1 && !(ui.phone && bySystem && list.length <= FEW));
   const current = $derived(markAt(marks, focusIndex)?.letter ?? null);
   const sysNames = $derived(new Map(list.map((g) => [g.systemId, g.systemName] as const)));
+  // A console without a result is not in the list, and its name is in the filter's.
+  $effect(() => {
+    if (filter.systems.some((id) => !sysNames.has(id))) void untrack(loadSystemNames);
+  });
   const total = $derived(counts.all ?? list.length);
 
   let seq = 0;
@@ -268,7 +273,7 @@
       <div class="meta">
         <span class="sort-line">{t("sort.label", { sort: sortLabel(sort) })}</span>
         {#if custom}<span class="dot">
-            {t("filter.label", { desc: describeFilter(filter, (id) => sysNames.get(id) ?? id) })}
+            {t("filter.label", { desc: describeFilter(filter, (id) => sysNames.get(id) ?? systemName(id)) })}
           </span>{/if}
         {#if preset !== "all" && status === "ready"}<span class="dot">{plural("meta.games", list.length)}</span>{/if}
       </div>

@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { api } from "../../lib/api";
   import { plural, t } from "../../lib/i18n";
+  import { loadSystemNames, systemName } from "../../lib/names.svelte";
   import { ui } from "../../lib/ui.svelte";
 
   type Candidate = { path: string; system: string | null; counts: Record<string, number> };
@@ -19,15 +20,7 @@
   const picked = $derived((answers.rootsSaf ?? []) as { path: string; tree: string; system: string | null }[]);
   const extra = $derived((answers.extraPaths ?? []) as string[]);
 
-  /** Console names as people say them (« Super Nintendo », not `snes`). */
-  let names = $state<Record<string, string>>({});
-  onMount(() => {
-    void api
-      .systems()
-      .then((rows) => (names = Object.fromEntries(rows.map((r) => [r.id, r.fullName || r.name]))))
-      .catch(() => {});
-  });
-  const nameOf = (id: string) => names[id] ?? id.toUpperCase();
+  onMount(() => void loadSystemNames());
 
   function selected(path: string): boolean {
     return (answers.roots ?? []).some((r: { path: string }) => r.path === path);
@@ -45,7 +38,7 @@
     const parts = Object.entries(c.counts ?? {})
       .filter(([, n]) => n > 0)
       .sort((a, b) => b[1] - a[1]);
-    const shown = parts.slice(0, 4).map(([s, n]) => `${nameOf(s)} · ${n}`);
+    const shown = parts.slice(0, 4).map(([s, n]) => `${systemName(s)} · ${n}`);
     if (parts.length > 4) shown.push(`+${parts.length - 4}`);
     return shown.join("  ·  ");
   }
@@ -167,7 +160,7 @@
             tabindex="-1"
             onclick={() => toggleSystem(id)}
           >
-            {nameOf(id)}
+            {systemName(id)}
           </button>
         {/each}
       </div>

@@ -191,6 +191,8 @@ export const api = {
   remapPad: (kind: string, action: string, btn: string) => invoke<InputMap>("remap_pad", { kind, action, btn }),
   resetPad: (kind: string) => invoke<InputMap>("reset_pad", { kind }),
   systemList: () => invoke<SystemEntry[]>("system_list"),
+  /** Id → full name of every console, with games or not. */
+  systemNames: () => invoke<Record<string, string>>("system_names"),
   rootsList: () => invoke<RootRow[]>("roots_list"),
   /** RetroBat, LaunchBox, Pegasus and Playnite found on this PC. */
   frontendsDetect: () => invoke<FrontendRow[]>("frontends_detect"),

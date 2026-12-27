@@ -378,6 +378,18 @@ fn settings_change_by_path_and_hidden_consoles() {
 }
 
 #[test]
+fn a_console_without_games_has_its_name() {
+    let (_tmp, s) = state();
+    assert!(!s.system_list().unwrap().iter().any(|x| x.id == "n3ds"));
+    let names = s.system_names().unwrap();
+    assert_eq!(names["n3ds"], "Nintendo 3DS");
+    // One with games has the same name as in the lists.
+    for entry in s.system_list().unwrap() {
+        assert_eq!(names[&entry.id], entry.full_name);
+    }
+}
+
+#[test]
 fn remapping_a_pad_swaps_buttons() {
     let (_tmp, s) = state();
     let m = s.remap_pad("xbox", "favorite", "west").unwrap();

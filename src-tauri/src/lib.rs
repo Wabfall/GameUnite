@@ -284,6 +284,7 @@ pub fn run() {
             commands::settings::remap_pad,
             commands::settings::reset_pad,
             commands::library::system_list,
+            commands::library::system_names,
             commands::roots::roots_list,
             commands::roots::root_add,
             commands::roots::root_remove,

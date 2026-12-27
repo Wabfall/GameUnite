@@ -4,6 +4,7 @@ import {
   availableWays,
   defaultAnswers,
   detectedWays,
+  emulatorLine,
   firstScreen,
   foundWays,
   hasExisting,
@@ -104,6 +105,21 @@ describe("setup ways of playing", () => {
     expect(hasExisting({ found: false, games: 0, frontends: [] })).toBe(false);
     expect(hasExisting({ found: false, frontends: [{ kind: "pegasus", dir: "E:\\roms" }] })).toBe(true);
     expect(hasExisting({ found: true, games: 0 })).toBe(true);
+  });
+});
+
+describe("the emulator of a console", () => {
+  const line = { emulatorName: "DuckStation", note: "Its author does not allow repackaging" };
+
+  it("is said by its name, with the system files still missing", () => {
+    expect(emulatorLine(line, false)).toBe("DuckStation");
+    expect(emulatorLine(line, false, ["scph5502.bin"])).toBe("DuckStation · scph5502.bin");
+    expect(emulatorLine({ emulatorName: null, note: "" }, false)).toBe("—");
+  });
+
+  it("is on Android the apps that run it, the ones GameUnite does not install too", () => {
+    expect(emulatorLine({ emulatorName: null, note: "DraStic, melonDS" }, true)).toBe("DraStic, melonDS");
+    expect(emulatorLine({ emulatorName: "RetroArch", note: "" }, true)).toBe("RetroArch");
   });
 });
 

@@ -14,6 +14,7 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 ### Fixed
 
 - The command line answers in English everywhere.
+- Consoles and emulators are shown by their name everywhere. The first start listed the games it found under "SNES" or "N3DS", and some missing emulators under their internal name.
 
 ### Security
 

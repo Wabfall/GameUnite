@@ -3,7 +3,6 @@
   import { invoke } from "@tauri-apps/api/core";
   import { api, events } from "../lib/api";
   import type { EmulatorRow } from "../lib/bindings/EmulatorRow";
-  import type { SystemEntry } from "../lib/bindings/SystemEntry";
   import {
     androidChannels,
     candidateOption,
@@ -20,11 +19,11 @@
     type SheetAction,
   } from "../lib/emulators";
   import { t } from "../lib/i18n";
+  import { loadSystemNames, systemName } from "../lib/names.svelte";
   import { ui } from "../lib/ui.svelte";
 
   let { id = null }: { id?: string | null } = $props();
   let rows = $state<EmulatorRow[]>([]);
-  let systems = $state<SystemEntry[]>([]);
   let failed = $state(false);
   /** The list is drawn whole: a pad starts on the first emulator, not on what is under them. */
   let loaded = $state(false);
@@ -34,9 +33,6 @@
   type Gatekeeper = { id: string; name: string; bundle: string; status: string };
   let gatekeeper = $state<Gatekeeper | null>(null);
 
-  /** The consoles by name, never by the id of their folder. */
-  const names = $derived(new Map(systems.map((s) => [s.id, s.fullName] as const)));
-
   const DOMAINS = ["pads", "quality", "cheevos"] as const;
   const row = $derived(id ? (rows.find((r) => r.id === id) ?? null) : null);
   const pending = $derived(withUpdates(rows));
@@ -45,9 +41,8 @@
 
   async function load() {
     try {
-      const [list, known] = await Promise.all([api.emulators(), api.systemList().catch(() => systems)]);
+      const [list] = await Promise.all([api.emulators(), loadSystemNames()]);
       rows = sortRows(list);
-      systems = known;
       failed = false;
     } catch {
       failed = true;
@@ -234,7 +229,7 @@
 {#snippet line(r: EmulatorRow)}
   {@const quick = quickInstall(r, android)}
   {@const note = rowNote(r)}
-  {@const known = r.systems.map((s) => names.get(s) ?? s).join(", ")}
+  {@const known = r.systems.map(systemName).join(", ")}
   <div class="set-row">
     <button class="fx set-item" data-emu={r.id} tabindex="-1" onclick={() => openRow(r)}>
       <span class="two">
