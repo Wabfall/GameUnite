@@ -1,0 +1,53 @@
+name: Speed
+# The performance bench on Windows (docs/performance.md): the app's own WebView2, on a runner
+# without a graphics card. Start-up times and main-thread work are meaningful there; frame times
+# are those of a software renderer. Never a required check.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ["e2e/perf/**", ".github/workflows/perf.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: perf-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            ui/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: perf
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: npm ci
+      - run: npm ci --prefix ui
+      - run: npm run perf:build
+      - run: npm run perf
+      - name: Summary
+        if: always()
+        shell: bash
+        run: |
+          for f in target/perf/*.json; do
+            { echo '```json'; head -c 60000 "$f"; echo; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          done
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: perf-windows
+          path: target/perf/*.json
+          retention-days: 30

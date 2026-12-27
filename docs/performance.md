@@ -69,6 +69,27 @@ So the 400 MB budget holds at rest and while browsing the home; a deep scroll in
 
 ### Still to measure
 
-- Windows with the real WebView2 (`npm run perf:build` then `npm run perf` on the PC), on the RTX 5070 and on a UHD 630: the frame times and memory that the budget is about. The measurement of 12 November (416 MB for the renderer at rest on the home) predates the fixed thumbnail sizes and this layer fix.
+- Windows on a real PC (`npm run perf:build` then `npm run perf`), on the RTX 5070 and on a UHD 630: the frame times and memory that the budget is about. The run below is on a machine without a graphics card. The measurement of 12 November (416 MB for the renderer at rest on the home) predates the fixed thumbnail sizes and this layer fix.
 - macOS's WKWebView and Linux's WebKitGTK: not reachable by the bench (no DevTools protocol); Activity Monitor on the real app while browsing.
 - Window creation and WebView start, which the bridge does not include in the startup times.
+
+## 27 December 2026, Windows (GitHub runner)
+
+The real WebView2, optimised build, same generated library. The machine is GitHub's `windows-latest`: shared processor, no graphics card, so every frame is drawn by the processor. Read it as a floor, not as what a gaming PC does. The `Speed` workflow (`.github/workflows/perf.yml`) runs it again, by hand or when the bench changes.
+
+| Measure | Result | Budget |
+|---|---|---|
+| Import of 3,000 games, first start | 4.0 s | — |
+| Import again, nothing changed on disk | 2.4 s | — |
+| Cold start → covers on screen | 13.4 s, of which 5.9 s before the page exists | — |
+| Warm start → covers on screen | 4.1 s, of which 0.6 s before the page exists | < 2 s ✗ on this machine |
+| Home, every row at the pad's repeat rate | 60 fps, no frame over 33 ms, one 52 ms task | 60 fps ✓ |
+| 1,000-game grid held down to the end | 37 fps, 47 frames over 33 ms, no long task, no blank cover | 60 fps ✗ on this machine |
+| Same, back to the top | 42 fps | 60 fps ✗ on this machine |
+| Renderer, home at rest | 176 MB | < 400 MB ✓ |
+| Renderer, bottom of the grid | 726 MB, 271 MB after a memory pressure signal | as on macOS |
+
+What it points to:
+
+- **Warm start.** The page is there after 0.6 s and the first rows only after 4.0 s. The import that runs at every start takes 2.4 s here, and rewrites the 3,000 games although nothing changed. To check: whether the home waits for it, and an import that writes only what differs.
+- **The grid.** No long task and the main thread 37 % busy: the time goes into drawing. To measure again with a graphics card before changing anything.
