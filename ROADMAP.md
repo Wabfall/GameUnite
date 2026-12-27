@@ -1,18 +1,18 @@
 # Roadmap
 
-What comes next, in order, without dates: GameUnite has one maintainer, working on it in the evenings. An idea that is not here is welcome as a [feature request](https://github.com/Wabfall/GameUnite/issues/new/choose).
+What comes next, without dates. An idea that is not here is welcome as a [feature request](https://github.com/Wabfall/GameUnite/issues/new/choose).
 
 ## Now: a first game in ten minutes
 
 - A stranger with a Windows PC, a TV and a controller installs GameUnite and starts a first game without help.
-- What the first players run into comes before any new feature.
 - The 0.5 release.
 
 ## Next
 
 - A signed installer on Windows ([code signing policy](CODE-SIGNING.md)).
 - Devices nobody has tried: Steam Deck, Android handhelds, tablets, Android TV boxes. They need people who own one.
-- Settings for the emulators that have none yet: Flycast, melonDS, MAME, Vita3K, shadPS4.
+- Controllers, shortcuts and picture for the emulators that have none yet: Flycast, melonDS, MAME, Vita3K, shadPS4.
+- More emulators that install in one press.
 - Translations read by native speakers.
 
 ## Later

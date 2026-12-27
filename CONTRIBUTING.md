@@ -2,8 +2,6 @@
 
 Thanks for your interest in GameUnite! It is a young project with one maintainer, so a first report from a device nobody has tried is worth as much as code.
 
-You should get a first answer to an issue or a pull request within a week.
-
 ## Ways to help
 
 **Without writing code**
@@ -38,7 +36,7 @@ You don't need ES-DE or any games to work on GameUnite: `tests/fixtures/` and th
 RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}" HOME="$(mktemp -d)" cargo test --workspace
 ```
 
-Keep code that depends on the system (registry, window focus, folders) in the `platform` module of its crate. The map of the crates is in [architecture](docs/architecture.md), the rest in [building, testing and releasing](docs/building.md).
+Keep code that depends on the system (registry, window focus, folders) in the `platform` module of its crate. How it works inside, and how to add an emulator, a console or a screen, is in the [technical documentation](docs/architecture.md); the rest in [building, testing and releasing](docs/building.md).
 
 ## Checks
 
@@ -74,7 +72,7 @@ End-to-end tests drive the real app on Windows, where they open windows on scree
 - **Commits**: [Conventional Commits](https://www.conventionalcommits.org/) with a scope, for example `feat(launcher): …`, `fix(ui): …`, `docs(design): …`, `test(e2e): …`.
 - **Tests**: new behavior comes with tests. Domain logic belongs in the crates (`crates/gu-*`), which do not depend on Tauri and are easy to unit test.
 - **ES-DE files**: GameUnite must never lose data in an ES-DE install. Writers preserve unknown fields and are tested with a read → write → read round trip.
-- **Design changes**: significant decisions are recorded in [docs/design.md](docs/design.md).
+- **Decisions**: a choice someone could question later is written down in the [decisions](docs/reference/decisions.md).
 
 ## Translations
 

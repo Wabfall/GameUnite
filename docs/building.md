@@ -10,7 +10,7 @@ Requirements: Windows 10/11 or macOS 13+, [Rust stable](https://rustup.rs/) (MSV
 npm ci && npm ci --prefix ui   # once
 npm run tauri dev              # development build with hot reload
 npm run tauri build            # release build and installer (target/release/bundle/nsis/)
- macOS: the universal app and DMG of the release job
+# macOS: the universal app and DMG of the release job
 npm run tauri build -- --target universal-apple-darwin
 ```
 

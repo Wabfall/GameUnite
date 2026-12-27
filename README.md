@@ -22,26 +22,15 @@ It runs on Windows, macOS, Linux and Android. A phone or another computer can al
 
 ## What it does for you
 
-- **Installs the emulators.** 13 open-source emulators on Windows (fewer on macOS, Linux and Android) and the RetroArch cores, each download checked against a known SHA-256 or taken from the system's own store. When a license forbids it (DuckStation), you download the file from the official page and GameUnite does the rest.
-- **Sets them up, and can undo it.** Controllers for players 1 to 4 and the same shortcuts, resolution and widescreen for your graphics card and screen, RetroAchievements. A setting you change by hand is left alone, and `gameunite --release` puts the original files back. Which emulator gets what is [below](#what-is-set-up-in-each-emulator).
+- **Installs the emulators.** Open-source emulators and the RetroArch cores, each download checked against a known SHA-256 or taken from the system's own store. When a license forbids it (DuckStation), you download the file from the official page and GameUnite does the rest.
+- **Sets them up, and can undo it.** Controllers for players 1 to 4 and the same shortcuts, resolution and widescreen for your graphics card and screen, RetroAchievements. A setting you change by hand is left alone, and `gameunite --release` puts the original files back. Which emulator gets what is in the [technical documentation](docs/architecture.md#what-is-set-today).
 - **Finds your games.** Your ROM folders, the stores installed on the PC, the games you own on Steam, GOG and Epic. Covers, descriptions and videos come from ScreenScraper, LaunchBox and libretro.
+- **Stays fast.** 3,000 games at 60 fps, start-up under 2 s with a warm cache: [how it is measured](docs/performance.md).
 - **Stays out of the way.** Favorites, collections, filters, play time, multi-disc games, PDF manuals, a kid mode, a screensaver, themes. Keyboard and mouse work too.
 - **Works with what you have.** Import your [ES-DE](https://es-de.org/) library (metadata, media, collections, play statistics), and write changes back to it if you want. Scripts and a [command line](docs/usage.md) for the rest.
 - **Speaks 14 languages.** All but English and French were translated by AI agents and say "beta" until a native speaker has read them. [Could that be you?](CONTRIBUTING.md#translations)
 
 GameUnite does not download, provide or manage games, ROMs or BIOS files. It only launches what you already own.
-
-### What is set up in each emulator
-
-| Emulator | Controllers | Picture | RetroAchievements |
-| --- | :---: | :---: | :---: |
-| RetroArch, PCSX2, DuckStation, Dolphin | ✓ | ✓ | ✓ |
-| Azahar, Cemu, RPCS3, xemu | ✓ | ✓ | |
-| PPSSPP | | ✓ | ✓ |
-| Xenia Canary | | ✓ | |
-| Flycast, melonDS, MAME, Vita3K, shadPS4 | | | |
-
-The last line starts games with the emulator's own settings. Adding one of them is [a good contribution](CONTRIBUTING.md#ways-to-help).
 
 ## Will it work on my device?
 
@@ -108,7 +97,8 @@ Passwords and keys are kept in the system's credential store (Windows Credential
 
 - [Using GameUnite](docs/usage.md): command line, scripts, collections, settings, themes.
 - [Reference](docs/reference/README.md): what each feature promises, what is out of scope, and why.
-- [Building, testing and releasing](docs/building.md) · [Architecture](docs/architecture.md) · [Design](docs/design.md) · [Performance](docs/performance.md)
+- [Technical documentation](docs/architecture.md): how it works inside, and how to add an emulator, a console or a screen.
+- [Building, testing and releasing](docs/building.md) · [Performance](docs/performance.md) · [Original design](docs/design.md)
 - [Roadmap](ROADMAP.md): what comes next, and what will not.
 
 ## Contributing
