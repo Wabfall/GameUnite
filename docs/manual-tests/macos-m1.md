@@ -8,7 +8,7 @@ and App Nap, Keychain, Login Item, Steam/Epic/GOG paths.
 Done by the agent with a scratch library (`GAMEUNITE_DATA_DIR`), the real ROM folder
 (`~/Games/roms`, 206 games), ES-DE for macOS and the emulators in `/Applications`:
 
-- [x] `cargo test --workspace` (with `HOME` isolated, see README) and `npm --prefix ui test`
+- [x] `cargo test --workspace` (with `HOME` isolated, see `docs/building.md`) and `npm --prefix ui test`
       pass; `cargo clippy --workspace --all-targets -D warnings` is clean.
 - [x] Import: 13 systems and Steam's Crusader Kings III; `check-systems` resolves every system
       whose emulator works here (see below for RetroArch).

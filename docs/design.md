@@ -347,7 +347,7 @@ After v1: macOS and Linux/Steam Deck (v2), Android with intent-based launching (
 - **Rust**: unit tests per crate. Fixtures in `tests/fixtures/`: anonymized excerpts of real `gamelist.xml`, `es_systems.xml`, `es_find_rules.xml`, `custom-*.cfg`, `libraryfolders.vdf`, `appmanifest_*.acf`, Epic manifests, `.m3u`; edge cases (broken XML, corrupt image, unknown fields to preserve, folder game, unknown variables). ES-DE write-back is tested as a round trip (read → write → read: nothing lost, only managed fields change).
 - **UI**: Vitest for the focus engine (grids, offset rows, memory), home composition, filters and i18n (every locale file has every English key with the same placeholders).
 - **Integration**: `gameunite --resolve` and `--import` run on the fixtures in CI.
-- **End-to-end**: Playwright drives the built executable on a generated library (see the README).
+- **End-to-end**: Playwright drives the built executable on a generated library (see [building](building.md#testing)).
 - **Manual**: a checklist per milestone (Xbox, PS4 and Pro Controller pads; game streaming from a laptop and a phone; returning after a game; 3440 × 1440 ultrawide screen and 1080p TV).
 - **CI**: GitHub Actions on Windows: `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`, `npm run check` (svelte-check), `npm test`, Tauri build, end-to-end tests.
 
@@ -478,6 +478,6 @@ If you come from ES-DE, the optional write-back keeps your ES-DE library up to d
 - Capture: core capture mode (8 s at most), the button or key is sent as is; remappable keyboard (`input.keyboard`), Esc, Enter and arrows always active.
 - Glyphs: `input.glyphs` (`auto` or a forced style); hints show the button actually bound (`input_map`).
 - Exit combo: `launch.exitCombo` and `input.exitButtons` (two distinct buttons, Select + Start by default), two presses within 3 s; a press with LB / RB outside the combo does not count.
-- Postponed: "Extra emulator folders" (covered by an ES-DE `es_find_rules.xml`); "UI sounds" done after v1 (README, "Sounds, previews and sleep").
+- Postponed: "Extra emulator folders" (covered by an ES-DE `es_find_rules.xml`); "UI sounds" done after v1 ([usage](usage.md#sounds-previews-and-sleep)).
 - Updates: `tauri-plugin-updater` wired with a signing key, but `updates.enabled` false and `updates.endpoint` empty for now; updater artifacts are not built.
 - Installer: per-user NSIS (`currentUser`, no administrator rights), French and English, WebView2 bootstrapped if missing, published as an artifact by CI.

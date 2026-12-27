@@ -6,6 +6,10 @@
 
 <!-- Unit tests, e2e tests, manual checks (controller, keyboard, streaming, screen size…). -->
 
+## AI tools
+
+<!-- None, or which tool and for what ("Copilot for the tests"). See CONTRIBUTING.md, "AI tools". -->
+
 ## Checklist
 
 - [ ] `cargo fmt`, `cargo clippy -D warnings` and `cargo test --workspace` pass
