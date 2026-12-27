@@ -14,6 +14,9 @@ concurrency:
   group: ci-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 env:
   # No debug info: much faster linking on Windows and a cache several times smaller.
   CARGO_PROFILE_DEV_DEBUG: 0
@@ -26,13 +29,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: ui/package-lock.json
-      - uses: taiki-e/install-action@v2
+      - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
         with:
           tool: typos@1.52.2,taplo@0.10.0,cargo-deny@0.20.2,cargo-machete@0.9.2
       - run: npm ci --prefix ui
@@ -50,35 +53,37 @@ jobs:
       - run: pipx run ruff==0.17.5 check .
       - run: pipx run ruff==0.17.5 format --check .
       - run: cargo machete
-      - run: cargo deny check bans licenses sources
-      # A new RustSec advisory can appear any day, unrelated to the PR: reported, not blocking.
-      - name: cargo deny check advisories
-        continue-on-error: true
-        run: cargo deny check advisories
+      # Known vulnerabilities included: a new one can stop a PR it has nothing to do with, but one
+      # that is only reported is not read. No fix yet: an entry with its reason in deny.toml.
+      - run: cargo deny check
+      - run: npm audit --audit-level=high
+      - run: npm audit --audit-level=high --prefix ui
 
-  # Windows is four kinds of jobs side by side, since the end-to-end tests alone take over nine
+  # Windows is five kinds of jobs side by side, since the end-to-end tests alone take over nine
   # minutes on one runner: the checks (`windows`), the exe under test (`e2e-build`), the tests in
-  # equal parts (`e2e`), and `build`, the one check main requires, which waits for them all.
+  # equal parts (`e2e`), the start on a large library (`startup`), and `build`, the one check main
+  # requires, which waits for them all.
   windows:
     # Draft PRs do not run.
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: |
             package-lock.json
             ui/package-lock.json
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
+          toolchain: stable
           components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           # One cache, written by main only; PRs read it without spending minutes saving their own.
           shared-key: ci
@@ -103,7 +108,7 @@ jobs:
           $cfg = Join-Path $env:RUNNER_TEMP 'no-updater.json'
           '{"bundle":{"createUpdaterArtifacts":false}}' | Set-Content -Encoding utf8NoBOM $cfg
           npm run tauri build -- --config $cfg
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name != 'pull_request'
         with:
           name: gameunite-setup
@@ -116,18 +121,20 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: |
             package-lock.json
             ui/package-lock.json
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: ci-e2e
           save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -135,7 +142,7 @@ jobs:
       - run: npm ci --prefix ui
       # The debug exe, as locally: a release build takes much longer.
       - run: npm run e2e:build
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-exe
           # The exe and the files Tauri puts beside it (SDL3.dll).
@@ -155,14 +162,14 @@ jobs:
       matrix:
         part: [1, 2, 3, 4]
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: package-lock.json
       - run: npm ci
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: e2e-exe
           path: target/debug
@@ -187,7 +194,7 @@ jobs:
         run: Get-Process gameunite, msedgewebview2 -ErrorAction SilentlyContinue | Stop-Process -Force
       # Also when the suite passed: a test that only passed on its retry ("flaky") keeps the
       # trace of its failed attempt (trace: retain-on-failure), the only way to see why.
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.e2e.outcome != 'skipped'
         with:
           name: e2e-report-${{ matrix.part }}
@@ -197,10 +204,42 @@ jobs:
             target/e2e-results
             ${{ runner.temp }}/gu-e2e-*/**/logs/**
 
+  startup:
+    # A large library must show without a wait: a start four times slower went unseen between two
+    # releases. The limit is for this machine (no graphics card, a debug build), not a promise.
+    needs: e2e-build
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: e2e-exe
+          path: target/debug
+      - name: GameUnite starts on 3,000 games
+        shell: bash
+        env:
+          GU_EXE: target/debug/gameunite.exe
+          GU_PERF_WARM_MAX_MS: 6000
+        run: npm run perf:startup
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: startup
+          path: target/perf/*.json
+          if-no-files-found: ignore
+          retention-days: 30
+
   build:
     # `always`: a skipped required check counts as passed, so a failure above must fail here.
     if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
-    needs: [windows, e2e-build, e2e]
+    needs: [windows, e2e-build, e2e, startup]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -209,7 +248,7 @@ jobs:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
           echo "$RESULTS"
-          [ "$RESULTS" = "success success success" ]
+          [ "$RESULTS" = "success success success success" ]
 
   check-unix:
     strategy:
@@ -218,7 +257,7 @@ jobs:
         os: [macos-latest, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
       - name: Linux packages for Tauri
@@ -226,17 +265,18 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libudev-dev libdbus-1-dev
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: |
             package-lock.json
             ui/package-lock.json
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
+          toolchain: stable
           components: clippy
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: npm ci
       - run: npm ci --prefix ui
       - run: npm --prefix ui test
@@ -256,22 +296,24 @@ jobs:
       contents: read
       actions: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
       - name: Linux packages for Tauri
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libudev-dev libdbus-1-dev dbus-daemon xvfb
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: |
             package-lock.json
             ui/package-lock.json
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: ci-gallery
           save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -297,7 +339,7 @@ jobs:
             echo "No gallery of main to compare with yet." >> "$GITHUB_STEP_SUMMARY"
           fi
       - run: npm run reference
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
           name: gallery
@@ -307,12 +349,12 @@ jobs:
             target/gallery/failed
           if-no-files-found: ignore
           retention-days: 90
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: reference
           path: target/reference
           retention-days: 30
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name == 'pull_request'
         with:
           name: gallery-changes
@@ -325,17 +367,17 @@ jobs:
   android-build:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: |
             package-lock.json
             ui/package-lock.json
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "17"
@@ -345,14 +387,15 @@ jobs:
           cache-dependency-path: |
             src-tauri/gen/android/**/*.gradle*
             src-tauri/gen/android/gradle/wrapper/gradle-wrapper.properties
-      - uses: android-actions/setup-android@v4
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
           packages: "platform-tools platforms;android-37.0 build-tools;37.0.0"
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
+          toolchain: stable
           targets: aarch64-linux-android, armv7-linux-androideabi, i686-linux-android, x86_64-linux-android
-      - uses: Swatinem/rust-cache@v2
-      - uses: nttld/setup-ndk@v1
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: nttld/setup-ndk@ed92fe6cadad69be94a966a7ee3271275e62f779 # v1.6.0
         id: ndk
         with:
           ndk-version: r27c
@@ -373,7 +416,7 @@ jobs:
       - name: Unit tests of the Android plugin
         working-directory: src-tauri/gen/android
         run: ./gradlew :gu-android:testDebugUnitTest
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gameunite-android-debug
           path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
@@ -389,14 +432,14 @@ jobs:
     env:
       IMAGE: system-images;android-36;google_apis;x86_64
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      - uses: android-actions/setup-android@v4
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
           packages: "platform-tools emulator"
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: gameunite-android-debug
           path: apk

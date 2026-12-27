@@ -1,0 +1,26 @@
+name: Security
+# The known vulnerabilities of the dependencies, every morning: a new one is known the next day,
+# without waiting for a pull request. GitHub writes to the owner when a scheduled run fails.
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  advisories:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
+        with:
+          tool: cargo-deny@0.20.2
+      - run: cargo deny check advisories
+      - run: npm audit --audit-level=high
+      - run: npm audit --audit-level=high --prefix ui
