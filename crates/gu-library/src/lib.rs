@@ -140,7 +140,7 @@ impl Library {
             return Ok(());
         }
         if let (Some(base), true) = (backup_base, current > 0) {
-            let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
+            let stamp = gu_core::time::stamp();
             let bak = base.with_extension(format!("db.bak-{stamp}"));
             self.conn
                 .execute("VACUUM INTO ?1", [bak.to_string_lossy().into_owned()])?;

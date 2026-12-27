@@ -145,7 +145,7 @@ pub fn run(
 ) -> Found {
     let _ = (rules, espath);
     Found {
-        at: chrono::Utc::now().timestamp(),
+        at: gu_core::time::now(),
         candidates: installed_candidates(paths, settings, &NeverEnv, rules, espath),
     }
 }
@@ -160,7 +160,7 @@ pub fn run_with(
 ) -> Found {
     let already = installed_candidates(paths, settings, env, rules, espath);
     Found {
-        at: chrono::Utc::now().timestamp(),
+        at: gu_core::time::now(),
         candidates: discover(env, &already),
     }
 }

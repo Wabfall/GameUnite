@@ -149,15 +149,7 @@ pub fn want(s: &ScraperSettings, job: &ScrapeJob, t: &ScrapeTarget) -> Want {
 
 /// Local midnight after `now`, plus 5 minutes: when ScreenScraper's day starts again.
 pub fn next_day(now: i64) -> i64 {
-    use chrono::{Local, TimeZone};
-    let Some(today) = Local.timestamp_opt(now, 0).single().map(|d| d.date_naive()) else {
-        return now + 86_400;
-    };
-    today
-        .succ_opt()
-        .and_then(|d| d.and_hms_opt(0, 5, 0))
-        .and_then(|d| d.and_local_timezone(Local).earliest())
-        .map_or(now + 86_400, |d| d.timestamp())
+    gu_core::time::next_day(now, 5).unwrap_or(now + 86_400)
 }
 
 fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {

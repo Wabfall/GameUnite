@@ -7,7 +7,6 @@ publish.workspace = true
 
 [dependencies]
 gu-core.workspace = true
-chrono.workspace = true
 quick-xml.workspace = true
 thiserror.workspace = true
 

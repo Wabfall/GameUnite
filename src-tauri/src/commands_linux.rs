@@ -24,7 +24,7 @@ fn artwork_dir(app: &AppHandle) -> PathBuf {
 pub fn steam_add_shortcut(app: AppHandle) -> Result<u32, String> {
     let steam = gu_app::steam_shortcut::steam_dir().ok_or("Steam is not installed")?;
     let artwork = gu_app::steam_shortcut::Artwork::from_dir(&artwork_dir(&app));
-    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S").to_string();
+    let stamp = gu_core::time::stamp();
     gu_app::steam_shortcut::install(&steam, &current_exe(), &artwork, &stamp)
         .map(|r| r.added as u32)
         .map_err(|e| e.to_string())

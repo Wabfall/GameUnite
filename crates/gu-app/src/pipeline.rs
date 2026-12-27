@@ -1018,7 +1018,7 @@ pub fn run_import_with_steam(
     warnings.extend(more);
     paths.ensure_dirs()?;
     let mut lib = Library::open(&paths.db_path())?;
-    let now = chrono::Utc::now().timestamp();
+    let now = gu_core::time::now();
     let mut report = lib.apply_import(&batch, now)?;
     let updates = crate::stores::cached_updates(&paths.cache_dir);
     lib.set_updates(&updates)?;

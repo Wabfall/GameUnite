@@ -34,7 +34,6 @@ gu-quality.workspace = true
 gu-scraper.workspace = true
 gu-systems.workspace = true
 anyhow.workspace = true
-chrono.workspace = true
 dirs.workspace = true
 hex.workspace = true
 qrcode = { version = "0.15", default-features = false, features = ["svg"] }

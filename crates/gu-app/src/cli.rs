@@ -360,7 +360,7 @@ pub fn run_console(
         }
         CliCommand::Scrape { scope, overwrite } => {
             let lib = Mutex::new(Library::open(&paths.db_path())?);
-            let now = || chrono::Utc::now().timestamp();
+            let now = || gu_core::time::now();
             let scope = parse_scope(&lib.lock().unwrap_or_else(|e| e.into_inner()), scope)?;
             let queued = lib
                 .lock()
@@ -394,13 +394,7 @@ pub fn run_console(
                         }
                     }
                     JobResult::Quota { until } => {
-                        let at = chrono::DateTime::from_timestamp(until, 0)
-                            .map(|d| {
-                                d.with_timezone(&chrono::Local)
-                                    .format("%d/%m %H:%M")
-                                    .to_string()
-                            })
-                            .unwrap_or_default();
+                        let at = gu_core::time::local(until, "%d/%m %H:%M").unwrap_or_default();
                         return Ok(format!("quota reached: the queue resumes after {at}\n"));
                     }
                     JobResult::Empty => return Ok("done\n".into()),
@@ -695,7 +689,7 @@ pub fn run_console(
                         dry_run: true,
                         is_running: &|_: &Path| false,
                         env: &gu_emu::RealDirs,
-                        now: chrono::Utc::now().timestamp(),
+                        now: gu_core::time::now(),
                     },
                 );
                 if report.written.is_empty() && report.by_hand.is_empty() {
@@ -720,7 +714,7 @@ pub fn run_console(
                 &KeyringSecrets,
                 &http,
                 &id,
-                chrono::Utc::now().timestamp(),
+                gu_core::time::now(),
             ) {
                 Ok(n) => Ok(format!("Steam connected: {n} games owned\n")),
                 Err(e) => {
@@ -744,7 +738,7 @@ pub fn run_console(
                         &KeyringSecrets,
                         &http,
                         &id,
-                        chrono::Utc::now().timestamp(),
+                        gu_core::time::now(),
                     ) {
                         Ok(n) => out.push_str(&format!("Steam: {n} owned\n")),
                         Err(e) => out.push_str(&format!("Steam: {e}\n")),

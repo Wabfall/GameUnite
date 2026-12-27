@@ -104,7 +104,7 @@ pub fn migrate(paths: &AppPaths, settings: &Settings, home: &Path) -> anyhow::Re
     };
     let src = load_sources(settings, home, &paths.systems_dir());
     let p = plan(&src.catalog, &defs);
-    let date = chrono::Local::now().format("%Y%m%d").to_string();
+    let date = gu_core::time::local(gu_core::time::now(), "%Y%m%d").unwrap_or_default();
     let report = apply(&p, &paths.systems_dir(), &paths.db_path(), &date)?;
     Ok(report.lines().map(str::to_string).collect())
 }

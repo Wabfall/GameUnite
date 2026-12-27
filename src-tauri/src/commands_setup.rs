@@ -22,7 +22,7 @@ fn err(e: anyhow::Error) -> String {
 }
 
 fn now() -> i64 {
-    chrono::Utc::now().timestamp()
+    gu_core::time::now()
 }
 
 /// A console played with an emulator: not the PC's games, nor Android's.

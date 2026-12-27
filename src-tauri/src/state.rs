@@ -532,7 +532,7 @@ impl AppState {
         self.refresh_tool_lists();
         let pc = self.settings().pc_games;
         if pc.steam && pc.show_owned && creds::steam_key(self.secrets.as_ref()).is_some() {
-            let now = chrono::Utc::now().timestamp();
+            let now = gu_core::time::now();
             if gu_app::stores::needs_refresh(&self.paths.cache_dir, now) {
                 if let (Some(id), Ok(http)) = (
                     gu_app::stores::steam_id(pc.steam_id.as_deref()),
@@ -592,7 +592,7 @@ impl AppState {
         let Some(hosts) = gu_app::remote_client::paired_ids(&dir) else {
             return;
         };
-        let now = chrono::Utc::now().timestamp();
+        let now = gu_core::time::now();
         match locked(&self.lib).keep_remote_hosts(&hosts, now) {
             Ok(0) => {}
             Ok(n) => tracing::info!("{n} games of hosts not paired any more left the library"),
@@ -609,7 +609,7 @@ impl AppState {
         if hosts.is_empty() {
             return;
         }
-        let now = chrono::Utc::now().timestamp();
+        let now = gu_core::time::now();
         // The library is locked for each write only: held during the downloads, it left the
         // interface without a single game until every image of the host had arrived.
         let mut store = |id: &str, games: &[gu_library::RemoteGame]| {
@@ -686,7 +686,7 @@ impl AppState {
             self.secrets.as_ref(),
             http.as_ref(),
             &id,
-            chrono::Utc::now().timestamp(),
+            gu_core::time::now(),
         ) {
             Ok(n) => {
                 *locked(&self.sources) = None;
@@ -765,7 +765,7 @@ impl AppState {
     /// Refreshes the cached Legendary / Heroic answers (same lifetime as the Steam list).
     /// Best effort: the import still runs on the last cache.
     pub fn refresh_tool_lists(&self) {
-        let now = chrono::Utc::now().timestamp();
+        let now = gu_core::time::now();
         let cache = &self.paths.cache_dir;
         if !gu_app::stores::tools_need_refresh(cache, now) {
             return;
@@ -868,7 +868,7 @@ impl AppState {
             install_uri,
             update,
         };
-        let now = chrono::Utc::now().timestamp();
+        let now = gu_core::time::now();
         let started = {
             let mut m = locked(&self.downloads);
             // A failed entry can be retried; a running one is queued once.
@@ -907,7 +907,7 @@ impl AppState {
     }
 
     pub fn resume_tool_downloads_after_game(&self) {
-        if locked(&self.downloads).resume_tools_after_game(chrono::Utc::now().timestamp()) {
+        if locked(&self.downloads).resume_tools_after_game(gu_core::time::now()) {
             self.save_downloads();
             self.wake_downloads();
         }
@@ -968,7 +968,7 @@ impl AppState {
     }
 
     pub fn resume_download(&self, key: &str) {
-        locked(&self.downloads).resume_one(key, chrono::Utc::now().timestamp());
+        locked(&self.downloads).resume_one(key, gu_core::time::now());
         self.save_downloads();
         self.wake_downloads();
     }
@@ -1184,7 +1184,7 @@ impl AppState {
                 r.shape = shapes.get(&r.kind).copied();
             }
         }
-        let now = chrono::Utc::now().timestamp();
+        let now = gu_core::time::now();
         let mut rows = locked(&self.lib).home_rows(&spec, now)?;
         if let Some(pos) = rows.iter().position(|r| r.kind == "cheevos_in_progress") {
             match self.cheevos_home_row(&rows[pos]) {
@@ -1584,7 +1584,7 @@ impl AppState {
             combo: Some(running.combo_flag()),
             session: running.session(),
             count_playtime: cfg.track_playtime,
-            started: chrono::Utc::now().timestamp(),
+            started: gu_core::time::now(),
             intent: running.intent_signal(),
         });
         Ok((running, started))
@@ -1648,7 +1648,7 @@ impl AppState {
             combo: None,
             session: -1,
             count_playtime: false,
-            started: chrono::Utc::now().timestamp(),
+            started: gu_core::time::now(),
             intent,
         });
         Ok((target, stop))
@@ -1709,7 +1709,7 @@ impl AppState {
         };
         match locked(&self.lib).session_end(
             active.session,
-            chrono::Utc::now().timestamp(),
+            gu_core::time::now(),
             exit_code,
             active.count_playtime,
         ) {
@@ -1917,7 +1917,7 @@ impl AppState {
         let mut lib = locked(&self.lib);
         lib.set_play_from(id, location.map(resolve::PlayLocation::key))?;
         // Of several copies, this one is played, and stands for the game in the lists.
-        Ok(lib.choose_copy(id, chrono::Utc::now().timestamp())?)
+        Ok(lib.choose_copy(id, gu_core::time::now())?)
     }
 
     /// Replaces the credential store (Android's Keystore bridge, known once the plugin is up).
@@ -2166,7 +2166,7 @@ impl AppState {
         kinds: Option<Vec<MediaKind>>,
     ) -> anyhow::Result<usize> {
         let ow = overwrite.unwrap_or(self.settings().scraper.overwrite);
-        let now = chrono::Utc::now().timestamp();
+        let now = gu_core::time::now();
         let n = self.edit(|l| l.enqueue_scrape(&scope, ow, kinds.as_deref(), now))?;
         self.wake_scraper();
         Ok(n)
@@ -2174,7 +2174,7 @@ impl AppState {
 
     pub fn scrape_status(&self) -> ScrapeStatus {
         let mut st = locked(&self.scrape).clone();
-        let now = chrono::Utc::now().timestamp();
+        let now = gu_core::time::now();
         {
             let lib = locked(&self.lib);
             st.queued = lib.scrape_queue_len().unwrap_or(0);
@@ -2655,7 +2655,7 @@ impl AppState {
 
     /// S2: the cache is missing or older than a week.
     pub fn discovery_stale(&self) -> bool {
-        let now = chrono::Utc::now().timestamp();
+        let now = gu_core::time::now();
         gu_app::discover::load(&self.paths.emulators_config_dir())
             .is_none_or(|f| now - f.at > 7 * 86_400)
     }
@@ -3345,7 +3345,7 @@ mod tests {
                 .unwrap(),
             1
         );
-        let now = chrono::Utc::now().timestamp();
+        let now = gu_core::time::now();
         assert!(s.scrape_ready(now));
         s.set_scrape_paused(true);
         assert!(!s.scrape_ready(now));

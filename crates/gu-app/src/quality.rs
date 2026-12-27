@@ -121,7 +121,7 @@ fn per_game(
                     h,
                     &cache_dir.join("rpcs3-patch.yml"),
                     &qctx.det.root,
-                    chrono::Utc::now().timestamp(),
+                    gu_core::time::now(),
                 ),
                 None => {
                     std::fs::read_to_string(qctx.det.root.join("patches").join("patch.yml")).ok()

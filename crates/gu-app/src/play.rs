@@ -475,7 +475,7 @@ pub fn start(
         }
         Plan::Remote { .. } => None,
     };
-    let now = chrono::Utc::now().timestamp();
+    let now = gu_core::time::now();
     let session = locked(lib)
         .session_start(target.id, label.as_deref(), now)
         .map_err(|e| undo(fail(FailureKind::Failed, e.to_string())))?;
@@ -609,12 +609,7 @@ impl Running {
         let elapsed = self.started.elapsed();
         let count = cfg.track_playtime && !matches!(status, Status::NeverStarted);
         let totals = locked(lib)
-            .session_end(
-                self.session,
-                chrono::Utc::now().timestamp(),
-                exit_code,
-                count,
-            )
+            .session_end(self.session, gu_core::time::now(), exit_code, count)
             .ok();
         let quick = matches!(self.target.plan, Plan::Command(_))
             && stopping.is_none()
@@ -660,7 +655,7 @@ impl Running {
     fn wait_intent(mut self, lib: &Mutex<Library>, cfg: &PlayConfig) -> Ended {
         let session = self.intent.take().expect("an intent session");
         session.wait();
-        let now = chrono::Utc::now().timestamp();
+        let now = gu_core::time::now();
         let end = session.outcome(cfg.intent_host.as_deref(), session.elapsed(), now);
         let quick = end == IntentEnd::ClosedRightAway;
         let expected = match end {

@@ -777,7 +777,7 @@ pub fn guided_install(app: AppHandle, id: String) -> CmdResult<()> {
     gu_launcher::open_uri(&page).map_err(|e| e.to_string())?;
     app.state::<AppState>().queue_install(InstallJob::Guided {
         id,
-        since: chrono::Utc::now().timestamp() - 5,
+        since: gu_core::time::now() - 5,
     });
     Ok(())
 }

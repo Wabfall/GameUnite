@@ -140,7 +140,7 @@ fn read_platform(
             playtime_s: number(element, "PlayTime").unwrap_or(0),
             last_played: element
                 .child_text("LastPlayedDate")
-                .and_then(|date| iso_datetime(&date)),
+                .and_then(|date| gu_core::time::from_iso(&date)),
             media,
         });
     }
@@ -366,45 +366,6 @@ fn iso_date(value: &str) -> Option<String> {
         }
     }
     (date.len() == 4 && date.bytes().all(|byte| byte.is_ascii_digit())).then(|| date.to_string())
-}
-
-/// ISO 8601 (with or without fractional seconds or an offset) → Unix seconds, local time when
-/// the value carries no offset.
-fn iso_datetime(value: &str) -> Option<i64> {
-    let value = value.trim();
-    if let Ok(datetime) = chrono::DateTime::parse_from_rfc3339(value) {
-        return Some(datetime.timestamp());
-    }
-
-    // Drop LaunchBox's seven-digit fraction (`.0000000`) so the remaining formats stay simple.
-    let cleaned = match value.split_once('.') {
-        Some((before, after)) => {
-            let digits = after.chars().take_while(char::is_ascii_digit).count();
-            if digits > 0 {
-                format!("{before}{}", &after[digits..])
-            } else {
-                value.to_string()
-            }
-        }
-        None => value.to_string(),
-    };
-
-    for format in ["%Y-%m-%dT%H:%M:%S%:z", "%Y-%m-%dT%H:%M:%S%z"] {
-        if let Ok(datetime) = chrono::DateTime::parse_from_str(&cleaned, format) {
-            return Some(datetime.timestamp());
-        }
-    }
-    if let Ok(datetime) = chrono::NaiveDateTime::parse_from_str(&cleaned, "%Y-%m-%dT%H:%M:%S") {
-        return datetime
-            .and_local_timezone(chrono::Local)
-            .earliest()
-            .map(|datetime| datetime.timestamp());
-    }
-    chrono::NaiveDate::parse_from_str(value, "%Y-%m-%d")
-        .ok()
-        .and_then(|date| date.and_hms_opt(0, 0, 0))
-        .and_then(|datetime| datetime.and_local_timezone(chrono::Local).earliest())
-        .map(|datetime| datetime.timestamp())
 }
 
 fn warn(warnings: &mut Vec<String>, message: String) {

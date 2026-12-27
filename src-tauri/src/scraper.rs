@@ -17,7 +17,7 @@ pub fn start(app: AppHandle) {
             let mut changed = 0u32;
             loop {
                 let state = app.state::<AppState>();
-                let now = chrono::Utc::now().timestamp();
+                let now = gu_core::time::now();
                 if !state.scrape_ready(now) {
                     if changed > 0 {
                         let _ = app.emit("library_changed", LibraryChanged::refreshed());

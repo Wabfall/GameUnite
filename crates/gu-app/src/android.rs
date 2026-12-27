@@ -427,7 +427,7 @@ impl IntentSession {
     /// Starts the intent now; the signal is ready before the emulator can come back.
     pub fn start(host: &dyn IntentHost, spec: &IntentSpec) -> Result<Self, String> {
         let started = Instant::now();
-        let started_epoch = chrono::Utc::now().timestamp();
+        let started_epoch = gu_core::time::now();
         host.launch(spec)?;
         Ok(Self {
             package: spec.package.clone(),

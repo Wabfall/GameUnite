@@ -193,7 +193,7 @@ pub fn install_tool(paths: &AppPaths, http: &dyn gu_http::Http, id: &str) -> any
         e,
         &paths.emulators_dir(),
         &mut ins,
-        chrono::Utc::now().timestamp(),
+        gu_core::time::now(),
     )?;
     ins.save(&installs_path(paths))?;
     Ok(())
@@ -235,7 +235,7 @@ pub fn check_updates(
     force: bool,
 ) -> anyhow::Result<Vec<EmulatorUpdate>> {
     use gu_install::live::{self, Live};
-    let now = chrono::Utc::now().timestamp();
+    let now = gu_core::time::now();
     let version = env!("CARGO_PKG_VERSION");
     let mut current = Live::load(&paths.cache_dir);
     if force || !current.is_fresh(now, version) {
@@ -600,7 +600,7 @@ pub fn install_now(paths: &AppPaths, http: &dyn gu_http::Http, id: &str) -> anyh
         e,
         &paths.emulators_dir(),
         &mut ins,
-        chrono::Utc::now().timestamp(),
+        gu_core::time::now(),
     )?;
     ins.save(&installs_path(paths))?;
     enable_all(paths, id)?;
@@ -644,7 +644,7 @@ pub fn guided_now(paths: &AppPaths, id: &str, since: i64) -> anyhow::Result<()> 
         &file,
         &paths.emulators_dir(),
         &mut ins,
-        chrono::Utc::now().timestamp(),
+        gu_core::time::now(),
     )?;
     ins.save(&installs_path(paths))?;
     enable_all(paths, id)?;
