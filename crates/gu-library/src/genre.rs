@@ -2,6 +2,8 @@
 //! come from the languages and habits of the metadata sites, sometimes in the same library.
 
 use gu_core::title::words;
+use std::collections::HashMap;
+use std::sync::LazyLock;
 
 /// Every spelling of a genre, one line per genre. A spelling is searched for inside the genre
 /// texts, so none is short or common enough to be found in another word.
@@ -312,12 +314,19 @@ fn fold(part: &str) -> String {
         .collect()
 }
 
+/// The genre of each folded spelling: folded once, not for every game of the library.
+static BY_SPELLING: LazyLock<HashMap<String, &'static [&'static str]>> = LazyLock::new(|| {
+    let mut map = HashMap::new();
+    for g in GENRES {
+        for s in *g {
+            map.entry(fold(s)).or_insert(*g);
+        }
+    }
+    map
+});
+
 fn group(part: &str) -> Option<&'static [&'static str]> {
-    let k = fold(part);
-    GENRES
-        .iter()
-        .find(|g| g.iter().any(|s| fold(s) == k))
-        .copied()
+    BY_SPELLING.get(&fold(part)).copied()
 }
 
 /// The same text for every spelling of a genre.

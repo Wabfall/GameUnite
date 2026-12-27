@@ -57,14 +57,13 @@ impl Library {
                 .query_map([&query], |r| r.get(0))?
                 .collect::<rusqlite::Result<_>>()?;
             let skip = (offset as usize).saturating_sub(exact.len());
-            for id in self
+            let more: Vec<GameId> = self
                 .loose_search(text, &visible, &exact)?
                 .into_iter()
                 .skip(skip)
                 .take(room)
-            {
-                page.extend(self.summary(id)?);
-            }
+                .collect();
+            page.extend(self.summaries(&more)?);
         }
         Ok(page)
     }
@@ -162,11 +161,8 @@ impl Library {
             })
             .collect();
         scored.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-        scored
-            .into_iter()
-            .take(limit)
-            .filter_map(|(_, gid)| self.summary(gid).transpose())
-            .collect()
+        let best: Vec<i64> = scored.into_iter().take(limit).map(|(_, id)| id).collect();
+        self.summaries(&best)
     }
 }
 

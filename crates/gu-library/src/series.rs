@@ -3,6 +3,7 @@
 //! `Dragon Quest` are not one series. No metadata source needed, so it works on day one.
 
 use gu_core::title::words;
+use std::sync::LazyLock;
 
 /// A series: the name shown, then the words that give it away, folded as `title::words` does.
 pub(crate) struct Series {
@@ -148,12 +149,19 @@ pub(crate) const SERIES: &[Series] = &[
     s("Zelda", &["zelda"]),
 ];
 
+/// The terms of each series between spaces, as they are looked for: whole words only.
+static WHOLE_WORDS: LazyLock<Vec<(&'static Series, Vec<String>)>> = LazyLock::new(|| {
+    let between = |s: &Series| s.terms.iter().map(|t| format!(" {t} ")).collect();
+    SERIES.iter().map(|s| (s, between(s))).collect()
+});
+
 /// The series a title belongs to. `Mario & Sonic` is in both.
 pub(crate) fn of(title: &str) -> impl Iterator<Item = &'static Series> {
     let text = format!(" {} ", words(title).join(" "));
-    SERIES
+    WHOLE_WORDS
         .iter()
-        .filter(move |s| s.terms.iter().any(|t| text.contains(&format!(" {t} "))))
+        .filter(move |(_, terms)| terms.iter().any(|t| text.contains(t)))
+        .map(|(s, _)| *s)
 }
 
 /// The SQL condition of a series' games. No parameter: the terms come from the table above.

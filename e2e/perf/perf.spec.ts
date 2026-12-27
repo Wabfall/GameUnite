@@ -8,7 +8,7 @@
 //
 // Results: target/perf/<date>-<platform>.json and a table on stdout.
 
-import { test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -328,103 +328,133 @@ function coreLog(lib: BigLibrary): string[] {
     .slice(0, 40);
 }
 
-test("performance on a large library", async () => {
-  test.setTimeout(15 * 60_000);
+/**
+ * The longest warm start accepted, in ms (docs/performance.md). Far above what it takes, for slow
+ * runners, and far below what a query that grows with the square of the library costs.
+ */
+const WARM_MAX_MS = Number(process.env.GU_PERF_WARM_MAX_MS ?? 4000);
+
+let root = "";
+let lib: BigLibrary;
+let r: Running | undefined;
+
+test.beforeAll(() => {
+  test.setTimeout(5 * 60_000);
   if (!existsSync(EXE)) throw new Error(`${EXE} is missing: build it first (docs/building.md, "Performance bench")`);
-  const root = mkdtempSync(join(tmpdir(), "gu-perf-"));
-  const lib = makeBigLibrary(root, GAMES);
-  const big = lib.systems[0];
-  let r: Running | undefined;
-  try {
-    // 1. First start: empty thumbnail cache, the import from the gamelists.
-    r = await boot(lib, 9480, `cold start (${lib.games} games, empty thumbnail cache)`);
-    await r.page.waitForTimeout(3000);
-    await memory(r, "home, idle after cold start");
-    await stop(r);
-    r = undefined;
+  root = mkdtempSync(join(tmpdir(), "gu-perf-"));
+  lib = makeBigLibrary(root, GAMES);
+});
 
-    // 2. Second start: thumbnails cached, the database already there.
-    r = await boot(lib, 9481, "warm start");
-    await r.page.waitForTimeout(3000);
-    await memory(r, "home, idle after warm start");
+test.afterEach(async () => {
+  if (r) await stop(r);
+  r = undefined;
+});
 
-    // 3. The home at the pad's pace: along each row, then down.
-    const rows = await r.page.locator(".track > .row").count();
-    await measure(r, `home: ${rows} rows, 15 steps right in each`, async () => {
-      for (let i = 0; i < rows; i++) {
-        await press(r!, "ArrowRight", 15);
-        await press(r!, "ArrowDown", 1);
-      }
-    });
-    await memory(r, "home after browsing every row");
-    await memoryInfra(r, "home after browsing every row");
+test.afterAll(() => {
+  const out = join(__dirname, "..", "..", "target", "perf");
+  mkdirSync(out, { recursive: true });
+  const name = `${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}-${process.platform}`;
+  const report = {
+    date: new Date().toISOString(),
+    platform: process.platform,
+    engine: BRIDGE ? "Chromium (Playwright, headless, through the e2e bridge)" : "WebView2",
+    exe: EXE,
+    games: lib.games,
+    systems: lib.systems.length,
+    results,
+    coreLog: coreLog(lib),
+  };
+  writeFileSync(join(out, `${name}.json`), JSON.stringify(report, null, 2));
+  for (const x of results) console.log(JSON.stringify(x));
+  console.log(`\nreport: ${join(out, `${name}.json`)}`);
+  if (!process.env.GU_PERF_KEEP) rmSync(root, { recursive: true, force: true });
+  else console.log(`library kept in ${root}`);
+});
 
-    // 4. Resting on a game with a preview video (default delay), 8 s.
-    await measure(r, "home: idle 8 s (preview video if the focused game has one)", async () => {
-      await r!.page.waitForTimeout(8000);
-    });
+// `npm run perf:startup` runs this one alone, on every pull request: a start that got four times
+// slower went unseen between two releases.
+test("startup", async () => {
+  test.setTimeout(5 * 60_000);
+  // 1. First start: empty thumbnail cache, the import from the gamelists.
+  r = await boot(lib, 9480, `cold start (${lib.games} games, empty thumbnail cache)`);
+  await r.page.waitForTimeout(3000);
+  await memory(r, "home, idle after cold start");
+  await stop(r);
 
-    // 5. The biggest console's grid, from top to bottom while held.
-    await r.page.locator(`.top [data-tab="systems"]`).click();
-    await r.page.locator(`.view:not([hidden]) [data-sys="${big.id}"]`).first().click();
-    await r.page.locator(".view:not([hidden]) .grid.posters .poster").first().waitFor({ timeout: 30_000 });
-    const cols = await r.page.evaluate(() => {
-      const ps = [...document.querySelectorAll<HTMLElement>(".view:not([hidden]) .grid.posters .poster")];
-      const top = ps[0]?.getBoundingClientRect().top;
-      return ps.filter((p) => p.getBoundingClientRect().top === top).length || 1;
-    });
-    await r.page.waitForTimeout(1500);
-    await memory(r, `${big.id} grid opened (${big.games} games)`);
-    const downs = Math.ceil(big.games / cols);
-    await measure(r, `${big.id} grid: held down to the end (${downs} rows of ${cols})`, async () => {
-      await press(r!, "ArrowDown", downs);
-    });
-    await r.page.waitForTimeout(1500);
-    await memory(r, `${big.id} grid at the end`);
-    await memoryInfra(r, `${big.id} grid at the end`);
-    await measure(r, `${big.id} grid: held up back to the top`, async () => {
-      await press(r!, "ArrowUp", downs);
-    });
-
-    // 6. Back to the home: what the grid leaves behind.
-    await r.page.keyboard.press("Escape");
-    await r.page.waitForTimeout(400);
-    await r.page.locator(`.top [data-tab="home"]`).click();
-    await r.page.waitForTimeout(2000);
-    await memory(r, "home after the grid (systems tab still mounted)");
-    // Is what stays reclaimable? Chromium drops its caches on a memory pressure signal.
-    const mp = await r.browser.newBrowserCDPSession();
-    await mp.send("Memory.simulatePressureNotification", { level: "critical" }).catch(() => {});
-    await mp.detach();
-    const pp = await r.page.context().newCDPSession(r.page);
-    await pp.send("Memory.simulatePressureNotification", { level: "critical" }).catch(() => {});
-    await pp.detach();
-    await r.page.waitForTimeout(2000);
-    await memory(r, "home after the grid, after a memory pressure signal");
-
-    // 7. Search: typing filters 3,000 games.
-    await r.page.locator(`.top [data-tab="search"]`).click();
-    await r.page.waitForTimeout(800);
-    await memory(r, "search tab open");
-  } finally {
-    if (r) await stop(r);
-    const out = join(__dirname, "..", "..", "target", "perf");
-    mkdirSync(out, { recursive: true });
-    const name = `${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}-${process.platform}`;
-    const report = {
-      date: new Date().toISOString(),
-      platform: process.platform,
-      engine: BRIDGE ? "Chromium (Playwright, headless, through the e2e bridge)" : "WebView2",
-      exe: EXE,
-      games: lib.games,
-      systems: lib.systems.length,
-      results,
-      coreLog: coreLog(lib),
-    };
-    writeFileSync(join(out, `${name}.json`), JSON.stringify(report, null, 2));
-    for (const x of results) console.log(JSON.stringify(x));
-    console.log(`\nreport: ${join(out, `${name}.json`)}`);
-    if (!process.env.GU_PERF_KEEP) rmSync(root, { recursive: true, force: true });
-    else console.log(`library kept in ${root}`);
+  // 2. Second start: thumbnails cached, the database already there. The best of three.
+  const warm: number[] = [];
+  for (let i = 0; i < 3; i++) {
+    r = await boot(lib, 9481 + i, "warm start");
+    warm.push(Number(results.at(-1)?.coversOnScreenMs));
+    if (i < 2) await stop(r);
   }
+  await r!.page.waitForTimeout(3000);
+  await memory(r!, "home, idle after warm start");
+  expect(Math.min(...warm), `warm starts: ${warm.join(", ")} ms`).toBeLessThan(WARM_MAX_MS);
+});
+
+test("browsing", async () => {
+  test.setTimeout(15 * 60_000);
+  const big = lib.systems[0];
+  r = await boot(lib, 9490, "start before browsing");
+  await r.page.waitForTimeout(3000);
+
+  // 3. The home at the pad's pace: along each row, then down.
+  const rows = await r.page.locator(".track > .row").count();
+  await measure(r, `home: ${rows} rows, 15 steps right in each`, async () => {
+    for (let i = 0; i < rows; i++) {
+      await press(r!, "ArrowRight", 15);
+      await press(r!, "ArrowDown", 1);
+    }
+  });
+  await memory(r, "home after browsing every row");
+  await memoryInfra(r, "home after browsing every row");
+
+  // 4. Resting on a game with a preview video (default delay), 8 s.
+  await measure(r, "home: idle 8 s (preview video if the focused game has one)", async () => {
+    await r!.page.waitForTimeout(8000);
+  });
+
+  // 5. The biggest console's grid, from top to bottom while held.
+  await r.page.locator(`.top [data-tab="systems"]`).click();
+  await r.page.locator(`.view:not([hidden]) [data-sys="${big.id}"]`).first().click();
+  await r.page.locator(".view:not([hidden]) .grid.posters .poster").first().waitFor({ timeout: 30_000 });
+  const cols = await r.page.evaluate(() => {
+    const ps = [...document.querySelectorAll<HTMLElement>(".view:not([hidden]) .grid.posters .poster")];
+    const top = ps[0]?.getBoundingClientRect().top;
+    return ps.filter((p) => p.getBoundingClientRect().top === top).length || 1;
+  });
+  await r.page.waitForTimeout(1500);
+  await memory(r, `${big.id} grid opened (${big.games} games)`);
+  const downs = Math.ceil(big.games / cols);
+  await measure(r, `${big.id} grid: held down to the end (${downs} rows of ${cols})`, async () => {
+    await press(r!, "ArrowDown", downs);
+  });
+  await r.page.waitForTimeout(1500);
+  await memory(r, `${big.id} grid at the end`);
+  await memoryInfra(r, `${big.id} grid at the end`);
+  await measure(r, `${big.id} grid: held up back to the top`, async () => {
+    await press(r!, "ArrowUp", downs);
+  });
+
+  // 6. Back to the home: what the grid leaves behind.
+  await r.page.keyboard.press("Escape");
+  await r.page.waitForTimeout(400);
+  await r.page.locator(`.top [data-tab="home"]`).click();
+  await r.page.waitForTimeout(2000);
+  await memory(r, "home after the grid (systems tab still mounted)");
+  // Is what stays reclaimable? Chromium drops its caches on a memory pressure signal.
+  const mp = await r.browser.newBrowserCDPSession();
+  await mp.send("Memory.simulatePressureNotification", { level: "critical" }).catch(() => {});
+  await mp.detach();
+  const pp = await r.page.context().newCDPSession(r.page);
+  await pp.send("Memory.simulatePressureNotification", { level: "critical" }).catch(() => {});
+  await pp.detach();
+  await r.page.waitForTimeout(2000);
+  await memory(r, "home after the grid, after a memory pressure signal");
+
+  // 7. Search: typing filters 3,000 games.
+  await r.page.locator(`.top [data-tab="search"]`).click();
+  await r.page.waitForTimeout(800);
+  await memory(r, "search tab open");
 });

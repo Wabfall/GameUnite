@@ -361,6 +361,16 @@ pub(crate) const SUMMARY_SELECT: &str = "SELECT g.id, g.system_id, s.name, g.nam
     g.remote_game, EXISTS (SELECT 1 FROM games c WHERE c.copy_of = g.id AND c.missing_since IS NULL) \
     FROM games g JOIN systems s ON s.id = g.system_id LEFT JOIN shared_user u ON u.game_id = COALESCE(g.copy_of, g.id)";
 
+/// The play data of the games, only for conditions that ask for it: working it out reads the
+/// history of the whole library.
+fn user_join(cond: &str) -> &'static str {
+    if cond.contains("u.") {
+        " LEFT JOIN shared_user u ON u.game_id = g.id"
+    } else {
+        ""
+    }
+}
+
 pub(crate) fn summary_from_row(r: &Row) -> rusqlite::Result<GameSummary> {
     let media: Option<String> = r.get(12)?;
     let mut media: Vec<MediaKind> = media
@@ -622,14 +632,56 @@ impl Library {
         let e = self.effective(q)?;
         let (join, cond, mut params) =
             e.q.filter_sql(self.restriction, e.custom, e.extra.as_deref());
+        let order = e.q.sort.order_sql(e.custom.is_some());
+        let user = user_join(&format!("{cond} {order}"));
+        // The games first, then what is shown of them: the media and the text of a game that is
+        // not on the page are never read.
         let sql = format!(
-            "{SUMMARY_SELECT}{join} WHERE {cond} ORDER BY {} LIMIT ? OFFSET ?",
-            e.q.sort.order_sql(e.custom.is_some())
+            "SELECT g.id FROM games g{user}{join} WHERE {cond} ORDER BY {order} LIMIT ? OFFSET ?"
         );
         params.push(Value::Integer(q.limit as i64));
         params.push(Value::Integer(q.offset as i64));
+        let ids: Vec<GameId> = self
+            .conn
+            .prepare(&sql)?
+            .query_map(params_from_iter(params), |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        self.summaries(&ids)
+    }
+
+    /// What the lists show of these games, in this order.
+    pub(crate) fn summaries(&self, ids: &[GameId]) -> Result<Vec<GameSummary>> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        // Ids are integers: no text of the user's goes into the query.
+        let list: Vec<String> = ids.iter().map(GameId::to_string).collect();
+        let sql = format!("{SUMMARY_SELECT} WHERE g.id IN ({})", list.join(","));
         let mut stmt = self.conn.prepare(&sql)?;
-        let rows = stmt.query_map(params_from_iter(params), summary_from_row)?;
+        let mut found: std::collections::HashMap<GameId, GameSummary> = stmt
+            .query_map([], summary_from_row)?
+            .map(|g| g.map(|g| (g.id, g)))
+            .collect::<rusqlite::Result<_>>()?;
+        Ok(ids.iter().filter_map(|id| found.remove(id)).collect())
+    }
+
+    /// Id and name of the best rated illustrated games of a collection.
+    fn illustrated(&self, collection: i64) -> Result<Vec<(GameId, String)>> {
+        let e = self.effective(&GameQuery {
+            collection: Some(collection),
+            with_art: true,
+            sort: SortBy::RatingDesc,
+            ..GameQuery::default()
+        })?;
+        let (join, cond, params) =
+            e.q.filter_sql(self.restriction, e.custom, e.extra.as_deref());
+        let sql = format!(
+            "SELECT g.id, g.name FROM games g{}{join} WHERE {cond} ORDER BY {} LIMIT {ART_CHOICES}",
+            user_join(&cond),
+            SortBy::RatingDesc.order_sql(false)
+        );
+        let mut stmt = self.conn.prepare(&sql)?;
+        let rows = stmt.query_map(params_from_iter(params), |r| Ok((r.get(0)?, r.get(1)?)))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
@@ -637,9 +689,8 @@ impl Library {
         let e = self.effective(q)?;
         let (join, cond, params) =
             e.q.filter_sql(self.restriction, e.custom, e.extra.as_deref());
-        let sql = format!(
-            "SELECT COUNT(*) FROM games g LEFT JOIN shared_user u ON u.game_id = g.id{join} WHERE {cond}"
-        );
+        let user = user_join(&cond);
+        let sql = format!("SELECT COUNT(*) FROM games g{user}{join} WHERE {cond}");
         Ok(self
             .conn
             .query_row(&sql, params_from_iter(params), |r| r.get(0))?)
@@ -653,10 +704,9 @@ impl Library {
         base.genres.clear();
         base.genre = None;
         let (join, cond, params) = base.filter_sql(self.restriction, e.custom, e.extra.as_deref());
-        let sql = format!(
-            "SELECT g.genre FROM games g LEFT JOIN shared_user u ON u.game_id = g.id{join} \
-             WHERE {cond} AND g.genre IS NOT NULL"
-        );
+        let user = user_join(&cond);
+        let sql =
+            format!("SELECT g.genre FROM games g{user}{join} WHERE {cond} AND g.genre IS NOT NULL");
         let mut stmt = self.conn.prepare(&sql)?;
         let texts: Vec<String> = stmt
             .query_map(params_from_iter(params), |r| r.get(0))?
@@ -884,22 +934,15 @@ impl Library {
                     collection: Some(id),
                     ..GameQuery::default()
                 };
-                let art = GameQuery {
-                    collection: Some(id),
-                    with_art: true,
-                    sort: SortBy::RatingDesc,
-                    limit: ART_CHOICES,
-                    ..GameQuery::default()
-                };
-                let art = self.list_games(&art)?;
+                let art = self.illustrated(id)?;
                 // By title: two copies of a game have the same picture.
-                let title = |g: &GameSummary| gu_core::title::copy_key(&g.name);
+                let title = |g: &(GameId, String)| gu_core::title::copy_key(&g.1);
                 let art = art
                     .iter()
                     .find(|g| !shown.contains(&title(g)))
                     .or(art.first());
                 shown.extend(art.map(title));
-                let art_game = art.map(|g| g.id);
+                let art_game = art.map(|g| g.0);
                 Ok(CollectionRow {
                     id,
                     name,
