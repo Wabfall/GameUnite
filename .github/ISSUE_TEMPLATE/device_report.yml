@@ -1,0 +1,48 @@
+name: Device report
+description: You tried GameUnite on a device, and it worked or it did not
+labels: [device]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! Nobody has tried GameUnite on a Steam Deck, an Android handheld, a tablet or an Android TV box yet, and any report helps, even "it does not start".
+        Which devices are supported today: [devices](https://github.com/Wabfall/GameUnite/blob/main/docs/reference/devices.md).
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      description: The model, and the version of its system.
+      placeholder: Steam Deck OLED, SteamOS 3.7 / Retroid Pocket 5, Android 13
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: GameUnite version
+      description: Shown in Settings › About, or in the name of the file you installed.
+    validations:
+      required: true
+  - type: dropdown
+    id: reached
+    attributes:
+      label: How far did you get?
+      options:
+        - It does not install or start
+        - It starts, but I could not finish the setup
+        - The setup is done, but no game starts
+        - A game starts, with problems
+        - A game starts and plays well
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: What happened?
+      description: Where you got stuck, what looked wrong on the screen, which emulator and console you tried. Screenshots are welcome; no download links to games, please.
+    validations:
+      required: true
+  - type: input
+    id: time
+    attributes:
+      label: Time from the first start to the first game
+      placeholder: about 15 minutes

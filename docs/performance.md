@@ -2,7 +2,7 @@
 
 The design budgets (design.md §2 and §7): browse 3,000 games at 60 fps, start in under 2 s with a cached database, UI memory under 400 MB, on a high-end PC (RTX 5070) and on a modest one (Intel UHD 630).
 
-The bench (`e2e/perf/`, README "Performance bench") measures them on a generated library. This file keeps its results and what they mean.
+The bench (`e2e/perf/`, [building](building.md#testing), "Performance bench") measures them on a generated library. This file keeps its results and what they mean.
 
 ## How to run
 

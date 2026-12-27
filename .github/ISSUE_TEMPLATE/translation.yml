@@ -1,0 +1,40 @@
+name: Translation
+description: Correct a text that sounds wrong in your language
+labels: [translation]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Every language but English and French was translated by AI agents and still needs a native speaker.
+        You can also edit the file directly on GitHub: [how](https://github.com/Wabfall/GameUnite/blob/main/CONTRIBUTING.md#translations).
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language
+      options:
+        - Deutsch
+        - Español
+        - Italiano
+        - Português (Brasil)
+        - Nederlands
+        - Polski
+        - Русский
+        - Українська
+        - Türkçe
+        - 日本語
+        - 한국어
+        - 简体中文
+        - Français
+        - English
+        - Another one, not in GameUnite yet
+    validations:
+      required: true
+  - type: textarea
+    id: corrections
+    attributes:
+      label: Corrections
+      description: One per line, what you read and what it should say. The screen where you saw it helps.
+      placeholder: |
+        Home › "…" → "…"
+    validations:
+      required: true
