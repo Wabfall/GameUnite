@@ -4,6 +4,7 @@
 //! GameUnite comes back to the front (`app-resumed`); the play time is that interval, or the
 //! emulator's foreground time from `UsageStatsManager` when the user granted usage access.
 
+pub use crate::moonlight::{MoonlightHost, StreamApp, MOONLIGHT_SHORTCUT};
 use crate::play::{FailureKind, LaunchFailure};
 use crate::remote_play::{MoonlightStream, RemoteTrouble, StartError, Streamer};
 use gu_core::locked;
@@ -111,10 +112,6 @@ impl IntentSignal {
     }
 }
 
-/// Exported by Moonlight Android and its forks, under this class name in all of them (see the
-/// Android section of `moonlight.rs`).
-pub const MOONLIGHT_SHORTCUT: &str = "com.limelight.ShortcutTrampoline";
-
 /// An application that streams a PC's games here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StreamClient {
@@ -208,24 +205,6 @@ impl ClientMemory {
     }
 }
 
-/// The app the host's streamer opens, as far as the host said.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct StreamApp {
-    pub name: String,
-    pub id: Option<i64>,
-    pub uuid: Option<String>,
-}
-
-impl StreamApp {
-    pub fn named(name: &str) -> Self {
-        Self {
-            name: name.into(),
-            id: None,
-            uuid: None,
-        }
-    }
-}
-
 /// What each paired host said of its "GameUnite" app the last time it answered
 /// (`stream-apps.json`): the stream that opens a closed GameUnite asks for the same app, and
 /// Artemis and Moonlight do not find it by its name alone in an old list.
@@ -245,15 +224,6 @@ impl KnownApps {
             .and_then(|t| serde_json::from_str(&t).ok())
             .unwrap_or_default()
     }
-}
-
-/// A streaming host as Sunshine/Apollo's plain-HTTP `/serverinfo` describes it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MoonlightHost {
-    /// `root.uniqueid`: the UUID Moonlight stores for this PC.
-    pub uuid: String,
-    /// `root.hostname`: the name Moonlight shows for this PC.
-    pub name: String,
 }
 
 /// Reads `uniqueid` and `hostname` from `/serverinfo`, decoding the usual XML entities.

@@ -6,6 +6,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use ts_rs::TS;
 
+/// How the refusal ends, after the running game's name; the client looks for it.
+pub const ALREADY_RUNNING: &str = " is already running";
+
 /// How long a sleeping host gets to answer after the magic packet.
 pub const WAKE_TIMEOUT_S: u64 = 90;
 /// A stream that ends sooner, with no game running on the host, did not connect.
@@ -266,7 +269,7 @@ fn reach(run: &RemoteRun<'_>, on_step: &mut dyn FnMut(&Step)) -> Reach {
 /// The host said no. A host names the game it is busy with, in English whatever its language.
 fn refusal(host_name: &str, game_name: &str, message: String) -> RemoteFailure {
     let reason = format!("{host_name} refused to start {game_name}");
-    match message.strip_suffix(crate::remote_host::ALREADY_RUNNING) {
+    match message.strip_suffix(ALREADY_RUNNING) {
         Some(other) => RemoteFailure {
             trouble: RemoteTrouble::Busy,
             reason,

@@ -1,9 +1,9 @@
 //! Pairing with remote-play hosts and the hosts' libraries on this client (R2).
 
-use crate::credentials::Secrets;
 use crate::network::Networks;
 use gu_link::client::LinkClient;
 use gu_link::mdns::FoundHost;
+use gu_secrets::Secrets;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr, TcpStream};
@@ -748,16 +748,13 @@ mod tests {
         Server { handle, host }
     }
 
-    fn paired(
-        tmp: &TempDir,
-        server: &Server,
-    ) -> (PairedHost, LinkClient, crate::credentials::MemSecrets) {
+    fn paired(tmp: &TempDir, server: &Server) -> (PairedHost, LinkClient, gu_secrets::MemSecrets) {
         let addr = server.handle.addr;
         let fp = server.handle.fingerprint.clone();
         let client = pairing_client(addr, &fp).unwrap();
         client.start_pairing("Mac").unwrap();
         let code = server.host.code.lock().unwrap().clone().unwrap();
-        let secrets = crate::credentials::MemSecrets::default();
+        let secrets = gu_secrets::MemSecrets::default();
         let host = finish_pairing(
             &tmp.path().join("remote"),
             &secrets,
@@ -774,7 +771,7 @@ mod tests {
     fn pairing_stores_the_host_and_keeps_the_token_out_of_the_json() {
         let tmp = tempfile::tempdir().unwrap();
         let server = serve(tmp.path());
-        let secrets = crate::credentials::MemSecrets::default();
+        let secrets = gu_secrets::MemSecrets::default();
         let addr = server.handle.addr;
         let fp = server.handle.fingerprint.clone();
         let client = pairing_client(addr, &fp).unwrap();

@@ -1,0 +1,39 @@
+[package]
+name = "gu-remote"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+base64.workspace = true
+crc32fast.workspace = true
+dirs.workspace = true
+hex.workspace = true
+rand.workspace = true
+sha2.workspace = true
+gu-core.workspace = true
+gu-http.workspace = true
+gu-install.workspace = true
+gu-launcher.workspace = true
+gu-library.workspace = true
+gu-link.workspace = true
+gu-secrets.workspace = true
+gu-systems.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+ts-rs.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows.workspace = true
+winreg.workspace = true
+
+[dev-dependencies]
+gu-downloads.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

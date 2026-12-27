@@ -5,6 +5,7 @@ use crate::settings::RemoteSettings;
 use gu_core::locked;
 use gu_library::{GameQuery, Library, SortBy};
 use gu_link::LibraryItem;
+pub use gu_remote::play::ALREADY_RUNNING;
 use std::collections::HashSet;
 use std::sync::{Mutex, MutexGuard};
 
@@ -78,9 +79,6 @@ pub fn shared_items(
     }
     out
 }
-
-/// How the refusal ends, after the running game's name; the client looks for it.
-pub const ALREADY_RUNNING: &str = " is already running";
 
 /// A play request is refused while another game runs (the client sees 409 with its name).
 /// Asking for the running game is fine: the stream goes back to it. `running` is `(id, name)`.

@@ -131,9 +131,7 @@ pub struct InstallOffer {
     pub core: Option<String>,
 }
 
-pub fn installs_path(paths: &AppPaths) -> std::path::PathBuf {
-    paths.emulators_dir().join("installs.json")
-}
+pub use gu_install::tools::{catalog, install_tool, installed, installs_path};
 
 /// `src`, the emulators GameUnite installed in front of the others.
 pub fn with_installed(mut src: Sources, paths: &AppPaths) -> Sources {
@@ -193,51 +191,6 @@ pub fn add_installed(rules: &mut FindRules, installs: &Installs, root: &Path) {
             );
         }
     }
-}
-
-/// Installs a catalogue tool (Legendary, gogdl) without turning it into an emulator.
-pub fn install_tool(paths: &AppPaths, http: &dyn gu_http::Http, id: &str) -> anyhow::Result<()> {
-    let cat = catalog();
-    let e = cat
-        .entry(id)
-        .ok_or_else(|| anyhow::anyhow!("{id} is not in the catalogue"))?;
-    let mut ins = installed(paths);
-    gu_install::installs::install(
-        http,
-        e,
-        &paths.emulators_dir(),
-        &mut ins,
-        gu_core::time::now(),
-    )?;
-    ins.save(&installs_path(paths))?;
-    Ok(())
-}
-
-pub fn installed(paths: &AppPaths) -> Installs {
-    Installs::load(&installs_path(paths))
-}
-
-pub fn catalog() -> Catalog {
-    // Test hook: the end-to-end tests point the application at a local catalogue.
-    #[cfg(debug_assertions)]
-    if let Some(text) =
-        std::env::var_os("GU_TEST_CATALOG").and_then(|path| std::fs::read_to_string(path).ok())
-    {
-        if let Ok(cat) = serde_json::from_str(&text) {
-            return cat;
-        }
-        tracing::warn!("GU_TEST_CATALOG: could not read the catalogue");
-    }
-    let mut cat = gu_install::remote::current_or_embedded();
-    let paths = AppPaths::detect();
-    let live = gu_install::live::Live::load(&paths.cache_dir);
-    gu_install::live::overlay(
-        &mut cat,
-        &live,
-        gu_install::catalog::Target::current(),
-        env!("CARGO_PKG_VERSION"),
-    );
-    cat
 }
 
 /// Asks the emulators' authors for newer releases of the installed emulators, unless a

@@ -6,7 +6,7 @@ date and what was anonymised.
 
 The agent that implemented S4 could not read the owner's PC (Steam, GOG Galaxy, EA app,
 Battle.net, Xbox app). Every fixture below is therefore **not captured**: the formats are the
-ones documented in `docs/superpowers/plans/2026-11-12-standalone-s4-stores.md` and the
+ones documented in `docs/archive/plans/2026-11-12-standalone-s4-stores.md` and the
 community sources it cites, and the tests use inline samples. Capturing these files on a real
 PC and adding them here is left to Wabfall; anything they reveal that contradicts a parser
 must be fixed and noted in the PR.

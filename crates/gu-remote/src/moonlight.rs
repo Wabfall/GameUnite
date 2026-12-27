@@ -284,11 +284,11 @@ pub fn ensure(
     paths: &gu_core::AppPaths,
     http: &dyn gu_http::Http,
 ) -> anyhow::Result<(Moonlight, Origin)> {
-    let ours = || crate::store_auth::tool_exe(paths, CATALOG_ID);
+    let ours = || gu_install::tools::tool_exe(paths, CATALOG_ID);
     if let Ok(m) = find_or_installed(&RealMoonlightEnv, ours()) {
         return Ok((m, Origin::Found));
     }
-    crate::emulators::install_tool(paths, http, CATALOG_ID)?;
+    gu_install::tools::install_tool(paths, http, CATALOG_ID)?;
     let m = find_or_installed(&RealMoonlightEnv, ours()).map_err(anyhow::Error::new)?;
     Ok((m, Origin::Installed))
 }
@@ -329,11 +329,7 @@ pub const MOONLIGHT_ANDROID_HINT: &str = "install Moonlight from the Play Store,
 
 /// The intent Moonlight Android's own app shortcuts send: component, host UUID/name and app.
 /// `ShortcutTrampoline` starts the app directly, or opens its app list without one.
-pub fn android_intent(
-    package: &str,
-    host: &crate::android::MoonlightHost,
-    app: &crate::android::StreamApp,
-) -> IntentSpec {
+pub fn android_intent(package: &str, host: &MoonlightHost, app: &StreamApp) -> IntentSpec {
     let mut extras = BTreeMap::from([
         ("UUID".to_string(), Extra::Str(host.uuid.clone())),
         ("Name".to_string(), Extra::Str(host.name.clone())),
@@ -347,7 +343,7 @@ pub fn android_intent(
     }
     IntentSpec {
         package: package.into(),
-        activity: Some(crate::android::MOONLIGHT_SHORTCUT.into()),
+        activity: Some(MOONLIGHT_SHORTCUT.into()),
         action: Some("android.intent.action.VIEW".into()),
         category: None,
         mime: None,
@@ -356,6 +352,37 @@ pub fn android_intent(
         flags: Vec::new(),
         grant_read: false,
     }
+}
+
+/// Exported by Moonlight Android and its forks, under this class name in all of them (see the
+/// Android section of `moonlight.rs`).
+pub const MOONLIGHT_SHORTCUT: &str = "com.limelight.ShortcutTrampoline";
+
+/// The app the host's streamer opens, as far as the host said.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StreamApp {
+    pub name: String,
+    pub id: Option<i64>,
+    pub uuid: Option<String>,
+}
+
+impl StreamApp {
+    pub fn named(name: &str) -> Self {
+        Self {
+            name: name.into(),
+            id: None,
+            uuid: None,
+        }
+    }
+}
+
+/// A streaming host as Sunshine/Apollo's plain-HTTP `/serverinfo` describes it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MoonlightHost {
+    /// `root.uniqueid`: the UUID Moonlight stores for this PC.
+    pub uuid: String,
+    /// `root.hostname`: the name Moonlight shows for this PC.
+    pub name: String,
 }
 
 #[cfg(test)]
@@ -597,11 +624,11 @@ mod tests {
 
     #[test]
     fn android_intent_matches_moonlight_androids_shortcut_trampoline() {
-        let host = crate::android::MoonlightHost {
+        let host = MoonlightHost {
             uuid: "5D829413-FE2B-470A-DF0A-38C93E35FCA0".into(),
             name: "Wabfall-PC".into(),
         };
-        let mut app = crate::android::StreamApp::named("GameUnite");
+        let mut app = StreamApp::named("GameUnite");
         let spec = android_intent("com.limelight", &host, &app);
         assert_eq!(spec.package, "com.limelight");
         assert_eq!(

@@ -6,7 +6,7 @@
 //! Sunshine checks HTTP Basic on `POST /api/pin`; Apollo wants a session cookie from
 //! `POST /api/login` first. Both take `{"pin", "name"}`.
 
-use crate::credentials::Secrets;
+use gu_secrets::Secrets;
 use serde::{Deserialize, Serialize};
 
 /// Credential-store entry of the login, as JSON.
@@ -156,7 +156,7 @@ mod tests {
 
     #[test]
     fn the_login_round_trips_through_the_store() {
-        let s = crate::credentials::MemSecrets::default();
+        let s = gu_secrets::MemSecrets::default();
         assert!(load(&s).is_none());
         let l = new_login();
         save(&s, &l).unwrap();

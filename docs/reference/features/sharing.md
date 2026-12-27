@@ -14,11 +14,11 @@ FR: Laisser un autre appareil de la maison jouer aux jeux de celui-ci.
   Test: `crates/gu-link/src/pairing.rs › codes_expire_and_attempts_are_limited`; `crates/gu-link/src/pairing.rs › revoking_a_device_invalidates_its_token`; `crates/gu-link/src/client.rs › only_the_pinned_certificate_is_accepted`
 - **P3** One question prepares everything on the PC: the streaming app, the firewall and the wake-up over the network.
   FR: Une seule question prépare tout sur le PC : l'app de diffusion, le pare-feu et le réveil par le réseau.
-  Test: `crates/gu-app/src/host_prep.rs › one_script_installs_then_opens_then_writes_the_app`; `crates/gu-app/src/firewall.rs › the_script_removes_the_old_rules_then_opens_private_and_the_public_subnet`
+  Test: `crates/gu-remote/src/host_prep.rs › one_script_installs_then_opens_then_writes_the_app`; `crates/gu-remote/src/firewall.rs › the_script_removes_the_old_rules_then_opens_private_and_the_public_subnet`
   By hand: `docs/manual-tests/remote-r1.md`
 - **P4** What the player already set in Sunshine or Apollo is kept.
   FR: Ce que le joueur a déjà réglé dans Sunshine ou Apollo est gardé.
-  Test: `crates/gu-app/src/apollo.rs › adds_the_app_and_keeps_every_other_entry`; `crates/gu-app/src/apollo.rs › an_unreadable_file_changes_nothing`
+  Test: `crates/gu-remote/src/apollo.rs › adds_the_app_and_keeps_every_other_entry`; `crates/gu-remote/src/apollo.rs › an_unreadable_file_changes_nothing`
   Decisions: D31
 - **P5** The PC games and the consoles that have an emulator are shared; consoles can be left out.
   FR: Les jeux PC et les consoles qui ont un émulateur sont partagés ; on peut en exclure.

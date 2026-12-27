@@ -8,9 +8,9 @@
 //! then from Settings › Share this PC when something changed.
 
 use crate::apollo::{self, ApolloStatus, Located};
-use crate::credentials::Secrets;
 use crate::firewall::{self, FirewallState};
 use crate::streamer_web::{self, WebLogin};
+use gu_secrets::Secrets;
 use std::path::{Path, PathBuf};
 
 /// Where Apollo's installer puts it by default, and its service.
@@ -265,7 +265,7 @@ fn install_for(host: &Host<'_>) -> anyhow::Result<Option<Install>> {
     if !cfg!(windows) || !host.install_streamer || apollo::locate().is_some() {
         return Ok(None);
     }
-    let installer = crate::store_auth::ensure_tool(host.paths, host.http, APOLLO_ID)?;
+    let installer = gu_install::tools::ensure_tool(host.paths, host.http, APOLLO_ID)?;
     Ok(Some(Install {
         installer,
         login: streamer_web::new_login(),

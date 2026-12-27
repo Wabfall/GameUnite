@@ -2273,10 +2273,7 @@ name = "gu-app"
 version = "0.5.0-rc.10"
 dependencies = [
  "anyhow",
- "base64 0.23.1",
- "chacha20poly1305",
  "clap",
- "crc32fast",
  "dirs",
  "dunce",
  "gu-cheevos",
@@ -2295,19 +2292,16 @@ dependencies = [
  "gu-pads",
  "gu-pcgames",
  "gu-quality",
+ "gu-remote",
  "gu-scraper",
+ "gu-secrets",
  "gu-systems",
- "hex",
- "keyring",
  "notify-debouncer-full",
  "objc2",
  "objc2-foundation",
  "objc2-service-management",
- "rand 0.10.4",
- "reqwest 0.12.28",
  "serde",
  "serde_json",
- "sha2 0.11.1",
  "sysinfo",
  "tempfile",
  "thiserror 2.0.21",
@@ -2434,6 +2428,7 @@ dependencies = [
 name = "gu-install"
 version = "0.5.0-rc.10"
 dependencies = [
+ "anyhow",
  "base64 0.23.1",
  "dirs",
  "ed25519-dalek",
@@ -2573,6 +2568,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "gu-remote"
+version = "0.5.0-rc.10"
+dependencies = [
+ "anyhow",
+ "base64 0.23.1",
+ "crc32fast",
+ "dirs",
+ "gu-core",
+ "gu-downloads",
+ "gu-http",
+ "gu-install",
+ "gu-launcher",
+ "gu-library",
+ "gu-link",
+ "gu-secrets",
+ "gu-systems",
+ "hex",
+ "rand 0.10.4",
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "tempfile",
+ "tracing",
+ "ts-rs",
+ "windows",
+ "winreg",
+]
+
+[[package]]
 name = "gu-scraper"
 version = "0.5.0-rc.10"
 dependencies = [
@@ -2589,6 +2614,21 @@ dependencies = [
  "sha1 0.11.0",
  "tempfile",
  "zip",
+]
+
+[[package]]
+name = "gu-secrets"
+version = "0.5.0-rc.10"
+dependencies = [
+ "anyhow",
+ "chacha20poly1305",
+ "gu-core",
+ "hex",
+ "keyring",
+ "rand 0.10.4",
+ "serde_json",
+ "tempfile",
+ "tracing",
 ]
 
 [[package]]

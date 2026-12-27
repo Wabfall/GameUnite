@@ -14,5 +14,6 @@ pub mod live;
 pub mod macos;
 pub mod refresh;
 pub mod remote;
+pub mod tools;
 
 pub use catalog::{Archive, Asset, Catalog, Entry, Policy, PortableStep};
