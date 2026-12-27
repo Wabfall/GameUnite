@@ -16,7 +16,7 @@ import { mount } from "svelte";
 import App from "./App.svelte";
 import { api } from "./lib/api";
 import { applyDisplay } from "./lib/display";
-import { setLanguage, setPlatform, t } from "./lib/i18n";
+import { loadLanguage, setLanguage, setPlatform, t } from "./lib/i18n";
 import { applyFormat } from "./lib/screen";
 import { applyTheme } from "./lib/theme";
 import { ui } from "./lib/ui.svelte";
@@ -29,6 +29,8 @@ async function start(): Promise<void> {
     api.inputMap().catch(() => null),
     api.capabilities().catch(() => null),
   ]);
+  // A file that cannot be read leaves the interface in English rather than without a screen.
+  await loadLanguage(settings?.language).catch(() => {});
   setLanguage(settings?.language);
   ui.confirmEast = settings?.nintendoConfirmEast ?? true;
   ui.pauseInterface = settings?.pauseInterface ?? true;

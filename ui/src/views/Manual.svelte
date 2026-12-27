@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import * as pdfjs from "pdfjs-dist";
   import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
   import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
   import type { Nav } from "../lib/bindings/Nav";
@@ -9,7 +8,12 @@
   import { mediaUrl } from "../lib/media";
   import { ui } from "../lib/ui.svelte";
 
-  pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+  /** The PDF reader, a third of the interface's code: read when a manual opens. */
+  async function openPdf(url: string): Promise<PDFDocumentProxy> {
+    const pdfjs = await import("pdfjs-dist");
+    pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+    return pdfjs.getDocument({ url, isEvalSupported: false }).promise;
+  }
 
   let { id, active }: { id: number; active: boolean } = $props();
   let canvas = $state<HTMLCanvasElement>();
@@ -24,9 +28,8 @@
 
   onMount(() => {
     let dead = false;
-    pdfjs
-      .getDocument({ url: mediaUrl(id, "manual"), isEvalSupported: false })
-      .promise.then((d) => {
+    openPdf(mediaUrl(id, "manual"))
+      .then((d) => {
         if (dead) {
           void d.destroy();
           return;

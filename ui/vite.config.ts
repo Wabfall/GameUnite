@@ -11,5 +11,9 @@ export default defineConfig({
   // Styles also for WebKit (macOS, Linux): with Chromium alone the minifier kept only one of
   // `backdrop-filter` and its `-webkit-` name. See also src/lib/blur.test.ts.
   build: { target: "chrome120", cssTarget: ["chrome120", "safari16"], outDir: "dist", emptyOutDir: true },
-  test: { environment: "jsdom", include: ["src/**/*.test.ts"] },
+  test: {
+    environment: "jsdom",
+    include: ["src/**/*.test.ts"],
+    setupFiles: ["src/lib/i18n/all-languages.test-setup.ts"],
+  },
 });
