@@ -74,4 +74,21 @@ test.describe("accessibility", () => {
       await gu.page.emulateMedia({ forcedColors: null });
     }
   });
+
+  test.describe("a clean PC", () => {
+    test.use({ fresh: true });
+
+    test("the first start: each new screen is said, with its title", async ({ gu }) => {
+      const shell = gu.view.getByRole("region", { name: "Bienvenue dans GameUnite" });
+      await expect(shell).toHaveAccessibleDescription(/^Deux ou trois questions/);
+      await expect(shell.locator("[data-setup-next]")).toBeFocused();
+      // The same button keeps the focus on the next screen: its title is announced instead.
+      const said = gu.view.locator('[aria-live="polite"]', { has: gu.page.locator("h1") });
+      await said.evaluate((el) => el.setAttribute("data-same", ""));
+      await gu.nav("accept");
+      await expect(said).toContainText("Comment tu joues ?");
+      await expect(said).toHaveAttribute("data-same", "");
+      await expect(gu.view.getByRole("region", { name: "Comment tu joues ?" })).toBeVisible();
+    });
+  });
 });

@@ -11,6 +11,7 @@
     "e2e:build": "tauri build --debug --no-bundle",
     "e2e:build:bridge": "npm --prefix ui run build && cargo build -p gameunite --features e2e-bridge",
     "coverage": "node scripts/coverage.mjs",
+    "screen-reader": "playwright test -c e2e/screen-reader/playwright.config.ts",
     "perf": "playwright test -c e2e/perf/playwright.config.ts",
     "perf:startup": "playwright test -c e2e/perf/playwright.config.ts -g startup",
     "gallery": "playwright test -c e2e/gallery/playwright.config.ts",

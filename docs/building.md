@@ -34,6 +34,7 @@ cargo run -p gu-app --bin gameunite-cli -- import | stats | check-systems | reso
 | End-to-end (Playwright) | `npm run e2e:build` then `npm run e2e` (macOS / Linux: `npm run e2e:build:bridge` then `npm run e2e`) |
 | First start on Android | `node scripts/android-first-start.mjs <debug apk>` (on an emulator only: it erases GameUnite's data) |
 | Every screen on every device | `npm run gallery` (macOS and Linux, after `npm run e2e:build:bridge`), then `npm run reference` for the page made from it ([`docs/reference/`](reference/README.md)) |
+| What a screen reader says | `npm run screen-reader` (Windows, after `npm run e2e:build`; `GU_NVDA`: the folder of a portable NVDA; it takes the keyboard) |
 | Lines run by the tests | `npm run coverage` (macOS and Linux) |
 | Start on a large library | `npm run perf:startup` (after `npm run e2e:build` or `npm run e2e:build:bridge`, with `GU_EXE` on the executable it made) |
 | Performance bench | `npm run perf:build` then `npm run perf` (macOS / Linux: `npm run perf:build:bridge` then `npm run perf`) |
@@ -53,7 +54,7 @@ On failure, Playwright screenshots and traces are in `target\e2e-results\` and t
 
 CI runs for every push to `main` and every pull request:
 
-- Windows: the lints, the unit tests, the end-to-end tests in the real WebView2, the start on a large library;
+- Windows: the lints, the unit tests, the end-to-end tests in the real WebView2, the start on a large library, and what the screen reader NVDA says of the main screens;
 - macOS and Linux: the lints, the unit tests, the end-to-end tests through the bridge; the lines run by the tests on Linux;
 - Linux: every screen on every device, and what changed since `main`;
 - Android: the lints, the build and its first start on an emulator;

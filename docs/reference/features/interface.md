@@ -61,7 +61,7 @@ FR: La même app sur un téléphone et sur une télé, dans la langue et les cou
   Test: `e2e/tests/formats.spec.ts › the settings: the page's name and Back stay while the list of sections scrolls`
 - **P16** The system's screen reader says what is selected, with its state, and its magnifier follows it, whatever moved the selection: a controller, the keyboard or the mouse's click.
   FR: Le lecteur d'écran du système dit ce qui est sélectionné, avec son état, et sa loupe le suit, que la sélection bouge à la manette, au clavier ou d'un clic.
-  Test: `e2e/tests/accessibility.spec.ts › the system's focus follows the pad: a screen reader says the game, its console and its row`; `e2e/tests/accessibility.spec.ts › tabs, switches and choices say their state`; `e2e/gallery/gallery.spec.ts › every screen on every device`
+  Test: `e2e/tests/accessibility.spec.ts › the system's focus follows the pad: a screen reader says the game, its console and its row`; `e2e/tests/accessibility.spec.ts › the first start: each new screen is said, with its title`; `e2e/screen-reader/nvda.spec.ts › a game is found, opened and made a favourite by ear`; `e2e/tests/accessibility.spec.ts › tabs, switches and choices say their state`; `e2e/gallery/gallery.spec.ts › every screen on every device`
   Decisions: D59
 - **P17** The texts of the themes GameUnite ships can be read, and the system's contrast settings are followed.
   FR: Les textes des thèmes fournis avec GameUnite se lisent, et les réglages de contraste du système sont suivis.
