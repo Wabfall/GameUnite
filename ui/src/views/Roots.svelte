@@ -4,6 +4,7 @@
   import type { RootRow } from "../lib/bindings/RootRow";
   import type { SystemEntry } from "../lib/bindings/SystemEntry";
   import { plural, t } from "../lib/i18n";
+  import { loadSystemNames, systemName } from "../lib/names.svelte";
   import { summary, totalGames } from "../lib/roots";
   import { ui } from "../lib/ui.svelte";
   import FolderPicker from "./FolderPicker.svelte";
@@ -14,12 +15,11 @@
   let failed = $state(false);
 
   const order = $derived(systems.map((s) => s.id));
-  const nameOf = (id: string) => systems.find((s) => s.id === id)?.fullName ?? id;
   const android = $derived(ui.capabilities?.platform === "android");
 
   async function load() {
     try {
-      [roots, systems] = await Promise.all([api.rootsList(), api.systemList()]);
+      [roots, systems] = await Promise.all([api.rootsList(), api.systemList(), loadSystemNames()]);
       failed = false;
     } catch {
       failed = true;
@@ -142,12 +142,12 @@
             <button class="fx set-item" data-root={r.id} tabindex="-1" onclick={() => actions(r)}>
               <span>{r.path}</span>
               <small>
-                <span>{r.system ? nameOf(r.system) : t("roots.all")}</span>
+                <span>{r.system ? systemName(r.system) : t("roots.all")}</span>
                 <span class="dot">· {plural("meta.games", totalGames(r))}</span>
                 {#if r.network}<span class="dot">· {t("roots.network", { n: r.rescanMinutes })}</span>{/if}
                 {#if r.watch === false}<span class="dot">· {t("roots.unwatched")}</span>{/if}
               </small>
-              <small>{summary(r.counts, order, nameOf) || t("roots.summary.empty")}</small>
+              <small>{summary(r.counts, order, systemName) || t("roots.summary.empty")}</small>
             </button>
           {/each}
         </div>

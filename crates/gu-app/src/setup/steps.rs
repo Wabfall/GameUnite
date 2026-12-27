@@ -157,7 +157,9 @@ pub struct EmulatorSystemInfo {
     pub guided: bool,
     /// Never installed by GameUnite: the user must configure an existing one.
     pub configure_only: bool,
+    /// Its id in the catalogue, which the answers carry. Never shown: see `emulator_name`.
     pub emulator: Option<String>,
+    pub emulator_name: Option<String>,
     pub note: String,
     /// Android's official install channels for the chosen emulator (spec §7.5).
     pub channels: Vec<AndroidChannelInfo>,
@@ -252,6 +254,7 @@ pub fn android_emulators_info(
                 guided: !present && guided,
                 configure_only: !present && entry.is_none(),
                 emulator: entry.map(|c| c.id.clone()),
+                emulator_name: entry.map(|c| c.name.clone()),
                 note: match (e.installed, entry) {
                     (Some(name), _) => name,
                     (None, Some(c)) => c.name.clone(),
@@ -290,6 +293,7 @@ pub fn emulators_info(
                     guided: false,
                     configure_only: false,
                     emulator: Some(e.id.clone()),
+                    emulator_name: Some(e.name.clone()),
                     note: e.name.clone(),
                     channels: android_channels(e),
                     core: None,
@@ -306,6 +310,7 @@ pub fn emulators_info(
                     guided: false,
                     configure_only: false,
                     emulator: Some(e.id.clone()),
+                    emulator_name: Some(e.name.clone()),
                     note: e.name.clone(),
                     channels: android_channels(e),
                     core: None,
@@ -322,6 +327,7 @@ pub fn emulators_info(
                     guided: true,
                     configure_only: false,
                     emulator: Some(e.id.clone()),
+                    emulator_name: Some(e.name.clone()),
                     note: e.policy_note.clone(),
                     channels: android_channels(e),
                     core: None,
@@ -335,6 +341,7 @@ pub fn emulators_info(
                 guided: false,
                 configure_only: true,
                 emulator: e.map(|e| e.id.clone()),
+                emulator_name: e.map(|e| e.name.clone()),
                 note: e.map(|e| e.policy_note.clone()).unwrap_or_default(),
                 channels: e.map(|e| android_channels(e)).unwrap_or_default(),
                 core: None,
@@ -649,6 +656,20 @@ mod tests {
         let switch = info.systems.iter().find(|s| s.system == "switch").unwrap();
         assert!(!switch.present && !switch.install);
         assert!(switch.guided || switch.configure_only);
+    }
+
+    #[test]
+    fn an_emulator_is_named_whoever_installs_it() {
+        let cat = gu_install::Catalog::embedded();
+        let wanted: Vec<String> = ["gc", "psvita", "switch"].map(String::from).to_vec();
+        let info = emulators_info(&wanted, &BTreeSet::new(), &cat);
+        let names: Vec<Option<&str>> = info
+            .systems
+            .iter()
+            .map(|s| s.emulator_name.as_deref())
+            .collect();
+        // Installed by GameUnite, from its own page, or by hand: never the id of the catalogue.
+        assert_eq!(names, [Some("Dolphin"), Some("Vita3K"), Some("Eden")]);
     }
 
     #[test]

@@ -2,6 +2,8 @@
   import { untrack } from "svelte";
   import { api } from "../../lib/api";
   import { t } from "../../lib/i18n";
+  import { loadSystemNames, systemName } from "../../lib/names.svelte";
+  import { emulatorLine } from "../../lib/setup";
   import { ui } from "../../lib/ui.svelte";
 
   type Channel = { channel: string; version: string | null };
@@ -12,6 +14,7 @@
     guided: boolean;
     configureOnly: boolean;
     emulator: string | null;
+    emulatorName: string | null;
     note: string;
     channels: Channel[];
     /** Android: the RetroArch core to add. */
@@ -65,16 +68,10 @@
     if (coreless) void untrack(() => addCores(false));
   });
 
-  let names = $state<Record<string, string>>({});
-  // Again after each import: a console found since then has its name too.
   $effect(() => {
     void ui.libraryVersion;
-    void api
-      .systems()
-      .then((rows) => (names = Object.fromEntries(rows.map((r) => [r.id, r.fullName || r.name]))))
-      .catch(() => {});
+    void loadSystemNames();
   });
-  const nameOf = (id: string) => names[id] ?? "…";
 
   function queued(s: SystemInfo): boolean {
     return !!s.emulator && (answers.install ?? []).includes(s.emulator);
@@ -136,9 +133,8 @@
 
   /** The emulator by its name, then the system files still missing. */
   function detail(s: SystemInfo): string {
-    const name = (s.present || s.install || android) && s.note ? s.note : (s.emulator ?? "—");
-    const missing = biosBySystem.get(s.system)?.state === "missing" ? (biosBySystem.get(s.system)?.missing ?? []) : [];
-    return [name, ...(missing.length ? [missing.join(", ")] : [])].join(" · ");
+    const files = biosBySystem.get(s.system);
+    return emulatorLine(s, android, files?.state === "missing" ? files.missing : []);
   }
 
   function pickBios() {
@@ -199,7 +195,7 @@
         onclick={() => (android ? cycleChannel(s) : toggle(s))}
       >
         <span class="setup-row">
-          <span>{nameOf(s.system)}</span>
+          <span>{systemName(s.system)}</span>
           <small>{detail(s)}</small>
         </span>
         <span class="pill {st.kind}">{st.label}</span>

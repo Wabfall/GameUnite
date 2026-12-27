@@ -17,7 +17,11 @@ guided: boolean,
 /**
  * Never installed by GameUnite: the user must configure an existing one.
  */
-configureOnly: boolean, emulator: string | null, note: string, 
+configureOnly: boolean, 
+/**
+ * Its id in the catalogue, which the answers carry. Never shown: see `emulator_name`.
+ */
+emulator: string | null, emulatorName: string | null, note: string, 
 /**
  * Android's official install channels for the chosen emulator (spec §7.5).
  */
