@@ -1,5 +1,7 @@
 use super::*;
 use crate::events::ModeChange;
+#[cfg(windows)]
+use gu_app::play::FailureKind;
 use gu_app::scrape_run::JobResult;
 use gu_app::settings::PcGamesSettings;
 use gu_core::GameId;

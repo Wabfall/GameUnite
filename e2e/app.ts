@@ -190,11 +190,15 @@ export class Gu {
     await cdp.detach();
   }
 
-  /** A character typed with AltGr (Ctrl + Alt for Windows), `@` on a French keyboard. */
+  /**
+   * A character typed with AltGr, `@` on a French keyboard. Windows sends it with Ctrl + Alt; on
+   * Linux AltGr is a key of its own, and the browser types nothing when Ctrl is down.
+   */
   async altGr(ch: string): Promise<void> {
+    const modifiers = process.platform === "linux" ? 0 : 3;
     const cdp = await this.page.context().newCDPSession(this.page);
-    await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: ch, text: ch, modifiers: 3 });
-    await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: ch, modifiers: 3 });
+    await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: ch, text: ch, modifiers });
+    await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: ch, modifiers });
     await cdp.detach();
   }
 

@@ -419,6 +419,8 @@ test.describe("a tablet", () => {
     const hand = await Hand.on(gu, "salon");
     await hand.tap('.tabs [data-tab="systems"]');
     await hand.tap('.view:not([hidden]) .fx[data-sys="snes"]');
+    // The counted filters come in front of this one, and move it.
+    await expect(gu.view.locator("button.chipb", { hasText: "Jamais lancés" })).toBeVisible();
     await hand.tap('.view:not([hidden]) button.chipb:has-text("Filtrer…")');
     await expect(gu.modal).toBeVisible();
     const b = (await gu.modal.boundingBox())!;

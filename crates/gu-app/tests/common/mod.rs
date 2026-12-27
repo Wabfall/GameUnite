@@ -1,4 +1,5 @@
 #![allow(dead_code)]
+#![allow(clippy::unwrap_used)] // The helpers of the tests, as the tests.
 
 use gu_app::pipeline::{build_batch, load_sources, Sources};
 use gu_app::settings::{PcGamesSettings, Settings};
