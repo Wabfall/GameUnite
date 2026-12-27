@@ -44,6 +44,7 @@
         class="fx tab"
         class:on={ui.tab === tab}
         data-tab={tab}
+        aria-current={ui.tab === tab ? "page" : undefined}
         aria-label={t(`tabs.${tab}`)}
         tabindex="-1"
         onclick={() => ui.switchTab(tab, true)}
@@ -75,6 +76,7 @@
     {#if ui.downloads.items.length}
       <button
         class="fx top-dl"
+        aria-label="{t('download.title')}, {ui.downloads.items.length}"
         tabindex="-1"
         title={t("download.title")}
         onclick={() => ui.open({ kind: "downloads" })}

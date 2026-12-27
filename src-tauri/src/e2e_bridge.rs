@@ -64,6 +64,22 @@ impl Bridge {
     }
 }
 
+/// `npm run coverage` counts the lines these tests run too. A program writes them down when it ends by
+/// itself, and the tests stop the app from outside: it writes them all along instead. (LLVM's own mode
+/// for this, `%c`, counts nothing on macOS.)
+#[cfg(coverage)]
+fn keep_coverage() {
+    extern "C" {
+        fn __llvm_profile_write_file() -> std::ffi::c_int;
+    }
+    std::thread::spawn(|| loop {
+        std::thread::sleep(Duration::from_millis(400));
+        // SAFETY: a function of LLVM's profiling runtime, linked in every instrumented build; it takes
+        // nothing and may be called at any time.
+        unsafe { __llvm_profile_write_file() };
+    });
+}
+
 /// Starts the bridge when the environment asks for it; does nothing otherwise.
 pub fn start_if_asked(app: &mut tauri::App) {
     let Some(port) = std::env::var("GAMEUNITE_E2E_BRIDGE")
@@ -72,6 +88,8 @@ pub fn start_if_asked(app: &mut tauri::App) {
     else {
         return;
     };
+    #[cfg(coverage)]
+    keep_coverage();
     // Tests run while Wabfall works: no Dock icon, no window, never in front of his apps.
     crate::foreground::keep_hidden();
     #[cfg(target_os = "macos")]

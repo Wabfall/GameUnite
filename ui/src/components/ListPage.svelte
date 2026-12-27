@@ -279,6 +279,7 @@
           <button
             class="fx chipb"
             class:on={preset === p.id}
+            aria-pressed={preset === p.id}
             tabindex="-1"
             onclick={() => setFilter(withPreset(p.filter))}
           >
@@ -290,6 +291,7 @@
         <button
           class="fx chipb"
           class:on={preset === `sys:${s.id}`}
+          aria-pressed={preset === `sys:${s.id}`}
           tabindex="-1"
           onclick={() => setFilter(withPreset({ systems: [s.id] }))}
         >

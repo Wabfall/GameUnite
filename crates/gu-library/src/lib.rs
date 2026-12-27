@@ -76,6 +76,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0015_scrape_attempts.sql"),
     include_str!("../migrations/0016_play_from.sql"),
     include_str!("../migrations/0017_one_entry.sql"),
+    include_str!("../migrations/0018_shared_user_index.sql"),
 ];
 
 pub struct Library {
@@ -139,7 +140,7 @@ impl Library {
             return Ok(());
         }
         if let (Some(base), true) = (backup_base, current > 0) {
-            let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
+            let stamp = gu_core::time::stamp();
             let bak = base.with_extension(format!("db.bak-{stamp}"));
             self.conn
                 .execute("VACUUM INTO ?1", [bak.to_string_lossy().into_owned()])?;

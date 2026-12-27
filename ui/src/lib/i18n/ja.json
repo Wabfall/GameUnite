@@ -1169,6 +1169,8 @@
   "error.pairing_paused": "間違ったコードが多すぎます。ペアリングは 1 時間停止されます",
   "error.pairing_wrong_code": "コードが違います。もう一方の PC の 6 桁の数字を確認してください",
   "error.pairing_new_code": "このコードは使えなくなりました。新しいコードを要求してください",
+  "error.pairing_update_host": "この PC の GameUnite は古いバージョンです。PC 側で更新してから、もう一度ペアリングしてください",
+  "error.pairing_not_proven": "この PC がこのコードを表示していることを確認できませんでした。ペアリングは行われていません。信頼できるネットワークでもう一度お試しください",
   "set.updates.official": "公式 (GitHub)",
   "settings.desc.emulators": "各コンソールのエミュレーターをインストール・更新・選択します。",
   "settings.desc.quality": "ゲームで標準的に使う解像度、フィルター、速度。",

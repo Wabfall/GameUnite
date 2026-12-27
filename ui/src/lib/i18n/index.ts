@@ -1,3 +1,4 @@
+import en from "./en.json";
 import { LANGUAGES, type Language } from "./languages";
 
 export { LANGUAGES, type Language } from "./languages";
@@ -6,10 +7,9 @@ export { LANGUAGES, type Language } from "./languages";
 export type Lang = string;
 
 type Dict = Record<string, string>;
-const files = import.meta.glob<Dict>("./*.json", { eager: true, import: "default" });
-const dicts: Record<string, Dict> = Object.fromEntries(
-  Object.entries(files).map(([path, dict]) => [path.slice(2, -".json".length), dict]),
-);
+/** English is always there, for a text another language would miss; the others are read when used. */
+const files = import.meta.glob<Dict>(["./*.json", "!./en.json"], { import: "default" });
+const dicts: Record<string, Dict> = { en };
 
 const english = LANGUAGES[0];
 let current: Language = english;
@@ -21,9 +21,18 @@ export function resolveLanguage(code: string): Language {
   return LANGUAGES.find((l) => l.id === c) ?? LANGUAGES.find((l) => l.id === c.split(/[-_]/)[0]) ?? english;
 }
 
+const wanted = (setting?: string | null): Language =>
+  resolveLanguage(setting || (typeof navigator !== "undefined" ? navigator.language : "en"));
+
+/** Reads the texts of the language `setLanguage` will show: to await before it. */
+export async function loadLanguage(setting?: string | null): Promise<void> {
+  const { id } = wanted(setting);
+  if (!(id in dicts)) dicts[id] = await files[`./${id}.json`]();
+}
+
 /** The setting's language; without a setting, the system's; anything unknown → English. */
 export function setLanguage(setting?: string | null): void {
-  current = resolveLanguage(setting || (typeof navigator !== "undefined" ? navigator.language : "en"));
+  current = wanted(setting);
   rules = new Intl.PluralRules(current.locale);
   if (typeof document !== "undefined") document.documentElement.lang = current.locale;
 }

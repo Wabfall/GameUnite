@@ -344,7 +344,14 @@
             {#if !android}
               <div class="set-sep"></div>
               {#each DOMAINS as d (d)}
-                <button class="fx set-item" data-domain={d} tabindex="-1" onclick={() => toggleDomain(row, d)}>
+                <button
+                  role="switch"
+                  aria-checked={row[d]}
+                  class="fx set-item"
+                  data-domain={d}
+                  tabindex="-1"
+                  onclick={() => toggleDomain(row, d)}
+                >
                   <span>{t(`emu.domain.${d}`)}</span>
                   <i class="toggle" class:on={row[d]}></i>
                 </button>

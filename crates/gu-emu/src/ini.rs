@@ -86,7 +86,7 @@ impl Doc for Ini {
     fn get(&self, key: &KeyPath) -> Option<Value> {
         let (section, k) = split(key).ok()?;
         let (a, b) = self.body(section).ok()?;
-        let vals: Vec<String> = (a..b)
+        let mut vals: Vec<String> = (a..b)
             .filter_map(|i| {
                 key_value(&self.text.lines[i])
                     .filter(|(kk, _, _)| *kk == k)
@@ -94,8 +94,7 @@ impl Doc for Ini {
             })
             .collect();
         match vals.len() {
-            0 => None,
-            1 => Some(Value::Str(vals.into_iter().next().unwrap())),
+            0 | 1 => vals.pop().map(Value::Str),
             _ => Some(Value::Many(vals)),
         }
     }

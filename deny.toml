@@ -8,7 +8,12 @@ all-features = true
 # RustSec advisories. A vulnerability anywhere in the tree fails; "unmaintained" only for
 # crates we depend on directly (the transitive ones come from Tauri's Linux stack, no fix).
 unmaintained = "workspace"
-ignore = []
+ignore = [
+    # A program of the same session can cut GameUnite off the session bus: notifications and the
+    # single instance stop working until it restarts, nothing else (Linux only). The version 6 of
+    # the tree is fixed; version 5 comes from Tauri's plugins and has no fix.
+    { id = "RUSTSEC-2026-0724", reason = "zbus 5 through tauri-plugin-notification and tauri-plugin-single-instance, no fixed 5.x: remove once the plugins use zbus 6.9" },
+]
 
 [licenses]
 # GameUnite is GPL-3.0-or-later: every licence here is compatible with it.

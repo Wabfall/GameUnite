@@ -4,8 +4,10 @@
 //! GameUnite comes back to the front (`app-resumed`); the play time is that interval, or the
 //! emulator's foreground time from `UsageStatsManager` when the user granted usage access.
 
+pub use crate::moonlight::{MoonlightHost, StreamApp, MOONLIGHT_SHORTCUT};
 use crate::play::{FailureKind, LaunchFailure};
 use crate::remote_play::{MoonlightStream, RemoteTrouble, StartError, Streamer};
+use gu_core::locked;
 use gu_core::GameId;
 use gu_launcher::IntentSpec;
 use serde::{Deserialize, Serialize};
@@ -31,7 +33,7 @@ impl<T: Clone> Kept<T> {
     /// The answer about `name`: the last one while it is fresh, else `ask`'s. No answer is not
     /// kept.
     pub fn get(&self, name: &str, ask: impl FnOnce() -> Option<T>) -> Option<T> {
-        let mut kept = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let mut kept = locked(&self.0);
         if let Some((at, about, answer)) = kept.as_ref() {
             if about == name && at.elapsed() < Self::FOR {
                 return Some(answer.clone());
@@ -46,7 +48,7 @@ impl<T: Clone> Kept<T> {
 
     /// Something was installed, removed or allowed.
     pub fn forget(&self) {
-        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        *locked(&self.0) = None;
     }
 }
 
@@ -80,18 +82,18 @@ pub struct IntentSignal {
 impl IntentSignal {
     /// The app came back to the front: the intent session can end.
     pub fn resume(&self) {
-        let mut resumed = self.resumed.lock().unwrap_or_else(|e| e.into_inner());
+        let mut resumed = locked(&self.resumed);
         *resumed = true;
         self.waiters.notify_all();
     }
 
     pub fn is_resumed(&self) -> bool {
-        *self.resumed.lock().unwrap_or_else(|e| e.into_inner())
+        *locked(&self.resumed)
     }
 
     /// Blocks until the app resumes; true when it did, false on timeout.
     pub fn wait_timeout(&self, timeout: Duration) -> bool {
-        let resumed = self.resumed.lock().unwrap_or_else(|e| e.into_inner());
+        let resumed = locked(&self.resumed);
         let (resumed, result) = self
             .waiters
             .wait_timeout_while(resumed, timeout, |resumed| !*resumed)
@@ -100,7 +102,7 @@ impl IntentSignal {
     }
 
     pub fn wait(&self) {
-        let mut resumed = self.resumed.lock().unwrap_or_else(|e| e.into_inner());
+        let mut resumed = locked(&self.resumed);
         while !*resumed {
             resumed = self
                 .waiters
@@ -109,10 +111,6 @@ impl IntentSignal {
         }
     }
 }
-
-/// Exported by Moonlight Android and its forks, under this class name in all of them (see the
-/// Android section of `moonlight.rs`).
-pub const MOONLIGHT_SHORTCUT: &str = "com.limelight.ShortcutTrampoline";
 
 /// An application that streams a PC's games here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -207,24 +205,6 @@ impl ClientMemory {
     }
 }
 
-/// The app the host's streamer opens, as far as the host said.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct StreamApp {
-    pub name: String,
-    pub id: Option<i64>,
-    pub uuid: Option<String>,
-}
-
-impl StreamApp {
-    pub fn named(name: &str) -> Self {
-        Self {
-            name: name.into(),
-            id: None,
-            uuid: None,
-        }
-    }
-}
-
 /// What each paired host said of its "GameUnite" app the last time it answered
 /// (`stream-apps.json`): the stream that opens a closed GameUnite asks for the same app, and
 /// Artemis and Moonlight do not find it by its name alone in an old list.
@@ -244,15 +224,6 @@ impl KnownApps {
             .and_then(|t| serde_json::from_str(&t).ok())
             .unwrap_or_default()
     }
-}
-
-/// A streaming host as Sunshine/Apollo's plain-HTTP `/serverinfo` describes it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MoonlightHost {
-    /// `root.uniqueid`: the UUID Moonlight stores for this PC.
-    pub uuid: String,
-    /// `root.hostname`: the name Moonlight shows for this PC.
-    pub name: String,
 }
 
 /// Reads `uniqueid` and `hostname` from `/serverinfo`, decoding the usual XML entities.
@@ -340,7 +311,7 @@ impl Streamer for MoonlightStreamer {
             trouble: RemoteTrouble::NoStreamer,
             detail,
         })?;
-        let app = self.app.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let app = locked(&self.app).clone();
         let spec = crate::moonlight::android_intent(client.package, &host, &app);
         self.plugin.launch(&spec)?;
         Ok(Box::new(ResumeStream {
@@ -353,7 +324,7 @@ impl Streamer for MoonlightStreamer {
     }
 
     fn know_app(&self, id: Option<i64>, uuid: Option<&str>) {
-        let mut app = self.app.lock().unwrap_or_else(|e| e.into_inner());
+        let mut app = locked(&self.app);
         app.id = id;
         app.uuid = uuid.map(str::to_string);
         let Some((path, host)) = &self.known else {
@@ -427,7 +398,7 @@ impl IntentSession {
     /// Starts the intent now; the signal is ready before the emulator can come back.
     pub fn start(host: &dyn IntentHost, spec: &IntentSpec) -> Result<Self, String> {
         let started = Instant::now();
-        let started_epoch = chrono::Utc::now().timestamp();
+        let started_epoch = gu_core::time::now();
         host.launch(spec)?;
         Ok(Self {
             package: spec.package.clone(),
@@ -522,10 +493,7 @@ mod tests {
 
     impl IntentHost for FakeHost {
         fn launch(&self, spec: &IntentSpec) -> Result<(), String> {
-            self.launched
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .push(spec.clone());
+            locked(&self.launched).push(spec.clone());
             Ok(())
         }
 

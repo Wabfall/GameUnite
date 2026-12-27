@@ -134,10 +134,11 @@ fn dir_text(p: &Option<PathBuf>) -> Option<String> {
     p.as_ref().map(|p| p.to_string_lossy().into_owned())
 }
 
+/// Writes only when a value differs: an import runs at every start, usually to find nothing new.
 fn update_sql() -> String {
     let locked =
         |f: &str| format!("EXISTS (SELECT 1 FROM game_locks WHERE game_id = ?1 AND field = '{f}')");
-    let sets: Vec<String> = META_FIELDS
+    let mut values: Vec<(&str, String)> = META_FIELDS
         .iter()
         .enumerate()
         .map(|(i, f)| {
@@ -146,18 +147,47 @@ fn update_sql() -> String {
                 "name" | "kid_friendly" | "hidden" => format!("?{}", i + 2),
                 _ => format!("COALESCE(?{}, {f})", i + 2),
             };
-            format!("{f} = CASE WHEN {} THEN {f} ELSE {new} END", locked(f))
+            (
+                *f,
+                format!("CASE WHEN {} THEN {f} ELSE {new} END", locked(f)),
+            )
         })
         .collect();
+    values.push((
+        "sort_name",
+        format!("CASE WHEN {} THEN sort_name ELSE ?13 END", locked("name")),
+    ));
+    let told = [
+        ("is_dir", 14),
+        ("source", 15),
+        ("launch_uri", 16),
+        ("alt_emulator", 17),
+        ("folderlink", 18),
+        ("install_dir", 20),
+        ("installed", 21),
+        ("install_uri", 22),
+        ("root_id", 23),
+        ("kept_in", 28),
+    ];
+    values.extend(told.map(|(f, i)| (f, format!("?{i}"))));
+    // A paired host fills these in: an import that knows nothing of it leaves them.
+    let host = [
+        ("remote_host", 24),
+        ("remote_game", 25),
+        ("remote_alt_host", 26),
+        ("remote_alt_game", 27),
+    ];
+    values.extend(host.map(|(f, i)| (f, format!("COALESCE(?{i}, {f})"))));
+    values.push(("missing_since", "NULL".into()));
+    let sets: Vec<String> = values.iter().map(|(f, v)| format!("{f} = {v}")).collect();
+    let differs: Vec<String> = values
+        .iter()
+        .map(|(f, v)| format!("{f} IS NOT ({v})"))
+        .collect();
     format!(
-        "UPDATE games SET {}, sort_name = CASE WHEN {} THEN sort_name ELSE ?13 END, \
-         is_dir = ?14, source = ?15, launch_uri = ?16, alt_emulator = ?17, folderlink = ?18, install_dir = ?20, \
-         installed = ?21, install_uri = ?22, root_id = ?23, remote_host = COALESCE(?24, remote_host), \
-         remote_game = COALESCE(?25, remote_game), remote_alt_host = COALESCE(?26, remote_alt_host), \
-         remote_alt_game = COALESCE(?27, remote_alt_game), kept_in = ?28, missing_since = NULL, updated_at = ?19 \
-         WHERE id = ?1",
+        "UPDATE games SET {}, updated_at = ?19 WHERE id = ?1 AND ({})",
         sets.join(", "),
-        locked("name")
+        differs.join(" OR ")
     )
 }
 
@@ -173,17 +203,12 @@ impl Library {
         let tx = self
             .conn
             .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        let keys = serde_json::to_string(keys).expect("a list of texts");
         tx.execute(
-            "UPDATE games SET update_available = 0 WHERE system_id = 'pcgames'",
-            [],
+            "UPDATE games SET update_available = NOT update_available WHERE system_id = 'pcgames' \
+             AND update_available <> (path IN (SELECT value FROM json_each(?1)))",
+            [keys],
         )?;
-        let mut stmt = tx.prepare_cached(
-            "UPDATE games SET update_available = 1 WHERE system_id = 'pcgames' AND path = ?1",
-        )?;
-        for key in keys {
-            stmt.execute([key])?;
-        }
-        drop(stmt);
         tx.commit()?;
         Ok(())
     }
@@ -205,6 +230,7 @@ impl Library {
             let mut seen = HashSet::new();
             let mut paths = HashSet::new();
             let mut new_games: Vec<(i64, String)> = Vec::new();
+            let media = media_of(&tx, &sys.info.id)?;
             for g in &sys.games {
                 if !paths.insert(g.path.as_str()) {
                     report.duplicates += 1;
@@ -212,13 +238,17 @@ impl Library {
                 }
                 let id = match existing.get(&g.path) {
                     Some((id, name)) => {
-                        let id = *id;
-                        update_game(&tx, &update, id, g, name, now)?;
-                        report.updated += 1;
-                        id
+                        let told = update_game(&tx, &update, *id, g, name, now)?;
+                        let pictures = !same_media(media.get(id), &g.media);
+                        if pictures {
+                            replace_media(&tx, *id, &g.media)?;
+                        }
+                        report.updated += usize::from(told || pictures);
+                        *id
                     }
                     None => {
                         let id = insert_game(&tx, &sys.info.id, g, now)?;
+                        replace_media(&tx, id, &g.media)?;
                         report.added += 1;
                         new_games.push((id, stem_key(&g.path)));
                         id
@@ -234,7 +264,6 @@ impl Library {
                         params![id, seed.favorite, seed.play_count, seed.playtime_s as i64, seed.last_played],
                     )?;
                 }
-                replace_media(&tx, id, &g.media)?;
             }
             for (path, (old_id, _)) in &existing {
                 let old_id = *old_id;
@@ -277,6 +306,17 @@ impl Library {
 
     /// Replaces the "Not recognised" list with what the last scan found.
     pub fn replace_unrecognised(&mut self, rows: &[UnrecognisedEntry], now: i64) -> Result<()> {
+        let mut found: Vec<UnrecognisedRow> = rows
+            .iter()
+            .map(|(root, path, dir, guess)| {
+                let path = path.to_string_lossy().into_owned();
+                (root.clone(), path, *dir, guess.clone())
+            })
+            .collect();
+        found.sort();
+        if found == self.unrecognised_rows()? {
+            return Ok(());
+        }
         let tx = self
             .conn
             .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
@@ -332,7 +372,7 @@ fn hide_absent_systems(tx: &Transaction, keep: &HashSet<&str>, now: i64) -> Resu
         .collect::<rusqlite::Result<_>>()?;
     for (id, on_a_host) in all.iter().filter(|(id, _)| !keep.contains(id.as_str())) {
         tx.execute(
-            "UPDATE systems SET hidden = ?2 WHERE id = ?1",
+            "UPDATE systems SET hidden = ?2 WHERE id = ?1 AND hidden <> ?2",
             params![id, !on_a_host],
         )?;
         // Its folder is gone: so are its games, kept with their data like any missing file.
@@ -352,7 +392,11 @@ fn upsert_system(tx: &Transaction, s: &SystemInfo, alt: Option<&str>, order: i64
          ON CONFLICT(id) DO UPDATE SET name = excluded.name, full_name = excluded.full_name, \
          manufacturer = excluded.manufacturer, year = excluded.year, rom_dir = excluded.rom_dir, \
          extensions = excluded.extensions, platform_ids = excluded.platform_ids, \
-         alt_emulator = excluded.alt_emulator, sort_order = excluded.sort_order, hidden = 0",
+         alt_emulator = excluded.alt_emulator, sort_order = excluded.sort_order, hidden = 0 \
+         WHERE (name, full_name, manufacturer, year, rom_dir, extensions, platform_ids, alt_emulator, \
+         sort_order, hidden) IS NOT (excluded.name, excluded.full_name, excluded.manufacturer, \
+         excluded.year, excluded.rom_dir, excluded.extensions, excluded.platform_ids, \
+         excluded.alt_emulator, excluded.sort_order, 0)",
         params![
             s.id,
             s.name,
@@ -482,6 +526,7 @@ fn change_systems(tx: &Transaction, systems: &[ImportSystem]) -> Result<()> {
     Ok(())
 }
 
+/// True when something differed.
 fn update_game(
     tx: &Transaction,
     sql: &str,
@@ -489,10 +534,10 @@ fn update_game(
     g: &ImportGame,
     known: &str,
     now: i64,
-) -> Result<()> {
+) -> Result<bool> {
     let m = &g.meta;
     let name = kept_name(g, known);
-    tx.prepare_cached(sql)?.execute(params![
+    let changed = tx.prepare_cached(sql)?.execute(params![
         id,
         name,
         m.description,
@@ -522,7 +567,35 @@ fn update_game(
         g.remote_alt_game,
         g.kept_in
     ])?;
-    Ok(())
+    Ok(changed > 0)
+}
+
+/// The media known for each local game of a system, by kind.
+fn media_of(tx: &Transaction, system: &str) -> Result<HashMap<i64, HashMap<String, String>>> {
+    let mut stmt = tx.prepare_cached(
+        "SELECT m.game_id, m.kind, m.path FROM media m JOIN games g ON g.id = m.game_id \
+         WHERE g.system_id = ?1 AND g.remote_host IS NULL",
+    )?;
+    let mut out: HashMap<i64, HashMap<String, String>> = HashMap::new();
+    for row in stmt.query_map([system], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))? {
+        let (id, kind, path): (i64, String, String) = row?;
+        out.entry(id).or_default().insert(kind, path);
+    }
+    Ok(out)
+}
+
+fn same_media(known: Option<&HashMap<String, String>>, media: &[(MediaKind, PathBuf)]) -> bool {
+    // The last path of a kind is the one kept.
+    let wanted: HashMap<&str, _> = media
+        .iter()
+        .map(|(k, p)| (k.as_str(), p.to_string_lossy()))
+        .collect();
+    known.map_or(0, HashMap::len) == wanted.len()
+        && known.is_none_or(|known| {
+            known
+                .iter()
+                .all(|(k, p)| wanted.get(k.as_str()).is_some_and(|w| w == p))
+        })
 }
 
 pub(crate) fn replace_media(
@@ -664,6 +737,9 @@ fn sync_collections(tx: &Transaction, cols: &[ImportCollection]) -> Result<()> {
     let mut add = tx.prepare_cached(
         "INSERT OR IGNORE INTO collection_games (collection_id, game_id, position) VALUES (?1, ?2, ?3)",
     )?;
+    let mut members = tx.prepare_cached(
+        "SELECT game_id, position FROM collection_games WHERE collection_id = ?1 ORDER BY position",
+    )?;
     for c in cols {
         if pending.contains(&c.name) {
             continue;
@@ -690,11 +766,7 @@ fn sync_collections(tx: &Transaction, cols: &[ImportCollection]) -> Result<()> {
             // A GameUnite collection or filter of the same name wins.
             Some(_) => continue,
         };
-        tx.execute(
-            "DELETE FROM collection_games WHERE collection_id = ?1 \
-             AND game_id IN (SELECT id FROM games WHERE source = 'esde')",
-            [id],
-        )?;
+        let mut listed: Vec<(i64, i64)> = Vec::new();
         for (pos, (system, path)) in c.games.iter().enumerate() {
             let there = find
                 .query_row(params![system, path], |r| r.get::<_, i64>(0))
@@ -703,9 +775,26 @@ fn sync_collections(tx: &Transaction, cols: &[ImportCollection]) -> Result<()> {
                 Some(game) => Some(game),
                 None => renamed.find(tx, system, path)?,
             };
-            if let Some(game) = game {
-                add.execute(params![id, game, pos as i64])?;
+            // The first place of a game listed twice.
+            if let Some(game) = game.filter(|g| listed.iter().all(|(l, _)| l != g)) {
+                listed.push((game, pos as i64));
             }
+        }
+        // As the file says already: nothing to write. A collection that also follows its name
+        // holds more than the file, and is written again.
+        let known: Vec<(i64, i64)> = members
+            .query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        if known == listed {
+            continue;
+        }
+        tx.execute(
+            "DELETE FROM collection_games WHERE collection_id = ?1 \
+             AND game_id IN (SELECT id FROM games WHERE source = 'esde')",
+            [id],
+        )?;
+        for (game, pos) in listed {
+            add.execute(params![id, game, pos])?;
         }
     }
     Ok(())
@@ -832,41 +921,56 @@ pub(crate) fn file_stem(path: &str) -> String {
     }
 }
 
+/// Brings the full-text index in line with the games present: only the lines that differ are
+/// written, whoever changed the game.
 pub(crate) fn rebuild_fts(tx: &Transaction) -> Result<()> {
-    tx.execute_batch("DELETE FROM games_fts;")?;
-    let rows: Vec<(i64, String, String, String, String, String, String)> = {
-        let mut stmt = tx.prepare(
-            "SELECT g.id, g.name, g.path, COALESCE(g.developer, ''), COALESCE(g.publisher, ''), \
-             COALESCE(g.genre, ''), s.name || ' ' || s.full_name \
-             FROM games g JOIN systems s ON s.id = g.system_id WHERE g.missing_since IS NULL",
-        )?;
-        let it = stmt.query_map([], |r| {
-            Ok((
-                r.get(0)?,
+    type Line = [String; 6];
+    let line = |r: &rusqlite::Row| -> rusqlite::Result<(i64, Line)> {
+        Ok((
+            r.get(0)?,
+            [
                 r.get(1)?,
                 r.get(2)?,
                 r.get(3)?,
                 r.get(4)?,
                 r.get(5)?,
                 r.get(6)?,
-            ))
-        })?;
-        it.collect::<rusqlite::Result<_>>()?
+            ],
+        ))
     };
+    let mut indexed: HashMap<i64, Line> = tx
+        .prepare_cached(
+            "SELECT rowid, name, file, developer, publisher, genre, system FROM games_fts",
+        )?
+        .query_map([], line)?
+        .collect::<rusqlite::Result<_>>()?;
+    let games: Vec<(i64, Line)> = tx
+        .prepare_cached(
+            "SELECT g.id, g.name, g.path, COALESCE(g.developer, ''), COALESCE(g.publisher, ''), \
+             COALESCE(g.genre, ''), s.name || ' ' || s.full_name \
+             FROM games g JOIN systems s ON s.id = g.system_id WHERE g.missing_since IS NULL",
+        )?
+        .query_map([], line)?
+        .collect::<rusqlite::Result<_>>()?;
+    let mut del = tx.prepare_cached("DELETE FROM games_fts WHERE rowid = ?1")?;
     let mut ins = tx.prepare_cached(
         "INSERT INTO games_fts (rowid, name, file, developer, publisher, genre, system) \
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
     )?;
-    for (id, name, path, dev, publ, genre, system) in rows {
-        ins.execute(rusqlite::params![
-            id,
-            name,
-            file_stem(&path),
-            dev,
-            publ,
-            genre,
-            system
-        ])?;
+    for (id, mut l) in games {
+        l[1] = file_stem(&l[1]);
+        match indexed.remove(&id) {
+            Some(known) if known == l => continue,
+            Some(_) => {
+                del.execute([id])?;
+            }
+            None => {}
+        }
+        let [name, file, dev, publ, genre, system] = l;
+        ins.execute(params![id, name, file, dev, publ, genre, system])?;
+    }
+    for id in indexed.keys() {
+        del.execute([id])?;
     }
     Ok(())
 }
@@ -1207,6 +1311,102 @@ mod tests {
             ),
             1
         );
+    }
+
+    /// Every row the connection has written so far.
+    fn writes(lib: &Library) -> i64 {
+        count(lib, "SELECT total_changes()")
+    }
+
+    #[test]
+    fn an_import_that_changes_nothing_writes_nothing() {
+        let mut lib = Library::open_in_memory().unwrap();
+        let mut a = game("A.zip", "A");
+        a.meta.genre = Some("RPG".into());
+        a.meta.rating = Some(0.7);
+        a.media = vec![
+            (MediaKind::Cover, PathBuf::from("D:/m/A.png")),
+            (MediaKind::Video, PathBuf::from("D:/m/A.mp4")),
+        ];
+        a.seed_user = Some(SeedUser {
+            favorite: true,
+            ..SeedUser::default()
+        });
+        let batch = |a: &ImportGame| ImportBatch {
+            systems: vec![
+                system("snes", vec![a.clone(), game("B.zip", "B")]),
+                system("nes", vec![game("C.zip", "C")]),
+            ],
+            collections: vec![ImportCollection {
+                name: "Mine".into(),
+                games: vec![
+                    ("nes".into(), "C.zip".into()),
+                    ("snes".into(), "A.zip".into()),
+                ],
+            }],
+        };
+        lib.apply_import(&batch(&a), 1).unwrap();
+        // The scraper's name and a locked field are not differences either.
+        let (b, c) = (
+            lib.game_id("snes", "B.zip").unwrap().unwrap(),
+            lib.game_id("nes", "C.zip").unwrap().unwrap(),
+        );
+        lib.conn
+            .execute("UPDATE games SET description = 'Found.' WHERE id = ?1", [b])
+            .unwrap();
+        lib.conn
+            .execute("UPDATE games SET genre = 'Mine' WHERE id = ?1", [c])
+            .unwrap();
+        lib.conn
+            .execute(
+                "INSERT INTO game_locks (game_id, field) VALUES (?1, 'genre')",
+                [c],
+            )
+            .unwrap();
+        lib.apply_import(&batch(&a), 2).unwrap();
+
+        let before = writes(&lib);
+        let r = lib.apply_import(&batch(&a), 3).unwrap();
+        assert_eq!((r.added, r.updated, r.removed), (0, 0, 0));
+        assert_eq!(writes(&lib) - before, 0, "rows written for nothing");
+
+        // One value, one image: that game only.
+        a.meta.genre = Some("Action".into());
+        a.media[0].1 = PathBuf::from("D:/m/A.jpg");
+        let r = lib.apply_import(&batch(&a), 4).unwrap();
+        assert_eq!((r.added, r.updated, r.removed), (0, 1, 0));
+        let id = lib.game_id("snes", "A.zip").unwrap().unwrap();
+        assert_eq!(
+            lib.media_path(id, MediaKind::Cover).unwrap(),
+            Some(PathBuf::from("D:/m/A.jpg"))
+        );
+        assert_eq!(
+            count(
+                &lib,
+                "SELECT count(*) FROM games_fts WHERE games_fts MATCH 'action'"
+            ),
+            1
+        );
+        assert_eq!(count(&lib, "SELECT count(*) FROM games_fts"), 3);
+    }
+
+    #[test]
+    fn a_media_found_again_counts_as_an_update() {
+        let mut lib = Library::open_in_memory().unwrap();
+        let with = |media: Vec<(MediaKind, PathBuf)>| {
+            let mut a = game("A.zip", "A");
+            a.media = media;
+            ImportBatch {
+                systems: vec![system("snes", vec![a])],
+                collections: vec![],
+            }
+        };
+        let cover = (MediaKind::Cover, PathBuf::from("D:/m/A.png"));
+        lib.apply_import(&with(vec![cover.clone()]), 1).unwrap();
+        assert_eq!(lib.apply_import(&with(vec![]), 2).unwrap().updated, 1);
+        assert_eq!(count(&lib, "SELECT count(*) FROM media"), 0);
+        assert_eq!(lib.apply_import(&with(vec![cover]), 3).unwrap().updated, 1);
+        assert_eq!(count(&lib, "SELECT count(*) FROM media"), 1);
     }
 
     #[test]

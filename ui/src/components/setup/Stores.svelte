@@ -63,7 +63,14 @@
 </script>
 
 {#snippet store(key: string)}
-  <button class="fx set-item" data-store={key} tabindex="-1" onclick={() => toggle(key)}>
+  <button
+    role="switch"
+    aria-checked={!!answers.stores?.[key]}
+    class="fx set-item"
+    data-store={key}
+    tabindex="-1"
+    onclick={() => toggle(key)}
+  >
     <span class="setup-row">
       <span>{LABELS[key] ?? key}</span>
       {#if key === "steam" && found.steamConnected}

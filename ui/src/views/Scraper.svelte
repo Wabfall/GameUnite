@@ -94,7 +94,13 @@
             {s.sources.map((x) => t(`set.scraper.source.${x}`)).join(" › ")}
           </span>
         </div>
-        <button class="fx mi" tabindex="-1" onclick={() => act(() => api.scraperSetOverwrite(!s!.overwrite))}>
+        <button
+          role="switch"
+          aria-checked={!s.overwrite}
+          class="fx mi"
+          tabindex="-1"
+          onclick={() => act(() => api.scraperSetOverwrite(!s!.overwrite))}
+        >
           <span>{t("scraper.only_empty")}</span><span class="toggle" class:on={!s.overwrite}></span>
         </button>
         <button class="fx mi" tabindex="-1" onclick={account}>

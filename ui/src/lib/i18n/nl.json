@@ -1169,6 +1169,8 @@
   "error.pairing_paused": "Te veel verkeerde codes: koppelen is een uur gepauzeerd",
   "error.pairing_wrong_code": "Verkeerde code: controleer de zes cijfers op de andere pc",
   "error.pairing_new_code": "Deze code werkt niet meer: vraag een nieuwe aan",
+  "error.pairing_update_host": "Deze pc heeft een oudere GameUnite: werk die daar bij en koppel dan opnieuw",
+  "error.pairing_not_proven": "Deze pc kon niet bewijzen dat hij deze code toont. Er is niets gekoppeld: probeer het opnieuw op een vertrouwd netwerk",
   "set.updates.official": "Officieel (GitHub)",
   "settings.desc.emulators": "Installeer, update en kies de emulator voor elke console.",
   "settings.desc.quality": "Resolutie, filters en snelheid die games standaard gebruiken.",

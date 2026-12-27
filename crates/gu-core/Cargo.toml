@@ -7,9 +7,13 @@ publish.workspace = true
 
 [dependencies]
 dirs.workspace = true
+jiff.workspace = true
 serde.workspace = true
 ts-rs.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true
 tempfile.workspace = true
+
+[lints]
+workspace = true

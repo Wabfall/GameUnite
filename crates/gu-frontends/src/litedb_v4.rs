@@ -355,13 +355,9 @@ fn parse_document_at(bytes: &[u8], start: usize) -> Result<(Vec<(String, Value)>
 
 fn parse_value(ty: u8, bytes: &[u8], pos: &mut usize, end: usize) -> Result<Value, DbError> {
     match ty {
-        0x01 => {
-            let b = value_slice(bytes, pos, 8, end)?;
-            Ok(Value::F64(f64::from_le_bytes(b.try_into().unwrap())))
-        }
+        0x01 => Ok(Value::F64(f64::from_le_bytes(fixed(bytes, pos, end)?))),
         0x02 => {
-            let b = value_slice(bytes, pos, 4, end)?;
-            let len = i32::from_le_bytes(b.try_into().unwrap());
+            let len = i32::from_le_bytes(fixed(bytes, pos, end)?);
             if len < 1 {
                 return Err(DbError(format!("invalid BSON string length {len}")));
             }
@@ -388,8 +384,7 @@ fn parse_value(ty: u8, bytes: &[u8], pos: &mut usize, end: usize) -> Result<Valu
             Ok(Value::Arr(fields.into_iter().map(|(_, v)| v).collect()))
         }
         0x05 => {
-            let b = value_slice(bytes, pos, 4, end)?;
-            let len = i32::from_le_bytes(b.try_into().unwrap());
+            let len = i32::from_le_bytes(fixed(bytes, pos, end)?);
             if len < 0 {
                 return Err(DbError(format!("invalid BSON binary length {len}")));
             }
@@ -405,25 +400,20 @@ fn parse_value(ty: u8, bytes: &[u8], pos: &mut usize, end: usize) -> Result<Valu
             let b = value_slice(bytes, pos, 1, end)?;
             Ok(Value::Bool(b[0] != 0))
         }
-        0x09 => {
-            let b = value_slice(bytes, pos, 8, end)?;
-            Ok(Value::Date(i64::from_le_bytes(b.try_into().unwrap())))
-        }
+        0x09 => Ok(Value::Date(i64::from_le_bytes(fixed(bytes, pos, end)?))),
         0x0A => Ok(Value::Null),
-        0x10 => {
-            let b = value_slice(bytes, pos, 4, end)?;
-            Ok(Value::I32(i32::from_le_bytes(b.try_into().unwrap())))
-        }
-        0x11 => {
-            let b = value_slice(bytes, pos, 8, end)?;
-            Ok(Value::I64(i64::from_le_bytes(b.try_into().unwrap())))
-        }
-        0x12 => {
-            let b = value_slice(bytes, pos, 8, end)?;
-            Ok(Value::I64(i64::from_le_bytes(b.try_into().unwrap())))
-        }
+        0x10 => Ok(Value::I32(i32::from_le_bytes(fixed(bytes, pos, end)?))),
+        0x11 => Ok(Value::I64(i64::from_le_bytes(fixed(bytes, pos, end)?))),
+        0x12 => Ok(Value::I64(i64::from_le_bytes(fixed(bytes, pos, end)?))),
         other => Err(DbError(format!("unsupported BSON type 0x{other:02X}"))),
     }
+}
+
+/// The next `N` bytes, for a number.
+fn fixed<const N: usize>(bytes: &[u8], pos: &mut usize, end: usize) -> Result<[u8; N], DbError> {
+    value_slice(bytes, pos, N, end)?
+        .try_into()
+        .map_err(|_| DbError("truncated number".into()))
 }
 
 fn value_slice<'a>(
@@ -476,6 +466,6 @@ fn i32_at(bytes: &[u8], off: usize) -> Result<i32, DbError> {
 }
 
 fn i64_at(bytes: &[u8], off: usize) -> Result<i64, DbError> {
-    need(bytes, off, 8)?;
-    Ok(i64::from_le_bytes(bytes[off..off + 8].try_into().unwrap()))
+    let mut pos = off;
+    Ok(i64::from_le_bytes(fixed(bytes, &mut pos, bytes.len())?))
 }

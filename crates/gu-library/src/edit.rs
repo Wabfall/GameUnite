@@ -127,14 +127,14 @@ pub fn normalize_date(input: &str) -> Option<String> {
         .split(|c: char| !c.is_ascii_digit())
         .filter(|p| !p.is_empty())
         .collect();
-    let ymd = |y: &str, m: &str, d: &str| -> Option<chrono::NaiveDate> {
-        let y: i32 = y.parse().ok()?;
+    let ymd = |y: &str, m: &str, d: &str| -> Option<String> {
+        let y: i16 = y.parse().ok()?;
         if !(1950..=2100).contains(&y) {
             return None;
         }
-        chrono::NaiveDate::from_ymd_opt(y, m.parse().ok()?, d.parse().ok()?)
+        gu_core::time::day(y, m.parse().ok()?, d.parse().ok()?)
     };
-    let date = match parts.as_slice() {
+    match parts.as_slice() {
         [y] if y.len() == 4 => ymd(y, "1", "1"),
         [x] if x.len() == 8 => {
             ymd(&x[4..], &x[2..4], &x[..2]).or_else(|| ymd(&x[..4], &x[4..6], &x[6..]))
@@ -143,8 +143,7 @@ pub fn normalize_date(input: &str) -> Option<String> {
         [y, m, d] if y.len() == 4 => ymd(y, m, d),
         [d, m, y] if y.len() == 4 => ymd(y, m, d),
         _ => None,
-    }?;
-    Some(date.format("%Y-%m-%d").to_string())
+    }
 }
 
 fn invalid() -> LibraryError {

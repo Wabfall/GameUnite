@@ -277,6 +277,7 @@ pub fn run(
 }
 
 #[cfg(all(test, windows))]
+#[allow(clippy::unwrap_used)] // Clippy only sees `cfg(test)` alone as tests.
 mod tests {
     use super::*;
 

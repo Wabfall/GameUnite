@@ -76,7 +76,7 @@ Its list of apps (`apps.json`), its login and its web page, on the PC that sends
 FR: Sa liste d'apps (`apps.json`), son identifiant et sa page web, sur le PC qui envoie les jeux.
 
 Checked: weekly
-Test: `crates/gu-app/src/apollo.rs › adds_the_app_and_keeps_every_other_entry`
+Test: `crates/gu-remote/src/apollo.rs › adds_the_app_and_keeps_every_other_entry`
 
 If it changes: a new device can no longer be paired by itself: the code is typed in Apollo's page.
 FR: Un nouvel appareil ne s'associe plus tout seul : le code se tape dans la page d'Apollo.
@@ -88,7 +88,7 @@ The same files and web page as Apollo, which comes from it.
 FR: Les mêmes fichiers et la même page web qu'Apollo, qui en est issu.
 
 Checked: sample
-Test: `crates/gu-app/src/streamer_web.rs › the_pin_status_is_read_from_either_form`
+Test: `crates/gu-remote/src/streamer_web.rs › the_pin_status_is_read_from_either_form`
 
 If it changes: as for Apollo.
 FR: Comme pour Apollo.

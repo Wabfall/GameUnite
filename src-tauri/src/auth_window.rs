@@ -89,7 +89,7 @@ pub fn connect(app: &AppHandle, store: Store) -> Result<(), String> {
     state
         .store_connect_code(store, &code)
         .map_err(|e| format!("{e:#}"))?;
-    crate::commands::start_import(app.clone());
+    crate::commands::library::start_import(app.clone());
     Ok(())
 }
 

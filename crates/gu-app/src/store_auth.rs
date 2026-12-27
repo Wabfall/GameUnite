@@ -110,26 +110,7 @@ pub fn gog_connected(paths: &AppPaths) -> bool {
     gogdl_auth_file(paths).is_file()
 }
 
-/// The tool installed by GameUnite, when it is.
-pub fn tool_exe(paths: &AppPaths, id: &str) -> Option<PathBuf> {
-    let ins = gu_install::installs::Installs::load(&crate::emulators::installs_path(paths));
-    let i = ins.emulators.get(id)?;
-    let p = paths.emulators_dir().join(id).join(&i.exe);
-    p.is_file().then_some(p)
-}
-
-/// Installs Legendary or gogdl from the catalogue when it is missing.
-pub fn ensure_tool(
-    paths: &AppPaths,
-    http: &dyn gu_http::Http,
-    id: &str,
-) -> anyhow::Result<PathBuf> {
-    if let Some(p) = tool_exe(paths, id) {
-        return Ok(p);
-    }
-    crate::emulators::install_tool(paths, http, id)?;
-    tool_exe(paths, id).ok_or_else(|| anyhow::anyhow!("{id} is not installed"))
-}
+pub use gu_install::tools::{ensure_tool, tool_exe};
 
 /// The command that exchanges `code` for the tool's tokens.
 pub fn auth_command(store: Store, tool: &Path, code: &str, paths: &AppPaths) -> Command {

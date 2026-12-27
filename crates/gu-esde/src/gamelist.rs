@@ -2,7 +2,6 @@
 
 use crate::xml::{parse_document, Element};
 use crate::EsdeError;
-use chrono::{Local, NaiveDateTime};
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct GamelistEntry {
@@ -109,19 +108,16 @@ pub fn esde_date(s: &str) -> Option<String> {
     Some(format!("{}-{}-{}", &d[0..4], &d[4..6], &d[6..8]))
 }
 
+const ESDE_DATETIME: &str = "%Y%m%dT%H%M%S";
+
 /// `20261108T213000` (local time) → Unix seconds.
 pub fn esde_datetime(s: &str) -> Option<i64> {
-    let dt = NaiveDateTime::parse_from_str(s, "%Y%m%dT%H%M%S").ok()?;
-    Some(dt.and_local_timezone(Local).earliest()?.timestamp())
+    gu_core::time::from_local(s, ESDE_DATETIME)
 }
 
 /// Unix seconds → `20261108T213000`, local time, as ES-DE writes it.
 pub fn format_esde_datetime(ts: i64) -> Option<String> {
-    use chrono::TimeZone;
-    Local
-        .timestamp_opt(ts, 0)
-        .single()
-        .map(|d| d.format("%Y%m%dT%H%M%S").to_string())
+    gu_core::time::local(ts, ESDE_DATETIME)
 }
 
 /// `1` → (1,1), `1-4` → (1,4), `4` → (1,4), `2+` → (1,2).

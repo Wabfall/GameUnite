@@ -154,7 +154,14 @@
 {:else}
   <div class="setup-card">
     {#if !android && installable.length}
-      <button class="fx set-item all" data-emulators-all tabindex="-1" onclick={toggleAll}>
+      <button
+        role="switch"
+        aria-checked={!!allQueued}
+        class="fx set-item all"
+        data-emulators-all
+        tabindex="-1"
+        onclick={toggleAll}
+      >
         <span class="setup-row">
           <span>{t("setup.consoles.all", { n: installable.length })}</span>
           <small>{t("setup.consoles.all_help")}</small>
@@ -185,6 +192,8 @@
       <button
         class="fx set-item"
         data-emulator-system={s.system}
+        role={actionable && !android ? "switch" : undefined}
+        aria-checked={actionable && !android ? queued(s) : undefined}
         tabindex="-1"
         disabled={!actionable}
         onclick={() => (android ? cycleChannel(s) : toggle(s))}

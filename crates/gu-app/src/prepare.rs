@@ -217,7 +217,7 @@ impl Preparer {
                 dry_run,
                 is_running: &is_running,
                 env: &gu_emu::RealDirs,
-                now: chrono::Utc::now().timestamp(),
+                now: gu_core::time::now(),
             },
         );
         report.errors.extend(errors);
@@ -275,7 +275,7 @@ impl Preparer {
                 dry_run: false,
                 is_running: &is_running,
                 env: &gu_emu::RealDirs,
-                now: chrono::Utc::now().timestamp(),
+                now: gu_core::time::now(),
             },
         );
         reg.save(&reg_path)?;

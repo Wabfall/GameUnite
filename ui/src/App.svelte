@@ -1,4 +1,5 @@
 ﻿<script lang="ts">
+  import { nameView } from "./lib/a11y";
   import { sheet } from "./lib/sheet";
   import { firstShown, isKeyboardKey } from "./lib/touch";
   import { onMount, tick } from "svelte";
@@ -82,6 +83,8 @@
       return out;
     },
     onFocus: (el, pointer) => {
+      const view = el.closest<HTMLElement>("#views > .view");
+      if (view) nameView(view);
       const d = el.dataset;
       ui.focus = {
         game: d.g ? Number(d.g) : undefined,
@@ -538,15 +541,18 @@
       return;
     }
     if (m) {
-      if (DIRS[e.key]) {
+      const dir = DIRS[e.key] ?? (e.key === "Tab" ? (e.shiftKey ? "up" : "down") : undefined);
+      if (dir) {
         e.preventDefault();
-        move(DIRS[e.key]);
+        move(dir);
       } else if (action === "accept" || action === "back") {
         e.preventDefault();
         handleNav(action);
       }
       return;
     }
+    // A button out of the selection (Back) that a screen reader went to: its own click.
+    if (action === "accept" && e.target instanceof HTMLButtonElement && !e.target.matches(".fx")) return;
     const hooked = KEY_NAV[e.key];
     if (hooked && ui.navHook?.(hooked)) {
       e.preventDefault();
@@ -642,6 +648,24 @@
     if (ui.touchOnly && !(e.target as Element | null)?.closest("input, textarea")) e.preventDefault();
   }
 
+  /** The window comes back to the front: the system gives its focus to what had it, not to what
+   * the mouse has selected since. */
+  let returning = false;
+  function onWindowFocus() {
+    returning = true;
+    setTimeout(() => {
+      returning = false;
+      engine.restore();
+    });
+  }
+
+  /** A screen reader or the system moved the focus by itself: the selection goes with it. */
+  function onFocusIn(e: FocusEvent) {
+    if (ui.saver || wokeByTouch || returning) return;
+    const el = (e.target as Element | null)?.closest<HTMLElement>(".fx");
+    if (el && el !== engine.cur && engine.inRoots(el)) engine.set(el, true);
+  }
+
   // Capture phase: the focus moves before the button's own action runs.
   function onClickCapture(e: MouseEvent) {
     if (pressFired) {
@@ -663,6 +687,9 @@
       // A synthetic click (A on the pad) already played its sound.
       if (e.detail > 0 && el.dataset.act !== "play") sfx.play("accept");
       engine.set(el, true);
+    } else if ((e.target as Element | null)?.closest("button")) {
+      // Back, a hint: the keyboard's Enter stays for the selection, not for what was clicked.
+      void tick().then(() => engine.restore());
     }
   }
 
@@ -819,6 +846,7 @@
       .then((f) => (ui.focused = f))
       .catch(() => {});
     document.addEventListener("pointermove", onPointerMove);
+    document.addEventListener("focusin", onFocusIn);
     document.addEventListener("click", onClickCapture, true);
     document.addEventListener("wheel", onWheel, { passive: false });
     document.addEventListener("touchstart", onTouchStart, { passive: true });
@@ -868,6 +896,7 @@
       document.removeEventListener("pointerup", lifted, true);
       clearTimeout(liftTimer);
       document.removeEventListener("pointermove", onPointerMove);
+      document.removeEventListener("focusin", onFocusIn);
       document.removeEventListener("click", onClickCapture, true);
       document.removeEventListener("wheel", onWheel);
       document.removeEventListener("touchstart", onTouchStart);
@@ -884,6 +913,14 @@
   $effect(() => {
     const on = !ui.touchOnly || ui.playing !== null;
     if (ui.capabilities?.platform === "android") void api.setImmersive(on).catch(() => {});
+  });
+
+  // The game's screen took the system's focus: the selection gets it back once it is gone.
+  let covered = false;
+  $effect(() => {
+    const on = ui.playing !== null;
+    if (covered && !on) void tick().then(() => engine.restore());
+    covered = on;
   });
 
   // Android: the orientation setting, at start and whenever it changes.
@@ -956,7 +993,7 @@
   const veilOn = $derived(ui.pages.length ? ui.top?.kind !== "game" : ui.tab !== "home");
 </script>
 
-<svelte:window onkeydown={onKey} />
+<svelte:window onkeydown={onKey} onfocus={onWindowFocus} />
 
 <Stage />
 <div class="veil" class:on={veilOn}></div>

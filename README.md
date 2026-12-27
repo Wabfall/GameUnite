@@ -95,6 +95,8 @@ Passwords and keys are kept in the system's credential store (Windows Credential
 
 ## Documentation
 
+[Where to start](docs/README.md), depending on what you came for. The main pages:
+
 - [Using GameUnite](docs/usage.md): command line, scripts, collections, settings, themes.
 - [Reference](docs/reference/README.md): what each feature promises, what is out of scope, and why.
 - [Technical documentation](docs/architecture.md): how it works inside, and how to add an emulator, a console or a screen.

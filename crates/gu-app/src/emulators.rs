@@ -1,6 +1,7 @@
 //! Emulators installed by GameUnite, as seen by the rest of the application (spec emulation
 //! §5.6): find rules in front of ES-DE's, install offers for launch errors.
 
+use crate::pipeline::Sources;
 use gu_core::arch::Arch;
 use gu_core::AppPaths;
 use gu_esde::find_rules::{FindRules, Rule, RuleKind};
@@ -130,8 +131,19 @@ pub struct InstallOffer {
     pub core: Option<String>,
 }
 
-pub fn installs_path(paths: &AppPaths) -> std::path::PathBuf {
-    paths.emulators_dir().join("installs.json")
+pub use gu_install::tools::{catalog, install_tool, installed, installs_path};
+
+/// `src`, the emulators GameUnite installed in front of the others.
+pub fn with_installed(mut src: Sources, paths: &AppPaths) -> Sources {
+    add_installed(&mut src.rules, &installed(paths), &paths.emulators_dir());
+    src
+}
+
+/// Same, with those found on the computer or chosen by the player.
+pub fn with_all(src: Sources, paths: &AppPaths, settings: &crate::settings::Settings) -> Sources {
+    let mut src = with_installed(src, paths);
+    crate::discover::add_found(&mut src.rules, &crate::discover::chosen(paths, settings));
+    src
 }
 
 /// Puts GameUnite's installs in front of the rules of every ES-DE name of the emulator, and
@@ -181,51 +193,6 @@ pub fn add_installed(rules: &mut FindRules, installs: &Installs, root: &Path) {
     }
 }
 
-/// Installs a catalogue tool (Legendary, gogdl) without turning it into an emulator.
-pub fn install_tool(paths: &AppPaths, http: &dyn gu_http::Http, id: &str) -> anyhow::Result<()> {
-    let cat = catalog();
-    let e = cat
-        .entry(id)
-        .ok_or_else(|| anyhow::anyhow!("{id} is not in the catalogue"))?;
-    let mut ins = installed(paths);
-    gu_install::installs::install(
-        http,
-        e,
-        &paths.emulators_dir(),
-        &mut ins,
-        chrono::Utc::now().timestamp(),
-    )?;
-    ins.save(&installs_path(paths))?;
-    Ok(())
-}
-
-pub fn installed(paths: &AppPaths) -> Installs {
-    Installs::load(&installs_path(paths))
-}
-
-pub fn catalog() -> Catalog {
-    // Test hook: the end-to-end tests point the application at a local catalogue.
-    #[cfg(debug_assertions)]
-    if let Some(text) =
-        std::env::var_os("GU_TEST_CATALOG").and_then(|path| std::fs::read_to_string(path).ok())
-    {
-        if let Ok(cat) = serde_json::from_str(&text) {
-            return cat;
-        }
-        tracing::warn!("GU_TEST_CATALOG: could not read the catalogue");
-    }
-    let mut cat = gu_install::remote::current_or_embedded();
-    let paths = AppPaths::detect();
-    let live = gu_install::live::Live::load(&paths.cache_dir);
-    gu_install::live::overlay(
-        &mut cat,
-        &live,
-        gu_install::catalog::Target::current(),
-        env!("CARGO_PKG_VERSION"),
-    );
-    cat
-}
-
 /// Asks the emulators' authors for newer releases of the installed emulators, unless a
 /// check of this build is less than a day old (`force`: always). Returns the emulators
 /// that have an update.
@@ -235,7 +202,7 @@ pub fn check_updates(
     force: bool,
 ) -> anyhow::Result<Vec<EmulatorUpdate>> {
     use gu_install::live::{self, Live};
-    let now = chrono::Utc::now().timestamp();
+    let now = gu_core::time::now();
     let version = env!("CARGO_PKG_VERSION");
     let mut current = Live::load(&paths.cache_dir);
     if force || !current.is_fresh(now, version) {
@@ -600,7 +567,7 @@ pub fn install_now(paths: &AppPaths, http: &dyn gu_http::Http, id: &str) -> anyh
         e,
         &paths.emulators_dir(),
         &mut ins,
-        chrono::Utc::now().timestamp(),
+        gu_core::time::now(),
     )?;
     ins.save(&installs_path(paths))?;
     enable_all(paths, id)?;
@@ -644,7 +611,7 @@ pub fn guided_now(paths: &AppPaths, id: &str, since: i64) -> anyhow::Result<()> 
         &file,
         &paths.emulators_dir(),
         &mut ins,
-        chrono::Utc::now().timestamp(),
+        gu_core::time::now(),
     )?;
     ins.save(&installs_path(paths))?;
     enable_all(paths, id)?;
@@ -734,9 +701,8 @@ pub fn bios_lines(
     home: &Path,
     only: Option<&str>,
 ) -> Vec<BiosLine> {
-    let mut src = crate::pipeline::load_sources(settings, home, &paths.systems_dir());
-    add_installed(&mut src.rules, &installed(paths), &paths.emulators_dir());
-    crate::discover::add_found(&mut src.rules, &crate::discover::chosen(paths, settings));
+    let src = crate::pipeline::load_sources(settings, home, &paths.systems_dir());
+    let src = with_all(src, paths, settings);
     let exe = exe_of(&src);
     let mut out = Vec::new();
     for (sys, def) in gu_install::bios::table_embedded() {
@@ -829,9 +795,8 @@ fn bios_copied(
     home: &Path,
     from: &Path,
 ) -> Vec<(String, String)> {
-    let mut src = crate::pipeline::load_sources(settings, home, &paths.systems_dir());
-    add_installed(&mut src.rules, &installed(paths), &paths.emulators_dir());
-    crate::discover::add_found(&mut src.rules, &crate::discover::chosen(paths, settings));
+    let src = crate::pipeline::load_sources(settings, home, &paths.systems_dir());
+    let src = with_all(src, paths, settings);
     let exe = exe_of(&src);
     let table = gu_install::bios::table_embedded();
     let folder_of = |sys: &str| table.get(sys).and_then(|d| bios_folder(d, &exe));

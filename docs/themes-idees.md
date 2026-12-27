@@ -1,6 +1,6 @@
 # Theme ideas
 
-A notebook of ideas, no mockups. Nothing is decided: we write things down and sort them later. The engine work these themes need is specified in `docs/superpowers/specs/2026-11-13-themes-extension-design.md`.
+A notebook of ideas, no mockups. Nothing is decided: we write things down and sort them later. The engine work these themes need is specified in `docs/archive/specs/2026-11-13-themes-extension-design.md`.
 
 What the engine does today (`themes/<name>/theme.json`, design §10.2): colors (background, surface, glass + opacity, text, accent, favorite), two shipped fonts (display, text), sizes (tile, box art, system), shapes per row type, corner radius, background blur and dimming, row anchor, videos on/off, normal/reduced animations, and a free `theme.css` for the rest. What a theme would still need is noted at the end of each entry ("Needs").
 

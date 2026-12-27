@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)] // The helpers of the tests, as the tests.
+
 use gu_core::MediaKind;
 use gu_frontends::litedb_v4::{Database, Value};
 use gu_frontends::playnite::{default_library_dir, detect, read};

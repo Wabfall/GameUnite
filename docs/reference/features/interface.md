@@ -59,11 +59,19 @@ FR: La même app sur un téléphone et sur une télé, dans la langue et les cou
 - **P15** In the settings, the page's name and Back stay on screen while the list of sections scrolls.
   FR: Dans les réglages, le nom de la page et « Retour » restent à l'écran pendant que la liste des rubriques défile.
   Test: `e2e/tests/formats.spec.ts › the settings: the page's name and Back stay while the list of sections scrolls`
+- **P16** The system's screen reader says what is selected, with its state, and its magnifier follows it, whatever moved the selection: a controller, the keyboard or the mouse's click.
+  FR: Le lecteur d'écran du système dit ce qui est sélectionné, avec son état, et sa loupe le suit, que la sélection bouge à la manette, au clavier ou d'un clic.
+  Test: `e2e/tests/accessibility.spec.ts › the system's focus follows the pad: a screen reader says the game, its console and its row`; `e2e/tests/accessibility.spec.ts › the first start: each new screen is said, with its title`; `e2e/screen-reader/nvda.spec.ts › a game is found, opened and made a favourite by ear`; `e2e/tests/accessibility.spec.ts › tabs, switches and choices say their state`; `e2e/gallery/gallery.spec.ts › every screen on every device`
+  Decisions: D59
+- **P17** The texts of the themes GameUnite ships can be read, and the system's contrast settings are followed.
+  FR: Les textes des thèmes fournis avec GameUnite se lisent, et les réglages de contraste du système sont suivis.
+  Test: `ui/src/lib/contrast.test.ts › the texts, bright and grey, on the %s`; `e2e/tests/accessibility.spec.ts › with the system's high contrast colours, what is selected and what is on still show`
 
 ## Out of scope
 
-- **O1** Reading the screen aloud.
-  FR: La lecture de l'écran à voix haute.
+- **O1** A voice of its own: the system's screen reader speaks (Narrator, NVDA, VoiceOver, Orca, TalkBack).
+  FR: Une voix à elle : c'est le lecteur d'écran du système qui parle (Narrateur, NVDA, VoiceOver, Orca, TalkBack).
+  Decisions: D59
 - **O2** A theme that adds functions.
   FR: Un thème qui ajoute des fonctions.
   Decisions: D24

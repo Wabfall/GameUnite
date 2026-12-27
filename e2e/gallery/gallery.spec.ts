@@ -3,11 +3,14 @@
 // and `target/gallery/shots.json`. `scripts/reference/` turns them into the reference page and
 // compares two runs.
 //
-// It is a test too: a screen that throws, or does not show what it should, fails the run.
+// It is a test too: a screen that throws, does not show what it should, or breaks one of axe's
+// WCAG 2.2 A and AA rules fails the run. Contrast is not among them, with pictures behind the text
+// axe cannot tell: the colours of each theme are checked in `ui/src/lib/theme.test.ts`.
 //
 // GALLERY_LANG=de shows the interface in another language (long words, other scripts);
 // GALLERY_ONLY=phone,home keeps the devices and screens named.
 import { chromium, expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import axe from "axe-core";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -186,8 +189,12 @@ class Gallery implements Stage {
   open = (page: Record<string, unknown>) => this.call("open", page);
   modal = (modal: Record<string, unknown>) => this.call("openModal", modal);
   async section(id: string): Promise<void> {
+    // The home's picture is behind the settings, and what each section is set to makes the list as
+    // long as it will be: both there first, or two runs do not take the same picture.
+    await settle(this.page);
     await this.open({ kind: "settings" });
     await this.page.locator(`#views .view:not([hidden]) [data-sec="${id}"]`).waitFor({ state: "attached" });
+    await settle(this.page);
     await this.page.evaluate((sec) => {
       const ui = (
         window as unknown as {
@@ -283,6 +290,20 @@ async function webp(painter: Page, png: Buffer): Promise<Buffer> {
   return Buffer.from(url.slice(url.indexOf(",") + 1), "base64");
 }
 
+/** What axe finds on the page: the rule and the element. */
+async function faults(page: Page): Promise<string[]> {
+  await page.evaluate(axe.source);
+  return page.evaluate(async () => {
+    const run = (window as unknown as { axe: typeof axe }).axe;
+    const r = await run.run(document, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] },
+      rules: { "color-contrast": { enabled: false } },
+      resultTypes: ["violations"],
+    });
+    return r.violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.html.slice(0, 140)}`));
+  });
+}
+
 const applies = (s: Screen, d: Device) =>
   (!s.only || (s.only === "android") === (d.capabilities.platform === "android")) &&
   (!d.screens || d.screens.includes(s.id)) &&
@@ -352,6 +373,7 @@ test.describe("gallery", () => {
       await settle(page);
       const png = await page.screenshot({ animations: "disabled" });
       writeFileSync(join(OUT, "shots", device.id, `${screen.id}.webp`), await webp(painter, png));
+      errors.push(...(await faults(page)));
       return errors.length ? errors.join(" | ") : null;
     } catch (e) {
       await page.screenshot({ path: join(OUT, "failed", `${device.id}-${screen.id}.png`) }).catch(() => {});
@@ -387,6 +409,6 @@ test.describe("gallery", () => {
       }),
     );
     console.log(`${todo.length - problems.length} of ${todo.length} pictures in ${OUT}`);
-    expect(problems, "screens that do not open").toEqual([]);
+    expect(problems, "screens that do not open, or not for everyone").toEqual([]);
   });
 });

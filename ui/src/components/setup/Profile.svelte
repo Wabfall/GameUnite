@@ -84,7 +84,14 @@
   <div class="setup-label">{t("setup.existing.title")}</div>
   <div class="setup-card">
     {#if found.found || found.games}
-      <button class="fx set-item" data-existing="import" tabindex="-1" onclick={() => toggleImport("import")}>
+      <button
+        role="switch"
+        aria-checked={!!existing?.import}
+        class="fx set-item"
+        data-existing="import"
+        tabindex="-1"
+        onclick={() => toggleImport("import")}
+      >
         <span class="setup-row">
           <!-- Android has not counted them yet: the games' folder is chosen on the next screen. -->
           <span>{found.games ? t("setup.existing.found", { n: found.games }) : "ES-DE"}</span>
@@ -93,7 +100,14 @@
         <i class="toggle" class:on={existing?.import}></i>
       </button>
       {#if existing?.import}
-        <button class="fx set-item" data-existing="sync" tabindex="-1" onclick={() => toggleImport("sync")}>
+        <button
+          role="switch"
+          aria-checked={!!existing?.sync}
+          class="fx set-item"
+          data-existing="sync"
+          tabindex="-1"
+          onclick={() => toggleImport("sync")}
+        >
           <span class="setup-row">
             <span>{t("setup.existing.sync")}</span>
             {#if !found.sync}<small>{t("setup.existing.old")}</small>{/if}
@@ -103,7 +117,14 @@
       {/if}
     {/if}
     {#each frontends as f, i (`${f.kind}:${f.dir}`)}
-      <button class="fx set-item" data-frontend={`${f.kind}:${f.dir}`} tabindex="-1" onclick={() => toggleFrontend(i)}>
+      <button
+        role="switch"
+        aria-checked={!!f.import}
+        class="fx set-item"
+        data-frontend={`${f.kind}:${f.dir}`}
+        tabindex="-1"
+        onclick={() => toggleFrontend(i)}
+      >
         <span class="setup-row">
           <span>{t(`frontends.kind.${f.kind}`)} · {plural("frontends.games", f.games ?? 0)}</span>
           <small>{f.dir}</small>

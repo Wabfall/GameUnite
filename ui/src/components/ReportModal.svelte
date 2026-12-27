@@ -5,7 +5,7 @@
   let { m }: { m: Extract<Modal, { kind: "report" }> } = $props();
 </script>
 
-<div class="panel" role="dialog" aria-label={m.title}>
+<div class="panel" role="dialog" aria-modal="true" aria-label={m.title}>
   <h2>{m.title}</h2>
   {#if m.text}<p>{m.text}</p>{/if}
   {#if m.lines.length}<pre>{m.lines.join("\n")}</pre>{/if}

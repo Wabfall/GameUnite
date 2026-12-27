@@ -25,6 +25,8 @@
 
 <div class="setup-card">
   <button
+    role="switch"
+    aria-checked={!!answers.enabled}
     class="fx set-item"
     data-host="enabled"
     tabindex="-1"

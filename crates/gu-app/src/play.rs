@@ -5,6 +5,7 @@ use crate::android::{IntentEnd, IntentHost, IntentSession};
 use crate::resolve::{Plan, Target};
 use crate::save_state::LaunchMode;
 use crate::settings::Settings;
+use gu_core::locked;
 use gu_core::{AppPaths, GameId};
 use gu_events::{Event, GameArgs};
 use gu_launcher::logs::{default_logs, find_log, tail};
@@ -15,7 +16,7 @@ use serde::Serialize;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use ts_rs::TS;
 
@@ -271,10 +272,6 @@ pub struct Ended {
     pub alternatives: Vec<String>,
 }
 
-fn locked(lib: &Mutex<Library>) -> MutexGuard<'_, Library> {
-    lib.lock().unwrap_or_else(|e| e.into_inner())
-}
-
 fn script_env(t: &Target, label: Option<&str>) -> Vec<(String, String)> {
     vec![
         ("GU_GAME_ID".into(), t.id.to_string()),
@@ -475,7 +472,7 @@ pub fn start(
         }
         Plan::Remote { .. } => None,
     };
-    let now = chrono::Utc::now().timestamp();
+    let now = gu_core::time::now();
     let session = locked(lib)
         .session_start(target.id, label.as_deref(), now)
         .map_err(|e| undo(fail(FailureKind::Failed, e.to_string())))?;
@@ -609,12 +606,7 @@ impl Running {
         let elapsed = self.started.elapsed();
         let count = cfg.track_playtime && !matches!(status, Status::NeverStarted);
         let totals = locked(lib)
-            .session_end(
-                self.session,
-                chrono::Utc::now().timestamp(),
-                exit_code,
-                count,
-            )
+            .session_end(self.session, gu_core::time::now(), exit_code, count)
             .ok();
         let quick = matches!(self.target.plan, Plan::Command(_))
             && stopping.is_none()
@@ -660,7 +652,7 @@ impl Running {
     fn wait_intent(mut self, lib: &Mutex<Library>, cfg: &PlayConfig) -> Ended {
         let session = self.intent.take().expect("an intent session");
         session.wait();
-        let now = chrono::Utc::now().timestamp();
+        let now = gu_core::time::now();
         let end = session.outcome(cfg.intent_host.as_deref(), session.elapsed(), now);
         let quick = end == IntentEnd::ClosedRightAway;
         let expected = match end {

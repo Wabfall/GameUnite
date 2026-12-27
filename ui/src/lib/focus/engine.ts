@@ -13,6 +13,10 @@ export interface EngineHooks {
   align?(el: HTMLElement): boolean;
 }
 
+/** A field being typed in. */
+const isField = (el: Element | null): el is HTMLElement =>
+  el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement;
+
 export class FocusEngine {
   cur: HTMLElement | null = null;
   private laneMemory = new WeakMap<Element, HTMLElement>();
@@ -36,9 +40,28 @@ export class FocusEngine {
       .filter((e) => e !== this.cur && e.getClientRects().length > 0 && !e.closest(".row.above, .past, [hidden]"));
   }
 
+  /**
+   * The system's focus goes where the selection goes: a screen reader says it, a magnifier shows
+   * it. A field of the same page keeps it (a name, the search), until a move.
+   */
+  private native(el: HTMLElement): void {
+    const has = document.activeElement;
+    if (has === el || (isField(has) && el.closest("#modal, .view")?.contains(has))) return;
+    el.focus({ preventScroll: true });
+  }
+
+  /** Gives the system's focus back to the selection, after something else took it. */
+  restore(): void {
+    if (this.cur?.isConnected) this.native(this.cur);
+  }
+
   /** `reveal` false: the page stays where it is (the element is already on screen). */
   set(el: HTMLElement | null, pointer = false, reveal = !pointer): void {
-    if (!el || el === this.cur) return;
+    if (!el) return;
+    if (el === this.cur) {
+      if (!pointer) this.native(el);
+      return;
+    }
     if (this.cur) {
       this.cur.classList.remove("f");
       this.cur.style.removeProperty("--rx");
@@ -52,6 +75,8 @@ export class FocusEngine {
     if (lane) this.laneMemory.set(lane, el);
     if (reveal) this.reveal(el);
     this.hooks.onFocus(el, pointer);
+    // Not from a mouse passing over: a field would lose the letters being typed.
+    if (!pointer) this.native(el);
   }
 
   /** Shows or hides the mark on the element that has the focus. */
@@ -109,6 +134,7 @@ export class FocusEngine {
     // Under the game shown at the top, up is for Play, whatever button is the nearest.
     const acts = next.closest(".nact");
     if (dir === "up" && acts && acts !== cur.closest(".nact")) next = acts.querySelector<HTMLElement>(".fx") ?? next;
+    if (isField(document.activeElement)) document.activeElement.blur();
     this.set(next);
     return true;
   }

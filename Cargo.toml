@@ -10,6 +10,15 @@ repository = "https://github.com/Wabfall/GameUnite"
 authors = ["Wabfall", "GameUnite contributors"]
 publish = false
 
+# A value that is missing says why it cannot be (`expect("…")`) or is handled: a bare `unwrap`
+# stops the app without a word. Tests may use it (clippy.toml).
+[workspace.lints.rust]
+# Set by cargo-llvm-cov (`npm run coverage`).
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(coverage)"] }
+
+[workspace.lints.clippy]
+unwrap_used = "warn"
+
 [workspace.dependencies]
 gu-core = { path = "crates/gu-core" }
 gu-esde = { path = "crates/gu-esde" }
@@ -31,6 +40,8 @@ gu-link = { path = "crates/gu-link" }
 gu-pads = { path = "crates/gu-pads" }
 gu-winreg = { path = "crates/gu-winreg" }
 gu-quality = { path = "crates/gu-quality" }
+gu-remote = { path = "crates/gu-remote" }
+gu-secrets = { path = "crates/gu-secrets" }
 toml_edit = "0.25"
 gu-scraper = { path = "crates/gu-scraper" }
 anyhow = "1"
@@ -39,7 +50,6 @@ blake3 = "1"
 cc = "1"
 chacha20poly1305 = "0.11"
 chd = "0.4"
-chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 clap = { version = "4", features = ["derive"] }
 crc32fast = "1"
 dirs = "7"
@@ -48,6 +58,7 @@ gilrs = { version = "0.11", default-features = false }
 glob = "0.3"
 hex = "0.4"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+jiff = "1"
 keyring = { version = "3" }
 notify-debouncer-full = "0.8"
 libc = "0.2"
@@ -72,6 +83,8 @@ serde_json = "1"
 sevenz-rust2 = "0.27"
 sha1 = "0.11"
 sha2 = "0.11"
+# The version before still uses curve25519-dalek 4 (RUSTSEC, AVX-512).
+spake2 = { version = "=0.5.0-pre.0", features = ["getrandom"] }
 shell-words = "1"
 sysinfo = "0.40"
 tauri = { version = "2", features = [] }

@@ -20,7 +20,13 @@
 <div class="shelf tv-rows" class:free onscroll={(e) => (y = e.currentTarget.scrollTop)}>
   <div class="track" bind:this={track} style:transform={free ? undefined : `translateY(${-offset}px)`}>
     {#each rows as r, i (`${r.kind}:${i}`)}
-      <section class="row" class:above={!free && i < rowIndex} class:cur={!free && i === rowIndex} data-k={r.kind}>
+      <section
+        class="row"
+        class:above={!free && i < rowIndex}
+        class:cur={!free && i === rowIndex}
+        data-k={r.kind}
+        aria-label={rowTitle(r)}
+      >
         <RowTitle {r} title={rowTitle(r)} />
         <HomeLane {r} />
       </section>

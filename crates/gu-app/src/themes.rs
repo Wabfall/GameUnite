@@ -736,7 +736,7 @@ pub fn delete(themes_dir: &Path, id: &str) -> Result<(), String> {
     if !valid_id(id) {
         return Err("theme_builtin".into());
     }
-    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
+    let stamp = gu_core::time::stamp();
     std::fs::rename(
         themes_dir.join(id),
         themes_dir.join(format!("{id}.deleted-{stamp}")),

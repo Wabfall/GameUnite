@@ -52,6 +52,31 @@ describe("FocusEngine", () => {
     expect(focused).toEqual([tiles[0][0], tiles[0][1], tiles[1][1]]);
   });
 
+  it("the system's focus goes with the selection, not with the mouse", () => {
+    const { tiles, engine } = setup();
+    engine.set(tiles[0][0]);
+    expect(document.activeElement).toBe(tiles[0][0]);
+    engine.move("right");
+    expect(document.activeElement).toBe(tiles[0][1]);
+    engine.set(tiles[1][2], true);
+    expect(engine.cur).toBe(tiles[1][2]);
+    expect(document.activeElement).toBe(tiles[0][1]);
+    engine.restore();
+    expect(document.activeElement).toBe(tiles[1][2]);
+  });
+
+  it("a field being typed in keeps the system's focus until a move", () => {
+    const { view, tiles, engine } = setup();
+    const field = document.createElement("input");
+    view.prepend(field);
+    field.focus();
+    engine.focusFirst();
+    expect(engine.cur).toBe(tiles[0][0]);
+    expect(document.activeElement).toBe(field);
+    engine.move("right");
+    expect(document.activeElement).toBe(tiles[0][1]);
+  });
+
   it("right at the end of a short row does not jump to the longer row below", () => {
     const { tiles, engine } = setup();
     tiles[0][2].remove();

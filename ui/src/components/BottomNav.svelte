@@ -8,7 +8,14 @@
 </script>
 
 {#snippet button(tab: Tab)}
-  <button class="fx" class:on={ui.tab === tab} data-tab={tab} tabindex="-1" onclick={() => ui.switchTab(tab, true)}>
+  <button
+    class="fx"
+    class:on={ui.tab === tab}
+    data-tab={tab}
+    aria-current={ui.tab === tab ? "page" : undefined}
+    tabindex="-1"
+    onclick={() => ui.switchTab(tab, true)}
+  >
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[tab]} /></svg>
     <span>{t(`tabs.${tab}`)}</span>
   </button>

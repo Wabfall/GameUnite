@@ -102,7 +102,14 @@
       <p class="note inset">{t("setup.roms.none")}</p>
     {/if}
     {#each candidates as c (c.path)}
-      <button class="fx set-item" data-rom={c.path} tabindex="-1" onclick={() => toggle(c)}>
+      <button
+        role="switch"
+        aria-checked={selected(c.path)}
+        class="fx set-item"
+        data-rom={c.path}
+        tabindex="-1"
+        onclick={() => toggle(c)}
+      >
         <span class="setup-row">
           <span>{c.path}</span>
           <small>{summary(c) || t("setup.roms.no_games")}</small>
@@ -132,7 +139,14 @@
 {#if !android}
   <div class="setup-label">{t("setup.roms.or")}</div>
   <div class="setup-card">
-    <button class="fx set-item" data-roms-action="scratch" tabindex="-1" onclick={toggleScratch}>
+    <button
+      role="switch"
+      aria-checked={!!answers.scratch}
+      class="fx set-item"
+      data-roms-action="scratch"
+      tabindex="-1"
+      onclick={toggleScratch}
+    >
       <span class="setup-row">
         <span>{t("setup.roms.scratch")}</span>
         <small>{t("setup.roms.scratch_help")}</small>
@@ -149,6 +163,7 @@
           <button
             class="fx chipb"
             class:on={(answers.scratchSystems ?? []).includes(id)}
+            aria-pressed={(answers.scratchSystems ?? []).includes(id)}
             tabindex="-1"
             onclick={() => toggleSystem(id)}
           >

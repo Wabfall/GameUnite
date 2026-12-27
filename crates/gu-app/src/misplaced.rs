@@ -2,6 +2,7 @@
 //! The content says which console a disc is for, so the game is listed there; the file itself
 //! never moves. Answers are cached, as opening every image at each scan would be slow.
 
+use gu_core::locked;
 use gu_core::Loc;
 use gu_esde::scan::RomFile;
 use serde::{Deserialize, Serialize};
@@ -120,7 +121,7 @@ pub fn find(
             scope.spawn(move || {
                 for (rom, loc, key) in part {
                     let found = gu_systems::sniff::sniff_loc(storage, loc).map(str::to_string);
-                    let mut all = answers.lock().unwrap_or_else(|e| e.into_inner());
+                    let mut all = locked(answers);
                     all.push((key.clone(), (rom.size, found)));
                 }
             });

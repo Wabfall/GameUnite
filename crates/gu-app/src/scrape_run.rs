@@ -6,6 +6,7 @@ use crate::credentials::{self, Secrets};
 use crate::media_files::{media_root, media_target, store_media};
 use crate::pipeline::{Sources, PC_SYSTEM};
 use crate::settings::ScraperSettings;
+use gu_core::locked;
 use gu_core::{GameId, MediaKind};
 use gu_library::{Library, ScrapeField, ScrapeJob, ScrapeScope, ScrapeTarget};
 use gu_scraper::engine::{Engine, Outcome, SourceResult, Want};
@@ -18,7 +19,7 @@ use gu_scraper::titledb::TitleDb;
 use gu_scraper::{MatchedBy, Prefs, Source};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex};
 use ts_rs::TS;
 
 /// Larger media files are not kept (a broken answer, a huge video).
@@ -149,19 +150,7 @@ pub fn want(s: &ScraperSettings, job: &ScrapeJob, t: &ScrapeTarget) -> Want {
 
 /// Local midnight after `now`, plus 5 minutes: when ScreenScraper's day starts again.
 pub fn next_day(now: i64) -> i64 {
-    use chrono::{Local, TimeZone};
-    let Some(today) = Local.timestamp_opt(now, 0).single().map(|d| d.date_naive()) else {
-        return now + 86_400;
-    };
-    today
-        .succ_opt()
-        .and_then(|d| d.and_hms_opt(0, 5, 0))
-        .and_then(|d| d.and_local_timezone(Local).earliest())
-        .map_or(now + 86_400, |d| d.timestamp())
-}
-
-fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
-    m.lock().unwrap_or_else(|e| e.into_inner())
+    gu_core::time::next_day(now, 5).unwrap_or(now + 86_400)
 }
 
 /// `all`, `system:<id>`, or a game (`<system>/<file>`, `steam:<appid>`).

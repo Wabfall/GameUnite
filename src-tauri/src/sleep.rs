@@ -5,6 +5,7 @@
 //! leaving it again puts it back to sleep.
 
 use std::sync::atomic::{AtomicBool, Ordering};
+#[cfg(desktop)]
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
 
@@ -14,6 +15,7 @@ use crate::state::AppState;
 static WANTED: AtomicBool = AtomicBool::new(false);
 
 /// Time left to the interface to stop its videos and sounds before the view is frozen.
+#[cfg(desktop)]
 const SETTLE: Duration = Duration::from_millis(1500);
 
 pub fn enter(app: &AppHandle) {
@@ -173,6 +175,7 @@ fn app_nap(_on: bool) {}
 
 #[cfg(target_os = "macos")]
 mod macos_nap {
+    use gu_core::locked;
     use objc2::runtime::ProtocolObject;
     use objc2_foundation::{NSActivityOptions, NSObjectProtocol, NSProcessInfo, NSString};
     use std::sync::Mutex;
@@ -182,7 +185,7 @@ mod macos_nap {
 
     pub fn set(on: bool) {
         if on {
-            let mut held = ACTIVITY.lock().unwrap_or_else(|e| e.into_inner());
+            let mut held = locked(&ACTIVITY);
             if held.is_some() {
                 return;
             }
@@ -194,7 +197,7 @@ mod macos_nap {
             );
             *held = Some(objc2::rc::Retained::into_raw(activity) as usize);
         } else {
-            let Some(raw) = ACTIVITY.lock().unwrap_or_else(|e| e.into_inner()).take() else {
+            let Some(raw) = locked(&ACTIVITY).take() else {
                 return;
             };
             let Some(activity) = (unsafe {

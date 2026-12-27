@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -60,7 +60,8 @@
   </head>
   <body>
     <div id="splash" aria-busy="true" aria-label="GameUnite"><img src="/splash.png" alt="" /><i></i></div>
-    <div id="app"></div>
+    <!-- A pad's interface: a screen reader leaves it the arrow keys, and says what is selected. -->
+    <div id="app" role="application" aria-label="GameUnite"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

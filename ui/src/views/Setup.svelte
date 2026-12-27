@@ -351,14 +351,16 @@
       cancel={() => (picking = null)}
     />
   {:else}
-    <div class="inner setup-shell">
+    <!-- For screen readers: the screen's title comes with the first button, then each new screen is
+         said, since Continue keeps the selection from one to the next. -->
+    <div class="inner setup-shell" role="region" aria-labelledby="setup-title" aria-describedby="setup-lede">
       {#if !current}
         <p class="note">{t("setup.loading")}</p>
       {:else}
         <div class="setup-body" data-screen={current}>
-          <div class="setup-intro">
-            <h1>{t(`setup.screen.${current}.title`)}</h1>
-            <p class="lede">
+          <div class="setup-intro" aria-live="polite">
+            <h1 id="setup-title">{t(`setup.screen.${current}.title`)}</h1>
+            <p class="lede" id="setup-lede">
               {t(
                 current === "roms" && ui.capabilities?.platform === "android"
                   ? "setup.screen.roms.lede.android"
@@ -431,7 +433,9 @@
       </div>
       <ol class="setup-journey" aria-label={t("setup.progress", { n: pos.index, total: pos.total })}>
         {#each screens as s, i (s)}
-          <li class:on={s === current} class:done={i < pos.index - 1}>{t(`setup.journey.${s}`)}</li>
+          <li aria-current={s === current ? "step" : undefined} class:on={s === current} class:done={i < pos.index - 1}>
+            {t(`setup.journey.${s}`)}
+          </li>
         {/each}
       </ol>
     </div>

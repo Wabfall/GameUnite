@@ -1,0 +1,43 @@
+name: Install and update
+# What a Windows user lives through with the published files (scripts/windows-install-update.mjs): the
+# release before installs on a PC that never had GameUnite, opens its setup, and updates itself to the
+# newest one. After every release, or by hand between two versions.
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      from:
+        description: "Version to install first (empty: the one before)"
+        required: false
+      to:
+        description: "Version to update to (empty: the newest)"
+        required: false
+  pull_request:
+    paths: ["scripts/windows-install-update.mjs", ".github/workflows/install.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Install, set up, update
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          FROM: ${{ inputs.from }}
+          TO: ${{ inputs.to }}
+        run: node scripts/windows-install-update.mjs ${FROM:+--from "$FROM"} ${TO:+--to "$TO"}
+      - name: GameUnite's log
+        if: failure()
+        shell: bash
+        run: tail -n 80 "$APPDATA/GameUnite/logs/"* || true

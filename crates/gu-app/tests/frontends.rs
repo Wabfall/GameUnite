@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)] // The helpers of the tests, as the tests.
+
 use gu_app::frontends::merge;
 use gu_app::roots::SystemDir;
 use gu_core::MediaKind;

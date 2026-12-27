@@ -4,6 +4,7 @@
   import MoonlightBadge from "./MoonlightBadge.svelte";
   import { hostDownload, hostDownloadPlace, queued, tileState } from "../lib/downloads";
   import { HEART } from "../lib/icons";
+  import { gameLabel } from "../lib/a11y";
   import { t } from "../lib/i18n";
   import { art, has, mediaUrl } from "../lib/media";
   import { ui } from "../lib/ui.svelte";
@@ -20,6 +21,20 @@
   const place = $derived(localIndex >= 0 ? localIndex + 1 : hostDownloadPlace(g, ui.hostDownloads));
   let loaded = $state(false);
   let failed = $state(false);
+  /** What the tile shows over its picture, in words. */
+  const said = $derived(
+    tile === "downloading"
+      ? t("download.title")
+      : tile === "queued"
+        ? t("download.in_queue", { n: place })
+        : tile === "failed"
+          ? t("download.failed")
+          : g.installed === false
+            ? t("store.notInstalled")
+            : g.updateAvailable
+              ? t("download.update")
+              : undefined,
+  );
   let logoLoaded = $state(false);
   let logoFailed = $state(false);
 </script>
@@ -35,7 +50,7 @@
   data-g={g.id}
   data-name={g.name}
   data-video={has(g, "video") ? "1" : undefined}
-  aria-label={g.name}
+  aria-label={gameLabel(g, ui.isFav(g), [said, sub].filter(Boolean).join(", "))}
   tabindex="-1"
   onclick={() => ui.open({ kind: "game", id: g.id })}
 >
@@ -67,11 +82,11 @@
   {:else}
     <div class="tname">{g.name}</div>
   {/if}
-  <span class="heart"><svg viewBox="0 0 24 24"><path d={HEART} /></svg></span>
+  <span class="heart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={HEART} /></svg></span>
   {#if g.remoteHost || g.remoteAltHost}<MoonlightBadge small={!!g.remoteAltHost} />{/if}
   {#if tile === "downloading"}
     <div class="dl-veil"></div>
-    <span class="dl-ring"><DownloadRing {fraction} size={54} label={g.name} showPercent /></span>
+    <span class="dl-ring"><DownloadRing {fraction} size={54} label={t("download.title")} showPercent /></span>
   {:else if tile === "queued"}
     <span class="dl-queue">{t("download.in_queue", { n: place })}</span>
   {:else if tile === "failed"}

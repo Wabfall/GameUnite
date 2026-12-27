@@ -5,6 +5,7 @@
    */
   import { api } from "../lib/api";
   import type { GameSummary } from "../lib/bindings/GameSummary";
+  import { takesFocus } from "../lib/a11y";
   import { t } from "../lib/i18n";
   import { mediaUrl } from "../lib/media";
   import { ui } from "../lib/ui.svelte";
@@ -36,7 +37,7 @@
 </script>
 
 {#if game}
-  <div class="game-screen" role="dialog" aria-label={game.name}>
+  <div class="game-screen" role="dialog" aria-modal="true" aria-label={game.name}>
     {#if missing !== game.id}
       <img class="back" src={mediaUrl(game.id, "art", "wide")} alt="" onerror={() => (missing = game.id)} />
     {/if}
@@ -74,7 +75,7 @@
           </li>
         </ol>
       {/if}
-      <button class="btn f" tabindex="-1" onclick={() => void ui.leaveGame()}>
+      <button class="btn f" tabindex="-1" use:takesFocus onclick={() => void ui.leaveGame()}>
         {t(
           game.step !== "playing"
             ? "common.cancel"

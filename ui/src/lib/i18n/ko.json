@@ -1169,6 +1169,8 @@
   "error.pairing_paused": "잘못된 코드가 너무 많습니다. 페어링이 1시간 동안 중지됩니다",
   "error.pairing_wrong_code": "잘못된 코드입니다. 다른 PC의 6자리 숫자를 확인하세요",
   "error.pairing_new_code": "이 코드는 더 이상 유효하지 않습니다. 새 코드를 요청하세요",
+  "error.pairing_update_host": "이 PC의 GameUnite가 이전 버전입니다. PC에서 업데이트한 후 다시 페어링하세요",
+  "error.pairing_not_proven": "이 PC가 이 코드를 표시하고 있는지 확인할 수 없습니다. 페어링되지 않았습니다. 신뢰할 수 있는 네트워크에서 다시 시도하세요",
   "set.updates.official": "공식 (GitHub)",
   "settings.desc.emulators": "콘솔마다 에뮬레이터를 설치, 업데이트, 선택합니다.",
   "settings.desc.quality": "게임에서 기본으로 쓰는 해상도, 필터, 속도.",

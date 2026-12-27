@@ -1169,6 +1169,8 @@
   "error.pairing_paused": "错误代码过多：配对已暂停一小时",
   "error.pairing_wrong_code": "代码错误：请核对另一台电脑上的六位数字",
   "error.pairing_new_code": "此代码已失效，请重新获取",
+  "error.pairing_update_host": "这台电脑上的 GameUnite 版本较旧：请先在那台电脑上更新，然后重新配对",
+  "error.pairing_not_proven": "这台电脑无法证明它显示了此代码。未进行配对：请在可信的网络中重试",
   "set.updates.official": "官方 (GitHub)",
   "settings.desc.emulators": "为每台主机安装、更新并选择模拟器。",
   "settings.desc.quality": "游戏默认使用的分辨率、滤镜和速度。",

@@ -13,7 +13,7 @@
   class="fx tile coll"
   class:dim={c.hidden}
   data-col={c.id}
-  aria-label={collectionName(c)}
+  aria-label="{collectionName(c)}, {gamesCount(c.gameCount)}"
   tabindex="-1"
   onclick={() => ui.open({ kind: "collection", id: c.id })}
 >

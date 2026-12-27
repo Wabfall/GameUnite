@@ -4,7 +4,9 @@ use crate::foreground;
 use crate::state::AppState;
 #[cfg(target_os = "android")]
 use gu_app::android::ClientMemory;
-use gu_app::cli::{parse_flags, CliCommand};
+#[cfg(desktop)]
+use gu_app::cli::parse_flags;
+use gu_app::cli::CliCommand;
 #[cfg(not(target_os = "android"))]
 use gu_app::moonlight::{self, Screen};
 #[cfg(not(target_os = "android"))]
@@ -100,7 +102,7 @@ pub fn launch(
             state.wake_scraper();
             // The scan on the way back was skipped: the game was still counted as running.
             #[cfg(target_os = "android")]
-            crate::commands::rescan(handle.clone());
+            crate::commands::library::rescan(handle.clone());
         })
         .map_err(|e| LaunchFailure::new(id, &name, FailureKind::Failed, e.to_string()))?;
     Ok(())
@@ -479,7 +481,7 @@ fn start_remote(app: &AppHandle, id: i64) -> Result<(), LaunchFailure> {
             #[cfg(target_os = "android")]
             let remote_dir = state.paths.config_dir.join("remote");
             #[cfg(target_os = "android")]
-            let installed = crate::commands_android::host_env(handle.clone()).installed_packages();
+            let installed = crate::commands::android::host_env(handle.clone()).installed_packages();
             #[cfg(target_os = "android")]
             let memory = ClientMemory::load(&remote_dir);
             #[cfg(target_os = "android")]
@@ -510,7 +512,7 @@ fn start_remote(app: &AppHandle, id: i64) -> Result<(), LaunchFailure> {
                     stream_client.map_or("no application", |c| c.package)
                 );
                 gu_app::android::MoonlightStreamer::new(
-                    crate::commands_android::intent_host(handle.clone()),
+                    crate::commands::android::intent_host(handle.clone()),
                     stream_client,
                     Box::new(move || moonlight_host(addr)),
                     gu_app::remote_host::MOONLIGHT_APP,
@@ -629,6 +631,7 @@ fn start_remote(app: &AppHandle, id: i64) -> Result<(), LaunchFailure> {
 }
 
 /// A second `gameunite` started: its launch request comes here, anything else shows the window.
+#[cfg(desktop)]
 pub fn on_second_instance(app: &AppHandle, argv: &[String]) {
     match parse_flags(argv.get(1..).unwrap_or_default()) {
         Ok(Some(cmd)) if !cmd.is_console() => {

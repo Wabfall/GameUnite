@@ -154,7 +154,7 @@
 
 {#snippet shelves()}
   {#if sim.length}
-    <section class="row">
+    <section class="row" aria-label={t("game.similar")}>
       <h2>{t("game.similar")}</h2>
       <div class="lane">
         {#each sim as s (s.id)}<Poster g={s} />{/each}
@@ -162,7 +162,7 @@
     </section>
   {/if}
   {#if g}
-    <section class="row">
+    <section class="row" aria-label={t("game.others_of", { name: g.systemName })}>
       <h2>
         <button
           class="fx row-all"
@@ -184,7 +184,7 @@
     </section>
   {/if}
   {#if d?.collections.length}
-    <section class="row">
+    <section class="row" aria-label={t("page.collections")}>
       <h2>{t("page.collections")}</h2>
       <div class="chips">{@render collections(d)}</div>
     </section>

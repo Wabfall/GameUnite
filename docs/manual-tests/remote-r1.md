@@ -11,20 +11,17 @@ in the plan) is **not** free; the plan says to pick `47800` in that case.
 1. [ ] **Start the host** — Settings › Remote play: turn on "Let other devices play my games".
    The section shows the certificate fingerprint and no error; the log says
    `remote host listening on 0.0.0.0:47800`. *(for Wabfall)*
-2. [ ] **Pair with a test client** — in PowerShell on the same PC:
+2. [ ] **Pair with a test client** — the code is never sent, so a plain HTTP request cannot pair:
+   use GameUnite's own console, from another device or in PowerShell on the same PC, with a data
+   folder of its own:
    ```powershell
-   Invoke-RestMethod -SkipCertificateCheck -Method Post `
-     -Uri https://127.0.0.1:47800/v1/pair/start `
-     -ContentType application/json -Body '{"name":"Test client"}'
+   $env:GAMEUNITE_DATA_DIR = "$env:TEMP\gu-test-client"
+   gameunite --remote-pair 127.0.0.1:47800
    ```
-   The host shows the full-screen card "Pairing code for Test client: 123 456" (and a Windows
-   notification when the window is hidden). Type the code back:
-   ```powershell
-   Invoke-RestMethod -SkipCertificateCheck -Method Post `
-     -Uri https://127.0.0.1:47800/v1/pair/finish `
-     -ContentType application/json -Body '{"code":"123456"}'
-   ```
-   Keep the returned `token`; "Test client" now appears under "Paired devices". *(for Wabfall)*
+   The host shows the full-screen card "Pairing code for …: 123 456" (and a Windows notification
+   when the window is hidden). Type the code in the console: it answers `paired with …`, and the
+   client appears under "Paired devices". Its token, which the next steps need, is in the
+   credential store under `remote-<id>` (`remote/hosts.json` has the id). *(for Wabfall)*
 3. [ ] **Library** — with `Authorization: Bearer <token>`, `GET /v1/library` lists the installed
    PC games and the games of the shared consoles that have an emulator; an image URL from the
    answer downloads. Without the token it answers 401. *(for Wabfall)*

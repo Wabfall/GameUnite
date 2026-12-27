@@ -27,3 +27,6 @@ objc2-foundation = { workspace = true, features = ["NSArray", "NSString", "NSEnu
 objc2-io-kit = { workspace = true, features = ["hid", "libc"] }
 objc2-core-foundation = { version = "0.3", features = ["CFSet", "CFDictionary", "CFNumber", "CFString", "CFRunLoop"] }
 objc2-game-controller = { workspace = true, features = ["GCController", "GCExtendedGamepad", "GCPhysicalInputProfile", "GCControllerButtonInput", "GCControllerElement", "GCControllerDirectionPad", "GCControllerAxisInput", "GCDevice", "GCProductCategories", "block2"] }
+
+[lints]
+workspace = true

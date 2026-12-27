@@ -10,14 +10,16 @@ use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
 static RE_EMU: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"%EMULATOR_([A-Za-z0-9_\-!]+)%").unwrap());
-static RE_CORE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r#"%CORE_([A-Za-z0-9_\-!]+)%[\\/]([^\s"]+)"#).unwrap());
+    LazyLock::new(|| Regex::new(r"%EMULATOR_([A-Za-z0-9_\-!]+)%").expect("a valid pattern"));
+static RE_CORE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"%CORE_([A-Za-z0-9_\-!]+)%[\\/]([^\s"]+)"#).expect("a valid pattern")
+});
 static RE_START: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r#"%STARTDIR%=("[^"]*"|\S+)"#).unwrap());
+    LazyLock::new(|| Regex::new(r#"%STARTDIR%=("[^"]*"|\S+)"#).expect("a valid pattern"));
 static RE_INJECT: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r#"%INJECT%=("[^"]*"|\S+)"#).unwrap());
-static RE_VAR: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"%[A-Za-z0-9_\-!]+%").unwrap());
+    LazyLock::new(|| Regex::new(r#"%INJECT%=("[^"]*"|\S+)"#).expect("a valid pattern"));
+static RE_VAR: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"%[A-Za-z0-9_\-!]+%").expect("a valid pattern"));
 
 const KNOWN: [&str; 11] = [
     "%ROM%",
@@ -766,6 +768,7 @@ mod tests {
 }
 
 #[cfg(all(test, unix))]
+#[allow(clippy::unwrap_used)] // Clippy only sees `cfg(test)` alone as tests.
 mod unix_tests {
     use super::*;
     use crate::find::tests::FakeEnv;

@@ -1169,6 +1169,8 @@
   "error.pairing_paused": "Códigos errados demais: o pareamento fica pausado por uma hora",
   "error.pairing_wrong_code": "Código errado: confira os seis dígitos no outro PC",
   "error.pairing_new_code": "Este código não vale mais: peça um novo",
+  "error.pairing_update_host": "Este PC tem uma versão mais antiga do GameUnite: atualize-a nele e tente de novo",
+  "error.pairing_not_proven": "Este PC não conseguiu provar que mostra este código. Nada foi pareado: tente de novo em uma rede confiável",
   "set.updates.official": "Oficial (GitHub)",
   "settings.desc.emulators": "Instala, atualiza e escolhe o emulador de cada consola.",
   "settings.desc.quality": "Resolução, filtros e velocidade usados por defeito nos jogos.",

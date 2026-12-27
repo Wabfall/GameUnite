@@ -1,15 +1,20 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import * as pdfjs from "pdfjs-dist";
   import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
   import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
   import type { Nav } from "../lib/bindings/Nav";
+  import { takesFocus } from "../lib/a11y";
   import { t } from "../lib/i18n";
   import { CLOSER, keepUnder, ManualNav, swipe } from "../lib/manual";
   import { mediaUrl } from "../lib/media";
   import { ui } from "../lib/ui.svelte";
 
-  pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+  /** The PDF reader, a third of the interface's code: read when a manual opens. */
+  async function openPdf(url: string): Promise<PDFDocumentProxy> {
+    const pdfjs = await import("pdfjs-dist");
+    pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+    return pdfjs.getDocument({ url, isEvalSupported: false }).promise;
+  }
 
   let { id, active }: { id: number; active: boolean } = $props();
   let canvas = $state<HTMLCanvasElement>();
@@ -24,9 +29,8 @@
 
   onMount(() => {
     let dead = false;
-    pdfjs
-      .getDocument({ url: mediaUrl(id, "manual"), isEvalSupported: false })
-      .promise.then((d) => {
+    openPdf(mediaUrl(id, "manual"))
+      .then((d) => {
         if (dead) {
           void d.destroy();
           return;
@@ -243,6 +247,18 @@
       <span class="manual-bar" aria-live="polite">{label}</span>
     </header>
   {/if}
-  <div class="manual-scroll" bind:this={scroller} use:gestures><canvas bind:this={canvas}></canvas></div>
+  <!-- What a screen reader stops on: the page number is all it can say of a picture. -->
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+  <div
+    class="manual-scroll"
+    role="region"
+    aria-label="{t('game.manual')}, {label}"
+    tabindex="0"
+    bind:this={scroller}
+    use:takesFocus
+    use:gestures
+  >
+    <canvas bind:this={canvas}></canvas>
+  </div>
   {#if !ui.phone}<div class="manual-bar">{label}</div>{/if}
 </div>

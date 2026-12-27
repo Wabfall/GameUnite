@@ -1,4 +1,3 @@
-use chrono::{Local, NaiveDate};
 use gu_core::MediaKind;
 use gu_frontends::launchbox::read;
 use std::path::PathBuf;
@@ -37,14 +36,7 @@ fn reads_games_media_playlist_and_play_data() {
     assert!(!sonic.hidden);
     assert_eq!(sonic.play_count, 3);
     assert_eq!(sonic.playtime_s, 3725);
-    let last_played = NaiveDate::from_ymd_opt(2024, 5, 1)
-        .unwrap()
-        .and_hms_opt(20, 30, 0)
-        .unwrap()
-        .and_local_timezone(Local)
-        .earliest()
-        .unwrap()
-        .timestamp();
+    let last_played = gu_core::time::from_iso("2024-05-01T20:30:00").unwrap();
     assert_eq!(sonic.last_played, Some(last_played));
     assert_eq!(sonic.description.as_deref(), Some("A fast platform game."));
     assert_eq!(sonic.developer.as_deref(), Some("Sonic Team"));

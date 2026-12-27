@@ -47,7 +47,7 @@ pub fn login(
 ) -> anyhow::Result<()> {
     let token = gu_cheevos::api::login(http, user, password).map_err(|e| anyhow::anyhow!(e))?;
     crate::credentials::set_ra_account(secrets, user, key)?;
-    crate::credentials::set_ra_token(secrets, user, &token, chrono::Utc::now().timestamp())?;
+    crate::credentials::set_ra_token(secrets, user, &token, gu_core::time::now())?;
     Ok(())
 }
 

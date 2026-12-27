@@ -18,7 +18,7 @@ FR: Ce qu'un bricoleur branche, sans que GameUnite ait à le connaître.
   Test: `crates/gu-events/src/lib.rs › slow_scripts_are_stopped`
 - **P4** The command line lists, resolves and starts games without the interface.
   FR: La ligne de commande liste, résout et lance des jeux sans l'interface.
-  Test: `crates/gu-app/tests/cli.rs › import_list_and_resolve_on_the_console`; `crates/gu-app/src/cli.rs › game_arguments`
+  Test: `crates/gu-app/tests/cli.rs › import_list_and_resolve_on_the_console`; `crates/gu-app/src/cli/mod.rs › game_arguments`
 
 ## Out of scope
 

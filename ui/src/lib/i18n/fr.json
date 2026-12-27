@@ -1169,6 +1169,8 @@
   "error.pairing_paused": "Trop de codes erronés : l'association est suspendue pendant une heure",
   "error.pairing_wrong_code": "Code erroné : vérifie les six chiffres sur l'autre PC",
   "error.pairing_new_code": "Ce code ne fonctionne plus : demandes-en un nouveau",
+  "error.pairing_update_host": "Ce PC a une version plus ancienne de GameUnite : mets-la à jour là-bas, puis recommence",
+  "error.pairing_not_proven": "Ce PC n'a pas pu prouver qu'il affiche ce code. Rien n'a été associé : réessaie sur un réseau de confiance",
   "set.updates.official": "Officielle (GitHub)",
   "settings.desc.emulators": "Installe, mets à jour et choisis l'émulateur de chaque console.",
   "settings.desc.quality": "Résolution, filtres et vitesse utilisés par défaut dans les jeux.",

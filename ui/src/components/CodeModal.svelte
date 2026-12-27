@@ -8,7 +8,7 @@
 
 <!-- One keypad for everyone: a finger taps the digits, a keyboard types them, a pad presses the
      button shown beside each. -->
-<div class="panel code-modal" role="dialog" aria-label={m.title}>
+<div class="panel code-modal" role="dialog" aria-modal="true" aria-label={m.title}>
   <div class="code-txt">
     <div class="eyebrow soft">{m.eyebrow}</div>
     <h2>{m.title}</h2>

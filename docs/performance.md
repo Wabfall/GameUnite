@@ -22,6 +22,56 @@ On Windows the bench attaches to the app's own WebView2, so frame times and memo
 - `memory-infra: …`: Chromium's own breakdown by allocator for each process (`cc/image_memory` = the compositor's decoded image cache, `cc/tile_memory` = rasterised tiles, `blink_gc` / `v8` = DOM and JavaScript).
 - Browsing steps: `taskMs` is the renderer's main-thread busy time over the step (`scriptMs`, `styleMs`, `layoutMs` are parts of it), `longTasks` tasks over 50 ms, `over33ms` frames that missed two vsyncs, `blankTilesMax` / `blankSamplesPct` covers on screen still without their image (sampled every 100 ms).
 
+## Now: 27 December 2026, macOS (bridge)
+
+Same machine, library and conditions as in November, below. rc.10 is the release measured in the morning, "after" the code of rc.11.
+
+| Measure | November | rc.10 | After | Budget |
+|---|---|---|---|---|
+| Cold start → covers on screen | 0.51 s | 1.9 s | 1.5 s | — |
+| Warm start → covers on screen | 0.49 s | 1.72 s | 0.49 s | < 2 s ✓ (window creation not included) |
+| Home, every row at the pad's repeat rate | 60 fps, 7 % busy | 60 fps, 4 % busy | 60 fps, 4 % busy | 60 fps ✓ (main thread) |
+| 1,000-game grid held down to the end | 60 fps, 16 % busy | 51 fps, 15 % busy | 53 fps, 15 % busy | main thread ✓, drawing: see below |
+| Core at rest | 50–95 MB | 111 MB | 104 MB | — |
+| Renderer, home at rest | 130 MB | 169 MB | 153 MB | < 400 MB ✓ |
+| Renderer, home after browsing every row | 300 MB | 267 MB | 256 MB | < 400 MB ✓ |
+| Renderer, bottom of the 1,000-game grid | 735 MB | 764 MB | 743 MB | the compositor's image cache, below |
+
+### Found and fixed: a start that read the whole history once per game
+
+Between November and rc.10 the warm start went from 0.49 to 1.72 s, and nothing said so. One entry per game (D50) made SQLite count the games of each collection through the `shared_user` view, whose key had no type: it could not use its index, and read every play of every game for each game. The key now has its type, so the index is used (228 → 3 ms for the count); lists choose their games before they read media and texts; an import writes only the games that differ.
+
+So that it does not come back unseen, CI starts the app on 3,000 games for every change and refuses one that takes longer than its limit (`npm run perf:startup`).
+
+### The interface is read in parts
+
+The main script went from 1.75 to 0.50 MB: each language and the manual reader (PDF) are files of their own, read when they are used.
+
+### Seen, not changed
+
+- The grid is drawn at 50 to 53 images a second where November had 60, with the main thread as free as before: the time goes into drawing, by the processor in this bench. A PC with a graphics card keeps 60 (below).
+- Each start resolves the library roots three times (`roots:` lines in the log, under a millisecond each here). On a network share or Android's storage access framework, each one lists folders again.
+- The home's backdrops (1280 px) add up in the compositor's image cache while browsing, purgeable.
+
+## 27 December 2026, Windows with a graphics card
+
+Ryzen 9 9950X, GeForce RTX 5070, 32 GB, Windows 11, a 2500×1600 screen at 60 Hz. The real WebView2, the same generated library. "After" is the code of rc.11; one run each, three warm starts in it.
+
+| Measure | rc.10 | After | Budget |
+|---|---|---|---|
+| Cold start → covers on screen | 14.3 s | 11.8 s | — |
+| Warm start → covers on screen, second and third | 1.95 s | 0.66 s | < 2 s ✓ |
+| Home, every row at the pad's repeat rate | 59 fps, 5 frames over 33 ms | 59 fps, 7 frames over 33 ms | 60 fps ✓ |
+| 1,000-game grid held down to the end | 60 fps, longest frame 17 ms | 60 fps, longest frame 18 ms | 60 fps ✓ |
+| Same, back to the top | 60 fps | 60 fps | 60 fps ✓ |
+| Core at rest | 57 MB | 59 MB | — |
+| Renderer, home at rest | 142 MB | 146 MB | < 400 MB ✓ |
+| Renderer, bottom of the grid | 279 MB | 261 MB | < 400 MB ✓ |
+
+With a graphics card the grid keeps every frame, and its covers live in the card's memory: the renderer stays under its budget to the bottom of the list. The grid's slower frames above and below are those of machines that draw with their processor.
+
+The cold start is the very first one: it reads 3,000 games and makes their thumbnails.
+
 ## 17 November 2026, macOS (bridge)
 
 MacBook Pro M5 Pro, 24 GB, macOS 27.0.1, release build of the core, Playwright 1.65 Chromium. 3,000 games over 30 systems (1,000 in `arcade`); 95 % with a 640×900 cover, 60 % a screenshot, 25 % a 1920×1080 fanart, 8 % a 640×480 preview video.
@@ -61,15 +111,9 @@ That cache has its own budget and is purgeable: on a memory pressure signal the 
 
 So the 400 MB budget holds at rest and while browsing the home; a deep scroll in a very large grid temporarily goes above it until Chromium trims its cache. There is little to win on GameUnite's side: a windowed grid would remove tiles from the DOM, which the trial above shows the cache does not follow, and smaller thumbnails would blur on big screens (the 240 px poster thumbnail is drawn at 163 px on a 1600 px window, but at up to 190 CSS px, 380 device pixels on a 4K TV at 200 %). What matters is how WebView2 sizes and trims this cache with a real GPU (`GpuImageDecodeCache`): the Windows run's `memory-infra` lines show it.
 
-### Seen, not changed
-
-- Each start resolves the library roots 4 or 5 times (`roots:` lines in the log, a few ms each here). On a network share or Android's storage access framework, each one lists folders again.
-- A warm start's import reports `~3000` (every game updated) when nothing changed on disk; it takes 0.1 s, but every row is written again.
-- The home's backdrops (1280 px) add up in the same image cache while browsing: 130 → 300 MB after every home row, purgeable the same way.
-
 ### Still to measure
 
-- Windows on a real PC (`npm run perf:build` then `npm run perf`), on the RTX 5070 and on a UHD 630: the frame times and memory that the budget is about. The run below is on a machine without a graphics card. The measurement of 12 November (416 MB for the renderer at rest on the home) predates the fixed thumbnail sizes and this layer fix.
+- Windows with a modest graphics chip (UHD 630): between the RTX 5070 above and the machine without a graphics card below.
 - macOS's WKWebView and Linux's WebKitGTK: not reachable by the bench (no DevTools protocol); Activity Monitor on the real app while browsing.
 - Window creation and WebView start, which the bridge does not include in the startup times.
 
@@ -91,5 +135,5 @@ The real WebView2, optimised build, same generated library. The machine is GitHu
 
 What it points to:
 
-- **Warm start.** The page is there after 0.6 s and the first rows only after 4.0 s. The import that runs at every start takes 2.4 s here, and rewrites the 3,000 games although nothing changed. To check: whether the home waits for it, and an import that writes only what differs.
+- **Warm start.** The page is there after 0.6 s and the first rows only after 4.0 s. Fixed since: the home waited for the count of each collection (see the top of this page), and the import wrote the 3,000 games again although nothing had changed.
 - **The grid.** No long task and the main thread 37 % busy: the time goes into drawing. To measure again with a graphics card before changing anything.
