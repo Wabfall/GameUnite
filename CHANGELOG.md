@@ -2,12 +2,12 @@
 
 What changes from one GameUnite release to the next. Versions follow [Semantic Versioning](https://semver.org/); a version with a suffix (`0.5.0-rc.1`) is a release candidate, published as a GitHub pre-release and offered as an update only to copies that are release candidates themselves.
 
-## Unreleased
+## 0.5.0-rc.11 (release candidate, 27 December 2026)
 
 ### Changed
 
 - The home of a large library shows about three times as fast: with 3,000 games, 0.7 s instead of 1.9 on a PC, 0.5 s instead of 1.7 on a Mac. GameUnite no longer counts the games of every collection before showing it, and an import writes only the games that changed.
-- Screen readers and magnifiers follow what is selected with a controller or the keyboard: the game, the button or the setting is announced as it is reached.
+- Screen readers and magnifiers follow what is selected with a controller or the keyboard: the game, the button or the setting is announced as it is reached, from the first start.
 - Remote play: pairing a device proves that the PC that answers is the one showing the code, and the code itself is never sent. A new pairing needs this version on both sides; the devices already paired stay paired.
 - The interface is lighter to load: a language and the manual reader are read when they are used.
 
