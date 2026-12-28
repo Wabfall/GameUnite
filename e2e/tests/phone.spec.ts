@@ -36,13 +36,30 @@ class Hand {
   async tap(sel: string): Promise<void> {
     const el = this.gu.page.locator(sel).first();
     await expect(el).toBeVisible();
-    const b = (await el.boundingBox())!;
+    // A sheet slides up under the finger: aimed at while it moves, another line would be pressed.
+    let b = (await el.boundingBox())!;
+    for (let i = 0; i < 50; i++) {
+      await this.gu.page.waitForTimeout(40);
+      const now = (await el.boundingBox())!;
+      const still = now.x === b.x && now.y === b.y;
+      b = now;
+      if (still) break;
+    }
     await this.tapAt([b.x + b.width / 2, b.y + b.height / 2]);
   }
 
   async tapAt(p: At): Promise<void> {
     await this.send("touchStart", [p]);
     await this.send("touchEnd", []);
+  }
+
+  /** Two quick taps, on their own clock like `drag`. */
+  async tapTwiceAt(p: At): Promise<void> {
+    const began = Date.now();
+    for (const ms of [0, 150]) {
+      await this.send("touchStart", [p], (began + ms) / 1000);
+      await this.send("touchEnd", [], (began + ms + 40) / 1000);
+    }
   }
 
   /**
@@ -506,12 +523,10 @@ test("the manual: a swipe turns the page, two fingers or two taps bring it close
   const width = () => gu.page.locator(".manual canvas").evaluate((c) => c.clientWidth);
   const whole = await width();
   await gu.page.waitForTimeout(350);
-  await hand.tapAt([190, 400]);
-  await hand.tapAt([190, 400]);
+  await hand.tapTwiceAt([190, 400]);
   await expect.poll(width).toBeGreaterThan(whole * 1.8);
   await gu.page.waitForTimeout(350);
-  await hand.tapAt([190, 400]);
-  await hand.tapAt([190, 400]);
+  await hand.tapTwiceAt([190, 400]);
   await expect.poll(width).toBe(whole);
   await hand.pinch([190, 400], 80, 200);
   await expect.poll(width).toBeGreaterThan(whole * 1.5);

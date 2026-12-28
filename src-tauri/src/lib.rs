@@ -197,6 +197,8 @@ pub fn run() {
             Err(e) => {
                 tracing::error!("cannot start: {e:#}");
                 eprintln!("GameUnite cannot start: {e:#}");
+                // The log is written by a thread of its own: without this, no trace of why.
+                drop(log);
                 std::process::exit(1);
             }
         };
