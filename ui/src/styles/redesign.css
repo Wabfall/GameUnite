@@ -1123,7 +1123,7 @@ body:has(.setup) .bottom-shade {
   margin-left: 12px;
   font-style: normal;
   font-weight: 500;
-  font-size: 0.84em;
+  font-size: max(0.84em, var(--type-min) * var(--fs));
   color: #ffc266;
 }
 .mi.f {

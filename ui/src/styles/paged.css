@@ -9,6 +9,23 @@
   --gl: calc(max(44px, env(safe-area-inset-left, 0px)) + var(--side));
   --gr: calc(max(44px, env(safe-area-inset-right, 0px)) + var(--side));
 }
+/* A TV is read from a couch: no text under 24 px in 1080p, and 29 px for most (D61). A computer's
+   screen has the same page; a tablet, in the hands, keeps the sizes as written. */
+:root[data-format="salon"]:not([data-tablet]) {
+  --type-min: 16px;
+  --type-from: 9px;
+  --type-share: 0.7;
+  --type-room: 84px;
+}
+:root[data-format="salon"]:not([data-tablet]) body {
+  font-size: calc(16px * var(--fs));
+}
+:where(:root[data-format="salon"]:not([data-tablet])) small {
+  font-size: max(1em / 1.2, var(--type-min) * var(--fs));
+}
+:root[data-format="salon"]:not([data-tablet]) .mi .val {
+  max-width: 70%;
+}
 :is(.paged-home, .view.game:has(.pg-in), .tv-rows) {
   --lane-gap: 10px;
   --row-gap: 20px;
@@ -982,7 +999,7 @@
   margin-right: 0.35em;
   border: 1px solid rgba(var(--on-image-rgb, var(--fg-rgb)), 0.45);
   border-radius: calc(5px * var(--rk));
-  font-size: 0.78em;
+  font-size: max(0.78em, var(--type-min) * var(--fs));
   font-weight: 500;
   line-height: 1.3;
   letter-spacing: 0.06em;
@@ -1184,6 +1201,10 @@
 :root[data-format="salon"] .pg-facts {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
+/* Larger texts: each column as wide as what it says. */
+:root[data-format="salon"]:where(:not([data-tablet])) .pg-facts {
+  grid-template-columns: repeat(3, auto);
+}
 :root[data-format="salon"] body[data-view="game"] .page-back {
   top: calc(env(safe-area-inset-top, 0px) + 24px);
   left: calc(env(safe-area-inset-left, 0px) + 36px + var(--side));
@@ -1215,6 +1236,20 @@
 :root[data-format="salon"] :is(.editor, .scraper) {
   padding: calc(84px + env(safe-area-inset-top, 0px)) var(--gr) calc(64px + var(--keys-h, 0px)) var(--gl);
   gap: 24px;
+}
+/* What is being fetched needs the room of its sources. */
+:root[data-format="salon"]:not([data-tablet]) .scraper .now {
+  flex-grow: 1.1;
+}
+/* Room for the note under the pictures, and it comes into view with the last line. */
+:root[data-format="salon"]:not([data-tablet]) .images .poster-img {
+  flex-basis: 92px;
+}
+:root[data-format="salon"]:not([data-tablet]) .images .wide-img {
+  flex-basis: 164px;
+}
+:root[data-format="salon"]:not([data-tablet]) .images .mi:last-of-type {
+  scroll-margin-bottom: 110px;
 }
 /* A low screen: beside it, to leave the room to the lines. */
 @media (max-height: 640px) {

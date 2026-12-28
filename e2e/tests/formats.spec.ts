@@ -11,6 +11,20 @@ const px = (gu: Gu, sel: string, prop: string) =>
     .first()
     .evaluate((el, p) => parseFloat(getComputedStyle(el).getPropertyValue(p)), prop);
 
+/** The texts on screen smaller than `min` px, with their size. */
+const smallTexts = (gu: Gu, min: number) =>
+  gu.page.evaluate((min) => {
+    const small: string[] = [];
+    const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = texts.nextNode(); n; n = texts.nextNode()) {
+      const el = n.parentElement!;
+      if (!n.textContent!.trim() || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      const size = parseFloat(getComputedStyle(el).fontSize);
+      if (size < min - 0.1) small.push(`${size} px: ${n.textContent!.trim()}`);
+    }
+    return small;
+  }, min);
+
 test.describe("landscape formats", () => {
   test("pocket (phone sideways): small tabs and covers", async ({ gu }) => {
     await resize(gu, 832, 384, "pocket");
@@ -72,7 +86,7 @@ test.describe("landscape formats", () => {
     };
     await expect(html).toHaveAttribute("data-format", "salon");
     const tv = await share(1600, 900);
-    expect(tv.tab).toBeCloseTo(15 / 720, 4);
+    expect(tv.tab).toBeCloseTo(19.5 / 720, 4); // 15 as drawn, larger to be read from a couch
     const big = await share(3840, 2160);
     expect(big.tab).toBeCloseTo(tv.tab, 4);
     expect(big.tile).toBeCloseTo(tv.tile, 3);
@@ -84,6 +98,39 @@ test.describe("landscape formats", () => {
     await gu.page.setViewportSize({ width: 1600, height: 1000 });
     await expect(gu.page.locator("html")).toHaveAttribute("data-tablet", "");
     await expect(gu.page.locator("html")).toHaveCSS("font-size", "16px");
+    await expect(gu.page.locator(".top .tab").first()).toHaveCSS("font-size", "15px");
+  });
+
+  test("on a 1080p TV no text is under 24 px, and most are 29", async ({ gu }) => {
+    await gu.page.setViewportSize({ width: 1920, height: 1080 });
+    await expect(gu.page.locator("html")).toHaveCSS("font-size", "24px");
+    expect(await smallTexts(gu, 24), "home").toEqual([]);
+    expect(await px(gu, ".hero .blurb", "font-size")).toBeCloseTo(29.25, 1);
+    await gu.view.locator(".lane .tile.f").click();
+    await expect(gu.view.locator(".pg-line .sys-box")).toBeVisible();
+    expect(await smallTexts(gu, 24), "a game").toEqual([]);
+    await gu.nav("menu");
+    await expect(gu.page.locator(".modal-wrap .opt").first()).toBeVisible();
+    expect(await smallTexts(gu, 24), "its options").toEqual([]);
+    await gu.nav("back");
+    await gu.nav("back");
+    await gu.nav("menu");
+    await gu.pick("Réglages…");
+    await expect(gu.view.locator(".settings")).toBeVisible();
+    expect(await smallTexts(gu, 24), "the settings").toEqual([]);
+  });
+
+  test("with the system's animations reduced, the page takes its new scale at once", async ({ gu }) => {
+    await gu.page.emulateMedia({ reducedMotion: "reduce" });
+    const size = await gu.page.evaluate(() => {
+      const root = document.documentElement;
+      const before = root.style.fontSize;
+      root.style.fontSize = "31px";
+      const now = getComputedStyle(root).fontSize;
+      root.style.fontSize = before;
+      return now;
+    });
+    expect(size).toBe("31px");
   });
 });
 

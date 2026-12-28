@@ -16,7 +16,7 @@
   margin-top: 2px;
   font-style: normal;
   font-weight: 400;
-  font-size: 0.86em;
+  font-size: max(0.86em, var(--type-min) * var(--fs));
   line-height: 1.35;
   color: var(--fg-dim);
 }
@@ -360,12 +360,12 @@
 }
 :root[data-format="salon"] .ruler span {
   margin: 0 12px 0 auto;
-  font-size: calc(12px * min(var(--fs), 1.15));
+  font-size: calc(max(12px, var(--type-min)) * min(var(--fs), 1.15));
 }
 :root[data-format="salon"] .ruler span.on {
   background: none;
   color: var(--fg);
-  font-size: calc(14px * min(var(--fs), 1.15));
+  font-size: calc(max(14px, var(--type-min)) * min(var(--fs), 1.15));
   font-weight: 800;
 }
 :root[data-format="salon"] .ruler span.none {
@@ -603,7 +603,7 @@
 
 /* ---------- the settings of a tablet: the sections, then the lines of one ---------- */
 :root[data-format="salon"] .settings .set-cols.main {
-  grid-template-columns: 340px minmax(0, 1fr);
+  grid-template-columns: calc(340px + var(--type-room)) minmax(0, 1fr);
   gap: 44px;
 }
 :root[data-format="salon"] .set-nav {
@@ -774,7 +774,7 @@
 :root[data-format="salon"] .modal-wrap.corner > .panel,
 :root[data-format="salon"]:not([data-touch]) .modal-wrap.drawer > .panel {
   place-self: start end;
-  width: 340px;
+  width: calc(340px + var(--type-room));
   height: auto;
   max-height: calc(100vh - 108px - env(safe-area-inset-top, 0px));
   padding: 16px 8px 10px;
