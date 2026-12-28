@@ -64,4 +64,4 @@ jobs:
         run: node scripts/macos-install-update.mjs ${FROM:+--from "$FROM"} ${TO:+--to "$TO"}
       - name: GameUnite's log
         if: failure()
-        run: tail -n 80 "$HOME/Library/Application Support/GameUnite/logs/"* || true
+        run: tail -n 80 "$HOME/Library/Caches/GameUnite/logs/"* || true

@@ -43,6 +43,25 @@ export function pick(releases, { from, to }, installer = "_x64-setup.exe") {
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Asks again while `ask` throws. GameUnite reads GitHub's list without an account, which GitHub
+ * allows 60 times an hour per address, and the machines of a CI share theirs.
+ */
+export async function patiently(ask, { tries = 10, wait = 60_000, list = RELEASES } = {}) {
+  for (let left = tries - 1; ; left--) {
+    try {
+      return await ask();
+    } catch (e) {
+      const { status } = await fetch(list).catch((e) => ({ status: e.message }));
+      const why = `${e.message} (GitHub's list, without an account, from this machine: ${status})`;
+      if (left <= 0) throw new Error(why);
+      console.log(`# asked again in ${wait / 1000} s: ${why}`);
+      await sleep(wait);
+    }
+  }
+}
+
 const say = (what) => console.log(`ok - ${what}`);
 
 function powershell(script) {
@@ -148,7 +167,7 @@ async function main() {
   if ((await opened()) !== "home") throw new Error("the end of the setup should open the home");
   say("the end of the setup opens the home");
 
-  const found = await evaluate(invoke("check_update"));
+  const found = await patiently(() => evaluate(invoke("check_update")));
   if (found?.version !== to) throw new Error(`${from} should be offered ${to}, not ${found?.version ?? "nothing"}`);
   say(`${from} is offered ${to}`);
 

@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseArgs, pick } from "./windows-install-update.mjs";
+import { parseArgs, patiently, pick } from "./windows-install-update.mjs";
 
 const release = (v, extra = {}) => ({
   tag_name: `v${v}`,
@@ -39,4 +39,14 @@ test("nothing to update from, or a version without an installer", () => {
   assert.throws(() => pick(LIST, { from: "0.5.0-rc.11", to: "0.5.0-rc.9" }), /no published version before/);
   assert.throws(() => pick(LIST, { from: null, to: "0.5.0-rc.10" }), /no published installer/);
   assert.throws(() => parseArgs(["now"]), /unexpected argument/);
+});
+
+test("the search for an update is asked again while GitHub refuses it", async () => {
+  let asked = 0;
+  const ask = () => {
+    if (++asked < 3) throw new Error("refused");
+    return "found";
+  };
+  assert.equal(await patiently(ask, { wait: 0, list: "data:,refused" }), "found");
+  assert.equal(asked, 3);
 });
