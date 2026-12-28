@@ -60,6 +60,8 @@ test.describe("the first start", () => {
     await nvda.front(gu.child.pid!);
     // Said as the window opened, before the test had its turn.
     expect(await hear("setup", nvda.heard())).toMatch(/Bienvenue dans GameUnite.*C'est parti/);
+    // "button Français" here: NVDA reads GameUnite as a web page, and the arrows are its own
+    // (`screen_reader_runs`, src-tauri/src/lib.rs).
     expect(await hear("↑", nvda.press("up"))).toMatch(/Langue/);
     await nvda.press("down");
     // The selection stays on the same button: the new screen is said all the same.

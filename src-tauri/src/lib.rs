@@ -524,12 +524,41 @@ pub fn run() {
 /// Windows (seen on GitHub's runners with WebView2 157, the browser's command line held only the
 /// configured arguments).
 fn with_env_browser_args<R: tauri::Runtime>(mut ctx: tauri::Context<R>) -> tauri::Context<R> {
-    let extra = std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").unwrap_or_default();
+    #[cfg_attr(not(windows), allow(unused_mut))]
+    let mut extra = std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").unwrap_or_default();
+    #[cfg(windows)]
+    if screen_reader_runs() {
+        extra.push_str(" --force-renderer-accessibility");
+    }
     for w in &mut ctx.config_mut().app.windows {
         w.additional_browser_args =
             merge_browser_args(w.additional_browser_args.as_deref(), &extra);
     }
     ctx
+}
+
+/// What NVDA, JAWS and Narrator tell Windows while they run. WebView2 describes the page to them
+/// only once asked, and NVDA asks as the window opens: about one first start in six, it took the
+/// interface for a web page to read, and kept the arrows for itself. Described from the start, the
+/// page is read as an application (48 starts out of 48). It costs time at each change of the
+/// page, so only for them.
+#[cfg(windows)]
+fn screen_reader_runs() -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SystemParametersInfoW, SPI_GETSCREENREADER, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
+    };
+    let mut on = windows::core::BOOL(0);
+    // SAFETY: SPI_GETSCREENREADER writes one BOOL, to a variable that outlives the call.
+    unsafe {
+        SystemParametersInfoW(
+            SPI_GETSCREENREADER,
+            0,
+            Some(std::ptr::from_mut(&mut on).cast()),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        )
+    }
+    .is_ok()
+        && on.as_bool()
 }
 
 /// The configured arguments followed by the extra ones, or the configured ones alone.
