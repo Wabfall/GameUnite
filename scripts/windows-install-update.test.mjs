@@ -47,6 +47,6 @@ test("the search for an update is asked again while GitHub refuses it", async ()
     if (++asked < 3) throw new Error("refused");
     return "found";
   };
-  assert.equal(await patiently(ask, { wait: 0 }), "found");
+  assert.equal(await patiently(ask, { wait: 0, list: "data:,refused" }), "found");
   assert.equal(asked, 3);
 });

@@ -56,7 +56,13 @@ async fn find(app: &AppHandle) -> Result<Option<Update>, String> {
 }
 
 pub async fn check(app: &AppHandle) -> Result<Option<UpdateInfo>, String> {
-    Ok(find(app).await?.map(|u| UpdateInfo {
+    // The window only says to check the connection: the log keeps the reason.
+    let found = find(app).await.inspect_err(|e| {
+        if e != "updates_off" {
+            tracing::warn!("update check: {e}");
+        }
+    })?;
+    Ok(found.map(|u| UpdateInfo {
         version: u.version.clone(),
         notes: u.body.clone(),
     }))
@@ -96,13 +102,8 @@ pub async fn install(app: &AppHandle) -> Result<(), String> {
 /// At startup, when switched on: `update_available` if a version is waiting.
 pub fn check_at_startup(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
-        match check(&app).await {
-            Ok(Some(info)) => {
-                let _ = app.emit("update_available", info);
-            }
-            Ok(None) => {}
-            Err(e) if e == "updates_off" => {}
-            Err(e) => tracing::warn!("update check: {e}"),
+        if let Ok(Some(info)) = check(&app).await {
+            let _ = app.emit("update_available", info);
         }
     });
 }

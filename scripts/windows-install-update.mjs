@@ -48,16 +48,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * Asks again while `ask` throws. GameUnite reads GitHub's list without an account, which GitHub
  * allows 60 times an hour per address, and the machines of a CI share theirs.
  */
-export async function patiently(ask, { tries = 10, wait = 60_000 } = {}) {
+export async function patiently(ask, { tries = 10, wait = 60_000, list = RELEASES } = {}) {
   for (let left = tries - 1; ; left--) {
     try {
       return await ask();
     } catch (e) {
-      if (left <= 0) {
-        const { status } = await fetch(RELEASES).catch((e) => ({ status: e.message }));
-        throw new Error(`${e.message}\n(GitHub's list, without an account, from this machine: ${status})`);
-      }
-      console.log(`# asked again in ${wait / 1000} s: ${e.message}`);
+      const { status } = await fetch(list).catch((e) => ({ status: e.message }));
+      const why = `${e.message} (GitHub's list, without an account, from this machine: ${status})`;
+      if (left <= 0) throw new Error(why);
+      console.log(`# asked again in ${wait / 1000} s: ${why}`);
       await sleep(wait);
     }
   }
