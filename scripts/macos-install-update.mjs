@@ -16,7 +16,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseArgs, pick, RELEASES } from "./windows-install-update.mjs";
+import { parseArgs, patiently, pick, RELEASES } from "./windows-install-update.mjs";
 
 const APP = "/Applications/GameUnite.app";
 const DATA = join(homedir(), "Library/Application Support/GameUnite");
@@ -79,9 +79,15 @@ async function main() {
   await hit("Settings");
   await hit("About");
   say(`${from} starts, and its settings open`);
-  await hit("Check for an update");
   const offer = `GameUnite ${to} is available`;
-  if (!seen(before[0]).includes(offer)) throw new Error(`${from} should be offered ${to}:\n${seen(before[0])}`);
+  const answer = await patiently(async () => {
+    await hit("Check for an update");
+    const window = seen(before[0]);
+    const refused = window.match(/Could not check for updates.*/);
+    if (refused) throw new Error(refused[0]);
+    return window;
+  });
+  if (!answer.includes(offer)) throw new Error(`${from} should be offered ${to}:\n${answer}`);
   say(`${from} is offered ${to}`);
 
   await hit("Install");
