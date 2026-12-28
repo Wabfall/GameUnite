@@ -11,6 +11,7 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 ### Fixed
 
 - With the system's animations reduced, a page could open at the wrong scale for a moment, and the description of an achievement stay away from its medal.
+- With the screen reader NVDA, the first start always follows the arrows. About one time in six, NVDA took it for a web page to read.
 
 ## 0.5.0-rc.11 (release candidate, 28 December 2026)
 
