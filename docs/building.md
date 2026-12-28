@@ -78,7 +78,7 @@ A release is made by pushing a `v<version>` tag, and it is all or nothing. `.git
 
 Until then no installed copy is offered anything. When GitHub has no Mac free, the job runs again by itself (`.github/workflows/rerun-no-runner.yml`); the missing platform can also be added from one of the maintainer's machines, as below.
 
-After a release, `.github/workflows/install.yml` does what a Windows user does with it: on a PC that never had GameUnite, it installs the release before, goes through the setup, lets GameUnite update itself to the new one, and checks that it opens already set up (`scripts/windows-install-update.mjs`).
+After a release, `.github/workflows/install.yml` does what a user does with it. On a PC that never had GameUnite, it installs the release before, goes through the setup, lets GameUnite update itself to the new one, and checks that it opens already set up (`scripts/windows-install-update.mjs`). On a Mac, it installs the release before from its DMG, updates it from Settings › About, and checks that the new version starts with the same settings (`scripts/macos-install-update.mjs`).
 
 Without GitHub Actions, `scripts/release-local.mjs` does the same from the maintainer's machines. With the tag pushed and checked out, and the signing keys in the environment (the list is at the top of the script), each machine adds its platform to a draft release, one after the other; nothing is offered to installed copies until the draft is published:
 

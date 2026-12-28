@@ -29,6 +29,18 @@ test.describe("home and navigation", () => {
     await gu.expectFocusName(second!);
   });
 
+  test("up then down at once comes back, while the rows still slide", async ({ gu }) => {
+    await gu.nav("right", "down", "right");
+    const from = (await gu.focused.getAttribute("data-name"))!;
+    await expect(gu.focused).toHaveClass(/\btile\b/);
+    await gu.page.waitForTimeout(700);
+    await gu.emit("nav", "up");
+    await gu.emit("nav", "down");
+    await gu.page.waitForTimeout(700);
+    await gu.expectFocusName(from);
+    await expect(gu.focused).toHaveClass(/\btile\b/);
+  });
+
   test("the presentation follows the focused game", async ({ gu }) => {
     await expect(gu.page.locator(".hero")).toContainText("ActRaiser est un jeu de gestion");
     await gu.nav("right");

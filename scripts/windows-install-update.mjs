@@ -17,7 +17,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { press, SCREEN } from "./android-first-start.mjs";
 
-const RELEASES = "https://api.github.com/repos/Wabfall/GameUnite/releases?per_page=30";
+export const RELEASES = "https://api.github.com/repos/Wabfall/GameUnite/releases?per_page=30";
 const PORT = 9333;
 
 export function parseArgs(argv) {
@@ -30,8 +30,8 @@ export function parseArgs(argv) {
 }
 
 /** The two versions of the test and the first one's installer, from GitHub's list (newest first). */
-export function pick(releases, { from, to }) {
-  const setup = (r) => r.assets.find((a) => a.name.endsWith("_x64-setup.exe"))?.browser_download_url;
+export function pick(releases, { from, to }, installer = "_x64-setup.exe") {
+  const setup = (r) => r.assets.find((a) => a.name.endsWith(installer))?.browser_download_url;
   const usable = releases.filter((r) => !r.draft && setup(r));
   const at = (v) => usable.findIndex((r) => r.tag_name === `v${v}`);
   const target = to ? at(to) : 0;

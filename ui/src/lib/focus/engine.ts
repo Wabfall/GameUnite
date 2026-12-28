@@ -1,5 +1,5 @@
 import { pageScale } from "../screen";
-import { best, type Dir } from "./spatial";
+import { best, type Box, type Dir } from "./spatial";
 
 export interface EngineHooks {
   /** Containers of the focusable elements; the last one is the active view. */
@@ -16,6 +16,27 @@ export interface EngineHooks {
 /** A field being typed in. */
 const isField = (el: Element | null): el is HTMLElement =>
   el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement;
+
+/** How far the home's rows (`.track`) still have to slide to their place, reached half a second later. */
+function toSlide(track: HTMLElement): number {
+  const end = /translateY\((-?[\d.]+)px\)/.exec(track.style.transform);
+  if (!end) return 0;
+  const now = /^matrix\((?:[^,]+,){5}\s*([^)]+)\)$/.exec(getComputedStyle(track).transform);
+  return Number(end[1]) - (now ? Number(now[1]) : 0);
+}
+
+/** Where elements are once nothing slides any more: a quick second press must not aim at rows on the move. */
+function settledBox(): (el: HTMLElement) => Box {
+  const slides = new Map<HTMLElement, number>();
+  return (el) => {
+    const r = el.getBoundingClientRect();
+    const track = el.closest<HTMLElement>(".track");
+    if (!track) return r;
+    const dy = slides.get(track) ?? toSlide(track);
+    slides.set(track, dy);
+    return { left: r.left, right: r.right, top: r.top + dy, bottom: r.bottom + dy };
+  };
+}
 
 export class FocusEngine {
   cur: HTMLElement | null = null;
@@ -114,9 +135,10 @@ export class FocusEngine {
     // Left and right stay in their row: at its end, nothing happens (no jump to a row below).
     const curLane = cur.closest(".lane");
     if (curLane && (dir === "left" || dir === "right")) list = list.filter((e) => e.closest(".lane") === curLane);
+    const box = settledBox();
     const target = best(
-      cur.getBoundingClientRect(),
-      list.map((item) => ({ item, box: item.getBoundingClientRect() })),
+      box(cur),
+      list.map((item) => ({ item, box: box(item) })),
       dir,
     );
     if (!target) return false;

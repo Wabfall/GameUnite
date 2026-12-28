@@ -191,11 +191,14 @@ pub fn run() {
             Err(e) => tracing::warn!("moving the installed emulators folder: {e}"),
         }
         let had_settings = paths.settings_path().is_file();
+        let after_update = updates::takes_the_screen_after_update(&paths.cache_dir);
         let state = match AppState::load(paths) {
             Ok(s) => s,
             Err(e) => {
                 tracing::error!("cannot start: {e:#}");
                 eprintln!("GameUnite cannot start: {e:#}");
+                // The log is written by a thread of its own: without this, no trace of why.
+                drop(log);
                 std::process::exit(1);
             }
         };
@@ -203,7 +206,7 @@ pub fn run() {
             commands::setup::ensure_state(&state, had_settings);
         }
         state.set_startup(cli);
-        if args.iter().any(|a| a == "--hidden") {
+        if args.iter().any(|a| a == "--hidden") && !after_update {
             state.set_start_hidden(true);
         }
         (Some(state), log)
@@ -477,8 +480,15 @@ pub fn run() {
         })
         .build(with_env_browser_args(tauri::generate_context!()))
         .expect("error while building GameUnite");
-    app.run(|handle, event| {
-        if let tauri::RunEvent::WindowEvent {
+    let mut restarting = false;
+    app.run(move |handle, event| {
+        if let tauri::RunEvent::ExitRequested {
+            code: Some(tauri::RESTART_EXIT_CODE),
+            ..
+        } = event
+        {
+            restarting = true;
+        } else if let tauri::RunEvent::WindowEvent {
             event: tauri::WindowEvent::Focused(focused),
             ..
         } = event
@@ -499,7 +509,11 @@ pub fn run() {
             if let Err(e) = state.flush_esde() {
                 tracing::warn!("ES-DE write at exit: {e:#}");
             }
-            std::process::exit(0);
+            // After an update on macOS and Linux: Tauri frees the single-instance lock, then starts
+            // the new version. Ending the process here left the player with nothing.
+            if !restarting {
+                std::process::exit(0);
+            }
         }
     });
 }
