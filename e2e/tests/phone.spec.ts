@@ -40,7 +40,8 @@ class Hand {
     let b = (await el.boundingBox())!;
     for (let i = 0; i < 50; i++) {
       await this.gu.page.waitForTimeout(40);
-      const now = (await el.boundingBox())!;
+      const now = await el.boundingBox({ timeout: 2000 }).catch(() => null);
+      if (!now) throw new Error(`${sel} went away before the tap`);
       const still = now.x === b.x && now.y === b.y;
       b = now;
       if (still) break;
@@ -296,7 +297,10 @@ test.describe("a game's page", () => {
     await expect(page.locator(".pg-err")).toContainText("Le fichier de ce jeu est vide");
     await expect(page.locator('[data-act="play"]')).toHaveCount(0);
     writeFileSync(rom, "copied again");
-    await hand.tap('[data-gpage] [data-act="check"]');
+    // The page also reads the game again by itself after a scan: Play may be back before the tap.
+    await hand.tap('[data-gpage] [data-act="check"]').catch(async (e) => {
+      if (!(await page.locator('[data-act="play"]').count())) throw e;
+    });
     await expect(page.locator('[data-act="play"]')).toBeVisible();
     await expect(page.locator(".pg-err")).toHaveCount(0);
   });
