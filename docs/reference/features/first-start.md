@@ -36,6 +36,9 @@ FR: D'un appareil vierge au premier jeu, avec la manette seule.
 - **P9** Consoles and emulators are said by their name, never by the id GameUnite uses for them, even before the first import.
   FR: Les consoles et les émulateurs sont dits par leur nom, jamais par l'identifiant que GameUnite leur donne, même avant le premier import.
   Test: `e2e/tests/setup.spec.ts › les consoles trouvées ont leur nom avant même le premier import`; `crates/gu-app/src/setup/steps.rs › an_emulator_is_named_whoever_installs_it`; `src-tauri/src/state/tests.rs › a_console_without_games_has_its_name`; `ui/src/lib/setup.test.ts › is said by its name, with the system files still missing`
+- **P10** On a TV or a computer, a collection found on the device is offered in sight, above the button that goes on.
+  FR: Sur une télé ou un ordinateur, la collection trouvée sur l'appareil est proposée sans défiler, au-dessus du bouton pour continuer.
+  Test: `e2e/tests/setup.spec.ts › la collection à reprendre se voit au-dessus de « Continuer » sur une télé`
 
 ## Out of scope
 

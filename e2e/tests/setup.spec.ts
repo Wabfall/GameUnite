@@ -131,6 +131,36 @@ test.describe("première installation", () => {
   });
 });
 
+test.describe("première installation, avec une collection ES-DE", () => {
+  // Beside GameUnite's data folder: the clean PC's own home.
+  test.use({
+    fresh: true,
+    files: {
+      "../home/ES-DE/settings/es_settings.xml": '<?xml version="1.0"?>\n<bool name="ShowHiddenFiles" value="true" />\n',
+    },
+  });
+
+  test("la collection à reprendre se voit au-dessus de « Continuer » sur une télé", async ({ gu }) => {
+    const next = gu.view.locator("[data-setup-next]");
+    await expect(gu.view.locator(".setup-intro h1")).toHaveText(/\S/, { timeout: 20_000 });
+    await next.click();
+    const label = gu.view.locator('[data-screen="profile"] .setup-label');
+    const first = gu.view.locator('[data-existing="import"]');
+    await expect(label).toBeVisible({ timeout: 20_000 });
+    for (const [width, height] of [
+      [1280, 720],
+      [1920, 1080],
+    ]) {
+      await gu.page.setViewportSize({ width, height });
+      for (const part of [label, first]) {
+        await expect(part).toBeInViewport({ ratio: 0.99 });
+        const [a, b] = [(await part.boundingBox())!, (await next.boundingBox())!];
+        expect(a.y + a.height, `${width} × ${height}`).toBeLessThanOrEqual(b.y);
+      }
+    }
+  });
+});
+
 // Nothing is written before GameUnite starts: it decides by itself whether to open the setup.
 test.describe("tout premier démarrage", () => {
   test.use({ untouched: true });

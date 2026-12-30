@@ -57,7 +57,7 @@
   }
 </script>
 
-<div class="ways">
+<div class="ways" class:low={showExisting}>
   {#each offered as way (way)}
     <button
       class="fx way"
@@ -296,6 +296,23 @@
     }
     .way:global(.f) .card {
       transform: none;
+    }
+  }
+  /* A TV or a computer with a collection to take over: low cards leave it in sight above Continue. */
+  @media (min-height: 641px) {
+    :global(:root[data-format="salon"]:not([data-tablet])) .ways.low {
+      gap: 20px;
+      margin-top: 0;
+    }
+    :global(:root[data-format="salon"]:not([data-tablet])) .low .way {
+      gap: 10px;
+    }
+    :global(:root[data-format="salon"]:not([data-tablet])) .low .card {
+      aspect-ratio: 9 / 4;
+    }
+    :global(:root[data-format="salon"]:not([data-tablet])) .low .way svg {
+      width: 40px;
+      height: 40px;
     }
   }
   /* A handheld or a phone held sideways: low cards, all of them on the screen with Continue. */
