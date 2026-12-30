@@ -66,22 +66,49 @@ jobs:
           sudo apt-get install -y flatpak xvfb imagemagick unzip dbus-daemon libegl1 libgl1-mesa-dri pulseaudio
           # The games out of the home folder, as on a Steam Deck's card.
           sudo install -d -o "$USER" /mnt/games
-      # No graphics card here, and Windows has no OpenGL nor Vulkan without one: Mesa's draw on the
-      # processor.
-      - if: runner.os == 'Windows'
-        shell: bash
+      # No graphics card nor sound card here. For the whole system: Mesa's OpenGL and Vulkan, which
+      # draw on the processor, and Scream, a sound card that plays nowhere.
+      - name: Graphics and sound
+        if: runner.os == 'Windows'
+        shell: pwsh
         env:
           MESA: 26.3.3
-          SHA256: 13e1eac06eae95235d9fc539479e76249aae620073db2a9f3724c25a4d92f48c
+          MESA_SHA256: 13e1eac06eae95235d9fc539479e76249aae620073db2a9f3724c25a4d92f48c
+          SCREAM_SHA256: fa33e25f9a46c61e4e0cd83362c51c3d2a45c6fe4091aad7507e240e40f1a520
         run: |
-          curl -fsSL --retry 3 -o mesa.7z "https://github.com/pal1000/mesa-dist-win/releases/download/$MESA/mesa3d-$MESA-release-msvc.7z"
-          echo "$SHA256 *mesa.7z" | sha256sum -c
-          curl -fsSL --retry 3 -o vulkan.zip https://sdk.lunarg.com/sdk/download/latest/windows/vulkan-runtime-components.zip
-          7z x mesa.7z -omesa-all > /dev/null && 7z x vulkan.zip -ovulkan > /dev/null
-          mkdir mesa
-          cp mesa-all/x64/{opengl32.dll,libgallium_wgl.dll,vulkan_lvp.dll} mesa-all/x64/lvp_icd.x86_64.json mesa/
-          cp "$(find vulkan -name vulkan-1.dll | grep -i x64 | head -1)" mesa/
-          echo "VK_DRIVER_FILES=$(cygpath -w "$PWD/mesa/lvp_icd.x86_64.json")" >> "$GITHUB_ENV"
+          $ErrorActionPreference = "Stop"
+          function Get-Checked($url, $file, $sha) {
+            Invoke-WebRequest $url -OutFile $file -MaximumRetryCount 3 -RetryIntervalSec 5
+            if ($sha -and (Get-FileHash $file).Hash -ne $sha) { throw "$file is not the expected file" }
+            7z x $file "-o$([IO.Path]::GetFileNameWithoutExtension($file))" | Out-Null
+          }
+          $github = "https://github.com"
+          Get-Checked "$github/pal1000/mesa-dist-win/releases/download/$env:MESA/mesa3d-$env:MESA-release-msvc.7z" mesa.7z $env:MESA_SHA256
+          Get-Checked "$github/duncanthrax/scream/releases/download/4.0/Scream4.0.zip" scream.zip $env:SCREAM_SHA256
+          Get-Checked "https://sdk.lunarg.com/sdk/download/latest/windows/vulkan-runtime-components.zip" vulkan.zip
+
+          $system = "$env:SystemRoot\System32"
+          Copy-Item mesa\x64\libgallium_wgl.dll "$system\mesadrv.dll"
+          $gl = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\OpenGLDrivers\MSOGL"
+          New-Item $gl -Force | Out-Null
+          Set-ItemProperty $gl DLL mesadrv.dll
+          foreach ($v in @{ DriverVersion = 1; Flags = 1; Version = 2 }.GetEnumerator()) {
+            Set-ItemProperty $gl $v.Key $v.Value -Type DWord
+          }
+          $loader = Get-ChildItem vulkan -Recurse -Filter vulkan-1.dll | Where-Object FullName -Match x64 | Select-Object -First 1
+          Copy-Item $loader.FullName "$system\vulkan-1.dll"
+          $vk = "HKLM:\SOFTWARE\Khronos\Vulkan\Drivers"
+          New-Item $vk -Force | Out-Null
+          Set-ItemProperty $vk (Resolve-Path mesa\x64\lvp_icd.x86_64.json).Path 0 -Type DWord
+
+          $driver = "scream\Install\driver\x64"
+          $signer = (Get-AuthenticodeSignature "$driver\Scream.sys").SignerCertificate
+          $store = [Security.Cryptography.X509Certificates.X509Store]::new("TrustedPublisher", "LocalMachine")
+          $store.Open("ReadWrite"); $store.Add($signer); $store.Close()
+          scream\Install\helpers\devcon-x64.exe install "$driver\Scream.inf" *Scream
+          Start-Service Audiosrv
+          Get-CimInstance Win32_SoundDevice | Format-Table Name, Status
+          exit 0
       - name: Install and play
         shell: bash
         env:
@@ -96,8 +123,6 @@ jobs:
             # A sound card that plays nowhere.
             pulseaudio --start --exit-idle-time=-1 --load=module-null-sink || true
             dbus-run-session -- xvfb-run -a -s "-screen 0 1280x720x24" "${play[@]}" --roms /mnt/games
-          elif [ "$RUNNER_OS" = Windows ]; then
-            "${play[@]}" --mesa mesa
           else
             "${play[@]}"
           fi

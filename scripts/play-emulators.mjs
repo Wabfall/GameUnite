@@ -3,16 +3,14 @@
 // the settings GameUnite writes are then all the real ones.
 //
 //   node scripts/play-emulators.mjs --cli target/debug/gameunite-cli --out target/play \
-//     [--only mgba,ares] [--part 1/3] [--roms /mnt/games] [--mesa <folder>]
+//     [--only mgba,ares] [--part 1/3] [--roms /mnt/games]
 //
 // For each: `<id>-<system>.png`, the screen while the game runs, to be looked at. The run fails when
 // GameUnite cannot install the emulator, or when the game closes by itself.
 //
-// `--roms`: where the games are, out of the home folder like a Steam Deck's card. `--mesa`: Windows
-// computers without a graphics card have no OpenGL; its DLLs, put beside each emulator, draw on the
-// processor.
+// `--roms`: where the games are, out of the home folder like a Steam Deck's card.
 import { spawn, spawnSync } from "node:child_process";
-import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,7 +26,9 @@ export function atari2600() {
   const rom = Buffer.alloc(4096, 0xea);
   // sei, cld, then the page zero is cleared; 3 lines of VSYNC; 255 lines; again.
   const start = [0x78, 0xd8, 0xa2, 0x00, 0x8a, 0x95, 0x00, 0xca, 0xd0, 0xfb];
-  const sync = [0xa9, 0x02, 0x85, 0x02, 0x85, 0x00, 0x85, 0x02, 0x85, 0x02, 0x85, 0x02, 0xa9, 0x00, 0x85, 0x00, 0x85, 0x01];
+  const sync = [
+    0xa9, 0x02, 0x85, 0x02, 0x85, 0x00, 0x85, 0x02, 0x85, 0x02, 0x85, 0x02, 0xa9, 0x00, 0x85, 0x00, 0x85, 0x01,
+  ];
   const lines = [0xa2, 0xff, 0x85, 0x02, 0x86, 0x09, 0xca, 0xd0, 0xf9];
   const again = [0x4c, 0x0a, 0xf0];
   Buffer.from([...start, ...sync, ...lines, ...again]).copy(rom);
@@ -61,9 +61,8 @@ const GAMES = {
   nds: { file: "GodMode9i.nds", url: gh("DS-Homebrew/GodMode9i", "v3.10.0", "GodMode9i.nds") },
   nes: { file: "240pee.nes", url: gh("pinobatch/240p-test-mini", "v0.23", "240pee.nes") },
   psp: {
-    file: "CMFileManager.pbp",
-    url: gh("joel16/CMFileManager-PSP", "v4.12", "CMFileManager-PSP.zip"),
-    path: /EBOOT\.PBP$/i,
+    file: "BirdmansShooter.pbp",
+    url: "https://raw.githubusercontent.com/ajcasagrande/birdmans-shooter-psp/29928fe982283b687d120543fe8fa4f41a73760b/EBOOT.PBP",
   },
   scummvm: {
     file: "sky/sky.scummvm",
@@ -176,7 +175,8 @@ function close(child, id) {
     // A Mac app and a Flatpak do not belong to who started them.
     if (process.env.CI) spawnSync("pkill", ["-9", "-i", "-f", `emulators/${id}/`]);
     if (process.env.CI && process.platform === "linux")
-      for (const line of spawnSync("flatpak", ["ps", "--columns=instance"], { encoding: "utf8" }).stdout?.split("\n") ?? [])
+      for (const line of spawnSync("flatpak", ["ps", "--columns=instance"], { encoding: "utf8" }).stdout?.split("\n") ??
+        [])
         if (line.trim()) spawnSync("flatpak", ["kill", line.trim()]);
   }
 }
@@ -194,7 +194,7 @@ function installedHere() {
 async function main() {
   const string = { type: "string" };
   const { values } = parseArgs({
-    options: { cli: string, out: string, only: string, part: string, roms: string, mesa: string },
+    options: { cli: string, out: string, only: string, part: string, roms: string },
   });
   const cli = resolve(values.cli ?? "target/debug/gameunite-cli");
   const out = resolve(values.out ?? "target/play");
@@ -228,8 +228,6 @@ async function main() {
         installed.set(run.id, r.status === 0);
         if (r.status !== 0) throw new Error(`not installed: ${r.stderr || r.error}`);
         console.log(`ok   ${run.id}: installed in ${Math.round((Date.now() - from) / 1000)} s`);
-        const exe = values.mesa && find(join(data, "emulators", run.id), /\.exe$/i);
-        if (exe) for (const f of readdirSync(values.mesa)) copyFileSync(join(values.mesa, f), join(exe, "..", f));
       }
       if (!installed.get(run.id) || !run.game) continue;
       await putGame(run.game, roms, tmp);
@@ -260,7 +258,8 @@ async function main() {
       console.log(`FAIL ${name}: ${e.message}`);
       const logs = join(data, "logs");
       if (existsSync(logs))
-        for (const f of readdirSync(logs)) console.log(`--- ${basename(f)}\n${readFileSync(join(logs, f), "utf8").slice(-3000)}`);
+        for (const f of readdirSync(logs))
+          console.log(`--- ${basename(f)}\n${readFileSync(join(logs, f), "utf8").slice(-3000)}`);
     }
   }
   rmSync(tmp, { recursive: true, force: true, maxRetries: 5 });

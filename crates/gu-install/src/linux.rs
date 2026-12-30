@@ -129,10 +129,11 @@ pub fn flatpak_uninstall(runner: &dyn Runner, id: &str) -> Result<(), LinuxError
     Ok(())
 }
 
-/// Lets a Flatpak read the folder of the games. Most emulators of Flathub only see the home
-/// folder, and a Steam Deck's card or a second disk is elsewhere: the game would not open.
+/// Opens the folder of the games to a Flatpak. Most emulators of Flathub only see the home
+/// folder, and a Steam Deck's card or a second disk is elsewhere: the game would not open. Several
+/// keep the saves beside the game (melonDS, mGBA): they may write there too.
 /// Nothing is done for a program that is no Flatpak, nor when it sees the folder already.
-/// `true`: the right was added, for this user, to read only.
+/// `true`: the right was added, for this user.
 pub fn flatpak_open_folder(
     runner: &dyn Runner,
     exe: &Path,
@@ -149,7 +150,7 @@ pub fn flatpak_open_folder(
     if sees {
         return Ok(false);
     }
-    let right = format!("--filesystem={}:ro", folder.display());
+    let right = format!("--filesystem={}", folder.display());
     let out = runner
         .run("flatpak", &["override", "--user", &right, id])
         .map_err(|e| LinuxError::Flatpak(e.to_string()))?;
@@ -336,7 +337,7 @@ mod tests {
                 vec![
                     "override".to_string(),
                     "--user".into(),
-                    "--filesystem=/run/media/deck/card/roms:ro".into(),
+                    "--filesystem=/run/media/deck/card/roms".into(),
                     id.into()
                 ]
             )]
@@ -346,7 +347,7 @@ mod tests {
         std::fs::create_dir_all(flatpak.join("overrides")).unwrap();
         std::fs::write(
             flatpak.join("overrides").join(id),
-            "[Context]\nfilesystems=/run/media/deck/card/roms:ro;\n",
+            "[Context]\nfilesystems=/run/media/deck/card/roms;\n",
         )
         .unwrap();
         let r = FakeRunner::default();
