@@ -16,6 +16,16 @@ export function spoken(log: string, key = ""): string[] {
     .filter((s) => s && s.toLowerCase() !== key.toLowerCase());
 }
 
+/** Orca writes its debug file by blocks: a sentence could stay in its memory until the next key. This
+ * starts it with each line written at once. */
+const LINE_BY_LINE = `
+import builtins, sys
+whole = builtins.open
+builtins.open = lambda f, mode="r", buffering=-1, *a, **k: whole(f, mode, 1 if mode == "w" else buffering, *a, **k)
+sys.argv = ["orca", *sys.argv[1:]]
+exec(compile(whole("/usr/bin/orca").read(), "/usr/bin/orca", "exec"))
+`;
+
 export class Orca {
   private readonly orca: ChildProcess;
   private readonly app: ChildProcess;
@@ -25,7 +35,9 @@ export class Orca {
   /** Orca first, then GameUnite on this library: its page is described only to a reader that is there. */
   constructor(fx: Fixture, env: Record<string, string>) {
     this.file = join(fx.root, "orca.log");
-    this.orca = spawn("orca", ["--replace", `--debug-file=${this.file}`], { stdio: "ignore" });
+    this.orca = spawn("/usr/bin/python3", ["-c", LINE_BY_LINE, "--replace", `--debug-file=${this.file}`], {
+      stdio: "ignore",
+    });
     this.app = spawn(EXE, [], {
       env: {
         ...process.env,

@@ -404,6 +404,8 @@ export async function start(
 }
 
 export async function stop(r: Running): Promise<void> {
+  // `npm run coverage`: the core writes the lines it ran before it is ended.
+  if (BRIDGE) await fetch(new URL("/__e2e/ping", r.page.url()), { signal: AbortSignal.timeout(2000) }).catch(() => {});
   await r.browser.close().catch(() => {});
   // A test that restarts GameUnite has stopped this one already.
   if (r.child.exitCode === null && r.child.signalCode === null) {
