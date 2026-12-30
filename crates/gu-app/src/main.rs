@@ -36,6 +36,8 @@ enum Cmd {
     Install { id: String },
     /// The emulators found, with their data folders.
     Emulators,
+    /// What is written in the emulator's settings before <system>/<file>, without writing it.
+    Prepare { game: String },
     /// Play the last played game and wait for the end.
     Continue,
     /// List games as JSON: favorites, recent, collection:<name>, search:<text>.
@@ -79,6 +81,10 @@ fn main() -> anyhow::Result<()> {
         Cmd::Pads => console(CliCommand::Pads)?,
         Cmd::Install { id } => console(CliCommand::Install(id))?,
         Cmd::Emulators => console(CliCommand::Emulators)?,
+        Cmd::Prepare { game } => console(CliCommand::Prepare {
+            game,
+            dry_run: true,
+        })?,
         Cmd::Launch { game, with } => {
             let launch = CliCommand::Launch(game);
             let e = play_blocking(&paths, &settings, &home, &launch, with.as_deref())?;

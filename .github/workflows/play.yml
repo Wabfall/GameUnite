@@ -78,7 +78,25 @@ jobs:
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y flatpak xvfb imagemagick unzip dbus-daemon libegl1 libgl1-mesa-dri
+          sudo apt-get install -y flatpak xvfb imagemagick unzip dbus-daemon libegl1 libgl1-mesa-dri pulseaudio
+          # The games out of the home folder, as on a Steam Deck's card.
+          sudo install -d -o "$USER" /mnt/games
+      # No graphics card here, and Windows has no OpenGL nor Vulkan without one: Mesa's draw on the
+      # processor.
+      - if: runner.os == 'Windows'
+        shell: bash
+        env:
+          MESA: 26.3.3
+          SHA256: 13e1eac06eae95235d9fc539479e76249aae620073db2a9f3724c25a4d92f48c
+        run: |
+          curl -fsSL --retry 3 -o mesa.7z "https://github.com/pal1000/mesa-dist-win/releases/download/$MESA/mesa3d-$MESA-release-msvc.7z"
+          echo "$SHA256 *mesa.7z" | sha256sum -c
+          curl -fsSL --retry 3 -o vulkan.zip https://sdk.lunarg.com/sdk/download/latest/windows/vulkan-runtime-components.zip
+          7z x mesa.7z -omesa-all > /dev/null && 7z x vulkan.zip -ovulkan > /dev/null
+          mkdir mesa
+          cp mesa-all/x64/{opengl32.dll,libgallium_wgl.dll,vulkan_lvp.dll} mesa-all/x64/lvp_icd.x86_64.json mesa/
+          cp "$(find vulkan -name vulkan-1.dll | grep -i x64 | head -1)" mesa/
+          echo "VK_DRIVER_FILES=$(cygpath -w "$PWD/mesa/lvp_icd.x86_64.json")" >> "$GITHUB_ENV"
       - name: Install and play
         shell: bash
         env:
@@ -90,7 +108,11 @@ jobs:
           [ "$RUNNER_OS" = Windows ] && exe=$exe.exe
           play=(node scripts/play-emulators.mjs --cli "$exe" --out target/play --part "$PART" --only "$ONLY")
           if [ "$RUNNER_OS" = Linux ]; then
-            dbus-run-session -- xvfb-run -a -s "-screen 0 1280x720x24" "${play[@]}"
+            # A sound card that plays nowhere.
+            pulseaudio --start --exit-idle-time=-1 --load=module-null-sink || true
+            dbus-run-session -- xvfb-run -a -s "-screen 0 1280x720x24" "${play[@]}" --roms /mnt/games
+          elif [ "$RUNNER_OS" = Windows ]; then
+            "${play[@]}" --mesa mesa
           else
             "${play[@]}"
           fi

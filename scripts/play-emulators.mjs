@@ -3,12 +3,16 @@
 // the settings GameUnite writes are then all the real ones.
 //
 //   node scripts/play-emulators.mjs --cli target/debug/gameunite-cli --out target/play \
-//     [--only mgba,ares] [--part 1/3]
+//     [--only mgba,ares] [--part 1/3] [--roms /mnt/games] [--mesa <folder>]
 //
 // For each: `<id>-<system>.png`, the screen while the game runs, to be looked at. The run fails when
 // GameUnite cannot install the emulator, or when the game closes by itself.
+//
+// `--roms`: where the games are, out of the home folder like a Steam Deck's card. `--mesa`: Windows
+// computers without a graphics card have no OpenGL; its DLLs, put beside each emulator, draw on the
+// processor.
 import { spawn, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -126,9 +130,10 @@ async function putGame(system, roms, tmp) {
   const dir = mkdtempSync(join(tmp, "game-"));
   writeFileSync(join(dir, "archive"), bytes);
   mkdirSync(join(dir, "in"));
-  // `tar` reads zips too on Windows and macOS; Linux has `unzip`.
+  // The system's `tar` reads zips too on Windows and macOS, not the one of Git; Linux has `unzip`.
   const zip = g.url.endsWith(".zip") && process.platform === "linux";
-  const [cmd, args] = zip ? ["unzip", ["-q", "archive", "-d", "in"]] : ["tar", ["-xf", "archive", "-C", "in"]];
+  const tar = process.platform === "win32" ? join(process.env.SystemRoot, "System32", "tar.exe") : "tar";
+  const [cmd, args] = zip ? ["unzip", ["-q", "archive", "-d", "in"]] : [tar, ["-xf", "archive", "-C", "in"]];
   const r = spawnSync(cmd, args, { cwd: dir, encoding: "utf8" });
   const found = find(join(dir, "in"), g.path);
   if (!found) throw new Error(`${g.url}: no ${g.path} in it\n${r.stderr}`);
@@ -176,24 +181,40 @@ function close(child, id) {
   }
 }
 
+/** What GameUnite installs by itself on this system: for the others, it opens their page. */
+function installedHere() {
+  const catalog = JSON.parse(readFileSync(new URL("../catalog/emulators.json", import.meta.url), "utf8"));
+  const key = { win32: "windows-x64", darwin: `macos-${process.arch}`, linux: "linux-x64" }[process.platform];
+  return (id) => {
+    const e = catalog.emulators.find((e) => e.id === id);
+    return key === "linux-x64" ? !!e[key] : e.policy === "direct" && !!e[key];
+  };
+}
+
 async function main() {
+  const string = { type: "string" };
   const { values } = parseArgs({
-    options: { cli: { type: "string" }, out: { type: "string" }, only: { type: "string" }, part: { type: "string" } },
+    options: { cli: string, out: string, only: string, part: string, roms: string, mesa: string },
   });
   const cli = resolve(values.cli ?? "target/debug/gameunite-cli");
   const out = resolve(values.out ?? "target/play");
   mkdirSync(out, { recursive: true });
   const only = values.only?.split(",").filter(Boolean);
+  const direct = installedHere();
   const runs = partOf(RUNS, values.part).filter((r) => !only?.length || only.includes(r.id));
   const tmp = mkdtempSync(join(tmpdir(), "gu-play-"));
   const installed = new Map();
   const failures = [];
   for (const run of runs) {
+    if (!direct(run.id)) {
+      console.log(`--   ${run.id}: not installed by GameUnite on this system`);
+      continue;
+    }
     const name = `${run.id}${run.game ? `-${run.game}` : ""}`;
     // A data folder for each emulator: the only one GameUnite finds is the one it installed.
     const root = join(tmp, run.id);
     const data = join(root, "data");
-    const roms = join(root, "roms");
+    const roms = join(values.roms ?? join(root, "roms"), run.id);
     const env = { ...process.env, GAMEUNITE_DATA_DIR: data };
     const call = (...args) => spawnSync(cli, args, { encoding: "utf8", env, timeout: 600_000 });
     try {
@@ -207,12 +228,16 @@ async function main() {
         installed.set(run.id, r.status === 0);
         if (r.status !== 0) throw new Error(`not installed: ${r.stderr || r.error}`);
         console.log(`ok   ${run.id}: installed in ${Math.round((Date.now() - from) / 1000)} s`);
+        const exe = values.mesa && find(join(data, "emulators", run.id), /\.exe$/i);
+        if (exe) for (const f of readdirSync(values.mesa)) copyFileSync(join(values.mesa, f), join(exe, "..", f));
       }
       if (!installed.get(run.id) || !run.game) continue;
       await putGame(run.game, roms, tmp);
       const read = call("import");
       if (read.status !== 0) throw new Error(`games not read: ${read.stderr}`);
       const game = `${run.game}/${GAMES[run.game].file}`;
+      const written = call("prepare", game);
+      console.log(`     settings: ${(written.stdout || written.stderr).trim().replaceAll("\n", "\n       ")}`);
       let said = "";
       let ended = false;
       const child = spawn(cli, ["launch", game, "--with", run.with], {

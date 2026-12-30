@@ -8,6 +8,10 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 
 - Six more emulators to install and play with: ares, mGBA, Stella, SameBoy, openMSX and ScummVM.
 
+### Fixed
+
+- Linux and Steam Deck: an emulator from Flathub opens games on a card or a second disk. Several only see the home folder: GameUnite lets them read your game folders, and nothing else.
+
 ## 0.5.0-rc.12 (release candidate, 30 December 2026)
 
 ### Changed
