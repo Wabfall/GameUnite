@@ -11,6 +11,7 @@ use gu_link::{DownloadsView, Info, LibraryItem, PinAnswer, PlayRequest, RemoteDo
 use serde::Serialize;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Emitter, Manager};
 use ts_rs::TS;
@@ -150,8 +151,43 @@ pub fn sync(app: &AppHandle) {
             );
             *running = Some(host);
         }
-        Err(e) => tracing::warn!("remote host not started: {e:#}"),
+        Err(e) => {
+            tracing::warn!("remote host not started: {e:#}");
+            if port_taken(&e) {
+                try_again_later(app);
+            }
+        }
     }
+}
+
+/// Another program holds the port, often for a moment only: Linux keeps the port of a connection
+/// a minute after its end, and a GameUnite that is closing still has its own.
+fn port_taken(e: &anyhow::Error) -> bool {
+    e.downcast_ref::<std::io::Error>()
+        .is_some_and(|e| e.kind() == std::io::ErrorKind::AddrInUse)
+}
+
+/// Without this, the other devices would not find this PC until the next start.
+fn try_again_later(app: &AppHandle) {
+    const WAIT: std::time::Duration = std::time::Duration::from_secs(10);
+    if app
+        .state::<AppState>()
+        .hosting
+        .retrying
+        .swap(true, Ordering::SeqCst)
+    {
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(WAIT);
+        app.state::<AppState>()
+            .hosting
+            .retrying
+            .store(false, Ordering::SeqCst);
+        // The settings are read again: switched off meanwhile, it stays off.
+        sync(&app);
+    });
 }
 
 fn start(app: &AppHandle, signature: (String, u16, Vec<String>)) -> anyhow::Result<RunningHost> {

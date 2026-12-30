@@ -175,221 +175,245 @@ impl Library {
     }
 
     fn home_row(&self, spec: &RowSpec, now: i64) -> Result<Option<HomeRow>> {
-        let limit = |default: u32| spec.limit.unwrap_or(default);
-        let q = |f: &dyn Fn(&mut GameQuery)| {
-            let mut q = GameQuery::default();
-            f(&mut q);
-            q
+        match spec.kind.as_str() {
+            "continue" => self.continue_row(spec),
+            "remote" => self.remote_row(spec),
+            "favorites" => self.favorites_row(spec),
+            "because_you_played" => self.because_you_played_row(spec),
+            "systems" => self.systems_row(spec),
+            "collections" => self.collections_row(spec),
+            "top_rated" => self.top_rated_row(spec),
+            "collection" => self.collection_row(spec),
+            "system" => self.system_row(spec),
+            "never_played" => self.never_played_row(spec),
+            "random" => self.random_row(spec),
+            "recently_added" => self.recently_added_row(spec, now),
+            "filter" => self.filter_row(spec),
+            "cheevos_in_progress" => Ok(Some(HomeRow::new(spec, Shape::Poster))),
+            _ => Ok(None),
+        }
+    }
+
+    fn continue_row(&self, spec: &RowSpec) -> Result<Option<HomeRow>> {
+        let mut r = HomeRow::new(spec, Shape::Wide);
+        r.games = self.list_games(&query(|q| {
+            q.played_only = true;
+            q.sort = SortBy::LastPlayedDesc;
+            q.limit = spec.limit.unwrap_or(12);
+        }))?;
+        Ok(Some(r))
+    }
+
+    fn remote_row(&self, spec: &RowSpec) -> Result<Option<HomeRow>> {
+        let mut r = HomeRow::new(spec, Shape::Wide);
+        r.games = self.list_games(&query(|q| {
+            q.remote_only = true;
+            q.sort = SortBy::LastPlayedDesc;
+            q.limit = spec.limit.unwrap_or(12);
+        }))?;
+        Ok(Some(r))
+    }
+
+    fn favorites_row(&self, spec: &RowSpec) -> Result<Option<HomeRow>> {
+        let mut r = HomeRow::new(spec, Shape::Poster);
+        let query = query(|q| {
+            q.favorites_only = true;
+            q.sort = SortBy::RatingDesc;
+            q.limit = spec.limit.unwrap_or(18);
+        });
+        r.games = self.list_games(&query)?;
+        r.total = Some(self.count_games(&query)?);
+        Ok(Some(r))
+    }
+
+    fn because_you_played_row(&self, spec: &RowSpec) -> Result<Option<HomeRow>> {
+        let nth = spec.based_on.unwrap_or(1).max(1);
+        let recent = self.list_games(&query(|q| {
+            q.played_only = true;
+            q.sort = SortBy::LastPlayedDesc;
+            q.limit = nth;
+        }))?;
+        let Some(base) = recent.into_iter().nth(nth as usize - 1) else {
+            return Ok(None);
         };
-        let row = match spec.kind.as_str() {
-            "continue" => {
-                let mut r = HomeRow::new(spec, Shape::Wide);
-                r.games = self.list_games(&q(&|q| {
-                    q.played_only = true;
-                    q.sort = SortBy::LastPlayedDesc;
-                    q.limit = limit(12);
-                }))?;
-                r
-            }
-            "remote" => {
-                let mut r = HomeRow::new(spec, Shape::Wide);
-                r.games = self.list_games(&q(&|q| {
-                    q.remote_only = true;
-                    q.sort = SortBy::LastPlayedDesc;
-                    q.limit = limit(12);
-                }))?;
-                r
-            }
-            "favorites" => {
-                let mut r = HomeRow::new(spec, Shape::Poster);
-                let query = q(&|q| {
-                    q.favorites_only = true;
-                    q.sort = SortBy::RatingDesc;
-                    q.limit = limit(18);
-                });
-                r.games = self.list_games(&query)?;
-                r.total = Some(self.count_games(&query)?);
-                r
-            }
-            "because_you_played" => {
-                let nth = spec.based_on.unwrap_or(1).max(1);
-                let recent = self.list_games(&q(&|q| {
-                    q.played_only = true;
-                    q.sort = SortBy::LastPlayedDesc;
-                    q.limit = nth;
-                }))?;
-                let Some(base) = recent.into_iter().nth(nth as usize - 1) else {
-                    return Ok(None);
-                };
-                let mut r = HomeRow::new(spec, Shape::Poster);
-                r.subject = Some(base.name.clone());
-                r.games = self
-                    .similar(base.id, 200)?
-                    .into_iter()
-                    .filter(|g| {
-                        !spec.exclude_played || (g.play_count == 0 && g.last_played.is_none())
-                    })
-                    .take(limit(16) as usize)
-                    .collect();
-                r
-            }
-            "systems" => {
-                let mut r = HomeRow::new(spec, Shape::Poster);
-                r.systems = self
-                    .systems()?
-                    .into_iter()
-                    .filter(|s| s.game_count > 0)
-                    .collect();
-                r
-            }
-            "collections" => {
-                let mut r = HomeRow::new(spec, Shape::Wide);
-                r.collections = self
-                    .collections(false)?
-                    .into_iter()
-                    .filter(|c| c.game_count > 0)
-                    .collect();
-                r
-            }
-            "top_rated" => {
-                let mut r = HomeRow::new(spec, Shape::Wide);
-                let per = spec.per_system_max.map(|n| n as usize);
-                let mut count: HashMap<String, usize> = HashMap::new();
-                r.games = self
-                    .list_games(&q(&|q| {
-                        q.sort = SortBy::RatingDesc;
-                        q.min_rating = Some(0.01);
-                        q.limit = 2000;
-                    }))?
-                    .into_iter()
-                    .filter(|g| {
-                        let n = count.entry(g.system_id.clone()).or_default();
-                        *n += 1;
-                        per.is_none_or(|max| *n <= max)
-                    })
-                    .take(limit(16) as usize)
-                    .collect();
-                r
-            }
-            "collection" => {
-                let Some(name) = &spec.collection else {
-                    return Ok(None);
-                };
-                let Some(col) = self
-                    .collections(true)?
-                    .into_iter()
-                    .find(|c| &c.name == name)
-                else {
-                    return Ok(None);
-                };
-                let mut r = HomeRow::new(spec, Shape::Poster);
-                r.subject = Some(col.name.clone());
-                r.collection_id = Some(col.id);
-                r.total = Some(col.game_count);
-                r.games = self.list_games(&q(&|q| {
-                    q.collection = Some(col.id);
-                    q.sort = SortBy::Position;
-                    q.limit = limit(18);
-                }))?;
-                r
-            }
-            "system" => {
-                let Some(id) = &spec.system else {
-                    return Ok(None);
-                };
-                let Some(sys) = self.systems()?.into_iter().find(|s| &s.id == id) else {
-                    return Ok(None);
-                };
-                let sort = match spec.sort.as_deref() {
-                    Some("recent") => SortBy::ReleaseDesc,
-                    Some("name") => SortBy::Name,
-                    Some("added") => SortBy::AddedDesc,
-                    _ => SortBy::RatingDesc,
-                };
-                let mut r = HomeRow::new(spec, Shape::Poster);
-                r.subject = Some(sys.name.clone());
-                r.system_id = Some(sys.id.clone());
-                r.total = Some(sys.game_count);
-                r.games = self.list_games(&q(&|q| {
-                    q.system = Some(sys.id.clone());
-                    q.sort = sort;
-                    q.limit = limit(18);
-                }))?;
-                r
-            }
-            "never_played" => {
-                let mut r = HomeRow::new(spec, Shape::Wide);
-                r.games = self.list_games(&q(&|q| {
-                    q.never_played = true;
-                    q.min_rating = spec.min_rating;
-                    q.sort = SortBy::RatingDesc;
-                    q.limit = limit(16);
-                }))?;
-                r
-            }
-            "random" => {
-                let mut r = HomeRow::new(spec, Shape::Poster);
-                r.games = self.list_games(&q(&|q| {
-                    q.sort = SortBy::Random;
-                    q.limit = limit(12);
-                }))?;
-                r
-            }
-            "cheevos_in_progress" => HomeRow::new(spec, Shape::Poster),
-            "recently_added" => {
-                let since = now - i64::from(spec.days.unwrap_or(14)) * 86_400;
-                let recent = q(&|q| {
-                    q.added_since = Some(since);
-                    q.sort = SortBy::AddedDesc;
-                    q.limit = limit(30);
-                });
-                // Right after the first import every game looks new: nothing to show.
-                if self.count_games(&recent)? >= self.count_games(&GameQuery::default())? {
-                    return Ok(None);
-                }
-                let mut r = HomeRow::new(spec, Shape::Poster);
-                r.games = self.list_games(&recent)?;
-                r
-            }
-            "filter" => {
-                let f = spec.filter.clone().unwrap_or_default();
-                let makers: HashMap<String, String> = self
-                    .systems()?
-                    .into_iter()
-                    .map(|s| (s.id, s.manufacturer.unwrap_or_default().to_lowercase()))
-                    .collect();
-                let genres: Vec<String> = f.genre.iter().map(|g| g.to_lowercase()).collect();
-                let wanted_makers: Vec<String> =
-                    f.manufacturer.iter().map(|m| m.to_lowercase()).collect();
-                let mut r = HomeRow::new(spec, Shape::Poster);
-                r.games = self
-                    .list_games(&q(&|q| {
-                        q.min_rating = f.min_rating;
-                        q.min_players = f.min_players;
-                        q.sort = SortBy::RatingDesc;
-                        q.limit = 5000;
-                    }))?
-                    .into_iter()
-                    .filter(|g| f.system.is_empty() || f.system.contains(&g.system_id))
-                    .filter(|g| {
-                        wanted_makers.is_empty()
-                            || makers
-                                .get(&g.system_id)
-                                .is_some_and(|m| wanted_makers.contains(m))
-                    })
-                    .filter(|g| {
-                        let genre = g.genre.clone().unwrap_or_default().to_lowercase();
-                        genres.is_empty() || genres.iter().any(|w| genre.contains(w.as_str()))
-                    })
-                    .take(limit(18) as usize)
-                    .collect();
-                r
-            }
-            _ => return Ok(None),
+        let mut r = HomeRow::new(spec, Shape::Poster);
+        r.subject = Some(base.name.clone());
+        r.games = self
+            .similar(base.id, 200)?
+            .into_iter()
+            .filter(|g| !spec.exclude_played || (g.play_count == 0 && g.last_played.is_none()))
+            .take(spec.limit.unwrap_or(16) as usize)
+            .collect();
+        Ok(Some(r))
+    }
+
+    fn systems_row(&self, spec: &RowSpec) -> Result<Option<HomeRow>> {
+        let mut r = HomeRow::new(spec, Shape::Poster);
+        r.systems = self
+            .systems()?
+            .into_iter()
+            .filter(|s| s.game_count > 0)
+            .collect();
+        Ok(Some(r))
+    }
+
+    fn collections_row(&self, spec: &RowSpec) -> Result<Option<HomeRow>> {
+        let mut r = HomeRow::new(spec, Shape::Wide);
+        r.collections = self
+            .collections(false)?
+            .into_iter()
+            .filter(|c| c.game_count > 0)
+            .collect();
+        Ok(Some(r))
+    }
+
+    fn top_rated_row(&self, spec: &RowSpec) -> Result<Option<HomeRow>> {
+        let mut r = HomeRow::new(spec, Shape::Wide);
+        let per = spec.per_system_max.map(|n| n as usize);
+        let mut count: HashMap<String, usize> = HashMap::new();
+        r.games = self
+            .list_games(&query(|q| {
+                q.sort = SortBy::RatingDesc;
+                q.min_rating = Some(0.01);
+                q.limit = 2000;
+            }))?
+            .into_iter()
+            .filter(|g| {
+                let n = count.entry(g.system_id.clone()).or_default();
+                *n += 1;
+                per.is_none_or(|max| *n <= max)
+            })
+            .take(spec.limit.unwrap_or(16) as usize)
+            .collect();
+        Ok(Some(r))
+    }
+
+    fn collection_row(&self, spec: &RowSpec) -> Result<Option<HomeRow>> {
+        let Some(name) = &spec.collection else {
+            return Ok(None);
         };
-        Ok(Some(row))
+        let Some(col) = self
+            .collections(true)?
+            .into_iter()
+            .find(|c| &c.name == name)
+        else {
+            return Ok(None);
+        };
+        let mut r = HomeRow::new(spec, Shape::Poster);
+        r.subject = Some(col.name.clone());
+        r.collection_id = Some(col.id);
+        r.total = Some(col.game_count);
+        r.games = self.list_games(&query(|q| {
+            q.collection = Some(col.id);
+            q.sort = SortBy::Position;
+            q.limit = spec.limit.unwrap_or(18);
+        }))?;
+        Ok(Some(r))
+    }
+
+    fn system_row(&self, spec: &RowSpec) -> Result<Option<HomeRow>> {
+        let Some(id) = &spec.system else {
+            return Ok(None);
+        };
+        let Some(sys) = self.systems()?.into_iter().find(|s| &s.id == id) else {
+            return Ok(None);
+        };
+        let sort = match spec.sort.as_deref() {
+            Some("recent") => SortBy::ReleaseDesc,
+            Some("name") => SortBy::Name,
+            Some("added") => SortBy::AddedDesc,
+            _ => SortBy::RatingDesc,
+        };
+        let mut r = HomeRow::new(spec, Shape::Poster);
+        r.subject = Some(sys.name.clone());
+        r.system_id = Some(sys.id.clone());
+        r.total = Some(sys.game_count);
+        r.games = self.list_games(&query(|q| {
+            q.system = Some(sys.id.clone());
+            q.sort = sort;
+            q.limit = spec.limit.unwrap_or(18);
+        }))?;
+        Ok(Some(r))
+    }
+
+    fn never_played_row(&self, spec: &RowSpec) -> Result<Option<HomeRow>> {
+        let mut r = HomeRow::new(spec, Shape::Wide);
+        r.games = self.list_games(&query(|q| {
+            q.never_played = true;
+            q.min_rating = spec.min_rating;
+            q.sort = SortBy::RatingDesc;
+            q.limit = spec.limit.unwrap_or(16);
+        }))?;
+        Ok(Some(r))
+    }
+
+    fn random_row(&self, spec: &RowSpec) -> Result<Option<HomeRow>> {
+        let mut r = HomeRow::new(spec, Shape::Poster);
+        r.games = self.list_games(&query(|q| {
+            q.sort = SortBy::Random;
+            q.limit = spec.limit.unwrap_or(12);
+        }))?;
+        Ok(Some(r))
+    }
+
+    fn recently_added_row(&self, spec: &RowSpec, now: i64) -> Result<Option<HomeRow>> {
+        let since = now - i64::from(spec.days.unwrap_or(14)) * 86_400;
+        let recent = query(|q| {
+            q.added_since = Some(since);
+            q.sort = SortBy::AddedDesc;
+            q.limit = spec.limit.unwrap_or(30);
+        });
+        // Right after the first import every game looks new: nothing to show.
+        if self.count_games(&recent)? >= self.count_games(&GameQuery::default())? {
+            return Ok(None);
+        }
+        let mut r = HomeRow::new(spec, Shape::Poster);
+        r.games = self.list_games(&recent)?;
+        Ok(Some(r))
+    }
+
+    fn filter_row(&self, spec: &RowSpec) -> Result<Option<HomeRow>> {
+        let f = spec.filter.clone().unwrap_or_default();
+        let makers: HashMap<String, String> = self
+            .systems()?
+            .into_iter()
+            .map(|s| (s.id, s.manufacturer.unwrap_or_default().to_lowercase()))
+            .collect();
+        let genres: Vec<String> = f.genre.iter().map(|g| g.to_lowercase()).collect();
+        let wanted_makers: Vec<String> = f.manufacturer.iter().map(|m| m.to_lowercase()).collect();
+        let mut r = HomeRow::new(spec, Shape::Poster);
+        r.games = self
+            .list_games(&query(|q| {
+                q.min_rating = f.min_rating;
+                q.min_players = f.min_players;
+                q.sort = SortBy::RatingDesc;
+                q.limit = 5000;
+            }))?
+            .into_iter()
+            .filter(|g| f.system.is_empty() || f.system.contains(&g.system_id))
+            .filter(|g| {
+                wanted_makers.is_empty()
+                    || makers
+                        .get(&g.system_id)
+                        .is_some_and(|m| wanted_makers.contains(m))
+            })
+            .filter(|g| {
+                let genre = g.genre.clone().unwrap_or_default().to_lowercase();
+                genres.is_empty() || genres.iter().any(|w| genre.contains(w.as_str()))
+            })
+            .take(spec.limit.unwrap_or(18) as usize)
+            .collect();
+        Ok(Some(r))
     }
 }
+
+/// Every game, narrowed by `f`.
+fn query(f: impl FnOnce(&mut GameQuery)) -> GameQuery {
+    let mut q = GameQuery::default();
+    f(&mut q);
+    q
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

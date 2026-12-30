@@ -1,21 +1,24 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { request } from "node:https";
+import { createServer, type Server } from "node:net";
 import { BRIDGE, bridgeEnv, EXE, expect, test } from "../app";
 
 /** Free port of this worker for the host's HTTPS server (the bridge uses 9400 + 20 × index). Under 32768:
  * Linux gives the ports above to outgoing connections, and keeps each a minute after its end. */
 const HOST_PORT = 27900 + Number(process.env.TEST_PARALLEL_INDEX ?? 0);
 
+const TAKEN_PORT = HOST_PORT + 50;
+
 /** What a client does first: asks the host to show a code. Self-signed certificate: a real client pins
  * it, here it does not matter. */
-function pairStart(name: string): Promise<number> {
+function pairStart(name: string, port = HOST_PORT): Promise<number> {
   return new Promise((resolve, reject) => {
     const body = JSON.stringify({ name });
     const req = request(
       {
         host: "127.0.0.1",
-        port: HOST_PORT,
+        port,
         path: "/v1/pair/start",
         method: "POST",
         rejectUnauthorized: false,
@@ -49,6 +52,24 @@ test.describe("remote play host", () => {
     // A page that loads after the request: the event is gone, only the core still has the code.
     await gu.page.reload();
     await expect(code).toHaveText(before ?? "", { timeout: 20_000 });
+  });
+});
+
+test.describe("remote play host, its port taken when GameUnite starts", () => {
+  let other: Server;
+  test.beforeAll(async () => {
+    other = createServer((socket) => socket.destroy()).listen(TAKEN_PORT, "0.0.0.0");
+    await once(other, "listening");
+  });
+  test.afterAll(() => void other.close());
+  test.use({ settings: { remote: { hostEnabled: true, port: TAKEN_PORT } } });
+
+  test("the other devices find it once the port is free", async ({ gu }) => {
+    await expect(gu.view).toBeVisible();
+    const answers = () => pairStart("Mac de test", TAKEN_PORT).catch(() => 0);
+    expect(await answers()).toBe(0);
+    other.close();
+    await expect.poll(answers, { timeout: 30_000 }).toBe(202);
   });
 });
 

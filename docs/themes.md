@@ -79,7 +79,7 @@ All fields are optional: a missing one takes its default, which is Salon's value
 | `--fg-rgb` | `colors.text` as `r, g, b` | text tints |
 | `--glass-hi` | text at 16 % | highlighted items |
 | `--fg-dim` | text at 64 % | secondary text |
-| `--fg-faint` | text at 38 % | labels |
+| `--fg-faint` | text at 54 % | labels |
 | `--accent` | `colors.accent` | focus, selection (overridden per system by `accents`) |
 | `--on-accent` | `colors.accentText` | text on the accent (overridden per system) |
 | `--heart` | `colors.favorite` | favorite marker |

@@ -20,7 +20,8 @@ import { parseArgs, patiently, pick, RELEASES } from "./windows-install-update.m
 
 const APP = "/Applications/GameUnite.app";
 const DATA = join(homedir(), "Library/Application Support/GameUnite");
-const CLOSES_AFTER_UPDATE = /^0\.([0-4]\.|5\.0-rc\.([1-9]|10)$)/;
+/** The versions that did not start again after an update, on macOS and Linux. */
+export const CLOSES_AFTER_UPDATE = /^0\.([0-4]\.|5\.0-rc\.([1-9]|10)$)/;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const say = (what) => console.log(`ok - ${what}`);
 

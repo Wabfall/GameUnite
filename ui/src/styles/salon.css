@@ -5,7 +5,7 @@
   --glass-hi: rgba(255, 255, 255, 0.16);
   --fg: #f4f5f7;
   --fg-dim: rgba(var(--fg-rgb), 0.64);
-  --fg-faint: rgba(var(--fg-rgb), 0.38);
+  --fg-faint: rgba(var(--fg-rgb), 0.54);
   --heart: #ff5a6e;
   --display: "Inter Tight", "SF Pro Display", system-ui, sans-serif;
   --text: "Inter", "SF Pro Text", system-ui, sans-serif;
@@ -302,7 +302,7 @@ body.handoff .stage::after {
 }
 .hero {
   --fg-dim: rgba(var(--on-image-rgb, var(--fg-rgb)), 0.64);
-  --fg-faint: rgba(var(--on-image-rgb, var(--fg-rgb)), 0.38);
+  --fg-faint: rgba(var(--on-image-rgb, var(--fg-rgb)), 0.54);
 }
 .hero .meta .chip,
 .hero .meta .star,

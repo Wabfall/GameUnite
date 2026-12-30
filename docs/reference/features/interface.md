@@ -65,11 +65,15 @@ FR: La même app sur un téléphone et sur une télé, dans la langue et les cou
   Decisions: D59
 - **P17** The texts of the themes GameUnite ships can be read, and the system's contrast settings are followed.
   FR: Les textes des thèmes fournis avec GameUnite se lisent, et les réglages de contraste du système sont suivis.
-  Test: `ui/src/lib/contrast.test.ts › the texts, bright and grey, on the %s`; `e2e/tests/accessibility.spec.ts › with the system's high contrast colours, what is selected and what is on still show`
+  Test: `ui/src/lib/contrast.test.ts › the texts, bright and grey, on the %s`; `e2e/tests/accessibility.spec.ts › with the system's high contrast colours, what is selected and what is on still show`; `e2e/tests/accessibility.spec.ts › with the system set to more contrast, the grey texts become nearly white`
 - **P18** On a 1080p TV no text is under 24 pixels and most are 29, in proportion on any other screen; a phone and a tablet keep their sizes.
   FR: Sur une télé en 1080p, aucun texte ne fait moins de 24 pixels et la plupart en font 29, en proportion sur tout autre écran ; un téléphone et une tablette gardent leurs tailles.
   Test: `e2e/tests/formats.spec.ts › on a 1080p TV no text is under 24 px, and most are 29`; `e2e/tests/formats.spec.ts › a tablet keeps its sizes, whatever its screen`; `ui/src/lib/px-to-rem.test.ts › lets the screen enlarge a text, before the player's own text size`
   Decisions: D61
+- **P19** On a TV or a computer no text is in the outer 5 % of the sides, which some TVs crop; only the letters of a long list are drawn there. The safe margins of the settings add to it.
+  FR: Sur une télé ou un ordinateur, aucun texte n'est dans les 5 % des bords gauche et droit, que certaines télés rognent ; seules les lettres d'une longue liste y sont. Les marges de sécurité des réglages s'y ajoutent.
+  Test: `e2e/tests/formats.spec.ts › on a TV no text is in the outer 5 % of the sides, which some crop`
+  Decisions: D62
 
 ## Out of scope
 

@@ -455,7 +455,7 @@
     --fg: #f4f5f7;
     --fg-rgb: 244, 245, 247;
     --fg-dim: rgba(244, 245, 247, 0.64);
-    --fg-faint: rgba(244, 245, 247, 0.4);
+    --fg-faint: rgba(244, 245, 247, 0.54);
     --accent: #f4f5f7;
     --on-accent: #0b0c10;
     --heart: #ff5a6e;
@@ -473,6 +473,13 @@
     font-family: var(--text);
     background: var(--ink);
     z-index: 4;
+  }
+  /* As in styles/system.css, for the greys the setup has of its own. */
+  @media (prefers-contrast: more) {
+    .setup {
+      --fg-dim: rgba(244, 245, 247, 0.92);
+      --fg-faint: rgba(244, 245, 247, 0.8);
+    }
   }
   .setup-bg {
     position: fixed;

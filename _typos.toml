@@ -29,6 +29,8 @@ extend-exclude = [
 ]
 
 [default.extend-words]
+# Ubuntu packages: gir1.2-atspi-2.0.
+gir = "gir"
 # French words in test strings and French UI labels.
 avance = "avance"
 complet = "complet"

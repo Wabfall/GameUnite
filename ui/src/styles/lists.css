@@ -315,6 +315,13 @@
   color: var(--fg);
   font-size: calc(13px * var(--fs));
 }
+/* Tighter between the wider margins of a TV: the choices stay on one line. */
+:root[data-format="salon"]:not([data-tablet]) .chips.line {
+  gap: 6px;
+}
+:root[data-format="salon"]:not([data-tablet]) .chips.line .chipb {
+  padding: 0 12px;
+}
 :root[data-format] .chips.line .chipb::before {
   content: "";
   position: absolute;
@@ -339,7 +346,7 @@
 }
 :root[data-format="salon"] .page-opts {
   top: calc(env(safe-area-inset-top, 0px) + 24px);
-  right: calc(env(safe-area-inset-right, 0px) + 36px + var(--side));
+  right: calc(env(safe-area-inset-right, 0px) + var(--edge) - 8px + var(--side));
 }
 /* The letters start under the options. */
 :root:is([data-format="pocket"], [data-format="salon"]) .page.sub:has(.page-opts) .ruler {
@@ -347,12 +354,12 @@
 }
 :root[data-format="salon"] .page-back {
   top: calc(env(safe-area-inset-top, 0px) + 24px);
-  left: calc(env(safe-area-inset-left, 0px) + 36px + var(--side));
+  left: calc(env(safe-area-inset-left, 0px) + var(--edge) - 8px + var(--side));
 }
 
 /* The letters, thin, along the edge. */
 :root[data-format="salon"] .ruler {
-  right: calc(env(safe-area-inset-right, 0px) + var(--side));
+  right: calc(env(safe-area-inset-right, 0px) + var(--edge) - 44px + var(--side));
   top: calc(96px + env(safe-area-inset-top, 0px));
   bottom: calc(24px + env(safe-area-inset-bottom, 0px));
   width: 44px;
@@ -396,7 +403,7 @@
   letter-spacing: -0.01em;
 }
 :root[data-format="salon"] .page.sub .inner:is(.settings, .downloads) > .p-head > h1 {
-  margin-left: calc(env(safe-area-inset-left, 0px) + 92px + var(--side) - var(--gl));
+  margin-left: calc(env(safe-area-inset-left, 0px) + var(--edge) + 48px + var(--side) - var(--gl));
   font-size: calc(26px * var(--fs));
 }
 :root[data-format] .page.sub .inner:is(.settings, .downloads) > .p-head > :is(.meta, .note, .empty) {
@@ -768,8 +775,8 @@
 :root[data-format="salon"] .modal-wrap.corner,
 :root[data-format="salon"]:not([data-touch]) .modal-wrap.drawer {
   place-items: start end;
-  padding: calc(84px + env(safe-area-inset-top, 0px)) calc(24px + env(safe-area-inset-right, 0px) + var(--side)) 24px
-    24px;
+  padding: calc(84px + env(safe-area-inset-top, 0px))
+    calc(var(--edge) - 20px + env(safe-area-inset-right, 0px) + var(--side)) 24px 24px;
 }
 :root[data-format="salon"] .modal-wrap.corner > .panel,
 :root[data-format="salon"]:not([data-touch]) .modal-wrap.drawer > .panel {

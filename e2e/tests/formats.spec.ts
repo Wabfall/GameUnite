@@ -25,6 +25,27 @@ const smallTexts = (gu: Gu, min: number) =>
     return small;
   }, min);
 
+/** The texts closer than 5 % to the sides of the screen. A row goes on past the right one, and the
+ * letters of a long list are drawn in the margin. */
+const textsAtTheEdge = (gu: Gu) =>
+  gu.page.evaluate(() => {
+    const [from, to] = [innerWidth * 0.05 - 1, innerWidth * 0.95 + 1];
+    const cut: string[] = [];
+    const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = texts.nextNode(); n; n = texts.nextNode()) {
+      const el = n.parentElement!;
+      if (!n.textContent!.trim() || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      if (el.closest(".ruler")) continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      const box = range.getBoundingClientRect();
+      const row = el.closest(".lane");
+      if (box.width > 1 && (box.left < from || (box.right > to && !row)))
+        cut.push(`${Math.round(box.left)}-${Math.round(box.right)}: ${n.textContent!.trim()}`);
+    }
+    return cut;
+  });
+
 test.describe("landscape formats", () => {
   test("pocket (phone sideways): small tabs and covers", async ({ gu }) => {
     await resize(gu, 832, 384, "pocket");
@@ -50,11 +71,11 @@ test.describe("landscape formats", () => {
   test("on a 32:9 screen the page stays in the middle, on a 21:9 one it takes the whole width", async ({ gu }) => {
     await resize(gu, 5120, 1440, "salon");
     // 1 rem is 32 px: a page of 1720 points is 3440 px wide, 840 px from each side.
-    await expect.poll(async () => (await gu.page.locator(".home .hero").boundingBox())!.x).toBe(840 + 88);
+    await expect.poll(async () => (await gu.page.locator(".home .hero").boundingBox())!.x).toBe(840 + 128);
     const clock = (await gu.page.locator(".top .clock").boundingBox())!;
-    expect(clock.x + clock.width).toBeCloseTo(5120 - 840 - 88, 0);
+    expect(clock.x + clock.width).toBeCloseTo(5120 - 840 - 128, 0);
     await resize(gu, 3440, 1440, "salon");
-    await expect.poll(async () => (await gu.page.locator(".home .hero").boundingBox())!.x).toBe(88);
+    await expect.poll(async () => (await gu.page.locator(".home .hero").boundingBox())!.x).toBe(128);
   });
 
   test("a game's console is in a box, on the home and on its page", async ({ gu }) => {
@@ -118,6 +139,33 @@ test.describe("landscape formats", () => {
     await gu.pick("Réglages…");
     await expect(gu.view.locator(".settings")).toBeVisible();
     expect(await smallTexts(gu, 24), "the settings").toEqual([]);
+  });
+
+  test("on a TV no text is in the outer 5 % of the sides, which some crop", async ({ gu }) => {
+    await gu.page.setViewportSize({ width: 1920, height: 1080 });
+    await expect(gu.page.locator("html")).toHaveCSS("font-size", "24px");
+    expect(await textsAtTheEdge(gu), "home").toEqual([]);
+    await gu.view.locator(".lane .tile.f").click();
+    await expect(gu.view.locator(".pg-line .sys-box")).toBeVisible();
+    expect(await textsAtTheEdge(gu), "a game").toEqual([]);
+    await gu.nav("menu");
+    await expect(gu.page.locator(".modal-wrap .opt").first()).toBeVisible();
+    expect(await textsAtTheEdge(gu), "its options").toEqual([]);
+    await gu.nav("back");
+    await gu.nav("back");
+    await gu.nav("menu");
+    await gu.pick("Réglages…");
+    await expect(gu.view.locator(".settings")).toBeVisible();
+    expect(await textsAtTheEdge(gu), "the settings").toEqual([]);
+    await gu.nav("back");
+    await gu.tab("systems");
+    await gu.view.locator('.fx[data-sys="snes"]').click();
+    await expect(gu.view.locator(".grid .fx").first()).toBeVisible();
+    expect(await textsAtTheEdge(gu), "a console").toEqual([]);
+    const tops = await gu.view
+      .locator(".chips.line .chipb")
+      .evaluateAll((all) => all.map((c) => c.getBoundingClientRect().top));
+    expect(new Set(tops).size, "its choices are on one line").toBe(1);
   });
 
   test("with the system's animations reduced, the page takes its new scale at once", async ({ gu }) => {

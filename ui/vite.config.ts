@@ -14,6 +14,8 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     include: ["src/**/*.test.ts"],
+    // Tests read the styles (contrast, blur): without this, every CSS file they import is empty.
+    css: true,
     setupFiles: ["src/lib/i18n/all-languages.test-setup.ts"],
     // The logic; the views are tested by the end-to-end tests, which this does not count.
     coverage: {

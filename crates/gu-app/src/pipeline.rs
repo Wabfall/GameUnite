@@ -678,22 +678,88 @@ pub fn build_batch_with_android(
     gu_media_root: &Path,
     discs_read: &mut DiscCache,
 ) -> (ImportBatch, Vec<String>) {
-    let mut warnings = Vec::new();
+    let mut scan = Scan {
+        src,
+        pc_games,
+        hide_store_duplicates,
+        gu_media_root,
+        any_local: pc_games.iter().any(|g| g.store == gu_pcgames::Store::Local),
+        moved: Vec::new(),
+        starters: Vec::new(),
+        warnings: Vec::new(),
+    };
     let mut scanned: Vec<Scanned> = Vec::new();
-    let mut moved: Vec<(&SystemDef, ImportGame, bool)> = Vec::new();
-    // What the `windows` shortcuts start: the same game may have another title there.
-    let any_local = pc_games.iter().any(|g| g.store == gu_pcgames::Store::Local);
-    let mut starters: Vec<String> = Vec::new();
     for (order, def) in src.systems.iter().enumerate() {
         if def.name == PC_SYSTEM {
-            warnings.push(format!(
+            scan.warnings.push(format!(
                 "ES-DE system {PC_SYSTEM} skipped: the id is reserved for PC store games"
             ));
             continue;
         }
+        scanned.extend(scan.system(order, def, discs_read));
+    }
+    let Scan {
+        moved,
+        starters,
+        mut warnings,
+        ..
+    } = scan;
+    rehome(src, &mut scanned, moved);
+    let mut systems: Vec<ImportSystem> = scanned
+        .into_iter()
+        .map(|mut s| {
+            tell_copies_apart(&mut s.system.games, &s.unnamed);
+            s.system
+        })
+        .filter(|s| !s.games.is_empty())
+        .collect();
+    if !android.is_empty() {
+        add_android_apps(&mut systems, android);
+    }
+    let pc_games = pc_games_to_list(&systems, pc_games, &starters, hide_store_duplicates);
+    if !pc_games.is_empty() {
+        systems.push(pc_system(
+            &pc_games,
+            src.systems.len(),
+            &MediaIndex::build(gu_media_root, PC_SYSTEM),
+        ));
+    }
+    let collections = esde_collections(src, &mut warnings);
+    (
+        ImportBatch {
+            systems,
+            collections,
+        },
+        warnings,
+    )
+}
+
+/// The ROM folders being read, console after console, and what is only known at the end.
+struct Scan<'a> {
+    src: &'a Sources,
+    pc_games: &'a [PcGame],
+    hide_store_duplicates: bool,
+    gu_media_root: &'a Path,
+    any_local: bool,
+    /// Games that belong to another console than their folder's; true: without a name of its own.
+    moved: Vec<(&'a SystemDef, ImportGame, bool)>,
+    /// What the `windows` shortcuts start: the same game may have another title there.
+    starters: Vec<String>,
+    warnings: Vec<String>,
+}
+
+impl<'a> Scan<'a> {
+    /// The games of one console; `None` without a folder for it.
+    fn system(
+        &mut self,
+        order: usize,
+        def: &'a SystemDef,
+        discs_read: &mut DiscCache,
+    ) -> Option<Scanned> {
+        let src = self.src;
         let dirs: Vec<&SystemDir> = src.dirs.iter().filter(|d| d.system == def.name).collect();
         if dirs.is_empty() {
-            continue;
+            return None;
         }
         let gamelist = src
             .location
@@ -705,7 +771,7 @@ pub fn build_batch_with_android(
                         .join(&def.name)
                         .join("gamelist.xml"),
                     parse_gamelist,
-                    &mut warnings,
+                    &mut self.warnings,
                 )
             })
             .unwrap_or_default();
@@ -730,36 +796,14 @@ pub fn build_batch_with_android(
             .map(|e| (e.path.to_lowercase(), e))
             .collect();
         let media = MediaIndex::build(&src.media_root, &def.name);
-        let gu_media = MediaIndex::build(gu_media_root, &def.name);
-        let dedupe =
-            hide_store_duplicates && def.name == ESDE_WINDOWS_SYSTEM && !pc_games.is_empty();
+        let gu_media = MediaIndex::build(self.gu_media_root, &def.name);
+        let dedupe = self.hide_store_duplicates
+            && def.name == ESDE_WINDOWS_SYSTEM
+            && !self.pc_games.is_empty();
         let mut games: Vec<ImportGame> = Vec::new();
         let mut unnamed: HashSet<String> = HashSet::new();
         for d in &dirs {
-            let mut roms = scan_system(
-                src.storage.as_ref(),
-                &d.dir,
-                &def.extensions,
-                &skip,
-                &folder_games,
-            );
-            if let Some(only) = &d.only {
-                let only: HashSet<&str> = only.iter().map(String::as_str).collect();
-                roms.retain(|r| only.contains(r.rel_path.as_str()));
-            }
-            retain_games(src.storage.as_ref(), &d.dir, &def.name, &mut roms);
-            // The `.m3u` is the game: the discs it lists are not (spec §6.1).
-            let discs: HashSet<String> = roms
-                .iter()
-                .filter(|r| !r.is_dir && is_m3u(&r.rel_path))
-                .filter_map(|r| {
-                    read_prefix(src.storage.as_ref(), &d.dir.join(&r.rel_path), 1024 * 1024)
-                        .map(|b| (r, b))
-                })
-                .flat_map(|(r, b)| m3u_discs(&String::from_utf8_lossy(&b), &r.rel_path))
-                .map(|p| p.to_lowercase())
-                .collect();
-            roms.retain(|r| !discs.contains(&r.rel_path.to_lowercase()));
+            let roms = listed_games(src, def, d, &skip, &folder_games);
             // Discs without a playlist: the first one is the game.
             let sets = disc_sets(&roms);
             let later: HashSet<&String> = sets.values().flat_map(|s| &s[1..]).collect();
@@ -783,14 +827,14 @@ pub fn build_batch_with_android(
                     && is_store_duplicate(
                         &loc_path(src.storage.as_ref(), &d.dir.join(&g.path)),
                         &g.meta.name,
-                        pc_games,
+                        self.pc_games,
                     )
                 {
                     continue;
                 }
-                if def.name == ESDE_WINDOWS_SYSTEM && any_local {
+                if def.name == ESDE_WINDOWS_SYSTEM && self.any_local {
                     let file = loc_path(src.storage.as_ref(), &d.dir.join(&g.path));
-                    starters.extend(started_by(&file));
+                    self.starters.extend(started_by(&file));
                 }
                 if sets.contains_key(&rom.rel_path) {
                     g.meta.name = gu_core::title::without_disc(&g.meta.name);
@@ -803,7 +847,7 @@ pub fn build_batch_with_android(
                 if let Some(home) = home.and_then(|family| home_of(src, family)) {
                     g.kept_in = Some(def.name.clone());
                     // Media fetched since then are in the right console's folder.
-                    let own = [gu_media_root, src.media_root.as_path()]
+                    let own = [self.gu_media_root, src.media_root.as_path()]
                         .map(|root| MediaIndex::build(root, &home.name));
                     let own = merged_media(&[&own[0], &own[1]], &rom.rel_path, rom.is_dir);
                     g.media.retain(|(k, _)| !own.iter().any(|(o, _)| o == k));
@@ -812,7 +856,7 @@ pub fn build_batch_with_android(
                     let label =
                         |l: &String| home.commands.iter().any(|c| c.label.as_ref() == Some(l));
                     g.alt_emulator = g.alt_emulator.filter(label);
-                    moved.push((home, g, no_name));
+                    self.moved.push((home, g, no_name));
                     continue;
                 }
                 if no_name {
@@ -821,7 +865,7 @@ pub fn build_batch_with_android(
                 games.push(g);
             }
         }
-        scanned.push(Scanned {
+        Some(Scanned {
             system: ImportSystem {
                 info: catalog_system_info(
                     src,
@@ -833,31 +877,68 @@ pub fn build_batch_with_android(
                 games,
             },
             unnamed,
-        });
-    }
-    rehome(src, &mut scanned, moved);
-    let mut systems: Vec<ImportSystem> = scanned
-        .into_iter()
-        .map(|mut s| {
-            tell_copies_apart(&mut s.system.games, &s.unnamed);
-            s.system
         })
-        .filter(|s| !s.games.is_empty())
-        .collect();
-    if !android.is_empty() {
-        match systems
-            .iter_mut()
-            .find(|s| s.info.id == android_apps::SYSTEM)
-        {
-            Some(sys) => {
-                let known: HashSet<String> = sys.games.iter().map(|g| g.path.clone()).collect();
-                let mut more = android_apps::games(android);
-                more.retain(|g| !known.contains(&g.path));
-                sys.games.extend(more);
-            }
-            None => systems.push(android_apps::import_system(android, systems.len())),
-        }
     }
+}
+
+/// The files of a console's folder that are games: neither what its gamelist hides nor the discs
+/// of a playlist.
+fn listed_games(
+    src: &Sources,
+    def: &SystemDef,
+    d: &SystemDir,
+    skip: &HashSet<String>,
+    folder_games: &HashSet<String>,
+) -> Vec<RomFile> {
+    let mut roms = scan_system(
+        src.storage.as_ref(),
+        &d.dir,
+        &def.extensions,
+        skip,
+        folder_games,
+    );
+    if let Some(only) = &d.only {
+        let only: HashSet<&str> = only.iter().map(String::as_str).collect();
+        roms.retain(|r| only.contains(r.rel_path.as_str()));
+    }
+    retain_games(src.storage.as_ref(), &d.dir, &def.name, &mut roms);
+    // The `.m3u` is the game: the discs it lists are not (spec §6.1).
+    let discs: HashSet<String> = roms
+        .iter()
+        .filter(|r| !r.is_dir && is_m3u(&r.rel_path))
+        .filter_map(|r| {
+            read_prefix(src.storage.as_ref(), &d.dir.join(&r.rel_path), 1024 * 1024).map(|b| (r, b))
+        })
+        .flat_map(|(r, b)| m3u_discs(&String::from_utf8_lossy(&b), &r.rel_path))
+        .map(|p| p.to_lowercase())
+        .collect();
+    roms.retain(|r| !discs.contains(&r.rel_path.to_lowercase()));
+    roms
+}
+
+/// The installed Android apps join the console the ROM scan built, else have one of their own.
+fn add_android_apps(systems: &mut Vec<ImportSystem>, android: &[AppEntry]) {
+    match systems
+        .iter_mut()
+        .find(|s| s.info.id == android_apps::SYSTEM)
+    {
+        Some(sys) => {
+            let known: HashSet<String> = sys.games.iter().map(|g| g.path.clone()).collect();
+            let mut more = android_apps::games(android);
+            more.retain(|g| !known.contains(&g.path));
+            sys.games.extend(more);
+        }
+        None => systems.push(android_apps::import_system(android, systems.len())),
+    }
+}
+
+/// The store and local games to list, once each.
+fn pc_games_to_list(
+    systems: &[ImportSystem],
+    pc_games: &[PcGame],
+    starters: &[String],
+    hide_store_duplicates: bool,
+) -> Vec<PcGame> {
     // A shortcut kept in the ES-DE `windows` folder has its favourites and play time: a game
     // found by its folder gives way to it.
     let shortcuts: HashSet<String> = systems
@@ -873,7 +954,7 @@ pub fn build_batch_with_android(
         .map(|g| name_key(&g.name))
         .collect();
     here.extend(shortcuts.iter().cloned());
-    let pc_games: Vec<PcGame> = pc_games
+    pc_games
         .iter()
         .filter(|g| {
             let key = name_key(&g.name);
@@ -888,15 +969,11 @@ pub fn build_batch_with_android(
             g.installed || !hide_store_duplicates || key.is_empty() || !here.contains(&key)
         })
         .cloned()
-        .collect();
-    if !pc_games.is_empty() {
-        systems.push(pc_system(
-            &pc_games,
-            src.systems.len(),
-            &MediaIndex::build(gu_media_root, PC_SYSTEM),
-        ));
-    }
+        .collect()
+}
 
+/// ES-DE's own collections, in the order it shows them.
+fn esde_collections(src: &Sources, warnings: &mut Vec<String>) -> Vec<ImportCollection> {
     let mut collections = Vec::new();
     if let Some(l) = &src.location {
         let (mut cols, w) = read_collections(&l.data_dir.join("collections"));
@@ -919,13 +996,7 @@ pub fn build_batch_with_android(
             })
             .collect();
     }
-    (
-        ImportBatch {
-            systems,
-            collections,
-        },
-        warnings,
-    )
+    collections
 }
 
 /// Games of no store, ROM folders and emulators aside.

@@ -7,6 +7,8 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 ### Changed
 
 - TVs and computers: texts are larger, to be read from a couch. None is under 24 pixels on a 1080p TV, and most are 29. Phones and tablets keep their sizes, and the text size in the settings still applies.
+- TVs and computers: the pages stay 5 % away from the left and right edges, which some TVs crop. The safe margins of the settings still add to it.
+- The faintest texts (counts, notes, group names) are lighter, to be read without effort.
 - A start lists the game folders once instead of three times: quicker with games on a network share, or on Android.
 
 ### Fixed
@@ -14,6 +16,8 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 - With the system's animations reduced, a page could open at the wrong scale for a moment, and the description of an achievement stay away from its medal.
 - With the screen reader NVDA, the first start always follows the arrows. About one time in six, NVDA took it for a web page to read.
 - First start, on a TV or a computer: the collection found on the device is no longer cut off by the Continue button.
+- Remote play: a PC whose port was taken when GameUnite started can be found and played from as soon as the port is free. It stayed unreachable until GameUnite restarted.
+- With the system set to more contrast, the grey texts become nearly white, as announced: the theme put its own greys back.
 
 ### Security
 

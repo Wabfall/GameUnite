@@ -57,6 +57,9 @@ FR: Jouer ici à un jeu qui tourne sur un PC de la maison.
 - **P14** The steps of a launch are ticked when they are done: a PC being woken is not connected yet.
   FR: Les étapes d'un lancement sont cochées quand elles sont faites : un PC qu'on réveille n'est pas encore connecté.
   Test: `crates/gu-app/tests/remote_cases.rs › waking_up_comes_before_the_connection`; `e2e/tests/remote.spec.ts › a PC being woken is not said to be connected`
+- **P15** When its port is taken by another program, the PC tries again until it is free: the other devices find it without a new start.
+  FR: Quand son port est pris par un autre programme, le PC réessaie jusqu'à ce qu'il se libère : les autres appareils le trouvent sans redémarrer.
+  Test: `e2e/tests/remote.spec.ts › the other devices find it once the port is free`
 
 ## Out of scope
 

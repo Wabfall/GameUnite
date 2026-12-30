@@ -265,6 +265,8 @@ pub(crate) struct Hosting {
     pub(crate) pending_plays: gu_app::remote_host::PendingPlays,
     /// The server and its mDNS announcement, when the setting is on.
     pub(crate) server: Mutex<Option<crate::remote::RunningHost>>,
+    /// Its port was taken: a new try is on its way.
+    pub(crate) retrying: AtomicBool,
     /// The local endpoint `gameunite --stream-session` talks to.
     pub(crate) local_session: Mutex<Option<gu_link::local::LocalHandle>>,
 }

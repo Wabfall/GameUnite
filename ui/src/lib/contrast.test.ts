@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import salon from "../styles/salon.css?raw";
+import setup from "../views/Setup.svelte?raw";
 
 /** WCAG 2.2, on the colours of the themes GameUnite ships: 4.5 for a text, 3 for a ring or an icon. */
 interface Theme {
@@ -21,15 +23,19 @@ function contrast(a: Rgb, b: Rgb): number {
   const [hi, lo] = [light(a), light(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
 }
-/** `--fg-dim` in styles/salon.css. */
-const DIM = 0.64;
+/** The opacities a grey is given in a file, all of them (the page's, the hero's). */
+const alphas = (css: string, grey: string) =>
+  [...css.matchAll(new RegExp(`--fg-${grey}: rgba\\(.*, ([\\d.]+)\\);`, "g"))].map((m) => Number(m[1]));
+const GREYS = ["dim", "faint"].flatMap((g) => [...alphas(salon, g), ...alphas(setup, g)]);
+
+it("finds the greys of the themes and of the first start", () => expect(GREYS).toHaveLength(8));
 
 describe.each(themes)("contrast of $name", ({ colors, accents }) => {
   const text = rgb(colors.text);
   it.each(["background", "surface"])("the texts, bright and grey, on the %s", (name) => {
     const under = rgb(colors[name]);
     expect(contrast(text, under)).toBeGreaterThanOrEqual(7);
-    expect(contrast(over(text, DIM, under), under)).toBeGreaterThanOrEqual(4.5);
+    for (const grey of GREYS) expect(contrast(over(text, grey, under), under), `${grey}`).toBeGreaterThanOrEqual(4.5);
   });
   it("the text of a selected button, and the ring around what is selected", () => {
     expect(contrast(rgb(colors.accentText), rgb(colors.accent))).toBeGreaterThanOrEqual(4.5);
