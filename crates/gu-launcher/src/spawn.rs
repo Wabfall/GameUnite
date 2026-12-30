@@ -201,6 +201,12 @@ pub fn open_elevated(
 
 /// Opens `steam://…`, `com.epicgames.launcher://…`, `uplay://…` with the registered handler.
 pub fn open_uri(uri: &str) -> io::Result<()> {
+    // The end-to-end tests must open nothing on the screen of the person at work.
+    #[cfg(debug_assertions)]
+    if std::env::var_os("GU_TEST_NO_OPEN").is_some() {
+        tracing::info!("not opened (test): {uri}");
+        return Ok(());
+    }
     #[cfg(windows)]
     {
         use windows::core::{w, PCWSTR};
