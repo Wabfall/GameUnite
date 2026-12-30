@@ -75,6 +75,21 @@ test.describe("accessibility", () => {
     }
   });
 
+  test("with the system set to more contrast, the grey texts become nearly white", async ({ gu }) => {
+    const greys = () =>
+      gu.page.evaluate(() => {
+        const css = getComputedStyle(document.documentElement);
+        return ["--fg-dim", "--fg-faint"].map((g) => css.getPropertyValue(g));
+      });
+    expect(await greys()).toEqual(["rgba(244, 245, 247, .64)", "rgba(244, 245, 247, .38)"]);
+    await gu.page.emulateMedia({ contrast: "more" });
+    try {
+      expect(await greys()).toEqual(["rgba(244, 245, 247, .92)", "rgba(244, 245, 247, .8)"]);
+    } finally {
+      await gu.page.emulateMedia({ contrast: null });
+    }
+  });
+
   test.describe("a clean PC", () => {
     test.use({ fresh: true });
 

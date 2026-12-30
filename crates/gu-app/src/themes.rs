@@ -503,8 +503,8 @@ pub fn css_vars(t: &Theme) -> BTreeMap<String, String> {
     put("--fg", c.text.clone());
     put("--fg-rgb", triplet(&c.text));
     put("--glass-hi", format!("rgba({}, .16)", triplet(&c.text)));
-    put("--fg-dim", format!("rgba({}, .64)", triplet(&c.text)));
-    put("--fg-faint", format!("rgba({}, .38)", triplet(&c.text)));
+    // The greys (`--fg-dim`, `--fg-faint`) are made from `--fg-rgb` by the styles: written here,
+    // they would win over the ones of a system set to more contrast (system.css).
     put("--accent", c.accent.clone());
     put("--on-accent", c.accent_text.clone());
     put("--heart", c.favorite.clone());
@@ -874,7 +874,10 @@ mod tests {
         assert_eq!(v.vars["--ink"], "#0b0c10");
         assert_eq!(v.vars["--ink-rgb"], "11, 12, 16");
         assert_eq!(v.vars["--glass"], "rgba(42, 44, 54, 0.55)");
-        assert_eq!(v.vars["--fg-dim"], "rgba(244, 245, 247, .64)");
+        assert!(
+            !v.vars.contains_key("--fg-dim"),
+            "the greys are the styles'"
+        );
         assert_eq!(v.vars["--k-tile"], "1");
         assert_eq!(v.vars["--anchor-base"], "55vh");
         assert!(
@@ -984,7 +987,8 @@ mod tests {
     }
 
     /// Salon's variables as they were before the theme extension work: never edit these lines.
-    const SALON_VARS: [(&str, &str); 19] = [
+    /// (The two greys left for `salon.css`, with the same values.)
+    const SALON_VARS: [(&str, &str); 17] = [
         ("--ink", "#0b0c10"),
         ("--ink-rgb", "11, 12, 16"),
         ("--ink-2", "#15171d"),
@@ -992,8 +996,6 @@ mod tests {
         ("--fg", "#f4f5f7"),
         ("--fg-rgb", "244, 245, 247"),
         ("--glass-hi", "rgba(244, 245, 247, .16)"),
-        ("--fg-dim", "rgba(244, 245, 247, .64)"),
-        ("--fg-faint", "rgba(244, 245, 247, .38)"),
         ("--accent", "#f4f5f7"),
         ("--on-accent", "#0b0c10"),
         ("--heart", "#ff5a6e"),

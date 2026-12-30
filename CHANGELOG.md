@@ -15,6 +15,7 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 - With the screen reader NVDA, the first start always follows the arrows. About one time in six, NVDA took it for a web page to read.
 - First start, on a TV or a computer: the collection found on the device is no longer cut off by the Continue button.
 - Remote play: a PC whose port was taken when GameUnite started can be found and played from as soon as the port is free. It stayed unreachable until GameUnite restarted.
+- With the system set to more contrast, the grey texts become nearly white, as announced: the theme put its own greys back.
 
 ### Security
 
