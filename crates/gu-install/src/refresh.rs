@@ -65,6 +65,8 @@ pub struct AndroidSource {
 pub struct MacosSource {
     pub github: Option<String>,
     pub asset: Option<String>,
+    /// The asset for Intel Macs, when the release has one file per processor (openMSX).
+    pub asset_x64: Option<String>,
     #[serde(default)]
     pub prerelease: bool,
     pub page: Option<String>,
@@ -83,6 +85,14 @@ pub fn fill(template: &str, version: &str) -> String {
     template
         .replace("{version_underscored}", &version.replace('.', "_"))
         .replace("{version}", version)
+}
+
+/// `v1.2`, `.1.2` and openMSX's `RELEASE_1_2` are version 1.2.
+fn version_of_tag(tag: &str) -> String {
+    match tag.strip_prefix("RELEASE_") {
+        Some(v) => v.replace('_', "."),
+        None => tag.trim_start_matches(['v', '.']).to_string(),
+    }
 }
 
 /// Compares dotted versions numerically (`2506` > `2412`, `1.19.3` > `1.9`).
@@ -134,10 +144,12 @@ pub(crate) fn spec_of(src: &Source) -> Spec<'_> {
     }
 }
 
-pub(crate) fn spec_of_macos(src: &MacosSource) -> Spec<'_> {
+/// `intel`: the file for Intel Macs, when the release has one per processor.
+pub(crate) fn spec_of_macos(src: &MacosSource, intel: bool) -> Spec<'_> {
+    let x64 = src.asset_x64.as_deref().filter(|_| intel);
     Spec {
         github: src.github.as_deref(),
-        asset: src.asset.as_deref(),
+        asset: x64.or(src.asset.as_deref()),
         prerelease: src.prerelease,
         page: src.page.as_deref(),
         version: src.version.as_deref(),
@@ -159,7 +171,7 @@ pub(crate) fn latest_with_digest(
         let re = regex::Regex::new(spec.asset.ok_or("asset regex missing")?)
             .map_err(|e| e.to_string())?;
         let found = |rel: &GhRelease, a: &GhAsset| {
-            let v = rel.tag_name.trim_start_matches(['v', '.']).to_string();
+            let v = version_of_tag(&rel.tag_name);
             let sha = a
                 .digest
                 .as_deref()
@@ -250,8 +262,8 @@ fn asset_of(src: &Source, http: &dyn Http) -> Result<Asset, String> {
     })
 }
 
-fn macos_asset_of(src: &MacosSource, http: &dyn Http) -> Result<Asset, String> {
-    let (version, url) = latest(&spec_of_macos(src), http)?;
+fn macos_asset_of(src: &MacosSource, intel: bool, http: &dyn Http) -> Result<Asset, String> {
+    let (version, url) = latest(&spec_of_macos(src, intel), http)?;
     let r = http.get(&url)?;
     if r.status != 200 {
         return Err(format!("{url}: HTTP {}", r.status));
@@ -268,6 +280,19 @@ fn macos_asset_of(src: &MacosSource, http: &dyn Http) -> Result<Asset, String> {
         app: Some(app),
         portable: Vec::new(),
     })
+}
+
+/// Apple Silicon, then Intel: the same file, unless the release has one per processor.
+fn macos_assets_of(
+    src: &MacosSource,
+    http: &dyn Http,
+) -> Result<(Option<Asset>, Option<Asset>), String> {
+    let arm = macos_asset_of(src, false, http)?;
+    let intel = match src.asset_x64 {
+        Some(_) => macos_asset_of(src, true, http)?,
+        None => arm.clone(),
+    };
+    Ok((Some(arm), Some(intel)))
 }
 
 /// Linux side of an entry: Flathub id, or an AppImage from GitHub (hashed here).
@@ -332,13 +357,10 @@ pub fn refresh(sources: &Sources, http: &dyn Http, version: u32) -> (Catalog, Ve
             _ => None,
         };
         let (macos_arm64, macos_x64) = match &s.macos {
-            Some(m) => match macos_asset_of(m, http) {
-                Ok(a) => (Some(a.clone()), Some(a)),
-                Err(e) => {
-                    errors.push(format!("{id} macos: {e}"));
-                    (None, None)
-                }
-            },
+            Some(m) => macos_assets_of(m, http).unwrap_or_else(|e| {
+                errors.push(format!("{id} macos: {e}"));
+                (None, None)
+            }),
             None => (None, None),
         };
         let linux_x64 = match linux_asset_of(s, http) {
@@ -710,6 +732,59 @@ app = "Dolphin.app"
         assert_eq!(m.app.as_deref(), Some("Dolphin.app"));
         assert_eq!(e.macos_x64.as_ref().unwrap().sha256, m.sha256);
         assert_eq!(e.download_for(crate::catalog::Target::MacArm64), Some(m));
+    }
+
+    #[test]
+    fn a_release_with_one_mac_file_per_processor_gives_each_mac_its_own() {
+        let src = r#"
+[openmsx]
+name = "openMSX"
+systems = ["msx"]
+license = "GPL-2.0-or-later"
+license_url = "https://l"
+homepage = "https://h"
+policy = "direct"
+github = "openMSX/openMSX"
+asset = '^openmsx-[\d.]+-windows-vc-x64-bin\.zip$'
+archive = "zip"
+exe = "openmsx.exe"
+
+[openmsx.macos]
+github = "openMSX/openMSX"
+asset = '^openmsx-[\d.]+-mac-aarch64-bin\.dmg$'
+asset_x64 = '^openmsx-[\d.]+-mac-x86_64-bin\.dmg$'
+archive = "dmg"
+app = "openMSX.app"
+"#;
+        let file = |name: &str| {
+            format!(r#"{{"name":"{name}","browser_download_url":"https://g/{name}"}}"#)
+        };
+        let h = FakeHttp::new();
+        h.on(
+            "releases/latest",
+            200,
+            format!(
+                r#"{{"tag_name":"RELEASE_22_0","prerelease":false,"assets":[{},{},{}]}}"#,
+                file("openmsx-22.0-mac-aarch64-bin.dmg"),
+                file("openmsx-22.0-mac-x86_64-bin.dmg"),
+                file("openmsx-22.0-windows-vc-x64-bin.zip"),
+            ),
+        );
+        h.on("aarch64-bin.dmg", 200, b"arm".to_vec());
+        h.on("x86_64-bin.dmg", 200, b"intel".to_vec());
+        h.on("vc-x64-bin.zip", 200, b"win".to_vec());
+        let sources: Sources = toml::from_str(src).unwrap();
+        let (cat, errors) = refresh(&sources, &h, 1);
+        assert!(errors.is_empty(), "{errors:?}");
+        let e = cat.entry("openmsx").unwrap();
+        let (arm, intel) = (
+            e.macos_arm64.as_ref().unwrap(),
+            e.macos_x64.as_ref().unwrap(),
+        );
+        assert!(arm.url.ends_with("aarch64-bin.dmg"), "{}", arm.url);
+        assert!(intel.url.ends_with("x86_64-bin.dmg"), "{}", intel.url);
+        assert_ne!(arm.sha256, intel.sha256);
+        assert_eq!(arm.version, "22.0");
     }
 
     #[test]

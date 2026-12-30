@@ -30,6 +30,20 @@ pub struct Installed {
     pub linux: Option<LinuxInstall>,
 }
 
+impl Installed {
+    /// A Mac app that is there without the right to run: until 0.5.0-rc.12, GameUnite lost it when
+    /// the app came as a zip. Installing it again repairs it.
+    pub fn cannot_start(&self) -> bool {
+        #[cfg(target_os = "macos")]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::metadata(&self.exe).is_ok_and(|m| m.permissions().mode() & 0o111 == 0)
+        }
+        #[cfg(not(target_os = "macos"))]
+        false
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Installs {
     pub emulators: BTreeMap<String, Installed>,
@@ -434,6 +448,27 @@ mod tests {
     use gu_http::FakeHttp;
     use sha2::{Digest, Sha256};
     use std::io::Write;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn an_app_without_the_right_to_run_is_to_install_again() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = tempfile::tempdir().unwrap();
+        let exe = d.path().join("PPSSPP");
+        std::fs::write(&exe, b"").unwrap();
+        let i = Installed {
+            version: "1".into(),
+            files: Vec::new(),
+            exe: exe.to_string_lossy().into_owned(),
+            at: 0,
+            linux: None,
+        };
+        assert!(i.cannot_start());
+        std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(!i.cannot_start());
+        std::fs::remove_file(&exe).unwrap();
+        assert!(!i.cannot_start(), "gone: another matter");
+    }
 
     fn zip(files: &[(&str, &str)]) -> Vec<u8> {
         let mut buf = std::io::Cursor::new(Vec::new());

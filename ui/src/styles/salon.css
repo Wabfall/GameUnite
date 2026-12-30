@@ -265,6 +265,10 @@ body.handoff .stage::after {
 }
 
 /* ---------- vues ---------- */
+/* Not hidden: the selection and the pictures get ready behind. */
+#views.undecided {
+  opacity: 0;
+}
 .view {
   position: fixed;
   inset: 0;

@@ -17,7 +17,7 @@ use gu_app::android::{StreamApp, STREAM_CLIENTS};
 use gu_app::moonlight::{Moonlight, MoonlightKind, Screen};
 use gu_cheevos::emulators::Account;
 use gu_core::Platform;
-use gu_emu::{Intent, SandboxDirs, KNOWN};
+use gu_emu::{Domain, Intent, KeyPath, SandboxDirs, Value, KNOWN};
 use gu_esde::find_rules::{parse_find_rules, RuleKind};
 use gu_launcher::{window, Resolved, WindowMode};
 use gu_pads::adapters::PadCtx;
@@ -387,6 +387,18 @@ fn contracts() -> Contracts {
         };
         if let Some(start) = def.exe_starts.first() {
             written(&mut c, def.id, start);
+            if let Some(first) = gu_emu::first_start(def.id) {
+                add_settings(
+                    &mut c,
+                    vec![Intent::new(
+                        first.role,
+                        KeyPath::new(first.key),
+                        Value::Str(first.value.into()),
+                        Domain::Quality,
+                        "first start",
+                    )],
+                );
+            }
             options(&mut c, def.id, start);
         }
         android(&mut c, def.id, def.esde_rules);

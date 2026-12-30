@@ -88,7 +88,7 @@ fn latest_asset(src: &Source, target: Target, http: &dyn Http) -> Result<Option<
                 return Ok(None);
             };
             (
-                spec_of_macos(m),
+                spec_of_macos(m, target == Target::MacX64),
                 m.archive,
                 m.root.as_str(),
                 Some(m.exe.clone().unwrap_or_default()),

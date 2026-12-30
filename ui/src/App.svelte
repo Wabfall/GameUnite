@@ -885,7 +885,8 @@
       .then((s) => {
         if (STEP_ORDER.some((step) => !s.steps[step])) void ui.open({ kind: "setup" });
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => (decided = true));
     return () => {
       unlisten.forEach((p) => p.then((f) => f()));
       clearInterval(saverTimer);
@@ -988,6 +989,9 @@
     return () => document.documentElement.removeAttribute("data-bnav");
   });
 
+  /** The home or the setup: known. On a slow device the home showed first, for a few seconds. */
+  let decided = $state(false);
+
   /** The page has a header of its own, with its Back arrow. */
   const ownBack = $derived(ui.phone && ["settings", "manual"].includes(ui.top?.kind ?? ""));
   const veilOn = $derived(ui.pages.length ? ui.top?.kind !== "game" : ui.tab !== "home");
@@ -1012,7 +1016,7 @@
   <BottomNav bind:el={bottomEl} />
 {/if}
 
-<div id="views" onscrollcapture={onScroll} inert={ui.playing !== null}>
+<div id="views" class:undecided={!decided} onscrollcapture={onScroll} inert={ui.playing !== null}>
   {#each ui.visited as name (name)}
     <section class="view {name === 'home' ? 'home' : 'page'}" hidden={ui.pages.length > 0 || ui.tab !== name}>
       {#if name === "home"}

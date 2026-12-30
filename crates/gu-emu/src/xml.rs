@@ -1,5 +1,5 @@
-//! Text of an XML element found by its path of element names (Cemu `settings.xml`). Elements
-//! are never created: Cemu writes all of its keys.
+//! Text of an XML element found by its path of element names (Cemu `settings.xml`). A missing
+//! element is created: before its first start, an emulator has written none.
 
 use crate::doc::{Doc, EditError};
 use crate::model::{KeyPath, Value};
@@ -55,6 +55,57 @@ impl Xml {
             }
         }
     }
+
+    /// Adds an element, inside those of its path that exist, at their end.
+    fn create(&mut self, key: &KeyPath, escaped: &str) -> Result<(), EditError> {
+        let path = &key.0;
+        let nested = |names: &[String]| {
+            names.iter().rev().fold(escaped.to_string(), |inner, n| {
+                format!("<{n}>{inner}</{n}>")
+            })
+        };
+        for depth in (1..path.len()).rev() {
+            match self.locate(&path[..depth]) {
+                Some(Spot::Content(a, b)) => {
+                    let body = self.text[a..b].trim_end().len();
+                    self.text
+                        .replace_range(a + body..b, &format!("\n{}\n", nested(&path[depth..])));
+                    return Ok(());
+                }
+                Some(Spot::Empty(a, b, name)) => {
+                    let inner = nested(&path[depth..]);
+                    self.text
+                        .replace_range(a..b, &format!("<{name}>{inner}</{name}>"));
+                    return Ok(());
+                }
+                None => {}
+            }
+        }
+        if !self.text.trim().is_empty() {
+            return Err(EditError::NotFound(key.joined()));
+        }
+        self.text = format!(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n{}\n",
+            nested(path)
+        );
+        Ok(())
+    }
+
+    /// Takes an element out, tags included.
+    fn remove(&mut self, path: &[String]) {
+        let range = match self.locate(path) {
+            Some(Spot::Empty(a, b, _)) => Some(a..b),
+            Some(Spot::Content(a, b)) => {
+                let start = self.text[..a].rfind('<');
+                let end = self.text[b..].find('>').map(|n| b + n + 1);
+                start.zip(end).map(|(s, e)| s..e)
+            }
+            None => None,
+        };
+        if let Some(r) = range {
+            self.text.replace_range(r, "");
+        }
+    }
 }
 
 impl Doc for Xml {
@@ -74,19 +125,24 @@ impl Doc for Xml {
     }
 
     fn set(&mut self, key: &KeyPath, value: &Value) -> Result<(), EditError> {
+        let spot = self.locate(&key.0);
+        if *value == Value::Absent {
+            if spot.is_some() {
+                self.remove(&key.0);
+            }
+            return Ok(());
+        }
         let text = value.text().unwrap_or_default();
         let escaped = quick_xml::escape::escape(text.as_str()).into_owned();
-        match self
-            .locate(&key.0)
-            .ok_or_else(|| EditError::NotFound(key.joined()))?
-        {
-            Spot::Content(a, b) => {
+        match spot {
+            None => return self.create(key, &escaped),
+            Some(Spot::Content(a, b)) => {
                 if self.text[a..b].contains('<') {
                     return Err(EditError::NotScalar(key.joined()));
                 }
                 self.text.replace_range(a..b, &escaped);
             }
-            Spot::Empty(a, b, name) => {
+            Some(Spot::Empty(a, b, name)) => {
                 self.text
                     .replace_range(a..b, &format!("<{name}>{escaped}</{name}>"));
             }
@@ -136,10 +192,24 @@ mod tests {
     }
 
     #[test]
-    fn missing_elements_are_errors() {
-        let mut x = Xml::parse(CEMU);
+    fn creates_what_is_missing_and_takes_it_out_again() {
+        let api = KeyPath::new(&["content", "Graphic", "api"]);
+        let audio = KeyPath::new(&["content", "Audio", "delay"]);
+        let mut x = Xml::parse("");
+        x.set(&api, &Value::Int(1)).unwrap();
+        x.set(&audio, &Value::Int(2)).unwrap();
+        assert_eq!(x.get(&api), Some(Value::str("1")));
+        assert_eq!(x.get(&audio), Some(Value::str("2")));
+        assert_eq!(x.render().matches("<content>").count(), 1);
+
+        x.set(&api, &Value::Absent).unwrap();
+        x.set(&api, &Value::Absent).unwrap();
+        assert_eq!(x.get(&api), None);
+        assert_eq!(x.get(&audio), Some(Value::str("2")));
+
+        let mut x = Xml::parse("<other/>");
         assert!(matches!(
-            x.set(&KeyPath::new(&["content", "Audio"]), &Value::Int(1)),
+            x.set(&api, &Value::Int(1)),
             Err(EditError::NotFound(_))
         ));
     }

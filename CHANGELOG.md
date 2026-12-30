@@ -2,6 +2,20 @@
 
 What changes from one GameUnite release to the next. Versions follow [Semantic Versioning](https://semver.org/); a version with a suffix (`0.5.0-rc.1`) is a release candidate, published as a GitHub pre-release and offered as an update only to copies that are release candidates themselves.
 
+## Unreleased
+
+### Added
+
+- Six more emulators to install and play with: ares, mGBA, Stella, SameBoy, openMSX and ScummVM.
+
+### Fixed
+
+- Mac: Azahar, Flycast, melonDS, PPSSPP and xemu start once GameUnite installed them. They were unpacked without the right to run. The ones already installed this way are offered as an update.
+- Linux and Steam Deck: an emulator from Flathub opens games on a card or a second disk. Several only see the home folder: GameUnite opens your game folders to them, where their saves go too, and nothing else.
+- On a slow device, the very first start no longer shows the empty home for a few seconds before the setup.
+- Wii U: the first game opens right away, with the picture settings GameUnite chose. Cemu showed its own assistant instead, once.
+- ScummVM and openMSX open the game without a window of their own on top, and so do Cemu and Azahar on Mac: with a pad alone, nothing could close it.
+
 ## 0.5.0-rc.12 (release candidate, 30 December 2026)
 
 ### Changed

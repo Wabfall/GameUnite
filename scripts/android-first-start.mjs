@@ -82,7 +82,7 @@ async function evaluate({ adb, must }, expression) {
 
 /** What is on screen: `setup`, `summary` (its last screen), `home` or `other`. */
 export const SCREEN = `(() => {
-  const view = document.querySelector("#views > .view:not([hidden])");
+  const view = document.querySelector("#views:not(.undecided) > .view:not([hidden])");
   if (!view) return "other";
   if (view.querySelector('[data-screen="summary"]')) return "summary";
   if (view.querySelector(".setup-intro h1")?.textContent.trim()) return "setup";

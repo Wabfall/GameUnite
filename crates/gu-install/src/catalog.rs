@@ -651,9 +651,8 @@ mod tests {
                 "retroarch" => gu_emu::AndroidConfig::Writable {
                     path: "retroarch.cfg",
                 },
-                "dolphin" | "ppsspp" | "azahar" | "flycast" | "duckstation" | "vita3k" => {
-                    gu_emu::AndroidConfig::Manual
-                }
+                "dolphin" | "ppsspp" | "azahar" | "flycast" | "duckstation" | "vita3k"
+                | "scummvm" => gu_emu::AndroidConfig::Manual,
                 other => panic!("decide the Android configuration status of {other}"),
             };
             assert_eq!(def.android_config, expected, "{}", e.id);

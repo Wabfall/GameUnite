@@ -1,0 +1,150 @@
+name: Emulators at play on one system
+# Called by play.yml: builds the command line, then installs and starts the emulators in three parts.
+on:
+  workflow_call:
+    inputs:
+      os:
+        type: string
+        required: true
+      only:
+        description: "Emulators, by id (empty: all)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libudev-dev libdbus-1-dev
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: play
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo build -p gu-app --bin gameunite-cli
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cli-${{ runner.os }}
+          path: |
+            target/debug/gameunite-cli*
+            target/debug/*.dll
+            !target/debug/*.d
+            !target/debug/*.pdb
+          if-no-files-found: error
+          retention-days: 1
+
+  play:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cli-${{ runner.os }}
+          path: target/debug
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak xvfb imagemagick unzip dbus-daemon libegl1 libgl1-mesa-dri pulseaudio
+          # The games out of the home folder, as on a Steam Deck's card.
+          sudo install -d -o "$USER" /mnt/games
+      # No graphics card nor sound card here. For the whole system: Mesa's OpenGL and Vulkan, which
+      # draw on the processor, and Scream, a sound card that plays nowhere.
+      - name: Graphics and sound
+        if: runner.os == 'Windows'
+        timeout-minutes: 6
+        shell: pwsh
+        env:
+          MESA: 26.3.3
+          MESA_SHA256: 13e1eac06eae95235d9fc539479e76249aae620073db2a9f3724c25a4d92f48c
+          SCREAM_SHA256: fa33e25f9a46c61e4e0cd83362c51c3d2a45c6fe4091aad7507e240e40f1a520
+        run: |
+          $ErrorActionPreference = "Stop"
+          function Get-Checked($url, $file, $sha) {
+            Invoke-WebRequest $url -OutFile $file -MaximumRetryCount 3 -RetryIntervalSec 5
+            if ($sha -and (Get-FileHash $file).Hash -ne $sha) { throw "$file is not the expected file" }
+            7z x $file "-o$([IO.Path]::GetFileNameWithoutExtension($file))" | Out-Null
+          }
+          $github = "https://github.com"
+          Get-Checked "$github/pal1000/mesa-dist-win/releases/download/$env:MESA/mesa3d-$env:MESA-release-msvc.7z" mesa.7z $env:MESA_SHA256
+          Get-Checked "$github/duncanthrax/scream/releases/download/4.0/Scream4.0.zip" scream.zip $env:SCREAM_SHA256
+          Get-Checked "https://sdk.lunarg.com/sdk/download/latest/windows/vulkan-runtime-components.zip" vulkan.zip
+
+          $system = "$env:SystemRoot\System32"
+          Copy-Item mesa\x64\libgallium_wgl.dll "$system\mesadrv.dll"
+          $gl = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\OpenGLDrivers\MSOGL"
+          New-Item $gl -Force | Out-Null
+          Set-ItemProperty $gl DLL mesadrv.dll
+          # Its default on Windows goes through Direct3D 12, which has no card either.
+          "GALLIUM_DRIVER=llvmpipe" >> $env:GITHUB_ENV
+          foreach ($v in @{ DriverVersion = 1; Flags = 1; Version = 2 }.GetEnumerator()) {
+            Set-ItemProperty $gl $v.Key $v.Value -Type DWord
+          }
+          $loader = Get-ChildItem vulkan -Recurse -Filter vulkan-1.dll | Where-Object FullName -Match x64 | Select-Object -First 1
+          Copy-Item $loader.FullName "$system\vulkan-1.dll"
+          $vk = "HKLM:\SOFTWARE\Khronos\Vulkan\Drivers"
+          New-Item $vk -Force | Out-Null
+          Set-ItemProperty $vk (Resolve-Path mesa\x64\lvp_icd.x86_64.json).Path 0 -Type DWord
+
+          # Its signature is too old for Windows, which asks: the answer is given here.
+          $install = Start-Process scream\Install\helpers\devcon-x64.exe "install scream\Install\driver\x64\Scream.inf *Scream" -PassThru -NoNewWindow
+          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+          $by = [Windows.Automation.AutomationElement]
+          $said = [Windows.Automation.PropertyCondition]::new($by::NameProperty, "Install this driver software anyway")
+          foreach ($i in 1..60) {
+            if ($install.HasExited) { break }
+            $window = $by::RootElement.FindFirst("Children", [Windows.Automation.PropertyCondition]::new($by::NameProperty, "Windows Security"))
+            $button = if ($window) { $window.FindFirst("Descendants", $said) }
+            if ($button) {
+              Write-Host "answered: $($button.Current.ControlType.ProgrammaticName)"
+              $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+            }
+            Start-Sleep 1
+          }
+          if (-not $install.HasExited) { $install.Kill(); Write-Host "::warning::no sound card" }
+          Start-Service Audiosrv
+          Get-CimInstance Win32_SoundDevice | Format-Table Name, Status
+          exit 0
+      - name: Install and play
+        timeout-minutes: 18
+        shell: bash
+        env:
+          ONLY: ${{ inputs.only }}
+          PART: ${{ matrix.part }}/3
+        run: |
+          chmod +x target/debug/gameunite-cli* || true
+          exe=target/debug/gameunite-cli
+          [ "$RUNNER_OS" = Windows ] && exe=$exe.exe
+          play=(node scripts/play-emulators.mjs --cli "$exe" --out target/play --part "$PART" --only "$ONLY")
+          if [ "$RUNNER_OS" = Linux ]; then
+            # A sound card that plays nowhere.
+            pulseaudio --start --exit-idle-time=-1 --load=module-null-sink || true
+            dbus-run-session -- xvfb-run -a -s "-screen 0 1280x720x24" "${play[@]}" --roms /mnt/games
+          else
+            "${play[@]}"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: play-${{ runner.os }}-${{ matrix.part }}
+          path: target/play
+          if-no-files-found: ignore
+          retention-days: 14

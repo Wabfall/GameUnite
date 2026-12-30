@@ -95,6 +95,48 @@ const RULES: &[Rule] = &[
         full: &["-nowindow"],
         window: &["-window"],
     },
+    // `--fullscreen` exists on every system; a window needs nothing.
+    Rule {
+        names: &["ares"],
+        strip: &["--fullscreen", "--pseudofullscreen"],
+        full: &["--fullscreen"],
+        window: &[],
+    },
+    Rule {
+        names: &["mgba"],
+        strip: &["-f", "--fullscreen"],
+        full: &["-f"],
+        window: &[],
+    },
+    // The Mac application has no option: it opens the game in its window.
+    Rule {
+        names: &["sameboy"],
+        strip: &["-f", "--fullscreen"],
+        full: if cfg!(target_os = "macos") {
+            &[]
+        } else {
+            &["-f"]
+        },
+        window: &[],
+    },
+    Rule {
+        names: &["stella"],
+        strip: &[],
+        full: &["-fullscreen", "1"],
+        window: &["-fullscreen", "0"],
+    },
+    Rule {
+        names: &["openmsx"],
+        strip: &[],
+        full: &["-command", "\"set fullscreen on\""],
+        window: &["-command", "\"set fullscreen off\""],
+    },
+    Rule {
+        names: &["scummvm"],
+        strip: &["-f", "--fullscreen", "-F", "--no-fullscreen"],
+        full: &["-f"],
+        window: &["-F"],
+    },
 ];
 
 /// Content of the file RetroArch appends to its configuration for a window.
@@ -268,6 +310,47 @@ mod tests {
                 native(CFG)
             )
         );
+    }
+
+    #[test]
+    fn the_small_emulators_have_their_own_options() {
+        let game = r#""D:\roms\a b.zip""#;
+        let both = |exe: &str, args: &str, full: &str, window: &str| {
+            assert_eq!(run(exe, args, F), full, "{exe}, full screen");
+            assert_eq!(run(exe, args, W), window, "{exe}, window");
+        };
+        both(
+            r"C:\e\ares\ares.exe",
+            &format!(r#"--fullscreen --system "Nintendo 64" {game}"#),
+            &format!(r#"--fullscreen --system "Nintendo 64" {game}"#),
+            &format!(r#"--system "Nintendo 64" {game}"#),
+        );
+        both(
+            r"C:\e\mgba\mGBA.exe",
+            &format!("-f {game}"),
+            &format!("-f {game}"),
+            game,
+        );
+        both(
+            r"C:\e\stella\Stella.exe",
+            game,
+            &format!("-fullscreen 1 {game}"),
+            &format!("-fullscreen 0 {game}"),
+        );
+        both(
+            r"C:\e\openmsx\openmsx.exe",
+            &format!("-machine C-BIOS_MSX2+ {game}"),
+            &format!(r#"-command "set fullscreen on" -machine C-BIOS_MSX2+ {game}"#),
+            &format!(r#"-command "set fullscreen off" -machine C-BIOS_MSX2+ {game}"#),
+        );
+        both(r"C:\e\scummvm\scummvm.exe", "queen", "-f queen", "-F queen");
+        let sameboy = run(r"C:\e\sameboy\sameboy.exe", game, F);
+        let expected = if cfg!(target_os = "macos") {
+            game.to_string()
+        } else {
+            format!("-f {game}")
+        };
+        assert_eq!(sameboy, expected);
     }
 
     #[test]

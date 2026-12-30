@@ -5,10 +5,12 @@ pub mod cemu;
 pub mod dolphin;
 pub mod duckstation;
 pub mod eden;
+pub mod mgba;
 pub mod pcsx2;
 pub mod ppsspp;
 pub mod retroarch;
 pub mod rpcs3;
+pub mod scummvm;
 pub mod xemu;
 pub mod xenia;
 
@@ -76,6 +78,8 @@ pub fn intents(ctx: &QualityCtx) -> Vec<Intent> {
         "dolphin" => dolphin::intents(ctx),
         "azahar" => azahar::intents(ctx),
         "eden" => eden::intents(ctx),
+        "mgba" => mgba::intents(ctx),
+        "scummvm" => scummvm::intents(ctx),
         "cemu" => cemu::intents(ctx),
         "rpcs3" => rpcs3::intents(ctx),
         "xemu" => xemu::intents(ctx),

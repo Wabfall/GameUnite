@@ -152,13 +152,16 @@ fn flatpak_root(exe: &Path, def: &EmulatorDef, env: &dyn DirEnv) -> Option<PathB
     {
         return None;
     }
-    Some(
-        env.home()?
+    let root = def.xdg_root?;
+    Some(match root.strip_prefix("~/") {
+        Some(in_home) => env.home()?.join(in_home),
+        None => env
+            .home()?
             .join(".var/app")
             .join(id)
             .join("config")
-            .join(def.xdg_root?),
-    )
+            .join(root),
+    })
 }
 
 /// Native and AppImage installs on Linux use `~/.config/<xdg_root>`.
@@ -167,7 +170,11 @@ fn xdg_root(exe: &Path, def: &EmulatorDef, env: &dyn DirEnv, host: HostOs) -> Op
     if host != HostOs::Other || !(cfg!(not(windows)) || text.starts_with('/')) {
         return None;
     }
-    Some(env.home()?.join(".config").join(def.xdg_root?))
+    let root = def.xdg_root?;
+    Some(match root.strip_prefix("~/") {
+        Some(in_home) => env.home()?.join(in_home),
+        None => env.home()?.join(".config").join(root),
+    })
 }
 
 pub fn detect(exe: &Path, env: &dyn DirEnv) -> Option<Detected> {
@@ -592,6 +599,15 @@ mod tests {
         .unwrap();
         assert_eq!(d.root, PathBuf::from("/home/u/.config/PCSX2"));
         assert_eq!(d.layout, Layout::Installed);
+
+        // openMSX has its folder in the home folder, the Flatpak too.
+        for exe in [
+            "/home/u/.local/share/flatpak/exports/bin/org.openmsx.openMSX",
+            "/usr/bin/openmsx",
+        ] {
+            let d = detect_on(Path::new(exe), &f, HostOs::Other).unwrap();
+            assert_eq!(d.root, PathBuf::from("/home/u/.openMSX"), "{exe}");
+        }
 
         let d = detect_on(Path::new("/usr/bin/retroarch"), &f, HostOs::Other).unwrap();
         assert_eq!(d.root, PathBuf::from("/home/u/.config/retroarch"));
