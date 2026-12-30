@@ -429,7 +429,7 @@ If you come from ES-DE, the optional write-back keeps your ES-DE library up to d
 - Foreground: simulated Alt (`SendInput`) then `SetForegroundWindow`.
 - Scripts: `gu-events`, `.bat/.cmd` run directly, `.ps1` through PowerShell, `.py` through `python` or `py`; startup, quit, game-start, game-end, library-updated (screensaver in milestone 3).
 - ES-DE write-back: queue per game and per field group (`favorite`, `play`, `emulator`) + per system; only fields changed by GameUnite are written; never while `ES-DE.exe` is running; custom collections in milestone 3.
-- Command line: `gu_app::cli` shared by `gameunite.exe` and `gameunite-cli`; parent console through `AttachConsole`; single instance (`tauri-plugin-single-instance`); `--list` returns `launch` and `cover`.
+- Command line: `gu-cli` shared by `gameunite.exe` and `gameunite-cli`; parent console through `AttachConsole`; single instance (`tauri-plugin-single-instance`); `--list` returns `launch` and `cover`.
 
 ## 20. Decisions taken during milestone 3
 

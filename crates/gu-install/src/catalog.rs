@@ -294,126 +294,162 @@ impl Catalog {
         let mut out = Vec::new();
         let mut seen = std::collections::HashSet::new();
         for e in &self.emulators {
-            let at = |m: &str| format!("{}: {m}", e.id);
             if !seen.insert(&e.id) {
-                out.push(at("twice"));
+                out.push(format!("{}: twice", e.id));
             }
-            if gu_emu::by_id(&e.id).is_none() && e.kind == Kind::Emulator {
-                out.push(at("unknown to gu-emu"));
-            }
-            for (name, url) in [("licenseUrl", &e.license_url), ("homepage", &e.homepage)] {
-                if !url_ok(url) {
-                    out.push(at(&format!("{name} must be https")));
-                }
-            }
-            if let Some(linux) = &e.linux_x64 {
-                match linux {
-                    LinuxAsset::Flatpak { flatpak } => {
-                        if !valid_flatpak_id(flatpak) {
-                            out.push(at("linux-x64 flatpak id must be a reverse-DNS id"));
-                        }
-                    }
-                    LinuxAsset::AppImage(a) => {
-                        if !url_ok(&a.url) {
-                            out.push(at("linux-x64 asset url must be https"));
-                        }
-                        if a.sha256.len() != 64 || !a.sha256.chars().all(|c| c.is_ascii_hexdigit())
-                        {
-                            out.push(at("linux-x64 sha256 must be 64 hex characters"));
-                        }
-                        if a.archive != Archive::AppImage {
-                            out.push(at("linux-x64 archive must be appimage"));
-                        }
-                        if !a.file.ends_with(".AppImage")
-                            || a.file.contains("..")
-                            || a.file.contains('/')
-                            || a.file.contains('\\')
-                        {
-                            out.push(at("linux-x64 file must be an AppImage file name"));
-                        }
-                    }
-                }
-            }
-            match e.policy {
-                Policy::Direct => match &e.windows_x64 {
-                    None => out.push(at("direct without windows-x64")),
-                    Some(a) => {
-                        if !url_ok(&a.url) {
-                            out.push(at("asset url must be https"));
-                        }
-                        if a.sha256.len() != 64 || !a.sha256.chars().all(|c| c.is_ascii_hexdigit())
-                        {
-                            out.push(at("sha256 must be 64 hex characters"));
-                        }
-                        if a.exe.is_empty() || a.exe.contains("..") {
-                            out.push(at("bad exe"));
-                        }
-                    }
-                },
-                Policy::Guided => {
-                    if e.download_page.as_deref().is_none_or(|p| !url_ok(p)) {
-                        out.push(at("guided needs an https downloadPage"));
-                    }
-                    if e.asset_pattern
-                        .as_deref()
-                        .is_none_or(|p| regex::Regex::new(p).is_err())
-                    {
-                        out.push(at("guided needs a valid assetPattern"));
-                    }
-                }
-                Policy::ConfigureOnly => {
-                    if e.policy_note.is_empty() {
-                        out.push(at("configure-only needs a policyNote"));
-                    }
-                }
-            }
-            for (label, asset) in [("macos-arm64", &e.macos_arm64), ("macos-x64", &e.macos_x64)] {
-                let Some(a) = asset else { continue };
-                if !url_ok(&a.url) {
-                    out.push(at(&format!("{label} url must be https")));
-                }
-                if a.sha256.len() != 64 || !a.sha256.chars().all(|c| c.is_ascii_hexdigit()) {
-                    out.push(at(&format!("{label} sha256 must be 64 hex characters")));
-                }
-                if a.app
-                    .as_deref()
-                    .is_none_or(|app| app.is_empty() || app.contains(".."))
-                {
-                    out.push(at(&format!("{label} needs an app bundle")));
-                }
-            }
-            if let Some(a) = &e.android_arm64 {
-                if !valid_android_package(&a.package) {
-                    out.push(at("android package must be a reverse-DNS id"));
-                }
-                if !a.play_store && a.fdroid.is_none() && a.apk.is_none() {
-                    out.push(at("android-arm64 needs at least one install channel"));
-                }
-                if a.fdroid
-                    .as_deref()
-                    .is_some_and(|id| !valid_android_package(id))
-                {
-                    out.push(at("android fdroid must be a package id"));
-                }
-                if let Some(apk) = &a.apk {
-                    if !url_ok(&apk.url) {
-                        out.push(at("android apk url must be https"));
-                    }
-                    if apk.sha256.len() != 64 || !apk.sha256.chars().all(|c| c.is_ascii_hexdigit())
-                    {
-                        out.push(at("android apk sha256 must be 64 hex characters"));
-                    }
-                    if apk.version.is_empty() {
-                        out.push(at("android apk version must not be empty"));
-                    }
-                    if apk.size == 0 {
-                        out.push(at("android apk size must be positive"));
-                    }
-                }
-            }
+            out.extend(e.problems().iter().map(|m| format!("{}: {m}", e.id)));
         }
         out
     }
+}
+
+fn sha256_ok(sha256: &str) -> bool {
+    sha256.len() == 64 && sha256.chars().all(|c| c.is_ascii_hexdigit())
+}
+
+/// What is wrong, each with whether it is.
+fn wrong<const N: usize>(checks: [(bool, String); N]) -> impl Iterator<Item = String> {
+    checks.into_iter().filter(|(bad, _)| *bad).map(|(_, m)| m)
+}
+
+impl Entry {
+    fn problems(&self) -> Vec<String> {
+        let mut out: Vec<String> = wrong([
+            (
+                gu_emu::by_id(&self.id).is_none() && self.kind == Kind::Emulator,
+                "unknown to gu-emu".into(),
+            ),
+            (
+                !url_ok(&self.license_url),
+                "licenseUrl must be https".into(),
+            ),
+            (!url_ok(&self.homepage), "homepage must be https".into()),
+        ])
+        .collect();
+        out.extend(self.policy_problems());
+        out.extend(self.linux_x64.iter().flat_map(linux_problems));
+        for (label, asset) in [
+            ("macos-arm64", &self.macos_arm64),
+            ("macos-x64", &self.macos_x64),
+        ] {
+            let Some(a) = asset else { continue };
+            let app = a.app.as_deref().unwrap_or("");
+            out.extend(wrong([
+                (!url_ok(&a.url), format!("{label} url must be https")),
+                (
+                    !sha256_ok(&a.sha256),
+                    format!("{label} sha256 must be 64 hex characters"),
+                ),
+                (
+                    app.is_empty() || app.contains(".."),
+                    format!("{label} needs an app bundle"),
+                ),
+            ]));
+        }
+        out.extend(self.android_arm64.iter().flat_map(android_problems));
+        out
+    }
+
+    /// What its way of being installed asks for.
+    fn policy_problems(&self) -> Vec<String> {
+        match (self.policy, &self.windows_x64) {
+            (Policy::Direct, None) => vec!["direct without windows-x64".into()],
+            (Policy::Direct, Some(a)) => wrong([
+                (!url_ok(&a.url), "asset url must be https".into()),
+                (
+                    !sha256_ok(&a.sha256),
+                    "sha256 must be 64 hex characters".into(),
+                ),
+                (
+                    a.exe.is_empty() || a.exe.contains(".."),
+                    "bad exe".to_string(),
+                ),
+            ])
+            .collect(),
+            (Policy::Guided, _) => {
+                let page = self.download_page.as_deref();
+                let pattern = self.asset_pattern.as_deref();
+                wrong([
+                    (
+                        page.is_none_or(|p| !url_ok(p)),
+                        "guided needs an https downloadPage".into(),
+                    ),
+                    (
+                        pattern.is_none_or(|p| regex::Regex::new(p).is_err()),
+                        "guided needs a valid assetPattern".into(),
+                    ),
+                ])
+                .collect()
+            }
+            (Policy::ConfigureOnly, _) => wrong([(
+                self.policy_note.is_empty(),
+                "configure-only needs a policyNote".into(),
+            )])
+            .collect(),
+        }
+    }
+}
+
+fn linux_problems(linux: &LinuxAsset) -> Vec<String> {
+    match linux {
+        LinuxAsset::Flatpak { flatpak } => wrong([(
+            !valid_flatpak_id(flatpak),
+            "linux-x64 flatpak id must be a reverse-DNS id".into(),
+        )])
+        .collect(),
+        LinuxAsset::AppImage(a) => wrong([
+            (!url_ok(&a.url), "linux-x64 asset url must be https".into()),
+            (
+                !sha256_ok(&a.sha256),
+                "linux-x64 sha256 must be 64 hex characters".into(),
+            ),
+            (
+                a.archive != Archive::AppImage,
+                "linux-x64 archive must be appimage".into(),
+            ),
+            (
+                !a.file.ends_with(".AppImage")
+                    || a.file.contains("..")
+                    || a.file.contains(['/', '\\']),
+                "linux-x64 file must be an AppImage file name".into(),
+            ),
+        ])
+        .collect(),
+    }
+}
+
+fn android_problems(a: &AndroidEntry) -> Vec<String> {
+    let fdroid = a.fdroid.as_deref();
+    let mut out: Vec<String> = wrong([
+        (
+            !valid_android_package(&a.package),
+            "android package must be a reverse-DNS id".into(),
+        ),
+        (
+            !a.play_store && fdroid.is_none() && a.apk.is_none(),
+            "android-arm64 needs at least one install channel".into(),
+        ),
+        (
+            fdroid.is_some_and(|id| !valid_android_package(id)),
+            "android fdroid must be a package id".into(),
+        ),
+    ])
+    .collect();
+    if let Some(apk) = &a.apk {
+        out.extend(wrong([
+            (!url_ok(&apk.url), "android apk url must be https".into()),
+            (
+                !sha256_ok(&apk.sha256),
+                "android apk sha256 must be 64 hex characters".into(),
+            ),
+            (
+                apk.version.is_empty(),
+                "android apk version must not be empty".into(),
+            ),
+            (apk.size == 0, "android apk size must be positive".into()),
+        ]));
+    }
+    out
 }
 
 #[cfg(test)]

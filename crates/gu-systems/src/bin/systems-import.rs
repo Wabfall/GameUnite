@@ -5,9 +5,9 @@
 //! Then read the printed summary and the diff before committing.
 
 use gu_core::Platform;
+use gu_esde::systems::SystemDef;
 use gu_systems::convert::from_esde;
 use gu_systems::{Catalog, System};
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 fn usage() -> &'static str {
@@ -41,105 +41,96 @@ fn command_list(s: &System, platform: Platform) -> Vec<(Option<String>, String)>
         .collect()
 }
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
+struct Args {
+    platform: Platform,
+    /// Only these systems, when a list was given.
+    keep: Option<Vec<String>>,
+    systems_xml: String,
+    rules_xml: String,
+    out: PathBuf,
+}
+
+fn args() -> Result<Args, Box<dyn std::error::Error>> {
     let mut args = std::env::args().skip(1);
     let mut platform = None;
     let mut keep = None;
     let mut positional = Vec::new();
     while let Some(arg) = args.next() {
+        let mut value = || args.next().ok_or_else(|| usage().to_string());
         match arg.as_str() {
             "--platform" => {
-                let key = args.next().ok_or_else(|| usage().to_string())?;
-                platform = Some(
-                    platform_of(&key)
-                        .ok_or_else(|| format!("unknown platform {key}\n{}", usage()))?,
-                );
+                let key = value()?;
+                let found = platform_of(&key);
+                platform =
+                    Some(found.ok_or_else(|| format!("unknown platform {key}\n{}", usage()))?);
             }
-            "--keep" => {
-                keep = Some(keep_ids(Path::new(
-                    &args.next().ok_or_else(|| usage().to_string())?,
-                ))?);
-            }
+            "--keep" => keep = Some(keep_ids(Path::new(&value()?))?),
             other => positional.push(other.to_string()),
         }
     }
-    let platform = platform.ok_or_else(|| format!("missing --platform\n{}", usage()))?;
-    let [systems_xml, rules_xml, out_path] = <[String; 3]>::try_from(positional)
+    let [systems_xml, rules_xml, out] = <[String; 3]>::try_from(positional)
         .map_err(|_| format!("missing arguments\n{}", usage()))?;
-    let out = PathBuf::from(&out_path);
+    Ok(Args {
+        platform: platform.ok_or_else(|| format!("missing --platform\n{}", usage()))?,
+        keep,
+        systems_xml,
+        rules_xml,
+        out: PathBuf::from(out),
+    })
+}
 
-    let xml = std::fs::read_to_string(&systems_xml)?;
-    let defs = gu_esde::systems::parse_systems(&xml)?;
-    let previous = std::fs::read_to_string(&out)
-        .ok()
-        .and_then(|t| Catalog::parse(&t).ok());
-    let old: HashMap<String, System> = previous
-        .as_ref()
-        .map(|c| {
-            c.systems
-                .iter()
-                .map(|s| (s.id.clone(), s.clone()))
-                .collect()
-        })
-        .unwrap_or_default();
+/// What an import changed.
+#[derive(Default)]
+struct Changes {
+    added: Vec<String>,
+    commands: Vec<String>,
+}
 
+/// The systems with the commands of `platform` read again. An existing system keeps its metadata
+/// (name, aliases, ids, other platforms' commands) and its place; new ones go at the end.
+fn refreshed(
+    mut systems: Vec<System>,
+    wanted: &[&SystemDef],
+    platform: Platform,
+) -> (Vec<System>, Changes) {
+    let mut changes = Changes::default();
+    for d in wanted {
+        let mut fresh = from_esde(d, None, platform);
+        let Some(s) = systems.iter_mut().find(|s| s.id == d.name) else {
+            changes.added.push(fresh.id.clone());
+            systems.push(fresh);
+            continue;
+        };
+        if command_list(s, platform) != command_list(&fresh, platform) {
+            changes.commands.push(s.id.clone());
+        }
+        let commands = fresh.commands.remove(platform.key()).unwrap_or_default();
+        s.commands.insert(platform.key().to_string(), commands);
+    }
+    (systems, changes)
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let Args {
+        platform,
+        keep,
+        systems_xml,
+        rules_xml,
+        out,
+    } = args()?;
+    let defs = gu_esde::systems::parse_systems(&std::fs::read_to_string(&systems_xml)?)?;
     let wanted: Vec<_> = defs
         .iter()
         .filter(|d| keep.as_ref().is_none_or(|k| k.contains(&d.name)))
         .collect();
-    let mut refreshed: HashMap<String, System> = HashMap::new();
-    let mut added = Vec::new();
-    let mut changed = Vec::new();
-    for d in &wanted {
-        let prev = old.get(&d.name);
-        let fresh = from_esde(d, None, platform);
-        let s = match prev {
-            // An existing system keeps its metadata (name, aliases, ids, other platforms'
-            // commands); only this platform's commands are refreshed.
-            Some(p) => {
-                let mut s = p.clone();
-                let commands = fresh
-                    .commands
-                    .get(platform.key())
-                    .cloned()
-                    .unwrap_or_default();
-                if command_list(p, platform) != command_list(&fresh, platform) {
-                    changed.push(s.id.clone());
-                }
-                s.commands.insert(platform.key().to_string(), commands);
-                s
-            }
-            None => {
-                added.push(fresh.id.clone());
-                fresh
-            }
-        };
-        refreshed.insert(s.id.clone(), s);
-    }
-
-    // Systems of the other platforms stay in the catalog, in their current order; refreshed
-    // ones keep their place. New systems go at the end.
-    let mut order: Vec<String> = previous
-        .as_ref()
-        .map(|c| c.systems.iter().map(|s| s.id.clone()).collect())
-        .unwrap_or_default();
-    for id in refreshed.keys() {
-        if !order.contains(id) {
-            order.push(id.clone());
-        }
-    }
-    let old_systems = old;
-    let systems: Vec<System> = order
-        .into_iter()
-        .filter_map(|id| {
-            refreshed
-                .remove(&id)
-                .or_else(|| old_systems.get(&id).cloned())
-        })
-        .collect();
-
+    let previous = std::fs::read_to_string(&out)
+        .ok()
+        .and_then(|t| Catalog::parse(&t).ok());
+    let catalog_version = previous.as_ref().map_or(1, |c| c.catalog_version + 1);
+    let before = previous.map(|c| c.systems).unwrap_or_default();
+    let (systems, changes) = refreshed(before, &wanted, platform);
     let catalog = Catalog {
-        catalog_version: previous.as_ref().map_or(1, |c| c.catalog_version + 1),
+        catalog_version,
         systems,
     };
     std::fs::write(&out, serde_json::to_string_pretty(&catalog)? + "\n")?;
@@ -157,14 +148,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         catalog.catalog_version,
         catalog.systems.len(),
         platform.key(),
-        added.len(),
-        changed.len()
+        changes.added.len(),
+        changes.commands.len()
     );
-    if !added.is_empty() {
-        println!("added: {}", added.join(", "));
+    if !changes.added.is_empty() {
+        println!("added: {}", changes.added.join(", "));
     }
-    if !changed.is_empty() {
-        println!("commands changed: {}", changed.join(", "));
+    if !changes.commands.is_empty() {
+        println!("commands changed: {}", changes.commands.join(", "));
     }
     println!("copied {} to {}", rules_xml, rules_out.display());
     Ok(())

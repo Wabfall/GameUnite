@@ -18,11 +18,11 @@ FR: D'un appareil vierge au premier jeu, avec la manette seule.
   Test: `e2e/tests/setup.spec.ts › Y passe toutes les étapes et les Réglages les listent`
 - **P4** ROM folders already on the device are proposed with the number of games; code folders and saves are not taken for games.
   FR: Les dossiers de ROM déjà présents sont proposés avec leur nombre de jeux ; les dossiers de code et les sauvegardes ne sont pas pris pour des jeux.
-  Test: `crates/gu-app/src/setup/probe.rs › finds_roms_folders_and_counts_games_per_system`; `crates/gu-app/src/setup/probe.rs › code_and_saves_are_not_taken_for_games`
+  Test: `crates/gu-setup/src/probe.rs › finds_roms_folders_and_counts_games_per_system`; `crates/gu-setup/src/probe.rs › code_and_saves_are_not_taken_for_games`
   Decisions: D16
 - **P5** Each console with games says if it is ready, or what is missing.
   FR: Chaque console qui a des jeux dit si elle est prête, ou ce qui manque.
-  Test: `crates/gu-app/src/setup/steps.rs › emulators_are_present_installable_guided_or_manual`; `crates/gu-app/src/setup/steps.rs › bios_are_not_needed_missing_or_ok`
+  Test: `crates/gu-setup/src/steps.rs › emulators_are_present_installable_guided_or_manual`; `crates/gu-setup/src/steps.rs › bios_are_not_needed_missing_or_ok`
 - **P6** At the end, the collection is installed and the first game opens.
   FR: À la fin, la collection est installée et le premier jeu s'ouvre.
   Test: `e2e/tests/setup.spec.ts › A jusqu'au bout installe la collection et ouvre le jeu`
@@ -35,7 +35,7 @@ FR: D'un appareil vierge au premier jeu, avec la manette seule.
   Test: `e2e/tests/setup.spec.ts › « Continuer » est à l'écran sur une console portable et un téléphone couché`
 - **P9** Consoles and emulators are said by their name, never by the id GameUnite uses for them, even before the first import.
   FR: Les consoles et les émulateurs sont dits par leur nom, jamais par l'identifiant que GameUnite leur donne, même avant le premier import.
-  Test: `e2e/tests/setup.spec.ts › les consoles trouvées ont leur nom avant même le premier import`; `crates/gu-app/src/setup/steps.rs › an_emulator_is_named_whoever_installs_it`; `src-tauri/src/state/tests.rs › a_console_without_games_has_its_name`; `ui/src/lib/setup.test.ts › is said by its name, with the system files still missing`
+  Test: `e2e/tests/setup.spec.ts › les consoles trouvées ont leur nom avant même le premier import`; `crates/gu-setup/src/steps.rs › an_emulator_is_named_whoever_installs_it`; `src-tauri/src/state/tests.rs › a_console_without_games_has_its_name`; `ui/src/lib/setup.test.ts › is said by its name, with the system files still missing`
 - **P10** On a TV or a computer, a collection found on the device is offered in sight, above the button that goes on.
   FR: Sur une télé ou un ordinateur, la collection trouvée sur l'appareil est proposée sans défiler, au-dessus du bouton pour continuer.
   Test: `e2e/tests/setup.spec.ts › la collection à reprendre se voit au-dessus de « Continuer » sur une télé`

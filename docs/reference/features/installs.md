@@ -12,7 +12,7 @@ FR: Installer un jeu possédé depuis sa fiche et le suivre jusqu'à « Jouer »
   Decisions: D18
 - **P2** Before it starts, the page says the size, the folder and the free space.
   FR: Avant de commencer, la fiche dit la taille, le dossier et la place libre.
-  Test: `crates/gu-app/src/pc_library.rs › the_folder_is_the_users_choice_else_a_proposed_one`; `crates/gu-app/src/disks.rs › the_drive_is_the_longest_mount_prefix`
+  Test: `crates/gu-app/src/pc_library.rs › the_folder_is_the_users_choice_else_a_proposed_one`; `crates/gu-device/src/disks.rs › the_drive_is_the_longest_mount_prefix`
   By hand: `docs/manual-tests/installs-d1.md`
 - **P3** Downloads go one at a time per store, can be paused, put first or removed, and stop while a game runs.
   FR: Les téléchargements passent un par un et par boutique, se mettent en pause, en tête ou se retirent, et s'arrêtent pendant un jeu.

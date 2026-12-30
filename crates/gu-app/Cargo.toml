@@ -6,13 +6,9 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
-[[bin]]
-name = "gameunite-cli"
-path = "src/main.rs"
-
 [dependencies]
-thiserror.workspace = true
 gu-core.workspace = true
+gu-device.workspace = true
 gu-esde.workspace = true
 gu-systems.workspace = true
 gu-pcgames.workspace = true
@@ -32,7 +28,6 @@ gu-remote.workspace = true
 gu-secrets.workspace = true
 gu-scraper.workspace = true
 anyhow.workspace = true
-clap.workspace = true
 dirs.workspace = true
 # Resolved folders without the `\\?\` prefix on Windows (already in the tree through Tauri).
 dunce = "1"
@@ -45,18 +40,11 @@ ts-rs.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 windows.workspace = true
-winreg.workspace = true
-
-[target.'cfg(target_os = "macos")'.dependencies]
-objc2.workspace = true
-objc2-foundation = { workspace = true, features = ["NSString"] }
-objc2-service-management = { workspace = true, features = ["SMAppService", "objc2"] }
 
 [dev-dependencies]
 gu-downloads.workspace = true
 gu-pcgames = { workspace = true, features = ["testing"] }
 tempfile.workspace = true
-zip.workspace = true
 
 [lints]
 workspace = true

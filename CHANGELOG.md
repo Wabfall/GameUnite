@@ -7,6 +7,12 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 ### Added
 
 - Six more emulators to install and play with: ares, mGBA, Stella, SameBoy, openMSX and ScummVM.
+- Nintendo DS: melonDS gets your pad. It knows none by itself, each button had to be set by hand.
+- The picture of Flycast, melonDS and Vita3K follows the screen and the graphics card, like the one of the other 3D consoles.
+
+### Changed
+
+- The very first start is quicker: the games of your folders are there as soon as the window opens. The PC games, which take longer to find on Windows, join them right after.
 
 ### Fixed
 
@@ -14,7 +20,8 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 - Linux and Steam Deck: an emulator from Flathub opens games on a card or a second disk. Several only see the home folder: GameUnite opens your game folders to them, where their saves go too, and nothing else.
 - On a slow device, the very first start no longer shows the empty home for a few seconds before the setup.
 - Wii U: the first game opens right away, with the picture settings GameUnite chose. Cemu showed its own assistant instead, once.
-- ScummVM and openMSX open the game without a window of their own on top, and so do Cemu and Azahar on Mac: with a pad alone, nothing could close it.
+- ScummVM and openMSX open the game without a window of their own on top, and so do Cemu, Azahar and SameBoy on Mac: with a pad alone, nothing could close it.
+- Mac: ScummVM gets the picture settings GameUnite chose. They were written to a file it does not read.
 
 ## 0.5.0-rc.12 (release candidate, 30 December 2026)
 

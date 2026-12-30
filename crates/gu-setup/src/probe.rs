@@ -352,9 +352,9 @@ pub fn default_starts_for(
         }
         _ => {
             // A collection a frontend already manages.
-            let settings = crate::settings::Settings::default();
+            let settings = gu_app::settings::Settings::default();
             let src =
-                crate::pipeline::load_sources(&settings, home, &home.join(".gameunite-systems"));
+                gu_app::pipeline::load_sources(&settings, home, &home.join(".gameunite-systems"));
             if src.location.is_some() {
                 push(src.rom_root.clone(), CandidateSource::Esde);
             }

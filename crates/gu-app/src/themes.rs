@@ -368,9 +368,16 @@ fn file_ok(dir: Option<&Path>, name: &str, exts: &[&str], max: u64) -> bool {
 
 /// Refusals: `theme_invalid:<path>`.
 pub fn check(t: &Theme, dir: Option<&Path>) -> Result<(), String> {
-    let bad = |what: &str| Err(format!("theme_invalid:{what}"));
+    let wrong = wrong_value(t)
+        .or_else(|| wrong_file(t, dir))
+        .or_else(|| wrong_font(t, dir));
+    wrong.map_or(Ok(()), |what| Err(format!("theme_invalid:{what}")))
+}
+
+/// The first color or number out of its bounds.
+fn wrong_value(t: &Theme) -> Option<String> {
     let c = &t.colors;
-    for (k, v) in [
+    let colors = [
         ("background", &c.background),
         ("surface", &c.surface),
         ("glass", &c.glass),
@@ -378,57 +385,46 @@ pub fn check(t: &Theme, dir: Option<&Path>) -> Result<(), String> {
         ("accent", &c.accent),
         ("accentText", &c.accent_text),
         ("favorite", &c.favorite),
-    ] {
-        if rgb(v).is_none() {
-            return bad(&format!("colors.{k}"));
-        }
-    }
-    if !(0.0..=1.0).contains(&c.glass_opacity) {
-        return bad("colors.glassOpacity");
-    }
-    for (k, v) in [
-        ("tile", t.sizes.tile),
-        ("poster", t.sizes.poster),
-        ("system", t.sizes.system),
-    ] {
-        if !(50..=200).contains(&v) {
-            return bad(&format!("sizes.{k}"));
-        }
-    }
-    if t.radius > 300 {
-        return bad("radius");
-    }
-    if t.backdrop.blur > 60 {
-        return bad("backdrop.blur");
-    }
-    if !(0.0..=1.0).contains(&t.backdrop.dim) {
-        return bad("backdrop.dim");
-    }
-    if !LAYOUTS.contains(&t.layout.as_str()) {
-        return bad("layout");
-    }
-    let f = &t.focus;
-    if !(100..=130).contains(&f.scale) {
-        return bad("focus.scale");
-    }
-    if f.glow.as_deref().is_some_and(|g| rgb(g).is_none()) {
-        return bad("focus.glow");
-    }
-    if f.glow_size > 60 {
-        return bad("focus.glowSize");
-    }
-    if f.outline > 8 {
-        return bad("focus.outline");
-    }
-    if !(0.0..=1.0).contains(&f.shadow) {
-        return bad("focus.shadow");
-    }
-    if !(0.0..=1.0).contains(&t.backdrop.lift) {
-        return bad("backdrop.lift");
+    ];
+    if let Some((k, _)) = colors.iter().find(|(_, v)| rgb(v).is_none()) {
+        return Some(format!("colors.{k}"));
     }
     if let Some((k, _)) = t.accents.iter().find(|(_, c)| rgb(c).is_none()) {
-        return bad(&format!("accents.{k}"));
+        return Some(format!("accents.{k}"));
     }
+    let part = |v: f64| (0.0..=1.0).contains(&v);
+    let size = |v: u32| (50..=200).contains(&v);
+    let (b, f) = (&t.backdrop, &t.focus);
+    let bounds = [
+        ("colors.glassOpacity", part(c.glass_opacity)),
+        ("sizes.tile", size(t.sizes.tile)),
+        ("sizes.poster", size(t.sizes.poster)),
+        ("sizes.system", size(t.sizes.system)),
+        ("radius", t.radius <= 300),
+        ("backdrop.blur", b.blur <= 60),
+        ("backdrop.dim", part(b.dim)),
+        ("backdrop.lift", part(b.lift)),
+        ("layout", LAYOUTS.contains(&t.layout.as_str())),
+        ("focus.scale", (100..=130).contains(&f.scale)),
+        (
+            "focus.glow",
+            f.glow.as_deref().is_none_or(|g| rgb(g).is_some()),
+        ),
+        ("focus.glowSize", f.glow_size <= 60),
+        ("focus.outline", f.outline <= 8),
+        ("focus.shadow", part(f.shadow)),
+        ("anchor", (35..=75).contains(&t.anchor)),
+        (
+            "shapes",
+            t.shapes.keys().all(|k| ROW_TYPES.contains(&k.as_str())),
+        ),
+    ];
+    let wrong = bounds.iter().find(|(_, ok)| !ok);
+    wrong.map(|(k, _)| k.to_string())
+}
+
+/// The first picture, video or sound that is missing, too large or of another kind.
+fn wrong_file(t: &Theme, dir: Option<&Path>) -> Option<String> {
     if let Some(l) = &t.backdrop.layer {
         let video = VIDEO_EXTENSIONS.contains(&ext_of(&l.file).as_str());
         let file = if video {
@@ -437,25 +433,21 @@ pub fn check(t: &Theme, dir: Option<&Path>) -> Result<(), String> {
             file_ok(dir, &l.file, &IMAGE_EXTENSIONS, MAX_IMAGE)
         };
         if !file || !(0.0..=1.0).contains(&l.opacity) {
-            return bad("backdrop.layer");
+            return Some("backdrop.layer".into());
         }
     }
-    for (k, f) in &t.sounds {
-        if !SOUND_KEYS.contains(&k.as_str()) || !file_ok(dir, f, &AUDIO_EXTENSIONS, MAX_SOUND) {
-            return bad(&format!("sounds.{k}"));
-        }
+    let sound =
+        |k: &str, f: &str| SOUND_KEYS.contains(&k) && file_ok(dir, f, &AUDIO_EXTENSIONS, MAX_SOUND);
+    if let Some((k, _)) = t.sounds.iter().find(|(k, f)| !sound(k, f)) {
+        return Some(format!("sounds.{k}"));
     }
-    if let Some(p) = &t.preview {
-        if !file_ok(dir, p, &IMAGE_EXTENSIONS, MAX_IMAGE) {
-            return bad("preview");
-        }
-    }
-    if !(35..=75).contains(&t.anchor) {
-        return bad("anchor");
-    }
-    if t.shapes.keys().any(|k| !ROW_TYPES.contains(&k.as_str())) {
-        return bad("shapes");
-    }
+    let preview = t.preview.as_deref();
+    preview
+        .is_some_and(|p| !file_ok(dir, p, &IMAGE_EXTENSIONS, MAX_IMAGE))
+        .then(|| "preview".into())
+}
+
+fn wrong_font(t: &Theme, dir: Option<&Path>) -> Option<String> {
     for (k, f) in [("display", &t.fonts.display), ("text", &t.fonts.text)] {
         let Some(f) = f else { continue };
         let ext_ok = Path::new(&f.file)
@@ -471,10 +463,10 @@ pub fn check(t: &Theme, dir: Option<&Path>) -> Result<(), String> {
             || !family_ok
             || !present
         {
-            return bad(&format!("fonts.{k}"));
+            return Some(format!("fonts.{k}"));
         }
     }
-    Ok(())
+    None
 }
 
 fn triplet(hex: &str) -> String {

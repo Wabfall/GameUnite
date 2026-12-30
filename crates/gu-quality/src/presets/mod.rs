@@ -5,12 +5,15 @@ pub mod cemu;
 pub mod dolphin;
 pub mod duckstation;
 pub mod eden;
+pub mod flycast;
+pub mod melonds;
 pub mod mgba;
 pub mod pcsx2;
 pub mod ppsspp;
 pub mod retroarch;
 pub mod rpcs3;
 pub mod scummvm;
+pub mod vita3k;
 pub mod xemu;
 pub mod xenia;
 
@@ -78,10 +81,13 @@ pub fn intents(ctx: &QualityCtx) -> Vec<Intent> {
         "dolphin" => dolphin::intents(ctx),
         "azahar" => azahar::intents(ctx),
         "eden" => eden::intents(ctx),
+        "flycast" => flycast::intents(ctx),
+        "melonds" => melonds::intents(ctx),
         "mgba" => mgba::intents(ctx),
         "scummvm" => scummvm::intents(ctx),
         "cemu" => cemu::intents(ctx),
         "rpcs3" => rpcs3::intents(ctx),
+        "vita3k" => vita3k::intents(ctx),
         "xemu" => xemu::intents(ctx),
         "xenia" => xenia::intents(ctx),
         "retroarch" => retroarch::intents(ctx),
@@ -153,5 +159,40 @@ pub(crate) mod test_util {
             .iter()
             .find(|i| i.key.0 == path)
             .and_then(|i| i.value.text())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::test_util::*;
+    use super::*;
+
+    /// Before its first start an emulator has written no file: GameUnite writes the first one.
+    #[test]
+    fn an_emulator_that_never_started_gets_its_picture() {
+        for (exe, system, text) in [
+            (
+                "flycast.exe",
+                "dreamcast",
+                "[config]\nrend.Resolution = 1920\nrend.AnisotropicFiltering = 16\n",
+            ),
+            (
+                "melonDS.exe",
+                "nds",
+                "[3D]\nRenderer = 1\n\n[3D.GL]\nScaleFactor = 6\n",
+            ),
+            (
+                "Vita3K.exe",
+                "psvita",
+                "resolution-multiplier: 2\nanisotropic-filtering: 16\n",
+            ),
+        ] {
+            let (_d, det) = det(exe, &[]);
+            let mut doc = gu_emu::open(det.file_def("main").unwrap().format, "").unwrap();
+            for i in intents(&ctx_for(&det, system, 1080, Tier::High)) {
+                doc.set(&i.key, &i.value).unwrap();
+            }
+            assert_eq!(doc.render().trim_start(), text, "{exe}");
+        }
     }
 }

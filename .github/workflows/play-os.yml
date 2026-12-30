@@ -31,7 +31,7 @@ jobs:
         with:
           shared-key: play
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: cargo build -p gu-app --bin gameunite-cli
+      - run: cargo build -p gu-cli
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cli-${{ runner.os }}
@@ -107,6 +107,9 @@ jobs:
           # Its signature is too old for Windows, which asks: the answer is given here.
           $install = Start-Process scream\Install\helpers\devcon-x64.exe "install scream\Install\driver\x64\Scream.inf *Scream" -PassThru -NoNewWindow
           Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+          Add-Type 'using System.Runtime.InteropServices; public class Mouse {
+            [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+            [DllImport("user32.dll")] public static extern void mouse_event(int f, int x, int y, int d, int e); }'
           $by = [Windows.Automation.AutomationElement]
           $said = [Windows.Automation.PropertyCondition]::new($by::NameProperty, "Install this driver software anyway")
           foreach ($i in 1..60) {
@@ -114,8 +117,11 @@ jobs:
             $window = $by::RootElement.FindFirst("Children", [Windows.Automation.PropertyCondition]::new($by::NameProperty, "Windows Security"))
             $button = if ($window) { $window.FindFirst("Descendants", $said) }
             if ($button) {
-              Write-Host "answered: $($button.Current.ControlType.ProgrammaticName)"
-              $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+              Write-Host "answered"
+              $r = $button.Current.BoundingRectangle
+              [Mouse]::SetCursorPos($r.X + $r.Width / 2, $r.Y + $r.Height / 2) | Out-Null
+              [Mouse]::mouse_event(2, 0, 0, 0, 0)
+              [Mouse]::mouse_event(4, 0, 0, 0, 0)
             }
             Start-Sleep 1
           }

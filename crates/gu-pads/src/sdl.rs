@@ -34,6 +34,7 @@ pub struct Seen {
     pub sdl_type: i32,
     pub sensors: bool,
     pub player_index: i32,
+    pub mapping: String,
 }
 
 /// Pads of the XInput pass (RawInput off) in their order, with the GUID of the same pad in the
@@ -56,13 +57,13 @@ pub fn merge_on(raw: &[Seen], xinput: &[Seen], has_xinput: bool) -> Vec<Pad> {
                 .find(|(j, r)| !used[*j] && r.vendor == x.vendor && r.product == x.product)
                 .map(|(j, r)| {
                     used[j] = true;
-                    r.guid.clone()
+                    r
                 })
-                .unwrap_or_else(|| x.guid.clone());
+                .unwrap_or(x);
             let kind = PadType::from_vendor(x.vendor, x.sdl_type);
             Pad {
                 name: x.name.clone(),
-                guid_raw: r,
+                guid_raw: r.guid.clone(),
                 guid_xinput: x.guid.clone(),
                 vendor: x.vendor,
                 product: x.product,
@@ -72,6 +73,7 @@ pub fn merge_on(raw: &[Seen], xinput: &[Seen], has_xinput: bool) -> Vec<Pad> {
                 xinput_slot: (has_xinput && kind == PadType::Xbox && x.player_index >= 0)
                     .then_some(x.player_index as u32),
                 apple: false,
+                mapping: r.mapping.clone(),
             }
         })
         .collect()
@@ -151,6 +153,8 @@ impl Sdl3 {
                 lib.get(b"SDL_GetGamepadTypeForID\0").ok()?;
             let player_for: libloading::Symbol<unsafe extern "C" fn(JoyId) -> c_int> =
                 lib.get(b"SDL_GetGamepadPlayerIndexForID\0").ok()?;
+            let mapping_for: libloading::Symbol<unsafe extern "C" fn(JoyId) -> *mut c_char> =
+                lib.get(b"SDL_GetGamepadMappingForID\0").ok()?;
             let open: libloading::Symbol<unsafe extern "C" fn(JoyId) -> *mut std::ffi::c_void> =
                 lib.get(b"SDL_OpenGamepad\0").ok()?;
             let close: libloading::Symbol<unsafe extern "C" fn(*mut std::ffi::c_void)> =
@@ -182,6 +186,7 @@ impl Sdl3 {
                     close(gp);
                 }
                 let name = name_for(id);
+                let mapping = mapping_for(id);
                 out.push(Seen {
                     name: if name.is_null() {
                         String::new()
@@ -194,7 +199,15 @@ impl Sdl3 {
                     sdl_type: type_for(id),
                     sensors,
                     player_index: player_for(id),
+                    mapping: if mapping.is_null() {
+                        String::new()
+                    } else {
+                        CStr::from_ptr(mapping).to_string_lossy().into_owned()
+                    },
                 });
+                if !mapping.is_null() {
+                    free(mapping.cast());
+                }
             }
             if !ids.is_null() {
                 free(ids.cast());
@@ -254,6 +267,7 @@ mod tests {
             sdl_type: 0,
             sensors: false,
             player_index: -1,
+            mapping: String::new(),
         }
     }
 

@@ -6,6 +6,22 @@
       "contract": "5b282b6ba461"
     }
   },
+  "ares": {
+    "windows-x64": {
+      "version": "148",
+      "on": "2026-12-30",
+      "contract": "46d10e841847"
+    },
+    "macos-arm64": {
+      "version": "148",
+      "on": "2026-12-30",
+      "contract": "46d10e841847"
+    },
+    "linux-x64": {
+      "version": "148",
+      "on": "2026-12-30"
+    }
+  },
   "azahar": {
     "windows-x64": {
       "version": "2127.1.1",
@@ -109,13 +125,16 @@
   "flycast": {
     "windows-x64": {
       "version": "2.7",
-      "on": "2026-12-23",
-      "contract": "e3b0c44298fc"
+      "on": "2026-12-30",
+      "contract": "a5b10d7c3e09",
+      "absent": [
+        "emu.cfg"
+      ]
     },
     "macos-arm64": {
       "version": "2.7",
-      "on": "2026-12-23",
-      "contract": "e3b0c44298fc"
+      "on": "2026-12-30",
+      "contract": "a5b10d7c3e09"
     },
     "linux-x64": {
       "version": "2.7",
@@ -157,17 +176,67 @@
   "melonds": {
     "windows-x64": {
       "version": "1.1",
-      "on": "2026-12-23",
-      "contract": "0e6503c1ece4"
+      "on": "2026-12-30",
+      "contract": "703f8ea14154"
     },
     "macos-arm64": {
       "version": "1.1",
-      "on": "2026-12-23",
-      "contract": "0e6503c1ece4"
+      "on": "2026-12-30",
+      "contract": "703f8ea14154"
     },
     "linux-x64": {
       "version": "1.1",
       "on": "2026-12-23"
+    }
+  },
+  "mgba": {
+    "windows-x64": {
+      "version": "0.11.0",
+      "on": "2026-12-30",
+      "contract": "483b90cbea7d",
+      "absent": [
+        "device0",
+        "device1",
+        "device2",
+        "device3",
+        "gba.input.SDLC",
+        "keyA",
+        "keyB",
+        "keyDown",
+        "keyL",
+        "keyLeft",
+        "keyR",
+        "keyRight",
+        "keySelect",
+        "keyStart",
+        "keyUp"
+      ]
+    },
+    "macos-arm64": {
+      "version": "0.11.0",
+      "on": "2026-12-30",
+      "contract": "483b90cbea7d",
+      "absent": [
+        "device0",
+        "device1",
+        "device2",
+        "device3",
+        "gba.input.SDLC",
+        "keyA",
+        "keyB",
+        "keyDown",
+        "keyL",
+        "keyLeft",
+        "keyR",
+        "keyRight",
+        "keySelect",
+        "keyStart",
+        "keyUp"
+      ]
+    },
+    "linux-x64": {
+      "version": "0.11.0",
+      "on": "2026-12-30"
     }
   },
   "moonlight": {
@@ -318,6 +387,22 @@
       "on": "2026-12-23"
     }
   },
+  "sameboy": {
+    "windows-x64": {
+      "version": "1.0.5",
+      "on": "2026-12-30",
+      "contract": "0e6503c1ece4"
+    },
+    "macos-arm64": {
+      "version": "1.0.5",
+      "on": "2026-12-30",
+      "contract": "0e6503c1ece4"
+    },
+    "linux-x64": {
+      "version": "1.0.3",
+      "on": "2026-12-30"
+    }
+  },
   "scummvm": {
     "windows-x64": {
       "version": "2026.4.0",
@@ -344,15 +429,31 @@
       "contract": "e34b6f1266cf"
     }
   },
+  "stella": {
+    "windows-x64": {
+      "version": "7.0",
+      "on": "2026-12-30",
+      "contract": "505ddd29020b"
+    },
+    "macos-arm64": {
+      "version": "7.0",
+      "on": "2026-12-30",
+      "contract": "505ddd29020b"
+    },
+    "linux-x64": {
+      "version": "7.0",
+      "on": "2026-12-30"
+    }
+  },
   "vita3k": {
     "windows-x64": {
-      "version": "2026-12-22",
-      "on": "2026-12-23",
-      "contract": "17f32d34a8a4"
+      "version": "2026-12-30",
+      "on": "2026-12-30",
+      "contract": "e62f9a1ffd8f"
     },
     "android-arm64": {
-      "version": "4715",
-      "on": "2026-12-23",
+      "version": "4830",
+      "on": "2026-12-30",
       "contract": "44991df060d5"
     }
   },

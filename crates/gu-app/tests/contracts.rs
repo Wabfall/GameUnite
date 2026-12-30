@@ -126,6 +126,9 @@ fn players(kind: PadType, apple: bool) -> Vec<Player> {
                 index: u32::from(n) - 1,
                 xinput_slot: Some(u32::from(n) - 1),
                 apple,
+                mapping: "a:b0,b:b1,x:b2,y:b3,back:b4,start:b6,leftshoulder:b9,rightshoulder:b10,\
+                          dpup:b11,dpdown:b12,dpleft:b13,dpright:b14,"
+                    .into(),
             },
         })
         .collect()
@@ -379,7 +382,11 @@ fn contracts() -> Contracts {
                 .files
                 .iter()
                 .map(|f| {
-                    let names = f.rel.iter().map(|r| r.replace('\\', "/")).collect();
+                    let names = f
+                        .rel
+                        .iter()
+                        .map(|r| r.trim_start_matches("mac:").replace('\\', "/"))
+                        .collect();
                     (f.role.to_string(), names)
                 })
                 .collect(),

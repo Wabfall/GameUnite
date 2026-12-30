@@ -8,7 +8,7 @@ use crate::pipeline::{Sources, PC_SYSTEM};
 use crate::settings::ScraperSettings;
 use gu_core::locked;
 use gu_core::{GameId, MediaKind};
-use gu_library::{Library, ScrapeField, ScrapeJob, ScrapeScope, ScrapeTarget};
+use gu_library::{Library, ScrapeField, ScrapeJob, ScrapeScope, ScrapeTarget, SourceState};
 use gu_scraper::engine::{Engine, Outcome, SourceResult, Want};
 use gu_scraper::http::Http;
 use gu_scraper::identity::{identify, RomRef};
@@ -16,8 +16,9 @@ use gu_scraper::launchbox::LaunchBox;
 use gu_scraper::libretro::Libretro;
 use gu_scraper::screenscraper::ScreenScraper;
 use gu_scraper::titledb::TitleDb;
-use gu_scraper::{MatchedBy, Prefs, Source};
+use gu_scraper::{Found, MatchedBy, Prefs, Source};
 use serde::Serialize;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use ts_rs::TS;
@@ -159,7 +160,7 @@ pub fn parse_scope(lib: &Library, arg: &str) -> anyhow::Result<ScrapeScope> {
         _ if arg == "all" => ScrapeScope::All,
         Some(("system", id)) => ScrapeScope::System { id: id.into() },
         _ => ScrapeScope::Game {
-            id: crate::cli::game_ref(lib, arg)?,
+            id: crate::resolve::game_ref(lib, arg)?,
         },
     })
 }
@@ -171,27 +172,9 @@ pub fn run_next(
     lib: &Mutex<Library>,
     now: i64,
 ) -> anyhow::Result<JobResult> {
-    let (job, target, states) = loop {
-        let mut l = locked(lib);
-        if engine.source_ids().contains(&"screenscraper") {
-            if let Some(until) = l
-                .quota("screenscraper")?
-                .and_then(|q| q.blocked_until)
-                .filter(|b| *b > now)
-            {
-                return Ok(JobResult::Quota { until });
-            }
-        }
-        let Some(job) = l.next_scrape_job()? else {
-            return Ok(JobResult::Empty);
-        };
-        match l.scrape_target(job.game_id)? {
-            Some(t) => {
-                let states = l.source_states(t.id)?;
-                break (job, t, states);
-            }
-            None => l.finish_scrape_job(job.game_id)?,
-        }
+    let (job, target, states) = match next_job(engine, lib, now)? {
+        Next::Job(job, target, states) => (job, *target, states),
+        Next::Nothing(result) => return Ok(result),
     };
     let want = want(&ctx.settings, &job, &target);
     let mut line = ScrapeLine {
@@ -207,6 +190,109 @@ pub fn run_next(
         locked(lib).finish_scrape_job(target.id)?;
         return Ok(JobResult::Done(line));
     }
+    let fresh = job.forced || job.overwrite;
+    let skip = |src: &str| {
+        !fresh
+            && states.get(src).is_some_and(|s| {
+                s.status == "found"
+                    || (s.status == "not_found" && s.retry_after.is_some_and(|r| r > now))
+            })
+    };
+    let (found, results) = match ask(ctx, engine, &target, &want, &skip) {
+        Outcome::Quota { until, .. } => {
+            let until = until.unwrap_or_else(|| next_day(now));
+            let (used, max) = engine.quota().unwrap_or((0, 0));
+            locked(lib).set_quota("screenscraper", used, max, Some(until))?;
+            return Ok(JobResult::Quota { until });
+        }
+        Outcome::Done { found, results } => (found, results),
+    };
+    let files = download(ctx, &target, &want, &found, &mut line.errors);
+
+    let mut l = locked(lib);
+    for (kind, path) in &files.written {
+        l.set_media(target.id, *kind, path)?;
+    }
+    line.media = files.written.iter().map(|(k, _)| *k).collect();
+    line.fields = l.apply_scrape(target.id, &found.fields, job.overwrite, &want.fields)?;
+    let retry = now + i64::from(ctx.settings.retry_days) * 86_400;
+    let answers = record(&mut l, target.id, &results, files.cut_short, now, retry)?;
+    line.errors.extend_from_slice(&answers.errors);
+    if let Some((used, max)) = engine.quota() {
+        l.set_quota("screenscraper", used, max, None)?;
+    }
+    let offline = answers.matched.is_empty()
+        && !answers.not_found
+        && results
+            .iter()
+            .any(|(_, r)| matches!(r, SourceResult::Error(_)));
+    let again =
+        (offline && job.attempts < RETRIES_OFFLINE) || (files.cut_short && job.attempts < RETRIES);
+    if again {
+        l.postpone_scrape_job(target.id, offline)?;
+    } else {
+        l.finish_scrape_job(target.id)?;
+    }
+    let best = answers.best();
+    line.matched_by = best.map(|m| m.as_str().to_string());
+    line.status = match best {
+        Some(MatchedBy::Name) => LineStatus::NameOnly,
+        Some(_) => LineStatus::Found,
+        None if answers.not_found => LineStatus::NotFound,
+        None if line.errors.is_empty() => LineStatus::Complete,
+        None => LineStatus::Error,
+    };
+    if again {
+        // Another game may work at once, unless no file came through.
+        let wait = if files.written.is_empty() {
+            (30 * u64::from(job.attempts + 1)).min(600)
+        } else {
+            0
+        };
+        return Ok(JobResult::Later { line, wait });
+    }
+    Ok(JobResult::Done(line))
+}
+
+/// The first job of the queue whose game still exists, or why there is none to do.
+enum Next {
+    Job(ScrapeJob, Box<ScrapeTarget>, HashMap<String, SourceState>),
+    Nothing(JobResult),
+}
+
+fn next_job(engine: &Engine, lib: &Mutex<Library>, now: i64) -> anyhow::Result<Next> {
+    loop {
+        let mut l = locked(lib);
+        if engine.source_ids().contains(&"screenscraper") {
+            if let Some(until) = l
+                .quota("screenscraper")?
+                .and_then(|q| q.blocked_until)
+                .filter(|b| *b > now)
+            {
+                return Ok(Next::Nothing(JobResult::Quota { until }));
+            }
+        }
+        let Some(job) = l.next_scrape_job()? else {
+            return Ok(Next::Nothing(JobResult::Empty));
+        };
+        match l.scrape_target(job.game_id)? {
+            Some(t) => {
+                let states = l.source_states(t.id)?;
+                return Ok(Next::Job(job, Box::new(t), states));
+            }
+            None => l.finish_scrape_job(job.game_id)?,
+        }
+    }
+}
+
+/// Asks the sources about the game, by its file and its name.
+fn ask(
+    ctx: &ScrapeCtx,
+    engine: &mut Engine,
+    target: &ScrapeTarget,
+    want: &Want,
+    skip: &dyn Fn(&str) -> bool,
+) -> Outcome {
     let file = (target.system_id != PC_SYSTEM).then(|| target.rom_dir.join(&target.path));
     let identity = identify(&RomRef {
         system: &target.system_id,
@@ -220,34 +306,35 @@ pub fn run_next(
         regions: ctx.settings.regions.clone(),
         languages: ctx.settings.languages.clone(),
     };
-    let fresh = job.forced || job.overwrite;
-    let skip = |src: &str| {
-        !fresh
-            && states.get(src).is_some_and(|s| {
-                s.status == "found"
-                    || (s.status == "not_found" && s.retry_after.is_some_and(|r| r > now))
-            })
-    };
-    let (found, results) = match engine.run(&identity, &prefs, &want, &skip) {
-        Outcome::Quota { until, .. } => {
-            let until = until.unwrap_or_else(|| next_day(now));
-            let (used, max) = engine.quota().unwrap_or((0, 0));
-            locked(lib).set_quota("screenscraper", used, max, Some(until))?;
-            return Ok(JobResult::Quota { until });
-        }
-        Outcome::Done { found, results } => (found, results),
-    };
+    engine.run(&identity, &prefs, want, skip)
+}
+
+/// The pictures and videos put on the disk.
+struct Files {
+    written: Vec<(MediaKind, PathBuf)>,
+    /// Some may well arrive next time, unlike a 404.
+    cut_short: bool,
+}
+
+fn download(
+    ctx: &ScrapeCtx,
+    target: &ScrapeTarget,
+    want: &Want,
+    found: &Found,
+    errors: &mut Vec<String>,
+) -> Files {
     let root = media_root(
         &ctx.sources,
         ctx.write_back,
         &ctx.gu_media,
         &target.system_id,
     );
-    let mut written = Vec::new();
-    // Files that may well arrive next time, unlike a 404.
-    let mut cut_short = false;
+    let mut files = Files {
+        written: Vec::new(),
+        cut_short: false,
+    };
     for m in found.media.iter().filter(|m| want.kinds.contains(&m.kind)) {
-        match ctx.http.get(&m.url) {
+        let error = match ctx.http.get(&m.url) {
             Ok(r) if r.status == 200 && !r.body.is_empty() && r.body.len() <= MAX_MEDIA => {
                 let path = media_target(
                     &root,
@@ -258,93 +345,72 @@ pub fn run_next(
                     &m.ext,
                 );
                 match store_media(&path, &r.body) {
-                    Ok(()) => written.push((m.kind, path)),
-                    Err(e) => line.errors.push(format!("{}: {e}", m.kind.as_str())),
+                    Ok(()) => {
+                        files.written.push((m.kind, path));
+                        continue;
+                    }
+                    Err(e) => e.to_string(),
                 }
             }
             Ok(r) => {
-                cut_short |= r.status == 429 || r.status >= 500;
-                line.errors
-                    .push(format!("{}: HTTP {}", m.kind.as_str(), r.status));
+                files.cut_short |= r.status == 429 || r.status >= 500;
+                format!("HTTP {}", r.status)
             }
             Err(e) => {
-                cut_short = true;
-                line.errors.push(format!("{}: {e}", m.kind.as_str()));
+                files.cut_short = true;
+                e.to_string()
             }
-        }
+        };
+        errors.push(format!("{}: {error}", m.kind.as_str()));
     }
-    let mut l = locked(lib);
-    for (kind, path) in &written {
-        l.set_media(target.id, *kind, path)?;
+    files
+}
+
+/// What the sources answered.
+#[derive(Default)]
+struct Answers {
+    matched: Vec<MatchedBy>,
+    not_found: bool,
+    errors: Vec<String>,
+}
+
+impl Answers {
+    /// How the game was recognised: by its file rather than by its name.
+    fn best(&self) -> Option<MatchedBy> {
+        let by_file = self.matched.iter().find(|m| **m != MatchedBy::Name);
+        by_file.or(self.matched.first()).copied()
     }
-    line.media = written.iter().map(|(k, _)| *k).collect();
-    line.fields = l.apply_scrape(target.id, &found.fields, job.overwrite, &want.fields)?;
-    let retry = now + i64::from(ctx.settings.retry_days) * 86_400;
-    let mut matched: Vec<MatchedBy> = Vec::new();
-    let mut not_found = false;
-    for (src, res) in &results {
+}
+
+/// Remembers which source knows the game, so as not to ask again before `retry`.
+fn record(
+    lib: &mut Library,
+    id: GameId,
+    results: &[(&'static str, SourceResult)],
+    cut_short: bool,
+    now: i64,
+    retry: i64,
+) -> anyhow::Result<Answers> {
+    let mut answers = Answers::default();
+    for (src, res) in results {
         match res {
             SourceResult::Found { matched_by, detail } => {
                 // Not done while a file is missing: the source must be asked again.
                 if !cut_short {
-                    l.record_source(
-                        target.id,
-                        src,
-                        "found",
-                        Some(matched_by.as_str()),
-                        Some(detail),
-                        now,
-                        None,
-                    )?;
+                    let by = Some(matched_by.as_str());
+                    lib.record_source(id, src, "found", by, Some(detail), now, None)?;
                 }
-                matched.push(*matched_by);
+                answers.matched.push(*matched_by);
             }
             SourceResult::NotFound => {
-                l.record_source(target.id, src, "not_found", None, None, now, Some(retry))?;
-                not_found = true;
+                lib.record_source(id, src, "not_found", None, None, now, Some(retry))?;
+                answers.not_found = true;
             }
-            SourceResult::Error(e) => line.errors.push(format!("{src}: {e}")),
+            SourceResult::Error(e) => answers.errors.push(format!("{src}: {e}")),
             SourceResult::Skipped => {}
         }
     }
-    if let Some((used, max)) = engine.quota() {
-        l.set_quota("screenscraper", used, max, None)?;
-    }
-    let offline = matched.is_empty()
-        && !not_found
-        && results
-            .iter()
-            .any(|(_, r)| matches!(r, SourceResult::Error(_)));
-    let again =
-        (offline && job.attempts < RETRIES_OFFLINE) || (cut_short && job.attempts < RETRIES);
-    if again {
-        l.postpone_scrape_job(target.id, offline)?;
-    } else {
-        l.finish_scrape_job(target.id)?;
-    }
-    let best = matched
-        .iter()
-        .copied()
-        .find(|m| *m != MatchedBy::Name)
-        .or(matched.first().copied());
-    line.matched_by = best.map(|m| m.as_str().to_string());
-    line.status = match best {
-        Some(MatchedBy::Name) => LineStatus::NameOnly,
-        Some(_) => LineStatus::Found,
-        None if not_found => LineStatus::NotFound,
-        None if line.errors.is_empty() => LineStatus::Complete,
-        None => LineStatus::Error,
-    };
-    if again {
-        // Another game may work at once, unless no file came through.
-        let wait = if written.is_empty() {
-            (30 * u64::from(job.attempts + 1)).min(600)
-        } else {
-            0
-        };
-        return Ok(JobResult::Later { line, wait });
-    }
-    Ok(JobResult::Done(line))
+    Ok(answers)
 }
 
 #[cfg(test)]

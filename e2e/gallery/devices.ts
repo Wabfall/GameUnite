@@ -22,7 +22,7 @@ export interface Device {
   capabilities: Capabilities;
 }
 
-/** As `Capabilities::of` in crates/gu-app/src/capabilities.rs. */
+/** As `Capabilities::of` in crates/gu-device/src/capabilities.rs. */
 const WINDOWS: Capabilities = {
   platform: "windows",
   canKillGame: true,

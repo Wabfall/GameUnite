@@ -296,134 +296,37 @@ pub fn run(run: RemoteRun<'_>, on_step: &mut dyn FnMut(&Step)) -> Outcome {
         Reach::Cancelled => return cancelled(on_step),
         Reach::Failed(f) => return failed(f, on_step),
     };
-    let RemoteRun {
-        link,
-        streamer,
-        clock,
-        host_name,
-        game,
-        game_name,
-        cancel,
-        ..
-    } = run;
-    if cancel.load(Ordering::SeqCst) {
+    if run.cancel.load(Ordering::SeqCst) {
         return cancelled(on_step);
     }
-    let know_app = |status: &Status| {
-        if status.stream_app_id.is_some() || status.stream_app_uuid.is_some() {
-            streamer.know_app(status.stream_app_id, status.stream_app_uuid.as_deref());
-        }
+    let (streamer, clock) = (run.streamer, run.clock);
+    let mut play = Play {
+        run,
+        before: Status::default(),
+        asked: false,
     };
-    let mut before = Status::default();
-    if open {
-        before = link.status().unwrap_or_default();
-        // Moonlight opens the streamer's "GameUnite" app: without it the stream would fail
-        // after the game started, with nothing to tell why.
-        if before.stream_app == Some(false) {
-            let streamer = before.streamer.as_deref().unwrap_or("Apollo/Sunshine");
-            let f = RemoteFailure {
-                trouble: RemoteTrouble::NotReady,
-                reason: format!(
-                    "{host_name} is not ready to stream: {streamer} has no GameUnite app"
-                ),
-                fix: format!(
-                    "On {host_name}, open GameUnite › Settings › Share this PC › Prepare this PC for remote play."
-                ),
-            };
-            return failed(f, on_step);
-        }
-        know_app(&before);
-        if before.stream_app_id.is_some() {
-            streamer.refresh_app(before.stream_app_id);
-        }
-    } else {
-        tracing::info!("{host_name} is awake with GameUnite closed: the stream opens it");
-        // Nobody says the number of the app: Moonlight checks its own with the streamer.
-        streamer.refresh_app(None);
+    if let Err(f) = play.find_app(open) {
+        return failed(f, on_step);
     }
-    let mut asked = false;
     let mut retried = false;
     loop {
         on_step(&Step::Starting);
-        if open || asked {
-            if let Err(e) = link.play(game) {
-                return failed(refusal(host_name, game_name, e), on_step);
-            }
-            asked = true;
-        }
         let started = clock.now_ms();
-        let mut stream = match streamer.start() {
+        let stream = match play.open_stream(open) {
             Ok(s) => s,
-            Err(e) => {
-                if asked {
-                    link.quit();
-                }
-                let f = RemoteFailure {
-                    trouble: e.trouble,
-                    reason: "Moonlight could not start".into(),
-                    fix: e.detail,
-                };
-                return failed(f, on_step);
-            }
+            Err(f) => return failed(f, on_step),
         };
         on_step(&Step::Streaming);
-        // Moonlight stays open on its own error message: only the host knows whether the game
-        // began.
-        let mut ran = false;
-        let mut polled = started;
-        while !stream.exited() {
-            if cancel.load(Ordering::SeqCst) {
-                stream.stop();
-                // Left running, it would refuse the next launch.
-                if asked {
-                    link.quit();
-                }
-                break;
-            }
-            clock.sleep(Duration::from_millis(200));
-            if ran || clock.now_ms().saturating_sub(polled) < RUNNING_POLL_MS {
-                continue;
-            }
-            if asked {
-                ran = link.status().is_some_and(|s| s.running.is_some());
-                if ran {
-                    on_step(&Step::Playing);
-                }
-            } else if clock.now_ms().saturating_sub(started) < OPEN_WAIT_S * 1000 && link.is_up() {
-                before = link.status().unwrap_or_default();
-                know_app(&before);
-                if let Err(e) = link.play(game) {
-                    stream.stop();
-                    return failed(refusal(host_name, game_name, e), on_step);
-                }
-                asked = true;
-            }
-            polled = clock.now_ms();
-        }
+        let ran = match play.follow(stream, started, on_step) {
+            Ok(ran) => ran,
+            Err(f) => return failed(f, on_step),
+        };
         // Closed during the game, the time played counts all the same.
-        if !ran && cancel.load(Ordering::SeqCst) {
+        if !ran && play.run.cancel.load(Ordering::SeqCst) {
             return cancelled(on_step);
         }
         let elapsed_s = clock.now_ms().saturating_sub(started) / 1000;
-        let quick = elapsed_s < QUICK_EXIT_S;
-        let after = link.status();
-        let last = after
-            .as_ref()
-            .and_then(|s| s.last_session.clone())
-            .filter(|last| before.last_session.as_ref() != Some(last));
-        // A game nobody asked for is not this one.
-        ran = ran
-            || asked
-                && (last.is_some()
-                    || match &after {
-                        Some(s) => s.running.is_some(),
-                        None => !quick,
-                    });
-        if ran {
-            // Still running on the host: only the time spent here is known.
-            let played_s = last
-                .filter(|_| after.is_some_and(|s| s.running.is_none()))
-                .map_or(elapsed_s, |(_, s)| s);
+        if let Some(played_s) = play.played_s(ran, elapsed_s) {
             on_step(&Step::Ended { played_s });
             return Outcome::Played(played_s);
         }
@@ -433,33 +336,199 @@ pub fn run(run: RemoteRun<'_>, on_step: &mut dyn FnMut(&Step)) -> Outcome {
             retried = true;
             continue;
         }
-        if asked {
-            // Else the next stream opened there, even to look around, would start this game.
-            link.quit();
+        play.quit();
+        return failed(play.nothing_started(elapsed_s), on_step);
+    }
+}
+
+/// A launch once the host was found.
+struct Play<'a> {
+    run: RemoteRun<'a>,
+    /// What the host said before the game.
+    before: Status,
+    /// The host was asked for the game.
+    asked: bool,
+}
+
+impl Play<'_> {
+    /// Tells Moonlight where the streamer's "GameUnite" app is; `open`: GameUnite answers there.
+    fn find_app(&mut self, open: bool) -> Result<(), RemoteFailure> {
+        let RemoteRun {
+            link,
+            streamer,
+            host_name,
+            ..
+        } = self.run;
+        if !open {
+            tracing::info!("{host_name} is awake with GameUnite closed: the stream opens it");
+            // Nobody says the number of the app: Moonlight checks its own with the streamer.
+            streamer.refresh_app(None);
+            return Ok(());
         }
-        let f = if quick {
-            RemoteFailure {
-                trouble: RemoteTrouble::NotStarted,
-                reason: "Moonlight could not connect".into(),
-                fix: "Pair this device in Moonlight first.".into(),
-            }
-        } else if !asked {
-            RemoteFailure {
-                trouble: RemoteTrouble::NotStarted,
-                reason: format!("GameUnite did not open on {host_name}"),
-                fix: format!("Open GameUnite on {host_name}, then start the game again."),
-            }
-        } else {
-            RemoteFailure {
-                trouble: RemoteTrouble::NotStarted,
-                reason: format!("{game_name} did not start on {host_name}"),
+        self.before = link.status().unwrap_or_default();
+        // Moonlight opens the streamer's "GameUnite" app: without it the stream would fail
+        // after the game started, with nothing to tell why.
+        if self.before.stream_app == Some(false) {
+            let streamer = self.before.streamer.as_deref().unwrap_or("Apollo/Sunshine");
+            return Err(RemoteFailure {
+                trouble: RemoteTrouble::NotReady,
+                reason: format!(
+                    "{host_name} is not ready to stream: {streamer} has no GameUnite app"
+                ),
                 fix: format!(
+                    "On {host_name}, open GameUnite › Settings › Share this PC › Prepare this PC for remote play."
+                ),
+            });
+        }
+        self.know_app();
+        if self.before.stream_app_id.is_some() {
+            streamer.refresh_app(self.before.stream_app_id);
+        }
+        Ok(())
+    }
+
+    fn know_app(&self) {
+        let (id, uuid) = (
+            self.before.stream_app_id,
+            self.before.stream_app_uuid.as_deref(),
+        );
+        if id.is_some() || uuid.is_some() {
+            self.run.streamer.know_app(id, uuid);
+        }
+    }
+
+    fn ask(&mut self) -> Result<(), RemoteFailure> {
+        let RemoteRun {
+            link,
+            host_name,
+            game,
+            game_name,
+            ..
+        } = self.run;
+        link.play(game)
+            .map_err(|e| refusal(host_name, game_name, e))?;
+        self.asked = true;
+        Ok(())
+    }
+
+    /// Takes the game back: left running, it would refuse the next launch, and the next stream
+    /// opened there, even to look around, would start it.
+    fn quit(&self) {
+        if self.asked {
+            self.run.link.quit();
+        }
+    }
+
+    fn open_stream(&mut self, open: bool) -> Result<Box<dyn MoonlightStream>, RemoteFailure> {
+        if open || self.asked {
+            self.ask()?;
+        }
+        self.run.streamer.start().map_err(|e| {
+            self.quit();
+            RemoteFailure {
+                trouble: e.trouble,
+                reason: "Moonlight could not start".into(),
+                fix: e.detail,
+            }
+        })
+    }
+
+    /// Until the stream ends: `true` when the game was seen running on the host. Moonlight stays
+    /// open on its own error message: only the host knows whether the game began.
+    fn follow(
+        &mut self,
+        mut stream: Box<dyn MoonlightStream>,
+        started: u64,
+        on_step: &mut dyn FnMut(&Step),
+    ) -> Result<bool, RemoteFailure> {
+        let RemoteRun {
+            link,
+            clock,
+            cancel,
+            ..
+        } = self.run;
+        let mut ran = false;
+        let mut polled = started;
+        while !stream.exited() {
+            if cancel.load(Ordering::SeqCst) {
+                stream.stop();
+                self.quit();
+                break;
+            }
+            clock.sleep(Duration::from_millis(200));
+            if ran || clock.now_ms().saturating_sub(polled) < RUNNING_POLL_MS {
+                continue;
+            }
+            if self.asked {
+                ran = link.status().is_some_and(|s| s.running.is_some());
+                if ran {
+                    on_step(&Step::Playing);
+                }
+            } else if clock.now_ms().saturating_sub(started) < OPEN_WAIT_S * 1000 && link.is_up() {
+                self.before = link.status().unwrap_or_default();
+                self.know_app();
+                if let Err(f) = self.ask() {
+                    stream.stop();
+                    return Err(f);
+                }
+            }
+            polled = clock.now_ms();
+        }
+        Ok(ran)
+    }
+
+    /// How long the game lasted, `None` when it did not begin. `seen`: it was seen running.
+    fn played_s(&self, seen: bool, elapsed_s: u64) -> Option<u64> {
+        let after = self.run.link.status();
+        let last = after
+            .as_ref()
+            .and_then(|s| s.last_session.clone())
+            .filter(|last| self.before.last_session.as_ref() != Some(last));
+        // A game nobody asked for is not this one.
+        let ran = seen
+            || self.asked
+                && (last.is_some()
+                    || match &after {
+                        Some(s) => s.running.is_some(),
+                        None => elapsed_s >= QUICK_EXIT_S,
+                    });
+        // Still running on the host: only the time spent here is known.
+        ran.then(|| {
+            last.filter(|_| after.is_some_and(|s| s.running.is_none()))
+                .map_or(elapsed_s, |(_, s)| s)
+        })
+    }
+
+    fn nothing_started(&self, elapsed_s: u64) -> RemoteFailure {
+        let RemoteRun {
+            host_name,
+            game_name,
+            ..
+        } = self.run;
+        let (reason, fix) = if elapsed_s < QUICK_EXIT_S {
+            (
+                "Moonlight could not connect".into(),
+                "Pair this device in Moonlight first.".into(),
+            )
+        } else if !self.asked {
+            (
+                format!("GameUnite did not open on {host_name}"),
+                format!("Open GameUnite on {host_name}, then start the game again."),
+            )
+        } else {
+            (
+                format!("{game_name} did not start on {host_name}"),
+                format!(
                     "Moonlight closed before the game began. If a session is still open on \
                      {host_name}, close it in Moonlight, then start the game again."
                 ),
-            }
+            )
         };
-        return failed(f, on_step);
+        RemoteFailure {
+            trouble: RemoteTrouble::NotStarted,
+            reason,
+            fix,
+        }
     }
 }
 

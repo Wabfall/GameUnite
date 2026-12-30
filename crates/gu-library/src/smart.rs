@@ -4,6 +4,7 @@
 
 use crate::{genre, series, Library, Result};
 use rusqlite::params;
+use serde_json::json;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// Prefix of every smart collection's name (`:` cannot appear in a user's collection).
@@ -64,9 +65,123 @@ impl Tally {
     }
 }
 
+/// How many games there are of each kind.
+#[derive(Default)]
+struct Counts {
+    /// By the first part of a genre text, and by all of them.
+    firsts: Tally,
+    all_parts: Tally,
+    studios: Tally,
+    by_series: BTreeMap<&'static str, HashSet<String>>,
+    decades: BTreeMap<i64, usize>,
+    top: usize,
+    unplayed: usize,
+    played: usize,
+}
+
+impl Counts {
+    fn add(
+        &mut self,
+        genre: Option<&str>,
+        year: Option<i64>,
+        developer: Option<&str>,
+        rating: Option<f64>,
+        plays: i64,
+        title: &str,
+    ) {
+        for s in series::of(title) {
+            // The copies of a game on several consoles are one game.
+            let key = gu_core::title::copy_key(title);
+            self.by_series.entry(s.name).or_default().insert(key);
+        }
+        let parts = genre.map(genre::parts).unwrap_or_default();
+        if let Some(first) = parts.first() {
+            self.firsts.add(genre::key(first), first);
+        }
+        for p in &parts {
+            self.all_parts.add(genre::key(p), p);
+        }
+        if let Some(y) = year.filter(|y| (1950..=2100).contains(y)) {
+            *self.decades.entry(y / 10 * 10).or_default() += 1;
+        }
+        if let Some(d) = developer.map(str::trim).filter(|d| !d.is_empty()) {
+            self.studios.add(d.to_lowercase(), d);
+        }
+        if rating.is_some_and(|r| r >= TOP_RATING as f64) {
+            self.top += 1;
+        }
+        if plays == 0 {
+            self.unplayed += 1;
+        } else {
+            self.played += 1;
+        }
+    }
+
+    /// The collections with enough games. `own`: the player's, in lowercase.
+    fn collections(&self, own: &HashSet<String>) -> Vec<Smart> {
+        let smart = |kind: String, group, rules| Smart {
+            name: format!("{SMART_PREFIX}{kind}"),
+            group,
+            rules,
+        };
+        let mut out = Vec::new();
+        if self.top >= SMART_MIN {
+            let rules = json!({ "filter": { "minRating": TOP_RATING }, "sort": "ratingDesc" });
+            out.push(smart("top".into(), "picks", rules));
+        }
+        // Only once something was played: before that, every game would be in it.
+        if self.played > 0 && self.unplayed >= SMART_MIN {
+            let rules = json!({ "filter": { "neverPlayed": true } });
+            out.push(smart("unplayed".into(), "picks", rules));
+        }
+        let mut series: Vec<(&str, usize)> = self
+            .by_series
+            .iter()
+            .map(|(name, titles)| (*name, titles.len()))
+            .filter(|(name, n)| *n >= SERIES_MIN && !own.contains(&name.to_lowercase()))
+            .collect();
+        series.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(b.0)));
+        for (name, _) in series.into_iter().take(MAX_SERIES) {
+            let rules = json!({ "auto": "series", "series": name });
+            out.push(smart(format!("series:{name}"), "series", rules));
+        }
+        // Genres: the first part of a genre text; themes: the other parts (Football, Kart…).
+        for (_, name, _) in self.firsts.top(SMART_MIN, MAX_GENRES) {
+            let rules = json!({ "filter": { "genres": [name] } });
+            out.push(smart(format!("genre:{name}"), "genres", rules));
+        }
+        let themes = self.all_parts.top(SMART_MIN, usize::MAX).into_iter();
+        let themes = themes.filter(|(k, _, _)| !self.firsts.by_key.contains_key(k));
+        for (_, name, _) in themes.take(MAX_THEMES) {
+            let rules = json!({ "filter": { "genres": [name] } });
+            out.push(smart(format!("theme:{name}"), "themes", rules));
+        }
+        for (decade, _) in self.decades.iter().rev().filter(|(_, n)| **n >= SMART_MIN) {
+            let rules = json!({ "auto": "decade", "decade": decade });
+            out.push(smart(format!("decade:{decade}"), "decades", rules));
+        }
+        for (_, name, _) in self.studios.top(SMART_MIN, MAX_STUDIOS) {
+            let rules = json!({ "auto": "studio", "studio": name });
+            out.push(smart(format!("studio:{name}"), "studios", rules));
+        }
+        out
+    }
+}
+
 impl Library {
     /// The smart collections the library's metadata gives now.
     fn wanted_smart(&self) -> Result<Vec<Smart>> {
+        let counts = self.count_for_smart()?;
+        // The player's own collection of that name (ES-DE's `Mario`) does the job already.
+        let own: HashSet<String> = self
+            .conn
+            .prepare("SELECT lower(name) FROM collections WHERE kind <> 'auto'")?
+            .query_map([], |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        Ok(counts.collections(&own))
+    }
+
+    fn count_for_smart(&self) -> Result<Counts> {
         let mut stmt = self.conn.prepare(
             "SELECT g.genre, CAST(substr(g.release_date, 1, 4) AS INTEGER), g.developer, g.rating, \
              COALESCE(u.play_count, 0), g.name FROM games g LEFT JOIN shared_user u ON u.game_id = g.id \
@@ -82,118 +197,19 @@ impl Library {
                 r.get::<_, String>(5)?,
             ))
         })?;
-        let (mut firsts, mut all_parts, mut studios) =
-            (Tally::default(), Tally::default(), Tally::default());
-        let mut by_series: BTreeMap<&str, HashSet<String>> = BTreeMap::new();
-        let mut decades: BTreeMap<i64, usize> = BTreeMap::new();
-        let (mut top, mut unplayed, mut played, mut total) = (0, 0, 0, 0);
+        let mut counts = Counts::default();
         for row in rows {
             let (genre, year, dev, rating, plays, title) = row?;
-            total += 1;
-            for s in series::of(&title) {
-                // The copies of a game on several consoles are one game.
-                let key = gu_core::title::copy_key(&title);
-                by_series.entry(s.name).or_default().insert(key);
-            }
-            if let Some(g) = genre.as_deref() {
-                let parts = genre::parts(g);
-                if let Some(first) = parts.first() {
-                    firsts.add(genre::key(first), first);
-                }
-                for p in &parts {
-                    all_parts.add(genre::key(p), p);
-                }
-            }
-            if let Some(y) = year.filter(|y| (1950..=2100).contains(y)) {
-                *decades.entry(y / 10 * 10).or_default() += 1;
-            }
-            if let Some(d) = dev.as_deref().map(str::trim).filter(|d| !d.is_empty()) {
-                studios.add(d.to_lowercase(), d);
-            }
-            if rating.is_some_and(|r| r >= TOP_RATING as f64) {
-                top += 1;
-            }
-            if plays == 0 {
-                unplayed += 1;
-            } else {
-                played += 1;
-            }
+            counts.add(
+                genre.as_deref(),
+                year,
+                dev.as_deref(),
+                rating,
+                plays,
+                &title,
+            );
         }
-        let mut out = Vec::new();
-        if top >= SMART_MIN {
-            out.push(Smart {
-                name: format!("{SMART_PREFIX}top"),
-                group: "picks",
-                rules: serde_json::json!({ "filter": { "minRating": TOP_RATING }, "sort": "ratingDesc" }),
-            });
-        }
-        // Only once something was played: before that, every game would be in it.
-        if played > 0 && unplayed >= SMART_MIN && unplayed < total {
-            out.push(Smart {
-                name: format!("{SMART_PREFIX}unplayed"),
-                group: "picks",
-                rules: serde_json::json!({ "filter": { "neverPlayed": true } }),
-            });
-        }
-        // The player's own collection of that name (ES-DE's `Mario`) does the job already.
-        let own: HashSet<String> = self
-            .conn
-            .prepare("SELECT lower(name) FROM collections WHERE kind <> 'auto'")?
-            .query_map([], |r| r.get(0))?
-            .collect::<rusqlite::Result<_>>()?;
-        let mut series: Vec<(&str, usize)> = by_series
-            .into_iter()
-            .map(|(name, titles)| (name, titles.len()))
-            .filter(|(name, n)| *n >= SERIES_MIN && !own.contains(&name.to_lowercase()))
-            .collect();
-        series.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(b.0)));
-        for (name, _) in series.into_iter().take(MAX_SERIES) {
-            out.push(Smart {
-                name: format!("{SMART_PREFIX}series:{name}"),
-                group: "series",
-                rules: serde_json::json!({ "auto": "series", "series": name }),
-            });
-        }
-        // Genres: the first part of a genre text; themes: the other parts (Football, Kart…).
-        let genres = firsts.top(SMART_MIN, MAX_GENRES);
-        for (_, name, _) in &genres {
-            out.push(Smart {
-                name: format!("{SMART_PREFIX}genre:{name}"),
-                group: "genres",
-                rules: serde_json::json!({ "filter": { "genres": [name] } }),
-            });
-        }
-        let is_genre = |k: &str| firsts.by_key.contains_key(k);
-        let themes: Vec<_> = all_parts
-            .top(SMART_MIN, usize::MAX)
-            .into_iter()
-            .filter(|(k, _, _)| !is_genre(k))
-            .take(MAX_THEMES)
-            .collect();
-        for (_, name, _) in &themes {
-            out.push(Smart {
-                name: format!("{SMART_PREFIX}theme:{name}"),
-                group: "themes",
-                rules: serde_json::json!({ "filter": { "genres": [name] } }),
-            });
-        }
-        for (decade, n) in decades.iter().rev() {
-            if *n >= SMART_MIN {
-                out.push(Smart {
-                    name: format!("{SMART_PREFIX}decade:{decade}"),
-                    group: "decades",
-                    rules: serde_json::json!({ "auto": "decade", "decade": decade }),
-                });
-            }
-        }
-        for (_, name, _) in studios.top(SMART_MIN, MAX_STUDIOS) {
-            out.push(Smart {
-                name: format!("{SMART_PREFIX}studio:{name}"),
-                group: "studios",
-                rules: serde_json::json!({ "auto": "studio", "studio": name }),
-            });
-        }
-        Ok(out)
+        Ok(counts)
     }
 
     /// Brings the smart collections in line with the metadata: adds the new ones, updates

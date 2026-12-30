@@ -217,6 +217,18 @@ fn a_start_reads_the_game_folders_once() {
 }
 
 #[test]
+fn an_empty_library_gets_the_games_of_its_folders_before_the_pc_games() {
+    let (_tmp, s, lists) = on_a_counted_disk();
+    let first = s.import_folders_first().unwrap().unwrap();
+    assert_eq!(first.added, 1);
+    assert!(s.game(actraiser(&s)).unwrap().is_some());
+    assert_eq!(s.import_now().unwrap().unwrap().removed, 0);
+    assert_eq!(s.search("actraiser", 0, 5).unwrap().len(), 1);
+    assert_eq!(lists.load(Ordering::SeqCst), 1, "read once for both");
+    assert!(s.import_folders_first().unwrap().is_none(), "it has games");
+}
+
+#[test]
 fn an_import_after_a_change_reads_the_game_folders_again() {
     let (tmp, s, lists) = on_a_counted_disk();
     s.import_now().unwrap();

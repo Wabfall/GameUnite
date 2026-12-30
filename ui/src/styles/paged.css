@@ -1,15 +1,6 @@
 /* Phones and tablets: a home and a game's page that scroll as one page, a picture at their top
    (decision D54; mock-ups "Salon plus proche d'Apple TV", validated on 2026-12-24). Loaded last.
    A tablet is `data-tablet` on the root: the salon format with a finger for pointer. */
-
-:root[data-format="salon"] {
-  /* A page is as wide as on a 21:9 screen; wider (32:9), it stays in the middle and only the pictures
-     and the rows reach the edges. */
-  --side: max(0px, (100vw - 1720px) / 2);
-  --edge: 44px;
-  --gl: calc(max(var(--edge), env(safe-area-inset-left, 0px)) + var(--side));
-  --gr: calc(max(var(--edge), env(safe-area-inset-right, 0px)) + var(--side));
-}
 /* A TV is read from a couch: no text under 24 px in 1080p, and 29 px for most (D61). A computer's
    screen has the same page; a tablet, in the hands, keeps the sizes as written. */
 /* Some TVs crop the picture: the texts and the covers stay 5 % away from its sides (64 of 1280). */
@@ -231,11 +222,16 @@
 
 /* sideways: the title beside the bar, two whole rows under it */
 :root[data-format="pocket"] .nfeature {
-  align-items: flex-start;
   gap: 8px;
   min-height: calc(122px + env(safe-area-inset-top, 0px));
   padding-top: calc(12px + env(safe-area-inset-top, 0px));
   text-align: left;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: end;
+  align-items: center;
+  column-gap: 14px;
+  /* The line beside Play. */
 }
 :root[data-format="pocket"] .nart {
   inset: 0 0 auto 18%;
@@ -257,14 +253,6 @@
   white-space: nowrap;
   font-size: calc(26px * var(--fs));
   line-height: 1.2;
-}
-/* The line beside Play. */
-:root[data-format="pocket"] .nfeature {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-content: end;
-  align-items: center;
-  column-gap: 14px;
 }
 :root[data-format="pocket"] .nfeature > :is(.hero-logo, .hero-name) {
   grid-column: 1 / -1;
@@ -361,10 +349,6 @@
 }
 
 /* ---------- the home of a TV: the same, over the picture or the video of what is selected ---------- */
-:root[data-format="salon"] {
-  /* The rows start right under Play. */
-  --anchor: calc(var(--anchor-base) - 6.7vh);
-}
 :root[data-format="salon"] .hero {
   height: calc(var(--anchor) - 12px);
   max-width: none;
@@ -560,9 +544,6 @@
 }
 
 /* ---------- bars ---------- */
-:root[data-format="narrow"] {
-  --bnav-h: 76px;
-}
 .bnav {
   position: fixed;
   z-index: 7;
@@ -700,12 +681,6 @@
 .tabs .top-set.dots svg {
   stroke-width: 3.2;
 }
-:root[data-format="pocket"] .top {
-  height: calc(64px + env(safe-area-inset-top, 0px));
-  justify-content: flex-end;
-  gap: 10px;
-  padding-right: max(12px, env(safe-area-inset-right, 0px));
-}
 :root[data-format="pocket"] .top-side {
   position: static;
   order: -1;
@@ -716,10 +691,6 @@
 :root[data-format="pocket"] .tabs {
   gap: 2px;
   padding: 4px;
-}
-:root[data-format="pocket"] :is(.tab, .top-set) {
-  width: 44px;
-  height: 40px;
 }
 :root[data-format="salon"] .tabs {
   padding: 4px;

@@ -484,6 +484,19 @@
     },
     "flycast": {
       "name": "Flycast",
+      "files": {
+        "main": [
+          "emu.cfg"
+        ]
+      },
+      "settings": {
+        "main": {
+          "config": [
+            "rend.AnisotropicFiltering",
+            "rend.Resolution"
+          ]
+        }
+      },
       "android": {
         "components": [
           "com.flycast.emulator/com.flycast.emulator.MainActivity",
@@ -522,6 +535,38 @@
     },
     "melonds": {
       "name": "melonDS",
+      "files": {
+        "main": [
+          "melonDS.toml"
+        ]
+      },
+      "settings": {
+        "main": {
+          "3D": [
+            "Renderer"
+          ],
+          "3D › GL": [
+            "ScaleFactor"
+          ],
+          "Instance0": [
+            "JoystickID"
+          ],
+          "Instance0 › Joystick": [
+            "A",
+            "B",
+            "Down",
+            "L",
+            "Left",
+            "R",
+            "Right",
+            "Select",
+            "Start",
+            "Up",
+            "X",
+            "Y"
+          ]
+        }
+      },
       "options": [
         "-f"
       ],
@@ -991,6 +1036,19 @@
     },
     "vita3k": {
       "name": "Vita3K",
+      "files": {
+        "main": [
+          "config.yml"
+        ]
+      },
+      "settings": {
+        "main": {
+          "": [
+            "anisotropic-filtering",
+            "resolution-multiplier"
+          ]
+        }
+      },
       "options": [
         "-F",
         "-r"

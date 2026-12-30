@@ -13,6 +13,7 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "GameUnite",
         "width": 1600,
         "height": 900,
