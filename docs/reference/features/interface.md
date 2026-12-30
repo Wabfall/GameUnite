@@ -73,6 +73,7 @@ FR: La même app sur un téléphone et sur une télé, dans la langue et les cou
 - **P19** On a TV or a computer no text is in the outer 5 % of the sides, which some TVs crop; only the letters of a long list are drawn there. The safe margins of the settings add to it.
   FR: Sur une télé ou un ordinateur, aucun texte n'est dans les 5 % des bords gauche et droit, que certaines télés rognent ; seules les lettres d'une longue liste y sont. Les marges de sécurité des réglages s'y ajoutent.
   Test: `e2e/tests/formats.spec.ts › on a TV no text is in the outer 5 % of the sides, which some crop`
+  Decisions: D62
 
 ## Out of scope
 

@@ -315,6 +315,13 @@
   color: var(--fg);
   font-size: calc(13px * var(--fs));
 }
+/* Tighter between the wider margins of a TV: the choices stay on one line. */
+:root[data-format="salon"]:not([data-tablet]) .chips.line {
+  gap: 6px;
+}
+:root[data-format="salon"]:not([data-tablet]) .chips.line .chipb {
+  padding: 0 12px;
+}
 :root[data-format] .chips.line .chipb::before {
   content: "";
   position: absolute;

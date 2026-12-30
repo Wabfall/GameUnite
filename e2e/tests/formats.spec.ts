@@ -162,6 +162,10 @@ test.describe("landscape formats", () => {
     await gu.view.locator('.fx[data-sys="snes"]').click();
     await expect(gu.view.locator(".grid .fx").first()).toBeVisible();
     expect(await textsAtTheEdge(gu), "a console").toEqual([]);
+    const tops = await gu.view
+      .locator(".chips.line .chipb")
+      .evaluateAll((all) => all.map((c) => c.getBoundingClientRect().top));
+    expect(new Set(tops).size, "its choices are on one line").toBe(1);
   });
 
   test("with the system's animations reduced, the page takes its new scale at once", async ({ gu }) => {
