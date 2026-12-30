@@ -49,7 +49,7 @@ impl AppState {
                 list.push(core.to_string());
             }
         })?;
-        *locked(&self.sources) = None;
+        self.forget_sources();
         Ok(())
     }
 
@@ -145,7 +145,7 @@ impl AppState {
                 s.emulators.paths.remove(id);
             })?;
         }
-        *locked(&self.sources) = None;
+        self.forget_sources();
         self.run_discovery().map(|_| ())
     }
 
@@ -192,7 +192,7 @@ impl AppState {
         let found = gu_app::discover::run(&self.paths, &self.settings(), &src.rules, src.espath());
         let n = found.candidates.len();
         gu_app::discover::save(&self.paths.emulators_config_dir(), &found)?;
-        *locked(&self.sources) = None;
+        self.forget_sources();
         Ok(n)
     }
 
@@ -215,7 +215,7 @@ impl AppState {
                 s.emulators.paths.remove(id);
             }
         })?;
-        *locked(&self.sources) = None;
+        self.forget_sources();
         Ok(())
     }
 

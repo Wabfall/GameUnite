@@ -268,15 +268,14 @@ fn the_import_reads_a_saf_root_through_the_given_storage() {
         ..Settings::default()
     };
 
-    let (report, _) = gu_app::pipeline::run_import_with_steam(
-        &paths,
+    let src = gu_app::pipeline::load_sources_with(
         &settings,
         home.path(),
-        None,
+        &paths.systems_dir(),
         Arc::new(saf),
-        &[],
-    )
-    .unwrap();
+    );
+    let (report, _) =
+        gu_app::pipeline::run_import_with_steam(&paths, &settings, &src, None, &[]).unwrap();
 
     assert!(report.added >= 2, "games added: {}", report.added);
     let lib = gu_library::Library::open(&paths.db_path()).unwrap();

@@ -47,10 +47,13 @@ So that it does not come back unseen, CI starts the app on 3,000 games for every
 
 The main script went from 1.75 to 0.50 MB: each language and the manual reader (PDF) are files of their own, read when they are used.
 
+### The game folders are read once
+
+Each start listed the library's folders three times: for the folder watcher, for the import, and for the screens after the import (`roots:` lines in the log). Under a millisecond each on this disk, but a network share or Android's storage access framework lists them slowly. The start's import now takes what was just read, and any later import hands what it read to the screens. Fixed on 30 December, after the measures below.
+
 ### Seen, not changed
 
 - The grid is drawn at 50 to 53 images a second where November had 60, with the main thread as free as before: the time goes into drawing, by the processor in this bench. A PC with a graphics card keeps 60 (below).
-- Each start resolves the library roots three times (`roots:` lines in the log, under a millisecond each here). On a network share or Android's storage access framework, each one lists folders again.
 - The home's backdrops (1280 px) add up in the compositor's image cache while browsing, purgeable.
 
 ## 27 December 2026, Windows with a graphics card

@@ -290,12 +290,12 @@ impl AppState {
         let appid = p.path.split(':').nth(1).unwrap_or_default();
         if let Some(app) = p.path.strip_prefix("epic:") {
             self.tool_uninstall(gu_pcgames::Store::Epic, app)?;
-            *locked(&self.sources) = None;
+            self.forget_sources();
             return Ok(());
         }
         if let Some(app) = p.path.strip_prefix("gog:") {
             self.tool_uninstall(gu_pcgames::Store::Gog, app)?;
-            *locked(&self.sources) = None;
+            self.forget_sources();
             return Ok(());
         }
         let uri = if p.path.starts_with("steam:") {

@@ -64,7 +64,7 @@ impl AppState {
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
     pub fn set_storage(&self, storage: Arc<dyn Storage>) {
         *locked(&self.platform.storage) = storage;
-        *locked(&self.sources) = None;
+        self.forget_sources();
     }
 
     pub fn storage(&self) -> Arc<dyn Storage> {

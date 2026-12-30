@@ -81,14 +81,20 @@ impl AppState {
             }
         }
         let settings = self.settings();
+        // The start's import takes the folders the app has just read for itself; every other one
+        // comes from a change and reads them again.
+        let src = if locked(&self.import.last).is_none() {
+            self.sources()
+        } else {
+            self.read_sources_again()
+        };
         let http = self.http().ok();
         let apps = self.android_app_entries(&settings);
         let result = gu_app::pipeline::run_import_with_steam(
             &self.paths,
             &settings,
-            &self.home,
+            &src,
             http.as_deref(),
-            self.storage(),
             &apps,
         );
         let (report, warnings) = result?;
@@ -96,7 +102,6 @@ impl AppState {
             tracing::warn!("import: {w}");
         }
         *locked(&self.import.warnings) = warnings;
-        *locked(&self.sources) = None;
         self.sync_remote_hosts();
         Ok(report)
     }

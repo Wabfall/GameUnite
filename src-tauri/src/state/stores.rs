@@ -48,7 +48,7 @@ impl AppState {
             gu_core::time::now(),
         ) {
             Ok(n) => {
-                *locked(&self.sources) = None;
+                self.forget_sources();
                 Ok(n)
             }
             Err(e) => {
@@ -60,7 +60,7 @@ impl AppState {
 
     pub fn steam_disconnect(&self) -> anyhow::Result<()> {
         gu_app::stores::disconnect_steam(&self.paths.cache_dir, self.platform.secrets.as_ref())?;
-        *locked(&self.sources) = None;
+        self.forget_sources();
         Ok(())
     }
 
@@ -106,7 +106,7 @@ impl AppState {
                 .join("\n");
             anyhow::bail!("sign-in failed: {text}");
         }
-        *locked(&self.sources) = None;
+        self.forget_sources();
         gu_app::stores::forget_tools(&self.paths.cache_dir);
         gu_app::stores::forget_updates(&self.paths.cache_dir);
         self.refresh_tool_lists();
@@ -117,7 +117,7 @@ impl AppState {
         let id = Self::tool_id(store)?;
         let tool = gu_app::store_auth::tool_exe(&self.paths, id);
         gu_app::store_auth::disconnect(store, tool.as_deref(), &self.paths)?;
-        *locked(&self.sources) = None;
+        self.forget_sources();
         Ok(())
     }
 

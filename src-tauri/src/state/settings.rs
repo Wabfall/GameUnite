@@ -42,7 +42,7 @@ impl AppState {
     ) -> anyhow::Result<Settings> {
         self.require_full()?;
         let next = self.update_settings(f)?;
-        *locked(&self.sources) = None;
+        self.forget_sources();
         Ok(next)
     }
 
@@ -173,7 +173,7 @@ impl AppState {
                 Effect::Autostart => self.sync_autostart(),
                 Effect::Restriction => self.restrict(modes::restriction(&self.settings())),
                 Effect::Reimport => {
-                    *locked(&self.sources) = None;
+                    self.forget_sources();
                     reimport = true;
                 }
                 // The commands call `remote::sync` once the settings are saved.
