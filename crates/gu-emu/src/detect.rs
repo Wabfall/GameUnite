@@ -278,7 +278,15 @@ impl Detected {
         let f = self.def.file(role)?;
         let game = game.filter(|g| !g.is_empty());
         let mut all = Vec::with_capacity(f.rel.len() * 2);
+        // `mac:` names what the file is called on a Mac, where the others do not exist.
+        let mac = f.rel.iter().any(|r| r.starts_with("mac:"))
+            && self.root.to_string_lossy().contains("/Library/");
         for r in f.rel {
+            let r = match r.strip_prefix("mac:") {
+                Some(name) if mac => name,
+                None if !mac => r,
+                _ => continue,
+            };
             let r = if r.contains("{GAME}") {
                 let Some(g) = game else {
                     continue;
@@ -599,6 +607,23 @@ mod tests {
         .unwrap();
         assert_eq!(d.root, PathBuf::from("/home/u/.config/PCSX2"));
         assert_eq!(d.layout, Layout::Installed);
+
+        // ScummVM has another file on a Mac.
+        let d = detect_on(
+            Path::new("/Applications/ScummVM.app/Contents/MacOS/scummvm"),
+            &f,
+            HostOs::MacOs,
+        )
+        .unwrap();
+        assert_eq!(
+            d.file_path_in("main", &f).unwrap(),
+            PathBuf::from("/home/u/Library/Preferences/ScummVM Preferences")
+        );
+        let d = detect_on(Path::new("/usr/bin/scummvm"), &f, HostOs::Other).unwrap();
+        assert_eq!(
+            d.file_path_in("main", &f).unwrap(),
+            PathBuf::from("/home/u/.config/scummvm/scummvm.ini")
+        );
 
         // openMSX has its folder in the home folder, the Flatpak too.
         for exe in [

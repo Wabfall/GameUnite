@@ -382,7 +382,11 @@ fn contracts() -> Contracts {
                 .files
                 .iter()
                 .map(|f| {
-                    let names = f.rel.iter().map(|r| r.replace('\\', "/")).collect();
+                    let names = f
+                        .rel
+                        .iter()
+                        .map(|r| r.trim_start_matches("mac:").replace('\\', "/"))
+                        .collect();
                     (f.role.to_string(), names)
                 })
                 .collect(),

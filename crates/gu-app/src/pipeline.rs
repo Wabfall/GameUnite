@@ -1046,6 +1046,29 @@ pub fn run_import_with_steam(
     android: &[AppEntry],
 ) -> anyhow::Result<(ImportReport, Vec<String>)> {
     let started = std::time::Instant::now();
+    let pc = pc_games(paths, settings, src, http);
+    tracing::info!("import: PC games in {} ms", started.elapsed().as_millis());
+    import_with(paths, settings, src, &pc, android)
+}
+
+/// The games of the folders alone. On Windows they are read in a fraction of the time the PC games
+/// take, which are looked for all over the disk: an empty library shows them first.
+pub fn run_import_of_folders(
+    paths: &AppPaths,
+    settings: &Settings,
+    src: &Sources,
+    android: &[AppEntry],
+) -> anyhow::Result<(ImportReport, Vec<String>)> {
+    import_with(paths, settings, src, &[], android)
+}
+
+/// The games of the stores and of this computer's folders, as the settings want them.
+fn pc_games(
+    paths: &AppPaths,
+    settings: &Settings,
+    src: &Sources,
+    http: Option<&dyn gu_http::Http>,
+) -> Vec<PcGame> {
     let pc_settings = &settings.pc_games;
     let owned = if pc_settings.show_owned && pc_settings.steam {
         let steam_dir = gu_pcgames::platform::steam_dir().unwrap_or_default();
@@ -1058,10 +1081,15 @@ pub fn run_import_with_steam(
     pc.extend(pc_settings.custom());
     if pc_settings.local && !cfg!(target_os = "android") {
         // Before the exclusions: a game hidden from its store does not come back by its folder.
+        let stores = std::time::Instant::now();
         let places = gu_pcgames::platform::local_places(&pc);
         let host = gu_pcgames::local::Host::current();
         let more = local_games(src, &places, &pc, host);
         pc.extend(more);
+        tracing::info!(
+            "import: games of this computer's folders in {} ms",
+            stores.elapsed().as_millis()
+        );
     }
     pc.retain(|g| {
         (pc_settings.show_owned || g.installed) && !pc_settings.exclude.contains(&g.key())
@@ -1072,13 +1100,23 @@ pub fn run_import_with_steam(
         &paths.steam_cache_dir(),
         settings.language.as_deref(),
     );
-    let pc_done = started.elapsed();
+    pc
+}
+
+fn import_with(
+    paths: &AppPaths,
+    settings: &Settings,
+    src: &Sources,
+    pc: &[PcGame],
+    android: &[AppEntry],
+) -> anyhow::Result<(ImportReport, Vec<String>)> {
+    let started = std::time::Instant::now();
     let mut discs = DiscCache::load(&paths.cache_dir.join("discs.json"));
     let (batch, more) = build_batch_with_android(
         src,
-        &pc,
+        pc,
         android,
-        pc_settings.hide_esde_duplicates,
+        settings.pc_games.hide_esde_duplicates,
         &paths.media_dir(),
         &mut discs,
     );
@@ -1102,9 +1140,8 @@ pub fn run_import_with_steam(
     let days = i64::from(settings.library.purge_missing_after_days);
     report.purged = lib.purge_missing(now - days * 86_400)?;
     tracing::info!(
-        "import: PC games in {} ms, folders in {} ms, library in {} ms",
-        pc_done.as_millis(),
-        (read_done - pc_done).as_millis(),
+        "import: folders in {} ms, library in {} ms",
+        read_done.as_millis(),
         (started.elapsed() - read_done).as_millis()
     );
     Ok((report, warnings))

@@ -225,6 +225,10 @@ impl Preparer {
             if let Err(e) = skip_assistant(det, &gu_emu::RealDirs) {
                 report.errors.push(e);
             }
+            #[cfg(target_os = "macos")]
+            if det.def.id == "sameboy" {
+                answer_sameboy();
+            }
         }
         if !managed.asked {
             report.ask = Some(det.def.id.to_string());
@@ -315,6 +319,23 @@ fn skip_assistant(det: &Detected, env: &dyn gu_emu::DirEnv) -> Result<(), String
         return Ok(());
     }
     gu_emu::apply::write_atomic(&path, &doc.render()).map_err(|e| told(e.to_string()))
+}
+
+/// SameBoy for Mac asks about updates on top of its first game, and keeps the answer in the
+/// system's preferences. GameUnite updates it.
+#[cfg(target_os = "macos")]
+fn answer_sameboy() {
+    let defaults = |args: &[&str]| {
+        std::process::Command::new("/usr/bin/defaults")
+            .args(args)
+            .output()
+            .is_ok_and(|o| o.status.success())
+    };
+    const APP: &str = "com.github.liji32.sameboy";
+    const ASKED: &str = "GBAskedAutoUpdates";
+    if !defaults(&["read", APP, ASKED]) && !defaults(&["write", APP, ASKED, "-bool", "true"]) {
+        tracing::warn!("SameBoy will ask about updates");
+    }
 }
 
 /// Text of a report for the command line.

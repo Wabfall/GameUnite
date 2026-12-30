@@ -135,6 +135,7 @@ fn android_boot(app: &tauri::App) -> anyhow::Result<()> {
 #[allow(clippy::too_many_lines)]
 pub fn run() {
     let started = std::time::Instant::now();
+    let (page_loaded, page_is_loaded) = std::sync::mpsc::channel();
     #[cfg(desktop)]
     let args: Vec<String> = std::env::args().skip(1).collect();
     #[cfg(desktop)]
@@ -439,6 +440,7 @@ pub fn run() {
         ])
         .on_page_load(move |_, page| {
             if page.event() == tauri::webview::PageLoadEvent::Finished {
+                let _ = page_loaded.send(());
                 tracing::info!("start: page in {} ms", started.elapsed().as_millis());
             }
         })
@@ -449,7 +451,7 @@ pub fn run() {
             let handle = app.handle().clone();
             // Before the window, whose web view takes seconds the very first time on Windows: the
             // games are read meanwhile.
-            commands::library::start_import(handle.clone());
+            commands::library::first_import(handle.clone(), page_is_loaded);
             for window in &app.config().app.windows {
                 tauri::WebviewWindowBuilder::from_config(app, window)?.build()?;
             }
