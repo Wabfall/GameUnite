@@ -173,18 +173,10 @@ pub fn merge(
     for (i, id, system, rel) in &matched {
         let g = &snap.games[*i];
         let detail = lib.game(*id)?.context("the matched game vanished")?;
-        let existing: HashSet<MediaKind> = detail.summary.media.iter().copied().collect();
         let mut media = Vec::new();
         for (kind, src) in &g.media {
             let key = (*id, *kind);
-            if existing.contains(kind) || planned.contains(&key) {
-                continue;
-            }
-            if !src.is_file() {
-                warn(
-                    &mut warnings,
-                    format!("media file not found: {}", src.display()),
-                );
+            if detail.summary.media.contains(kind) || planned.contains(&key) {
                 continue;
             }
             let ext = src
@@ -192,18 +184,8 @@ pub fn merge(
                 .map(|e| e.to_string_lossy().into_owned())
                 .unwrap_or_default();
             let target = media_target(media_dir, system, rel, detail.is_dir, *kind, &ext);
-            if !dry_run {
-                match std::fs::read(src) {
-                    Ok(bytes) => store_media(&target, &bytes)
-                        .with_context(|| format!("copying {}", src.display()))?,
-                    Err(e) => {
-                        warn(
-                            &mut warnings,
-                            format!("cannot read media {}: {e}", src.display()),
-                        );
-                        continue;
-                    }
-                }
+            if !copy_media(src, &target, dry_run, &mut warnings)? {
+                continue;
             }
             planned.insert(key);
             media.push((*kind, target));
@@ -212,53 +194,10 @@ pub fn merge(
             .iter()
             .filter(|(kind, _)| *kind == MediaKind::Cover)
             .count();
-        games.push(FrontendGame {
-            id: *id,
-            fields: ScrapedFields {
-                name: g.name.clone(),
-                description: g.description.clone(),
-                release_date: g.release_date.clone(),
-                developer: g.developer.clone(),
-                publisher: g.publisher.clone(),
-                genre: g.genre.clone(),
-                players: g.players,
-                rating: g.rating,
-                age_rating: None,
-            },
-            favorite: g.favorite,
-            play_count: g.play_count,
-            playtime_s: g.playtime_s,
-            last_played: g.last_played,
-            media,
-        });
+        games.push(frontend_game(*id, g, media));
     }
 
-    let mut collections = Vec::new();
-    for c in &snap.collections {
-        let mut ids = Vec::new();
-        for file in &c.files {
-            if let Some(id) = match_game(lib, dirs, file)? {
-                if !ids.contains(&id) {
-                    ids.push(id);
-                }
-            }
-        }
-        if ids.is_empty() {
-            warn(
-                &mut warnings,
-                format!(
-                    "collection '{}' has no game in the library; not created",
-                    c.name
-                ),
-            );
-            continue;
-        }
-        collections.push(FrontendCollection {
-            name: c.name.clone(),
-            games: ids,
-        });
-    }
-
+    let collections = collections_of(lib, dirs, snap, &mut warnings)?;
     let merged = lib.merge_frontend(&games, &collections, dry_run)?;
     report.matched = merged.matched;
     report.updated_fields = merged.updated_fields;
@@ -271,4 +210,87 @@ pub fn merge(
     }
     report.warnings = warnings;
     Ok(report)
+}
+
+/// Copies a picture or a video of the other frontend; `false`, with a warning, without its file.
+fn copy_media(
+    src: &Path,
+    target: &Path,
+    dry_run: bool,
+    warnings: &mut Vec<String>,
+) -> anyhow::Result<bool> {
+    if !src.is_file() {
+        let line = format!("media file not found: {}", src.display());
+        warn(warnings, line);
+        return Ok(false);
+    }
+    if dry_run {
+        return Ok(true);
+    }
+    match std::fs::read(src) {
+        Ok(bytes) => {
+            store_media(target, &bytes).with_context(|| format!("copying {}", src.display()))?;
+            Ok(true)
+        }
+        Err(e) => {
+            let line = format!("cannot read media {}: {e}", src.display());
+            warn(warnings, line);
+            Ok(false)
+        }
+    }
+}
+
+fn frontend_game(id: GameId, g: &ExtGame, media: Vec<(MediaKind, PathBuf)>) -> FrontendGame {
+    FrontendGame {
+        id,
+        fields: ScrapedFields {
+            name: g.name.clone(),
+            description: g.description.clone(),
+            release_date: g.release_date.clone(),
+            developer: g.developer.clone(),
+            publisher: g.publisher.clone(),
+            genre: g.genre.clone(),
+            players: g.players,
+            rating: g.rating,
+            age_rating: None,
+        },
+        favorite: g.favorite,
+        play_count: g.play_count,
+        playtime_s: g.playtime_s,
+        last_played: g.last_played,
+        media,
+    }
+}
+
+/// The other frontend's collections, with the games found here; an empty one is left out.
+fn collections_of(
+    lib: &Library,
+    dirs: &[SystemDir],
+    snap: &Snapshot,
+    warnings: &mut Vec<String>,
+) -> anyhow::Result<Vec<FrontendCollection>> {
+    let mut collections = Vec::new();
+    for c in &snap.collections {
+        let mut ids = Vec::new();
+        for file in &c.files {
+            if let Some(id) = match_game(lib, dirs, file)? {
+                if !ids.contains(&id) {
+                    ids.push(id);
+                }
+            }
+        }
+        if ids.is_empty() {
+            let line = format!(
+                "collection '{}' has no game in the library; not created",
+                c.name
+            );
+            warn(warnings, line);
+            continue;
+        }
+        collections.push(FrontendCollection {
+            name: c.name.clone(),
+            games: ids,
+        });
+    }
+    Ok(collections)
 }

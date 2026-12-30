@@ -2,7 +2,7 @@
 
 use crate::android_apps::{self, AppEntry};
 use crate::misplaced::{self, DiscCache};
-use crate::roots::{self, SystemDir};
+use crate::roots::{self, LibraryRoot, SystemDir};
 use crate::settings::Settings;
 use gu_core::{AppPaths, FsStorage, GameMeta, Loc, MediaKind, Storage, SystemInfo};
 use gu_esde::collections::read_collections;
@@ -187,48 +187,21 @@ pub fn load_sources_with(
             )
         })
         .unwrap_or_default();
+    let expand = |dir: &str| expand_path(dir, espath.as_deref(), home);
     let rom_root = settings
         .rom_dir
         .clone()
-        .or_else(|| {
-            esde_settings
-                .rom_directory
-                .as_deref()
-                .map(|r| expand_path(r, espath.as_deref(), home))
-        })
+        .or_else(|| esde_settings.rom_directory.as_deref().map(expand))
         .unwrap_or_else(|| gu_core::paths::default_rom_root(gu_core::platform::current(), home));
     let media_root = esde_settings
         .media_directory
         .as_deref()
-        .map(|m| expand_path(m, espath.as_deref(), home))
+        .map(expand)
         .or_else(|| data_dir.as_ref().map(|d| d.join("downloaded_media")))
         .unwrap_or_else(|| home.join("ES-DE/downloaded_media"));
 
-    let bundled = location.as_ref().and_then(EsdeLocation::systems_dir);
-    let custom_systems = data_dir
-        .as_ref()
-        .and_then(|d| {
-            read_xml(
-                &d.join("custom_systems/es_systems.xml"),
-                parse_systems,
-                &mut warnings,
-            )
-        })
-        .unwrap_or_default();
     let platform = gu_core::platform::current();
-    let custom: Vec<SystemOverride> = custom_systems
-        .iter()
-        .map(|d| SystemOverride::from_esde(d, platform))
-        .collect();
-    let (user, more) = gu_systems::overrides::load_dir(systems_dir);
-    warnings.extend(more);
-    let (catalog, system_sources) = gu_systems::overrides::merge(
-        gu_systems::catalog().systems.clone(),
-        &[
-            (gu_systems::Source::Esde, custom),
-            (gu_systems::Source::Override, user),
-        ],
-    );
+    let (catalog, system_sources) = merged_systems(data_dir.as_deref(), systems_dir, &mut warnings);
     // A system without a command for this platform is not offered (hidden, not removed:
     // another platform may launch it, and user overrides can add a command later).
     let systems = catalog
@@ -248,67 +221,12 @@ pub fn load_sources_with(
         &merged,
         &settings.library.folder_systems,
     );
-    // What the roots gave, for the log (Android release builds can only be read through it).
-    tracing::info!(
-        "roots: {} ({}), {} system folders ({}), {} unknown folders, {} unrecognised files",
-        roots.len(),
-        roots
-            .iter()
-            .map(|r| format!(
-                "{}{}",
-                r.path.display(),
-                if r.tree.is_some() { " [SAF]" } else { "" }
-            ))
-            .collect::<Vec<_>>()
-            .join(", "),
-        resolved.dirs.len(),
-        resolved
-            .dirs
-            .iter()
-            .map(|d| d.system.as_str())
-            .collect::<std::collections::BTreeSet<_>>()
-            .into_iter()
-            .collect::<Vec<_>>()
-            .join(" "),
-        resolved.unknown_folders.len(),
-        resolved.unrecognised.len(),
-    );
-    let mut unrecognised = Vec::new();
-    for path in &resolved.unknown_folders {
-        if let Some(root) = roots.iter().rev().find(|r| path.starts_with(&r.path)) {
-            unrecognised.push((root.id.clone(), path.clone(), true, None));
-        }
-    }
-    for path in &resolved.unrecognised {
-        if let Some(root) = roots.iter().rev().find(|r| path.starts_with(&r.path)) {
-            unrecognised.push((root.id.clone(), path.clone(), false, None));
-        }
-    }
-    unrecognised.retain(|(_, path, _, _)| {
-        let text = path.to_string_lossy();
-        !settings.library.ignored.iter().any(|i| i == &text)
-    });
+    log_roots(&roots, &resolved);
+    let unrecognised = unrecognised_in(&roots, &resolved, &settings.library.ignored);
     let dirs = resolved.dirs;
 
-    let mut rules = parse_find_rules(gu_systems::find_rules_xml(platform)).unwrap_or_default();
-    if let Some(esde_rules) = bundled.as_ref().and_then(|d| {
-        read_xml(
-            &d.join("es_find_rules.xml"),
-            parse_find_rules,
-            &mut warnings,
-        )
-    }) {
-        layer_rules(&mut rules, esde_rules, false);
-    }
-    if let Some(custom_rules) = data_dir.as_ref().and_then(|d| {
-        read_xml(
-            &d.join("custom_systems/es_find_rules.xml"),
-            parse_find_rules,
-            &mut warnings,
-        )
-    }) {
-        layer_rules(&mut rules, custom_rules, true);
-    }
+    let bundled = location.as_ref().and_then(EsdeLocation::systems_dir);
+    let rules = find_rules(bundled.as_deref(), data_dir.as_deref(), &mut warnings);
 
     // Only the default folder when it is the one read: once the player picked folders, a
     // missing default (always the case on Android) says nothing.
@@ -331,6 +249,95 @@ pub fn load_sources_with(
         retroarch_cores: settings.emulators.retroarch_cores.clone(),
         warnings,
     }
+}
+
+/// The catalogue under ES-DE's custom systems, themselves under the player's own files.
+fn merged_systems(
+    esde_data: Option<&Path>,
+    systems_dir: &Path,
+    warnings: &mut Vec<String>,
+) -> (Vec<gu_systems::System>, HashMap<String, gu_systems::Source>) {
+    let platform = gu_core::platform::current();
+    let custom: Vec<SystemOverride> = esde_data
+        .and_then(|d| {
+            let file = d.join("custom_systems/es_systems.xml");
+            read_xml(&file, parse_systems, warnings)
+        })
+        .unwrap_or_default()
+        .iter()
+        .map(|d| SystemOverride::from_esde(d, platform))
+        .collect();
+    let (user, more) = gu_systems::overrides::load_dir(systems_dir);
+    warnings.extend(more);
+    gu_systems::overrides::merge(
+        gu_systems::catalog().systems.clone(),
+        &[
+            (gu_systems::Source::Esde, custom),
+            (gu_systems::Source::Override, user),
+        ],
+    )
+}
+
+/// What the roots gave, for the log (Android release builds can only be read through it).
+fn log_roots(roots: &[LibraryRoot], resolved: &roots::Resolved) {
+    let folders: Vec<String> = roots
+        .iter()
+        .map(|r| {
+            let saf = if r.tree.is_some() { " [SAF]" } else { "" };
+            format!("{}{saf}", r.path.display())
+        })
+        .collect();
+    let systems: std::collections::BTreeSet<&str> =
+        resolved.dirs.iter().map(|d| d.system.as_str()).collect();
+    let systems: Vec<&str> = systems.into_iter().collect();
+    tracing::info!(
+        "roots: {} ({}), {} system folders ({}), {} unknown folders, {} unrecognised files",
+        roots.len(),
+        folders.join(", "),
+        resolved.dirs.len(),
+        systems.join(" "),
+        resolved.unknown_folders.len(),
+        resolved.unrecognised.len(),
+    );
+}
+
+/// What the scan could not recognise, without what the player ignores.
+fn unrecognised_in(
+    roots: &[LibraryRoot],
+    resolved: &roots::Resolved,
+    ignored: &[String],
+) -> Vec<UnrecognisedEntry> {
+    let folders = resolved.unknown_folders.iter().map(|p| (p, true));
+    let files = resolved.unrecognised.iter().map(|p| (p, false));
+    folders
+        .chain(files)
+        .filter(|(path, _)| {
+            let text = path.to_string_lossy();
+            !ignored.iter().any(|i| *i == text)
+        })
+        .filter_map(|(path, is_dir)| {
+            let root = roots.iter().rev().find(|r| path.starts_with(&r.path))?;
+            Some((root.id.clone(), path.clone(), is_dir, None))
+        })
+        .collect()
+}
+
+/// Where the emulators are looked for: GameUnite's rules, then ES-DE's, then the player's.
+fn find_rules(
+    bundled: Option<&Path>,
+    esde_data: Option<&Path>,
+    warnings: &mut Vec<String>,
+) -> FindRules {
+    let platform = gu_core::platform::current();
+    let mut rules = parse_find_rules(gu_systems::find_rules_xml(platform)).unwrap_or_default();
+    let esde = bundled.map(|d| d.join("es_find_rules.xml"));
+    let custom = esde_data.map(|d| d.join("custom_systems/es_find_rules.xml"));
+    for (file, first) in [(esde, false), (custom, true)] {
+        if let Some(more) = file.and_then(|f| read_xml(&f, parse_find_rules, warnings)) {
+            layer_rules(&mut rules, more, first);
+        }
+    }
+    rules
 }
 
 /// File name without its extension; a folder game keeps its full name unless its

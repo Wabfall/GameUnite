@@ -379,76 +379,27 @@ pub fn resolve(
     }
 
     // Check variables before inserting paths, which may contain `%`.
-    for m in RE_VAR.find_iter(&t) {
-        if !KNOWN.contains(&m.as_str()) {
-            return Err(LaunchError::UnknownVariable(m.as_str().to_string()));
-        }
-    }
-    if let Some(raw) = &start_raw {
-        if let Some(m) = RE_VAR.find_iter(raw).find(|m| !KNOWN.contains(&m.as_str())) {
+    for text in std::iter::once(&t).chain(&start_raw) {
+        if let Some(m) = RE_VAR
+            .find_iter(text)
+            .find(|m| !KNOWN.contains(&m.as_str()))
+        {
             return Err(LaunchError::UnknownVariable(m.as_str().to_string()));
         }
     }
 
     let rom = ctx.system_dir.join(ctx.game_path);
-    let rom_s = path_str(&rom);
-    // With `%ESCAPESPECIALS%` the command goes through `cmd /C`, which strips the outer
-    // pair of quotes: the path is quoted twice and left unescaped.
-    let rom_cmd = if escape {
-        format!("\"\"{rom_s}\"\"")
-    } else {
-        quote(&rom_s)
-    };
-    let game_dir = rom.parent().map(path_str).unwrap_or_default();
-    let entry_dir = ctx
-        .entry_dir
-        .map(path_str)
-        .unwrap_or_else(|| game_dir.clone());
-    let base = rom
-        .file_stem()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    let file = rom
-        .file_name()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    let emu_dir = emulator
-        .as_ref()
-        .and_then(|f| f.path.parent())
-        .map(path_str);
-
-    let subst = |s: &str| -> Result<String, LaunchError> {
-        let mut out = s.to_string();
-        if out.contains("%EMUDIR%") {
-            let d = emu_dir
-                .as_ref()
-                .ok_or(LaunchError::NeedsEmulator("%EMUDIR%"))?;
-            out = put(&out, "%EMUDIR%", d, true);
-        }
-        if out.contains("%ESPATH%") {
-            let p = ctx.espath.ok_or(LaunchError::MissingEsPath)?;
-            out = put(&out, "%ESPATH%", &path_str(p), false);
-        }
-        out = put(&out, "%ROMPATH%", &path_str(ctx.rom_root), false);
-        out = put(&out, "%GAMEDIRRAW%", &game_dir, false);
-        out = put(&out, "%GAMEENTRYDIR%", &entry_dir, true);
-        out = put(&out, "%GAMEDIR%", &game_dir, true);
-        out = put(&out, "%BASENAME%", &base, false);
-        out = put(&out, "%FILENAME%", &file, false);
-        out = put(&out, "%ROMRAW%", &rom_s, false);
-        if cfg!(windows) {
-            out = out.replace("%ROM%", &rom_cmd);
-        } else {
-            out = put(&out, "%ROM%", &rom_s, true);
-        }
-        Ok(out)
-    };
-
-    let mut line = subst(&t)?;
+    let names = Names::of(
+        ctx,
+        &rom,
+        emulator.as_ref().map(|f| f.path.as_path()),
+        escape,
+    );
+    let mut line = names.put_in(&t)?;
     if line.contains(INJECT_MARK) {
         let injected = match &inject_raw {
             Some(raw) => {
-                let name = start_dir_of(&subst(raw)?, None);
+                let name = start_dir_of(&names.put_in(raw)?, None);
                 std::fs::read_to_string(rom.parent().unwrap_or(Path::new("")).join(&name))
                     .map(|c| c.split_whitespace().collect::<Vec<_>>().join(" "))
                     .unwrap_or_default()
@@ -462,12 +413,12 @@ pub fn resolve(
         // ES-DE's `%ENABLESHORTCUTS%`: a shortcut in the ROM folder (an `.app` bundle on macOS)
         // is opened by the system instead of being run by the shell. `open -W` waits for it to
         // quit, so play time and the return to GameUnite work.
-        command_line = format!("open -W -a {}", quote(&rom_s));
+        command_line = format!("open -W -a {}", quote(&names.rom));
     }
     let (program, args) = split_program(&command_line)?;
     let home = env.home();
     let start_dir = match start_raw {
-        Some(raw) => Some(start_dir_of(&subst(&raw)?, home.as_deref())),
+        Some(raw) => Some(start_dir_of(&names.put_in(&raw)?, home.as_deref())),
         None => None,
     };
     Ok(Resolved {
@@ -481,6 +432,78 @@ pub fn resolve(
         core,
         command_line,
     })
+}
+
+/// What the variables of a command stand for, for one game.
+struct Names<'a> {
+    rom: String,
+    /// `%ROM%` on Windows, quoted.
+    rom_quoted: String,
+    game_dir: String,
+    entry_dir: String,
+    base: String,
+    file: String,
+    emu_dir: Option<String>,
+    rom_root: String,
+    espath: Option<&'a Path>,
+}
+
+impl<'a> Names<'a> {
+    fn of(ctx: &LaunchContext<'a>, rom: &Path, emulator: Option<&Path>, escape: bool) -> Self {
+        let text = |s: Option<&std::ffi::OsStr>| {
+            s.map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_default()
+        };
+        let rom_s = path_str(rom);
+        let game_dir = rom.parent().map(path_str).unwrap_or_default();
+        Self {
+            // With `%ESCAPESPECIALS%` the command goes through `cmd /C`, which strips the outer
+            // pair of quotes: the path is quoted twice and left unescaped.
+            rom_quoted: if escape {
+                format!("\"\"{rom_s}\"\"")
+            } else {
+                quote(&rom_s)
+            },
+            rom: rom_s,
+            entry_dir: ctx
+                .entry_dir
+                .map(path_str)
+                .unwrap_or_else(|| game_dir.clone()),
+            game_dir,
+            base: text(rom.file_stem()),
+            file: text(rom.file_name()),
+            emu_dir: emulator.and_then(Path::parent).map(path_str),
+            rom_root: path_str(ctx.rom_root),
+            espath: ctx.espath,
+        }
+    }
+
+    fn put_in(&self, s: &str) -> Result<String, LaunchError> {
+        let mut out = s.to_string();
+        if out.contains("%EMUDIR%") {
+            let d = self
+                .emu_dir
+                .as_ref()
+                .ok_or(LaunchError::NeedsEmulator("%EMUDIR%"))?;
+            out = put(&out, "%EMUDIR%", d, true);
+        }
+        if out.contains("%ESPATH%") {
+            let p = self.espath.ok_or(LaunchError::MissingEsPath)?;
+            out = put(&out, "%ESPATH%", &path_str(p), false);
+        }
+        out = put(&out, "%ROMPATH%", &self.rom_root, false);
+        out = put(&out, "%GAMEDIRRAW%", &self.game_dir, false);
+        out = put(&out, "%GAMEENTRYDIR%", &self.entry_dir, true);
+        out = put(&out, "%GAMEDIR%", &self.game_dir, true);
+        out = put(&out, "%BASENAME%", &self.base, false);
+        out = put(&out, "%FILENAME%", &self.file, false);
+        out = put(&out, "%ROMRAW%", &self.rom, false);
+        Ok(if cfg!(windows) {
+            out.replace("%ROM%", &self.rom_quoted)
+        } else {
+            put(&out, "%ROM%", &self.rom, true)
+        })
+    }
 }
 
 #[cfg(test)]
