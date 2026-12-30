@@ -195,6 +195,32 @@ pub fn start_import(app: AppHandle) {
     import_in_background(app, false);
 }
 
+/// The import of a start. An empty library first gets the games of its folders; the rest waits for
+/// the page: on Windows, looking for the PC games keeps the disk busy while the web view opens.
+pub fn first_import(app: AppHandle, page: std::sync::mpsc::Receiver<()>) {
+    std::thread::spawn(move || {
+        match app.state::<AppState>().import_folders_first() {
+            Ok(Some(r)) if r.added > 0 => {
+                tracing::info!("import: +{} from the folders", r.added);
+                let _ = app.emit(
+                    "library_changed",
+                    LibraryChanged {
+                        ok: true,
+                        added: r.added,
+                        updated: 0,
+                        removed: 0,
+                        error: None,
+                    },
+                );
+            }
+            Ok(_) => {}
+            Err(e) => tracing::warn!("first import: {e:#}"),
+        }
+        let _ = page.recv_timeout(std::time::Duration::from_secs(20));
+        import_in_background(app, false);
+    });
+}
+
 /// Android, back in front: the ROM folders may have changed. The interface only hears of it
 /// when they did.
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]

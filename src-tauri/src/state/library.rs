@@ -45,6 +45,23 @@ impl AppState {
         }
     }
 
+    /// The very first import, for an empty library: the games of the folders, without waiting for
+    /// those of the computer. `None` when the library has games, or when an import is running.
+    pub fn import_folders_first(&self) -> anyhow::Result<Option<ImportReport>> {
+        if self.readers.get().has_games()? || self.import.running.swap(true, Ordering::SeqCst) {
+            return Ok(None);
+        }
+        let settings = self.settings();
+        let result = gu_app::pipeline::run_import_of_folders(
+            &self.paths,
+            &settings,
+            &self.sources(),
+            &self.android_app_entries(&settings),
+        );
+        self.import.running.store(false, Ordering::SeqCst);
+        Ok(Some(result?.0))
+    }
+
     pub fn import_running(&self) -> bool {
         self.import.running.load(Ordering::SeqCst)
     }

@@ -685,6 +685,12 @@ impl Library {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// Whether anything was ever imported, missing and hidden games included.
+    pub fn has_games(&self) -> Result<bool> {
+        let sql = "SELECT EXISTS(SELECT 1 FROM games)";
+        Ok(self.conn.query_row(sql, [], |r| r.get(0))?)
+    }
+
     pub fn count_games(&self, q: &GameQuery) -> Result<i64> {
         let e = self.effective(q)?;
         let (join, cond, params) =

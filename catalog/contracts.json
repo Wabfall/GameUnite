@@ -21,6 +21,13 @@
         }
       }
     },
+    "ares": {
+      "name": "ares",
+      "options": [
+        "--fullscreen",
+        "--system"
+      ]
+    },
     "azahar": {
       "name": "Azahar",
       "files": {
@@ -120,6 +127,9 @@
       },
       "settings": {
         "main": {
+          "content": [
+            "macos_disclaimer"
+          ],
           "content › Graphic": [
             "AsyncCompile",
             "api"
@@ -474,6 +484,19 @@
     },
     "flycast": {
       "name": "Flycast",
+      "files": {
+        "main": [
+          "emu.cfg"
+        ]
+      },
+      "settings": {
+        "main": {
+          "config": [
+            "rend.AnisotropicFiltering",
+            "rend.Resolution"
+          ]
+        }
+      },
       "android": {
         "components": [
           "com.flycast.emulator/com.flycast.emulator.MainActivity",
@@ -512,6 +535,38 @@
     },
     "melonds": {
       "name": "melonDS",
+      "files": {
+        "main": [
+          "melonDS.toml"
+        ]
+      },
+      "settings": {
+        "main": {
+          "3D": [
+            "Renderer"
+          ],
+          "3D › GL": [
+            "ScaleFactor"
+          ],
+          "Instance0": [
+            "JoystickID"
+          ],
+          "Instance0 › Joystick": [
+            "A",
+            "B",
+            "Down",
+            "L",
+            "Left",
+            "R",
+            "Right",
+            "Select",
+            "Start",
+            "Up",
+            "X",
+            "Y"
+          ]
+        }
+      },
       "options": [
         "-f"
       ],
@@ -527,6 +582,42 @@
           "uri"
         ]
       }
+    },
+    "mgba": {
+      "name": "mGBA",
+      "files": {
+        "main": [
+          "config.ini"
+        ]
+      },
+      "settings": {
+        "main": {
+          "gba.input.SDLC": [
+            "device0",
+            "device1",
+            "device2",
+            "device3",
+            "keyA",
+            "keyB",
+            "keyDown",
+            "keyL",
+            "keyLeft",
+            "keyR",
+            "keyRight",
+            "keySelect",
+            "keyStart",
+            "keyUp"
+          ],
+          "ports.qt": [
+            "hwaccelVideo",
+            "lockAspectRatio",
+            "videoScale"
+          ]
+        }
+      },
+      "options": [
+        "-f"
+      ]
     },
     "moonlight": {
       "name": "Moonlight",
@@ -556,6 +647,26 @@
           "UUID"
         ]
       }
+    },
+    "openmsx": {
+      "name": "openMSX",
+      "files": {
+        "windows": [
+          "share/imgui.ini"
+        ]
+      },
+      "settings": {
+        "windows": {
+          "openmsx][machine": [
+            "showQuickSetupEditor"
+          ]
+        }
+      },
+      "options": [
+        "-cart",
+        "-command",
+        "-machine"
+      ]
     },
     "pcsx2": {
       "name": "PCSX2",
@@ -871,14 +982,73 @@
         "--fullscreen"
       ]
     },
+    "sameboy": {
+      "name": "SameBoy",
+      "options": [
+        "-f"
+      ]
+    },
+    "scummvm": {
+      "name": "ScummVM",
+      "files": {
+        "main": [
+          "scummvm.ini",
+          "ScummVM Preferences"
+        ]
+      },
+      "settings": {
+        "main": {
+          "scummvm": [
+            "aspect_ratio",
+            "gfx_mode",
+            "stretch_mode",
+            "updates_check",
+            "vsync"
+          ]
+        }
+      },
+      "options": [
+        "-F",
+        "-f"
+      ],
+      "android": {
+        "components": [
+          "org.scummvm.scummvm.debug/org.scummvm.scummvm.SplashActivity",
+          "org.scummvm.scummvm/org.scummvm.scummvm.SplashActivity"
+        ],
+        "actions": [
+          "android.intent.action.MAIN"
+        ],
+        "extras": []
+      }
+    },
     "shadps4": {
       "name": "shadPS4",
       "options": [
         "-g"
       ]
     },
+    "stella": {
+      "name": "Stella",
+      "options": [
+        "-fullscreen"
+      ]
+    },
     "vita3k": {
       "name": "Vita3K",
+      "files": {
+        "main": [
+          "config.yml"
+        ]
+      },
+      "settings": {
+        "main": {
+          "": [
+            "anisotropic-filtering",
+            "resolution-multiplier"
+          ]
+        }
+      },
       "options": [
         "-F",
         "-r"

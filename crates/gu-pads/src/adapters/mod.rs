@@ -4,6 +4,8 @@ pub mod azahar;
 pub mod cemu;
 pub mod dolphin;
 pub mod eden;
+pub mod melonds;
+pub mod mgba;
 pub mod pcsx2;
 pub mod retroarch;
 pub mod rpcs3;
@@ -56,6 +58,8 @@ pub fn intents(ctx: &PadCtx) -> Vec<Intent> {
         "dolphin" => dolphin::intents(ctx),
         "azahar" => azahar::intents(ctx),
         "eden" => eden::intents(ctx),
+        "melonds" => melonds::intents(ctx),
+        "mgba" => mgba::intents(ctx),
         "ryujinx" => ryujinx::intents(ctx),
         "cemu" => cemu::intents(ctx),
         "rpcs3" => rpcs3::intents(ctx),
@@ -157,6 +161,7 @@ pub(crate) mod test_util {
             index,
             xinput_slot: Some(index),
             apple: true,
+            mapping: String::new(),
         }
     }
 
@@ -172,6 +177,7 @@ pub(crate) mod test_util {
             index,
             xinput_slot: None,
             apple: true,
+            mapping: String::new(),
         }
     }
 

@@ -35,7 +35,8 @@ impl AndroidConfig {
 pub struct FileDef {
     pub role: &'static str,
     pub format: Format,
-    /// Candidates relative to the data root; the first existing wins, else the first.
+    /// Candidates relative to the data root; the first existing wins, else the first. `mac:`: its
+    /// name on a Mac, the others being those of Windows and Linux.
     pub rel: &'static [&'static str],
 }
 
@@ -49,7 +50,8 @@ pub struct EmulatorDef {
     pub esde_rules: &'static [&'static str],
     /// Flathub id: its exports bin is the executable and `~/.var/app/<id>/config` its data.
     pub flatpak_id: Option<&'static str>,
-    /// Data folder under `~/.config` (native or AppImage) and under the Flatpak's `config`.
+    /// Data folder under `~/.config` (native or AppImage) and under the Flatpak's `config`, or
+    /// `~/…` for one in the home folder.
     pub xdg_root: Option<&'static str>,
     /// `(marker, data root relative to the executable's folder)`.
     pub portable: &'static [(Marker, &'static str)],
@@ -416,7 +418,11 @@ pub static KNOWN: &[EmulatorDef] = &[
         installed_macos: Some("~/Library/Preferences/melonDS"),
         macos_plist: false,
         android_config: AndroidConfig::Manual,
-        files: &[],
+        files: &[FileDef {
+            role: "main",
+            format: Format::Toml,
+            rel: &["melonDS.toml"],
+        }],
     },
     EmulatorDef {
         id: "flycast",
@@ -430,7 +436,11 @@ pub static KNOWN: &[EmulatorDef] = &[
         installed_macos: Some("~/Library/Application Support/Flycast"),
         macos_plist: false,
         android_config: AndroidConfig::Manual,
-        files: &[],
+        files: &[FileDef {
+            role: "main",
+            format: SP,
+            rel: &["emu.cfg"],
+        }],
     },
     EmulatorDef {
         id: "mame",
@@ -460,7 +470,11 @@ pub static KNOWN: &[EmulatorDef] = &[
         installed_macos: Some("~/Library/Application Support/Vita3K/Vita3K"),
         macos_plist: false,
         android_config: AndroidConfig::Manual,
-        files: &[],
+        files: &[FileDef {
+            role: "main",
+            format: Format::Yaml,
+            rel: &["config.yml"],
+        }],
     },
     EmulatorDef {
         id: "shadps4",
@@ -476,6 +490,108 @@ pub static KNOWN: &[EmulatorDef] = &[
         macos_plist: false,
         android_config: AndroidConfig::Manual,
         files: &[],
+    },
+    EmulatorDef {
+        id: "ares",
+        name: "ares",
+        exe_starts: &["ares"],
+        esde_rules: &["ARES"],
+        flatpak_id: Some("dev.ares.ares"),
+        xdg_root: Some("ares"),
+        portable: &[(Marker::File("settings.bml"), "")],
+        installed: Some(r"%LOCALAPPDATA%\ares"),
+        // settings.bml is BML: GameUnite gives ares its settings on the command line (--setting).
+        installed_macos: Some("~/Library/Application Support/ares"),
+        macos_plist: false,
+        android_config: AndroidConfig::Manual,
+        files: &[],
+    },
+    EmulatorDef {
+        id: "mgba",
+        name: "mGBA",
+        exe_starts: &["mgba"],
+        esde_rules: &["MGBA"],
+        flatpak_id: Some("io.mgba.mGBA"),
+        xdg_root: Some("mgba"),
+        portable: &[(Marker::File("portable.ini"), "")],
+        installed: Some(r"%APPDATA%\mGBA"),
+        // mGBA keeps XDG paths on macOS (mCoreConfigDirectory).
+        installed_macos: Some("~/.config/mgba"),
+        macos_plist: false,
+        android_config: AndroidConfig::Manual,
+        files: &[FileDef {
+            role: "main",
+            format: QT,
+            rel: &["config.ini"],
+        }],
+    },
+    EmulatorDef {
+        id: "stella",
+        name: "Stella",
+        exe_starts: &["stella"],
+        esde_rules: &["STELLA"],
+        flatpak_id: Some("io.github.stella_emu.Stella"),
+        xdg_root: Some("stella"),
+        portable: &[],
+        installed: Some(r"%APPDATA%\Stella"),
+        // The settings are a SQLite file: GameUnite uses Stella's command-line options.
+        installed_macos: Some("~/Library/Application Support/Stella"),
+        macos_plist: false,
+        android_config: AndroidConfig::Manual,
+        files: &[],
+    },
+    EmulatorDef {
+        id: "sameboy",
+        name: "SameBoy",
+        exe_starts: &["sameboy"],
+        esde_rules: &["SAMEBOY"],
+        flatpak_id: Some("io.github.sameboy.SameBoy"),
+        xdg_root: Some("SameBoy"),
+        portable: &[(Marker::File("prefs.bin"), "")],
+        installed: Some(r"%APPDATA%\SameBoy"),
+        // prefs.bin is a memory image, and the Mac app uses its own preferences: nothing to write.
+        installed_macos: Some("~/Library/Application Support/SameBoy"),
+        macos_plist: false,
+        android_config: AndroidConfig::Manual,
+        files: &[],
+    },
+    EmulatorDef {
+        id: "openmsx",
+        name: "openMSX",
+        exe_starts: &["openmsx"],
+        esde_rules: &["OPENMSX"],
+        flatpak_id: Some("org.openmsx.openMSX"),
+        xdg_root: Some("~/.openMSX"),
+        portable: &[],
+        installed: Some(r"%DOCUMENTS%\openMSX"),
+        // share/settings.xml is rewritten by openMSX: GameUnite uses its command-line options.
+        installed_macos: Some("~/.openMSX"),
+        macos_plist: false,
+        android_config: AndroidConfig::Manual,
+        files: &[FileDef {
+            role: "windows",
+            format: QT,
+            rel: &["share/imgui.ini"],
+        }],
+    },
+    EmulatorDef {
+        id: "scummvm",
+        name: "ScummVM",
+        exe_starts: &["scummvm"],
+        esde_rules: &["SCUMMVM"],
+        flatpak_id: Some("org.scummvm.ScummVM"),
+        xdg_root: Some("scummvm"),
+        portable: &[(Marker::File("scummvm.ini"), "")],
+        installed: Some(r"%APPDATA%\ScummVM"),
+        // One file of the Preferences folder, with a space in its name (macosx.cpp).
+        installed_macos: Some("~/Library/Preferences"),
+        macos_plist: false,
+        android_config: AndroidConfig::Manual,
+        files: &[FileDef {
+            role: "main",
+            format: QT,
+            rel: &["scummvm.ini", "mac:ScummVM Preferences"],
+        }],
     },
 ];
 
@@ -568,6 +684,45 @@ pub fn is_tool(exe: &Path) -> bool {
     stem[start..]
         .split(|c: char| !c.is_alphanumeric())
         .any(|w| TOOLS.contains(&w))
+}
+
+/// What some emulators ask on top of the first game, answered beforehand. Written only where the
+/// emulator has nothing yet: a choice of the player stays.
+pub struct FirstStart {
+    pub role: &'static str,
+    /// The file when the emulator has none.
+    pub empty: &'static str,
+    /// Section, then name.
+    pub key: &'static [&'static str],
+    pub value: &'static str,
+}
+
+pub fn first_start(id: &str) -> Option<FirstStart> {
+    Some(match id {
+        // Its assistant opens as long as this file is missing; the Mac version also says that it is
+        // a preview.
+        "cemu" => FirstStart {
+            role: "main",
+            empty: "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<content></content>\n",
+            key: &["content", "macos_disclaimer"],
+            value: "true",
+        },
+        // "Would you like to enable the check for updates?": GameUnite does it.
+        "scummvm" => FirstStart {
+            role: "main",
+            empty: "",
+            key: &["scummvm", "updates_check"],
+            value: "0",
+        },
+        // A window of settings over the game.
+        "openmsx" => FirstStart {
+            role: "windows",
+            empty: "[openmsx][machine]\nshowQuickSetupEditor=0\n",
+            key: &["openmsx][machine", "showQuickSetupEditor"],
+            value: "0",
+        },
+        _ => return None,
+    })
 }
 
 pub fn by_id(id: &str) -> Option<&'static EmulatorDef> {

@@ -271,6 +271,22 @@ pub fn android_emulators_info(
     EmulatorsInfo { systems }
 }
 
+/// The place of an emulator among those that start a console's games: the first is the one a
+/// game starts with when all are there, so the one to propose.
+fn rank(system: &str, emulator: &str) -> usize {
+    let platform = gu_core::platform::current();
+    gu_systems::catalog()
+        .systems
+        .iter()
+        .find(|s| s.id == system)
+        .and_then(|s| {
+            s.commands_for(platform)
+                .iter()
+                .position(|c| c.emulator.as_deref() == Some(emulator))
+        })
+        .unwrap_or(usize::MAX)
+}
+
 /// `found`: emulator ids already present (S2 discovery or a GameUnite install).
 pub fn emulators_info(
     systems_with_games: &[String],
@@ -280,11 +296,12 @@ pub fn emulators_info(
     let systems = systems_with_games
         .iter()
         .map(|system| {
-            let entries: Vec<&gu_install::Entry> = catalog
+            let mut entries: Vec<&gu_install::Entry> = catalog
                 .emulators
                 .iter()
                 .filter(|e| e.systems.iter().any(|s| s == system))
                 .collect();
+            entries.sort_by_key(|e| rank(system, &e.id));
             if let Some(e) = entries.iter().find(|e| found.contains(&e.id)) {
                 return EmulatorSystemInfo {
                     system: system.clone(),
@@ -619,6 +636,47 @@ mod tests {
             .map(|c| c.channel.as_str())
             .collect();
         assert_eq!(order, ["apk", "fdroid"]);
+    }
+
+    #[test]
+    fn the_emulator_proposed_is_the_first_a_game_would_start_with() {
+        let cat = gu_install::Catalog::embedded();
+        let of = |found: &[&str], system: &str| {
+            let found = found.iter().map(|s| s.to_string()).collect();
+            emulators_info(&[system.to_string()], &found, &cat).systems[0]
+                .emulator
+                .clone()
+                .unwrap()
+        };
+        // Before ares, first by its name, and mGBA.
+        assert_eq!(of(&[], "gba"), "retroarch");
+        assert_eq!(of(&[], "snes"), "retroarch");
+        assert_eq!(of(&[], "msx"), "openmsx");
+        assert_eq!(of(&["ares", "mgba"], "gba"), "mgba", "what is there first");
+    }
+
+    #[test]
+    fn an_emulator_is_only_proposed_for_consoles_it_starts() {
+        use gu_core::Platform;
+        for e in gu_install::Catalog::embedded().emulators() {
+            for (platform, there) in [
+                (Platform::Windows, e.windows_x64.is_some()),
+                (Platform::MacOs, e.macos_arm64.is_some()),
+                (Platform::Linux, e.linux_x64.is_some()),
+            ] {
+                for id in e.systems.iter().filter(|_| there) {
+                    let console = gu_systems::catalog().systems.iter().find(|s| s.id == *id);
+                    assert!(
+                        console.is_some_and(|s| s
+                            .commands_for(platform)
+                            .iter()
+                            .any(|c| c.emulator.as_deref() == Some(&e.id))),
+                        "{} starts nothing on {id} ({platform:?})",
+                        e.name
+                    );
+                }
+            }
+        }
     }
 
     #[test]

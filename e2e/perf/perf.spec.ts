@@ -324,7 +324,7 @@ function coreLog(lib: BigLibrary): string[] {
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
     .flatMap((f) => readFileSync(join(dir, f), "utf8").split("\n"))
-    .filter((l) => /import|roots:|games|thumbnail|WARN|ERROR/i.test(l))
+    .filter((l) => /import|roots:|start:|games|thumbnail|WARN|ERROR/i.test(l))
     .slice(0, 40);
 }
 

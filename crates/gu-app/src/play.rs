@@ -190,6 +190,8 @@ pub struct PlayConfig {
     /// Legendary (D2): installed games launch through `legendary launch <app>`.
     pub legendary: Option<PathBuf>,
     pub legendary_config: PathBuf,
+    /// The player's game folders.
+    pub rom_roots: Vec<PathBuf>,
     /// Android: starts intents and reads usage stats; `None` on desktop.
     pub intent_host: Option<Arc<dyn IntentHost>>,
 }
@@ -229,6 +231,13 @@ impl PlayConfig {
             ))),
             legendary: crate::store_auth::tool_exe(paths, "legendary"),
             legendary_config: crate::store_auth::legendary_config(paths),
+            rom_roots: s
+                .library
+                .roots
+                .iter()
+                .map(|r| r.path.clone())
+                .chain(s.rom_dir.clone())
+                .collect(),
             intent_host: None,
         }
     }
@@ -336,6 +345,22 @@ pub fn prepare_messages(r: &gu_emu::Report) -> Vec<String> {
     out
 }
 
+/// A Flatpak only opens games in the folders it may see (a Steam Deck's card is not one).
+#[cfg(target_os = "linux")]
+fn open_game_folder(cfg: &PlayConfig, program: &std::path::Path, game: &std::path::Path) {
+    use gu_install::linux::{flatpak_open_folder, CommandRunner};
+    let root = cfg.rom_roots.iter().find(|r| game.starts_with(r));
+    let folder = root.map(PathBuf::as_path).or_else(|| game.parent());
+    let (Some(folder), Some(home)) = (folder, dirs::home_dir()) else {
+        return;
+    };
+    match flatpak_open_folder(&CommandRunner, program, folder, &home) {
+        Ok(true) => tracing::info!("{} may now read {}", program.display(), folder.display()),
+        Ok(false) => {}
+        Err(e) => tracing::warn!("{} for {}: {e}", folder.display(), program.display()),
+    }
+}
+
 pub fn start(
     lib: &Mutex<Library>,
     cfg: &PlayConfig,
@@ -343,6 +368,10 @@ pub fn start(
 ) -> Result<(Running, Started), LaunchFailure> {
     crate::save_state::apply(&mut target, cfg.mode, &cfg.cache_dir, &gu_emu::RealDirs);
     apply_window(cfg, &mut target);
+    #[cfg(target_os = "linux")]
+    if let Plan::Command(r) = &target.plan {
+        open_game_folder(cfg, &r.program, std::path::Path::new(&target.script_path));
+    }
     let prep_messages = set_up(cfg, &target);
     let (id, name) = (target.id, target.name.clone());
     let fail = move |kind, msg: String| LaunchFailure::new(id, &name, kind, msg);

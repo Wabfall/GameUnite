@@ -401,12 +401,14 @@ pub fn run_console(
     }
 }
 
-/// Plays a game without the interface (`gameunite-cli launch|continue`).
+/// Plays a game without the interface (`gameunite-cli launch|continue`), with the emulator
+/// labelled `with` instead of the usual one.
 pub fn play_blocking(
     paths: &AppPaths,
     settings: &Settings,
     home: &Path,
     cmd: &CliCommand,
+    with: Option<&str>,
 ) -> anyhow::Result<Ended> {
     let lib = Mutex::new(Library::open(&paths.db_path())?);
     let src = with_installed(load_sources(settings, home, &paths.systems_dir()), paths);
@@ -418,7 +420,7 @@ pub fn play_blocking(
     let (id, target) = {
         let l = locked(&lib);
         let id = launch_target(&l, cmd)?;
-        (id, prepare(&src, &l, id, None, &RealEnv)?)
+        (id, prepare(&src, &l, id, with, &RealEnv)?)
     };
     let (running, _) =
         start(&lib, &cfg, target).map_err(|f| anyhow!("{}: {}", f.name, f.message))?;
