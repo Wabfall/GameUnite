@@ -24,6 +24,7 @@ The first version without a suffix since 0.1.0. It holds everything the release 
 - Linux and Steam Deck: an emulator from Flathub opens games on a card or a second disk. Several only see the home folder: GameUnite opens your game folders to them, where their saves go too, and nothing else.
 - On a slow device, the very first start no longer shows the empty home for a few seconds before the setup.
 - Wii U: the first game opens right away, with the picture settings GameUnite chose. Cemu showed its own assistant instead, once.
+- Linux, with the screen reader Orca: each new screen of the first start is announced, with its title. Continue was pressed and nothing was said.
 - ScummVM and openMSX open the game without a window of their own on top, and so do Cemu, Azahar and SameBoy on Mac: with a pad alone, nothing could close it.
 - Mac: ScummVM gets the picture settings GameUnite chose. They were written to a file it does not read.
 

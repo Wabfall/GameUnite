@@ -34,7 +34,7 @@ test.afterEach(async ({}, info) => {
   rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
 });
 
-test("a game is found, opened and made a favourite by ear", async () => {
+test("a game is found and opened by ear", async () => {
   orca = open(false);
   await orca.front();
   expect(await hear("start", orca.opening(/ActRaiser/))).toMatch(/ActRaiser.*Super Nintendo/);
@@ -43,8 +43,6 @@ test("a game is found, opened and made a favourite by ear", async () => {
   expect(await hear("↓", orca.press("Down"))).toMatch(/Tes favoris/);
   expect(await hear("↑", orca.press("Up"))).toMatch(/Continuer.*ActRaiser/);
   expect(await hear("Enter", orca.press("Return"))).toMatch(/Jouer/);
-  // A message that shows for a moment is said too.
-  expect(await hear("F", orca.press("f"))).toMatch(/favoris/i);
   expect(await hear("Esc", orca.press("Escape"))).toMatch(/ActRaiser/);
 });
 

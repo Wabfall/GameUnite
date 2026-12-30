@@ -313,12 +313,20 @@
     wasImporting = now;
   });
 
+  // WebKitGTK passes no live region on to the screen reader: there, each screen has a Continue button
+  // of its own, which takes the focus and says the title of its screen.
+  const ownNext = $derived(ui.capabilities?.platform === "linux");
+
   // Each screen opens with the focus on Continue: A, A, A goes through with the defaults,
-  // and up reaches the choices.
+  // and up reaches the choices. Once the last one is done with: a disabled button takes no focus.
+  let opened = "";
   $effect(() => {
     const screen = current;
     const folder = picking;
-    if (!screen) return;
+    if (!screen || busy) return;
+    const now = `${screen} ${!!folder}`;
+    if (now === opened) return;
+    opened = now;
     if (screen === "summary") void refresh(["summary"]);
     void tick().then(() => {
       const el = folder
@@ -421,15 +429,18 @@
             {t("setup.hint.skip")}
           </button>
         {/if}
-        <button
-          class="fx btn primary"
-          data-setup-next
-          tabindex="-1"
-          disabled={busy || !current}
-          onclick={() => void doIt()}
-        >
-          {nextLabel}
-        </button>
+        {#key ownNext && current}
+          <button
+            class="fx btn primary"
+            data-setup-next
+            tabindex="-1"
+            aria-describedby={ownNext && current !== "welcome" ? "setup-title" : undefined}
+            disabled={busy || !current}
+            onclick={() => void doIt()}
+          >
+            {nextLabel}
+          </button>
+        {/key}
       </div>
       <ol class="setup-journey" aria-label={t("setup.progress", { n: pos.index, total: pos.total })}>
         {#each screens as s, i (s)}
