@@ -21,7 +21,7 @@ The TypeScript types shared with the UI (`ui/src/lib/bindings/`) are regenerated
 A headless CLI is available for the core:
 
 ```sh
-cargo run -p gu-app --bin gameunite-cli -- import | stats | check-systems | resolve <system>/<file> | launch <game> | list favorites
+cargo run -p gu-cli -- import | stats | check-systems | resolve <system>/<file> | launch <game> | list favorites
 ```
 
 ## Testing

@@ -1,6 +1,6 @@
 //! What each setup step found, what it proposes, and where its result lives afterwards.
 
-use crate::setup::{SetupState, Step, StepStatus};
+use crate::{SetupState, Step, StepStatus};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -22,7 +22,7 @@ pub struct WelcomeInfo {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct RomsInfo {
-    pub candidates: Vec<crate::setup::probe::Candidate>,
+    pub candidates: Vec<crate::probe::Candidate>,
     /// Consoles a new collection can start with.
     pub scratch_systems: Vec<String>,
     /// Android: storage cannot be scanned without a grant, so the step asks for a folder
@@ -33,7 +33,7 @@ pub struct RomsInfo {
 /// Desktop probes the drives; Android cannot scan storage without a SAF grant.
 pub fn roms_info(
     android: bool,
-    candidates: Vec<crate::setup::probe::Candidate>,
+    candidates: Vec<crate::probe::Candidate>,
     scratch_systems: Vec<String>,
 ) -> RomsInfo {
     if android {
@@ -82,7 +82,7 @@ pub struct HostInfo {
     /// The GameUnite server already runs (Settings › Share this PC).
     pub enabled: bool,
     /// Apollo or Sunshine, which streams the games once a device starts one.
-    pub apollo: crate::apollo::ApolloStatus,
+    pub apollo: gu_app::apollo::ApolloStatus,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -232,7 +232,7 @@ pub struct EmulatorsInfo {
 /// only lists the emulators GameUnite installs; the other apps are named, never "none".
 pub fn android_emulators_info(
     systems_with_games: &[String],
-    emulators: &dyn Fn(&str) -> crate::resolve::AndroidEmulators,
+    emulators: &dyn Fn(&str) -> gu_app::resolve::AndroidEmulators,
     catalog: &gu_install::Catalog,
 ) -> EmulatorsInfo {
     let systems = systems_with_games
@@ -567,23 +567,23 @@ mod tests {
     #[test]
     fn an_android_console_names_its_apps_even_outside_the_catalogue() {
         let emulators = |system: &str| match system {
-            "nds" => crate::resolve::AndroidEmulators {
+            "nds" => gu_app::resolve::AndroidEmulators {
                 retroarch: true,
                 apps: vec!["DraStic".into()],
                 ..Default::default()
             },
             // The Play Store's RetroArch, without a core for it.
-            "nes" => crate::resolve::AndroidEmulators {
+            "nes" => gu_app::resolve::AndroidEmulators {
                 retroarch: true,
                 core_missing: Some("Mesen".into()),
                 core: Some("mesen".into()),
                 ..Default::default()
             },
-            "ps2" => crate::resolve::AndroidEmulators {
+            "ps2" => gu_app::resolve::AndroidEmulators {
                 apps: ["A", "B", "C", "D"].map(String::from).to_vec(),
                 ..Default::default()
             },
-            "gc" => crate::resolve::AndroidEmulators {
+            "gc" => gu_app::resolve::AndroidEmulators {
                 installed: Some("Dolphin".into()),
                 ..Default::default()
             },

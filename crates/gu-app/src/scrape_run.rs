@@ -160,7 +160,7 @@ pub fn parse_scope(lib: &Library, arg: &str) -> anyhow::Result<ScrapeScope> {
         _ if arg == "all" => ScrapeScope::All,
         Some(("system", id)) => ScrapeScope::System { id: id.into() },
         _ => ScrapeScope::Game {
-            id: crate::cli::game_ref(lib, arg)?,
+            id: crate::resolve::game_ref(lib, arg)?,
         },
     })
 }

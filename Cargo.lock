@@ -1870,6 +1870,7 @@ dependencies = [
  "gu-android",
  "gu-app",
  "gu-cheevos",
+ "gu-cli",
  "gu-core",
  "gu-downloads",
  "gu-emu",
@@ -1886,6 +1887,7 @@ dependencies = [
  "gu-pcgames",
  "gu-quality",
  "gu-scraper",
+ "gu-setup",
  "gu-systems",
  "hex",
  "objc2",
@@ -2270,11 +2272,11 @@ name = "gu-app"
 version = "0.5.0-rc.12"
 dependencies = [
  "anyhow",
- "clap",
  "dirs",
  "dunce",
  "gu-cheevos",
  "gu-core",
+ "gu-device",
  "gu-downloads",
  "gu-emu",
  "gu-esde",
@@ -2294,9 +2296,6 @@ dependencies = [
  "gu-secrets",
  "gu-systems",
  "notify-debouncer-full",
- "objc2",
- "objc2-foundation",
- "objc2-service-management",
  "serde",
  "serde_json",
  "sysinfo",
@@ -2305,8 +2304,6 @@ dependencies = [
  "tracing",
  "ts-rs",
  "windows",
- "winreg",
- "zip",
 ]
 
 [[package]]
@@ -2326,6 +2323,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "gu-cli"
+version = "0.5.0-rc.12"
+dependencies = [
+ "anyhow",
+ "clap",
+ "dirs",
+ "gu-app",
+ "gu-core",
+ "gu-emu",
+ "gu-launcher",
+ "gu-library",
+ "gu-link",
+ "gu-pads",
+ "gu-pcgames",
+ "gu-quality",
+ "gu-scraper",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "gu-core"
 version = "0.5.0-rc.12"
 dependencies = [
@@ -2335,6 +2354,34 @@ dependencies = [
  "serde_json",
  "tempfile",
  "ts-rs",
+]
+
+[[package]]
+name = "gu-device"
+version = "0.5.0-rc.12"
+dependencies = [
+ "anyhow",
+ "dirs",
+ "gu-core",
+ "gu-esde",
+ "gu-http",
+ "gu-install",
+ "gu-launcher",
+ "gu-library",
+ "gu-pcgames",
+ "objc2",
+ "objc2-foundation",
+ "objc2-service-management",
+ "serde",
+ "serde_json",
+ "sysinfo",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tracing",
+ "ts-rs",
+ "windows",
+ "winreg",
+ "zip",
 ]
 
 [[package]]
@@ -2626,6 +2673,25 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tracing",
+]
+
+[[package]]
+name = "gu-setup"
+version = "0.5.0-rc.12"
+dependencies = [
+ "anyhow",
+ "dirs",
+ "gu-app",
+ "gu-core",
+ "gu-frontends",
+ "gu-install",
+ "gu-systems",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tracing",
+ "ts-rs",
+ "windows",
 ]
 
 [[package]]

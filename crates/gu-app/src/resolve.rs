@@ -976,6 +976,24 @@ pub fn default_programs(src: &Sources, env: &dyn HostEnv) -> Vec<(String, PathBu
         .collect()
 }
 
+/// `<system>/<file>`, or `steam:<appid>`, `epic:<app>`, `gog:<id>`…
+pub fn split_game(arg: &str) -> anyhow::Result<(&str, &str)> {
+    if let Some((store, _)) = arg.split_once(':') {
+        if ["steam", "epic", "ubisoft", "gog", "ea", "battlenet", "xbox"].contains(&store) {
+            return Ok((PC_SYSTEM, arg));
+        }
+    }
+    arg.split_once('/')
+        .ok_or_else(|| anyhow!("expected <system>/<file>, got {arg}"))
+}
+
+/// The game of `<system>/<file>`, as the command line and the scraper name it.
+pub fn game_ref(lib: &Library, arg: &str) -> anyhow::Result<GameId> {
+    let (system, path) = split_game(arg)?;
+    lib.game_id(system, path)?
+        .ok_or_else(|| anyhow!("{arg} is not in the library"))
+}
+
 #[cfg(test)]
 mod tests {
 

@@ -4,9 +4,6 @@ use crate::foreground;
 use crate::state::AppState;
 #[cfg(target_os = "android")]
 use gu_app::android::ClientMemory;
-#[cfg(desktop)]
-use gu_app::cli::parse_flags;
-use gu_app::cli::CliCommand;
 #[cfg(not(target_os = "android"))]
 use gu_app::moonlight::{self, Screen};
 #[cfg(not(target_os = "android"))]
@@ -21,6 +18,9 @@ use gu_app::remote_play::{
 use gu_app::remote_play::{MoonlightStream, StartError};
 use gu_app::resolve::Plan;
 use gu_app::save_state::LaunchMode;
+#[cfg(desktop)]
+use gu_cli::parse_flags;
+use gu_cli::CliCommand;
 use gu_link::client::LinkClient;
 use gu_link::Status;
 use serde::Serialize;

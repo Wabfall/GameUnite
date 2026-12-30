@@ -1,5 +1,5 @@
-use gu_app::cli::{run_console, CliCommand};
 use gu_app::settings::{PcGamesSettings, Settings};
+use gu_cli::{run_console, CliCommand};
 use gu_core::AppPaths;
 use std::path::PathBuf;
 

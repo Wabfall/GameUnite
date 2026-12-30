@@ -4,14 +4,14 @@ use super::{err, CmdResult};
 use crate::state::AppState;
 use gu_app::pipeline::Sources;
 use gu_app::settings::Settings;
-use gu_app::setup::probe;
-use gu_app::setup::scratch;
-use gu_app::setup::steps::{
-    self, ExistingFrontend, HostInfo, ProfileInfo, StoresInfo, SummaryFacts, WelcomeInfo,
-};
-use gu_app::setup::{load, save, SetupState, Step, StepStatus, PROFILE_KEY};
 use gu_library::GameQuery;
 use gu_library::SystemRow;
+use gu_setup::probe;
+use gu_setup::scratch;
+use gu_setup::steps::{
+    self, ExistingFrontend, HostInfo, ProfileInfo, StoresInfo, SummaryFacts, WelcomeInfo,
+};
+use gu_setup::{load, save, SetupState, Step, StepStatus, PROFILE_KEY};
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::time::{Duration, UNIX_EPOCH};
@@ -423,7 +423,7 @@ fn apply_profile(state: &AppState, answers: &serde_json::Value) -> anyhow::Resul
             serde_json::json!(chosen.iter().any(|w| w == "android")),
         )?;
     }
-    gu_app::setup::remember(
+    gu_setup::remember(
         &state.paths.setup_path(),
         PROFILE_KEY,
         serde_json::json!(chosen),
@@ -624,7 +624,7 @@ fn apply_startup(
 fn record(app: &AppHandle, step: Step, status: StepStatus) -> CmdResult<()> {
     let state = app.state::<AppState>();
     let path = state.paths.setup_path();
-    gu_app::setup::record(&path, step, status, now()).map_err(|e| e.to_string())
+    gu_setup::record(&path, step, status, now()).map_err(|e| e.to_string())
 }
 
 #[tauri::command(async)]
