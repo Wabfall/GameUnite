@@ -142,7 +142,7 @@
     display: flex;
     align-items: center;
     gap: 0.7rem;
-    opacity: 0.45;
+    opacity: 0.54;
   }
   li.now,
   li.done {

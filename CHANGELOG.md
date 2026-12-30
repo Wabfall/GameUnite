@@ -7,6 +7,8 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 ### Changed
 
 - TVs and computers: texts are larger, to be read from a couch. None is under 24 pixels on a 1080p TV, and most are 29. Phones and tablets keep their sizes, and the text size in the settings still applies.
+- TVs and computers: the pages stay 5 % away from the left and right edges, which some TVs crop. The safe margins of the settings still add to it.
+- The faintest texts (counts, notes, group names) are lighter, to be read without effort.
 - A start lists the game folders once instead of three times: quicker with games on a network share, or on Android.
 
 ### Fixed

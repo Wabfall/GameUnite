@@ -81,7 +81,7 @@ test.describe("accessibility", () => {
         const css = getComputedStyle(document.documentElement);
         return ["--fg-dim", "--fg-faint"].map((g) => css.getPropertyValue(g));
       });
-    expect(await greys()).toEqual(["rgba(244, 245, 247, .64)", "rgba(244, 245, 247, .38)"]);
+    expect(await greys()).toEqual(["rgba(244, 245, 247, .64)", "rgba(244, 245, 247, .54)"]);
     await gu.page.emulateMedia({ contrast: "more" });
     try {
       expect(await greys()).toEqual(["rgba(244, 245, 247, .92)", "rgba(244, 245, 247, .8)"]);

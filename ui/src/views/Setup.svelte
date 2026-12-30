@@ -455,7 +455,7 @@
     --fg: #f4f5f7;
     --fg-rgb: 244, 245, 247;
     --fg-dim: rgba(244, 245, 247, 0.64);
-    --fg-faint: rgba(244, 245, 247, 0.4);
+    --fg-faint: rgba(244, 245, 247, 0.54);
     --accent: #f4f5f7;
     --on-accent: #0b0c10;
     --heart: #ff5a6e;
