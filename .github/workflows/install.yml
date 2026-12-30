@@ -1,7 +1,8 @@
 name: Install and update
 # What a user lives through with the published files, on a computer that never had GameUnite: the
 # release before installs, opens, and updates itself to the newest one, on Windows
-# (scripts/windows-install-update.mjs) and on a Mac (scripts/macos-install-update.mjs).
+# (scripts/windows-install-update.mjs), on a Mac (scripts/macos-install-update.mjs) and on Linux
+# (scripts/linux-install-update.mjs).
 # After every release, or by hand between two versions.
 on:
   workflow_run:
@@ -20,6 +21,8 @@ on:
       - "scripts/windows-install-update.mjs"
       - "scripts/macos-install-update.mjs"
       - "scripts/macos-press.swift"
+      - "scripts/linux-install-update.mjs"
+      - "scripts/linux-press.py"
       - ".github/workflows/install.yml"
 
 permissions:
@@ -65,3 +68,27 @@ jobs:
       - name: GameUnite's log
         if: failure()
         run: tail -n 80 "$HOME/Library/Caches/GameUnite/logs/"* || true
+
+  linux:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: What a desktop has already
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfuse2t64 libwebkit2gtk-4.1-0 at-spi2-core gir1.2-atspi-2.0 python3-gi dbus-daemon xvfb
+      - name: Install, update
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          FROM: ${{ inputs.from }}
+          TO: ${{ inputs.to }}
+        # The system's Python: the runner's own has no accessibility.
+        run: PATH="/usr/bin:$(dirname "$(command -v node)"):$PATH" dbus-run-session -- xvfb-run -a node scripts/linux-install-update.mjs ${FROM:+--from "$FROM"} ${TO:+--to "$TO"}
+      - name: GameUnite's log
+        if: failure()
+        run: tail -n 80 "$HOME/.cache/gameunite/logs/"* || true
