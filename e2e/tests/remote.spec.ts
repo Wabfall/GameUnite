@@ -3,8 +3,9 @@ import { once } from "node:events";
 import { request } from "node:https";
 import { BRIDGE, bridgeEnv, EXE, expect, test } from "../app";
 
-/** Free port of this worker for the host's HTTPS server (the bridge uses 9400 + 20 × index). */
-const HOST_PORT = 47900 + Number(process.env.TEST_PARALLEL_INDEX ?? 0);
+/** Free port of this worker for the host's HTTPS server (the bridge uses 9400 + 20 × index). Under 32768:
+ * Linux gives the ports above to outgoing connections, and keeps each a minute after its end. */
+const HOST_PORT = 27900 + Number(process.env.TEST_PARALLEL_INDEX ?? 0);
 
 /** What a client does first: asks the host to show a code. Self-signed certificate: a real client pins
  * it, here it does not matter. */

@@ -15,20 +15,43 @@ use std::sync::Arc;
 use std::time::Duration;
 
 impl AppState {
+    /// The consoles, the emulators and the folders, read once and kept until something changes.
     pub fn sources(&self) -> Arc<Sources> {
-        let mut cached = locked(&self.sources);
-        cached
-            .get_or_insert_with(|| {
-                let settings = self.settings();
-                let src = load_sources_with(
-                    &settings,
-                    &self.home,
-                    &self.paths.systems_dir(),
-                    self.storage(),
-                );
-                Arc::new(gu_app::emulators::with_all(src, &self.paths, &settings))
-            })
+        locked(&self.sources)
+            .read
+            .get_or_insert_with(|| self.load_sources())
             .clone()
+    }
+
+    /// Reads the folders again. The ones read before serve until then: on a network share this
+    /// takes a while.
+    pub(super) fn read_sources_again(&self) -> Arc<Sources> {
+        let before = locked(&self.sources).forgotten;
+        let src = self.load_sources();
+        let mut cached = locked(&self.sources);
+        // Something changed meanwhile: the next one who needs them reads them again.
+        if cached.forgotten == before {
+            cached.read = Some(src.clone());
+        }
+        src
+    }
+
+    /// A folder, an emulator or a setting changed: the next one who needs them reads them again.
+    pub(super) fn forget_sources(&self) {
+        let mut cached = locked(&self.sources);
+        cached.read = None;
+        cached.forgotten += 1;
+    }
+
+    fn load_sources(&self) -> Arc<Sources> {
+        let settings = self.settings();
+        let src = load_sources_with(
+            &settings,
+            &self.home,
+            &self.paths.systems_dir(),
+            self.storage(),
+        );
+        Arc::new(gu_app::emulators::with_all(src, &self.paths, &settings))
     }
 
     pub fn play_config(&self) -> PlayConfig {

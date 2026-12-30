@@ -207,6 +207,14 @@ pub(crate) struct Import {
     rom_watch: Mutex<Option<gu_app::watch::Watcher>>,
 }
 
+/// The consoles, the emulators and the folders, as last read.
+#[derive(Default)]
+struct ReadSources {
+    read: Option<Arc<Sources>>,
+    /// How many times they were forgotten: what was being read at that moment is out of date.
+    forgotten: u64,
+}
+
 /// The game being played, the last one, and the one asked for on the command line.
 #[derive(Default)]
 struct Playing {
@@ -273,8 +281,7 @@ pub struct AppState {
     /// The one the images are found with.
     media_lib: Mutex<Library>,
     pub thumbs: ThumbCache,
-    /// The consoles, the emulators and the folders, as last read.
-    sources: Mutex<Option<Arc<Sources>>>,
+    sources: Mutex<ReadSources>,
     gate: Mutex<CodeGate>,
     esde_waker: Mutex<Option<mpsc::Sender<()>>>,
     platform: Platform,

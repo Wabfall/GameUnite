@@ -961,21 +961,19 @@ pub fn run_import(
     settings: &Settings,
     home: &Path,
 ) -> anyhow::Result<(ImportReport, Vec<String>)> {
-    run_import_with_steam(paths, settings, home, None, Arc::new(FsStorage), &[])
+    let src = load_sources(settings, home, &paths.systems_dir());
+    run_import_with_steam(paths, settings, &src, None, &[])
 }
 
 /// Same, with Steam images and `appdetails` fetched through `http` when given (without it only
-/// already-cached files are used), reading the library roots through `storage`: the SAF
-/// bridge on Android, where a local-file storage sees nothing in a picked `content://` tree.
+/// already-cached files are used), from the folders `src` found.
 pub fn run_import_with_steam(
     paths: &AppPaths,
     settings: &Settings,
-    home: &Path,
+    src: &Sources,
     http: Option<&dyn gu_http::Http>,
-    storage: Arc<dyn Storage>,
     android: &[AppEntry],
 ) -> anyhow::Result<(ImportReport, Vec<String>)> {
-    let src = load_sources_with(settings, home, &paths.systems_dir(), storage);
     let pc_settings = &settings.pc_games;
     let owned = if pc_settings.show_owned && pc_settings.steam {
         let steam_dir = gu_pcgames::platform::steam_dir().unwrap_or_default();
@@ -990,7 +988,7 @@ pub fn run_import_with_steam(
         // Before the exclusions: a game hidden from its store does not come back by its folder.
         let places = gu_pcgames::platform::local_places(&pc);
         let host = gu_pcgames::local::Host::current();
-        let more = local_games(&src, &places, &pc, host);
+        let more = local_games(src, &places, &pc, host);
         pc.extend(more);
     }
     pc.retain(|g| {
@@ -1004,7 +1002,7 @@ pub fn run_import_with_steam(
     );
     let mut discs = DiscCache::load(&paths.cache_dir.join("discs.json"));
     let (batch, more) = build_batch_with_android(
-        &src,
+        src,
         &pc,
         android,
         pc_settings.hide_esde_duplicates,

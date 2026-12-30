@@ -158,6 +158,113 @@ fn one_import_at_a_time() {
     assert!(!s.rescan_due(), "just read");
 }
 
+/// A disk that counts how often one folder is listed.
+struct Counting {
+    dir: gu_core::Loc,
+    lists: Arc<std::sync::atomic::AtomicUsize>,
+}
+
+impl gu_core::Storage for Counting {
+    fn list(&self, dir: &gu_core::Loc) -> Vec<gu_core::Entry> {
+        if *dir == self.dir {
+            self.lists.fetch_add(1, Ordering::SeqCst);
+        }
+        gu_core::FsStorage.list(dir)
+    }
+    fn read_head(&self, file: &gu_core::Loc, n: usize) -> Option<Vec<u8>> {
+        gu_core::FsStorage.read_head(file, n)
+    }
+    fn display_path(&self, loc: &gu_core::Loc) -> String {
+        gu_core::FsStorage.display_path(loc)
+    }
+    fn file_path(&self, loc: &gu_core::Loc) -> Option<PathBuf> {
+        gu_core::FsStorage.file_path(loc)
+    }
+}
+
+/// An app whose games are in one folder of its own, before its first import.
+fn on_a_counted_disk() -> (
+    tempfile::TempDir,
+    AppState,
+    Arc<std::sync::atomic::AtomicUsize>,
+) {
+    let tmp = tempfile::tempdir().unwrap();
+    let home = tmp.path().join("home");
+    let roms = tmp.path().join("games");
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::create_dir_all(roms.join("snes")).unwrap();
+    std::fs::write(roms.join("snes/ActRaiser.sfc"), "rom").unwrap();
+    let mut settings = Settings::default();
+    settings.pc_games.local = false;
+    gu_app::roots::add_root(&mut settings.library, roms.clone(), None);
+    let s = AppState::new(AppPaths::portable(tmp.path()), home, settings).unwrap();
+    let lists = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    s.set_storage(Arc::new(Counting {
+        dir: gu_core::Loc::Path(roms),
+        lists: lists.clone(),
+    }));
+    (tmp, s, lists)
+}
+
+#[test]
+fn a_start_reads_the_game_folders_once() {
+    let (_tmp, s, lists) = on_a_counted_disk();
+    // What a start does: the folder watcher, the import, then the screens.
+    assert_eq!(s.folder_watch().1.len(), 1);
+    s.import_now().unwrap();
+    assert!(s.game(actraiser(&s)).unwrap().is_some());
+    assert_eq!(lists.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn an_import_after_a_change_reads_the_game_folders_again() {
+    let (tmp, s, lists) = on_a_counted_disk();
+    s.import_now().unwrap();
+    std::fs::create_dir_all(tmp.path().join("games/nes")).unwrap();
+    std::fs::write(tmp.path().join("games/nes/Metroid.nes"), "rom").unwrap();
+    s.import_now().unwrap();
+    assert_eq!(s.search("metroid", 0, 5).unwrap().len(), 1);
+    assert_eq!(s.folder_watch().1.len(), 2, "the screens know it too");
+    assert_eq!(lists.load(Ordering::SeqCst), 2);
+}
+
+#[test]
+fn folders_read_while_a_setting_changed_are_read_again() {
+    struct Changing {
+        app: std::sync::OnceLock<std::sync::Weak<AppState>>,
+    }
+    impl gu_core::Storage for Changing {
+        fn list(&self, dir: &gu_core::Loc) -> Vec<gu_core::Entry> {
+            if let Some(app) = self.app.get().and_then(|a| a.upgrade()) {
+                app.forget_sources();
+            }
+            gu_core::FsStorage.list(dir)
+        }
+        fn read_head(&self, file: &gu_core::Loc, n: usize) -> Option<Vec<u8>> {
+            gu_core::FsStorage.read_head(file, n)
+        }
+        fn display_path(&self, loc: &gu_core::Loc) -> String {
+            gu_core::FsStorage.display_path(loc)
+        }
+        fn file_path(&self, loc: &gu_core::Loc) -> Option<PathBuf> {
+            gu_core::FsStorage.file_path(loc)
+        }
+    }
+    let (_tmp, s, _) = on_a_counted_disk();
+    let s = Arc::new(s);
+    s.import_now().unwrap();
+    let storage = Arc::new(Changing {
+        app: std::sync::OnceLock::new(),
+    });
+    s.set_storage(storage.clone());
+    let _ = storage.app.set(Arc::downgrade(&s));
+    s.read_sources_again();
+    assert!(
+        locked(&s.sources).read.is_none(),
+        "what was read is out of date"
+    );
+}
+
 #[test]
 fn media_files_and_art_fallback() {
     let (_tmp, s) = state();

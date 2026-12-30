@@ -7,11 +7,17 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 ### Changed
 
 - TVs and computers: texts are larger, to be read from a couch. None is under 24 pixels on a 1080p TV, and most are 29. Phones and tablets keep their sizes, and the text size in the settings still applies.
+- A start lists the game folders once instead of three times: quicker with games on a network share, or on Android.
 
 ### Fixed
 
 - With the system's animations reduced, a page could open at the wrong scale for a moment, and the description of an achievement stay away from its medal.
 - With the screen reader NVDA, the first start always follows the arrows. About one time in six, NVDA took it for a web page to read.
+- First start, on a TV or a computer: the collection found on the device is no longer cut off by the Continue button.
+
+### Security
+
+- Linux: the D-Bus libraries are up to date. Another program of the same session could cut GameUnite off from notifications until it restarted.
 
 ## 0.5.0-rc.11 (release candidate, 28 December 2026)
 

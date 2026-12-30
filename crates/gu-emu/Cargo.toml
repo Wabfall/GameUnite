@@ -20,7 +20,7 @@ gu-pcgames.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 gu-winreg.workspace = true
-lnk = "0.6.4"
+lnk = "0.7.0"
 windows = { workspace = true, features = ["Win32_Storage_FileSystem"] }
 
 [dev-dependencies]
