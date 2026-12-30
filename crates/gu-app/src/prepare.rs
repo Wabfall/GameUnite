@@ -531,6 +531,12 @@ mod tests {
             "vita3k",
             "mame",
             "melonDS",
+            "ares",
+            "mGBA",
+            "Stella",
+            "sameboy",
+            "openmsx",
+            "scummvm",
         ] {
             let p = PathBuf::from(format!("{exe}.exe"));
             assert!(gu_launcher::window::knows(&p), "window table: {exe}");
@@ -546,6 +552,12 @@ mod tests {
             "Azahar.app/Contents/MacOS/azahar",
             "Cemu.app/Contents/MacOS/Cemu",
             "melonDS.app/Contents/MacOS/melonDS",
+            "ares.app/Contents/MacOS/ares",
+            "mGBA.app/Contents/MacOS/mGBA",
+            "Stella.app/Contents/MacOS/Stella",
+            "SameBoy.app/Contents/MacOS/SameBoy",
+            "openMSX.app/Contents/MacOS/openmsx",
+            "ScummVM.app/Contents/MacOS/scummvm",
         ] {
             let p = Path::new("/Applications").join(exe);
             assert!(gu_launcher::window::knows(&p), "window table: {exe}");

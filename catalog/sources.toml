@@ -326,6 +326,145 @@ asset = '^mame\d+b_x64\.exe$'
 archive = "sfx"
 exe = "mame.exe"
 
+[ares]
+name = "ares"
+flatpak = "dev.ares.ares"
+systems = ["n64", "megadrive", "mastersystem", "gamegear", "sg-1000", "snes", "nes", "pcengine", "wonderswan", "wonderswancolor", "ngp", "ngpc", "colecovision", "msx", "zxspectrum"]
+license = "ISC"
+license_url = "https://github.com/ares-emulator/ares/blob/master/LICENSE"
+homepage = "https://ares-emu.net"
+policy = "direct"
+policy_note = "ISC; GitHub releases; macOS universal zip from the same release"
+github = "ares-emulator/ares"
+asset = '^ares-windows-x64\.zip$'
+archive = "zip"
+root = "ares-v{version}"
+exe = "ares.exe"
+portable = [{ touch = "settings.bml" }]
+
+[ares.macos]
+github = "ares-emulator/ares"
+asset = '^ares-macos-universal\.zip$'
+archive = "zip"
+root = "ares-v{version}"
+app = "ares.app"
+
+[mgba]
+name = "mGBA"
+flatpak = "io.mgba.mGBA"
+systems = ["gba", "gb", "gbc", "sgb"]
+license = "MPL-2.0"
+license_url = "https://github.com/mgba-emu/mgba/blob/master/LICENSE"
+homepage = "https://mgba.io"
+donate_url = "https://mgba.io/donate.html"
+policy = "direct"
+policy_note = "MPL-2.0; GitHub releases; macOS DMG from the same release"
+github = "mgba-emu/mgba"
+asset = '^mGBA-[\d.]+-win64\.7z$'
+archive = "7z"
+root = "mGBA-{version}-win64"
+exe = "mGBA.exe"
+portable = [{ touch = "portable.ini" }]
+
+[mgba.macos]
+github = "mgba-emu/mgba"
+asset = '^mGBA-[\d.]+-macos\.dmg$'
+archive = "dmg"
+app = "mGBA.app"
+
+[stella]
+name = "Stella"
+flatpak = "io.github.stella_emu.Stella"
+systems = ["atari2600"]
+license = "GPL-2.0-only"
+license_url = "https://github.com/stella-emu/stella/blob/master/License.txt"
+homepage = "https://stella-emu.github.io"
+policy = "direct"
+policy_note = "GPL-2.0; GitHub releases; macOS DMG from the same release"
+github = "stella-emu/stella"
+asset = '^Stella-[\d.]+[a-z]?-windows\.zip$'
+archive = "zip"
+root = "Stella-7.0c"
+exe = "Stella.exe"
+
+[stella.macos]
+github = "stella-emu/stella"
+asset = '^Stella-[\d.]+[a-z]?-macos\.dmg$'
+archive = "dmg"
+app = "Stella.app"
+
+[sameboy]
+name = "SameBoy"
+flatpak = "io.github.sameboy.SameBoy"
+systems = ["gb", "gbc"]
+license = "MIT"
+license_url = "https://github.com/LIJI32/SameBoy/blob/master/LICENSE"
+homepage = "https://sameboy.github.io"
+donate_url = "https://github.com/sponsors/LIJI32"
+policy = "direct"
+policy_note = "Expat (MIT), its iOS interface apart; GitHub releases; the Mac app is the Cocoa build of the same release. Its own open source boot ROMs come with it"
+github = "LIJI32/SameBoy"
+asset = '^sameboy_winsdl_v[\d.]+\.zip$'
+archive = "zip"
+exe = "sameboy.exe"
+
+[sameboy.macos]
+github = "LIJI32/SameBoy"
+asset = '^sameboy_cocoa_v[\d.]+\.zip$'
+archive = "zip"
+app = "SameBoy.app"
+
+# The C-BIOS machines come with it (free ROMs): cartridges play without any system file.
+[openmsx]
+name = "openMSX"
+flatpak = "org.openmsx.openMSX"
+systems = ["msx", "msx1", "msx2", "msxturbor", "colecovision"]
+license = "GPL-2.0-or-later"
+license_url = "https://github.com/openMSX/openMSX/blob/master/doc/GPL.txt"
+homepage = "https://openmsx.org"
+policy = "direct"
+policy_note = "GPL-2.0; GitHub releases; one macOS DMG per processor from the same release"
+github = "openMSX/openMSX"
+asset = '^openmsx-[\d.]+-windows-vc-x64-bin\.zip$'
+archive = "zip"
+exe = "openmsx.exe"
+
+[openmsx.macos]
+github = "openMSX/openMSX"
+asset = '^openmsx-[\d.]+-mac-aarch64-bin\.dmg$'
+asset_x64 = '^openmsx-[\d.]+-mac-x86_64-bin\.dmg$'
+archive = "dmg"
+app = "openMSX.app"
+
+[scummvm]
+name = "ScummVM"
+flatpak = "org.scummvm.ScummVM"
+systems = ["scummvm"]
+license = "GPL-3.0-or-later"
+license_url = "https://github.com/scummvm/scummvm/blob/master/COPYING"
+homepage = "https://www.scummvm.org"
+donate_url = "https://www.scummvm.org/donate/"
+policy = "direct"
+policy_note = "GPL-3.0; official builds on downloads.scummvm.org, Windows zip and macOS DMG of the same version"
+page = "https://downloads.scummvm.org/frs/scummvm/"
+version = 'href="(\d+\.\d+\.\d+)/"'
+url = "https://downloads.scummvm.org/frs/scummvm/{version}/scummvm-{version}-win32-x86_64.zip"
+archive = "zip"
+root = "scummvm-{version}-win32-x86_64"
+exe = "scummvm.exe"
+
+[scummvm.macos]
+page = "https://downloads.scummvm.org/frs/scummvm/"
+version = 'href="(\d+\.\d+\.\d+)/"'
+url = "https://downloads.scummvm.org/frs/scummvm/{version}/scummvm-{version}-macosx.dmg"
+archive = "dmg"
+app = "ScummVM.app"
+
+# Official app of the ScummVM team on Google Play; its settings are in the app's private folder.
+[scummvm.android]
+package = "org.scummvm.scummvm"
+play_store = true
+
 [duckstation]
 name = "DuckStation"
 flatpak = "org.duckstation.DuckStation"
