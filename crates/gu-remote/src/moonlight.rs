@@ -284,6 +284,12 @@ pub fn ensure(
     paths: &gu_core::AppPaths,
     http: &dyn gu_http::Http,
 ) -> anyhow::Result<(Moonlight, Origin)> {
+    // The end-to-end tests stream with a program of theirs, never with the player's Moonlight.
+    #[cfg(debug_assertions)]
+    if let Some(exe) = std::env::var_os("GU_TEST_MOONLIGHT") {
+        let kind = MoonlightKind::Exe(PathBuf::from(exe));
+        return Ok((Moonlight { kind }, Origin::Found));
+    }
     let ours = || gu_install::tools::tool_exe(paths, CATALOG_ID);
     if let Ok(m) = find_or_installed(&RealMoonlightEnv, ours()) {
         return Ok((m, Origin::Found));

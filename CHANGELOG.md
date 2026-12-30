@@ -17,6 +17,7 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 
 ### Fixed
 
+- While GameUnite waits for another PC (pairing, its games, its downloads), its menus answer at once. On a machine with few cores, each of these questions could hold them.
 - Mac: Azahar, Flycast, melonDS, PPSSPP and xemu start once GameUnite installed them. They were unpacked without the right to run. The ones already installed this way are offered as an update.
 - Linux and Steam Deck: an emulator from Flathub opens games on a card or a second disk. Several only see the home folder: GameUnite opens your game folders to them, where their saves go too, and nothing else.
 - On a slow device, the very first start no longer shows the empty home for a few seconds before the setup.

@@ -79,45 +79,51 @@ pub fn remote_apollo_status() -> gu_app::apollo::ApolloStatus {
 
 /// Prepares this PC for remote play: Apollo when no streamer is found (Windows), firewall, the
 /// "GameUnite" app in Apollo/Sunshine and Wake-on-LAN, with one administrator prompt on Windows.
-#[tauri::command(async)]
-pub fn remote_add_apollo(app: AppHandle) -> CmdResult<gu_app::apollo::ApolloStatus> {
-    let state = app.state::<AppState>();
-    let icon = gu_app::host_prep::icon_in(&state.paths.config_dir);
-    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    let http = state.http().map_err(|e| format!("{e:#}"))?;
-    let host = gu_app::host_prep::Host {
-        paths: &state.paths,
-        http: http.as_ref(),
-        secrets: state.secrets(),
-        install_streamer: true,
-    };
-    gu_app::host_prep::prepare(&host, &exe, icon.as_deref(), true).map_err(|e| {
-        tracing::warn!("preparing this PC for remote play: {e:#}");
-        format!("{e:#}")
+#[tauri::command]
+pub async fn remote_add_apollo(app: AppHandle) -> CmdResult<gu_app::apollo::ApolloStatus> {
+    super::blocking(move || {
+        let state = app.state::<AppState>();
+        let icon = gu_app::host_prep::icon_in(&state.paths.config_dir);
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        let http = state.http().map_err(|e| format!("{e:#}"))?;
+        let host = gu_app::host_prep::Host {
+            paths: &state.paths,
+            http: http.as_ref(),
+            secrets: state.secrets(),
+            install_streamer: true,
+        };
+        gu_app::host_prep::prepare(&host, &exe, icon.as_deref(), true).map_err(|e| {
+            tracing::warn!("preparing this PC for remote play: {e:#}");
+            format!("{e:#}")
+        })
     })
+    .await
 }
 
 /// The player gave the login of their own streamer (RemoteSunshinePin, option 1): it is
 /// checked by sending the waiting PIN, then kept so the next devices pair by themselves.
-#[tauri::command(async)]
-pub fn remote_streamer_login(
+#[tauri::command]
+pub async fn remote_streamer_login(
     app: AppHandle,
     user: String,
     password: String,
     pin: String,
     client: String,
 ) -> CmdResult<()> {
-    use gu_app::streamer_web::{self, PinResult, WebLogin};
-    let state = app.state::<AppState>();
-    let login = WebLogin { user, password };
-    match streamer_web::send_pin(streamer_web::LOCAL_URL, &login, &pin, &client)
-        .map_err(|e| format!("{e:#}"))?
-    {
-        PinResult::LoginRefused => Err("login refused".into()),
-        PinResult::Accepted | PinResult::NotWaiting => {
-            streamer_web::save(state.secrets(), &login).map_err(|e| format!("{e:#}"))
+    super::blocking(move || {
+        use gu_app::streamer_web::{self, PinResult, WebLogin};
+        let state = app.state::<AppState>();
+        let login = WebLogin { user, password };
+        match streamer_web::send_pin(streamer_web::LOCAL_URL, &login, &pin, &client)
+            .map_err(|e| format!("{e:#}"))?
+        {
+            PinResult::LoginRefused => Err("login refused".into()),
+            PinResult::Accepted | PinResult::NotWaiting => {
+                streamer_web::save(state.secrets(), &login).map_err(|e| format!("{e:#}"))
+            }
         }
-    }
+    })
+    .await
 }
 
 /// Opens the streamer's own page on this PC (RemoteSunshinePin, option 2: type the PIN there).
