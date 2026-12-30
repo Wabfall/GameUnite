@@ -288,19 +288,33 @@ impl Preparer {
     }
 }
 
-/// Creates the settings an emulator has never written, when their absence would open its assistant
-/// instead of the game. Existing settings are left as they are.
+/// Answers what the emulator would ask on top of the game the first time it opens, when it has no
+/// answer yet: its settings are otherwise left as they are.
 fn skip_assistant(det: &Detected, env: &dyn gu_emu::DirEnv) -> Result<(), String> {
-    let Some((role, text)) = gu_emu::first_start_file(det.def.id) else {
+    let Some(first) = gu_emu::first_start(det.def.id) else {
         return Ok(());
     };
-    let Some(path) = det.file_path_for(role, None, env) else {
+    let (Some(path), Some(file)) = (
+        det.file_path_for(first.role, None, env),
+        det.def.files.iter().find(|f| f.role == first.role),
+    ) else {
         return Ok(());
     };
-    if path.exists() {
+    let told = |e: String| format!("{}: {e}", path.display());
+    let text = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => first.empty.to_string(),
+        Err(e) => return Err(told(e.to_string())),
+    };
+    let mut doc = gu_emu::doc::open(file.format, &text).map_err(|e| told(e.to_string()))?;
+    let key = gu_emu::KeyPath::new(first.key);
+    if doc.get(&key).is_none() {
+        doc.set(&key, &gu_emu::Value::Str(first.value.into()))
+            .map_err(|e| told(e.to_string()))?;
+    } else if path.exists() {
         return Ok(());
     }
-    gu_emu::apply::write_atomic(&path, text).map_err(|e| format!("{}: {e}", path.display()))
+    gu_emu::apply::write_atomic(&path, &doc.render()).map_err(|e| told(e.to_string()))
 }
 
 /// Text of a report for the command line.
@@ -418,26 +432,50 @@ mod tests {
         assert!(!reg.is_empty());
     }
 
-    #[test]
-    fn cemu_opens_the_game_and_not_its_assistant() {
-        let t = tempfile::tempdir().unwrap();
-        let exe = t.path().join("cemu").join("Cemu.exe");
-        std::fs::create_dir_all(exe.parent().unwrap().join("portable")).unwrap();
+    /// `(settings file, detected emulator)` in a folder of its own.
+    fn alone(t: &Path, exe: &str, env: &dyn gu_emu::DirEnv) -> (Detected, PathBuf) {
+        let exe = t.join(exe);
+        std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
         std::fs::write(&exe, b"").unwrap();
+        let det = detect(&exe, env).unwrap();
+        let role = gu_emu::first_start(det.def.id).unwrap().role;
+        let path = det.file_path_for(role, None, env).unwrap();
+        (det, path)
+    }
+
+    #[test]
+    fn the_first_start_opens_the_game_and_asks_nothing() {
+        for (exe, said) in [
+            ("cemu/Cemu.exe", "<macos_disclaimer>true</macos_disclaimer>"),
+            ("scummvm/scummvm.exe", "[scummvm]\nupdates_check=0"),
+            (
+                "openmsx/openmsx.exe",
+                "[openmsx][machine]\nshowQuickSetupEditor=0",
+            ),
+        ] {
+            let t = tempfile::tempdir().unwrap();
+            let env = gu_emu::SandboxDirs::windows(t.path());
+            let (det, path) = alone(t.path(), exe, &env);
+            skip_assistant(&det, &env).unwrap();
+            let text = std::fs::read_to_string(&path).unwrap();
+            assert!(text.contains(said), "{exe}: {text}");
+        }
+    }
+
+    #[test]
+    fn what_the_player_answered_stays() {
+        let t = tempfile::tempdir().unwrap();
         let env = gu_emu::SandboxDirs::windows(t.path());
-        let det = detect(&exe, &env).unwrap();
-        let settings = exe.parent().unwrap().join("portable").join("settings.xml");
+        let (det, path) = alone(t.path(), "scummvm/scummvm.exe", &env);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let kept = "[scummvm]\nupdates_check=604800\ngfx_mode=opengl\n";
+        std::fs::write(&path, kept).unwrap();
         skip_assistant(&det, &env).unwrap();
-        assert!(std::fs::read_to_string(&settings)
-            .unwrap()
-            .contains("<content>"));
-        std::fs::write(
-            &settings,
-            "<content><fullscreen>true</fullscreen></content>",
-        )
-        .unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), kept);
+        std::fs::write(&path, "[scummvm]\ngfx_mode=opengl\n").unwrap();
         skip_assistant(&det, &env).unwrap();
-        assert!(std::fs::read_to_string(&settings).unwrap().contains("true"));
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("gfx_mode=opengl") && text.contains("updates_check=0"));
     }
 
     #[test]

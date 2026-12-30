@@ -127,6 +127,9 @@
       },
       "settings": {
         "main": {
+          "content": [
+            "macos_disclaimer"
+          ],
           "content › Graphic": [
             "AsyncCompile",
             "api"
@@ -602,6 +605,18 @@
     },
     "openmsx": {
       "name": "openMSX",
+      "files": {
+        "windows": [
+          "share/imgui.ini"
+        ]
+      },
+      "settings": {
+        "windows": {
+          "openmsx][machine": [
+            "showQuickSetupEditor"
+          ]
+        }
+      },
       "options": [
         "-cart",
         "-command",
@@ -942,6 +957,7 @@
             "aspect_ratio",
             "gfx_mode",
             "stretch_mode",
+            "updates_check",
             "vsync"
           ]
         }

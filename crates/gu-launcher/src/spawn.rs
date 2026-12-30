@@ -73,6 +73,16 @@ pub fn bundle_executable(app: &std::path::Path) -> Option<std::path::PathBuf> {
         .or_else(|| (files.len() == 1).then(|| files[0].clone()))
 }
 
+/// On a Mac, Azahar shows a warning over each game when it was not started by the system
+/// (`IsRunningFromTerminal`, which only looks whether its parent is `launchd`).
+#[cfg(not(windows))]
+fn wants_no_parent(program: &std::path::Path) -> bool {
+    cfg!(target_os = "macos")
+        && program
+            .file_name()
+            .is_some_and(|n| n.to_string_lossy().to_lowercase().starts_with("azahar"))
+}
+
 fn command(r: &Resolved) -> io::Result<Command> {
     #[cfg(windows)]
     let mut cmd = Command::new(&r.program);
@@ -81,7 +91,14 @@ fn command(r: &Resolved) -> io::Result<Command> {
         use std::os::unix::process::CommandExt;
         let program = bundle_executable(&r.program).unwrap_or_else(|| r.program.clone());
         make_appimage_executable(&program)?;
-        let mut c = Command::new(program);
+        let mut c = if wants_no_parent(&program) {
+            // The shell ends at once and the game becomes the system's, still in its group.
+            let mut c = Command::new("/bin/sh");
+            c.args(["-c", r#""$0" "$@" &"#]).arg(program);
+            c
+        } else {
+            Command::new(program)
+        };
         c.args(argv_of(&r.args)?);
         // Its own process group: the game and its helpers can be followed and ended together.
         c.process_group(0);

@@ -49,7 +49,8 @@ pub struct EmulatorDef {
     pub esde_rules: &'static [&'static str],
     /// Flathub id: its exports bin is the executable and `~/.var/app/<id>/config` its data.
     pub flatpak_id: Option<&'static str>,
-    /// Data folder under `~/.config` (native or AppImage) and under the Flatpak's `config`.
+    /// Data folder under `~/.config` (native or AppImage) and under the Flatpak's `config`, or
+    /// `~/…` for one in the home folder.
     pub xdg_root: Option<&'static str>,
     /// `(marker, data root relative to the executable's folder)`.
     pub portable: &'static [(Marker, &'static str)],
@@ -547,14 +548,18 @@ pub static KNOWN: &[EmulatorDef] = &[
         exe_starts: &["openmsx"],
         esde_rules: &["OPENMSX"],
         flatpak_id: Some("org.openmsx.openMSX"),
-        xdg_root: Some("openMSX"),
+        xdg_root: Some("~/.openMSX"),
         portable: &[],
         installed: Some(r"%DOCUMENTS%\openMSX"),
         // share/settings.xml is rewritten by openMSX: GameUnite uses its command-line options.
         installed_macos: Some("~/.openMSX"),
         macos_plist: false,
         android_config: AndroidConfig::Manual,
-        files: &[],
+        files: &[FileDef {
+            role: "windows",
+            format: QT,
+            rel: &["share/imgui.ini"],
+        }],
     },
     EmulatorDef {
         id: "scummvm",
@@ -668,16 +673,43 @@ pub fn is_tool(exe: &Path) -> bool {
         .any(|w| TOOLS.contains(&w))
 }
 
-/// Some emulators open an assistant on top of the game as long as a settings file is missing.
-/// Its role, and the empty settings that are enough for the game to open.
-pub fn first_start_file(id: &str) -> Option<(&'static str, &'static str)> {
-    match id {
-        "cemu" => Some((
-            "main",
-            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<content></content>\n",
-        )),
-        _ => None,
-    }
+/// What some emulators ask on top of the first game, answered beforehand. Written only where the
+/// emulator has nothing yet: a choice of the player stays.
+pub struct FirstStart {
+    pub role: &'static str,
+    /// The file when the emulator has none.
+    pub empty: &'static str,
+    /// Section, then name.
+    pub key: &'static [&'static str],
+    pub value: &'static str,
+}
+
+pub fn first_start(id: &str) -> Option<FirstStart> {
+    Some(match id {
+        // Its assistant opens as long as this file is missing; the Mac version also says that it is
+        // a preview.
+        "cemu" => FirstStart {
+            role: "main",
+            empty: "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<content></content>\n",
+            key: &["content", "macos_disclaimer"],
+            value: "true",
+        },
+        // "Would you like to enable the check for updates?": GameUnite does it.
+        "scummvm" => FirstStart {
+            role: "main",
+            empty: "",
+            key: &["scummvm", "updates_check"],
+            value: "0",
+        },
+        // A window of settings over the game.
+        "openmsx" => FirstStart {
+            role: "windows",
+            empty: "[openmsx][machine]\nshowQuickSetupEditor=0\n",
+            key: &["openmsx][machine", "showQuickSetupEditor"],
+            value: "0",
+        },
+        _ => return None,
+    })
 }
 
 pub fn by_id(id: &str) -> Option<&'static EmulatorDef> {

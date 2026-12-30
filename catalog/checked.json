@@ -30,8 +30,8 @@
   "cemu": {
     "windows-x64": {
       "version": "2.6",
-      "on": "2026-12-23",
-      "contract": "9a06795a892c",
+      "on": "2026-12-30",
+      "contract": "c8355cd2d2d8",
       "absent": [
         "controller0.xml",
         "controller1.xml",
@@ -41,8 +41,8 @@
     },
     "macos-arm64": {
       "version": "2.6",
-      "on": "2026-12-23",
-      "contract": "9a06795a892c",
+      "on": "2026-12-30",
+      "contract": "c8355cd2d2d8",
       "absent": [
         "controller0.xml",
         "controller1.xml",
@@ -194,6 +194,28 @@
       ]
     }
   },
+  "openmsx": {
+    "windows-x64": {
+      "version": "22.0",
+      "on": "2026-12-30",
+      "contract": "6b50bc70506d",
+      "absent": [
+        "openmsx][machine"
+      ]
+    },
+    "macos-arm64": {
+      "version": "22.0",
+      "on": "2026-12-30",
+      "contract": "6b50bc70506d",
+      "absent": [
+        "openmsx][machine"
+      ]
+    },
+    "linux-x64": {
+      "version": "22.0",
+      "on": "2026-12-30"
+    }
+  },
   "pcsx2": {
     "windows-x64": {
       "version": "2.8.2",
@@ -294,6 +316,25 @@
     "linux-x64": {
       "version": "0.0.43-20376-1f2e2eb9",
       "on": "2026-12-23"
+    }
+  },
+  "scummvm": {
+    "windows-x64": {
+      "version": "2026.4.0",
+      "on": "2026-12-30",
+      "contract": "fa6811071f24",
+      "absent": [
+        "updates_check"
+      ]
+    },
+    "macos-arm64": {
+      "version": "2026.4.0",
+      "on": "2026-12-30",
+      "contract": "fa6811071f24"
+    },
+    "linux-x64": {
+      "version": "2026.4.0",
+      "on": "2026-12-30"
     }
   },
   "shadps4": {

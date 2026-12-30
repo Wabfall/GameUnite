@@ -291,6 +291,30 @@ mod unix_tests {
         assert!(until(|| !t.running(), Duration::from_secs(2)));
     }
 
+    /// Azahar warns over the game when its parent is not the system.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn azahar_belongs_to_the_system_and_is_still_followed() {
+        use std::os::unix::fs::PermissionsExt;
+        let tmp = tempfile::tempdir().unwrap();
+        let azahar = tmp.path().join("azahar");
+        let said = tmp.path().join("parent");
+        std::fs::write(
+            &azahar,
+            "#!/bin/sh\nsleep 0.5\nps -o ppid= -p $$ > \"$1\"\nsleep 30\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&azahar, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let mut r = sh(&format!("\"{}\"", said.display()));
+        r.program = azahar;
+        let mut t = Tracked::spawn(&r).unwrap();
+        let parent = || std::fs::read_to_string(&said).unwrap_or_default();
+        assert!(until(|| parent().trim() == "1", Duration::from_secs(5)));
+        assert!(t.running());
+        t.kill();
+        assert!(until(|| !t.running(), Duration::from_secs(2)));
+    }
+
     #[test]
     fn processes_include_this_test() {
         let pid = std::process::id();
