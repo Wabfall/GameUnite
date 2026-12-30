@@ -24,7 +24,8 @@
     "ares": {
       "name": "ares",
       "options": [
-        "--fullscreen"
+        "--fullscreen",
+        "--system"
       ]
     },
     "azahar": {
@@ -602,7 +603,9 @@
     "openmsx": {
       "name": "openMSX",
       "options": [
-        "-command"
+        "-cart",
+        "-command",
+        "-machine"
       ]
     },
     "pcsx2": {
@@ -920,7 +923,10 @@
       ]
     },
     "sameboy": {
-      "name": "SameBoy"
+      "name": "SameBoy",
+      "options": [
+        "-f"
+      ]
     },
     "scummvm": {
       "name": "ScummVM",
@@ -949,7 +955,9 @@
           "org.scummvm.scummvm.debug/org.scummvm.scummvm.SplashActivity",
           "org.scummvm.scummvm/org.scummvm.scummvm.SplashActivity"
         ],
-        "actions": [],
+        "actions": [
+          "android.intent.action.MAIN"
+        ],
         "extras": []
       }
     },

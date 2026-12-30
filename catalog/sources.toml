@@ -329,7 +329,7 @@ exe = "mame.exe"
 [ares]
 name = "ares"
 flatpak = "dev.ares.ares"
-systems = ["n64", "megadrive", "mastersystem", "gamegear", "sg-1000", "snes", "nes", "pcengine", "wonderswan", "wonderswancolor", "ngp", "ngpc", "colecovision", "msx", "zxspectrum"]
+systems = ["n64", "megadrive", "mastersystem", "gamegear", "sg-1000", "snes", "nes", "pcengine", "wonderswan", "wonderswancolor", "ngp", "ngpc", "colecovision", "msx"]
 license = "ISC"
 license_url = "https://github.com/ares-emulator/ares/blob/master/LICENSE"
 homepage = "https://ares-emu.net"

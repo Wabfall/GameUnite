@@ -48,8 +48,7 @@
         "ngp",
         "ngpc",
         "colecovision",
-        "msx",
-        "zxspectrum"
+        "msx"
       ],
       "license": "ISC",
       "licenseUrl": "https://github.com/ares-emulator/ares/blob/master/LICENSE",
