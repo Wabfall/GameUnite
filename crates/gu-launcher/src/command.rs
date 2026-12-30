@@ -328,6 +328,14 @@ fn is_shortcut(rom: &Path) -> bool {
             .is_some_and(|e| e.eq_ignore_ascii_case("app"))
 }
 
+/// Replaces the first match of `re` by `with`; what its first group held.
+fn cut(t: &mut String, re: &Regex, with: &str) -> Option<String> {
+    let c = re.captures(t)?;
+    let (whole, inner) = (c[0].to_string(), c[1].to_string());
+    *t = t.replacen(&whole, with, 1);
+    Some(inner)
+}
+
 pub fn resolve(
     template: &str,
     ctx: &LaunchContext,
@@ -339,19 +347,8 @@ pub fn resolve(
     let escape = take_flag(&mut t, "%ESCAPESPECIALS%") && cfg!(windows);
     let shortcuts = take_flag(&mut t, "%ENABLESHORTCUTS%");
 
-    let mut inject_raw = None;
-    if let Some(c) = RE_INJECT.captures(&t) {
-        let whole = c[0].to_string();
-        inject_raw = Some(c[1].trim_matches('"').to_string());
-        t = t.replacen(&whole, INJECT_MARK, 1);
-    }
-
-    let mut start_raw = None;
-    if let Some(c) = RE_START.captures(&t) {
-        let whole = c[0].to_string();
-        start_raw = Some(c[1].to_string());
-        t = t.replacen(&whole, "", 1);
-    }
+    let inject_raw = cut(&mut t, &RE_INJECT, INJECT_MARK).map(|r| r.trim_matches('"').to_string());
+    let start_raw = cut(&mut t, &RE_START, "");
 
     let mut emulator = None;
     if let Some(c) = RE_EMU.captures(&t) {

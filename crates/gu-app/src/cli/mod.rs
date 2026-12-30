@@ -115,6 +115,15 @@ fn value(it: &mut std::slice::Iter<'_, String>, flag: &str) -> anyhow::Result<St
         .ok_or_else(|| anyhow!("{flag} needs a value"))
 }
 
+/// The value after a flag, when what follows is not another flag.
+fn optional(it: &mut std::slice::Iter<'_, String>) -> Option<String> {
+    let next = it.clone().next().filter(|n| !n.starts_with("--")).cloned();
+    if next.is_some() {
+        it.next();
+    }
+    next
+}
+
 /// Flags of `gameunite` (program name excluded). `Ok(None)`: just open the interface.
 pub fn parse_flags(args: &[String]) -> anyhow::Result<Option<CliCommand>> {
     let mut cmd = None;
@@ -163,13 +172,7 @@ pub fn parse_flags(args: &[String]) -> anyhow::Result<Option<CliCommand>> {
             }
             "--domain" => domain = Some(value(&mut it, a)?),
             "--install" => cmd = Some(CliCommand::Install(value(&mut it, a)?)),
-            "--update" => {
-                let next = it.clone().next().filter(|n| !n.starts_with("--")).cloned();
-                if next.is_some() {
-                    it.next();
-                }
-                cmd = Some(CliCommand::Update(next));
-            }
+            "--update" => cmd = Some(CliCommand::Update(optional(&mut it))),
             "--uninstall" => {
                 cmd = Some(CliCommand::Uninstall {
                     id: value(&mut it, a)?,
@@ -177,13 +180,7 @@ pub fn parse_flags(args: &[String]) -> anyhow::Result<Option<CliCommand>> {
                 })
             }
             "--keep-data" => keep_data = true,
-            "--bios" => {
-                let next = it.clone().next().filter(|n| !n.starts_with("--")).cloned();
-                if next.is_some() {
-                    it.next();
-                }
-                cmd = Some(CliCommand::Bios(next));
-            }
+            "--bios" => cmd = Some(CliCommand::Bios(optional(&mut it))),
             "--bios-import" => cmd = Some(CliCommand::BiosImport(value(&mut it, a)?)),
             "--pads" => cmd = Some(CliCommand::Pads),
             "--display" => cmd = Some(CliCommand::Display(value(&mut it, a)?)),

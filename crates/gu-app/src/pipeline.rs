@@ -802,70 +802,18 @@ impl<'a> Scan<'a> {
             .filter(|e| !e.is_folder || e.folderlink.is_some())
             .map(|e| (e.path.to_lowercase(), e))
             .collect();
-        let media = MediaIndex::build(&src.media_root, &def.name);
-        let gu_media = MediaIndex::build(self.gu_media_root, &def.name);
-        let dedupe = self.hide_store_duplicates
-            && def.name == ESDE_WINDOWS_SYSTEM
-            && !self.pc_games.is_empty();
+        let shelf = Shelf {
+            def,
+            skip,
+            folder_games,
+            by_path,
+            media: MediaIndex::build(&src.media_root, &def.name),
+            gu_media: MediaIndex::build(self.gu_media_root, &def.name),
+        };
         let mut games: Vec<ImportGame> = Vec::new();
         let mut unnamed: HashSet<String> = HashSet::new();
         for d in &dirs {
-            let roms = listed_games(src, def, d, &skip, &folder_games);
-            // Discs without a playlist: the first one is the game.
-            let sets = disc_sets(&roms);
-            let later: HashSet<&String> = sets.values().flat_map(|s| &s[1..]).collect();
-            let storage = src.storage.as_ref();
-            // Loose files and mixed folders were already told apart by their content.
-            let elsewhere = match d.only {
-                None => misplaced::find(storage, discs_read, &def.name, &d.dir, &roms),
-                Some(_) => HashMap::new(),
-            };
-            for rom in &roms {
-                if later.contains(&rom.rel_path) {
-                    continue;
-                }
-                let mut g = esde_game(
-                    rom,
-                    by_path.get(&rom.rel_path.to_lowercase()).copied(),
-                    &[&gu_media, &media],
-                    &def.extensions,
-                );
-                if dedupe
-                    && is_store_duplicate(
-                        &loc_path(src.storage.as_ref(), &d.dir.join(&g.path)),
-                        &g.meta.name,
-                        self.pc_games,
-                    )
-                {
-                    continue;
-                }
-                if def.name == ESDE_WINDOWS_SYSTEM && self.any_local {
-                    let file = loc_path(src.storage.as_ref(), &d.dir.join(&g.path));
-                    self.starters.extend(started_by(&file));
-                }
-                if sets.contains_key(&rom.rel_path) {
-                    g.meta.name = gu_core::title::without_disc(&g.meta.name);
-                }
-                let no_name = by_path
-                    .get(&rom.rel_path.to_lowercase())
-                    .is_none_or(|e| e.name.is_none());
-                g.root_id = d.root_id.clone();
-                let home = elsewhere.get(&rom.rel_path);
-                if let Some(home) = home.and_then(|family| home_of(src, family)) {
-                    g.kept_in = Some(def.name.clone());
-                    // Media fetched since then are in the right console's folder.
-                    let own = [self.gu_media_root, src.media_root.as_path()]
-                        .map(|root| MediaIndex::build(root, &home.name));
-                    let own = merged_media(&[&own[0], &own[1]], &rom.rel_path, rom.is_dir);
-                    g.media.retain(|(k, _)| !own.iter().any(|(o, _)| o == k));
-                    g.media.extend(own);
-                    // An emulator of the other console cannot start it.
-                    let label =
-                        |l: &String| home.commands.iter().any(|c| c.label.as_ref() == Some(l));
-                    g.alt_emulator = g.alt_emulator.filter(label);
-                    self.moved.push((home, g, no_name));
-                    continue;
-                }
+            for (g, no_name) in self.folder(&shelf, d, discs_read) {
                 if no_name {
                     unnamed.insert(g.path.clone());
                 }
@@ -886,6 +834,83 @@ impl<'a> Scan<'a> {
             unnamed,
         })
     }
+
+    /// The games of one folder of a console, and whether they lack a name of their own. Those of
+    /// another console go to `moved`.
+    fn folder(
+        &mut self,
+        shelf: &Shelf<'_>,
+        d: &SystemDir,
+        discs_read: &mut DiscCache,
+    ) -> Vec<(ImportGame, bool)> {
+        let (src, def) = (self.src, shelf.def);
+        let windows = def.name == ESDE_WINDOWS_SYSTEM;
+        let dedupe = self.hide_store_duplicates && windows && !self.pc_games.is_empty();
+        let roms = listed_games(src, def, d, &shelf.skip, &shelf.folder_games);
+        // Discs without a playlist: the first one is the game.
+        let sets = disc_sets(&roms);
+        let later: HashSet<&String> = sets.values().flat_map(|s| &s[1..]).collect();
+        let storage = src.storage.as_ref();
+        // Loose files and mixed folders were already told apart by their content.
+        let elsewhere = match d.only {
+            None => misplaced::find(storage, discs_read, &def.name, &d.dir, &roms),
+            Some(_) => HashMap::new(),
+        };
+        let mut games = Vec::new();
+        for rom in roms.iter().filter(|r| !later.contains(&r.rel_path)) {
+            let entry = shelf.by_path.get(&rom.rel_path.to_lowercase()).copied();
+            let media = [&shelf.gu_media, &shelf.media];
+            let mut g = esde_game(rom, entry, &media, &def.extensions);
+            if windows && (dedupe || self.any_local) {
+                let file = loc_path(storage, &d.dir.join(&g.path));
+                if dedupe && is_store_duplicate(&file, &g.meta.name, self.pc_games) {
+                    continue;
+                }
+                if self.any_local {
+                    self.starters.extend(started_by(&file));
+                }
+            }
+            if sets.contains_key(&rom.rel_path) {
+                g.meta.name = gu_core::title::without_disc(&g.meta.name);
+            }
+            let no_name = entry.is_none_or(|e| e.name.is_none());
+            g.root_id = d.root_id.clone();
+            let home = elsewhere.get(&rom.rel_path);
+            match home.and_then(|family| home_of(src, family)) {
+                Some(home) => {
+                    self.send_home(&mut g, home, def, rom);
+                    self.moved.push((home, g, no_name));
+                }
+                None => games.push((g, no_name)),
+            }
+        }
+        games
+    }
+
+    /// A game kept in the folder of `def` that belongs to the console `home`.
+    fn send_home(&self, g: &mut ImportGame, home: &SystemDef, def: &SystemDef, rom: &RomFile) {
+        g.kept_in = Some(def.name.clone());
+        // Media fetched since then are in the right console's folder.
+        let own = [self.gu_media_root, self.src.media_root.as_path()]
+            .map(|root| MediaIndex::build(root, &home.name));
+        let own = merged_media(&[&own[0], &own[1]], &rom.rel_path, rom.is_dir);
+        g.media.retain(|(k, _)| !own.iter().any(|(o, _)| o == k));
+        g.media.extend(own);
+        // An emulator of the other console cannot start it.
+        let known = |l: &String| home.commands.iter().any(|c| c.label.as_ref() == Some(l));
+        g.alt_emulator = g.alt_emulator.take().filter(known);
+    }
+}
+
+/// What is known of a console's games besides their files.
+struct Shelf<'a> {
+    def: &'a SystemDef,
+    /// Folders its gamelist hides, and those that are a game.
+    skip: HashSet<String>,
+    folder_games: HashSet<String>,
+    by_path: HashMap<String, &'a GamelistEntry>,
+    media: MediaIndex,
+    gu_media: MediaIndex,
 }
 
 /// The files of a console's folder that are games: neither what its gamelist hides nor the discs

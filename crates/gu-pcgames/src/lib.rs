@@ -358,6 +358,21 @@ pub fn detect_all_tools(sources: PcSources, owned: &[PcGame], tools: &ToolOutput
             &platform::appx_packages(),
         ));
     }
+    installed.extend(launcher_games(&sources));
+    // An Epic game the launcher shows installed keeps the launcher's entry: Legendary only
+    // adds the ones the launcher does not know.
+    if sources.epic {
+        if let Some(json) = tools.legendary_installed {
+            add_missing_installed(&mut installed, legendary_games::epic_installed_list(json));
+        }
+    }
+    local_owned.extend(owned.iter().cloned());
+    merge_owned(installed, local_owned)
+}
+
+/// The stores whose own launcher starts the games, or is all there is to start.
+fn launcher_games(sources: &PcSources) -> Vec<PcGame> {
+    let mut installed = Vec::new();
     if sources.riot {
         if let Some(dir) = platform::riot_data_dir() {
             installed.extend(riot::riot_games(&dir));
@@ -413,15 +428,7 @@ pub fn detect_all_tools(sources: PcSources, owned: &[PcGame], tools: &ToolOutput
             &platform::roblox_candidates(),
         ));
     }
-    // An Epic game the launcher shows installed keeps the launcher's entry: Legendary only
-    // adds the ones the launcher does not know.
-    if sources.epic {
-        if let Some(json) = tools.legendary_installed {
-            add_missing_installed(&mut installed, legendary_games::epic_installed_list(json));
-        }
-    }
-    local_owned.extend(owned.iter().cloned());
-    merge_owned(installed, local_owned)
+    installed
 }
 
 /// Adds the entries whose key is not installed yet (the launcher wins over the tool).
