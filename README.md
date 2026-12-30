@@ -10,7 +10,7 @@ GameUnite puts your emulated games and your PC games (Steam, Epic, GOG, Ubisoft 
 
 It runs on Windows, macOS, Linux and Android. A phone or another computer can also play the games of your PC over the network (Moonlight with Sunshine or Apollo).
 
-> **Status:** beta (0.5). Expect rough edges, and [tell us](https://github.com/Wabfall/GameUnite/issues) about them. What changed: [CHANGELOG.md](CHANGELOG.md).
+> **Status:** beta (0.6). Expect rough edges, and [tell us](https://github.com/Wabfall/GameUnite/issues) about them. What changed: [CHANGELOG.md](CHANGELOG.md).
 
 ![The home screen: the game in focus fills the screen, rows of covers below](docs/screenshots/home.png)
 
@@ -48,7 +48,7 @@ Everything is on the [releases page](https://github.com/Wabfall/GameUnite/releas
 
 ### Windows
 
-Download `GameUnite_<version>_x64-setup.exe`. It installs for your user only and needs no administrator rights. It is not code-signed yet, so Windows may say "Windows protected your PC": choose "More info", then "Run anyway". Releases after `0.5.0` will be signed: see the [code signing policy](CODE-SIGNING.md).
+Download `GameUnite_<version>_x64-setup.exe`. It installs for your user only and needs no administrator rights. It is not code-signed yet, so Windows may say "Windows protected your PC": choose "More info", then "Run anyway". Releases after `0.6.0` will be signed: see the [code signing policy](CODE-SIGNING.md).
 
 ### macOS
 

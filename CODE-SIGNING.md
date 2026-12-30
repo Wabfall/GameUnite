@@ -1,6 +1,6 @@
 # Code signing policy
 
-Windows releases of GameUnite will be signed through the SignPath Foundation's program for open-source projects, starting with the first release after `0.5.0`. Until then the Windows installer is not code-signed, and Windows SmartScreen may warn about it (see [Install](README.md#install)).
+Windows releases of GameUnite will be signed through the SignPath Foundation's program for open-source projects, starting with the first release after `0.6.0`. Until then the Windows installer is not code-signed, and Windows SmartScreen may warn about it (see [Install](README.md#install)).
 
 Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 
