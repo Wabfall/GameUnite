@@ -280,7 +280,7 @@ impl Detected {
         let mut all = Vec::with_capacity(f.rel.len() * 2);
         // `mac:` names what the file is called on a Mac, where the others do not exist.
         let mac = f.rel.iter().any(|r| r.starts_with("mac:"))
-            && self.root.to_string_lossy().contains("/Library/");
+            && self.root.components().any(|c| c.as_os_str() == "Library");
         for r in f.rel {
             let r = match r.strip_prefix("mac:") {
                 Some(name) if mac => name,
