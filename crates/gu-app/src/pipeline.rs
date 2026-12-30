@@ -1045,6 +1045,7 @@ pub fn run_import_with_steam(
     http: Option<&dyn gu_http::Http>,
     android: &[AppEntry],
 ) -> anyhow::Result<(ImportReport, Vec<String>)> {
+    let started = std::time::Instant::now();
     let pc_settings = &settings.pc_games;
     let owned = if pc_settings.show_owned && pc_settings.steam {
         let steam_dir = gu_pcgames::platform::steam_dir().unwrap_or_default();
@@ -1071,6 +1072,7 @@ pub fn run_import_with_steam(
         &paths.steam_cache_dir(),
         settings.language.as_deref(),
     );
+    let pc_done = started.elapsed();
     let mut discs = DiscCache::load(&paths.cache_dir.join("discs.json"));
     let (batch, more) = build_batch_with_android(
         src,
@@ -1083,6 +1085,7 @@ pub fn run_import_with_steam(
     if let Err(e) = discs.save() {
         tracing::warn!("disc cache: {e}");
     }
+    let read_done = started.elapsed();
     let mut warnings = src.warnings.clone();
     warnings.extend(more);
     paths.ensure_dirs()?;
@@ -1098,6 +1101,12 @@ pub fn run_import_with_steam(
     )?;
     let days = i64::from(settings.library.purge_missing_after_days);
     report.purged = lib.purge_missing(now - days * 86_400)?;
+    tracing::info!(
+        "import: PC games in {} ms, folders in {} ms, library in {} ms",
+        pc_done.as_millis(),
+        (read_done - pc_done).as_millis(),
+        (started.elapsed() - read_done).as_millis()
+    );
     Ok((report, warnings))
 }
 

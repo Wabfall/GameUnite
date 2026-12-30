@@ -10,6 +10,10 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 - Nintendo DS: melonDS gets your pad. It knows none by itself, each button had to be set by hand.
 - The picture of Flycast, melonDS and Vita3K follows the screen and the graphics card, like the one of the other 3D consoles.
 
+### Changed
+
+- The very first start is quicker: the games are read while the window is being created, not after.
+
 ### Fixed
 
 - Mac: Azahar, Flycast, melonDS, PPSSPP and xemu start once GameUnite installed them. They were unpacked without the right to run. The ones already installed this way are offered as an update.
