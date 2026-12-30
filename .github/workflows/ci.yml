@@ -333,6 +333,62 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # The same with Orca on Linux. Not required either: it depends on the desktop put together here.
+  orca:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+      - name: Linux packages for Tauri, Orca and a small desktop
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libudev-dev libdbus-1-dev \
+            orca at-spi2-core speech-dispatcher espeak-ng pulseaudio pulseaudio-utils openbox xdotool xvfb dbus-daemon dconf-gsettings-backend
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            ui/package-lock.json
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: ci
+          save-if: false
+      - run: npm ci
+      - run: npm ci --prefix ui
+      - run: npm run e2e:build
+      - name: The home, a game and the first start, by ear
+        timeout-minutes: 6
+        run: |
+          cat > "$RUNNER_TEMP/desktop.sh" <<'EOF'
+          # Without a sound card Orca waits for its voice for ever: one that plays nowhere.
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink
+          openbox &
+          gsettings set org.gnome.desktop.interface toolkit-accessibility true
+          gsettings set org.gnome.desktop.a11y.applications screen-reader-enabled true
+          /usr/libexec/at-spi-bus-launcher --launch-immediately --a11y=1 --screen-reader=1 &
+          sleep 2
+          npm run screen-reader
+          EOF
+          dbus-run-session -- xvfb-run -a -s "-screen 0 1600x900x24" bash "$RUNNER_TEMP/desktop.sh"
+        env:
+          GU_ORCA: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: orca
+          path: target/e2e-results
+          if-no-files-found: ignore
+          retention-days: 7
+
   build:
     # `always`: a skipped required check counts as passed, so a failure above must fail here.
     if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
