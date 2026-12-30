@@ -5,15 +5,15 @@ use super::*;
 impl Console<'_> {
     pub(super) fn remote_hosts(&self) -> anyhow::Result<String> {
         let dir = self.paths.config_dir.join("remote");
-        let hosts = crate::remote_client::load_hosts(&dir);
-        let networks = crate::network::Networks::of_this_computer(&dir);
+        let hosts = gu_app::remote_client::load_hosts(&dir);
+        let networks = gu_app::network::Networks::of_this_computer(&dir);
         let mut out = String::new();
         for h in hosts {
             let secrets = remote_secrets(self.paths);
-            let state = match crate::remote_client::probe(&h, secrets.as_ref(), &networks) {
-                crate::remote_client::HostState::Online => "online",
-                crate::remote_client::HostState::NoAnswer => "no answer",
-                crate::remote_client::HostState::Away => "another network",
+            let state = match gu_app::remote_client::probe(&h, secrets.as_ref(), &networks) {
+                gu_app::remote_client::HostState::Online => "online",
+                gu_app::remote_client::HostState::NoAnswer => "no answer",
+                gu_app::remote_client::HostState::Away => "another network",
             };
             out.push_str(&format!("{}\t{}\t{}\n", h.name, h.addr, state));
         }
@@ -47,7 +47,7 @@ impl Console<'_> {
                 .parse()?;
             (addr, found.fingerprint, found.name)
         };
-        let client = crate::remote_client::pairing_client(addr, &fingerprint)?;
+        let client = gu_app::remote_client::pairing_client(addr, &fingerprint)?;
         let local = std::env::var("COMPUTERNAME")
             .or_else(|_| std::env::var("HOSTNAME"))
             .unwrap_or_else(|_| "GameUnite".into());
@@ -55,7 +55,7 @@ impl Console<'_> {
         client.start_pairing(&local)?;
         eprint!("code shown on {name}: ");
         let code = read_line()?;
-        let paired = crate::remote_client::finish_pairing(
+        let paired = gu_app::remote_client::finish_pairing(
             &self.paths.config_dir.join("remote"),
             remote_secrets(self.paths).as_ref(),
             &client,
@@ -68,27 +68,27 @@ impl Console<'_> {
 
     pub(super) fn remote_library(&self, host: &str) -> anyhow::Result<String> {
         let dir = self.paths.config_dir.join("remote");
-        let paired = crate::remote_client::load_hosts(&dir)
+        let paired = gu_app::remote_client::load_hosts(&dir)
             .into_iter()
             .find(|h| h.id == *host || h.name == *host)
             .ok_or_else(|| anyhow!("no paired host {host}"))?;
         let client =
-            crate::remote_client::client_for(&paired, remote_secrets(self.paths).as_ref())?;
+            gu_app::remote_client::client_for(&paired, remote_secrets(self.paths).as_ref())?;
         Ok(serde_json::to_string_pretty(&client.library()?)? + "\n")
     }
 
     pub(super) fn prepare_host(&self) -> anyhow::Result<String> {
         let exe = std::env::current_exe()?;
-        let icon = crate::host_prep::icon_in(&self.paths.config_dir);
+        let icon = gu_app::host_prep::icon_in(&self.paths.config_dir);
         let http = http()?;
-        let host = crate::host_prep::Host {
+        let host = gu_app::host_prep::Host {
             paths: self.paths,
             http: &http,
             secrets: &KeyringSecrets,
             // The installer never installs a streamer: the player asks for it in Settings.
             install_streamer: false,
         };
-        let st = crate::host_prep::prepare(&host, &exe, icon.as_deref(), false)?;
+        let st = gu_app::host_prep::prepare(&host, &exe, icon.as_deref(), false)?;
         Ok(format!(
             "streamer: {}\nGameUnite app: {}\nfirewall: {}\n",
             st.name.as_deref().unwrap_or("none"),
@@ -103,7 +103,7 @@ impl Console<'_> {
 
     pub(super) fn write_stream_app(&self, icon: Option<&Path>) -> anyhow::Result<String> {
         let exe = std::env::current_exe()?;
-        let written = crate::host_prep::write_stream_app(&exe, icon)?;
+        let written = gu_app::host_prep::write_stream_app(&exe, icon)?;
         Ok(if written {
             "GameUnite app written\n".into()
         } else {

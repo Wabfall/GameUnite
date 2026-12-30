@@ -5,7 +5,7 @@ use crate::pipeline::{system_dir, Sources, PC_SYSTEM};
 use anyhow::{anyhow, bail, Context};
 use gu_core::{GameId, Loc};
 use gu_esde::m3u::{is_m3u, m3u_discs};
-use gu_esde::systems::SystemDef;
+use gu_esde::systems::{CommandDef, SystemDef};
 use gu_launcher::{
     choose_command, resolve, HostEnv, IntentCtx, IntentError, IntentSpec, LaunchContext, Resolved,
 };
@@ -230,202 +230,225 @@ pub fn prepare_at(
 ) -> anyhow::Result<Target> {
     let p = prefs_of(lib, id)?;
     if location == PlayLocation::Remote {
-        let detail = lib
-            .game(id)?
-            .ok_or_else(|| anyhow!("game {id} is not in the library"))?;
-        let remote = detail
-            .remote
-            .ok_or_else(|| anyhow!("{} is not shared by a paired host", p.name))?;
-        return Ok(Target {
-            id,
-            name: p.name.clone(),
-            system_id: p.system_id.clone(),
-            system_full: detail.summary.system_name,
-            script_path: String::new(),
-            game_path: String::new(),
-            plan: Plan::Remote {
-                host: remote.host,
-                game: remote.game,
-            },
-        });
+        return on_its_host(lib, id, &p);
     }
     if rom_issue(src, lib, id)? == Some(crate::rom_check::RomIssue::Empty) {
         return Err(crate::rom_check::EmptyFile.into());
     }
-    // Android: a Steam or GOG game starts in GameNative, installed on this device or not.
     #[cfg(target_os = "android")]
-    if p.system_id == PC_SYSTEM {
-        if let Some(key) = p.store_key.as_deref() {
-            if let Ok(found) = gu_launcher::find::find_emulator(
-                &src.rules,
-                crate::gamenative::RULE,
-                src.espath(),
-                env,
-            ) {
-                let component = found.path.to_string_lossy();
-                if let Some(spec) = gamenative_plan(&p.system_id, Some(key), Some(&component)) {
-                    return Ok(Target {
-                        id,
-                        name: p.name.clone(),
-                        system_id: p.system_id.clone(),
-                        system_full: "PC".into(),
-                        script_path: key.to_string(),
-                        game_path: String::new(),
-                        plan: Plan::Intent(spec),
-                    });
-                }
-            }
-        }
+    if let Some(target) = in_gamenative(src, id, &p, env) {
+        return Ok(target);
     }
     // An installed Android app listed by the import (`android:<package>/<activity>`). Checked on
     // every platform: on desktop `intent_host` is absent, so playing it fails with a clear message.
     if p.system_id == crate::android_apps::SYSTEM {
-        if let Some(spec) = p
-            .launch_uri
-            .as_deref()
-            .and_then(crate::android_apps::app_plan)
-        {
-            return Ok(Target {
-                id,
-                name: p.name.clone(),
-                system_id: p.system_id.clone(),
-                system_full: "Android Games".into(),
-                script_path: p.path.clone(),
-                game_path: String::new(),
-                plan: Plan::Intent(spec),
-            });
+        let app = p.launch_uri.as_deref();
+        if let Some(spec) = app.and_then(crate::android_apps::app_plan) {
+            let plan = Plan::Intent(spec);
+            return Ok(Target::without_file(id, &p, "Android Games", &p.path, plan));
         }
     }
     if p.system_id == PC_SYSTEM {
-        if !p.installed {
-            bail!(
-                "{} is not installed: install it from its store first",
-                p.name
-            );
-        }
-        let uri = p.launch_uri.clone().context("no launch URI")?;
-        return Ok(Target {
+        return by_its_store(id, &p);
+    }
+    let game = RomGame::find(src, &p, emulator, env)?;
+    Ok(Target {
+        id,
+        name: p.name.clone(),
+        system_id: p.system_id.clone(),
+        system_full: game.def.full_name.clone(),
+        script_path: src.storage.display_path(&game.dir.join(&p.path)),
+        game_path: if game.entry_dir.is_none() {
+            src.storage.display_path(&game.file())
+        } else {
+            String::new()
+        },
+        plan: game.plan(src, env).with_context(|| {
+            format!(
+                "{}/{} with \"{}\"",
+                p.system_id,
+                p.path,
+                game.command.label.as_deref().unwrap_or("default")
+            )
+        })?,
+    })
+}
+
+impl Target {
+    /// A game that is no file here: `key` is what its store, its app or nothing calls it.
+    fn without_file(id: GameId, p: &LaunchPrefs, system: &str, key: &str, plan: Plan) -> Self {
+        Self {
             id,
             name: p.name.clone(),
             system_id: p.system_id.clone(),
-            system_full: "PC".into(),
-            script_path: p.path.clone(),
+            system_full: system.to_string(),
+            script_path: key.to_string(),
             game_path: String::new(),
-            plan: Plan::Store {
-                uri,
-                install_dir: p.install_dir.as_ref().map(PathBuf::from),
-            },
-        });
+            plan,
+        }
     }
-    let def = system_def(src, &p.system_id)?;
-    let mut prefs = vec![emulator];
-    prefs.extend(p.emulator_prefs());
-    let present = first_present(src, def, env);
-    if let Some(label) = present.as_deref() {
-        prefs.push(Some(label));
+}
+
+/// The game played on the paired host that shares it.
+fn on_its_host(lib: &Library, id: GameId, p: &LaunchPrefs) -> anyhow::Result<Target> {
+    let detail = lib
+        .game(id)?
+        .ok_or_else(|| anyhow!("game {id} is not in the library"))?;
+    let remote = detail
+        .remote
+        .ok_or_else(|| anyhow!("{} is not shared by a paired host", p.name))?;
+    let plan = Plan::Remote {
+        host: remote.host,
+        game: remote.game,
+    };
+    let system = &detail.summary.system_name;
+    Ok(Target::without_file(id, p, system, "", plan))
+}
+
+/// Android: a Steam or GOG game starts in GameNative, when it is installed.
+#[cfg(target_os = "android")]
+fn in_gamenative(src: &Sources, id: GameId, p: &LaunchPrefs, env: &dyn HostEnv) -> Option<Target> {
+    let key = p.store_key.as_deref()?;
+    let rule = crate::gamenative::RULE;
+    let found = gu_launcher::find::find_emulator(&src.rules, rule, src.espath(), env).ok()?;
+    let component = found.path.to_string_lossy();
+    let spec = gamenative_plan(&p.system_id, Some(key), Some(&component))?;
+    Some(Target::without_file(id, p, "PC", key, Plan::Intent(spec)))
+}
+
+/// A PC game: its store starts it.
+fn by_its_store(id: GameId, p: &LaunchPrefs) -> anyhow::Result<Target> {
+    if !p.installed {
+        bail!(
+            "{} is not installed: install it from its store first",
+            p.name
+        );
     }
-    let cmd = choose_command(def, &prefs)?;
-    let (dir, _rom_root) = launch_dirs(src, &p, def);
-    let (game_path, entry_dir) = launch_path(&p, &dir);
-    let game_loc = dir.join(&game_path);
-    let started = if entry_dir.is_none() {
-        src.storage.display_path(&game_loc)
-    } else {
-        String::new()
+    let plan = Plan::Store {
+        uri: p.launch_uri.clone().context("no launch URI")?,
+        install_dir: p.install_dir.as_ref().map(PathBuf::from),
     };
-    let script_path = src.storage.display_path(&dir.join(&p.path));
-    let context = || {
-        format!(
-            "{}/{} with \"{}\"",
-            p.system_id,
-            p.path,
-            cmd.label.as_deref().unwrap_or("default")
-        )
-    };
+    Ok(Target::without_file(id, p, "PC", &p.path, plan))
+}
+
+/// A game file, and the command that starts it.
+struct RomGame<'a> {
+    def: &'a SystemDef,
+    command: &'a CommandDef,
+    /// The folder of the console.
+    dir: Loc,
+    #[cfg_attr(target_os = "android", allow(dead_code))]
+    rom_root: Loc,
+    /// In `dir`: the disc or the ROM started.
+    path: String,
+    /// The game, when it is a folder.
+    entry_dir: Option<Loc>,
+}
+
+impl<'a> RomGame<'a> {
+    fn find(
+        src: &'a Sources,
+        p: &LaunchPrefs,
+        emulator: Option<&str>,
+        env: &dyn HostEnv,
+    ) -> anyhow::Result<Self> {
+        let def = system_def(src, &p.system_id)?;
+        let mut prefs = vec![emulator];
+        prefs.extend(p.emulator_prefs());
+        let present = first_present(src, def, env);
+        if let Some(label) = present.as_deref() {
+            prefs.push(Some(label));
+        }
+        let command = choose_command(def, &prefs)?;
+        let (dir, rom_root) = launch_dirs(src, p, def);
+        let (path, entry_dir) = launch_path(p, &dir);
+        Ok(Self {
+            def,
+            command,
+            dir,
+            rom_root,
+            path,
+            entry_dir,
+        })
+    }
+
+    fn file(&self) -> Loc {
+        self.dir.join(&self.path)
+    }
+
+    #[cfg(not(target_os = "android"))]
+    fn plan(&self, src: &Sources, env: &dyn HostEnv) -> anyhow::Result<Plan> {
+        let ctx = LaunchContext {
+            rom_root: self.rom_root.as_path().unwrap_or(Path::new("")),
+            system_dir: self.dir.as_path().unwrap_or(Path::new("")),
+            game_path: &self.path,
+            entry_dir: self.entry_dir.as_ref().and_then(|l| l.as_path()),
+            espath: src.espath(),
+            rules: &src.rules,
+        };
+        let mut r = resolve(&self.command.template, &ctx, env)?;
+        r.label = self.command.label.clone();
+        Ok(Plan::Command(r))
+    }
+
     #[cfg(target_os = "android")]
-    {
-        let emulator = emulator_names(&cmd.template)
+    fn plan(&self, src: &Sources, env: &dyn HostEnv) -> anyhow::Result<Plan> {
+        let template = &self.command.template;
+        let emulator = emulator_names(template)
             .into_iter()
             .next()
-            .with_context(|| format!("{}: the command names no emulator", context()))?;
+            .context("the command names no emulator")?;
         let found = gu_launcher::find::find_emulator(&src.rules, emulator, src.espath(), env)?;
         let component = found.path.to_string_lossy();
+        let file = self.file();
         // A1.3: the document URI for SAF-accepting emulators, the path when it is known.
         let mut rom_path = src
             .storage
-            .file_path(&game_loc)
+            .file_path(&file)
             .map(|p| p.to_string_lossy().into_owned());
-        if crate::retroarch_android::core_of(&cmd.template).is_some() {
+        if crate::retroarch_android::core_of(template).is_some() {
             let package = component.split('/').next().unwrap_or(&component);
             let access = env.app_access(package);
             crate::retroarch_android::check_core(
-                &cmd.template,
-                cmd.label.as_deref(),
+                template,
+                self.command.label.as_deref(),
                 access.as_ref(),
                 &src.retroarch_cores,
             )?;
             // It may not open files by path: the folder GameUnite was given is handed over.
             if access.is_some_and(|a| !a.reads_files) || rom_path.is_none() {
-                rom_path = game_loc
+                rom_path = file
                     .document()
                     .and_then(crate::retroarch_android::tree_path)
                     .or(rom_path);
             }
         }
-        let rom_saf = game_loc.document().unwrap_or("");
         // `%INJECT%` / `%FILEINJECT%` (`.app`, `.steam`…): the game file is a few bytes of text.
-        let content = cmd.template.contains("INJECT%").then(|| {
-            let head = match game_loc.as_path().filter(|p| p.is_file()) {
-                Some(path) => std::fs::read(path).ok().map(|mut b| {
-                    b.truncate(4096);
-                    b
-                }),
-                None => src.storage.read_head(&game_loc, 4096),
-            };
-            String::from_utf8_lossy(&head.unwrap_or_default()).into_owned()
-        });
+        let content = template
+            .contains("INJECT%")
+            .then(|| first_bytes(src, &file));
         let spec = plan_intent(
-            &cmd.template,
+            template,
             &component,
             rom_path.as_deref(),
-            rom_saf,
+            file.document().unwrap_or(""),
             content.as_deref(),
-        )
-        .with_context(context)?;
-        Ok(Target {
-            id,
-            name: p.name.clone(),
-            system_id: p.system_id.clone(),
-            system_full: def.full_name.clone(),
-            script_path,
-            game_path: started,
-            plan: Plan::Intent(spec),
-        })
+        )?;
+        Ok(Plan::Intent(spec))
     }
-    #[cfg(not(target_os = "android"))]
-    {
-        let dir_path = dir.as_path().unwrap_or(Path::new(""));
-        let rom_root_path = _rom_root.as_path().unwrap_or(Path::new(""));
-        let ctx = LaunchContext {
-            rom_root: rom_root_path,
-            system_dir: dir_path,
-            game_path: &game_path,
-            entry_dir: entry_dir.as_ref().and_then(|l| l.as_path()),
-            espath: src.espath(),
-            rules: &src.rules,
-        };
-        let mut r = resolve(&cmd.template, &ctx, env).with_context(context)?;
-        r.label = cmd.label.clone();
-        Ok(Target {
-            id,
-            name: p.name.clone(),
-            system_id: p.system_id.clone(),
-            system_full: def.full_name.clone(),
-            script_path,
-            game_path: started,
-            plan: Plan::Command(r),
-        })
-    }
+}
+
+/// The beginning of a file, as text.
+#[cfg(target_os = "android")]
+fn first_bytes(src: &Sources, file: &Loc) -> String {
+    let head = match file.as_path().filter(|p| p.is_file()) {
+        Some(path) => std::fs::read(path).ok().map(|mut b| {
+            b.truncate(4096);
+            b
+        }),
+        None => src.storage.read_head(file, 4096),
+    };
+    String::from_utf8_lossy(&head.unwrap_or_default()).into_owned()
 }
 
 /// `<system>/<path>` to its command (ROM games only; `gameunite-cli check-systems`).
@@ -951,6 +974,24 @@ pub fn default_programs(src: &Sources, env: &dyn HostEnv) -> Vec<(String, PathBu
                 .map(|r| (def.name.clone(), r.program))
         })
         .collect()
+}
+
+/// `<system>/<file>`, or `steam:<appid>`, `epic:<app>`, `gog:<id>`…
+pub fn split_game(arg: &str) -> anyhow::Result<(&str, &str)> {
+    if let Some((store, _)) = arg.split_once(':') {
+        if ["steam", "epic", "ubisoft", "gog", "ea", "battlenet", "xbox"].contains(&store) {
+            return Ok((PC_SYSTEM, arg));
+        }
+    }
+    arg.split_once('/')
+        .ok_or_else(|| anyhow!("expected <system>/<file>, got {arg}"))
+}
+
+/// The game of `<system>/<file>`, as the command line and the scraper name it.
+pub fn game_ref(lib: &Library, arg: &str) -> anyhow::Result<GameId> {
+    let (system, path) = split_game(arg)?;
+    lib.game_id(system, path)?
+        .ok_or_else(|| anyhow!("{arg} is not in the library"))
 }
 
 #[cfg(test)]

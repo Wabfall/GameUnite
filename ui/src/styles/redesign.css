@@ -7,26 +7,6 @@
    thing" this file uses --accent / --on-accent, which are the same colours in Salon. */
 
 /* ---------- top bar: icons in a glass pill, the gear at its end ---------- */
-.top {
-  height: calc(92px + env(safe-area-inset-top, 0px));
-  box-sizing: border-box;
-  padding-top: calc(env(safe-area-inset-top, 0px) + 0px);
-  align-items: center;
-  background: linear-gradient(180deg, rgba(var(--ink-rgb), 0.5), rgba(var(--ink-rgb), 0));
-}
-.tabs {
-  align-items: center;
-  gap: 2px;
-  padding: 5px;
-  -webkit-backdrop-filter: blur(30px) saturate(1.4);
-  backdrop-filter: blur(30px) saturate(1.4);
-}
-.tab {
-  height: 38px;
-  padding: 0 17px;
-  gap: 6px;
-  box-sizing: border-box;
-}
 .tab svg,
 .top-set svg {
   fill: none;
@@ -44,18 +24,6 @@
   height: 20px;
   margin: 0 6px;
   background: rgba(var(--fg-rgb), 0.22);
-}
-.top-set {
-  width: 38px;
-  height: 38px;
-  padding: 0;
-  justify-content: center;
-  border-radius: 50%;
-  color: rgba(var(--fg-rgb), 0.8);
-  transition:
-    background 0.2s,
-    color 0.2s,
-    transform 0.2s;
 }
 .top-set svg {
   width: 20px;
@@ -83,16 +51,6 @@
 }
 
 /* ---------- buttons, chips, toggles ---------- */
-.btn {
-  min-height: 48px;
-  box-sizing: border-box;
-  padding: 0 26px;
-  border-radius: calc(999px * var(--rk));
-  background: var(--glass-hi);
-  font-weight: 600;
-  font-size: calc(16px * var(--fs));
-  justify-content: center;
-}
 .btn.small {
   min-height: 38px;
   padding: 0 18px;
@@ -107,36 +65,11 @@
   background: var(--glass-hi);
   color: var(--fg);
 }
-.btn.f {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-.chipb {
-  height: 34px;
-  padding: 0 14px;
-  font-size: calc(14px * var(--fs));
-}
-.toggle {
-  width: 46px;
-  height: 28px;
-  border-radius: 14px;
-}
-.toggle::after {
-  top: 3px;
-  left: 3px;
-  width: 22px;
-  height: 22px;
-}
 .toggle.on::after {
   transform: translateX(18px);
 }
 
 /* ---------- dialogs: one pattern for every pop-up ---------- */
-.modal-wrap {
-  background: rgba(var(--ink-rgb), 0.45);
-  -webkit-backdrop-filter: blur(22px) saturate(1.2);
-  backdrop-filter: blur(22px) saturate(1.2);
-}
 .panel {
   border-radius: calc(32px * var(--rk));
   padding: 28px;
@@ -148,12 +81,6 @@
     inset 0 0 0 1px rgba(var(--fg-rgb), 0.08),
     0 40px 100px rgba(0, 0, 0, 0.6);
 }
-.panel h2 {
-  font-weight: 800;
-  font-size: calc(32px * var(--fs));
-  letter-spacing: -0.025em;
-  line-height: 1.05;
-}
 .panel .eyebrow {
   font-size: calc(14px * var(--fs));
   font-weight: 600;
@@ -163,17 +90,6 @@
 }
 .panel .eyebrow:not(.soft) {
   color: #ff7a7a;
-}
-.opts {
-  gap: 6px;
-}
-.opt {
-  min-height: 56px;
-  box-sizing: border-box;
-  border-radius: calc(12px * var(--rk));
-  padding: 10px 16px;
-  background: transparent;
-  box-shadow: inset 0 0 0 1.5px rgba(var(--fg-rgb), 0.14);
 }
 .opt.on {
   background: var(--glass);
@@ -231,28 +147,8 @@
   top: 12px;
   right: 14px;
 }
-.opt-head {
-  font-size: calc(12px * var(--fs));
-}
 
 /* ---------- lists (settings and every list page): icon, title, value, chevron ---------- */
-.set-sec,
-.set-item {
-  min-height: 56px;
-  box-sizing: border-box;
-  padding: 10px 16px;
-  border-radius: calc(12px * var(--rk));
-  gap: 14px;
-  font-size: calc(16px * var(--fs));
-}
-.set-item {
-  background: var(--glass);
-  -webkit-backdrop-filter: blur(30px);
-  backdrop-filter: blur(30px);
-}
-.set-item small {
-  font-size: calc(15px * var(--fs));
-}
 .set-item.f {
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
 }
@@ -292,36 +188,15 @@
 /* The open section with the focus: the focus fill wins (its dark text on the glass was unreadable). */
 .set-sec.on.f {
   background: var(--accent);
-  color: var(--on-accent);
-}
-.set-group {
-  padding: 16px 18px 6px;
-  font-size: calc(12px * var(--fs));
-  color: rgba(var(--fg-rgb), 0.52);
-}
-.set-panel {
-  padding: 12px;
-  border-radius: calc(16px * var(--rk));
-  background: transparent;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.06);
 }
 .set-items {
   gap: 6px;
-}
-.set-cols {
-  grid-template-columns: minmax(260px, 30%) minmax(0, 1fr);
-  gap: 32px;
 }
 .settings .p-head h1 {
   font-size: calc(clamp(34px, 3.4vw, 44px) * var(--fs));
 }
 
 /* ---------- headings ---------- */
-.p-head h1 {
-  letter-spacing: -0.03em;
-}
 .sect h2,
 .row h2 {
   font-weight: 700;
@@ -491,7 +366,10 @@
 
 /* ---------- players ---------- */
 .set-item > span {
+  flex: 0 1 auto;
+  min-width: min(9em, 45%);
   overflow-wrap: anywhere;
+  /* The label keeps its words whole: the value wraps first. */
 }
 .set-item.player {
   min-height: 68px;
@@ -560,16 +438,7 @@
 
 /* ---------- game page ---------- */
 
-.actions {
-  gap: 12px;
-}
-
 /* ---------- focus on a picture: lift, glare and a 1 px edge, never a fill ---------- */
-.tile.f {
-  transition:
-    transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
-    box-shadow 0.28s;
-}
 
 /* ---------- settings: the sections, then what the open one holds ---------- */
 .set-cols.main {
@@ -856,31 +725,6 @@ body:has(.modal-wrap.drawer) .hints {
 .key.w4 {
   min-height: 44px;
 }
-.query {
-  height: 60px;
-  padding: 0 22px;
-  border-radius: calc(18px * var(--rk));
-  background: var(--glass);
-  -webkit-backdrop-filter: blur(30px);
-  backdrop-filter: blur(30px);
-  font-size: calc(22px * var(--fs));
-  font-weight: 600;
-  width: fit-content;
-  min-width: min(520px, 100%);
-  box-sizing: border-box;
-}
-.query .caret {
-  width: 2px;
-  height: 26px;
-}
-.key {
-  background: var(--glass);
-  border-radius: calc(12px * var(--rk));
-}
-.set-cols {
-  width: 100%;
-  box-sizing: border-box;
-}
 
 /* ---------- settings on a phone: the sections are chips above the list ---------- */
 @media (max-width: 760px) {
@@ -944,6 +788,8 @@ body:has(.setup) .bottom-shade {
 
 /* ---------- the code: one keypad, each digit beside the button that types it ---------- */
 .code-modal {
+  align-items: center;
+  text-align: center;
   width: auto;
   gap: 22px;
   padding: 32px 40px;
@@ -960,26 +806,12 @@ body:has(.setup) .bottom-shade {
   line-height: 1.4;
   text-wrap: balance;
 }
-.code-modal .slots {
-  gap: 18px;
-  margin: 10px 0 4px;
-}
-.code-modal .slot {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: none;
-  box-shadow: inset 0 0 0 2px rgba(var(--fg-rgb), 0.5);
-}
-.code-modal .slot.on {
-  background: var(--fg);
-  box-shadow: none;
-}
-.code-pad {
-  grid-template-columns: repeat(3, 84px);
-  gap: 14px;
-}
 .code-pad button {
+  border: 0;
+  background: rgba(var(--fg-rgb), 0.12);
+  color: var(--fg);
+  font: 700 calc(18px * var(--fs)) / 1 var(--display);
+  cursor: pointer;
   height: 84px;
   display: flex;
   align-items: center;
@@ -1046,9 +878,6 @@ body:has(.setup) .bottom-shade {
 :root[data-format="salon"] :is(.settings, .downloads) .p-head h1 {
   font-size: calc(clamp(40px, 3.75vw, 48px) * var(--fs));
 }
-:root[data-format="salon"] .settings .set-cols.main {
-  gap: 3.5vw;
-}
 :root[data-format="salon"] .settings :is(.set-sec, .set-item) {
   min-height: clamp(52px, 3.75vw, 52px);
   padding: 8px clamp(16px, 1.5vw, 19px);
@@ -1057,26 +886,12 @@ body:has(.setup) .bottom-shade {
   font-size: calc(clamp(18px, 1.5vw, 19px) * var(--fs));
   color: var(--fg);
 }
-:root[data-format="salon"] .settings .set-item {
-  min-height: clamp(56px, 4.5vw, 58px);
-}
 :root[data-format="salon"] .settings :is(.set-sec, .set-item).f {
   color: var(--on-accent);
-}
-:root[data-format="salon"] .settings .set-item small {
-  font-size: calc(clamp(16px, 1.375vw, 18px) * var(--fs));
 }
 :root[data-format="salon"] .settings .set-item.info {
   min-height: 0;
   font-size: calc(clamp(16px, 1.25vw, 16px) * var(--fs));
-}
-:root[data-format="salon"] .settings .set-group {
-  padding: 18px clamp(16px, 1.5vw, 19px) 8px;
-  font-size: calc(clamp(16px, 1.25vw, 16px) * var(--fs));
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: none;
-  color: rgba(var(--fg-rgb), 0.72);
 }
 :root[data-format="salon"] .settings .set-group:first-child {
   padding-top: 0;

@@ -150,7 +150,7 @@ pub fn run() {
         std::process::exit(code);
     }
     #[cfg(desktop)]
-    let cli = match gu_app::cli::parse_flags(&args) {
+    let cli = match gu_cli::parse_flags(&args) {
         Ok(c) => c,
         Err(e) => {
             console::attach();
@@ -164,7 +164,7 @@ pub fn run() {
     let isolated = std::env::var_os(gu_core::paths::DATA_DIR_ENV).is_some_and(|d| !d.is_empty());
     #[cfg(desktop)]
     let (desktop_state, _desktop_log) = {
-        let opens_setup = matches!(&cli, Some(gu_app::cli::CliCommand::Setup));
+        let opens_setup = matches!(&cli, Some(gu_cli::CliCommand::Setup));
         if opens_setup {
             let _ = std::fs::remove_file(paths.setup_path());
         }

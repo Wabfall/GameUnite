@@ -31,6 +31,9 @@ gu-media = { path = "crates/gu-media" }
 gu-launcher = { path = "crates/gu-launcher" }
 gu-input = { path = "crates/gu-input" }
 gu-app = { path = "crates/gu-app" }
+gu-cli = { path = "crates/gu-cli" }
+gu-device = { path = "crates/gu-device" }
+gu-setup = { path = "crates/gu-setup" }
 gu-cheevos = { path = "crates/gu-cheevos" }
 gu-events = { path = "crates/gu-events" }
 gu-http = { path = "crates/gu-http" }

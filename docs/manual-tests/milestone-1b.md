@@ -4,7 +4,7 @@ Run with `target/release/gameunite.exe` (or `npm run tauri dev`) on a PC with a 
 
 ## Library
 - [ ] First start: the window opens in under 2 s; "Reading the library…" then the rows.
-- [ ] Count: `cargo run -p gu-app --bin gameunite-cli -- stats` gives the same total as the header of the Systems screen.
+- [ ] Count: `cargo run -p gu-cli -- stats` gives the same total as the header of the Systems screen.
 - [ ] Steam, Epic and Ubisoft games appear in the "PC" system with their images; no more duplicates in "Microsoft Windows" (non-store entries stay there).
 
 ## Navigation

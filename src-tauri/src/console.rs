@@ -1,8 +1,8 @@
 //! `gameunite --import|--resolve|--list`: run without the interface, output in the console
 //! that started GameUnite (release builds have no console of their own).
 
-use gu_app::cli::{run_console, CliCommand};
 use gu_app::settings::load_settings;
+use gu_cli::{run_console, CliCommand};
 use gu_core::AppPaths;
 
 pub fn attach() {

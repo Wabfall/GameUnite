@@ -3,11 +3,11 @@
 use crate::events::{PadChanged, ScrapeStatus};
 use anyhow::Context;
 use gu_app::android::{IntentHost, IntentSignal};
-use gu_app::cli::CliCommand;
 use gu_app::credentials::Secrets;
 use gu_app::modes::{self, CodeGate};
 use gu_app::pipeline::{load_sources, Sources};
 use gu_app::settings::{load_settings, Settings};
+use gu_cli::CliCommand;
 use gu_core::locked;
 use gu_core::{AppPaths, FsStorage, MediaKind, Storage};
 use gu_input::InputHandle;

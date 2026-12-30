@@ -4,12 +4,12 @@ use super::*;
 
 impl Console<'_> {
     pub(super) fn steam_connect(&self, key: &str) -> anyhow::Result<String> {
-        let id = crate::stores::steam_id(self.settings.pc_games.steam_id.as_deref()).ok_or_else(
+        let id = gu_app::stores::steam_id(self.settings.pc_games.steam_id.as_deref()).ok_or_else(
             || anyhow!("no Steam account found: sign in to Steam or set the SteamID"),
         )?;
         credentials::set_steam_key(&KeyringSecrets, key)?;
         let http = http()?;
-        match crate::stores::refresh_steam(
+        match gu_app::stores::refresh_steam(
             &self.paths.cache_dir,
             &KeyringSecrets,
             &http,
@@ -26,16 +26,16 @@ impl Console<'_> {
     }
 
     pub(super) fn steam_disconnect(&self) -> anyhow::Result<String> {
-        crate::stores::disconnect_steam(&self.paths.cache_dir, &KeyringSecrets)?;
+        gu_app::stores::disconnect_steam(&self.paths.cache_dir, &KeyringSecrets)?;
         Ok("Steam disconnected\n".into())
     }
 
     pub(super) fn stores_refresh(&self) -> anyhow::Result<String> {
         let mut out = String::new();
         if credentials::steam_key(&KeyringSecrets).is_some() {
-            if let Some(id) = crate::stores::steam_id(self.settings.pc_games.steam_id.as_deref()) {
+            if let Some(id) = gu_app::stores::steam_id(self.settings.pc_games.steam_id.as_deref()) {
                 let http = http()?;
-                match crate::stores::refresh_steam(
+                match gu_app::stores::refresh_steam(
                     &self.paths.cache_dir,
                     &KeyringSecrets,
                     &http,
@@ -48,7 +48,7 @@ impl Console<'_> {
             }
         }
         let steam_dir = gu_pcgames::platform::steam_dir().unwrap_or_default();
-        let owned = crate::stores::owned_cached(&self.paths.cache_dir, &steam_dir);
+        let owned = gu_app::stores::owned_cached(&self.paths.cache_dir, &steam_dir);
         let games = gu_pcgames::detect_all(self.settings.pc_games.pc_sources(), &owned);
         for store in [
             gu_pcgames::Store::Steam,

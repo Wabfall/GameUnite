@@ -31,6 +31,7 @@ GameUnite is a [Tauri 2](https://v2.tauri.app/) application: a Rust core, and an
 │                  │                                                  │
 │                  ▼                                                  │
 │  crates/gu-app   settings · import · preparation · launch · remote  │
+│    + gu-setup (first start) · gu-cli (command line)                 │
 │                  │                                                  │
 │                  ▼                                                  │
 │  crates/gu-*     one subject each, no Tauri                         │
@@ -71,7 +72,10 @@ Three rules hold it together:
 | `gu-link` | The protocol between two GameUnite on the same network | `gu-downloads` |
 | `gu-secrets` | Passwords, tokens and keys, in the credential store of each system | `gu-core` |
 | `gu-remote` | Remote play, on both sides: pairing, a session from the wake-up to the end, Moonlight, Sunshine and Apollo, the firewall | `gu-install`, `gu-launcher`, `gu-library`, `gu-link`, `gu-secrets` |
+| `gu-device` | The computer or the phone it runs on: starting with the system, disks, Android apps, the Steam shortcut of a Deck | `gu-install`, `gu-launcher`, `gu-pcgames` |
 | `gu-app` | Application services shared by the window and the command line | most of the above |
+| `gu-setup` | The first start: what is on this device, the steps, what was done | `gu-app` |
+| `gu-cli` | The command line: `gameunite --…` and `gameunite-cli` | `gu-app` |
 
 `plugins/gu-android` is the Android side (Kotlin and Rust): controllers, intents, credential store, system installer.
 

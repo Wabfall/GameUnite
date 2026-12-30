@@ -4,9 +4,6 @@ use crate::foreground;
 use crate::state::AppState;
 #[cfg(target_os = "android")]
 use gu_app::android::ClientMemory;
-#[cfg(desktop)]
-use gu_app::cli::parse_flags;
-use gu_app::cli::CliCommand;
 #[cfg(not(target_os = "android"))]
 use gu_app::moonlight::{self, Screen};
 #[cfg(not(target_os = "android"))]
@@ -15,15 +12,19 @@ use gu_app::network::Networks;
 use gu_app::play::{Ended, FailureKind, LaunchFailure, Started};
 use gu_app::remote_client;
 use gu_app::remote_play::{
-    self, Clock, RemoteFailure, RemoteLink, RemoteProblem, RemoteTrouble, Step, Waker,
+    self, Clock, RemoteFailure, RemoteLink, RemoteProblem, RemoteTrouble, Step, Streamer, Waker,
 };
 #[cfg(not(target_os = "android"))]
-use gu_app::remote_play::{MoonlightStream, StartError, Streamer};
+use gu_app::remote_play::{MoonlightStream, StartError};
 use gu_app::resolve::Plan;
 use gu_app::save_state::LaunchMode;
+#[cfg(desktop)]
+use gu_cli::parse_flags;
+use gu_cli::CliCommand;
 use gu_link::client::LinkClient;
 use gu_link::Status;
 use serde::Serialize;
+use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
@@ -474,25 +475,27 @@ fn remote_played(app: &AppHandle, id: i64, name: &str, played: i64) {
 fn start_remote(app: &AppHandle, id: i64) -> Result<(), LaunchFailure> {
     let state = app.state::<AppState>();
     let (target, stop) = state.begin_remote(id)?;
-    let Plan::Remote { host, game } = target.plan.clone() else {
+    let refused = |reason: String| {
         state.finish_remote();
-        return Err(LaunchFailure::new(
-            id,
-            &target.name,
-            FailureKind::Failed,
-            "this game is not shared by a host",
-        ));
+        LaunchFailure::new(id, &target.name, FailureKind::Failed, reason)
+    };
+    let Plan::Remote { host, game } = target.plan.clone() else {
+        return Err(refused("this game is not shared by a host".into()));
     };
     let hosts = remote_client::load_hosts(&state.paths.config_dir.join("remote"));
     let Some(paired) = hosts.into_iter().find(|h| h.id == host) else {
-        state.finish_remote();
-        return Err(LaunchFailure::new(
-            id,
-            &target.name,
-            FailureKind::Failed,
-            "the host is not paired any more",
-        ));
+        return Err(refused("the host is not paired any more".into()));
     };
+    let remote = RemoteGame {
+        app: app.clone(),
+        id,
+        name: target.name.clone(),
+        game,
+        paired,
+        stop,
+    };
+    // First, so that the interface goes straight to the launch screen.
+    remote.tell(&Step::Connecting);
     let started = Started {
         id,
         name: target.name.clone(),
@@ -500,40 +503,107 @@ fn start_remote(app: &AppHandle, id: i64) -> Result<(), LaunchFailure> {
         background: false,
         messages: Vec::new(),
     };
-    // First, so that the interface goes straight to the launch screen.
-    let _ = app.emit(
-        "remote_launch_step",
-        RemoteLaunchEvent {
-            id,
-            name: target.name.clone(),
-            host: paired.name.clone(),
-            state: Step::Connecting,
-        },
-    );
     let _ = app.emit("game_started", &started);
-    tracing::info!("remote launch: {} on {}", target.name, paired.name);
-    let handle = app.clone();
-    let name = target.name.clone();
-    let spawn_name = name.clone();
-    let host_name = paired.name.clone();
+    tracing::info!("remote launch: {} on {}", target.name, remote.paired.name);
     std::thread::Builder::new()
         .name("remote-game".into())
-        .spawn(move || {
-            let state = handle.state::<AppState>();
-            let link =
-                remote_client::client_for_timeout(&paired, state.secrets(), Duration::from_secs(2));
-            // Every failure frees the slot first: the error screen's button may launch again.
-            let fail = |f: RemoteFailure, client: &str, next: Option<&str>| {
-                state.finish_remote();
-                let problem = RemoteProblem {
-                    trouble: f.trouble,
-                    host: host_name.clone(),
-                    client: client.into(),
-                    next: next.map(str::to_string),
-                };
-                remote_failed(&handle, id, &name, problem, f);
-            };
-            let client = match link {
+        .spawn(move || remote.play())
+        .map_err(|e| refused(e.to_string()))?;
+    Ok(())
+}
+
+/// A game played on its host, from the thread that follows it.
+struct RemoteGame {
+    app: AppHandle,
+    id: i64,
+    name: String,
+    /// The host's id of the game.
+    game: String,
+    paired: remote_client::PairedHost,
+    stop: Arc<AtomicBool>,
+}
+
+impl RemoteGame {
+    fn tell(&self, step: &Step) {
+        let _ = self.app.emit(
+            "remote_launch_step",
+            RemoteLaunchEvent {
+                id: self.id,
+                name: self.name.clone(),
+                host: self.paired.name.clone(),
+                state: step.clone(),
+            },
+        );
+    }
+
+    /// `client`: the app that shows the stream; `next`: another one to try.
+    fn fail(&self, f: RemoteFailure, client: &str, next: Option<&str>) {
+        // The slot is free first: the error screen's button may launch again.
+        self.app.state::<AppState>().finish_remote();
+        let problem = RemoteProblem {
+            trouble: f.trouble,
+            host: self.paired.name.clone(),
+            client: client.into(),
+            next: next.map(str::to_string),
+        };
+        remote_failed(&self.app, self.id, &self.name, problem, f);
+    }
+
+    #[cfg(not(target_os = "android"))]
+    fn play(self) {
+        let streamer = match desktop_streamer(&self.app, &self.paired) {
+            Ok(s) => s,
+            Err(f) => return self.fail(f, STREAM_CLIENT, None),
+        };
+        match self.stream(&streamer) {
+            Some(remote_play::Outcome::Played(s)) => self.played(s),
+            Some(remote_play::Outcome::Failed(f)) => self.fail(f, STREAM_CLIENT, None),
+            Some(remote_play::Outcome::Cancelled) | None => {}
+        }
+    }
+
+    /// Moonlight or Artemis, whichever last worked; after a failure the other one is proposed.
+    #[cfg(target_os = "android")]
+    fn play(self) {
+        let remote_dir = self.app.state::<AppState>().paths.config_dir.join("remote");
+        let installed = crate::commands::android::host_env(self.app.clone()).installed_packages();
+        let memory = ClientMemory::load(&remote_dir);
+        let client = memory.choose(&installed);
+        let streamer = match android_streamer(&self.app, &self.paired, client) {
+            Ok(s) => s.remembering(&remote_dir, &self.paired.id),
+            Err(f) => return self.fail(f, STREAM_CLIENT, None),
+        };
+        match self.stream(&streamer) {
+            Some(remote_play::Outcome::Played(s)) => {
+                if let Some(c) = client {
+                    ClientMemory::worked(c).save(&remote_dir);
+                }
+                self.played(s);
+            }
+            Some(remote_play::Outcome::Failed(f)) => {
+                let next = client
+                    .filter(|_| f.trouble == RemoteTrouble::NotStarted)
+                    .and_then(|c| memory.after_failure(c, &installed));
+                if let Some(next) = next {
+                    ClientMemory::next(next).save(&remote_dir);
+                }
+                let name = client.map_or(STREAM_CLIENT, |c| c.name);
+                self.fail(f, name, next.map(|c| c.name));
+            }
+            Some(remote_play::Outcome::Cancelled) | None => {}
+        }
+    }
+
+    fn played(&self, seconds: u64) {
+        remote_played(&self.app, self.id, &self.name, seconds as i64);
+    }
+
+    /// Runs the game to its end, and frees the slot. `None`: it was refused, and already said.
+    fn stream(&self, streamer: &dyn Streamer) -> Option<remote_play::Outcome> {
+        let state = self.app.state::<AppState>();
+        let patience = Duration::from_secs(2);
+        let client =
+            match remote_client::client_for_timeout(&self.paired, state.secrets(), patience) {
                 Ok(c) => c,
                 Err(e) => {
                     let f = RemoteFailure {
@@ -541,114 +611,55 @@ fn start_remote(app: &AppHandle, id: i64) -> Result<(), LaunchFailure> {
                         reason: "The host refused the connection".into(),
                         fix: format!("{e:#}"),
                     };
-                    return fail(f, STREAM_CLIENT, None);
+                    self.fail(f, STREAM_CLIENT, None);
+                    return None;
                 }
             };
-            #[cfg(not(target_os = "android"))]
-            let streamer = match desktop_streamer(&handle, &paired) {
-                Ok(s) => s,
-                Err(f) => return fail(f, STREAM_CLIENT, None),
-            };
-            #[cfg(target_os = "android")]
-            let remote_dir = state.paths.config_dir.join("remote");
-            #[cfg(target_os = "android")]
-            let installed = crate::commands::android::host_env(handle.clone()).installed_packages();
-            #[cfg(target_os = "android")]
-            let memory = ClientMemory::load(&remote_dir);
-            #[cfg(target_os = "android")]
-            let stream_client = memory.choose(&installed);
-            #[cfg(target_os = "android")]
-            let streamer = match android_streamer(&handle, &paired, stream_client) {
-                Ok(s) => s.remembering(&remote_dir, &paired.id),
-                Err(f) => return fail(f, STREAM_CLIENT, None),
-            };
-            let ip = paired
-                .socket_addr()
-                .map(|a| a.ip())
-                .unwrap_or(std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST));
-            let waker = WakeAdapter {
-                macs: paired.macs.clone(),
-                ip,
-            };
-            let link = LinkAdapter {
-                client,
-                networks: state.networks(),
-                id: paired.id.clone(),
-                ip,
-                noted: std::cell::Cell::new(false),
-            };
-            let clock = RealClock(Instant::now());
-            let cancel = Arc::clone(&stop);
-            let mut on_step = |step: &Step| {
-                let _ = handle.emit(
-                    "remote_launch_step",
-                    RemoteLaunchEvent {
-                        id,
-                        name: name.clone(),
-                        host: host_name.clone(),
-                        state: step.clone(),
-                    },
-                );
-            };
-            let outcome = remote_play::run(
-                remote_play::RemoteRun {
-                    link: &link,
-                    waker: &waker,
-                    streamer: &streamer,
-                    clock: &clock,
-                    host_name: &host_name,
-                    game: &game,
-                    game_name: &name,
-                    cancel: cancel.as_ref(),
-                },
-                &mut on_step,
-            );
-            state.finish_remote();
-            match &outcome {
-                remote_play::Outcome::Played(s) => {
-                    tracing::info!("remote game ended: {name} after {s} s");
-                }
-                remote_play::Outcome::Failed(f) => {
-                    tracing::warn!("remote launch of {name}: {}. {}", f.reason, f.fix);
-                }
-                remote_play::Outcome::Cancelled => {
-                    tracing::info!("remote launch of {name} cancelled");
-                }
+        let ip = self
+            .paired
+            .socket_addr()
+            .map(|a| a.ip())
+            .unwrap_or(std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST));
+        let waker = WakeAdapter {
+            macs: self.paired.macs.clone(),
+            ip,
+        };
+        let link = LinkAdapter {
+            client,
+            networks: state.networks(),
+            id: self.paired.id.clone(),
+            ip,
+            noted: std::cell::Cell::new(false),
+        };
+        let clock = RealClock(Instant::now());
+        let outcome = remote_play::run(
+            remote_play::RemoteRun {
+                link: &link,
+                waker: &waker,
+                streamer,
+                clock: &clock,
+                host_name: &self.paired.name,
+                game: &self.game,
+                game_name: &self.name,
+                cancel: self.stop.as_ref(),
+            },
+            &mut |step| self.tell(step),
+        );
+        state.finish_remote();
+        let name = &self.name;
+        match &outcome {
+            remote_play::Outcome::Played(s) => {
+                tracing::info!("remote game ended: {name} after {s} s");
             }
-            match outcome {
-                remote_play::Outcome::Played(played) => {
-                    #[cfg(target_os = "android")]
-                    if let Some(c) = stream_client {
-                        ClientMemory::worked(c).save(&remote_dir);
-                    }
-                    remote_played(&handle, id, &name, played as i64);
-                }
-                remote_play::Outcome::Failed(f) => {
-                    #[cfg(not(target_os = "android"))]
-                    let (client, next) = (STREAM_CLIENT, None);
-                    #[cfg(target_os = "android")]
-                    let (client, next) = {
-                        let next = stream_client
-                            .filter(|_| f.trouble == RemoteTrouble::NotStarted)
-                            .and_then(|c| memory.after_failure(c, &installed));
-                        if let Some(next) = next {
-                            ClientMemory::next(next).save(&remote_dir);
-                        }
-                        (
-                            stream_client.map_or(STREAM_CLIENT, |c| c.name),
-                            next.map(|c| c.name),
-                        )
-                    };
-                    fail(f, client, next);
-                }
-                remote_play::Outcome::Cancelled => {}
+            remote_play::Outcome::Failed(f) => {
+                tracing::warn!("remote launch of {name}: {}. {}", f.reason, f.fix);
             }
-        })
-        .map_err(|e| {
-            state.finish_remote();
-            LaunchFailure::new(id, &spawn_name, FailureKind::Failed, e.to_string())
-        })?;
-    Ok(())
+            remote_play::Outcome::Cancelled => {
+                tracing::info!("remote launch of {name} cancelled");
+            }
+        }
+        Some(outcome)
+    }
 }
 
 /// A second `gameunite` started: its launch request comes here, anything else shows the window.

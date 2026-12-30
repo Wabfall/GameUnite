@@ -6,7 +6,7 @@ impl Console<'_> {
     pub(super) fn emulators(&self) -> anyhow::Result<String> {
         let src = self.sources();
         let mut out = String::new();
-        for (system, exe) in crate::resolve::default_programs(&src, &RealEnv) {
+        for (system, exe) in gu_app::resolve::default_programs(&src, &RealEnv) {
             match gu_emu::detect(&exe, &gu_emu::RealDirs) {
                 Some(d) => out.push_str(&format!(
                     "{system}: {} ({:?}) {}\n",
@@ -25,12 +25,12 @@ impl Console<'_> {
         let src = self.sources();
         let id = game_ref(&lib, game)?;
         let target = prepare(&src, &lib, id, None, &RealEnv)?;
-        let crate::resolve::Plan::Command(r) = &target.plan else {
+        let gu_app::resolve::Plan::Command(r) = &target.plan else {
             bail!("{game} is a store game: no emulator");
         };
-        let p = crate::prepare::Preparer::from_paths(
+        let p = gu_app::prepare::Preparer::from_paths(
             self.paths,
-            crate::prepare::sources(self.settings, self.paths, Arc::new(KeyringSecrets)),
+            gu_app::prepare::sources(self.settings, self.paths, Arc::new(KeyringSecrets)),
         );
         let report = p
             .run(
@@ -41,22 +41,22 @@ impl Console<'_> {
                 dry_run,
             )
             .ok_or_else(|| anyhow!("{} is not an emulator GameUnite knows", r.program.display()))?;
-        Ok(crate::prepare::report_text(&report))
+        Ok(gu_app::prepare::report_text(&report))
     }
 
     pub(super) fn release(&self, id: &str, domain: Option<&str>) -> anyhow::Result<String> {
         let src = self.sources();
-        let exe = crate::emulators::present(&src, &RealEnv)
+        let exe = gu_app::emulators::present(&src, &RealEnv)
             .remove(id)
             .ok_or_else(|| anyhow!("{id} was not found"))?;
-        let p = crate::prepare::Preparer::from_paths(self.paths, Vec::new());
+        let p = gu_app::prepare::Preparer::from_paths(self.paths, Vec::new());
         let report = p.release(id, domain.and_then(gu_emu::Domain::parse), &exe)?;
-        Ok(crate::prepare::report_text(&report))
+        Ok(gu_app::prepare::report_text(&report))
     }
 
     pub(super) fn install(&self, id: &str) -> anyhow::Result<String> {
         let http = http()?;
-        crate::emulators::install_now(self.paths, &http, id)?;
+        gu_app::emulators::install_now(self.paths, &http, id)?;
         Ok(format!(
             "{id} installed in {}\n",
             self.paths.emulators_dir().join(id).display()
@@ -67,9 +67,9 @@ impl Console<'_> {
         let http = http()?;
         let src = load_sources(self.settings, self.home, &self.paths.systems_dir());
         let mut out = String::new();
-        for row in crate::emulators::rows(self.paths, &src, &[], &gu_launcher::RealEnv) {
+        for row in gu_app::emulators::rows(self.paths, &src, &[], &gu_launcher::RealEnv) {
             if row.update.is_some() && only.is_none_or(|o| o == row.id) {
-                crate::emulators::install_now(self.paths, &http, &row.id)?;
+                gu_app::emulators::install_now(self.paths, &http, &row.id)?;
                 out.push_str(&format!(
                     "{} → {}\n",
                     row.id,
@@ -85,7 +85,7 @@ impl Console<'_> {
     }
 
     pub(super) fn uninstall(&self, id: &str, keep_data: bool) -> anyhow::Result<String> {
-        crate::emulators::uninstall_now(self.paths, id, keep_data)?;
+        gu_app::emulators::uninstall_now(self.paths, id, keep_data)?;
         Ok(format!("{id} uninstalled\n"))
     }
 
@@ -130,7 +130,7 @@ impl Console<'_> {
     }
 
     pub(super) fn quality(&self) -> anyhow::Result<String> {
-        let info = crate::quality::quality_info(
+        let info = gu_app::quality::quality_info(
             &gu_quality::hardware::Probe,
             &self.paths.cache_dir.join("display-target.json"),
             &self.settings.quality,
@@ -160,7 +160,7 @@ impl Console<'_> {
         let src = self.sources();
         let mut found: std::collections::BTreeMap<&'static str, Vec<String>> =
             std::collections::BTreeMap::new();
-        for (system, exe) in crate::resolve::default_programs(&src, &RealEnv) {
+        for (system, exe) in gu_app::resolve::default_programs(&src, &RealEnv) {
             if let Some(det) = gu_emu::detect(&exe, &gu_emu::RealDirs) {
                 found.entry(det.def.id).or_default().push(system);
             }
@@ -182,7 +182,7 @@ impl Console<'_> {
 
     pub(super) fn cheevos_login(&self) -> anyhow::Result<String> {
         let (user, key, password) = (read_line()?, read_line()?, read_line()?);
-        crate::cheevos::login(
+        gu_app::cheevos::login(
             &KeyringSecrets,
             &http()?,
             user.trim(),
@@ -204,11 +204,11 @@ impl Console<'_> {
             None => out.push_str("account: none\n"),
         }
         let token = credentials::get_ra_token(&KeyringSecrets);
-        let source = crate::cheevos::CheevosSource {
+        let source = gu_app::cheevos::CheevosSource {
             secrets: Arc::new(KeyringSecrets),
             hardcore: self.settings.cheevos.hardcore,
         };
-        for (id, inst) in &crate::emulators::installed(self.paths).emulators {
+        for (id, inst) in &gu_app::emulators::installed(self.paths).emulators {
             let exe = self.paths.emulators_dir().join(id).join(&inst.exe);
             let Some(det) = gu_emu::detect(&exe, &gu_emu::RealDirs) else {
                 out.push_str(&format!("{id}: emulator not found\n"));

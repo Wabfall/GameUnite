@@ -2,10 +2,10 @@
 
 use anyhow::{bail, Context};
 use clap::{Parser, Subcommand};
-use gu_app::cli::{play_blocking, run_console, CliCommand};
 use gu_app::pipeline::{load_sources, PC_SYSTEM};
 use gu_app::resolve::resolve_game;
 use gu_app::settings::load_settings;
+use gu_cli::{play_blocking, run_console, CliCommand};
 use gu_core::AppPaths;
 use gu_launcher::RealEnv;
 use gu_library::{GameQuery, Library};

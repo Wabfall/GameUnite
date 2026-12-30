@@ -1,7 +1,7 @@
 //! The only place that writes emulator files (spec emulation §4.2).
 
 use crate::detect::{Detected, DirEnv};
-use crate::doc::open;
+use crate::doc::{open, Doc};
 use crate::model::{text_of, Domain, Intent, Value};
 use crate::registry::{Owned, Registry};
 use std::collections::BTreeMap;
@@ -105,51 +105,15 @@ pub fn apply(det: &Detected, intents: &[Intent], reg: &mut Registry, o: &ApplyOp
         let before = work.files.get(&reg_role).cloned();
         let written_before = report.written.len();
         let owned_file = work.files.entry(reg_role.clone()).or_default();
-        let mut changed = false;
-        for i in list {
-            let key = i.key.joined();
-            let current = doc.get(&i.key);
-            let change = |from, to| Change {
-                role: reg_role.clone(),
-                key: key.clone(),
-                from,
-                to,
-                reason: i.reason.clone(),
-            };
-            if let Some(owned) = owned_file.get(&key) {
-                if text_of(&current) != owned.written.text() {
-                    report
-                        .by_hand
-                        .push(change(text_of(&current), i.value.text()));
-                    continue;
-                }
-            }
-            if text_of(&current) == i.value.text() {
-                report.unchanged += 1;
-                continue;
-            }
-            if let Err(e) = doc.set(&i.key, &i.value) {
-                report.errors.push(format!("{}: {e}", path.display()));
-                continue;
-            }
-            let origin = owned_file
-                .get(&key)
-                .map(|w| w.origin.clone())
-                .unwrap_or_else(|| current.clone().unwrap_or(Value::Absent));
-            owned_file.insert(
-                key.clone(),
-                Owned {
-                    origin,
-                    written: i.value.clone(),
-                    domain: i.domain,
-                    at: o.now,
-                },
-            );
-            report
-                .written
-                .push(change(text_of(&current), i.value.text()));
-            changed = true;
-        }
+        let changed = set_keys(
+            doc.as_mut(),
+            &list,
+            owned_file,
+            &reg_role,
+            &path,
+            o,
+            &mut report,
+        );
         if changed && !o.dry_run {
             if let Err(e) = commit(&path, original.as_deref(), &doc.render()) {
                 // Nothing reached the file: own nothing new, report nothing as written.
@@ -168,6 +132,59 @@ pub fn apply(det: &Detected, intents: &[Intent], reg: &mut Registry, o: &ApplyOp
         *reg = work;
     }
     report
+}
+
+/// Writes the keys of one file in `doc`, and what they replaced in `owned`; `true` when one
+/// changed. A key changed by hand since the last time is left as it is.
+fn set_keys(
+    doc: &mut dyn Doc,
+    intents: &[&Intent],
+    owned: &mut BTreeMap<String, Owned>,
+    role: &str,
+    path: &Path,
+    o: &ApplyOpts,
+    report: &mut Report,
+) -> bool {
+    let mut changed = false;
+    for i in intents {
+        let key = i.key.joined();
+        let current = doc.get(&i.key);
+        let change = Change {
+            role: role.to_string(),
+            key: key.clone(),
+            from: text_of(&current),
+            to: i.value.text(),
+            reason: i.reason.clone(),
+        };
+        let before = owned.get(&key);
+        if before.is_some_and(|b| text_of(&current) != b.written.text()) {
+            report.by_hand.push(change);
+            continue;
+        }
+        if text_of(&current) == i.value.text() {
+            report.unchanged += 1;
+            continue;
+        }
+        if let Err(e) = doc.set(&i.key, &i.value) {
+            report.errors.push(format!("{}: {e}", path.display()));
+            continue;
+        }
+        let origin = before
+            .map(|b| b.origin.clone())
+            .unwrap_or_else(|| current.unwrap_or(Value::Absent));
+        owned.insert(
+            key,
+            Owned {
+                origin,
+                written: i.value.clone(),
+                domain: i.domain,
+                at: o.now,
+            },
+        );
+        report.written.push(change);
+        changed = true;
+    }
+    changed
 }
 
 /// A registry role is `role` or `role:game`; the game form is used only when the base role is
