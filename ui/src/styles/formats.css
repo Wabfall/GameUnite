@@ -6,15 +6,6 @@
   --gl: max(22px, env(safe-area-inset-left, 0px));
   --gr: max(22px, env(safe-area-inset-right, 0px));
   --anchor-base: 46vh;
-  --poster-w: calc(72px * var(--k) * var(--k-poster));
-  --tile-w: calc(150px * var(--k) * var(--k-tile));
-  --sys-w: calc(92px * var(--k) * var(--k-sys));
-}
-:root[data-format="pocket"] .top {
-  padding-top: calc(env(safe-area-inset-top, 0px) + 10px);
-}
-:root[data-format="pocket"] .tabs {
-  padding: 3px;
 }
 :root[data-format="pocket"] .tab {
   padding: 6px 12px;
@@ -67,7 +58,10 @@
 :root[data-format="narrow"] {
   --gl: max(16px, env(safe-area-inset-left, 0px));
   --gr: max(16px, env(safe-area-inset-right, 0px));
-  --bnav-h: 66px;
+  --sys-w: calc(110px * var(--k) * var(--k-sys));
+  --tile-w: calc(216px * var(--k) * var(--k-tile));
+  --poster-w: calc(104px * var(--k) * var(--k-poster));
+  --bnav-h: 76px;
 }
 .top .ttl {
   display: none;
@@ -78,11 +72,14 @@
 }
 :root[data-format="narrow"] .top {
   justify-content: space-between;
+  height: calc(68px + env(safe-area-inset-top, 0px));
 }
 :root[data-format="narrow"] .top .ttl {
   display: block;
   margin: 0 auto 0 0;
   font: 800 calc(20px * var(--fs)) / 1 var(--display);
+  font-size: calc(28px * var(--fs));
+  letter-spacing: -0.02em;
 }
 .top-menu {
   pointer-events: auto;
@@ -115,18 +112,10 @@
 :root[data-format="narrow"][data-bnav] .scroller {
   padding-bottom: calc(var(--bnav-h) + 24px + env(safe-area-inset-bottom, 0px));
 }
-:root[data-format="narrow"] {
-  --poster-w: calc(92px * var(--k) * var(--k-poster));
-  --tile-w: calc(200px * var(--k) * var(--k-tile));
-  --sys-w: calc(110px * var(--k) * var(--k-sys));
-}
 
 /* Lists: exactly three covers per line on a phone, more on a wider narrow window. */
 :root[data-format="narrow"] .grid {
   gap: 22px 10px;
-}
-:root[data-format="narrow"] .grid.posters {
-  grid-template-columns: repeat(auto-fill, minmax(calc((100vw - var(--gl) - var(--gr) - 20px) / 3 - 1px), 1fr));
 }
 :root[data-format="narrow"] .grid.posters > * {
   width: 100%;
@@ -300,9 +289,6 @@
   display: none;
 }
 /* A list or a tab starts right under the bar. */
-:root[data-format="narrow"] .page:not(.sub) .inner {
-  padding-top: calc(env(safe-area-inset-top, 0px) + 68px);
-}
 :root[data-format="narrow"] .grid.colls {
   grid-template-columns: minmax(0, 1fr);
   gap: 14px;
