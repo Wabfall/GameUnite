@@ -2300,7 +2300,6 @@ dependencies = [
  "serde_json",
  "sysinfo",
  "tempfile",
- "thiserror 2.0.21",
  "tracing",
  "ts-rs",
  "windows",
@@ -2360,7 +2359,6 @@ dependencies = [
 name = "gu-device"
 version = "0.5.0-rc.12"
 dependencies = [
- "anyhow",
  "dirs",
  "gu-core",
  "gu-esde",
@@ -2373,11 +2371,9 @@ dependencies = [
  "objc2-foundation",
  "objc2-service-management",
  "serde",
- "serde_json",
  "sysinfo",
  "tempfile",
  "thiserror 2.0.21",
- "tracing",
  "ts-rs",
  "windows",
  "winreg",
@@ -2679,7 +2675,6 @@ dependencies = [
 name = "gu-setup"
 version = "0.5.0-rc.12"
 dependencies = [
- "anyhow",
  "dirs",
  "gu-app",
  "gu-core",
@@ -2689,7 +2684,6 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
- "tracing",
  "ts-rs",
  "windows",
 ]
