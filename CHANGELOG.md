@@ -11,6 +11,7 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 ### Fixed
 
 - Linux and Steam Deck: an emulator from Flathub opens games on a card or a second disk. Several only see the home folder: GameUnite lets them read your game folders, and nothing else.
+- Wii U: the first game opens right away. Cemu showed its own assistant instead, once.
 
 ## 0.5.0-rc.12 (release candidate, 30 December 2026)
 

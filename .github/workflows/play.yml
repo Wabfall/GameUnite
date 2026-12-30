@@ -16,6 +16,7 @@ on:
       - "crates/gu-install/**"
       - "scripts/play-emulators.mjs"
       - ".github/workflows/play.yml"
+      - ".github/workflows/play-os.yml"
 
 permissions:
   contents: read
@@ -25,101 +26,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest, ubuntu-24.04]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          submodules: recursive
-      - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libudev-dev libdbus-1-dev
-      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
-        with:
-          toolchain: stable
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          shared-key: play
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: cargo build -p gu-app --bin gameunite-cli
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: cli-${{ runner.os }}
-          path: |
-            target/debug/gameunite-cli*
-            target/debug/*.dll
-            !target/debug/*.d
-            !target/debug/*.pdb
-          if-no-files-found: error
-          retention-days: 1
-
+  # One call per system: none waits for the runners of another.
   play:
-    needs: build
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest, ubuntu-24.04]
-        part: [1, 2, 3]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: cli-${{ runner.os }}
-          path: target/debug
-      - if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y flatpak xvfb imagemagick unzip dbus-daemon libegl1 libgl1-mesa-dri pulseaudio
-          # The games out of the home folder, as on a Steam Deck's card.
-          sudo install -d -o "$USER" /mnt/games
-      # No graphics card here, and Windows has no OpenGL nor Vulkan without one: Mesa's draw on the
-      # processor.
-      - if: runner.os == 'Windows'
-        shell: bash
-        env:
-          MESA: 26.3.3
-          SHA256: 13e1eac06eae95235d9fc539479e76249aae620073db2a9f3724c25a4d92f48c
-        run: |
-          curl -fsSL --retry 3 -o mesa.7z "https://github.com/pal1000/mesa-dist-win/releases/download/$MESA/mesa3d-$MESA-release-msvc.7z"
-          echo "$SHA256 *mesa.7z" | sha256sum -c
-          curl -fsSL --retry 3 -o vulkan.zip https://sdk.lunarg.com/sdk/download/latest/windows/vulkan-runtime-components.zip
-          7z x mesa.7z -omesa-all > /dev/null && 7z x vulkan.zip -ovulkan > /dev/null
-          mkdir mesa
-          cp mesa-all/x64/{opengl32.dll,libgallium_wgl.dll,vulkan_lvp.dll} mesa-all/x64/lvp_icd.x86_64.json mesa/
-          cp "$(find vulkan -name vulkan-1.dll | grep -i x64 | head -1)" mesa/
-          echo "VK_DRIVER_FILES=$(cygpath -w "$PWD/mesa/lvp_icd.x86_64.json")" >> "$GITHUB_ENV"
-      - name: Install and play
-        shell: bash
-        env:
-          ONLY: ${{ inputs.only }}
-          PART: ${{ matrix.part }}/3
-        run: |
-          chmod +x target/debug/gameunite-cli* || true
-          exe=target/debug/gameunite-cli
-          [ "$RUNNER_OS" = Windows ] && exe=$exe.exe
-          play=(node scripts/play-emulators.mjs --cli "$exe" --out target/play --part "$PART" --only "$ONLY")
-          if [ "$RUNNER_OS" = Linux ]; then
-            # A sound card that plays nowhere.
-            pulseaudio --start --exit-idle-time=-1 --load=module-null-sink || true
-            dbus-run-session -- xvfb-run -a -s "-screen 0 1280x720x24" "${play[@]}" --roms /mnt/games
-          elif [ "$RUNNER_OS" = Windows ]; then
-            "${play[@]}" --mesa mesa
-          else
-            "${play[@]}"
-          fi
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ !cancelled() }}
-        with:
-          name: play-${{ runner.os }}-${{ matrix.part }}
-          path: target/play
-          if-no-files-found: ignore
-          retention-days: 14
+    uses: ./.github/workflows/play-os.yml
+    with:
+      os: ${{ matrix.os }}
+      only: ${{ inputs.only || '' }}

@@ -221,6 +221,11 @@ impl Preparer {
             },
         );
         report.errors.extend(errors);
+        if !dry_run && report.refused.is_none() {
+            if let Err(e) = skip_assistant(det, &gu_emu::RealDirs) {
+                report.errors.push(e);
+            }
+        }
         if !managed.asked {
             report.ask = Some(det.def.id.to_string());
         }
@@ -281,6 +286,21 @@ impl Preparer {
         reg.save(&reg_path)?;
         Ok(r)
     }
+}
+
+/// Creates the settings an emulator has never written, when their absence would open its assistant
+/// instead of the game. Existing settings are left as they are.
+fn skip_assistant(det: &Detected, env: &dyn gu_emu::DirEnv) -> Result<(), String> {
+    let Some((role, text)) = gu_emu::first_start_file(det.def.id) else {
+        return Ok(());
+    };
+    let Some(path) = det.file_path_for(role, None, env) else {
+        return Ok(());
+    };
+    if path.exists() {
+        return Ok(());
+    }
+    gu_emu::apply::write_atomic(&path, text).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// Text of a report for the command line.
@@ -396,6 +416,28 @@ mod tests {
         assert_eq!(r.written.len(), 1);
         let reg = gu_emu::Registry::load(&t.path().join("cfg").join("pcsx2").join("registre.json"));
         assert!(!reg.is_empty());
+    }
+
+    #[test]
+    fn cemu_opens_the_game_and_not_its_assistant() {
+        let t = tempfile::tempdir().unwrap();
+        let exe = t.path().join("cemu").join("Cemu.exe");
+        std::fs::create_dir_all(exe.parent().unwrap().join("portable")).unwrap();
+        std::fs::write(&exe, b"").unwrap();
+        let env = gu_emu::SandboxDirs::windows(t.path());
+        let det = detect(&exe, &env).unwrap();
+        let settings = exe.parent().unwrap().join("portable").join("settings.xml");
+        skip_assistant(&det, &env).unwrap();
+        assert!(std::fs::read_to_string(&settings)
+            .unwrap()
+            .contains("<content>"));
+        std::fs::write(
+            &settings,
+            "<content><fullscreen>true</fullscreen></content>",
+        )
+        .unwrap();
+        skip_assistant(&det, &env).unwrap();
+        assert!(std::fs::read_to_string(&settings).unwrap().contains("true"));
     }
 
     #[test]

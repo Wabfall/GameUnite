@@ -668,6 +668,18 @@ pub fn is_tool(exe: &Path) -> bool {
         .any(|w| TOOLS.contains(&w))
 }
 
+/// Some emulators open an assistant on top of the game as long as a settings file is missing.
+/// Its role, and the empty settings that are enough for the game to open.
+pub fn first_start_file(id: &str) -> Option<(&'static str, &'static str)> {
+    match id {
+        "cemu" => Some((
+            "main",
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<content></content>\n",
+        )),
+        _ => None,
+    }
+}
+
 pub fn by_id(id: &str) -> Option<&'static EmulatorDef> {
     KNOWN.iter().find(|e| e.id == id)
 }
