@@ -46,8 +46,8 @@
   "cemu": {
     "windows-x64": {
       "version": "2.6",
-      "on": "2026-12-23",
-      "contract": "9a06795a892c",
+      "on": "2026-12-30",
+      "contract": "c8355cd2d2d8",
       "absent": [
         "controller0.xml",
         "controller1.xml",
@@ -57,8 +57,8 @@
     },
     "macos-arm64": {
       "version": "2.6",
-      "on": "2026-12-23",
-      "contract": "9a06795a892c",
+      "on": "2026-12-30",
+      "contract": "c8355cd2d2d8",
       "absent": [
         "controller0.xml",
         "controller1.xml",
@@ -267,12 +267,18 @@
     "windows-x64": {
       "version": "22.0",
       "on": "2026-12-30",
-      "contract": "34cbc863f3a4"
+      "contract": "6b50bc70506d",
+      "absent": [
+        "openmsx][machine"
+      ]
     },
     "macos-arm64": {
       "version": "22.0",
       "on": "2026-12-30",
-      "contract": "34cbc863f3a4"
+      "contract": "6b50bc70506d",
+      "absent": [
+        "openmsx][machine"
+      ]
     },
     "linux-x64": {
       "version": "22.0",
@@ -401,12 +407,15 @@
     "windows-x64": {
       "version": "2026.4.0",
       "on": "2026-12-30",
-      "contract": "72b9a2b13399"
+      "contract": "fa6811071f24",
+      "absent": [
+        "updates_check"
+      ]
     },
     "macos-arm64": {
       "version": "2026.4.0",
       "on": "2026-12-30",
-      "contract": "72b9a2b13399"
+      "contract": "fa6811071f24"
     },
     "linux-x64": {
       "version": "2026.4.0",

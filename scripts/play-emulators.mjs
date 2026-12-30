@@ -11,7 +11,7 @@
 // `--roms`: where the games are, out of the home folder like a Steam Deck's card.
 import { spawn, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -201,7 +201,8 @@ async function main() {
   mkdirSync(out, { recursive: true });
   const only = values.only?.split(",").filter(Boolean);
   const runs = partOf(RUNS, values.part).filter((r) => !only?.length || only.includes(r.id));
-  const tmp = mkdtempSync(join(tmpdir(), "gu-play-"));
+  // mGBA warns over a game that is in the temporary folder.
+  const tmp = mkdtempSync(join(process.env.CI ? homedir() : tmpdir(), "gu-play-"));
   const installed = new Map();
   const failures = [];
   for (const run of runs) {

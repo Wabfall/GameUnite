@@ -25,7 +25,8 @@ pub use apply::{apply, release, ApplyOpts, Change, Report};
 pub use detect::{detect, detect_on, Detected, DirEnv, HostOs, Layout, RealDirs, SandboxDirs};
 pub use doc::{open, Doc, EditError};
 pub use known::{
-    by_id, first_start_file, identify, is_tool, AndroidConfig, EmulatorDef, FileDef, Marker, KNOWN,
+    by_id, first_start, identify, is_tool, AndroidConfig, EmulatorDef, FileDef, FirstStart, Marker,
+    KNOWN,
 };
 pub use model::{Domain, Format, Intent, KeyPath, Sep, Value};
 pub use registry::Registry;

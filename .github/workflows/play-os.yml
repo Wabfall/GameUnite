@@ -93,6 +93,8 @@ jobs:
           $gl = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\OpenGLDrivers\MSOGL"
           New-Item $gl -Force | Out-Null
           Set-ItemProperty $gl DLL mesadrv.dll
+          # Its default on Windows goes through Direct3D 12, which has no card either.
+          "GALLIUM_DRIVER=llvmpipe" >> $env:GITHUB_ENV
           foreach ($v in @{ DriverVersion = 1; Flags = 1; Version = 2 }.GetEnumerator()) {
             Set-ItemProperty $gl $v.Key $v.Value -Type DWord
           }
@@ -102,18 +104,28 @@ jobs:
           New-Item $vk -Force | Out-Null
           Set-ItemProperty $vk (Resolve-Path mesa\x64\lvp_icd.x86_64.json).Path 0 -Type DWord
 
-          # Its publisher is trusted first: Windows would ask, and nobody is there to answer.
-          $driver = "scream\Install\driver\x64"
-          $store = [Security.Cryptography.X509Certificates.X509Store]::new("TrustedPublisher", "LocalMachine")
-          $store.Open("ReadWrite")
-          foreach ($f in "Scream.sys", "scream.cat") {
-            $s = Get-AuthenticodeSignature "$driver\$f"
-            Write-Host "$f $($s.Status) $($s.SignerCertificate.Subject)"
-            if ($s.SignerCertificate) { $store.Add($s.SignerCertificate) }
+          # Its signature is too old for Windows, which asks: the answer is given here.
+          $install = Start-Process scream\Install\helpers\devcon-x64.exe "install scream\Install\driver\x64\Scream.inf *Scream" -PassThru -NoNewWindow
+          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+          Add-Type 'using System.Runtime.InteropServices; public class Mouse {
+            [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+            [DllImport("user32.dll")] public static extern void mouse_event(int f, int x, int y, int d, int e); }'
+          $by = [Windows.Automation.AutomationElement]
+          $said = [Windows.Automation.PropertyCondition]::new($by::NameProperty, "Install this driver software anyway")
+          foreach ($i in 1..60) {
+            if ($install.HasExited) { break }
+            $window = $by::RootElement.FindFirst("Children", [Windows.Automation.PropertyCondition]::new($by::NameProperty, "Windows Security"))
+            $button = if ($window) { $window.FindFirst("Descendants", $said) }
+            if ($button) {
+              Write-Host "answered"
+              $r = $button.Current.BoundingRectangle
+              [Mouse]::SetCursorPos($r.X + $r.Width / 2, $r.Y + $r.Height / 2) | Out-Null
+              [Mouse]::mouse_event(2, 0, 0, 0, 0)
+              [Mouse]::mouse_event(4, 0, 0, 0, 0)
+            }
+            Start-Sleep 1
           }
-          $store.Close()
-          $install = Start-Process scream\Install\helpers\devcon-x64.exe "install $driver\Scream.inf *Scream" -PassThru -NoNewWindow
-          if (-not $install.WaitForExit(90000)) { $install.Kill(); Write-Host "::warning::no sound card" }
+          if (-not $install.HasExited) { $install.Kill(); Write-Host "::warning::no sound card" }
           Start-Service Audiosrv
           Get-CimInstance Win32_SoundDevice | Format-Table Name, Status
           exit 0
