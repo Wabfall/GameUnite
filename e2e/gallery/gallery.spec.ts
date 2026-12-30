@@ -23,7 +23,7 @@ import { SCREENS, type Screen, type Stage } from "./screens.ts";
 
 const LANG = process.env.GALLERY_LANG ?? "fr";
 const OUT = join(__dirname, "..", "..", "target", "gallery");
-const PORT = 47_960;
+const PORT = 27_960;
 /** Pictures taken side by side. */
 const PAGES = Math.max(2, Math.min(8, Math.floor(availableParallelism() / 2)));
 const ONLY = (process.env.GALLERY_ONLY ?? "").split(",").filter(Boolean);

@@ -268,15 +268,15 @@ export interface Running {
   page: Page;
 }
 
-/** The core's last log lines, for a start that failed. */
-function logTail(fx: Fixture): string {
+/** The core's last log lines, for a start or a test that failed. */
+function logTail(fx: Fixture, lines = 40): string {
   const logs = join(fx.data, "logs");
   return existsSync(logs)
     ? readdirSync(logs)
         .map((f) => readFileSync(join(logs, f), "utf8"))
         .join("\n")
         .split("\n")
-        .slice(-40)
+        .slice(-lines)
         .join("\n")
     : "(no log folder)";
 }
@@ -523,6 +523,8 @@ export const test = base.extend<{
     if (failed || crashed) {
       // Kept for the log (`gameunite/logs`) and the library as the test left it.
       await info.attach("data folder", { body: root });
+      // The folder stays on the machine of a CI: what GameUnite said comes with the report.
+      await info.attach("log", { body: logTail(fx, 400) });
       if (crashed)
         throw new Error(`gameunite.exe exited during the test (code ${running.child.exitCode}); data in ${root}`);
       return;
