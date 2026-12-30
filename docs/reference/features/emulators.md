@@ -42,6 +42,10 @@ FR: Trouvés s'ils sont là, installés sinon, réglés dans les deux cas.
   FR: La liste dit ce qui est là et ce qui manque ; un émulateur manquant qui n'a qu'une façon de s'installer s'installe depuis sa ligne.
   Test: `ui/src/lib/emulators.test.ts › two groups: what is here, then what cannot start a game`; `ui/src/lib/emulators.test.ts › one press installs from the list only when there is one way to`; `e2e/tests/phone.spec.ts › an emulator that is missing installs from its line, by touch and with a pad`
   Decisions: D55
+- **P11** Each emulator of the catalogue is installed and opened again every week on Windows, macOS and Linux, with a free game wherever its console starts one without a file of its maker.
+  FR: Chaque émulateur du catalogue est réinstallé et rouvert chaque semaine sur Windows, macOS et Linux, avec un jeu libre partout où sa console en démarre un sans fichier de son constructeur.
+  Test: `scripts/play-emulators.test.mjs › every emulator GameUnite announces is installed, and played when a free game exists`; `scripts/play-emulators.test.mjs › each run names a launch line of its console, for that emulator`
+  Decisions: D63
 
 ## Out of scope
 

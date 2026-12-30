@@ -2,6 +2,12 @@
 
 What changes from one GameUnite release to the next. Versions follow [Semantic Versioning](https://semver.org/); a version with a suffix (`0.5.0-rc.1`) is a release candidate, published as a GitHub pre-release and offered as an update only to copies that are release candidates themselves.
 
+## Unreleased
+
+### Added
+
+- Six more emulators to install and play with: ares, mGBA, Stella, SameBoy, openMSX and ScummVM.
+
 ## 0.5.0-rc.12 (release candidate, 30 December 2026)
 
 ### Changed
