@@ -7,9 +7,6 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use crate::catalog::Archive;
-use crate::extract::extract;
-
 /// What GameUnite installed: the bundle in its final folder and the executable inside it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InstalledApp {
@@ -238,14 +235,6 @@ fn is_dmg(path: &Path) -> bool {
         .is_some_and(|e| e.eq_ignore_ascii_case("dmg"))
 }
 
-fn is_tar_xz(path: &Path) -> bool {
-    let name = path
-        .file_name()
-        .map(|n| n.to_string_lossy().to_lowercase())
-        .unwrap_or_default();
-    name.ends_with(".tar.xz") || name.ends_with(".txz")
-}
-
 /// The first writable folder. The user's own copy is never replaced: when it is built for
 /// another processor (an Intel app on Apple Silicon), the next folder takes the native one.
 fn choose_destination(
@@ -290,30 +279,23 @@ fn writable(dir: &Path) -> bool {
     dir.is_dir()
 }
 
+/// Unpacks with the `tar` of macOS, which reads zip, 7z and xz alike, and refuses names that leave
+/// `dest`. It keeps what an app cannot start without: the right to run, and the links of its
+/// frameworks.
 fn extract_archive(archive: &Path, dest: &Path) -> Result<(), MacError> {
-    if is_tar_xz(archive) {
-        // macOS ships bsdtar, which reads xz; no extra crate is needed.
-        let status = Command::new("tar")
-            .arg("-xf")
-            .arg(archive)
-            .arg("-C")
-            .arg(dest)
-            .status()
-            .map_err(other)?;
-        if !status.success() {
-            return Err(MacError::Other(format!("tar failed: {status}")));
-        }
-        return Ok(());
+    let out = Command::new("tar")
+        .arg("-xf")
+        .arg(archive)
+        .arg("-C")
+        .arg(dest)
+        .output()
+        .map_err(other)?;
+    if !out.status.success() {
+        return Err(MacError::Other(format!(
+            "tar failed: {}",
+            String::from_utf8_lossy(&out.stderr).trim()
+        )));
     }
-    let kind = if archive
-        .extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case("7z"))
-    {
-        Archive::SevenZ
-    } else {
-        Archive::Zip
-    };
-    extract(kind, archive, dest).map_err(MacError::Other)?;
     Ok(())
 }
 
@@ -586,6 +568,33 @@ mod tests {
         assert_eq!(installed.bundle, apps.join("Test.app"));
         assert!(apps.join("Test.app/Contents/MacOS/Test").is_file());
         assert_eq!(installed.exe, apps.join("Test.app/Contents/MacOS/Test"));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_zipped_app_can_start_and_keeps_its_links() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = tempfile::tempdir().unwrap();
+        let app = tiny_app(d.path(), "Test.app");
+        let exe = app.join("Contents/MacOS/Test");
+        std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let framework = app.join("Contents/Frameworks/Lib.framework");
+        std::fs::create_dir_all(framework.join("Versions/A")).unwrap();
+        std::os::unix::fs::symlink("A", framework.join("Versions/Current")).unwrap();
+        let zip = d.path().join("Test.zip");
+        let made = Command::new("ditto")
+            .args(["-c", "-k", "--keepParent"])
+            .args([&app, &zip])
+            .status()
+            .unwrap();
+        assert!(made.success());
+
+        let apps = d.path().join("Applications");
+        let installed = install_app(&zip, "Test.app", std::slice::from_ref(&apps)).unwrap();
+        let ran = Command::new(&installed.exe).status().unwrap();
+        assert!(ran.success(), "{ran}");
+        let link = "Contents/Frameworks/Lib.framework/Versions/Current";
+        assert!(installed.bundle.join(link).is_symlink());
     }
 
     #[cfg(target_os = "macos")]

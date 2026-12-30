@@ -10,6 +10,7 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 
 ### Fixed
 
+- Mac: Azahar, Flycast, melonDS, PPSSPP and xemu start once GameUnite installed them. They were unpacked without the right to run. The ones already installed this way are offered as an update.
 - Linux and Steam Deck: an emulator from Flathub opens games on a card or a second disk. Several only see the home folder: GameUnite opens your game folders to them, where their saves go too, and nothing else.
 - On a slow device, the very first start no longer shows the empty home for a few seconds before the setup.
 - Wii U: the first game opens right away, with the picture settings GameUnite chose. Cemu showed its own assistant instead, once.

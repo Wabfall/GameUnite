@@ -61,8 +61,9 @@ const GAMES = {
   nds: { file: "GodMode9i.nds", url: gh("DS-Homebrew/GodMode9i", "v3.10.0", "GodMode9i.nds") },
   nes: { file: "240pee.nes", url: gh("pinobatch/240p-test-mini", "v0.23", "240pee.nes") },
   psp: {
-    file: "BirdmansShooter.pbp",
-    url: "https://raw.githubusercontent.com/ajcasagrande/birdmans-shooter-psp/29928fe982283b687d120543fe8fa4f41a73760b/EBOOT.PBP",
+    file: "Roadtrip.pbp",
+    url: gh("jorgechavezxyz/RoadTrip", "v0.12.3", "Roadtrip-PSP.zip"),
+    path: /EBOOT\.PBP$/i,
   },
   scummvm: {
     file: "sky/sky.scummvm",
@@ -173,7 +174,8 @@ function close(child, id) {
       // Already closed.
     }
     // A Mac app and a Flatpak do not belong to who started them.
-    if (process.env.CI) spawnSync("pkill", ["-9", "-i", "-f", `emulators/${id}/`]);
+    const app = process.platform === "darwin" && here(id)?.app;
+    if (process.env.CI) spawnSync("pkill", ["-9", "-i", "-f", app ? `/Applications/${app}/` : `emulators/${id}/`]);
     if (process.env.CI && process.platform === "linux")
       for (const line of spawnSync("flatpak", ["ps", "--columns=instance"], { encoding: "utf8" }).stdout?.split("\n") ??
         [])
@@ -182,13 +184,11 @@ function close(child, id) {
 }
 
 /** What GameUnite installs by itself on this system: for the others, it opens their page. */
-function installedHere() {
+function here(id) {
   const catalog = JSON.parse(readFileSync(new URL("../catalog/emulators.json", import.meta.url), "utf8"));
   const key = { win32: "windows-x64", darwin: `macos-${process.arch}`, linux: "linux-x64" }[process.platform];
-  return (id) => {
-    const e = catalog.emulators.find((e) => e.id === id);
-    return key === "linux-x64" ? !!e[key] : e.policy === "direct" && !!e[key];
-  };
+  const e = catalog.emulators.find((e) => e.id === id);
+  return key === "linux-x64" || e.policy === "direct" ? e[key] : undefined;
 }
 
 async function main() {
@@ -200,13 +200,12 @@ async function main() {
   const out = resolve(values.out ?? "target/play");
   mkdirSync(out, { recursive: true });
   const only = values.only?.split(",").filter(Boolean);
-  const direct = installedHere();
   const runs = partOf(RUNS, values.part).filter((r) => !only?.length || only.includes(r.id));
   const tmp = mkdtempSync(join(tmpdir(), "gu-play-"));
   const installed = new Map();
   const failures = [];
   for (const run of runs) {
-    if (!direct(run.id)) {
+    if (!here(run.id)) {
       console.log(`--   ${run.id}: not installed by GameUnite on this system`);
       continue;
     }
@@ -265,8 +264,9 @@ async function main() {
   rmSync(tmp, { recursive: true, force: true, maxRetries: 5 });
   if (failures.length) {
     console.error(`${failures.length} of ${runs.length} failed: ${failures.join(", ")}`);
-    process.exitCode = 1;
   }
+  // Not `exitCode`: a program that outlives its game would keep this one waiting.
+  process.exit(failures.length ? 1 : 0);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

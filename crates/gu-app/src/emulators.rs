@@ -222,7 +222,7 @@ pub fn check_updates(
     Ok(updates(paths))
 }
 
-/// The installed emulators whose catalogue download is newer.
+/// The installed emulators whose catalogue download is newer, or that have to be installed again.
 pub fn updates(paths: &AppPaths) -> Vec<EmulatorUpdate> {
     let cat = catalog();
     let ins = installed(paths);
@@ -230,13 +230,12 @@ pub fn updates(paths: &AppPaths) -> Vec<EmulatorUpdate> {
         .filter_map(|e| {
             let latest = e.download_for(gu_install::catalog::Target::current())?;
             let i = ins.emulators.get(&e.id)?;
-            (i.version != latest.version && i.version != "guided" && i.linux.is_none()).then(|| {
-                EmulatorUpdate {
-                    id: e.id.clone(),
-                    name: e.name.clone(),
-                    installed: i.version.clone(),
-                    latest: latest.version.clone(),
-                }
+            let newer = i.version != latest.version || i.cannot_start();
+            (newer && i.version != "guided" && i.linux.is_none()).then(|| EmulatorUpdate {
+                id: e.id.clone(),
+                name: e.name.clone(),
+                installed: i.version.clone(),
+                latest: latest.version.clone(),
             })
         })
         .collect()

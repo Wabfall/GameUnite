@@ -70,6 +70,7 @@ jobs:
       # draw on the processor, and Scream, a sound card that plays nowhere.
       - name: Graphics and sound
         if: runner.os == 'Windows'
+        timeout-minutes: 6
         shell: pwsh
         env:
           MESA: 26.3.3
@@ -101,15 +102,23 @@ jobs:
           New-Item $vk -Force | Out-Null
           Set-ItemProperty $vk (Resolve-Path mesa\x64\lvp_icd.x86_64.json).Path 0 -Type DWord
 
+          # Its publisher is trusted first: Windows would ask, and nobody is there to answer.
           $driver = "scream\Install\driver\x64"
-          $signer = (Get-AuthenticodeSignature "$driver\Scream.sys").SignerCertificate
           $store = [Security.Cryptography.X509Certificates.X509Store]::new("TrustedPublisher", "LocalMachine")
-          $store.Open("ReadWrite"); $store.Add($signer); $store.Close()
-          scream\Install\helpers\devcon-x64.exe install "$driver\Scream.inf" *Scream
+          $store.Open("ReadWrite")
+          foreach ($f in "Scream.sys", "scream.cat") {
+            $s = Get-AuthenticodeSignature "$driver\$f"
+            Write-Host "$f $($s.Status) $($s.SignerCertificate.Subject)"
+            if ($s.SignerCertificate) { $store.Add($s.SignerCertificate) }
+          }
+          $store.Close()
+          $install = Start-Process scream\Install\helpers\devcon-x64.exe "install $driver\Scream.inf *Scream" -PassThru -NoNewWindow
+          if (-not $install.WaitForExit(90000)) { $install.Kill(); Write-Host "::warning::no sound card" }
           Start-Service Audiosrv
           Get-CimInstance Win32_SoundDevice | Format-Table Name, Status
           exit 0
       - name: Install and play
+        timeout-minutes: 18
         shell: bash
         env:
           ONLY: ${{ inputs.only }}
