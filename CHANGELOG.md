@@ -13,6 +13,7 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 ### Changed
 
 - The very first start is quicker: the games of your folders are there as soon as the window opens. The PC games, which take longer to find on Windows, join them right after.
+- Long lists scroll at 60 images a second on a computer without a graphics card too, where they fell under 40, and ask less of a laptop or a handheld.
 
 ### Fixed
 

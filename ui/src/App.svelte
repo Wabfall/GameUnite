@@ -999,7 +999,7 @@
 
 <svelte:window onkeydown={onKey} onfocus={onWindowFocus} />
 
-<Stage />
+<Stage veiled={veilOn} />
 <div class="veil" class:on={veilOn}></div>
 <TopBar bind:el={topEl} gone={ui.pages.length > 0} />
 {#if ui.pages.length && (!ui.pad || ui.coarsePointer || ui.touchOnly || (ui.roomy && ui.top?.kind !== "setup")) && !ownBack}

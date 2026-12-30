@@ -69,6 +69,12 @@ img {
   inset: 0;
   overflow: hidden;
   z-index: 0;
+  transition: filter 0.45s;
+}
+/* Behind a page: the picture itself is blurred, once. The veil did it with a backdrop-filter, worked
+   out again at every frame of what scrolls over it: 37 frames a second without a graphics card. */
+.stage.veiled {
+  filter: blur(26px);
 }
 .stage img {
   position: absolute;
@@ -169,8 +175,6 @@ body.handoff .stage::after {
   inset: 0;
   z-index: 1;
   background: rgba(var(--ink-rgb), 0.8);
-  -webkit-backdrop-filter: blur(26px);
-  backdrop-filter: blur(26px);
   opacity: 0;
   transition: opacity 0.45s;
   pointer-events: none;
