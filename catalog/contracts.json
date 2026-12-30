@@ -544,6 +544,23 @@
           ],
           "3D › GL": [
             "ScaleFactor"
+          ],
+          "Instance0": [
+            "JoystickID"
+          ],
+          "Instance0 › Joystick": [
+            "A",
+            "B",
+            "Down",
+            "L",
+            "Left",
+            "R",
+            "Right",
+            "Select",
+            "Start",
+            "Up",
+            "X",
+            "Y"
           ]
         }
       },

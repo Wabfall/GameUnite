@@ -177,12 +177,12 @@
     "windows-x64": {
       "version": "1.1",
       "on": "2026-12-30",
-      "contract": "ae7f602e3064"
+      "contract": "703f8ea14154"
     },
     "macos-arm64": {
       "version": "1.1",
       "on": "2026-12-30",
-      "contract": "ae7f602e3064"
+      "contract": "703f8ea14154"
     },
     "linux-x64": {
       "version": "1.1",

@@ -64,6 +64,7 @@ mod tests {
             index,
             xinput_slot: None,
             apple: false,
+            mapping: String::new(),
         }
     }
 
