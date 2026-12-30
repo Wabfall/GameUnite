@@ -131,6 +131,8 @@ fn android_boot(app: &tauri::App) -> anyhow::Result<()> {
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
+// Most of it is the list of the commands the interface can call, which Tauri wants in one place.
+#[allow(clippy::too_many_lines)]
 pub fn run() {
     #[cfg(desktop)]
     let args: Vec<String> = std::env::args().skip(1).collect();

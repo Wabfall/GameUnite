@@ -353,6 +353,124 @@ fn remote_failed(app: &AppHandle, id: i64, name: &str, problem: RemoteProblem, f
     );
 }
 
+/// The user's Moonlight, else GameUnite's copy, else installed now, aimed at `paired`.
+#[cfg(not(target_os = "android"))]
+fn desktop_streamer(
+    app: &AppHandle,
+    paired: &remote_client::PairedHost,
+) -> Result<MoonlightAdapter, RemoteFailure> {
+    let state = app.state::<AppState>();
+    let settings = state.settings();
+    // The screen GameUnite is on, not its window: Moonlight fills the screen.
+    let screen = app
+        .get_webview_window("main")
+        .and_then(|w| w.current_monitor().ok().flatten())
+        .map(|m| *m.size())
+        .filter(|s| s.width > 0 && s.height > 0)
+        .map(|s| {
+            let (width, height) =
+                moonlight::full_screen(moonlight::Platform::current(), s.width, s.height);
+            Screen {
+                width,
+                height,
+                fps: 60,
+            }
+        });
+    let found = state
+        .http()
+        .and_then(|http| moonlight::ensure(&state.paths, http.as_ref()));
+    let moon = match found {
+        Ok((m, _)) => m,
+        Err(e) => {
+            let f = RemoteFailure {
+                trouble: RemoteTrouble::NoClient,
+                reason: "Moonlight is not installed".into(),
+                fix: e
+                    .downcast_ref::<moonlight::NotInstalled>()
+                    .map(|n| n.hint.to_string())
+                    .unwrap_or_else(|| format!("GameUnite could not install it: {e:#}")),
+            };
+            return Err(f);
+        }
+    };
+    let host_addr = paired
+        .socket_addr()
+        .map(|a| a.ip().to_string())
+        .unwrap_or_else(|_| paired.addr.clone());
+    Ok(MoonlightAdapter {
+        moonlight: moon,
+        host: host_addr,
+        screen,
+        pass_resolution: settings.remote.pass_resolution,
+    })
+}
+
+/// The streaming application of this device, aimed at `paired`.
+#[cfg(target_os = "android")]
+fn android_streamer(
+    app: &AppHandle,
+    paired: &remote_client::PairedHost,
+    stream_client: Option<gu_app::android::StreamClient>,
+) -> Result<gu_app::android::MoonlightStreamer, RemoteFailure> {
+    let other = |reason: &str, fix: String| RemoteFailure {
+        trouble: RemoteTrouble::Other,
+        reason: reason.into(),
+        fix,
+    };
+    let Some(signal) = app.state::<AppState>().remote_signal() else {
+        let f = other(
+            "The stream cannot start",
+            "no remote session is active".into(),
+        );
+        return Err(f);
+    };
+    let addr = match paired.socket_addr() {
+        Ok(addr) => addr,
+        Err(e) => {
+            let f = other("The host address is invalid", format!("{e:#}"));
+            return Err(f);
+        }
+    };
+    tracing::info!(
+        "stream: {}",
+        stream_client.map_or("no application", |c| c.package)
+    );
+    Ok(gu_app::android::MoonlightStreamer::new(
+        crate::commands::android::intent_host(app.clone()),
+        stream_client,
+        Box::new(move || moonlight_host(addr)),
+        gu_app::remote_host::MOONLIGHT_APP,
+        signal,
+    ))
+}
+
+/// The game was played on its host: its time is asked there, and the interface is told.
+fn remote_played(app: &AppHandle, id: i64, name: &str, played: i64) {
+    let state = app.state::<AppState>();
+    state.sync_remote_hosts();
+    let total = state
+        .game(id)
+        .ok()
+        .flatten()
+        .map(|d| d.summary.playtime_s)
+        .unwrap_or(played)
+        .max(played);
+    let ended = Ended {
+        id,
+        name: name.to_string(),
+        emulator: Some("Moonlight".into()),
+        duration_s: played,
+        playtime_s: total,
+        exit_code: None,
+        quick_exit: false,
+        log_tail: Vec::new(),
+        log_path: None,
+        messages: Vec::new(),
+        alternatives: Vec::new(),
+    };
+    let _ = app.emit("game_ended", &ended);
+}
+
 fn start_remote(app: &AppHandle, id: i64) -> Result<(), LaunchFailure> {
     let state = app.state::<AppState>();
     let (target, stop) = state.begin_remote(id)?;
@@ -427,56 +545,9 @@ fn start_remote(app: &AppHandle, id: i64) -> Result<(), LaunchFailure> {
                 }
             };
             #[cfg(not(target_os = "android"))]
-            let streamer = {
-                let settings = state.settings();
-                // The screen GameUnite is on, not its window: Moonlight fills the screen.
-                let screen = handle
-                    .get_webview_window("main")
-                    .and_then(|w| w.current_monitor().ok().flatten())
-                    .map(|m| *m.size())
-                    .filter(|s| s.width > 0 && s.height > 0)
-                    .map(|s| {
-                        let (width, height) = moonlight::full_screen(
-                            moonlight::Platform::current(),
-                            s.width,
-                            s.height,
-                        );
-                        Screen {
-                            width,
-                            height,
-                            fps: 60,
-                        }
-                    });
-                // The user's Moonlight, else GameUnite's copy, else installed now.
-                let found = state
-                    .http()
-                    .and_then(|http| moonlight::ensure(&state.paths, http.as_ref()));
-                let moon = match found {
-                    Ok((m, _)) => m,
-                    Err(e) => {
-                        let f = RemoteFailure {
-                            trouble: RemoteTrouble::NoClient,
-                            reason: "Moonlight is not installed".into(),
-                            fix: e
-                                .downcast_ref::<moonlight::NotInstalled>()
-                                .map(|n| n.hint.to_string())
-                                .unwrap_or_else(|| {
-                                    format!("GameUnite could not install it: {e:#}")
-                                }),
-                        };
-                        return fail(f, STREAM_CLIENT, None);
-                    }
-                };
-                let host_addr = paired
-                    .socket_addr()
-                    .map(|a| a.ip().to_string())
-                    .unwrap_or_else(|_| paired.addr.clone());
-                MoonlightAdapter {
-                    moonlight: moon,
-                    host: host_addr,
-                    screen,
-                    pass_resolution: settings.remote.pass_resolution,
-                }
+            let streamer = match desktop_streamer(&handle, &paired) {
+                Ok(s) => s,
+                Err(f) => return fail(f, STREAM_CLIENT, None),
             };
             #[cfg(target_os = "android")]
             let remote_dir = state.paths.config_dir.join("remote");
@@ -487,38 +558,9 @@ fn start_remote(app: &AppHandle, id: i64) -> Result<(), LaunchFailure> {
             #[cfg(target_os = "android")]
             let stream_client = memory.choose(&installed);
             #[cfg(target_os = "android")]
-            let streamer = {
-                let other = |reason: &str, fix: String| RemoteFailure {
-                    trouble: RemoteTrouble::Other,
-                    reason: reason.into(),
-                    fix,
-                };
-                let Some(signal) = state.remote_signal() else {
-                    let f = other(
-                        "The stream cannot start",
-                        "no remote session is active".into(),
-                    );
-                    return fail(f, STREAM_CLIENT, None);
-                };
-                let addr = match paired.socket_addr() {
-                    Ok(addr) => addr,
-                    Err(e) => {
-                        let f = other("The host address is invalid", format!("{e:#}"));
-                        return fail(f, STREAM_CLIENT, None);
-                    }
-                };
-                tracing::info!(
-                    "stream: {}",
-                    stream_client.map_or("no application", |c| c.package)
-                );
-                gu_app::android::MoonlightStreamer::new(
-                    crate::commands::android::intent_host(handle.clone()),
-                    stream_client,
-                    Box::new(move || moonlight_host(addr)),
-                    gu_app::remote_host::MOONLIGHT_APP,
-                    signal,
-                )
-                .remembering(&remote_dir, &paired.id)
+            let streamer = match android_streamer(&handle, &paired, stream_client) {
+                Ok(s) => s.remembering(&remote_dir, &paired.id),
+                Err(f) => return fail(f, STREAM_CLIENT, None),
             };
             let ip = paired
                 .socket_addr()
@@ -579,28 +621,7 @@ fn start_remote(app: &AppHandle, id: i64) -> Result<(), LaunchFailure> {
                     if let Some(c) = stream_client {
                         ClientMemory::worked(c).save(&remote_dir);
                     }
-                    state.sync_remote_hosts();
-                    let total = state
-                        .game(id)
-                        .ok()
-                        .flatten()
-                        .map(|d| d.summary.playtime_s)
-                        .unwrap_or(played as i64)
-                        .max(played as i64);
-                    let ended = Ended {
-                        id,
-                        name: name.clone(),
-                        emulator: Some("Moonlight".into()),
-                        duration_s: played as i64,
-                        playtime_s: total,
-                        exit_code: None,
-                        quick_exit: false,
-                        log_tail: Vec::new(),
-                        log_path: None,
-                        messages: Vec::new(),
-                        alternatives: Vec::new(),
-                    };
-                    let _ = handle.emit("game_ended", &ended);
+                    remote_played(&handle, id, &name, played as i64);
                 }
                 remote_play::Outcome::Failed(f) => {
                     #[cfg(not(target_os = "android"))]
