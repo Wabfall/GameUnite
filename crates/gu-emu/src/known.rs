@@ -416,7 +416,11 @@ pub static KNOWN: &[EmulatorDef] = &[
         installed_macos: Some("~/Library/Preferences/melonDS"),
         macos_plist: false,
         android_config: AndroidConfig::Manual,
-        files: &[],
+        files: &[FileDef {
+            role: "main",
+            format: Format::Toml,
+            rel: &["melonDS.toml"],
+        }],
     },
     EmulatorDef {
         id: "flycast",
@@ -430,7 +434,11 @@ pub static KNOWN: &[EmulatorDef] = &[
         installed_macos: Some("~/Library/Application Support/Flycast"),
         macos_plist: false,
         android_config: AndroidConfig::Manual,
-        files: &[],
+        files: &[FileDef {
+            role: "main",
+            format: SP,
+            rel: &["emu.cfg"],
+        }],
     },
     EmulatorDef {
         id: "mame",
@@ -460,7 +468,11 @@ pub static KNOWN: &[EmulatorDef] = &[
         installed_macos: Some("~/Library/Application Support/Vita3K/Vita3K"),
         macos_plist: false,
         android_config: AndroidConfig::Manual,
-        files: &[],
+        files: &[FileDef {
+            role: "main",
+            format: Format::Yaml,
+            rel: &["config.yml"],
+        }],
     },
     EmulatorDef {
         id: "shadps4",

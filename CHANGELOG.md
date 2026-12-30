@@ -7,6 +7,7 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 ### Added
 
 - Six more emulators to install and play with: ares, mGBA, Stella, SameBoy, openMSX and ScummVM.
+- The picture of Flycast, melonDS and Vita3K follows the screen and the graphics card, like the one of the other 3D consoles.
 
 ### Fixed
 

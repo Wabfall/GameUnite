@@ -11,7 +11,8 @@ pub fn native_height(system: &str) -> Option<u32> {
         "ps2" => 448,
         "gc" | "wii" => 528,
         "dreamcast" | "naomi" | "atomiswave" | "xbox" => 480,
-        "wiiu" | "ps3" | "xbox360" | "switch" | "psvita" => 720,
+        "psvita" => 544,
+        "wiiu" | "ps3" | "xbox360" | "switch" => 720,
         _ => return None,
     })
 }
@@ -21,10 +22,11 @@ pub fn native_height(system: &str) -> Option<u32> {
 pub fn cap(emulator: &str, tier: Tier) -> u32 {
     let row: [u32; 4] = match emulator {
         "pcsx2" | "duckstation" | "ppsspp" => [2, 4, 5, 6],
-        "dolphin" => [2, 3, 4, 5],
+        "dolphin" | "flycast" => [2, 3, 4, 5],
+        "melonds" => [2, 4, 6, 8],
         "azahar" => [3, 5, 7, 9],
         "eden" | "ryujinx" => [1, 1, 2, 3],
-        "rpcs3" | "xemu" | "xenia" => [1, 1, 2, 3],
+        "rpcs3" | "vita3k" | "xemu" | "xenia" => [1, 1, 2, 3],
         "retroarch" => [2, 4, 6, 8],
         _ => [1, 1, 1, 1],
     };
