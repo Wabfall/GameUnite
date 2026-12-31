@@ -192,12 +192,13 @@ A file that exists but cannot be read is an error, never an empty file. `gameuni
 | Emulator | Controllers | Picture | RetroAchievements |
 | --- | :---: | :---: | :---: |
 | RetroArch, PCSX2, DuckStation, Dolphin | ✓ | ✓ | ✓ |
-| Azahar, Cemu, RPCS3, xemu | ✓ | ✓ | |
+| Azahar, Cemu, RPCS3, xemu, Eden, melonDS, mGBA | ✓ | ✓ | |
 | PPSSPP | | ✓ | ✓ |
-| Xenia Canary | | ✓ | |
-| Flycast, melonDS, MAME, Vita3K, shadPS4 | | | |
+| Xenia Canary, Flycast, Vita3K, ScummVM | | ✓ | |
+| Ryujinx | ✓ | | |
+| ares, MAME, shadPS4, Stella, SameBoy, openMSX | | | |
 
-The last line is still to do: these emulators start with their own settings. On Android, only emulators whose files can be reached are set up; for the others, GameUnite says what to set by hand.
+The emulators of the last line start with their own settings. On Android, only emulators whose files can be reached are set up; for the others, GameUnite says what to set by hand.
 
 ## Installing an emulator
 
