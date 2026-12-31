@@ -15,7 +15,7 @@ The first version without a suffix since 0.1.0. It holds everything the release 
 ### Changed
 
 - The very first start is quicker: the games of your folders are there as soon as the window opens. The PC games, which take longer to find on Windows, join them right after.
-- Long lists scroll at 60 images a second on a computer without a graphics card too, where they fell under 40, and ask less of a laptop or a handheld.
+- Long lists scroll at 48 to 59 images a second on a computer without a graphics card, where they fell under 40, and ask less of a laptop or a handheld.
 
 ### Fixed
 
