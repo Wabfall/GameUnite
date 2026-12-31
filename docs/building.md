@@ -34,7 +34,7 @@ cargo run -p gu-cli -- import | stats | check-systems | resolve <system>/<file> 
 | End-to-end (Playwright) | `npm run e2e:build` then `npm run e2e` (macOS / Linux: `npm run e2e:build:bridge` then `npm run e2e`) |
 | First start on Android | `node scripts/android-first-start.mjs <debug apk>` (on an emulator only: it erases GameUnite's data) |
 | Every screen on every device | `npm run gallery` (macOS and Linux, after `npm run e2e:build:bridge`), then `npm run reference` for the page made from it ([`docs/reference/`](reference/README.md)) |
-| What a screen reader says | `npm run screen-reader` (Windows, after `npm run e2e:build`; `GU_NVDA`: the folder of a portable NVDA; it takes the keyboard). On Linux, the same with Orca: `GU_ORCA=1`, in a session of its own as the `orca` job of `ci.yml` makes one |
+| What a screen reader says | `npm run screen-reader` (Windows, after `npm run e2e:build`; `GU_NVDA`: the folder of a portable NVDA; it takes the keyboard). On Linux, the same with Orca: `GU_ORCA=1`, in a session of its own as the `orca` job of `ci.yml` makes one. On a Mac, VoiceOver: `GU_VOICEOVER`, the path of the program, on a machine made for it (the `voiceover` job of `install.yml`, after each release) |
 | Lines run by the tests | `npm run coverage` (macOS and Linux) |
 | Start on a large library | `npm run perf:startup` (after `npm run e2e:build` or `npm run e2e:build:bridge`, with `GU_EXE` on the executable it made) |
 | Performance bench | `npm run perf:build` then `npm run perf` (macOS / Linux: `npm run perf:build:bridge` then `npm run perf`) |

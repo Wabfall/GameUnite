@@ -2,7 +2,7 @@ name: Install and update
 # What a user lives through with the published files, on a computer that never had GameUnite: the
 # release before installs, opens, and updates itself to the newest one, on Windows
 # (scripts/windows-install-update.mjs), on a Mac (scripts/macos-install-update.mjs) and on Linux
-# (scripts/linux-install-update.mjs).
+# (scripts/linux-install-update.mjs). And what VoiceOver says of it on a Mac.
 # After every release, or by hand between two versions.
 on:
   workflow_run:
@@ -23,6 +23,7 @@ on:
       - "scripts/macos-press.swift"
       - "scripts/linux-install-update.mjs"
       - "scripts/linux-press.py"
+      - "e2e/screen-reader/voiceover*"
       - ".github/workflows/install.yml"
 
 permissions:
@@ -92,3 +93,38 @@ jobs:
       - name: GameUnite's log
         if: failure()
         run: tail -n 80 "$HOME/.cache/gameunite/logs/"* || true
+
+  # GameUnite heard through VoiceOver. Here and not in ci.yml: Macs are few, and this one hears the
+  # published file, which NVDA and Orca do not.
+  voiceover:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: macos-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - name: VoiceOver, allowed to answer scripts
+        run: npx --yes @guidepup/setup@0.30.0 setup --ci
+      - name: The published version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TO: ${{ inputs.to }}
+        run: |
+          tag=${TO:+v${TO#v}}
+          gh release download ${tag:-$(gh release list -L 1 --exclude-drafts --json tagName -q '.[0].tagName')} -p '*.dmg' -O "$RUNNER_TEMP/gameunite.dmg"
+          hdiutil attach -nobrowse -mountpoint "$RUNNER_TEMP/disk" "$RUNNER_TEMP/gameunite.dmg"
+          cp -R "$RUNNER_TEMP/disk/GameUnite.app" /Applications/
+          hdiutil detach "$RUNNER_TEMP/disk"
+      - name: The home, a game and the first start, by ear
+        timeout-minutes: 6
+        run: GU_VOICEOVER=$(ls /Applications/GameUnite.app/Contents/MacOS/* | head -1) npm run screen-reader
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: voiceover
+          path: target/e2e-results
+          if-no-files-found: ignore
+          retention-days: 7
