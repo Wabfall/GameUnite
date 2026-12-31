@@ -22,7 +22,31 @@ On Windows the bench attaches to the app's own WebView2, so frame times and memo
 - `memory-infra: …`: Chromium's own breakdown by allocator for each process (`cc/image_memory` = the compositor's decoded image cache, `cc/tile_memory` = rasterised tiles, `blink_gc` / `v8` = DOM and JavaScript).
 - Browsing steps: `taskMs` is the renderer's main-thread busy time over the step (`scriptMs`, `styleMs`, `layoutMs` are parts of it), `longTasks` tasks over 50 ms, `over33ms` frames that missed two vsyncs, `blankTilesMax` / `blankSamplesPct` covers on screen still without their image (sampled every 100 ms).
 
-## Now: 27 December 2026, macOS (bridge)
+## Now: 30 December 2026, the code of 0.6
+
+### The blur behind the grid
+
+The grid was drawn at 37 to 53 images a second without a graphics card, with the main thread free. One rule was the reason: the veil behind the pages blurred the backdrop with `backdrop-filter`, which is worked out again at every frame of what scrolls over it, for the whole screen. The backdrop does not move while a list scrolls: it is now blurred itself (`.stage.veiled`), once. The two pictures differ by 0.3 levels of 255 on average.
+
+| 1,000-game grid, macOS bridge, no graphics card | Before | After |
+|---|---|---|
+| 20 rows down and up, same run | 37 fps | 59 fps |
+| Held down to the end | 53 fps | 57 fps |
+
+Each rule was removed in turn in the running app: shadows, masks and transitions cost nothing measurable. An end-to-end test refuses a `backdrop-filter` wider than half the screen behind what scrolls. A graphics card does the same work less, which a laptop or a handheld gains in battery (not measured).
+
+### The first start on Windows
+
+The first start looked for the PC games (stores, shortcuts, the registry) before it showed anything. The game folders come first now, then the page, then the PC games.
+
+| 3,000 games, GitHub's Windows machine | Before | After |
+|---|---|---|
+| Cold start → covers on screen | 14.8 s | 8.6 s |
+| Warm start → covers on screen | 2.1 s | 1.4 s |
+
+The two runs were not on the same machine, and the second was a little faster: the order of what is done is the part that is sure. Of the 8.6 s, 6.8 are WebView2 creating its profile, once.
+
+## 27 December 2026, macOS (bridge)
 
 Same machine, library and conditions as in November, below. rc.10 is the release measured in the morning, "after" the code of rc.11.
 
@@ -53,7 +77,7 @@ Each start listed the library's folders three times: for the folder watcher, for
 
 ### Seen, not changed
 
-- The grid is drawn at 50 to 53 images a second where November had 60, with the main thread as free as before: the time goes into drawing, by the processor in this bench. A PC with a graphics card keeps 60 (below).
+- The grid is drawn at 50 to 53 images a second where November had 60, with the main thread as free as before: the time goes into drawing, by the processor in this bench. A PC with a graphics card keeps 60 (below). Fixed on 30 December, above.
 - The home's backdrops (1280 px) add up in the compositor's image cache while browsing, purgeable.
 
 ## 27 December 2026, Windows with a graphics card
@@ -139,4 +163,4 @@ The real WebView2, optimised build, same generated library. The machine is GitHu
 What it points to:
 
 - **Warm start.** The page is there after 0.6 s and the first rows only after 4.0 s. Fixed since: the home waited for the count of each collection (see the top of this page), and the import wrote the 3,000 games again although nothing had changed.
-- **The grid.** No long task and the main thread 37 % busy: the time goes into drawing. To measure again with a graphics card before changing anything.
+- **The grid.** No long task and the main thread 37 % busy: the time goes into drawing. To measure again with a graphics card before changing anything. Fixed on 30 December: the blur behind the grid, at the top of this page.

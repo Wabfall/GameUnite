@@ -4,6 +4,8 @@
   import { ui } from "../lib/ui.svelte";
   import { themeFile, imageLuminance, onImage } from "../lib/theme";
 
+  let { veiled }: { veiled: boolean } = $props();
+
   type Layer = { key: number; url: string; soft: boolean; on: boolean };
   let layers = $state<Layer[]>([]);
   let video = $state<HTMLVideoElement>();
@@ -84,7 +86,7 @@
   });
 </script>
 
-<div class="stage" class:replace={layer?.place === "replace"}>
+<div class="stage" class:veiled class:replace={layer?.place === "replace"}>
   {#each layers as l (l.key)}
     <img src={l.url} alt="" class:on={l.on} class:soft={l.soft} />
   {/each}

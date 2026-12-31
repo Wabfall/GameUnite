@@ -195,7 +195,7 @@ fn summary_facts(app: &AppHandle) -> SummaryFacts {
             .count() as u32,
         stores,
         installing: state.install_progress().job.is_some(),
-        hosts: crate::commands::remote_client::remote_hosts(app.clone())
+        hosts: crate::commands::remote_client::paired(app)
             .into_iter()
             .map(|h| h.name)
             .collect(),
@@ -236,8 +236,8 @@ fn step_info(app: &AppHandle, step: Step) -> anyhow::Result<serde_json::Value> {
         Step::Bios => info_bios(state, &settings, src)?,
         // Hosts on the network (two seconds of mDNS) and the ones already paired.
         Step::Remote => serde_json::json!({
-            "found": crate::commands::remote_client::remote_discovered(app.clone()),
-            "paired": crate::commands::remote_client::remote_hosts(app.clone()),
+            "found": crate::commands::remote_client::discovered(app),
+            "paired": crate::commands::remote_client::paired(app),
         }),
         Step::Host => serde_json::to_value(HostInfo {
             enabled: settings.remote.host_enabled,
@@ -632,9 +632,9 @@ pub fn setup_state(app: AppHandle) -> SetupState {
     load(&app.state::<AppState>().paths.setup_path())
 }
 
-#[tauri::command(async)]
-pub fn setup_step_info(app: AppHandle, step: Step) -> CmdResult<serde_json::Value> {
-    step_info(&app, step).map_err(err)
+#[tauri::command]
+pub async fn setup_step_info(app: AppHandle, step: Step) -> CmdResult<serde_json::Value> {
+    super::blocking(move || step_info(&app, step).map_err(err)).await
 }
 
 #[tauri::command(async)]

@@ -2,7 +2,9 @@
 
 What changes from one GameUnite release to the next. Versions follow [Semantic Versioning](https://semver.org/); a version with a suffix (`0.5.0-rc.1`) is a release candidate, published as a GitHub pre-release and offered as an update only to copies that are release candidates themselves.
 
-## Unreleased
+## 0.6.0 (31 December 2026)
+
+The first version without a suffix since 0.1.0. It holds everything the release candidates of 0.5 brought (their sections are below), and what follows.
 
 ### Added
 
@@ -13,13 +15,16 @@ What changes from one GameUnite release to the next. Versions follow [Semantic V
 ### Changed
 
 - The very first start is quicker: the games of your folders are there as soon as the window opens. The PC games, which take longer to find on Windows, join them right after.
+- Long lists scroll at 60 images a second on a computer without a graphics card too, where they fell under 40, and ask less of a laptop or a handheld.
 
 ### Fixed
 
+- While GameUnite waits for another PC (pairing, its games, its downloads), its menus answer at once. On a machine with few cores, each of these questions could hold them.
 - Mac: Azahar, Flycast, melonDS, PPSSPP and xemu start once GameUnite installed them. They were unpacked without the right to run. The ones already installed this way are offered as an update.
 - Linux and Steam Deck: an emulator from Flathub opens games on a card or a second disk. Several only see the home folder: GameUnite opens your game folders to them, where their saves go too, and nothing else.
 - On a slow device, the very first start no longer shows the empty home for a few seconds before the setup.
 - Wii U: the first game opens right away, with the picture settings GameUnite chose. Cemu showed its own assistant instead, once.
+- Linux, with the screen reader Orca: each new screen of the first start is announced, with its title. Continue was pressed and nothing was said.
 - ScummVM and openMSX open the game without a window of their own on top, and so do Cemu, Azahar and SameBoy on Mac: with a pad alone, nothing could close it.
 - Mac: ScummVM gets the picture settings GameUnite chose. They were written to a file it does not read.
 

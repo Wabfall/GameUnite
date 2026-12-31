@@ -8,13 +8,13 @@ FR: Jouer ici à un jeu qui tourne sur un PC de la maison.
 
 - **P1** A PC on the same network is found alone, and pairs with a six-digit code shown on its screen.
   FR: Un PC du même réseau est trouvé seul, et s'associe avec un code à six chiffres affiché sur son écran.
-  Test: `e2e/tests/remote.spec.ts › a pairing request shows its code on the host`; `crates/gu-link/src/pairing.rs › a_right_code_gives_a_token_once`; `crates/gu-link/src/mdns.rs › announce_and_browse_find_each_other`
+  Test: `e2e/tests/remote.spec.ts › a pairing request shows its code on the host`; `crates/gu-link/src/pairing.rs › a_right_code_gives_a_token_once`; `crates/gu-link/src/mdns.rs › announce_and_browse_find_each_other`; `e2e/tests/two-devices.spec.ts › a device pairs with a PC, plays one of its games there, and the time counts on both`
 - **P2** Its games join the library, with their images, once each.
   FR: Ses jeux rejoignent la bibliothèque, avec leurs images, une seule fois chacun.
   Test: `crates/gu-remote/src/client.rs › a_host_library_lands_in_the_client_with_its_image`; `crates/gu-library/src/remote.rs › a_local_pc_game_with_the_same_store_key_is_not_duplicated`
 - **P3** Play wakes the PC, starts the game and shows it, with nothing to do on the PC.
   FR: « Jouer » réveille le PC, lance le jeu et l'affiche, sans rien faire sur le PC.
-  Test: `crates/gu-remote/src/play.rs › a_sleeping_host_is_woken_and_probed_every_second`; `crates/gu-remote/src/play.rs › an_awake_host_connects_starts_and_streams`
+  Test: `crates/gu-remote/src/play.rs › a_sleeping_host_is_woken_and_probed_every_second`; `crates/gu-remote/src/play.rs › an_awake_host_connects_starts_and_streams`; `e2e/tests/two-devices.spec.ts › a device pairs with a PC, plays one of its games there, and the time counts on both`
   By hand: `docs/manual-tests/remote-r3.md`
 - **P4** The Moonlight, Sunshine or Apollo already there is used; when there is none, one is installed and set up.
   FR: Le Moonlight, Sunshine ou Apollo déjà présent est utilisé ; sinon, un est installé et réglé.
@@ -35,7 +35,7 @@ FR: Jouer ici à un jeu qui tourne sur un PC de la maison.
   Test: `crates/gu-app/src/android.rs › the_streaming_application_is_the_installed_one_then_the_one_that_works`; `crates/gu-app/src/android.rs › a_device_without_a_client_or_a_pc_without_a_streamer_says_which`
 - **P9** Closing the game here closes it on the PC.
   FR: Fermer le jeu ici le ferme sur le PC.
-  Test: `crates/gu-remote/src/play.rs › closing_the_game_here_closes_it_on_the_host_and_keeps_its_time`
+  Test: `crates/gu-remote/src/play.rs › closing_the_game_here_closes_it_on_the_host_and_keeps_its_time`; `e2e/tests/two-devices.spec.ts › the PC busy with another game says which; a game is left from the device; a PC is forgotten`
 - **P10** The page of a game that is here and on a PC says where it plays, and the choice is kept for that game.
   FR: La fiche d'un jeu présent ici et sur un PC dit d'où il se joue, et le choix est gardé pour ce jeu.
   Test: `ui/src/lib/sources.test.ts › the player's choice wins, then the setting, then what is there`; `e2e/tests/phone.spec.ts › where to play is kept for each game`; `crates/gu-app/src/resolve.rs › play_starts_where_the_player_chose_as_far_as_the_game_is_there`

@@ -304,13 +304,8 @@ pub fn queue_path(config_dir: &Path) -> std::path::PathBuf {
     config_dir.join("downloads.json")
 }
 
-/// Opens the store's window; a debug build may skip it for the end-to-end tests.
+/// Opens the store's window.
 fn open_uri(uri: &str) {
-    #[cfg(debug_assertions)]
-    if std::env::var_os("GU_TEST_NO_OPEN").is_some() {
-        tracing::info!("install URI (test, not opened): {uri}");
-        return;
-    }
     if let Err(e) = gu_launcher::spawn::open_uri(uri) {
         tracing::warn!("opening {uri}: {e}");
     }
