@@ -42,7 +42,7 @@ test("a game is found and opened by ear", async () => {
   await reader.front();
   const act = /ActRaiser.*Super Nintendo/;
   const metroid = /Super Metroid.*Super Nintendo/;
-  await hears("start", act, reader.heard(act, 40_000));
+  await hears("start", act, reader.opening(act));
   await hears("→", metroid, reader.press("Right", metroid));
   await hears("←", act, reader.press("Left", act));
   await hears("Enter", /Jouer/, reader.press("Return", /Jouer/));
@@ -52,7 +52,7 @@ test("a game is found and opened by ear", async () => {
 test("the setup is read from its first screen", async () => {
   reader = open(true);
   await reader.front();
-  await hears("setup", /C'est parti/, reader.heard(/C'est parti/, 40_000));
+  await hears("setup", /C'est parti/, reader.opening(/C'est parti/));
   await hears("↑", /Langue|Français/, reader.press("Up", /Langue|Français/));
   await reader.press("Down", /C'est parti/);
   await hears("Enter", /Comment tu joues/, reader.press("Return", /Comment tu joues/));

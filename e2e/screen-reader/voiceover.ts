@@ -87,6 +87,20 @@ export class VoiceOver {
     return words.test(last) ? last : this.all.slice(from).join(" | ") || last;
   }
 
+  /** What is said of the window as it opens. VoiceOver may be reading an alert of macOS, or already be
+   * at its next sentence: leaving the window and coming back makes it read where it is again. */
+  async opening(words: RegExp): Promise<string> {
+    const all: string[] = [];
+    for (let i = 0; i < 6; i++) {
+      const text = await this.heard(words, 8_000);
+      if (words.test(text)) return text;
+      all.push(text);
+      osascript('tell application "Finder" to activate');
+      await sleep(1000);
+    }
+    return all.join(" | ");
+  }
+
   /** Presses a key, lets VoiceOver begin, then waits for `words`. */
   async press(key: keyof typeof KEYS, words: RegExp): Promise<string> {
     this.raise();
