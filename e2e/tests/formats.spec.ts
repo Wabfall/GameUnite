@@ -35,7 +35,6 @@ const textsAtTheEdge = (gu: Gu) =>
     for (let n = texts.nextNode(); n; n = texts.nextNode()) {
       const el = n.parentElement!;
       if (!n.textContent!.trim() || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
-      if (el.closest(".ruler")) continue;
       const range = document.createRange();
       range.selectNodeContents(n);
       const box = range.getBoundingClientRect();
@@ -166,6 +165,11 @@ test.describe("landscape formats", () => {
       .locator(".chips.line .chipb")
       .evaluateAll((all) => all.map((c) => c.getBoundingClientRect().top));
     expect(new Set(tops).size, "its choices are on one line").toBe(1);
+    await expect(gu.page.locator(".ruler span").first()).toBeVisible();
+    const columns = await gu.view
+      .locator(".grid.posters")
+      .evaluate((g) => getComputedStyle(g).gridTemplateColumns.split(" ").length);
+    expect(columns, "covers in a row").toBe(10);
   });
 
   test("with the system's animations reduced, the page takes its new scale at once", async ({ gu }) => {

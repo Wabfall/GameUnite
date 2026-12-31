@@ -164,6 +164,10 @@
   --cell-w: calc(150px * var(--k-page, 1) * var(--k-sys));
   --cover-w: calc(106px * var(--k-page, 1) * var(--k-poster));
 }
+/* Ten covers in a row between the sides a TV may crop, beside the letters too. */
+:root[data-format="salon"]:not([data-tablet]) {
+  --cover-w: calc(99px * var(--k-page, 1) * var(--k-poster));
+}
 :root[data-format="narrow"] {
   --cell-w: calc((min(100vw, 480px) - var(--gl) - var(--gr) - 20px) / 3 - 1px);
   --cover-w: calc((min(100vw, 480px) - var(--gl) - var(--gr) - 27px) / 4 - 1px);
@@ -382,6 +386,19 @@
 }
 :root[data-format="salon"] .ruler span.none {
   color: rgba(var(--fg-rgb), 0.34);
+}
+/* On a TV they stay with the covers, out of the sides it may crop, and over the line of the buttons. */
+:root[data-format="salon"]:not([data-tablet]) .ruler {
+  right: var(--gr);
+  bottom: calc(24px + var(--keys-h, 0px) + env(safe-area-inset-bottom, 0px));
+  width: 28px;
+}
+:root[data-format="salon"]:not([data-tablet]) .ruler span {
+  margin-right: 0;
+  padding-right: 0;
+}
+:root[data-format="salon"]:not([data-tablet]) .lettered .inner {
+  padding-right: calc(var(--gr) + 28px);
 }
 
 /* ---------- a page of the settings: its name beside Back, then groups of lines ---------- */

@@ -2,6 +2,12 @@
 
 What changes from one GameUnite release to the next. Versions follow [Semantic Versioning](https://semver.org/); a version with a suffix (`0.5.0-rc.1`) is a release candidate, published as a GitHub pre-release and offered as an update only to copies that are release candidates themselves.
 
+## Unreleased
+
+### Changed
+
+- TVs and computers: a grid has ten covers in a row again, and the letters of a long list are out of the edge that some TVs crop.
+
 ## 0.6.0 (31 December 2026)
 
 The first version without a suffix since 0.1.0. It holds everything the release candidates of 0.5 brought (their sections are below), and what follows.
