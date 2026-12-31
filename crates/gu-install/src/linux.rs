@@ -129,6 +129,67 @@ pub fn flatpak_uninstall(runner: &dyn Runner, id: &str) -> Result<(), LinuxError
     Ok(())
 }
 
+/// Opens the folder of the games to a Flatpak. Most emulators of Flathub only see the home
+/// folder, and a Steam Deck's card or a second disk is elsewhere: the game would not open. Several
+/// keep the saves beside the game (melonDS, mGBA): they may write there too.
+/// Nothing is done for a program that is no Flatpak, nor when it sees the folder already.
+/// `true`: the right was added, for this user.
+pub fn flatpak_open_folder(
+    runner: &dyn Runner,
+    exe: &Path,
+    folder: &Path,
+    home: &Path,
+) -> Result<bool, LinuxError> {
+    let Some((id, metadata)) = flatpak_of(exe) else {
+        return Ok(false);
+    };
+    let added = home.join(".local/share/flatpak/overrides").join(id);
+    let sees = [metadata, added].iter().any(|file| {
+        std::fs::read_to_string(file).is_ok_and(|text| flatpak_sees(&text, folder, home))
+    });
+    if sees {
+        return Ok(false);
+    }
+    let right = format!("--filesystem={}", folder.display());
+    let out = runner
+        .run("flatpak", &["override", "--user", &right, id])
+        .map_err(|e| LinuxError::Flatpak(e.to_string()))?;
+    if !out.success {
+        return Err(flatpak_error(&out));
+    }
+    Ok(true)
+}
+
+/// `<root>/exports/bin/<id>`: the id, and the file that says what the app may do.
+fn flatpak_of(exe: &Path) -> Option<(&str, PathBuf)> {
+    let id = exe.file_name()?.to_str()?;
+    let bin = exe.parent()?;
+    let exports = bin.parent()?;
+    if !bin.ends_with("bin") || !exports.ends_with("exports") {
+        return None;
+    }
+    let app = exports.parent()?.join("app").join(id);
+    let metadata = app.join("current/active/metadata");
+    metadata.is_file().then_some((id, metadata))
+}
+
+/// Reads the `filesystems=` line of a Flatpak's metadata or of what the user added to it.
+fn flatpak_sees(metadata: &str, folder: &Path, home: &Path) -> bool {
+    metadata
+        .lines()
+        .filter_map(|l| l.strip_prefix("filesystems="))
+        .flat_map(|l| l.split(';'))
+        .map(|entry| entry.split(':').next().unwrap_or(entry))
+        .any(|entry| match entry {
+            "host" => true,
+            "home" | "~" => folder.starts_with(home),
+            _ => match entry.strip_prefix("~/") {
+                Some(under) => folder.starts_with(home.join(under)),
+                None => entry.starts_with('/') && folder.starts_with(entry),
+            },
+        })
+}
+
 #[cfg(unix)]
 fn make_executable(path: &Path) -> std::io::Result<()> {
     use std::os::unix::fs::PermissionsExt;
@@ -246,6 +307,58 @@ mod tests {
         );
         assert!(!calls.iter().any(|(_, a)| a.iter().any(|x| x == "--system")));
         assert_eq!(seen, vec![0.4, 1.0, 1.0]);
+    }
+
+    #[test]
+    fn a_flatpak_is_let_into_a_card_it_does_not_see_and_nowhere_else() {
+        let d = tempfile::tempdir().unwrap();
+        let home = d.path().join("home");
+        let flatpak = home.join(".local/share/flatpak");
+        let id = "io.github.stella_emu.Stella";
+        let app = flatpak.join("app").join(id).join("current/active");
+        std::fs::create_dir_all(&app).unwrap();
+        std::fs::write(
+            app.join("metadata"),
+            "[Context]\nshared=ipc;\nfilesystems=home;xdg-run/gamescope-0:ro;\n",
+        )
+        .unwrap();
+        let exe = flatpak.join("exports/bin").join(id);
+        let card = Path::new("/run/media/deck/card/roms");
+        let open =
+            |r: &FakeRunner, folder: &Path| flatpak_open_folder(r, &exe, folder, &home).unwrap();
+
+        let r = FakeRunner::default();
+        assert!(!open(&r, &home.join("roms")), "its own home is seen");
+        assert!(open(&r, card));
+        assert_eq!(
+            r.calls.borrow().as_slice(),
+            [(
+                "flatpak".to_string(),
+                vec![
+                    "override".to_string(),
+                    "--user".into(),
+                    "--filesystem=/run/media/deck/card/roms".into(),
+                    id.into()
+                ]
+            )]
+        );
+
+        // What `flatpak override` writes: the next game asks nothing.
+        std::fs::create_dir_all(flatpak.join("overrides")).unwrap();
+        std::fs::write(
+            flatpak.join("overrides").join(id),
+            "[Context]\nfilesystems=/run/media/deck/card/roms;\n",
+        )
+        .unwrap();
+        let r = FakeRunner::default();
+        assert!(!open(&r, &card.join("atari2600")));
+        assert!(open(&r, Path::new("/mnt/games")), "another disk");
+
+        std::fs::write(app.join("metadata"), "[Context]\nfilesystems=host;\n").unwrap();
+        let r = FakeRunner::default();
+        assert!(!open(&r, Path::new("/mnt/games")));
+        let native = flatpak_open_folder(&r, Path::new("/usr/bin/stella"), card, &home).unwrap();
+        assert!(!native && r.calls.borrow().is_empty());
     }
 
     #[test]

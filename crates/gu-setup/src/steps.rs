@@ -1,6 +1,6 @@
 //! What each setup step found, what it proposes, and where its result lives afterwards.
 
-use crate::setup::{SetupState, Step, StepStatus};
+use crate::{SetupState, Step, StepStatus};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -22,7 +22,7 @@ pub struct WelcomeInfo {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct RomsInfo {
-    pub candidates: Vec<crate::setup::probe::Candidate>,
+    pub candidates: Vec<crate::probe::Candidate>,
     /// Consoles a new collection can start with.
     pub scratch_systems: Vec<String>,
     /// Android: storage cannot be scanned without a grant, so the step asks for a folder
@@ -33,7 +33,7 @@ pub struct RomsInfo {
 /// Desktop probes the drives; Android cannot scan storage without a SAF grant.
 pub fn roms_info(
     android: bool,
-    candidates: Vec<crate::setup::probe::Candidate>,
+    candidates: Vec<crate::probe::Candidate>,
     scratch_systems: Vec<String>,
 ) -> RomsInfo {
     if android {
@@ -82,7 +82,7 @@ pub struct HostInfo {
     /// The GameUnite server already runs (Settings › Share this PC).
     pub enabled: bool,
     /// Apollo or Sunshine, which streams the games once a device starts one.
-    pub apollo: crate::apollo::ApolloStatus,
+    pub apollo: gu_app::apollo::ApolloStatus,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -232,7 +232,7 @@ pub struct EmulatorsInfo {
 /// only lists the emulators GameUnite installs; the other apps are named, never "none".
 pub fn android_emulators_info(
     systems_with_games: &[String],
-    emulators: &dyn Fn(&str) -> crate::resolve::AndroidEmulators,
+    emulators: &dyn Fn(&str) -> gu_app::resolve::AndroidEmulators,
     catalog: &gu_install::Catalog,
 ) -> EmulatorsInfo {
     let systems = systems_with_games
@@ -271,6 +271,22 @@ pub fn android_emulators_info(
     EmulatorsInfo { systems }
 }
 
+/// The place of an emulator among those that start a console's games: the first is the one a
+/// game starts with when all are there, so the one to propose.
+fn rank(system: &str, emulator: &str) -> usize {
+    let platform = gu_core::platform::current();
+    gu_systems::catalog()
+        .systems
+        .iter()
+        .find(|s| s.id == system)
+        .and_then(|s| {
+            s.commands_for(platform)
+                .iter()
+                .position(|c| c.emulator.as_deref() == Some(emulator))
+        })
+        .unwrap_or(usize::MAX)
+}
+
 /// `found`: emulator ids already present (S2 discovery or a GameUnite install).
 pub fn emulators_info(
     systems_with_games: &[String],
@@ -280,11 +296,12 @@ pub fn emulators_info(
     let systems = systems_with_games
         .iter()
         .map(|system| {
-            let entries: Vec<&gu_install::Entry> = catalog
+            let mut entries: Vec<&gu_install::Entry> = catalog
                 .emulators
                 .iter()
                 .filter(|e| e.systems.iter().any(|s| s == system))
                 .collect();
+            entries.sort_by_key(|e| rank(system, &e.id));
             if let Some(e) = entries.iter().find(|e| found.contains(&e.id)) {
                 return EmulatorSystemInfo {
                     system: system.clone(),
@@ -550,23 +567,23 @@ mod tests {
     #[test]
     fn an_android_console_names_its_apps_even_outside_the_catalogue() {
         let emulators = |system: &str| match system {
-            "nds" => crate::resolve::AndroidEmulators {
+            "nds" => gu_app::resolve::AndroidEmulators {
                 retroarch: true,
                 apps: vec!["DraStic".into()],
                 ..Default::default()
             },
             // The Play Store's RetroArch, without a core for it.
-            "nes" => crate::resolve::AndroidEmulators {
+            "nes" => gu_app::resolve::AndroidEmulators {
                 retroarch: true,
                 core_missing: Some("Mesen".into()),
                 core: Some("mesen".into()),
                 ..Default::default()
             },
-            "ps2" => crate::resolve::AndroidEmulators {
+            "ps2" => gu_app::resolve::AndroidEmulators {
                 apps: ["A", "B", "C", "D"].map(String::from).to_vec(),
                 ..Default::default()
             },
-            "gc" => crate::resolve::AndroidEmulators {
+            "gc" => gu_app::resolve::AndroidEmulators {
                 installed: Some("Dolphin".into()),
                 ..Default::default()
             },
@@ -619,6 +636,47 @@ mod tests {
             .map(|c| c.channel.as_str())
             .collect();
         assert_eq!(order, ["apk", "fdroid"]);
+    }
+
+    #[test]
+    fn the_emulator_proposed_is_the_first_a_game_would_start_with() {
+        let cat = gu_install::Catalog::embedded();
+        let of = |found: &[&str], system: &str| {
+            let found = found.iter().map(|s| s.to_string()).collect();
+            emulators_info(&[system.to_string()], &found, &cat).systems[0]
+                .emulator
+                .clone()
+                .unwrap()
+        };
+        // Before ares, first by its name, and mGBA.
+        assert_eq!(of(&[], "gba"), "retroarch");
+        assert_eq!(of(&[], "snes"), "retroarch");
+        assert_eq!(of(&[], "msx"), "openmsx");
+        assert_eq!(of(&["ares", "mgba"], "gba"), "mgba", "what is there first");
+    }
+
+    #[test]
+    fn an_emulator_is_only_proposed_for_consoles_it_starts() {
+        use gu_core::Platform;
+        for e in gu_install::Catalog::embedded().emulators() {
+            for (platform, there) in [
+                (Platform::Windows, e.windows_x64.is_some()),
+                (Platform::MacOs, e.macos_arm64.is_some()),
+                (Platform::Linux, e.linux_x64.is_some()),
+            ] {
+                for id in e.systems.iter().filter(|_| there) {
+                    let console = gu_systems::catalog().systems.iter().find(|s| s.id == *id);
+                    assert!(
+                        console.is_some_and(|s| s
+                            .commands_for(platform)
+                            .iter()
+                            .any(|c| c.emulator.as_deref() == Some(&e.id))),
+                        "{} starts nothing on {id} ({platform:?})",
+                        e.name
+                    );
+                }
+            }
+        }
     }
 
     #[test]

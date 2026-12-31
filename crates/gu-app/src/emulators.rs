@@ -222,7 +222,7 @@ pub fn check_updates(
     Ok(updates(paths))
 }
 
-/// The installed emulators whose catalogue download is newer.
+/// The installed emulators whose catalogue download is newer, or that have to be installed again.
 pub fn updates(paths: &AppPaths) -> Vec<EmulatorUpdate> {
     let cat = catalog();
     let ins = installed(paths);
@@ -230,13 +230,12 @@ pub fn updates(paths: &AppPaths) -> Vec<EmulatorUpdate> {
         .filter_map(|e| {
             let latest = e.download_for(gu_install::catalog::Target::current())?;
             let i = ins.emulators.get(&e.id)?;
-            (i.version != latest.version && i.version != "guided" && i.linux.is_none()).then(|| {
-                EmulatorUpdate {
-                    id: e.id.clone(),
-                    name: e.name.clone(),
-                    installed: i.version.clone(),
-                    latest: latest.version.clone(),
-                }
+            let newer = i.version != latest.version || i.cannot_start();
+            (newer && i.version != "guided" && i.linux.is_none()).then(|| EmulatorUpdate {
+                id: e.id.clone(),
+                name: e.name.clone(),
+                installed: i.version.clone(),
+                latest: latest.version.clone(),
             })
         })
         .collect()
@@ -452,52 +451,8 @@ fn rows_on(
             let latest = e
                 .download_for(gu_install::catalog::Target::current())
                 .map(|a| a.version.clone());
-            let list: Vec<gu_emu::discover::Candidate> = cached
-                .candidates
-                .iter()
-                .filter(|c| c.id == e.id)
-                .cloned()
-                .collect();
-            let recommendation =
-                gu_emu::discover::pick::pick(&list, None, &crate::discover::user_saves).cloned();
-            let chosen = gu_emu::discover::pick::pick(
-                &list,
-                settings.emulators.paths.get(&e.id).map(PathBuf::as_path),
-                &crate::discover::user_saves,
-            )
-            .cloned();
-            let mut candidates: Vec<CandidateRow> = list
-                .iter()
-                .map(|c| CandidateRow {
-                    exe: c.exe.to_string_lossy().into_owned(),
-                    version: c.version.clone(),
-                    source: serde_json::to_value(c.source)
-                        .ok()
-                        .and_then(|v| v.as_str().map(String::from))
-                        .unwrap_or_default(),
-                    portable: c.portable,
-                    chosen: chosen.as_ref().is_some_and(|r| r.exe == c.exe),
-                    recommended: recommendation.as_ref().is_some_and(|r| r.exe == c.exe),
-                })
-                .collect();
-            candidates.sort_by(|a, b| {
-                b.recommended
-                    .cmp(&a.recommended)
-                    .then_with(|| {
-                        let (x, y) = (
-                            a.version.as_deref().unwrap_or(""),
-                            b.version.as_deref().unwrap_or(""),
-                        );
-                        if gu_emu::discover::pick::newer(x, y) {
-                            std::cmp::Ordering::Less
-                        } else if gu_emu::discover::pick::newer(y, x) {
-                            std::cmp::Ordering::Greater
-                        } else {
-                            std::cmp::Ordering::Equal
-                        }
-                    })
-                    .then_with(|| a.exe.cmp(&b.exe))
-            });
+            let choice = settings.emulators.paths.get(&e.id);
+            let candidates = candidates_of(&e.id, &cached.candidates, choice.map(PathBuf::as_path));
             EmulatorRow {
                 id: e.id.clone(),
                 name: e.name.clone(),
@@ -525,11 +480,7 @@ fn rows_on(
                         .is_some_and(|exe| cores_unusable(src, Path::new(exe), env)),
                 found: found.get(&e.id).cloned(),
                 candidates,
-                user_choice: settings
-                    .emulators
-                    .paths
-                    .get(&e.id)
-                    .map(|p| p.to_string_lossy().into_owned()),
+                user_choice: choice.map(|p| p.to_string_lossy().into_owned()),
                 systems: e
                     .systems
                     .iter()
@@ -553,6 +504,41 @@ fn rows_on(
             }
         })
         .collect()
+}
+
+/// The copies of an emulator found on this computer: the recommended one first, then the newest.
+fn candidates_of(
+    id: &str,
+    found: &[gu_emu::discover::Candidate],
+    choice: Option<&Path>,
+) -> Vec<CandidateRow> {
+    use gu_emu::discover::pick::{newer, pick};
+    let list: Vec<gu_emu::discover::Candidate> =
+        found.iter().filter(|c| c.id == id).cloned().collect();
+    let recommended = pick(&list, None, &crate::discover::user_saves);
+    let chosen = pick(&list, choice, &crate::discover::user_saves);
+    let mut rows: Vec<CandidateRow> = list
+        .iter()
+        .map(|c| CandidateRow {
+            exe: c.exe.to_string_lossy().into_owned(),
+            version: c.version.clone(),
+            source: serde_json::to_value(c.source)
+                .ok()
+                .and_then(|v| v.as_str().map(String::from))
+                .unwrap_or_default(),
+            portable: c.portable,
+            chosen: chosen.is_some_and(|r| r.exe == c.exe),
+            recommended: recommended.is_some_and(|r| r.exe == c.exe),
+        })
+        .collect();
+    rows.sort_by(|a, b| {
+        let (x, y) = (
+            a.version.as_deref().unwrap_or(""),
+            b.version.as_deref().unwrap_or(""),
+        );
+        (b.recommended, newer(y, x), &a.exe).cmp(&(a.recommended, newer(x, y), &b.exe))
+    });
+    rows
 }
 
 /// Installs or updates, then turns on every domain for it (spec §5.3 step 5).

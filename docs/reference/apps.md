@@ -184,7 +184,7 @@ On Android, the screen that starts a Steam or GOG game.
 FR: Sur Android, l'écran qui lance un jeu Steam ou GOG.
 
 Checked: sample
-Test: `crates/gu-app/src/gamenative.rs › the_intent_carries_source_and_id`
+Test: `crates/gu-device/src/gamenative.rs › the_intent_carries_source_and_id`
 
 If it changes: PC games no longer start on the device; playing them from the PC still works.
 FR: Les jeux PC ne démarrent plus sur l'appareil ; y jouer depuis le PC marche toujours.

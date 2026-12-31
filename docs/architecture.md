@@ -31,6 +31,7 @@ GameUnite is a [Tauri 2](https://v2.tauri.app/) application: a Rust core, and an
 │                  │                                                  │
 │                  ▼                                                  │
 │  crates/gu-app   settings · import · preparation · launch · remote  │
+│    + gu-setup (first start) · gu-cli (command line)                 │
 │                  │                                                  │
 │                  ▼                                                  │
 │  crates/gu-*     one subject each, no Tauri                         │
@@ -71,7 +72,10 @@ Three rules hold it together:
 | `gu-link` | The protocol between two GameUnite on the same network | `gu-downloads` |
 | `gu-secrets` | Passwords, tokens and keys, in the credential store of each system | `gu-core` |
 | `gu-remote` | Remote play, on both sides: pairing, a session from the wake-up to the end, Moonlight, Sunshine and Apollo, the firewall | `gu-install`, `gu-launcher`, `gu-library`, `gu-link`, `gu-secrets` |
+| `gu-device` | The computer or the phone it runs on: starting with the system, disks, Android apps, the Steam shortcut of a Deck | `gu-install`, `gu-launcher`, `gu-pcgames` |
 | `gu-app` | Application services shared by the window and the command line | most of the above |
+| `gu-setup` | The first start: what is on this device, the steps, what was done | `gu-app` |
+| `gu-cli` | The command line: `gameunite --…` and `gameunite-cli` | `gu-app` |
 
 `plugins/gu-android` is the Android side (Kotlin and Rust): controllers, intents, credential store, system installer.
 
@@ -188,12 +192,13 @@ A file that exists but cannot be read is an error, never an empty file. `gameuni
 | Emulator | Controllers | Picture | RetroAchievements |
 | --- | :---: | :---: | :---: |
 | RetroArch, PCSX2, DuckStation, Dolphin | ✓ | ✓ | ✓ |
-| Azahar, Cemu, RPCS3, xemu | ✓ | ✓ | |
+| Azahar, Cemu, RPCS3, xemu, Eden, melonDS, mGBA | ✓ | ✓ | |
 | PPSSPP | | ✓ | ✓ |
-| Xenia Canary | | ✓ | |
-| Flycast, melonDS, MAME, Vita3K, shadPS4 | | | |
+| Xenia Canary, Flycast, Vita3K, ScummVM | | ✓ | |
+| Ryujinx | ✓ | | |
+| ares, MAME, shadPS4, Stella, SameBoy, openMSX | | | |
 
-The last line is still to do: these emulators start with their own settings. On Android, only emulators whose files can be reached are set up; for the others, GameUnite says what to set by hand.
+The emulators of the last line start with their own settings. On Android, only emulators whose files can be reached are set up; for the others, GameUnite says what to set by hand.
 
 ## Installing an emulator
 

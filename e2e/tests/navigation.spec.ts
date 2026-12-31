@@ -150,4 +150,29 @@ test.describe("home and navigation", () => {
     await tile.click();
     await expect(gu.page.locator("[data-gpage]")).toHaveAttribute("data-name", "Super Metroid");
   });
+
+  test("nothing blurs the whole screen again at every frame while a list scrolls", async ({ gu }) => {
+    // docs/performance.md: one backdrop-filter behind the pages took the grid from 60 to 37 frames
+    // a second on a computer without a graphics card.
+    const wide = () =>
+      gu.page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>("body *")]
+          .filter((e) => {
+            const b = e.getBoundingClientRect();
+            const c = getComputedStyle(e);
+            const seen = c.opacity !== "0" && c.visibility === "visible";
+            return seen && c.backdropFilter !== "none" && b.width * b.height > (innerWidth * innerHeight) / 2;
+          })
+          .map((e) => e.className),
+      );
+    for (const tab of ["systems", "search", "home"]) {
+      await gu.page.locator(`.top [data-tab="${tab}"]`).click();
+      expect(await wide(), tab).toEqual([]);
+    }
+    await gu.page.locator('.top [data-tab="systems"]').click();
+    await expect(gu.page.locator(".stage")).toHaveClass(/veiled/);
+    await gu.view.locator('[data-sys="snes"]').first().click();
+    await expect(gu.view.locator(".grid.posters .poster").first()).toBeVisible();
+    expect(await wide(), "a console").toEqual([]);
+  });
 });

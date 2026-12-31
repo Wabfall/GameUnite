@@ -86,15 +86,15 @@
 .set-item > .grip {
   align-self: stretch;
   flex: none;
-  width: 44px;
-  margin: -11px 0 -11px -12px;
   touch-action: none;
-  background: radial-gradient(circle, var(--fg-faint) 1.6px, transparent 2px) center / 7px 7px no-repeat;
-  background-size: 7px 7px;
-  background-repeat: repeat;
-  background-clip: content-box;
-  padding: 0 15px;
   box-sizing: border-box;
+  order: 9;
+  width: 44px;
+  margin: -11px -12px -11px -4px;
+  padding: 0;
+  background: none;
+  opacity: 0.6;
+  /* The handle at the end of the line: three lines, and 44 px for the thumb. */
 }
 .set-item:has(> .grip) {
   justify-content: flex-start;
@@ -137,6 +137,8 @@
 }
 .page-shade.on {
   opacity: 1;
+  pointer-events: auto;
+  /* What scrolled under the bar is out of sight: a finger there must not reach it. */
 }
 .page-back:hover {
   background: rgba(var(--ink-rgb), 0.8);

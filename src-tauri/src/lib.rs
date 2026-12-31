@@ -134,6 +134,8 @@ fn android_boot(app: &tauri::App) -> anyhow::Result<()> {
 // Most of it is the list of the commands the interface can call, which Tauri wants in one place.
 #[allow(clippy::too_many_lines)]
 pub fn run() {
+    let started = std::time::Instant::now();
+    let (page_loaded, page_is_loaded) = std::sync::mpsc::channel();
     #[cfg(desktop)]
     let args: Vec<String> = std::env::args().skip(1).collect();
     #[cfg(desktop)]
@@ -148,7 +150,7 @@ pub fn run() {
         std::process::exit(code);
     }
     #[cfg(desktop)]
-    let cli = match gu_app::cli::parse_flags(&args) {
+    let cli = match gu_cli::parse_flags(&args) {
         Ok(c) => c,
         Err(e) => {
             console::attach();
@@ -162,7 +164,7 @@ pub fn run() {
     let isolated = std::env::var_os(gu_core::paths::DATA_DIR_ENV).is_some_and(|d| !d.is_empty());
     #[cfg(desktop)]
     let (desktop_state, _desktop_log) = {
-        let opens_setup = matches!(&cli, Some(gu_app::cli::CliCommand::Setup));
+        let opens_setup = matches!(&cli, Some(gu_cli::CliCommand::Setup));
         if opens_setup {
             let _ = std::fs::remove_file(paths.setup_path());
         }
@@ -436,14 +438,26 @@ pub fn run() {
             commands::android::android_open_usage_access,
             commands::android::android_move_to_back,
         ])
+        .on_page_load(move |_, page| {
+            if page.event() == tauri::webview::PageLoadEvent::Finished {
+                let _ = page_loaded.send(());
+                tracing::info!("start: page in {} ms", started.elapsed().as_millis());
+            }
+        })
         .setup(move |app| {
             #[cfg(target_os = "android")]
             android_boot(app)
                 .map_err(|e| -> Box<dyn std::error::Error> { format!("{e:#}").into() })?;
+            let handle = app.handle().clone();
+            // Before the window, whose web view takes seconds the very first time on Windows: the
+            // games are read meanwhile.
+            commands::library::first_import(handle.clone(), page_is_loaded);
+            for window in &app.config().app.windows {
+                tauri::WebviewWindowBuilder::from_config(app, window)?.build()?;
+            }
+            tracing::info!("start: window in {} ms", started.elapsed().as_millis());
             #[cfg(all(desktop, feature = "e2e-bridge"))]
             e2e_bridge::start_if_asked(app);
-            let handle = app.handle().clone();
-            commands::library::start_import(handle.clone());
             rom_watch::restart(&handle);
             commands::emulators::start_discovery(handle.clone());
             #[cfg(desktop)]

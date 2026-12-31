@@ -4,14 +4,14 @@ use super::{err, CmdResult};
 use crate::state::AppState;
 use gu_app::pipeline::Sources;
 use gu_app::settings::Settings;
-use gu_app::setup::probe;
-use gu_app::setup::scratch;
-use gu_app::setup::steps::{
-    self, ExistingFrontend, HostInfo, ProfileInfo, StoresInfo, SummaryFacts, WelcomeInfo,
-};
-use gu_app::setup::{load, save, SetupState, Step, StepStatus, PROFILE_KEY};
 use gu_library::GameQuery;
 use gu_library::SystemRow;
+use gu_setup::probe;
+use gu_setup::scratch;
+use gu_setup::steps::{
+    self, ExistingFrontend, HostInfo, ProfileInfo, StoresInfo, SummaryFacts, WelcomeInfo,
+};
+use gu_setup::{load, save, SetupState, Step, StepStatus, PROFILE_KEY};
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::time::{Duration, UNIX_EPOCH};
@@ -195,7 +195,7 @@ fn summary_facts(app: &AppHandle) -> SummaryFacts {
             .count() as u32,
         stores,
         installing: state.install_progress().job.is_some(),
-        hosts: crate::commands::remote_client::remote_hosts(app.clone())
+        hosts: crate::commands::remote_client::paired(app)
             .into_iter()
             .map(|h| h.name)
             .collect(),
@@ -236,8 +236,8 @@ fn step_info(app: &AppHandle, step: Step) -> anyhow::Result<serde_json::Value> {
         Step::Bios => info_bios(state, &settings, src)?,
         // Hosts on the network (two seconds of mDNS) and the ones already paired.
         Step::Remote => serde_json::json!({
-            "found": crate::commands::remote_client::remote_discovered(app.clone()),
-            "paired": crate::commands::remote_client::remote_hosts(app.clone()),
+            "found": crate::commands::remote_client::discovered(app),
+            "paired": crate::commands::remote_client::paired(app),
         }),
         Step::Host => serde_json::to_value(HostInfo {
             enabled: settings.remote.host_enabled,
@@ -423,7 +423,7 @@ fn apply_profile(state: &AppState, answers: &serde_json::Value) -> anyhow::Resul
             serde_json::json!(chosen.iter().any(|w| w == "android")),
         )?;
     }
-    gu_app::setup::remember(
+    gu_setup::remember(
         &state.paths.setup_path(),
         PROFILE_KEY,
         serde_json::json!(chosen),
@@ -624,7 +624,7 @@ fn apply_startup(
 fn record(app: &AppHandle, step: Step, status: StepStatus) -> CmdResult<()> {
     let state = app.state::<AppState>();
     let path = state.paths.setup_path();
-    gu_app::setup::record(&path, step, status, now()).map_err(|e| e.to_string())
+    gu_setup::record(&path, step, status, now()).map_err(|e| e.to_string())
 }
 
 #[tauri::command(async)]
@@ -632,9 +632,9 @@ pub fn setup_state(app: AppHandle) -> SetupState {
     load(&app.state::<AppState>().paths.setup_path())
 }
 
-#[tauri::command(async)]
-pub fn setup_step_info(app: AppHandle, step: Step) -> CmdResult<serde_json::Value> {
-    step_info(&app, step).map_err(err)
+#[tauri::command]
+pub async fn setup_step_info(app: AppHandle, step: Step) -> CmdResult<serde_json::Value> {
+    super::blocking(move || step_info(&app, step).map_err(err)).await
 }
 
 #[tauri::command(async)]

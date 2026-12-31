@@ -51,16 +51,6 @@
 }
 
 /* ---------- the bars ---------- */
-:root[data-format="narrow"] {
-  --bnav-h: 72px;
-}
-:root[data-format="narrow"] .top {
-  height: calc(68px + env(safe-area-inset-top, 0px));
-}
-:root[data-format="narrow"] .top .ttl {
-  font-size: calc(28px * var(--fs));
-  letter-spacing: -0.02em;
-}
 .top-ib {
   pointer-events: auto;
   width: 44px;
@@ -93,19 +83,20 @@
   stroke-linejoin: round;
 }
 :root[data-format="pocket"] .top {
-  height: calc(64px + env(safe-area-inset-top, 0px));
   padding-top: env(safe-area-inset-top, 0px);
-}
-:root[data-format="pocket"] .tabs {
-  gap: 2px;
-  padding: 4px;
+  height: calc(64px + env(safe-area-inset-top, 0px));
+  justify-content: flex-end;
+  gap: 10px;
+  padding-right: max(12px, env(safe-area-inset-right, 0px));
+  background: none;
+  /* Sideways the name is beside the bar of tabs. */
 }
 :root[data-format="pocket"] :is(.tab, .top-set) {
-  width: 48px;
-  height: 44px;
   padding: 0;
   justify-content: center;
   border-radius: calc(999px * var(--rk));
+  width: 44px;
+  height: 40px;
 }
 :root[data-format="pocket"] :is(.tab, .top-set) svg {
   width: 21px;
@@ -113,10 +104,6 @@
 }
 :root[data-format="pocket"] .tabs .sep {
   display: none;
-}
-/* What scrolled under the bar is out of sight: a finger there must not reach it. */
-.page-shade.on {
-  pointer-events: auto;
 }
 
 /* ---------- selection: a ring around the tile, which stays where it is ---------- */
@@ -164,10 +151,6 @@
 }
 :root[data-format="narrow"] body[data-view="home"] .stage {
   opacity: 0;
-}
-:root[data-format="narrow"] {
-  --tile-w: calc(216px * var(--k) * var(--k-tile));
-  --poster-w: calc(104px * var(--k) * var(--k-poster));
 }
 :root[data-format="narrow"][data-bnav] .home .scroller {
   padding-bottom: calc(var(--bnav-h) + var(--keys-h) + 12px + env(safe-area-inset-bottom, 0px));
@@ -633,12 +616,6 @@
 /* Sideways there is room for one letter in two: a finger still finds them all. */
 :root[data-format="pocket"] .ruler span:nth-child(even):not(.on) {
   display: none;
-}
-:root[data-format="narrow"] .lettered .inner {
-  padding-right: calc(52px + env(safe-area-inset-right, 0px));
-}
-:root[data-format="narrow"] .lettered .grid.posters {
-  grid-template-columns: repeat(auto-fill, minmax(calc((100vw - var(--gl) - 52px - 20px) / 3 - 1px), 1fr));
 }
 :root[data-format="pocket"] .lettered .inner {
   padding-right: calc(64px + env(safe-area-inset-right, 0px));

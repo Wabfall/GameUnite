@@ -2,7 +2,7 @@
 
 use crate::android_apps::{self, AppEntry};
 use crate::misplaced::{self, DiscCache};
-use crate::roots::{self, SystemDir};
+use crate::roots::{self, LibraryRoot, SystemDir};
 use crate::settings::Settings;
 use gu_core::{AppPaths, FsStorage, GameMeta, Loc, MediaKind, Storage, SystemInfo};
 use gu_esde::collections::read_collections;
@@ -187,48 +187,21 @@ pub fn load_sources_with(
             )
         })
         .unwrap_or_default();
+    let expand = |dir: &str| expand_path(dir, espath.as_deref(), home);
     let rom_root = settings
         .rom_dir
         .clone()
-        .or_else(|| {
-            esde_settings
-                .rom_directory
-                .as_deref()
-                .map(|r| expand_path(r, espath.as_deref(), home))
-        })
+        .or_else(|| esde_settings.rom_directory.as_deref().map(expand))
         .unwrap_or_else(|| gu_core::paths::default_rom_root(gu_core::platform::current(), home));
     let media_root = esde_settings
         .media_directory
         .as_deref()
-        .map(|m| expand_path(m, espath.as_deref(), home))
+        .map(expand)
         .or_else(|| data_dir.as_ref().map(|d| d.join("downloaded_media")))
         .unwrap_or_else(|| home.join("ES-DE/downloaded_media"));
 
-    let bundled = location.as_ref().and_then(EsdeLocation::systems_dir);
-    let custom_systems = data_dir
-        .as_ref()
-        .and_then(|d| {
-            read_xml(
-                &d.join("custom_systems/es_systems.xml"),
-                parse_systems,
-                &mut warnings,
-            )
-        })
-        .unwrap_or_default();
     let platform = gu_core::platform::current();
-    let custom: Vec<SystemOverride> = custom_systems
-        .iter()
-        .map(|d| SystemOverride::from_esde(d, platform))
-        .collect();
-    let (user, more) = gu_systems::overrides::load_dir(systems_dir);
-    warnings.extend(more);
-    let (catalog, system_sources) = gu_systems::overrides::merge(
-        gu_systems::catalog().systems.clone(),
-        &[
-            (gu_systems::Source::Esde, custom),
-            (gu_systems::Source::Override, user),
-        ],
-    );
+    let (catalog, system_sources) = merged_systems(data_dir.as_deref(), systems_dir, &mut warnings);
     // A system without a command for this platform is not offered (hidden, not removed:
     // another platform may launch it, and user overrides can add a command later).
     let systems = catalog
@@ -248,67 +221,12 @@ pub fn load_sources_with(
         &merged,
         &settings.library.folder_systems,
     );
-    // What the roots gave, for the log (Android release builds can only be read through it).
-    tracing::info!(
-        "roots: {} ({}), {} system folders ({}), {} unknown folders, {} unrecognised files",
-        roots.len(),
-        roots
-            .iter()
-            .map(|r| format!(
-                "{}{}",
-                r.path.display(),
-                if r.tree.is_some() { " [SAF]" } else { "" }
-            ))
-            .collect::<Vec<_>>()
-            .join(", "),
-        resolved.dirs.len(),
-        resolved
-            .dirs
-            .iter()
-            .map(|d| d.system.as_str())
-            .collect::<std::collections::BTreeSet<_>>()
-            .into_iter()
-            .collect::<Vec<_>>()
-            .join(" "),
-        resolved.unknown_folders.len(),
-        resolved.unrecognised.len(),
-    );
-    let mut unrecognised = Vec::new();
-    for path in &resolved.unknown_folders {
-        if let Some(root) = roots.iter().rev().find(|r| path.starts_with(&r.path)) {
-            unrecognised.push((root.id.clone(), path.clone(), true, None));
-        }
-    }
-    for path in &resolved.unrecognised {
-        if let Some(root) = roots.iter().rev().find(|r| path.starts_with(&r.path)) {
-            unrecognised.push((root.id.clone(), path.clone(), false, None));
-        }
-    }
-    unrecognised.retain(|(_, path, _, _)| {
-        let text = path.to_string_lossy();
-        !settings.library.ignored.iter().any(|i| i == &text)
-    });
+    log_roots(&roots, &resolved);
+    let unrecognised = unrecognised_in(&roots, &resolved, &settings.library.ignored);
     let dirs = resolved.dirs;
 
-    let mut rules = parse_find_rules(gu_systems::find_rules_xml(platform)).unwrap_or_default();
-    if let Some(esde_rules) = bundled.as_ref().and_then(|d| {
-        read_xml(
-            &d.join("es_find_rules.xml"),
-            parse_find_rules,
-            &mut warnings,
-        )
-    }) {
-        layer_rules(&mut rules, esde_rules, false);
-    }
-    if let Some(custom_rules) = data_dir.as_ref().and_then(|d| {
-        read_xml(
-            &d.join("custom_systems/es_find_rules.xml"),
-            parse_find_rules,
-            &mut warnings,
-        )
-    }) {
-        layer_rules(&mut rules, custom_rules, true);
-    }
+    let bundled = location.as_ref().and_then(EsdeLocation::systems_dir);
+    let rules = find_rules(bundled.as_deref(), data_dir.as_deref(), &mut warnings);
 
     // Only the default folder when it is the one read: once the player picked folders, a
     // missing default (always the case on Android) says nothing.
@@ -331,6 +249,95 @@ pub fn load_sources_with(
         retroarch_cores: settings.emulators.retroarch_cores.clone(),
         warnings,
     }
+}
+
+/// The catalogue under ES-DE's custom systems, themselves under the player's own files.
+fn merged_systems(
+    esde_data: Option<&Path>,
+    systems_dir: &Path,
+    warnings: &mut Vec<String>,
+) -> (Vec<gu_systems::System>, HashMap<String, gu_systems::Source>) {
+    let platform = gu_core::platform::current();
+    let custom: Vec<SystemOverride> = esde_data
+        .and_then(|d| {
+            let file = d.join("custom_systems/es_systems.xml");
+            read_xml(&file, parse_systems, warnings)
+        })
+        .unwrap_or_default()
+        .iter()
+        .map(|d| SystemOverride::from_esde(d, platform))
+        .collect();
+    let (user, more) = gu_systems::overrides::load_dir(systems_dir);
+    warnings.extend(more);
+    gu_systems::overrides::merge(
+        gu_systems::catalog().systems.clone(),
+        &[
+            (gu_systems::Source::Esde, custom),
+            (gu_systems::Source::Override, user),
+        ],
+    )
+}
+
+/// What the roots gave, for the log (Android release builds can only be read through it).
+fn log_roots(roots: &[LibraryRoot], resolved: &roots::Resolved) {
+    let folders: Vec<String> = roots
+        .iter()
+        .map(|r| {
+            let saf = if r.tree.is_some() { " [SAF]" } else { "" };
+            format!("{}{saf}", r.path.display())
+        })
+        .collect();
+    let systems: std::collections::BTreeSet<&str> =
+        resolved.dirs.iter().map(|d| d.system.as_str()).collect();
+    let systems: Vec<&str> = systems.into_iter().collect();
+    tracing::info!(
+        "roots: {} ({}), {} system folders ({}), {} unknown folders, {} unrecognised files",
+        roots.len(),
+        folders.join(", "),
+        resolved.dirs.len(),
+        systems.join(" "),
+        resolved.unknown_folders.len(),
+        resolved.unrecognised.len(),
+    );
+}
+
+/// What the scan could not recognise, without what the player ignores.
+fn unrecognised_in(
+    roots: &[LibraryRoot],
+    resolved: &roots::Resolved,
+    ignored: &[String],
+) -> Vec<UnrecognisedEntry> {
+    let folders = resolved.unknown_folders.iter().map(|p| (p, true));
+    let files = resolved.unrecognised.iter().map(|p| (p, false));
+    folders
+        .chain(files)
+        .filter(|(path, _)| {
+            let text = path.to_string_lossy();
+            !ignored.iter().any(|i| *i == text)
+        })
+        .filter_map(|(path, is_dir)| {
+            let root = roots.iter().rev().find(|r| path.starts_with(&r.path))?;
+            Some((root.id.clone(), path.clone(), is_dir, None))
+        })
+        .collect()
+}
+
+/// Where the emulators are looked for: GameUnite's rules, then ES-DE's, then the player's.
+fn find_rules(
+    bundled: Option<&Path>,
+    esde_data: Option<&Path>,
+    warnings: &mut Vec<String>,
+) -> FindRules {
+    let platform = gu_core::platform::current();
+    let mut rules = parse_find_rules(gu_systems::find_rules_xml(platform)).unwrap_or_default();
+    let esde = bundled.map(|d| d.join("es_find_rules.xml"));
+    let custom = esde_data.map(|d| d.join("custom_systems/es_find_rules.xml"));
+    for (file, first) in [(esde, false), (custom, true)] {
+        if let Some(more) = file.and_then(|f| read_xml(&f, parse_find_rules, warnings)) {
+            layer_rules(&mut rules, more, first);
+        }
+    }
+    rules
 }
 
 /// File name without its extension; a folder game keeps its full name unless its
@@ -795,70 +802,18 @@ impl<'a> Scan<'a> {
             .filter(|e| !e.is_folder || e.folderlink.is_some())
             .map(|e| (e.path.to_lowercase(), e))
             .collect();
-        let media = MediaIndex::build(&src.media_root, &def.name);
-        let gu_media = MediaIndex::build(self.gu_media_root, &def.name);
-        let dedupe = self.hide_store_duplicates
-            && def.name == ESDE_WINDOWS_SYSTEM
-            && !self.pc_games.is_empty();
+        let shelf = Shelf {
+            def,
+            skip,
+            folder_games,
+            by_path,
+            media: MediaIndex::build(&src.media_root, &def.name),
+            gu_media: MediaIndex::build(self.gu_media_root, &def.name),
+        };
         let mut games: Vec<ImportGame> = Vec::new();
         let mut unnamed: HashSet<String> = HashSet::new();
         for d in &dirs {
-            let roms = listed_games(src, def, d, &skip, &folder_games);
-            // Discs without a playlist: the first one is the game.
-            let sets = disc_sets(&roms);
-            let later: HashSet<&String> = sets.values().flat_map(|s| &s[1..]).collect();
-            let storage = src.storage.as_ref();
-            // Loose files and mixed folders were already told apart by their content.
-            let elsewhere = match d.only {
-                None => misplaced::find(storage, discs_read, &def.name, &d.dir, &roms),
-                Some(_) => HashMap::new(),
-            };
-            for rom in &roms {
-                if later.contains(&rom.rel_path) {
-                    continue;
-                }
-                let mut g = esde_game(
-                    rom,
-                    by_path.get(&rom.rel_path.to_lowercase()).copied(),
-                    &[&gu_media, &media],
-                    &def.extensions,
-                );
-                if dedupe
-                    && is_store_duplicate(
-                        &loc_path(src.storage.as_ref(), &d.dir.join(&g.path)),
-                        &g.meta.name,
-                        self.pc_games,
-                    )
-                {
-                    continue;
-                }
-                if def.name == ESDE_WINDOWS_SYSTEM && self.any_local {
-                    let file = loc_path(src.storage.as_ref(), &d.dir.join(&g.path));
-                    self.starters.extend(started_by(&file));
-                }
-                if sets.contains_key(&rom.rel_path) {
-                    g.meta.name = gu_core::title::without_disc(&g.meta.name);
-                }
-                let no_name = by_path
-                    .get(&rom.rel_path.to_lowercase())
-                    .is_none_or(|e| e.name.is_none());
-                g.root_id = d.root_id.clone();
-                let home = elsewhere.get(&rom.rel_path);
-                if let Some(home) = home.and_then(|family| home_of(src, family)) {
-                    g.kept_in = Some(def.name.clone());
-                    // Media fetched since then are in the right console's folder.
-                    let own = [self.gu_media_root, src.media_root.as_path()]
-                        .map(|root| MediaIndex::build(root, &home.name));
-                    let own = merged_media(&[&own[0], &own[1]], &rom.rel_path, rom.is_dir);
-                    g.media.retain(|(k, _)| !own.iter().any(|(o, _)| o == k));
-                    g.media.extend(own);
-                    // An emulator of the other console cannot start it.
-                    let label =
-                        |l: &String| home.commands.iter().any(|c| c.label.as_ref() == Some(l));
-                    g.alt_emulator = g.alt_emulator.filter(label);
-                    self.moved.push((home, g, no_name));
-                    continue;
-                }
+            for (g, no_name) in self.folder(&shelf, d, discs_read) {
                 if no_name {
                     unnamed.insert(g.path.clone());
                 }
@@ -879,6 +834,83 @@ impl<'a> Scan<'a> {
             unnamed,
         })
     }
+
+    /// The games of one folder of a console, and whether they lack a name of their own. Those of
+    /// another console go to `moved`.
+    fn folder(
+        &mut self,
+        shelf: &Shelf<'_>,
+        d: &SystemDir,
+        discs_read: &mut DiscCache,
+    ) -> Vec<(ImportGame, bool)> {
+        let (src, def) = (self.src, shelf.def);
+        let windows = def.name == ESDE_WINDOWS_SYSTEM;
+        let dedupe = self.hide_store_duplicates && windows && !self.pc_games.is_empty();
+        let roms = listed_games(src, def, d, &shelf.skip, &shelf.folder_games);
+        // Discs without a playlist: the first one is the game.
+        let sets = disc_sets(&roms);
+        let later: HashSet<&String> = sets.values().flat_map(|s| &s[1..]).collect();
+        let storage = src.storage.as_ref();
+        // Loose files and mixed folders were already told apart by their content.
+        let elsewhere = match d.only {
+            None => misplaced::find(storage, discs_read, &def.name, &d.dir, &roms),
+            Some(_) => HashMap::new(),
+        };
+        let mut games = Vec::new();
+        for rom in roms.iter().filter(|r| !later.contains(&r.rel_path)) {
+            let entry = shelf.by_path.get(&rom.rel_path.to_lowercase()).copied();
+            let media = [&shelf.gu_media, &shelf.media];
+            let mut g = esde_game(rom, entry, &media, &def.extensions);
+            if windows && (dedupe || self.any_local) {
+                let file = loc_path(storage, &d.dir.join(&g.path));
+                if dedupe && is_store_duplicate(&file, &g.meta.name, self.pc_games) {
+                    continue;
+                }
+                if self.any_local {
+                    self.starters.extend(started_by(&file));
+                }
+            }
+            if sets.contains_key(&rom.rel_path) {
+                g.meta.name = gu_core::title::without_disc(&g.meta.name);
+            }
+            let no_name = entry.is_none_or(|e| e.name.is_none());
+            g.root_id = d.root_id.clone();
+            let home = elsewhere.get(&rom.rel_path);
+            match home.and_then(|family| home_of(src, family)) {
+                Some(home) => {
+                    self.send_home(&mut g, home, def, rom);
+                    self.moved.push((home, g, no_name));
+                }
+                None => games.push((g, no_name)),
+            }
+        }
+        games
+    }
+
+    /// A game kept in the folder of `def` that belongs to the console `home`.
+    fn send_home(&self, g: &mut ImportGame, home: &SystemDef, def: &SystemDef, rom: &RomFile) {
+        g.kept_in = Some(def.name.clone());
+        // Media fetched since then are in the right console's folder.
+        let own = [self.gu_media_root, self.src.media_root.as_path()]
+            .map(|root| MediaIndex::build(root, &home.name));
+        let own = merged_media(&[&own[0], &own[1]], &rom.rel_path, rom.is_dir);
+        g.media.retain(|(k, _)| !own.iter().any(|(o, _)| o == k));
+        g.media.extend(own);
+        // An emulator of the other console cannot start it.
+        let known = |l: &String| home.commands.iter().any(|c| c.label.as_ref() == Some(l));
+        g.alt_emulator = g.alt_emulator.take().filter(known);
+    }
+}
+
+/// What is known of a console's games besides their files.
+struct Shelf<'a> {
+    def: &'a SystemDef,
+    /// Folders its gamelist hides, and those that are a game.
+    skip: HashSet<String>,
+    folder_games: HashSet<String>,
+    by_path: HashMap<String, &'a GamelistEntry>,
+    media: MediaIndex,
+    gu_media: MediaIndex,
 }
 
 /// The files of a console's folder that are games: neither what its gamelist hides nor the discs
@@ -1045,6 +1077,30 @@ pub fn run_import_with_steam(
     http: Option<&dyn gu_http::Http>,
     android: &[AppEntry],
 ) -> anyhow::Result<(ImportReport, Vec<String>)> {
+    let started = std::time::Instant::now();
+    let pc = pc_games(paths, settings, src, http);
+    tracing::info!("import: PC games in {} ms", started.elapsed().as_millis());
+    import_with(paths, settings, src, &pc, android)
+}
+
+/// The games of the folders alone. On Windows they are read in a fraction of the time the PC games
+/// take, which are looked for all over the disk: an empty library shows them first.
+pub fn run_import_of_folders(
+    paths: &AppPaths,
+    settings: &Settings,
+    src: &Sources,
+    android: &[AppEntry],
+) -> anyhow::Result<(ImportReport, Vec<String>)> {
+    import_with(paths, settings, src, &[], android)
+}
+
+/// The games of the stores and of this computer's folders, as the settings want them.
+fn pc_games(
+    paths: &AppPaths,
+    settings: &Settings,
+    src: &Sources,
+    http: Option<&dyn gu_http::Http>,
+) -> Vec<PcGame> {
     let pc_settings = &settings.pc_games;
     let owned = if pc_settings.show_owned && pc_settings.steam {
         let steam_dir = gu_pcgames::platform::steam_dir().unwrap_or_default();
@@ -1057,10 +1113,15 @@ pub fn run_import_with_steam(
     pc.extend(pc_settings.custom());
     if pc_settings.local && !cfg!(target_os = "android") {
         // Before the exclusions: a game hidden from its store does not come back by its folder.
+        let stores = std::time::Instant::now();
         let places = gu_pcgames::platform::local_places(&pc);
         let host = gu_pcgames::local::Host::current();
         let more = local_games(src, &places, &pc, host);
         pc.extend(more);
+        tracing::info!(
+            "import: games of this computer's folders in {} ms",
+            stores.elapsed().as_millis()
+        );
     }
     pc.retain(|g| {
         (pc_settings.show_owned || g.installed) && !pc_settings.exclude.contains(&g.key())
@@ -1071,18 +1132,30 @@ pub fn run_import_with_steam(
         &paths.steam_cache_dir(),
         settings.language.as_deref(),
     );
+    pc
+}
+
+fn import_with(
+    paths: &AppPaths,
+    settings: &Settings,
+    src: &Sources,
+    pc: &[PcGame],
+    android: &[AppEntry],
+) -> anyhow::Result<(ImportReport, Vec<String>)> {
+    let started = std::time::Instant::now();
     let mut discs = DiscCache::load(&paths.cache_dir.join("discs.json"));
     let (batch, more) = build_batch_with_android(
         src,
-        &pc,
+        pc,
         android,
-        pc_settings.hide_esde_duplicates,
+        settings.pc_games.hide_esde_duplicates,
         &paths.media_dir(),
         &mut discs,
     );
     if let Err(e) = discs.save() {
         tracing::warn!("disc cache: {e}");
     }
+    let read_done = started.elapsed();
     let mut warnings = src.warnings.clone();
     warnings.extend(more);
     paths.ensure_dirs()?;
@@ -1098,6 +1171,11 @@ pub fn run_import_with_steam(
     )?;
     let days = i64::from(settings.library.purge_missing_after_days);
     report.purged = lib.purge_missing(now - days * 86_400)?;
+    tracing::info!(
+        "import: folders in {} ms, library in {} ms",
+        read_done.as_millis(),
+        (started.elapsed() - read_done).as_millis()
+    );
     Ok((report, warnings))
 }
 

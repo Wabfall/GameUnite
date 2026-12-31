@@ -2,10 +2,10 @@
 
 use super::*;
 use anyhow::anyhow;
-use gu_app::cli::{launch_target, CliCommand};
 use gu_app::pipeline::{load_sources_with, Sources};
 use gu_app::play::{self, Ended, FailureKind, LaunchFailure, PlayConfig, Running, Started};
 use gu_app::resolve::{self, EmulatorChoice};
+use gu_cli::{launch_target, CliCommand};
 use gu_core::GameId;
 use gu_events::{Event, Outcome};
 use gu_library::GameQuality;

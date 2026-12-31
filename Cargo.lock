@@ -1862,7 +1862,7 @@ dependencies = [
 
 [[package]]
 name = "gameunite"
-version = "0.5.0-rc.12"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -1870,6 +1870,7 @@ dependencies = [
  "gu-android",
  "gu-app",
  "gu-cheevos",
+ "gu-cli",
  "gu-core",
  "gu-downloads",
  "gu-emu",
@@ -1886,6 +1887,7 @@ dependencies = [
  "gu-pcgames",
  "gu-quality",
  "gu-scraper",
+ "gu-setup",
  "gu-systems",
  "hex",
  "objc2",
@@ -2256,7 +2258,7 @@ dependencies = [
 
 [[package]]
 name = "gu-android"
-version = "0.5.0-rc.12"
+version = "0.6.0"
 dependencies = [
  "gu-launcher",
  "serde",
@@ -2267,14 +2269,14 @@ dependencies = [
 
 [[package]]
 name = "gu-app"
-version = "0.5.0-rc.12"
+version = "0.6.0"
 dependencies = [
  "anyhow",
- "clap",
  "dirs",
  "dunce",
  "gu-cheevos",
  "gu-core",
+ "gu-device",
  "gu-downloads",
  "gu-emu",
  "gu-esde",
@@ -2294,24 +2296,18 @@ dependencies = [
  "gu-secrets",
  "gu-systems",
  "notify-debouncer-full",
- "objc2",
- "objc2-foundation",
- "objc2-service-management",
  "serde",
  "serde_json",
  "sysinfo",
  "tempfile",
- "thiserror 2.0.21",
  "tracing",
  "ts-rs",
  "windows",
- "winreg",
- "zip",
 ]
 
 [[package]]
 name = "gu-cheevos"
-version = "0.5.0-rc.12"
+version = "0.6.0"
 dependencies = [
  "cc",
  "chd",
@@ -2326,8 +2322,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "gu-cli"
+version = "0.6.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "dirs",
+ "gu-app",
+ "gu-core",
+ "gu-emu",
+ "gu-launcher",
+ "gu-library",
+ "gu-link",
+ "gu-pads",
+ "gu-pcgames",
+ "gu-quality",
+ "gu-scraper",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "gu-core"
-version = "0.5.0-rc.12"
+version = "0.6.0"
 dependencies = [
  "dirs",
  "jiff 1.1.1",
@@ -2338,8 +2356,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "gu-device"
+version = "0.6.0"
+dependencies = [
+ "dirs",
+ "gu-core",
+ "gu-esde",
+ "gu-http",
+ "gu-install",
+ "gu-launcher",
+ "gu-library",
+ "gu-pcgames",
+ "objc2",
+ "objc2-foundation",
+ "objc2-service-management",
+ "serde",
+ "sysinfo",
+ "tempfile",
+ "thiserror 2.0.21",
+ "ts-rs",
+ "windows",
+ "winreg",
+ "zip",
+]
+
+[[package]]
 name = "gu-downloads"
-version = "0.5.0-rc.12"
+version = "0.6.0"
 dependencies = [
  "gu-pcgames",
  "serde",
@@ -2350,7 +2393,7 @@ dependencies = [
 
 [[package]]
 name = "gu-emu"
-version = "0.5.0-rc.12"
+version = "0.6.0"
 dependencies = [
  "dirs",
  "gu-core",
@@ -2369,7 +2412,7 @@ dependencies = [
 
 [[package]]
 name = "gu-esde"
-version = "0.5.0-rc.12"
+version = "0.6.0"
 dependencies = [
  "gu-core",
  "quick-xml",
@@ -2379,14 +2422,14 @@ dependencies = [
 
 [[package]]
 name = "gu-events"
-version = "0.5.0-rc.12"
+version = "0.6.0"
 dependencies = [
  "tempfile",
 ]
 
 [[package]]
 name = "gu-frontends"
-version = "0.5.0-rc.12"
+version = "0.6.0"
 dependencies = [
  "gu-core",
  "gu-esde",
@@ -2399,7 +2442,7 @@ dependencies = [
 
 [[package]]
 name = "gu-http"
-version = "0.5.0-rc.12"
+version = "0.6.0"
 dependencies = [
  "reqwest 0.12.28",
  "tempfile",
@@ -2407,7 +2450,7 @@ dependencies = [
 
 [[package]]
 name = "gu-input"
-version = "0.5.0-rc.12"
+version = "0.6.0"
 dependencies = [
  "block2",
  "gilrs",
@@ -2423,7 +2466,7 @@ dependencies = [
 
 [[package]]
 name = "gu-install"
-version = "0.5.0-rc.12"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -2449,7 +2492,7 @@ dependencies = [
 
 [[package]]
 name = "gu-launcher"
-version = "0.5.0-rc.12"
+version = "0.6.0"
 dependencies = [
  "dirs",
  "glob",
@@ -2472,7 +2515,7 @@ dependencies = [
 
 [[package]]
 name = "gu-library"
-version = "0.5.0-rc.12"
+version = "0.6.0"
 dependencies = [
  "gu-core",
  "rusqlite",
@@ -2485,7 +2528,7 @@ dependencies = [
 
 [[package]]
 name = "gu-link"
-version = "0.5.0-rc.12"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -2512,7 +2555,7 @@ dependencies = [
 
 [[package]]
 name = "gu-media"
-version = "0.5.0-rc.12"
+version = "0.6.0"
 dependencies = [
  "blake3",
  "image",
@@ -2522,7 +2565,7 @@ dependencies = [
 
 [[package]]
 name = "gu-pads"
-version = "0.5.0-rc.12"
+version = "0.6.0"
 dependencies = [
  "gu-emu",
  "libloading 0.9.1",
@@ -2534,7 +2577,7 @@ dependencies = [
 
 [[package]]
 name = "gu-pcgames"
-version = "0.5.0-rc.12"
+version = "0.6.0"
 dependencies = [
  "crc32fast",
  "dirs",
@@ -2551,7 +2594,7 @@ dependencies = [
 
 [[package]]
 name = "gu-quality"
-version = "0.5.0-rc.12"
+version = "0.6.0"
 dependencies = [
  "gu-emu",
  "gu-http",
@@ -2566,7 +2609,7 @@ dependencies = [
 
 [[package]]
 name = "gu-remote"
-version = "0.5.0-rc.12"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -2596,7 +2639,7 @@ dependencies = [
 
 [[package]]
 name = "gu-scraper"
-version = "0.5.0-rc.12"
+version = "0.6.0"
 dependencies = [
  "crc32fast",
  "gu-core",
@@ -2615,7 +2658,7 @@ dependencies = [
 
 [[package]]
 name = "gu-secrets"
-version = "0.5.0-rc.12"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "chacha20poly1305",
@@ -2629,8 +2672,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "gu-setup"
+version = "0.6.0"
+dependencies = [
+ "dirs",
+ "gu-app",
+ "gu-core",
+ "gu-frontends",
+ "gu-install",
+ "gu-systems",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "ts-rs",
+ "windows",
+]
+
+[[package]]
 name = "gu-systems"
-version = "0.5.0-rc.12"
+version = "0.6.0"
 dependencies = [
  "chd",
  "gu-core",
@@ -2645,7 +2705,7 @@ dependencies = [
 
 [[package]]
 name = "gu-winreg"
-version = "0.5.0-rc.12"
+version = "0.6.0"
 dependencies = [
  "winreg",
 ]

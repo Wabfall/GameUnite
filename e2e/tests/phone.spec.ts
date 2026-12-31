@@ -438,7 +438,13 @@ test.describe("a tablet", () => {
 
   test("the filter is a sheet in the middle, not across the whole screen", async ({ gu }) => {
     const hand = await Hand.on(gu, "salon");
-    await hand.tap('.tabs [data-tab="systems"]');
+    // The home has a card of this console too: aim only once the consoles are there. A tap in the very
+    // moment the window changes size is lost on a busy machine: it is made again.
+    const consoles = gu.page.locator('.tabs [data-tab="systems"][aria-current]');
+    await expect(async () => {
+      await hand.tap('.tabs [data-tab="systems"]');
+      await expect(consoles).toBeVisible({ timeout: 2000 });
+    }).toPass();
     await hand.tap('.view:not([hidden]) .fx[data-sys="snes"]');
     // The counted filters come in front of this one, and move it.
     await expect(gu.view.locator("button.chipb", { hasText: "Jamais lancés" })).toBeVisible();

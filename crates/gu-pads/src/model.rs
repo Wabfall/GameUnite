@@ -36,6 +36,11 @@ pub struct Pad {
     #[serde(skip)]
     #[ts(skip)]
     pub apple: bool,
+    /// SDL's description of the pad (`a:b0,dpup:h0.1,…`): the number of each button, for an
+    /// emulator that reads them raw. Empty when SDL has none.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub mapping: String,
 }
 
 /// A player and the pad they hold. `n` is 1 to 4.

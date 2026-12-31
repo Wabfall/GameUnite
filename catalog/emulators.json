@@ -1,5 +1,5 @@
 {
-  "catalogVersion": 9,
+  "catalogVersion": 10,
   "emulators": [
     {
       "id": "apollo",
@@ -28,6 +28,76 @@
       "macos-arm64": null,
       "macos-x64": null,
       "linux-x64": null,
+      "android-arm64": null
+    },
+    {
+      "id": "ares",
+      "name": "ares",
+      "kind": "emulator",
+      "systems": [
+        "n64",
+        "megadrive",
+        "mastersystem",
+        "gamegear",
+        "sg-1000",
+        "snes",
+        "nes",
+        "pcengine",
+        "wonderswan",
+        "wonderswancolor",
+        "ngp",
+        "ngpc",
+        "colecovision",
+        "msx"
+      ],
+      "license": "ISC",
+      "licenseUrl": "https://github.com/ares-emulator/ares/blob/master/LICENSE",
+      "homepage": "https://ares-emu.net",
+      "donateUrl": null,
+      "policy": "direct",
+      "policyNote": "ISC; GitHub releases; macOS universal zip from the same release",
+      "downloadPage": null,
+      "assetPattern": null,
+      "windows-x64": {
+        "version": "148",
+        "url": "https://github.com/ares-emulator/ares/releases/download/v148/ares-windows-x64.zip",
+        "sha256": "fa97958e1d359e3fe254353f87b6508f2762a959d7eb264c69965ad002037298",
+        "size": 64799819,
+        "archive": "zip",
+        "root": "ares-v148",
+        "exe": "ares.exe",
+        "app": null,
+        "portable": [
+          {
+            "touch": "settings.bml"
+          }
+        ]
+      },
+      "macos-arm64": {
+        "version": "148",
+        "url": "https://github.com/ares-emulator/ares/releases/download/v148/ares-macos-universal.zip",
+        "sha256": "1ae232ab6de341210f171f51d84b311527eb1399060706589334a8a7de136bb0",
+        "size": 79914130,
+        "archive": "zip",
+        "root": "ares-v148",
+        "exe": "",
+        "app": "ares.app",
+        "portable": []
+      },
+      "macos-x64": {
+        "version": "148",
+        "url": "https://github.com/ares-emulator/ares/releases/download/v148/ares-macos-universal.zip",
+        "sha256": "1ae232ab6de341210f171f51d84b311527eb1399060706589334a8a7de136bb0",
+        "size": 79914130,
+        "archive": "zip",
+        "root": "ares-v148",
+        "exe": "",
+        "app": "ares.app",
+        "portable": []
+      },
+      "linux-x64": {
+        "flatpak": "dev.ares.ares"
+      },
       "android-arm64": null
     },
     {
@@ -474,6 +544,66 @@
       "android-arm64": null
     },
     {
+      "id": "mgba",
+      "name": "mGBA",
+      "kind": "emulator",
+      "systems": [
+        "gba",
+        "gb",
+        "gbc",
+        "sgb"
+      ],
+      "license": "MPL-2.0",
+      "licenseUrl": "https://github.com/mgba-emu/mgba/blob/master/LICENSE",
+      "homepage": "https://mgba.io",
+      "donateUrl": "https://mgba.io/donate.html",
+      "policy": "direct",
+      "policyNote": "MPL-2.0; GitHub releases; macOS DMG from the same release",
+      "downloadPage": null,
+      "assetPattern": null,
+      "windows-x64": {
+        "version": "0.11.0",
+        "url": "https://github.com/mgba-emu/mgba/releases/download/0.11.0/mGBA-0.11.0-win64.7z",
+        "sha256": "a8843824ae7bb27ad91f34319e4b7eda1968d3ced6b5ab00d744c20644db033a",
+        "size": 15626162,
+        "archive": "7z",
+        "root": "mGBA-0.11.0-win64",
+        "exe": "mGBA.exe",
+        "app": null,
+        "portable": [
+          {
+            "touch": "portable.ini"
+          }
+        ]
+      },
+      "macos-arm64": {
+        "version": "0.11.0",
+        "url": "https://github.com/mgba-emu/mgba/releases/download/0.11.0/mGBA-0.11.0-macos.dmg",
+        "sha256": "0b4a94c2db46e8e2471901cde1986e684f5ed5bfcc89531d6f609f749d2208b0",
+        "size": 32285057,
+        "archive": "dmg",
+        "root": "",
+        "exe": "",
+        "app": "mGBA.app",
+        "portable": []
+      },
+      "macos-x64": {
+        "version": "0.11.0",
+        "url": "https://github.com/mgba-emu/mgba/releases/download/0.11.0/mGBA-0.11.0-macos.dmg",
+        "sha256": "0b4a94c2db46e8e2471901cde1986e684f5ed5bfcc89531d6f609f749d2208b0",
+        "size": 32285057,
+        "archive": "dmg",
+        "root": "",
+        "exe": "",
+        "app": "mGBA.app",
+        "portable": []
+      },
+      "linux-x64": {
+        "flatpak": "io.mgba.mGBA"
+      },
+      "android-arm64": null
+    },
+    {
       "id": "moonlight",
       "name": "Moonlight",
       "kind": "tool",
@@ -528,6 +658,63 @@
         "fdroid": "com.limelight",
         "apk": null
       }
+    },
+    {
+      "id": "openmsx",
+      "name": "openMSX",
+      "kind": "emulator",
+      "systems": [
+        "msx",
+        "msx1",
+        "msx2",
+        "msxturbor",
+        "colecovision"
+      ],
+      "license": "GPL-2.0-or-later",
+      "licenseUrl": "https://github.com/openMSX/openMSX/blob/master/doc/GPL.txt",
+      "homepage": "https://openmsx.org",
+      "donateUrl": null,
+      "policy": "direct",
+      "policyNote": "GPL-2.0; GitHub releases; one macOS DMG per processor from the same release",
+      "downloadPage": null,
+      "assetPattern": null,
+      "windows-x64": {
+        "version": "22.0",
+        "url": "https://github.com/openMSX/openMSX/releases/download/RELEASE_22_0/openmsx-22.0-windows-vc-x64-bin.zip",
+        "sha256": "7168fe87d868915e49cca006a9e6132198cedf393be973b58d53fe0df286f7c9",
+        "size": 8707109,
+        "archive": "zip",
+        "root": "",
+        "exe": "openmsx.exe",
+        "app": null,
+        "portable": []
+      },
+      "macos-arm64": {
+        "version": "22.0",
+        "url": "https://github.com/openMSX/openMSX/releases/download/RELEASE_22_0/openmsx-22.0-mac-aarch64-bin.dmg",
+        "sha256": "3138c3f7034ac914d8823bc024f759569f64fdcca4c5577292b1c83ba6c2812f",
+        "size": 9141891,
+        "archive": "dmg",
+        "root": "",
+        "exe": "",
+        "app": "openMSX.app",
+        "portable": []
+      },
+      "macos-x64": {
+        "version": "22.0",
+        "url": "https://github.com/openMSX/openMSX/releases/download/RELEASE_22_0/openmsx-22.0-mac-x86_64-bin.dmg",
+        "sha256": "e01ca5c9eaf48771b4ebed34a8e7c987150629a5d705bcfa98123a9bc578cfdf",
+        "size": 9687423,
+        "archive": "dmg",
+        "root": "",
+        "exe": "",
+        "app": "openMSX.app",
+        "portable": []
+      },
+      "linux-x64": {
+        "flatpak": "org.openmsx.openMSX"
+      },
+      "android-arm64": null
     },
     {
       "id": "pcsx2",
@@ -796,6 +983,118 @@
       "android-arm64": null
     },
     {
+      "id": "sameboy",
+      "name": "SameBoy",
+      "kind": "emulator",
+      "systems": [
+        "gb",
+        "gbc"
+      ],
+      "license": "MIT",
+      "licenseUrl": "https://github.com/LIJI32/SameBoy/blob/master/LICENSE",
+      "homepage": "https://sameboy.github.io",
+      "donateUrl": "https://github.com/sponsors/LIJI32",
+      "policy": "direct",
+      "policyNote": "Expat (MIT), its iOS interface apart; GitHub releases; the Mac app is the Cocoa build of the same release. Its own open source boot ROMs come with it",
+      "downloadPage": null,
+      "assetPattern": null,
+      "windows-x64": {
+        "version": "1.0.5",
+        "url": "https://github.com/LIJI32/SameBoy/releases/download/v1.0.5/sameboy_winsdl_v1.0.5.zip",
+        "sha256": "5aa92fb376b53b57361b15c29a6ff5a4494f7ae6f4ba7cbdfa6ef8375765b655",
+        "size": 1632304,
+        "archive": "zip",
+        "root": "",
+        "exe": "sameboy.exe",
+        "app": null,
+        "portable": []
+      },
+      "macos-arm64": {
+        "version": "1.0.5",
+        "url": "https://github.com/LIJI32/SameBoy/releases/download/v1.0.5/sameboy_cocoa_v1.0.5.zip",
+        "sha256": "a80890e3b9ef59c31cb4da458f30b13430ec2b887d9f884cea4cb55376e2a3ef",
+        "size": 4834189,
+        "archive": "zip",
+        "root": "",
+        "exe": "",
+        "app": "SameBoy.app",
+        "portable": []
+      },
+      "macos-x64": {
+        "version": "1.0.5",
+        "url": "https://github.com/LIJI32/SameBoy/releases/download/v1.0.5/sameboy_cocoa_v1.0.5.zip",
+        "sha256": "a80890e3b9ef59c31cb4da458f30b13430ec2b887d9f884cea4cb55376e2a3ef",
+        "size": 4834189,
+        "archive": "zip",
+        "root": "",
+        "exe": "",
+        "app": "SameBoy.app",
+        "portable": []
+      },
+      "linux-x64": {
+        "flatpak": "io.github.sameboy.SameBoy"
+      },
+      "android-arm64": null
+    },
+    {
+      "id": "scummvm",
+      "name": "ScummVM",
+      "kind": "emulator",
+      "systems": [
+        "scummvm"
+      ],
+      "license": "GPL-3.0-or-later",
+      "licenseUrl": "https://github.com/scummvm/scummvm/blob/master/COPYING",
+      "homepage": "https://www.scummvm.org",
+      "donateUrl": "https://www.scummvm.org/donate/",
+      "policy": "direct",
+      "policyNote": "GPL-3.0; official builds on downloads.scummvm.org, Windows zip and macOS DMG of the same version",
+      "downloadPage": null,
+      "assetPattern": null,
+      "windows-x64": {
+        "version": "2026.4.0",
+        "url": "https://downloads.scummvm.org/frs/scummvm/2026.4.0/scummvm-2026.4.0-win32-x86_64.zip",
+        "sha256": "fb60cfc0828ed86ef24a60c04b9390676493ab85892d81c56d1de90367d56736",
+        "size": 123325985,
+        "archive": "zip",
+        "root": "scummvm-2026.4.0-win32-x86_64",
+        "exe": "scummvm.exe",
+        "app": null,
+        "portable": []
+      },
+      "macos-arm64": {
+        "version": "2026.4.0",
+        "url": "https://downloads.scummvm.org/frs/scummvm/2026.4.0/scummvm-2026.4.0-macosx.dmg",
+        "sha256": "5614527fa57ffce14773c69923b96eeb7b1b135bcd96bfe74640ca341cad4598",
+        "size": 169280944,
+        "archive": "dmg",
+        "root": "",
+        "exe": "",
+        "app": "ScummVM.app",
+        "portable": []
+      },
+      "macos-x64": {
+        "version": "2026.4.0",
+        "url": "https://downloads.scummvm.org/frs/scummvm/2026.4.0/scummvm-2026.4.0-macosx.dmg",
+        "sha256": "5614527fa57ffce14773c69923b96eeb7b1b135bcd96bfe74640ca341cad4598",
+        "size": 169280944,
+        "archive": "dmg",
+        "root": "",
+        "exe": "",
+        "app": "ScummVM.app",
+        "portable": []
+      },
+      "linux-x64": {
+        "flatpak": "org.scummvm.ScummVM"
+      },
+      "android-arm64": {
+        "package": "org.scummvm.scummvm",
+        "playStore": true,
+        "fdroid": null,
+        "apk": null
+      }
+    },
+    {
       "id": "shadps4",
       "name": "shadPS4",
       "kind": "emulator",
@@ -824,6 +1123,59 @@
       "macos-arm64": null,
       "macos-x64": null,
       "linux-x64": null,
+      "android-arm64": null
+    },
+    {
+      "id": "stella",
+      "name": "Stella",
+      "kind": "emulator",
+      "systems": [
+        "atari2600"
+      ],
+      "license": "GPL-2.0-only",
+      "licenseUrl": "https://github.com/stella-emu/stella/blob/master/License.txt",
+      "homepage": "https://stella-emu.github.io",
+      "donateUrl": null,
+      "policy": "direct",
+      "policyNote": "GPL-2.0; GitHub releases; macOS DMG from the same release",
+      "downloadPage": null,
+      "assetPattern": null,
+      "windows-x64": {
+        "version": "7.0",
+        "url": "https://github.com/stella-emu/stella/releases/download/7.0/Stella-7.0c-windows.zip",
+        "sha256": "44102ccf8af74b021cf143db346e561c5d6ed2a2e91d79ee6d3c99d7c42f4653",
+        "size": 4255411,
+        "archive": "zip",
+        "root": "Stella-7.0c",
+        "exe": "Stella.exe",
+        "app": null,
+        "portable": []
+      },
+      "macos-arm64": {
+        "version": "7.0",
+        "url": "https://github.com/stella-emu/stella/releases/download/7.0/Stella-7.0-macos.dmg",
+        "sha256": "dcd6de1baf5b2fdcf655478eb04d3fb8e65e3cdaed2e04cd6c5347b3149c1eed",
+        "size": 10554991,
+        "archive": "dmg",
+        "root": "",
+        "exe": "",
+        "app": "Stella.app",
+        "portable": []
+      },
+      "macos-x64": {
+        "version": "7.0",
+        "url": "https://github.com/stella-emu/stella/releases/download/7.0/Stella-7.0-macos.dmg",
+        "sha256": "dcd6de1baf5b2fdcf655478eb04d3fb8e65e3cdaed2e04cd6c5347b3149c1eed",
+        "size": 10554991,
+        "archive": "dmg",
+        "root": "",
+        "exe": "",
+        "app": "Stella.app",
+        "portable": []
+      },
+      "linux-x64": {
+        "flatpak": "io.github.stella_emu.Stella"
+      },
       "android-arm64": null
     },
     {

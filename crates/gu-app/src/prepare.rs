@@ -221,6 +221,15 @@ impl Preparer {
             },
         );
         report.errors.extend(errors);
+        if !dry_run && report.refused.is_none() {
+            if let Err(e) = skip_assistant(det, &gu_emu::RealDirs) {
+                report.errors.push(e);
+            }
+            #[cfg(target_os = "macos")]
+            if det.def.id == "sameboy" {
+                answer_sameboy();
+            }
+        }
         if !managed.asked {
             report.ask = Some(det.def.id.to_string());
         }
@@ -280,6 +289,52 @@ impl Preparer {
         );
         reg.save(&reg_path)?;
         Ok(r)
+    }
+}
+
+/// Answers what the emulator would ask on top of the game the first time it opens, when it has no
+/// answer yet: its settings are otherwise left as they are.
+fn skip_assistant(det: &Detected, env: &dyn gu_emu::DirEnv) -> Result<(), String> {
+    let Some(first) = gu_emu::first_start(det.def.id) else {
+        return Ok(());
+    };
+    let (Some(path), Some(file)) = (
+        det.file_path_for(first.role, None, env),
+        det.def.files.iter().find(|f| f.role == first.role),
+    ) else {
+        return Ok(());
+    };
+    let told = |e: String| format!("{}: {e}", path.display());
+    let text = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => first.empty.to_string(),
+        Err(e) => return Err(told(e.to_string())),
+    };
+    let mut doc = gu_emu::doc::open(file.format, &text).map_err(|e| told(e.to_string()))?;
+    let key = gu_emu::KeyPath::new(first.key);
+    if doc.get(&key).is_none() {
+        doc.set(&key, &gu_emu::Value::Str(first.value.into()))
+            .map_err(|e| told(e.to_string()))?;
+    } else if path.exists() {
+        return Ok(());
+    }
+    gu_emu::apply::write_atomic(&path, &doc.render()).map_err(|e| told(e.to_string()))
+}
+
+/// SameBoy for Mac asks about updates on top of its first game, and keeps the answer in the
+/// system's preferences. GameUnite updates it.
+#[cfg(target_os = "macos")]
+fn answer_sameboy() {
+    let defaults = |args: &[&str]| {
+        std::process::Command::new("/usr/bin/defaults")
+            .args(args)
+            .output()
+            .is_ok_and(|o| o.status.success())
+    };
+    const APP: &str = "com.github.liji32.sameboy";
+    const ASKED: &str = "GBAskedAutoUpdates";
+    if !defaults(&["read", APP, ASKED]) && !defaults(&["write", APP, ASKED, "-bool", "true"]) {
+        tracing::warn!("SameBoy will ask about updates");
     }
 }
 
@@ -396,6 +451,52 @@ mod tests {
         assert_eq!(r.written.len(), 1);
         let reg = gu_emu::Registry::load(&t.path().join("cfg").join("pcsx2").join("registre.json"));
         assert!(!reg.is_empty());
+    }
+
+    /// `(settings file, detected emulator)` in a folder of its own.
+    fn alone(t: &Path, exe: &str, env: &dyn gu_emu::DirEnv) -> (Detected, PathBuf) {
+        let exe = t.join(exe);
+        std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
+        std::fs::write(&exe, b"").unwrap();
+        let det = detect(&exe, env).unwrap();
+        let role = gu_emu::first_start(det.def.id).unwrap().role;
+        let path = det.file_path_for(role, None, env).unwrap();
+        (det, path)
+    }
+
+    #[test]
+    fn the_first_start_opens_the_game_and_asks_nothing() {
+        for (exe, said) in [
+            ("cemu/Cemu.exe", "<macos_disclaimer>true</macos_disclaimer>"),
+            ("scummvm/scummvm.exe", "[scummvm]\nupdates_check=0"),
+            (
+                "openmsx/openmsx.exe",
+                "[openmsx][machine]\nshowQuickSetupEditor=0",
+            ),
+        ] {
+            let t = tempfile::tempdir().unwrap();
+            let env = gu_emu::SandboxDirs::windows(t.path());
+            let (det, path) = alone(t.path(), exe, &env);
+            skip_assistant(&det, &env).unwrap();
+            let text = std::fs::read_to_string(&path).unwrap();
+            assert!(text.contains(said), "{exe}: {text}");
+        }
+    }
+
+    #[test]
+    fn what_the_player_answered_stays() {
+        let t = tempfile::tempdir().unwrap();
+        let env = gu_emu::SandboxDirs::windows(t.path());
+        let (det, path) = alone(t.path(), "scummvm/scummvm.exe", &env);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let kept = "[scummvm]\nupdates_check=604800\ngfx_mode=opengl\n";
+        std::fs::write(&path, kept).unwrap();
+        skip_assistant(&det, &env).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), kept);
+        std::fs::write(&path, "[scummvm]\ngfx_mode=opengl\n").unwrap();
+        skip_assistant(&det, &env).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("gfx_mode=opengl") && text.contains("updates_check=0"));
     }
 
     #[test]
@@ -531,6 +632,12 @@ mod tests {
             "vita3k",
             "mame",
             "melonDS",
+            "ares",
+            "mGBA",
+            "Stella",
+            "sameboy",
+            "openmsx",
+            "scummvm",
         ] {
             let p = PathBuf::from(format!("{exe}.exe"));
             assert!(gu_launcher::window::knows(&p), "window table: {exe}");
@@ -546,6 +653,12 @@ mod tests {
             "Azahar.app/Contents/MacOS/azahar",
             "Cemu.app/Contents/MacOS/Cemu",
             "melonDS.app/Contents/MacOS/melonDS",
+            "ares.app/Contents/MacOS/ares",
+            "mGBA.app/Contents/MacOS/mGBA",
+            "Stella.app/Contents/MacOS/Stella",
+            "SameBoy.app/Contents/MacOS/SameBoy",
+            "openMSX.app/Contents/MacOS/openmsx",
+            "ScummVM.app/Contents/MacOS/scummvm",
         ] {
             let p = Path::new("/Applications").join(exe);
             assert!(gu_launcher::window::knows(&p), "window table: {exe}");

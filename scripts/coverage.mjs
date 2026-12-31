@@ -17,7 +17,7 @@ const ROOT = resolve(import.meta.dirname, "..");
 const OUT = join(ROOT, "target", "coverage");
 // Lines run, in percent. A floor, not a goal: raised when the measure rises for good, never lowered
 // to let a change through.
-const FLOORS = { rust: 74, ui: 58 };
+const FLOORS = { rust: 78, ui: 60 };
 
 function run(cmd, args, env = process.env) {
   console.log(`\n> ${cmd} ${args.join(" ")}`);

@@ -2,10 +2,10 @@
 
 use anyhow::{bail, Context};
 use clap::{Parser, Subcommand};
-use gu_app::cli::{play_blocking, run_console, CliCommand};
 use gu_app::pipeline::{load_sources, PC_SYSTEM};
 use gu_app::resolve::resolve_game;
 use gu_app::settings::load_settings;
+use gu_cli::{play_blocking, run_console, CliCommand};
 use gu_core::AppPaths;
 use gu_launcher::RealEnv;
 use gu_library::{GameQuery, Library};
@@ -26,7 +26,18 @@ enum Cmd {
     /// Resolve the first game of every system.
     CheckSystems,
     /// Play <system>/<file> (or steam:<appid>…) and wait for the end.
-    Launch { game: String },
+    Launch {
+        game: String,
+        /// The label of one of its emulators, instead of the usual one.
+        #[arg(long)]
+        with: Option<String>,
+    },
+    /// Install an emulator as the interface does.
+    Install { id: String },
+    /// The emulators found, with their data folders.
+    Emulators,
+    /// What is written in the emulator's settings before <system>/<file>, without writing it.
+    Prepare { game: String },
     /// Play the last played game and wait for the end.
     Continue,
     /// List games as JSON: favorites, recent, collection:<name>, search:<text>.
@@ -68,12 +79,19 @@ fn main() -> anyhow::Result<()> {
         Cmd::Scrape { scope, overwrite } => console(CliCommand::Scrape { scope, overwrite })?,
         Cmd::ScraperLogin { dev } => console(CliCommand::ScraperLogin { dev })?,
         Cmd::Pads => console(CliCommand::Pads)?,
-        Cmd::Launch { game } => {
-            let e = play_blocking(&paths, &settings, &home, &CliCommand::Launch(game))?;
+        Cmd::Install { id } => console(CliCommand::Install(id))?,
+        Cmd::Emulators => console(CliCommand::Emulators)?,
+        Cmd::Prepare { game } => console(CliCommand::Prepare {
+            game,
+            dry_run: true,
+        })?,
+        Cmd::Launch { game, with } => {
+            let launch = CliCommand::Launch(game);
+            let e = play_blocking(&paths, &settings, &home, &launch, with.as_deref())?;
             println!("{}", serde_json::to_string_pretty(&e)?);
         }
         Cmd::Continue => {
-            let e = play_blocking(&paths, &settings, &home, &CliCommand::Continue)?;
+            let e = play_blocking(&paths, &settings, &home, &CliCommand::Continue, None)?;
             println!("{}", serde_json::to_string_pretty(&e)?);
         }
         Cmd::CheckSystems => {

@@ -61,7 +61,7 @@ FR: La même app sur un téléphone et sur une télé, dans la langue et les cou
   Test: `e2e/tests/formats.spec.ts › the settings: the page's name and Back stay while the list of sections scrolls`
 - **P16** The system's screen reader says what is selected, with its state, and its magnifier follows it, whatever moved the selection: a controller, the keyboard or the mouse's click.
   FR: Le lecteur d'écran du système dit ce qui est sélectionné, avec son état, et sa loupe le suit, que la sélection bouge à la manette, au clavier ou d'un clic.
-  Test: `e2e/tests/accessibility.spec.ts › the system's focus follows the pad: a screen reader says the game, its console and its row`; `e2e/tests/accessibility.spec.ts › the first start: each new screen is said, with its title`; `e2e/screen-reader/nvda.spec.ts › a game is found, opened and made a favourite by ear`; `e2e/tests/accessibility.spec.ts › tabs, switches and choices say their state`; `e2e/gallery/gallery.spec.ts › every screen on every device`
+  Test: `e2e/tests/accessibility.spec.ts › the system's focus follows the pad: a screen reader says the game, its console and its row`; `e2e/tests/accessibility.spec.ts › the first start: each new screen is said, with its title`; `e2e/screen-reader/orca.spec.ts › a game is found and opened by ear`; `e2e/screen-reader/nvda.spec.ts › a game is found, opened and made a favourite by ear`; `e2e/tests/accessibility.spec.ts › tabs, switches and choices say their state`; `e2e/gallery/gallery.spec.ts › every screen on every device`
   Decisions: D59
 - **P17** The texts of the themes GameUnite ships can be read, and the system's contrast settings are followed.
   FR: Les textes des thèmes fournis avec GameUnite se lisent, et les réglages de contraste du système sont suivis.
@@ -73,7 +73,7 @@ FR: La même app sur un téléphone et sur une télé, dans la langue et les cou
 - **P19** On a TV or a computer no text is in the outer 5 % of the sides, which some TVs crop, the letters of a long list included, and a grid still has ten covers in a row. The safe margins of the settings add to it.
   FR: Sur une télé ou un ordinateur, aucun texte n'est dans les 5 % des bords gauche et droit, que certaines télés rognent, lettres d'une longue liste comprises, et une grille garde dix jaquettes par rangée. Les marges de sécurité des réglages s'y ajoutent.
   Test: `e2e/tests/formats.spec.ts › on a TV no text is in the outer 5 % of the sides, which some crop`
-  Decisions: D62, D63
+  Decisions: D62, D64
 
 ## Out of scope
 

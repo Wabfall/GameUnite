@@ -14,6 +14,7 @@ const workflows = readdirSync(DIR)
 test("every action is a commit, with its version beside it", () => {
   for (const { file, text } of workflows) {
     for (const [line] of text.matchAll(/^.*\buses:.*$/gm)) {
+      if (/uses: \.\/\.github\/workflows\//.test(line)) continue; // one of ours, at this commit
       assert.match(line, /uses: [\w./-]+@[0-9a-f]{40} # (v\d+\.\d+\.\d+|master)$/, `${file}: ${line.trim()}`);
     }
   }

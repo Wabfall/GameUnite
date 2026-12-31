@@ -42,6 +42,13 @@ FR: Trouvés s'ils sont là, installés sinon, réglés dans les deux cas.
   FR: La liste dit ce qui est là et ce qui manque ; un émulateur manquant qui n'a qu'une façon de s'installer s'installe depuis sa ligne.
   Test: `ui/src/lib/emulators.test.ts › two groups: what is here, then what cannot start a game`; `ui/src/lib/emulators.test.ts › one press installs from the list only when there is one way to`; `e2e/tests/phone.spec.ts › an emulator that is missing installs from its line, by touch and with a pad`
   Decisions: D55
+- **P11** Each emulator of the catalogue is installed and opened again every week on Windows, macOS and Linux, with a free game wherever its console starts one without a file of its maker.
+  FR: Chaque émulateur du catalogue est réinstallé et rouvert chaque semaine sur Windows, macOS et Linux, avec un jeu libre partout où sa console en démarre un sans fichier de son constructeur.
+  Test: `scripts/play-emulators.test.mjs › every emulator GameUnite announces is installed, and played when a free game exists`; `scripts/play-emulators.test.mjs › each run names a launch line of its console, for that emulator`
+  Decisions: D63
+- **P12** The first game opens without a question from its emulator on top of it (Cemu, ScummVM, openMSX; Azahar and SameBoy on Mac). What the player already answered stays.
+  FR: Le premier jeu s'ouvre sans question de son émulateur par-dessus (Cemu, ScummVM, openMSX ; Azahar et SameBoy sur Mac). Ce que le joueur a déjà répondu reste.
+  Test: `crates/gu-app/src/prepare.rs › the_first_start_opens_the_game_and_asks_nothing`; `crates/gu-app/src/prepare.rs › what_the_player_answered_stays`; `crates/gu-launcher/src/process.rs › azahar_belongs_to_the_system_and_is_still_followed`
 
 ## Out of scope
 

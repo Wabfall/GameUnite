@@ -498,7 +498,15 @@ Some TVs crop the sides of the picture, and Android TV asks for 5 % left empty t
 
 FR: Certaines télés rognent les côtés de l'image, et Android TV demande d'y laisser 5 % vides ; les pages d'une télé commençaient à 3,4 %. Les titres, jaquettes, boutons et aides restent maintenant à 5 %, validés par le propriétaire sur des images de l'app avant et après. La grille d'une console perd une colonne, avec des jaquettes un peu plus grandes, et les choix au-dessus sont plus serrés pour tenir sur une ligne. Les lettres d'une longue liste restent dans la marge : les déplacer prendrait la largeur d'une colonne de plus, et rien ne manque sans elles. Les textes les plus discrets avaient un contraste de 3,3 pour 1 ; ils ont 5,5, sur téléphone et tablette aussi, là où WCAG demande 4,5. Écarté : compter seulement sur les marges de sécurité des réglages, que personne n'ouvre avant d'avoir vu un titre coupé. Elles s'ajoutent toujours à celles-ci.
 
-## D63 · Ten covers in a row on a TV, the letters beside them · Dix jaquettes par rangée sur une télé, les lettres à côté
+## D63 · Six more emulators, and all of them played on GitHub · Six émulateurs de plus, et tous essayés sur GitHub
+
+2026-12-30 · Emulators
+
+GameUnite announced 19 emulators and installed 13. Rather than lower the number, ares, mGBA, Stella, SameBoy, openMSX and ScummVM join the catalogue: each is open source, still published by its authors, and plays consoles that only RetroArch covered here, or, for ScummVM, games that nothing covered. A list proves nothing by itself, so every emulator is now installed by GameUnite's own installer on three systems and starts a free game there, each week and at each change of the catalogue; the pictures of the screens are kept. The games are homebrew downloaded from their authors during the check, or two cartridges written for it: none is in the repository, nor in the app. Turned down: Mesen, whose author archived it in June 2026; and testing with commercial games, which cannot be shared.
+
+FR: GameUnite annonçait 19 émulateurs et en installait 13. Plutôt que de baisser le nombre, ares, mGBA, Stella, SameBoy, openMSX et ScummVM entrent au catalogue : chacun est libre, encore publié par ses auteurs, et fait tourner des consoles que seul RetroArch couvrait ici ou, pour ScummVM, des jeux que rien ne couvrait. Une liste ne prouve rien à elle seule : chaque émulateur est donc installé par l'installeur de GameUnite sur trois systèmes et y démarre un jeu libre, chaque semaine et à chaque changement du catalogue ; les images des écrans sont gardées. Les jeux sont des créations d'amateurs téléchargées chez leurs auteurs pendant le contrôle, ou deux cartouches écrites pour lui : aucun n'est dans le dépôt, ni dans l'app. Écartés : Mesen, archivé par son auteur en juin 2026 ; et des essais avec des jeux du commerce, qui ne se partagent pas.
+
+## D64 · Ten covers in a row on a TV, the letters beside them · Dix jaquettes par rangée sur une télé, les lettres à côté
 
 2026-12-30 · Interface
 

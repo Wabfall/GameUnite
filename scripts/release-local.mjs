@@ -49,6 +49,7 @@ import {
 import { homedir, tmpdir, userInfo } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { releaseNotes } from "./release-ready.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -599,7 +600,8 @@ export function publishPlatform(opts, collected, { version, repo }) {
   let rel = releaseInfo(repo, opts.tag);
   if (!rel) {
     const args = ["release", "create", opts.tag, "-R", repo, "--verify-tag", "--draft"];
-    args.push("--title", `GameUnite ${version}`, "--generate-notes");
+    const changelog = readFileSync(join(root, "CHANGELOG.md"), "utf8");
+    args.push("--title", `GameUnite ${version}`, "--notes", releaseNotes({ version, changelog }));
     if (version.includes("-")) args.push("--prerelease");
     gh(args);
     rel = releaseInfo(repo, opts.tag) ?? stop("the release was not created");

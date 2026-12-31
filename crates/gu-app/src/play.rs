@@ -190,6 +190,8 @@ pub struct PlayConfig {
     /// Legendary (D2): installed games launch through `legendary launch <app>`.
     pub legendary: Option<PathBuf>,
     pub legendary_config: PathBuf,
+    /// The player's game folders.
+    pub rom_roots: Vec<PathBuf>,
     /// Android: starts intents and reads usage stats; `None` on desktop.
     pub intent_host: Option<Arc<dyn IntentHost>>,
 }
@@ -229,6 +231,13 @@ impl PlayConfig {
             ))),
             legendary: crate::store_auth::tool_exe(paths, "legendary"),
             legendary_config: crate::store_auth::legendary_config(paths),
+            rom_roots: s
+                .library
+                .roots
+                .iter()
+                .map(|r| r.path.clone())
+                .chain(s.rom_dir.clone())
+                .collect(),
             intent_host: None,
         }
     }
@@ -336,6 +345,22 @@ pub fn prepare_messages(r: &gu_emu::Report) -> Vec<String> {
     out
 }
 
+/// A Flatpak only opens games in the folders it may see (a Steam Deck's card is not one).
+#[cfg(target_os = "linux")]
+fn open_game_folder(cfg: &PlayConfig, program: &std::path::Path, game: &std::path::Path) {
+    use gu_install::linux::{flatpak_open_folder, CommandRunner};
+    let root = cfg.rom_roots.iter().find(|r| game.starts_with(r));
+    let folder = root.map(PathBuf::as_path).or_else(|| game.parent());
+    let (Some(folder), Some(home)) = (folder, dirs::home_dir()) else {
+        return;
+    };
+    match flatpak_open_folder(&CommandRunner, program, folder, &home) {
+        Ok(true) => tracing::info!("{} may now read {}", program.display(), folder.display()),
+        Ok(false) => {}
+        Err(e) => tracing::warn!("{} for {}: {e}", folder.display(), program.display()),
+    }
+}
+
 pub fn start(
     lib: &Mutex<Library>,
     cfg: &PlayConfig,
@@ -343,35 +368,11 @@ pub fn start(
 ) -> Result<(Running, Started), LaunchFailure> {
     crate::save_state::apply(&mut target, cfg.mode, &cfg.cache_dir, &gu_emu::RealDirs);
     apply_window(cfg, &mut target);
-    let mut prep_messages = Vec::new();
-    if let (Some(_), Plan::Command(r)) = (&cfg.prepare, &target.plan) {
-        let game = std::path::Path::new(&target.script_path);
-        if let Some(fw) = crate::ps3_firmware::ensure(&r.program, game) {
-            tracing::info!("PS3 firmware: {fw:?}");
-            prep_messages.extend(crate::ps3_firmware::message(&fw));
-        }
+    #[cfg(target_os = "linux")]
+    if let Plan::Command(r) = &target.plan {
+        open_game_folder(cfg, &r.program, std::path::Path::new(&target.script_path));
     }
-    if let (Some(p), Plan::Command(r)) = (&cfg.prepare, &target.plan) {
-        if let Some(report) = p.run(
-            &r.program,
-            &target.system_id,
-            std::path::Path::new(&target.script_path),
-            target.id,
-            false,
-        ) {
-            for e in &report.errors {
-                tracing::warn!("prepare: {e}");
-            }
-            prep_messages = prepare_messages(&report);
-            if let Some(id) = &report.ask {
-                let name = gu_emu::by_id(id).map(|d| d.name).unwrap_or(id.as_str());
-                prep_messages.push(format!(
-                    "« GameUnite peut régler les manettes de {name} : Réglages › Émulateurs »"
-                ));
-                p.mark_asked(id);
-            }
-        }
-    }
+    let prep_messages = set_up(cfg, &target);
     let (id, name) = (target.id, target.name.clone());
     let fail = move |kind, msg: String| LaunchFailure::new(id, &name, kind, msg);
     let (label, emulator, background) = match &target.plan {
@@ -413,65 +414,8 @@ pub fn start(
         );
         f
     };
-    let mut intent = None;
-    let watch = match &target.plan {
-        Plan::Command(r) => Some(Watch::Process(Tracked::spawn(r).map_err(|e| {
-            undo(fail(
-                FailureKind::Failed,
-                format!("starting {}: {e}", r.program.display()),
-            ))
-        })?)),
-        Plan::Intent(spec) => {
-            let host = cfg.intent_host.as_deref().ok_or_else(|| {
-                undo(fail(
-                    FailureKind::Failed,
-                    "Android intents are not available on this platform".into(),
-                ))
-            })?;
-            intent = Some(
-                IntentSession::start(host, spec).map_err(|e| undo(fail(FailureKind::Failed, e)))?,
-            );
-            None
-        }
-        Plan::Store { uri, install_dir } => {
-            if let Some(app) = uri.strip_prefix("legendary:") {
-                let exe = cfg.legendary.as_ref().ok_or_else(|| {
-                    undo(fail(
-                        FailureKind::Failed,
-                        "Legendary is not installed (Réglages › Magasins)".into(),
-                    ))
-                })?;
-                let mut c = std::process::Command::new(exe);
-                c.args(["launch", app])
-                    .env("LEGENDARY_CONFIG_PATH", &cfg.legendary_config);
-                #[cfg(windows)]
-                {
-                    use std::os::windows::process::CommandExt;
-                    c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
-                }
-                c.spawn().map_err(|e| {
-                    undo(fail(
-                        FailureKind::Failed,
-                        format!("starting Legendary: {e}"),
-                    ))
-                })?;
-            } else if let Some(spec) = gu_pcgames::parse_exec_uri(uri) {
-                start_program(&spec).map_err(|e| {
-                    undo(fail(
-                        FailureKind::Failed,
-                        format!("starting {}: {e}", spec.program.display()),
-                    ))
-                })?;
-            } else {
-                open_uri(uri)
-                    .map_err(|e| undo(fail(FailureKind::Failed, format!("opening {uri}: {e}"))))?;
-            }
-            install_dir
-                .clone()
-                .map(|d| Watch::folder(d, cfg.appear_timeout))
-        }
-        Plan::Remote { .. } => None,
-    };
+    let (watch, intent) =
+        open_plan(cfg, &target.plan).map_err(|msg| undo(fail(FailureKind::Failed, msg)))?;
     let now = gu_core::time::now();
     let session = locked(lib)
         .session_start(target.id, label.as_deref(), now)
@@ -497,6 +441,88 @@ pub fn start(
         },
         started,
     ))
+}
+
+/// Before an emulator starts: the PS3's system software, its settings and pads. What the player
+/// is told of it.
+fn set_up(cfg: &PlayConfig, target: &Target) -> Vec<String> {
+    let mut messages = Vec::new();
+    let (Some(p), Plan::Command(r)) = (&cfg.prepare, &target.plan) else {
+        return messages;
+    };
+    let game = std::path::Path::new(&target.script_path);
+    if let Some(fw) = crate::ps3_firmware::ensure(&r.program, game) {
+        tracing::info!("PS3 firmware: {fw:?}");
+        messages.extend(crate::ps3_firmware::message(&fw));
+    }
+    let Some(report) = p.run(&r.program, &target.system_id, game, target.id, false) else {
+        return messages;
+    };
+    for e in &report.errors {
+        tracing::warn!("prepare: {e}");
+    }
+    messages.extend(prepare_messages(&report));
+    if let Some(id) = &report.ask {
+        let name = gu_emu::by_id(id).map(|d| d.name).unwrap_or(id.as_str());
+        messages.push(format!(
+            "« GameUnite peut régler les manettes de {name} : Réglages › Émulateurs »"
+        ));
+        p.mark_asked(id);
+    }
+    messages
+}
+
+/// Starts the program, the app or the store: how the game is then followed, or why it failed.
+fn open_plan(
+    cfg: &PlayConfig,
+    plan: &Plan,
+) -> Result<(Option<Watch>, Option<IntentSession>), String> {
+    match plan {
+        Plan::Command(r) => {
+            let game =
+                Tracked::spawn(r).map_err(|e| format!("starting {}: {e}", r.program.display()))?;
+            Ok((Some(Watch::Process(game)), None))
+        }
+        Plan::Intent(spec) => {
+            let host = cfg
+                .intent_host
+                .as_deref()
+                .ok_or("Android intents are not available on this platform")?;
+            Ok((None, Some(IntentSession::start(host, spec)?)))
+        }
+        Plan::Store { uri, install_dir } => {
+            open_store(cfg, uri)?;
+            let folder = install_dir.clone();
+            Ok((folder.map(|d| Watch::folder(d, cfg.appear_timeout)), None))
+        }
+        Plan::Remote { .. } => Ok((None, None)),
+    }
+}
+
+/// Opens a store's game: with Legendary, by its program, or by the store's own link.
+fn open_store(cfg: &PlayConfig, uri: &str) -> Result<(), String> {
+    let Some(app) = uri.strip_prefix("legendary:") else {
+        return match gu_pcgames::parse_exec_uri(uri) {
+            Some(spec) => start_program(&spec)
+                .map_err(|e| format!("starting {}: {e}", spec.program.display())),
+            None => open_uri(uri).map_err(|e| format!("opening {uri}: {e}")),
+        };
+    };
+    let exe = cfg
+        .legendary
+        .as_ref()
+        .ok_or("Legendary is not installed (Réglages › Magasins)")?;
+    let mut c = std::process::Command::new(exe);
+    c.args(["launch", app])
+        .env("LEGENDARY_CONFIG_PATH", &cfg.legendary_config);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    c.spawn()
+        .map_err(|e| format!("starting Legendary: {e}"))
+        .map(drop)
 }
 
 impl Running {

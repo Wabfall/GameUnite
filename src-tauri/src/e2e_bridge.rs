@@ -15,6 +15,7 @@ use axum::http::{header, HeaderMap, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{any, get, post};
 use axum::{Json, Router};
+use gu_core::sync::locked;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::{HashSet, VecDeque};
@@ -48,7 +49,7 @@ struct Events {
 
 impl Bridge {
     fn push(&self, event: &str, payload: &str) {
-        let mut ev = self.events.lock().unwrap();
+        let mut ev = locked(&self.events);
         ev.next += 1;
         let seq = ev.next;
         let payload: Value = serde_json::from_str(payload).unwrap_or(Value::Null);
@@ -69,15 +70,31 @@ impl Bridge {
 /// for this, `%c`, counts nothing on macOS.)
 #[cfg(coverage)]
 fn keep_coverage() {
+    std::thread::spawn(|| loop {
+        std::thread::sleep(Duration::from_millis(400));
+        write_coverage();
+    });
+}
+
+#[cfg(coverage)]
+fn write_coverage() {
     extern "C" {
         fn __llvm_profile_write_file() -> std::ffi::c_int;
     }
-    std::thread::spawn(|| loop {
-        std::thread::sleep(Duration::from_millis(400));
-        // SAFETY: a function of LLVM's profiling runtime, linked in every instrumented build; it takes
-        // nothing and may be called at any time.
-        unsafe { __llvm_profile_write_file() };
-    });
+    // One write at a time: the thread's, or the one asked for just before the end of a test.
+    static WRITING: Mutex<()> = Mutex::new(());
+    let _one = locked(&WRITING);
+    // SAFETY: a function of LLVM's profiling runtime, linked in every instrumented build; it takes
+    // nothing and may be called at any time.
+    unsafe { __llvm_profile_write_file() };
+}
+
+/// The process id: the harness checks that its own core answers, not a leftover one still holding
+/// the port. It asks again before it ends the core, whose last lines are then counted.
+async fn ping() -> String {
+    #[cfg(coverage)]
+    write_coverage();
+    std::process::id().to_string()
 }
 
 /// Starts the bridge when the environment asks for it; does nothing otherwise.
@@ -126,12 +143,7 @@ pub fn start_if_asked(app: &mut tauri::App) {
         notify: tokio::sync::Notify::new(),
     });
     let router = Router::new()
-        // The process id: the harness checks that its own core answers, not a leftover one
-        // still holding the port.
-        .route(
-            "/__e2e/ping",
-            get(|| async { std::process::id().to_string() }),
-        )
+        .route("/__e2e/ping", get(ping))
         .route("/__e2e/seq", get(seq))
         .route("/__e2e/invoke", post(invoke))
         .route("/__e2e/listen", post(listen))
@@ -217,7 +229,7 @@ struct ListenTo {
 
 /// The browser listens to `event`: the core's emits of it are queued for `/__e2e/events`.
 async fn listen(State(b): State<Arc<Bridge>>, Json(l): Json<ListenTo>) -> StatusCode {
-    let new = b.events.lock().unwrap().listening.insert(l.event.clone());
+    let new = locked(&b.events).listening.insert(l.event.clone());
     if new {
         let bridge = b.clone();
         let name = l.event.clone();
@@ -229,7 +241,7 @@ async fn listen(State(b): State<Arc<Bridge>>, Json(l): Json<ListenTo>) -> Status
 
 /// The last event's number: a page that (re)loads starts after it, not with the past ones.
 async fn seq(State(b): State<Arc<Bridge>>) -> String {
-    b.events.lock().unwrap().next.to_string()
+    locked(&b.events).next.to_string()
 }
 
 #[derive(Deserialize)]
@@ -243,10 +255,7 @@ async fn events(State(b): State<Arc<Bridge>>, Query(a): Query<After>) -> Json<Ve
     for _ in 0..2 {
         // Registered before reading the queue: an event pushed in between still wakes it.
         let notified = b.notify.notified();
-        let out: Vec<Value> = b
-            .events
-            .lock()
-            .unwrap()
+        let out: Vec<Value> = locked(&b.events)
             .queue
             .iter()
             .filter(|(seq, _)| *seq > a.after)

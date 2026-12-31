@@ -7,7 +7,7 @@ How far GameUnite is supported on each kind of device, and what that rests on (d
 - **best effort**: never tried on this device. It may work; a report is welcome and says what to fix.
 - **no**: not possible, or not planned.
 
-The code never asks which device it runs on. It asks what the device can do: `Capabilities` (`crates/gu-app/src/capabilities.rs`) for the system, the space of the window for the layout (`ui/src/lib/screen.ts`), the processor for the programs (`crates/gu-core/src/arch.rs`). A new device therefore needs no code of its own.
+The code never asks which device it runs on. It asks what the device can do: `Capabilities` (`crates/gu-device/src/capabilities.rs`) for the system, the space of the window for the layout (`ui/src/lib/screen.ts`), the processor for the programs (`crates/gu-core/src/arch.rs`). A new device therefore needs no code of its own.
 
 | Device | Level | What it rests on | FR |
 |---|---|---|---|

@@ -17,7 +17,7 @@ use gu_app::android::{StreamApp, STREAM_CLIENTS};
 use gu_app::moonlight::{Moonlight, MoonlightKind, Screen};
 use gu_cheevos::emulators::Account;
 use gu_core::Platform;
-use gu_emu::{Intent, SandboxDirs, KNOWN};
+use gu_emu::{Domain, Intent, KeyPath, SandboxDirs, Value, KNOWN};
 use gu_esde::find_rules::{parse_find_rules, RuleKind};
 use gu_launcher::{window, Resolved, WindowMode};
 use gu_pads::adapters::PadCtx;
@@ -126,6 +126,9 @@ fn players(kind: PadType, apple: bool) -> Vec<Player> {
                 index: u32::from(n) - 1,
                 xinput_slot: Some(u32::from(n) - 1),
                 apple,
+                mapping: "a:b0,b:b1,x:b2,y:b3,back:b4,start:b6,leftshoulder:b9,rightshoulder:b10,\
+                          dpup:b11,dpdown:b12,dpleft:b13,dpright:b14,"
+                    .into(),
             },
         })
         .collect()
@@ -379,7 +382,11 @@ fn contracts() -> Contracts {
                 .files
                 .iter()
                 .map(|f| {
-                    let names = f.rel.iter().map(|r| r.replace('\\', "/")).collect();
+                    let names = f
+                        .rel
+                        .iter()
+                        .map(|r| r.trim_start_matches("mac:").replace('\\', "/"))
+                        .collect();
                     (f.role.to_string(), names)
                 })
                 .collect(),
@@ -387,6 +394,18 @@ fn contracts() -> Contracts {
         };
         if let Some(start) = def.exe_starts.first() {
             written(&mut c, def.id, start);
+            if let Some(first) = gu_emu::first_start(def.id) {
+                add_settings(
+                    &mut c,
+                    vec![Intent::new(
+                        first.role,
+                        KeyPath::new(first.key),
+                        Value::Str(first.value.into()),
+                        Domain::Quality,
+                        "first start",
+                    )],
+                );
+            }
             options(&mut c, def.id, start);
         }
         android(&mut c, def.id, def.esde_rules);

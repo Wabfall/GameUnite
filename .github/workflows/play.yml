@@ -1,0 +1,38 @@
+name: Emulators at play
+# GameUnite installs each emulator from its author's release, on a computer that never had it, and
+# starts a free game in it (scripts/play-emulators.mjs). The pictures of the screen are kept.
+on:
+  schedule:
+    - cron: "0 4 * * 2"
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Emulators, by id (empty: all)"
+        required: false
+  pull_request:
+    paths:
+      - "catalog/emulators.json"
+      - "catalog/systems.json"
+      - "crates/gu-install/**"
+      - "scripts/play-emulators.mjs"
+      - ".github/workflows/play.yml"
+      - ".github/workflows/play-os.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: play-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # One call per system: none waits for the runners of another.
+  play:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-24.04]
+    uses: ./.github/workflows/play-os.yml
+    with:
+      os: ${{ matrix.os }}
+      only: ${{ inputs.only || '' }}
