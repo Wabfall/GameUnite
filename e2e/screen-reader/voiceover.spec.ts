@@ -16,7 +16,8 @@ let root = "";
 
 function open(first: boolean): VoiceOver {
   root = mkdtempSync(join(tmpdir(), "gu-vo-"));
-  const fx = makeFixture(root);
+  // In a window: full screen is a space of its own, and a key is lost while macOS slides to it.
+  const fx = makeFixture(root, { interface: { startFullscreen: false } });
   mkdirSync(join(root, "home"));
   if (!first) return new VoiceOver(exe, fx, {});
   writeFileSync(join(fx.data, "setup.json"), JSON.stringify({ steps: {}, answers: {} }));

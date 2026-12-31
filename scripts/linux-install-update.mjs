@@ -89,14 +89,12 @@ async function main() {
   await hit("About");
   say(`${from} starts, and its settings open`);
   const offer = `GameUnite ${to} is available`;
-  const answer = await patiently(async () => {
+  await patiently(async () => {
     await hit("Check for an update");
     const window = seen(before[0]);
-    const refused = window.match(/Could not check for updates.*/);
-    if (refused) throw new Error(refused[0]);
-    return window;
+    // A refusal of GitHub is said in a message that has no name here: no offer is asked again.
+    if (!window.includes(offer)) throw new Error(`${from} should be offered ${to}:\n${window}`);
   });
-  if (!answer.includes(offer)) throw new Error(`${from} should be offered ${to}:\n${answer}`);
   say(`${from} is offered ${to}`);
 
   await hit("Install");
