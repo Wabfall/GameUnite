@@ -22,7 +22,7 @@ On Windows the bench attaches to the app's own WebView2, so frame times and memo
 - `memory-infra: …`: Chromium's own breakdown by allocator for each process (`cc/image_memory` = the compositor's decoded image cache, `cc/tile_memory` = rasterised tiles, `blink_gc` / `v8` = DOM and JavaScript).
 - Browsing steps: `taskMs` is the renderer's main-thread busy time over the step (`scriptMs`, `styleMs`, `layoutMs` are parts of it), `longTasks` tasks over 50 ms, `over33ms` frames that missed two vsyncs, `blankTilesMax` / `blankSamplesPct` covers on screen still without their image (sampled every 100 ms).
 
-## Now: 30 December 2026, the code of 0.6
+## Now: 31 December 2026, version 0.6.0
 
 ### The blur behind the grid
 
@@ -32,6 +32,11 @@ The grid was drawn at 37 to 53 images a second without a graphics card, with the
 |---|---|---|
 | 20 rows down and up, same run | 37 fps | 59 fps |
 | Held down to the end | 53 fps | 57 fps |
+
+| Same grid, GitHub's Windows machine | Before | 0.6.0 |
+|---|---|---|
+| Held down to the end | 29–38 fps | 48 fps |
+| Held up back to the top | 29–38 fps | 56 fps |
 
 Each rule was removed in turn in the running app: shadows, masks and transitions cost nothing measurable. An end-to-end test refuses a `backdrop-filter` wider than half the screen behind what scrolls. A graphics card does the same work less, which a laptop or a handheld gains in battery (not measured).
 
@@ -44,7 +49,11 @@ The first start looked for the PC games (stores, shortcuts, the registry) before
 | Cold start → covers on screen | 14.8 s | 8.6 s |
 | Warm start → covers on screen | 2.1 s | 1.4 s |
 
-The two runs were not on the same machine, and the second was a little faster: the order of what is done is the part that is sure. Of the 8.6 s, 6.8 are WebView2 creating its profile, once.
+The two runs were not on the same machine, and the second was a little faster: the order of what is done is the part that is sure. Of the 8.6 s, 6.8 are WebView2 creating its profile, once. That part belongs to the machine lent: two later runs of the same code gave 7.7 s (5.8 for WebView2) and 15.5 s (13.2). GameUnite's own share stays at 2 s.
+
+### Behind the setup, on Android
+
+The setup hides the whole picture, and the blur above was still worked out behind it. On an Android emulator without a graphics card, a frame took 200 ms where it took 89 before, and GitHub's stopped answering. Nothing is blurred behind the setup any more.
 
 ## 27 December 2026, macOS (bridge)
 

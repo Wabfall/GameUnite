@@ -28,6 +28,16 @@ export function versionProblems({ tag, version, changelog }) {
   return problems;
 }
 
+/** What the release page and the update window show: the version's own section of the changelog. */
+export function releaseNotes({ version, changelog }) {
+  const lines = changelog.split("\n");
+  const from = lines.findIndex((l) => l.startsWith("## ") && l.slice(3).split(/\s/)[0] === version);
+  const length = lines.slice(from + 1).findIndex((l) => l.startsWith("## "));
+  const section = lines.slice(from + 1, length < 0 ? undefined : from + 1 + length);
+  const more = "Everything that changed: [CHANGELOG.md](https://github.com/Wabfall/GameUnite/blob/main/CHANGELOG.md).";
+  return `${section.join("\n").trim()}\n\n${more}`;
+}
+
 /** Where the required checks stand on a commit. `runs`: its latest check runs. A cancelled one is
  * not a verdict: GitHub had no machine for it, or it is about to run again. */
 export function checksState(required, runs) {
@@ -85,15 +95,15 @@ export async function waitForChecks(repo, sha) {
   }
 }
 
-function createDraft(repo, tag, version) {
+function createDraft(repo, tag, version, changelog) {
   // `release view` also finds a draft, which a rerun of this job may have left.
   const r = spawnSync("gh", ["release", "view", tag, "-R", repo, "--json", "isDraft"], { encoding: "utf8" });
   if (r.status === 0) {
     if (JSON.parse(r.stdout).isDraft) return console.log(`draft release ${tag} already there`);
     throw new Error(`${tag} is already public: a published version is never built again`);
   }
-  const args = ["release", "create", tag, "-R", repo, "--verify-tag", "--draft", "--generate-notes"];
-  args.push("--title", `GameUnite ${version}`);
+  const args = ["release", "create", tag, "-R", repo, "--verify-tag", "--draft"];
+  args.push("--title", `GameUnite ${version}`, "--notes", releaseNotes({ version, changelog }));
   // A version with a suffix (0.5.0-rc.2) is a pre-release: never GitHub's "latest", so only
   // copies of a pre-release are offered it (src-tauri/src/releases.rs).
   if (version.includes("-")) args.push("--prerelease");
@@ -106,11 +116,12 @@ async function main() {
   const repo = process.env.GITHUB_REPOSITORY;
   if (!tag || !repo) throw new Error("usage: GITHUB_REPOSITORY=<owner/name> release-ready.mjs <tag>");
   const { version } = JSON.parse(readFileSync(join(root, "src-tauri/tauri.conf.json"), "utf8"));
-  const problems = versionProblems({ tag, version, changelog: readFileSync(join(root, "CHANGELOG.md"), "utf8") });
+  const changelog = readFileSync(join(root, "CHANGELOG.md"), "utf8");
+  const problems = versionProblems({ tag, version, changelog });
   if (problems.length) throw new Error(problems.join("; "));
   const sha = spawnSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).stdout.trim();
   await waitForChecks(repo, sha);
-  createDraft(repo, tag, version);
+  createDraft(repo, tag, version, changelog);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

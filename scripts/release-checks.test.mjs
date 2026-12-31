@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { parseArgs } from "./android-first-start.mjs";
-import { checksState, versionProblems } from "./release-ready.mjs";
+import { checksState, releaseNotes, versionProblems } from "./release-ready.mjs";
 import { jobsWithoutRunner } from "./rerun-no-runner.mjs";
 
 const changelog = "# Changelog\n\n## Unreleased\n\n## 0.5.0-rc.5 (release candidate, 23 December 2026)\n";
@@ -49,4 +49,10 @@ test("the Android check only runs on an emulator: it erases the app's data", () 
   assert.equal(parseArgs(["a.apk"]).serial, "emulator-5554");
   assert.throws(() => parseArgs(["a.apk", "--serial", "ABC123"]), /not an emulator/);
   assert.throws(() => parseArgs([]), /usage/);
+});
+
+test("the release notes are the version's own section of the changelog", () => {
+  const changelog = "# Changelog\n\n## 0.6.0 (31 December 2026)\n\n### Added\n\n- One.\n\n## 0.5.0-rc.12\n\n- Two.\n";
+  assert.match(releaseNotes({ version: "0.6.0", changelog }), /^### Added\n\n- One\.\n\nEverything that changed: /);
+  assert.match(releaseNotes({ version: "0.5.0-rc.12", changelog }), /^- Two\.\n\nEverything/);
 });
