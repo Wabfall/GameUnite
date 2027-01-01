@@ -26,9 +26,9 @@
     "lint": "npm --prefix ui run lint && npm --prefix ui run format:check && npm run gallery:types && npm run reference:check && npm run contracts -- --offline && typos && taplo fmt --check && ruff check . && ruff format --check . && cargo deny check && cargo machete"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
-    "@tauri-apps/cli": "^2.12.6",
+    "@playwright/test": "^1.66.1",
+    "@tauri-apps/cli": "^2.13.1",
     "axe-core": "^4.14.1",
-    "lefthook": "^2.2.4"
+    "lefthook": "^2.3.3"
   }
 }
