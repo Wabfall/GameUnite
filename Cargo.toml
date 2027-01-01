@@ -75,16 +75,16 @@ objc2-service-management = "0.3"
 objc2-game-controller = "0.3"
 objc2-io-kit = "0.3"
 block2 = "0.6"
-quick-xml = "0.42"
+quick-xml = "0.43"
 rand = "0.10"
 regex = "1"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
 # `fallible_uint`: u64 columns (play time…) as with rusqlite 0.32, out-of-range values are errors.
-rusqlite = { version = "0.43", features = ["bundled", "fallible_uint"] }
+rusqlite = { version = "0.44", features = ["bundled", "fallible_uint"] }
 plist = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-sevenz-rust2 = "0.27"
+sevenz-rust2 = "0.30"
 sha1 = "0.11"
 sha2 = "0.11"
 # The version before still uses curve25519-dalek 4 (RUSTSEC, AVX-512).
@@ -103,7 +103,7 @@ tracing = "0.1"
 tracing-appender = "0.2"
 tracing-subscriber = "0.3"
 ts-rs = "12"
-windows = { version = "0.62", features = [
+windows = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_Graphics_Dxgi",
     "Win32_Graphics_Dxgi_Common",
